@@ -28,6 +28,13 @@ people**:
 | the second | 0 | 58 | **rewrote silently** — no remark at all |
 | the third | 9 | 0 | **criticised the paper as a whole** |
 
+**The copies' own names are not in this record**, because the
+project's practice for the first corpus was to keep the advisor's identity
+out of the repository along with the manuscript, the labels and the
+agreement number. **What each advisor did is a fact about the material and
+it is stated; who each of them is is the owner's business.** The
+library holds the names, and this record can be checked against it.
+
 **And that is the finding the first corpus could not produce.** One
 advisor's hand is at the level of the word, one's is at the level of the
 whole paper, and one's is at the level of the sentence with no words
