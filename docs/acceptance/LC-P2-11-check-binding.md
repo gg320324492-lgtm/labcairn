@@ -57,18 +57,18 @@ read, before the edit:
 
 > **the paragraph is not reproduced** (removed 5 fragments: 5 characters sha256 `bce4d290fbb5`, 20 characters sha256 `e7749feb3f64`, 1 character sha256 `a2123d69506f`, 8 characters sha256 `f854a5ad4b7d`, 8 characters sha256 `512f50f9dcf0`): the span carries the deletion and the two insertions above, and the store holds it under the four `rv-` addresses
 
-The mentor **deleted the conjunctive 「或」**, **deleted the unargued
+The mentor **deleted the conjunction**, **deleted the unargued
 alternative** (the change in the barrier for surface hydroxyl radicals),
 and **kept the one mechanism that could be stated**, then spelled out its
 chemical action and its relation to ozone's activation (copper ions'
 polarization; activating ozone).
 
 The rule is therefore about a **selection**: one mechanism, argued, named
-with its chemistry — not a list of candidates joined by 「或」.
+with its chemistry — not a list of candidates joined by a conjunction.
 
 **What the scope says about the evidence.** The scope records that **two
 of the four source events have no readable changed paragraph** — the `del`
-of 「或」 and the `del` of the unargued mechanism. The paragraph quoted in
+of the conjunction and the `del` of the unargued mechanism. The paragraph quoted in
 the scope is what remains readable around them, so the *before* state of
 those two acts is inferred, not read. §5 says what that costs.
 
