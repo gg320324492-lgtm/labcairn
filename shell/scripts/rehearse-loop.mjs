@@ -45,6 +45,7 @@ const REPO_ROOT = path.resolve(SHELL_ROOT, '..')
  * died in the shell's boot path, its Electron outlived the rehearsal, and the
  * next run's Chromium refused to bind — Windows socket error 10048, *only one
  * usage of each socket address is normally permitted* — and the run failed for
+ * a cause that had nothing to do
  * with what it was measuring. The rehearsal now takes a free port and, on any
  * failure, ends the shell children it started.
  */
