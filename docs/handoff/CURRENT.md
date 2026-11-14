@@ -10,6 +10,26 @@
   all three places). Branch `claude/silly-margulis-65e484` deleted, worktree
   gone.
 - **The G2/G3 independent review window finished** (read-only): R1-R6 all
+  pass; 34 + 116 + 129 + 45 witnesses re-run and 6 counter-mutations
+  re-checked. Report: `E:/labcairn-local/review-g2g3-2026-11-14/REPORT.md`
+  (carrying the disclosure sentence). Findings: F-A (the revision loop's
+  `source_drifted` guard had no witness), F-B (the pipe-error arm stays open,
+  disclosed), F-C (the LC-P3-06 shard-cost anchor was paired with the wrong
+  commit), F-D (the LC-P3-04 merge-time ledger read LOST 1 / ADDED 52 and was
+  never recorded), F-E (snapshot numbers, no action needed).
+- **F-A/F-C/F-D are fixed**: two new witnesses join
+  `tests/test_revision_loop_refusals.py` (the G2 four files 36 green; three
+  mutations all red); three records amended; the changelog and the board's
+  LC-P3-07/08 rows updated.
+- **The LC-P3-07 drill window is still running** (worktree
+  `trusting-mendeleev-cb2485`): the diagnostics surface, the five drill
+  classes and counter-mutations 8/8 are done; the interrupted-write final run
+  is outstanding.
+- **The owner's human-task list is updated**:
+  `E:/labcairn-local/OWNER-HUMAN-TASKS-2026-11-14.md` (9 items).
+- Local `main` is ahead of `origin/main` by several commits, batching as
+  usual; the push and the delivery PR await the owner's authorization.
+
 
 **Date:** 2026-11-14 · **Six parallel windows have landed on top of the four
 delivery PRs; the delivery PR [PR
@@ -519,6 +539,15 @@ protection never sees it. The fifth protocol class is `NOT SELECTED` and is
 discharged by `provider-smoke.yml` under the owner's 2026-10-28 ruling. The
 choice between a weekly schedule, a per-merge push and a pull-request job
 that could be required is still the owner's, as is the runner cost.
+
+> **Dated snapshot — true when written, superseded since.** The sentence above
+> was written 2026-11-03, when `python.yml` had no `lint` job of its own and a
+> push started the ten shard legs. Since 2026-11-15
+> (`da48f15f5fdfeaf0a05c36c3d0e8fcfe1e90195a`) a push starts the eleven python
+> jobs — the ten shard legs and `lint` — and the count lives in
+> `.github/CI.md`; re-read it with
+> `gh api repos/gg320324492-lgtm/labcairn/branches/main/protection --jq '.required_status_checks.contexts | length'`.
+
 Measured locally on 2026-11-03: the default all-class run exits 2 (the fifth
 class is `NOT RUN`) in 2456.8 s; `--classes unit` passes 1789/1789 and still
 exits 1 because the blockers become `NOT_EVALUATED`, which is why the job
