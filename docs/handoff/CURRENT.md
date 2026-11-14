@@ -1,5 +1,16 @@
 # LabCairn — Current handoff
 
+
+## 2026-11-14 (afternoon) - the G4 twin windows and the G2/G3 review window
+
+- **The LC-P3-08 substitute-first trio is merged to `main`** (merge `814689c`;
+  witness ledger LOST none, 3660 = 3660): the trial protocol (a section-7
+  registry of 7 PENDING-OWNER inputs), the evidence-mapping dry run (9 rows,
+  all decidable) and the reviewer form (the disclosure sentence byte-equal in
+  all three places). Branch `claude/silly-margulis-65e484` deleted, worktree
+  gone.
+- **The G2/G3 independent review window finished** (read-only): R1-R6 all
+
 **Date:** 2026-11-14 · **Six parallel windows have landed on top of the four
 delivery PRs; the delivery PR [PR
 #165](https://github.com/gg320324492-lgtm/labcairn/pull/165) is open and its
