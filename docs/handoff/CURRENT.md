@@ -1,5 +1,10 @@
 # LabCairn — Current handoff
 
+
+## 2026-11-14 (afternoon) - the G4 twin windows and the G2/G3 review window
+
+- **G2/G3 独立评审窗完成**（只读）：R1–R6 全过，34+116+129+45 见证复跑，6 次变异复验；报告 `E:\labcairn-localeview-g2g3-2026-11-14\REPORT.md`（含披露句）。发现 F-A（revision loop 的 source_drifted 无见证）、F-B（pipe-error 臂仍开口子，已披露）、F-C（LC-P3-06 分片成本锚点配错对）、F-D（LC-P3-04 合并点台账 LOST 1/ADDED 52 未记录）、F-E（快照数字，无需动）。
+
 **Date:** 2026-11-14 · **Six parallel windows have landed on top of the four
 delivery PRs; the delivery PR [PR
 #165](https://github.com/gg320324492-lgtm/labcairn/pull/165) is open and its
