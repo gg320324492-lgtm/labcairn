@@ -1370,6 +1370,8 @@ def post_review_preview(
     apply route takes, because it answers the apply's question about the
     same round; it writes nothing — no file, no store row — and the
     digests it returns are the sha256 of the drafts the apply would
+    publish. A caller applies the round and compares; the equality is the
+    preview's own witness.
     """
     return preview_review_apply(
         context,
