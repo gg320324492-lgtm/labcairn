@@ -72,6 +72,8 @@ def upgrade() -> None:
         # §9.4's two closed vocabularies -- severity (blocker, serious,
         # minor, suggestion) and type (function, interface, performance,
         # model, documentation) -- in this repository's English (execution
+        # plan §9.4, read 2026-11-25). A word outside either is a tag
+        # nobody can group by.
         sa.Column("severity", sa.String(length=16), nullable=False),
         sa.Column("category", sa.String(length=16), nullable=False),
         sa.Column("reported_by", sa.Text(), nullable=False),
