@@ -29,16 +29,21 @@ and the retrieval over it.** Every rule carries:
 
 | | |
 |---|---|
-| **A rule record** | `GuidanceRule` as an append-only, versioned row: a problem from the closed vocabulary, a context, a scope, a statement, a status (`candidate` / `confirmed` / `retracted` / `superseded`), who proposed it, who confirmed it |
-| **A counterexample record** | Counterexamples as rows bound to a rule, each with its own source — **a rule with a counterexample is never served without them** |
-| **A source binding** | Every rule binds to **real chain material** — the `issue_key` of the feedback events and the before/after edit it was learned from — and the binding is checked at serve time, not believed |
-| **A retraction path** | A rule whose source material is withdrawn stops being served, and a person can retract a rule with a reason |
-| **A retrieval** | Query in, rules out: relevant rules **with their counterexamples and their source states**, conflicting rules **both returned**, no winner by recency |
+| the **source anchor** | the real comment and the real before/after difference it was learned from |
+| the **issue type** | the problem it addresses |
+| the **rule text** | what it says |
+| the **scope** | the domain and situation it applies in |
+| an **example** | a case it was derived from |
+| a **counterexample** | a case where it does **not** hold |
+| the **version** and the **state** | `candidate \| confirmed \| disputed \| withdrawn` |
+| **when**, and **who confirmed it** | |
 
+**And the retrieval returns the rule with its evidence and its conditions**,
 never a bare sentence the model has abstracted. *"the advisor always
 corrects it this way"* is not a rule; *"when the claim has no comparison
 group, the advisor asks for one — see the comment of 2026-03-02, and note
-the two cases where 
+the two cases where asking for one was declined"* is.
+
 ### 1.2 Already done — removed from scope
 
 - **The retrieval machinery** — LC-P2-05's retrieval beyond three papers,
