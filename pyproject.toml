@@ -310,6 +310,10 @@ python_version = "3.12"
 # Python file in the repository is in none of these paths, so a script added
 # outside the scope is a file the type checker never sees -- and every other
 # check would stay green while it went.
+mypy_path = [
+    "tests",
+]
+
 files = [
     "src",
     "conftest.py",
@@ -319,6 +323,13 @@ files = [
     "migrations",
     "shell",
     ".github",
+]
+
+# The shell tests' frozen build output is not source: it holds two copies
+# of the same module name, which the checker reports as a duplicate module
+# rather than as a type. The tree ships the recipe, not the artefact.
+exclude = [
+    "^shell/build/",
 ]
 # Stated as a floor, not a target (docs/plans/§6.3). Raising it later is cheap.
 strict = true

@@ -258,7 +258,8 @@
         "tests/test_child_encodings.py",
         "tests/test_deadlines.py",
         "tests/test_evidence_outside_writer.py",
-        "tests/test_evidence_verify_door.py"
+        "tests/test_evidence_verify_door.py",
+        "tests/test_type_check_scope.py"
       ]
     ],
     "windows-latest": [
@@ -300,7 +301,8 @@
         "tests/test_child_encodings.py",
         "tests/test_deadlines.py",
         "tests/test_evidence_outside_writer.py",
-        "tests/test_evidence_verify_door.py"
+        "tests/test_evidence_verify_door.py",
+        "tests/test_type_check_scope.py"
       ],
       [
         "tests/test_api.py",
@@ -760,6 +762,7 @@
       "test_threat_model.py": 5.39,
       "test_trajectory_api.py": 10.91,
       "test_trajectory_index.py": 7.03,
+      "test_type_check_scope.py": 0.0,
       "test_version_alignment.py": 0.82,
       "test_version_confirmation.py": 0.58,
       "test_version_contracts.py": 0.99,
@@ -1008,6 +1011,7 @@
       "test_threat_model.py": 6.29,
       "test_trajectory_api.py": 27.02,
       "test_trajectory_index.py": 40.19,
+      "test_type_check_scope.py": 0.0,
       "test_version_alignment.py": 1.01,
       "test_version_confirmation.py": 0.72,
       "test_version_contracts.py": 1.22,

@@ -719,6 +719,8 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # The tree's own discipline: every wait has a deadline, and every child's
     # output says which encoding it is decoded with.
     "test_deadlines.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The scope the tree holds itself to: the checker, and what it covers.
+    "test_type_check_scope.py": ("e2e", "fresh-install"),
     "test_child_encodings.py": ("unit", "typed-contracts"),
     "test_parallel_temp_isolation.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_readme_accuracy.py": (REPOSITORY_CLASS, "repository-gate"),
