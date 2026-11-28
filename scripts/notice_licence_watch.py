@@ -393,10 +393,28 @@ def uninstalled_rows(read: ClosureRead, installed: Mapping[str, str]) -> list[Re
 
 
 def running_platform() -> str:
-    """Which of §2.2's three platform environments this run is in."""
-    if sys.platform.startswith("win"):
+    """Which of §2.2's three platform environments this run is in.
+
+    **The platform is read into a local first, and the second test is
+    ``startswith`` rather than ``==``.** The checker narrows ``sys.platform``
+    against the platform it is told about, and it is told one: the machine it
+    runs on. On a Windows machine it decides the ``darwin`` branch can never
+    be reached and reports it as unreachable; on a Linux machine it decides the
+    same about the ``win`` branch. Both readings are right about their own
+    machine and wrong about the other two, so the file's type-check result
+    would depend on where the check ran.
+
+    The local binding stops that. A value in a variable is a plain
+    ``LiteralString`` to the checker, with no platform attached, so every
+    branch stays reachable on every machine and the answer is the same
+    everywhere. **What the function returns has not changed** -- ``darwin`` is
+    the only value ``startswith`` and ``==`` disagree about, and it is not a
+    value ``sys.platform`` ever holds.
+    """
+    platform = sys.platform
+    if platform.startswith("win"):
         return "windows"
-    if sys.platform == "darwin":
+    if platform.startswith("darwin"):
         return "macos"
     return "linux"
 
@@ -479,21 +497,21 @@ def label_installed(rows: Sequence[RequirementRow]) -> dict[str, tuple[str, str]
     is how the foreign set is found.
     """
     label_for = release_audit_namespace()["label_for"]
-    by_name: dict[str, Any] = {}
+    by_name: dict[str, importlib.metadata.Distribution] = {}
     for dist in importlib.metadata.distributions():
         name = dist.metadata.get("Name")
         if name:
             by_name.setdefault(canonical(name), dist)
     labelled: dict[str, tuple[str, str]] = {}
     for row in rows:
-        dist = by_name.get(canonical(row.name))
-        if dist is None:
+        found = by_name.get(canonical(row.name))
+        if found is None:
             continue
-        if dist.version != row.version:
+        if found.version != row.version:
             # A distribution installed at a different version is not evidence about
             # this pin: the file it holds may be a different file.
             continue
-        label, source = label_for(dist)
+        label, source = label_for(found)
         labelled[canonical(row.name)] = (str(label), str(source))
     return labelled
 
@@ -514,8 +532,14 @@ def installed_versions(rows: Sequence[RequirementRow]) -> dict[str, str]:
         key = canonical(name)
         if key not in wanted:
             continue
-        version = dist.version
+        version = dist.metadata.get("Version")
         if version is None:
+            # A distribution whose metadata reports no version is not usable
+            # evidence. ``metadata.get`` and not ``dist.version``: the property
+            # reads the same field but is typed as always present, so the
+            # checker would call this branch unreachable and remove it -- and
+            # the branch is the one that keeps a damaged installation (a
+            # ``.dist-info`` directory with no METADATA) out of the answer.
             continue
         installed[key] = str(version)
     return installed

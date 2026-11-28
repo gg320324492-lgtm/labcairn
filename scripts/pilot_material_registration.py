@@ -70,7 +70,7 @@ import sys
 from collections.abc import Iterator, Sequence
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 #: The repository's shared test helpers, for the deadline this
 #: script's waits carry.
@@ -553,7 +553,14 @@ def grant_covering(grants: list[dict[str, str]], relative_path: str) -> dict[str
 # ---------------------------------------------------------------------------
 
 
-def _nonempty_str(value: Any) -> bool:
+def _nonempty_str(value: Any) -> TypeGuard[str]:
+    """Whether a value is a non-empty string.
+
+    A :class:`~typing.TypeGuard` and not a plain ``bool``: the checker follows
+    this one into the branch that uses the value, and a plain ``bool`` leaves
+    it guessing.  The narrowing is the point -- every caller below tests the
+    value and then uses it as a string, and the guesser cannot see that.
+    """
     return isinstance(value, str) and bool(value.strip())
 
 
@@ -573,12 +580,16 @@ def _is_person(value: Any) -> bool:
     return isinstance(value, str) and bool(PERSON_PATTERN.match(value)) and _has_few_words(value)
 
 
-def _is_int(value: Any) -> bool:
+def _is_int(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _is_timestamp(value: Any) -> bool:
-    """A UTC ISO-8601 timestamp, as the tool writes them."""
+def _is_timestamp(value: Any) -> TypeGuard[str]:
+    """A UTC ISO-8601 timestamp, as the tool writes them.
+
+    A :class:`~typing.TypeGuard` because the callers parse the string they
+    have just checked, and the checker cannot see through a plain ``bool``.
+    """
     if not isinstance(value, str) or not value:
         return False
     try:

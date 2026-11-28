@@ -49,7 +49,38 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Mapping
 from typing import Final
+from typing import Protocol as TypingProtocol
+
+from labcairn.core.providers.protocol import ModelRequest
+from labcairn.providers.consent import OutboundConsent
+from labcairn.providers.credentials import Credential, ProviderSettings
+
+
+class _SmokeProcedure(TypingProtocol):
+    """The shape of the smoke procedure, as this script calls it.
+
+    A :class:`~typing.Protocol` and not a ``Callable``: the procedure is
+    called with keyword arguments -- ``credential`` and ``consent`` -- and
+    a plain ``Callable`` cannot say that they exist. **The ``consent``
+    parameter is in this signature because the real procedure requires
+    one**, and a signature that omitted it would be a signature that
+    described a call that cannot be made.
+    """
+
+    def __call__(
+        self,
+        settings: ProviderSettings,
+        *,
+        environ: Mapping[str, str] | None = ...,
+        credential: Credential | None = ...,
+        consent: OutboundConsent,
+    ) -> Mapping[str, object]: ...
+
+
+#: What ``_build_settings`` returns: the triple, or nothing.
+type _Built = tuple[_SmokeProcedure, ProviderSettings, Credential]
 
 KEY_VAR: Final = "LABCAIRN_PROVIDER_SMOKE_KEY"
 PROTOCOL_VAR: Final = "LABCAIRN_PROVIDER_SMOKE_PROTOCOL"
@@ -62,6 +93,28 @@ EXIT_NOT_CONFIGURED: Final = 2
 EXIT_UNREACHABLE: Final = 3
 
 
+class _TheOwnersOwnRun:
+    """The consent the live smoke procedure runs under.
+
+    **The procedure is outside the workspace's approval ledger.** The smoke is
+    run by the owner, with a credential they supplied for the purpose, and the
+    running of the command *is* the decision: ADR-0006 statement 3 asks that a
+    probe be consented to, and here the consent is the owner's act of running
+    it.
+
+    **It is not a second gate.** The probe asks this port before every request
+    it makes, exactly as it does in the product, and a port that said no would
+    stop the request before it was built.
+
+    The same port the tested procedure runs under
+    (``tests/test_real_provider_smoke.py``) -- one rule, two callers, rather
+    than two spellings of one rule that could drift apart.
+    """
+
+    def require(self, request: ModelRequest) -> None:
+        """Allow the request: the owner asked for this run."""
+
+
 def _fail(code: int, message: str, *detail: str) -> int:
     print(f"\n{code}: {message}", file=sys.stderr)
     for line in detail:
@@ -69,10 +122,21 @@ def _fail(code: int, message: str, *detail: str) -> int:
     return code
 
 
-def _build_settings():
-    """Construct ProviderSettings from the environment, or explain what is missing."""
-    from labcairn.providers.credentials import Credential
-    from labcairn.providers.pydantic_models import Protocol, ProviderSettings, smoke_test
+def _build_settings() -> tuple[_Built | None, int | None]:
+    """Construct ProviderSettings from the environment, or explain what is missing.
+
+    The first element is the ``(smoke_test, settings, credential)`` triple and
+    the second is the exit code: exactly one of them is set. The names are
+    imported inside the function -- the import is deferred so that a missing
+    configuration is reported in this script's own words rather than in an
+    import error -- and the annotation says what they are.
+    """
+    from labcairn.providers.credentials import (
+        Credential,
+        Protocol,
+        ProviderSettings,
+    )
+    from labcairn.providers.pydantic_models import smoke_test
 
     if not os.environ.get(KEY_VAR):
         return None, _fail(
@@ -140,7 +204,12 @@ def main() -> int:
     built, error = _build_settings()
     if error is not None:
         return error
-    smoke_test, settings, credential = built  # type: ignore[misc]
+    if built is None:
+        # Unreachable: ``_build_settings`` sets exactly one of the two. The
+        # checker cannot see that, so the branch is written out rather than
+        # silenced with a ``type: ignore`` that nothing then checks.
+        return EXIT_NOT_CONFIGURED
+    smoke_test, settings, credential = built
 
     print(f"  protocol   : {settings.protocol.value}")
     print(f"  model      : {settings.model}")
@@ -153,7 +222,14 @@ def main() -> int:
 
     print("\nSending live capability probes. This costs money.\n")
     try:
-        result = smoke_test(settings, credential=credential)
+        # **The consent is passed, and it was not.** The procedure asks the
+        # port before every request it makes, and the port it asks is
+        # required -- calling it without one raised ``TypeError`` on every
+        # real run, which is to say the script that exists to prove a
+        # provider works could never work. The dry run reached the print and
+        # returned, so the failure was invisible until the run that spent
+        # money was the one that failed.
+        result = smoke_test(settings, credential=credential, consent=_TheOwnersOwnRun())
     except Exception as exc:
         print(f"\nProbe failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         print(

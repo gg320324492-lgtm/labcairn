@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from labcairn.core.ids import OperationId, RunId, StageId, TaskId, new_id
 from labcairn.db.migrations import upgrade_to_head
@@ -243,7 +244,7 @@ def _stage_blocked_reason(db: Path) -> str | None:
     return row[0] if row else None
 
 
-def _reconciled_event_payload(db: Path) -> dict:
+def _reconciled_event_payload(db: Path) -> dict[str, Any]:
     import json
     import sqlite3
 
@@ -256,7 +257,8 @@ def _reconciled_event_payload(db: Path) -> dict:
         con.close()
     if row is None:
         raise AssertionError("no operation_reconciled event was written")
-    return json.loads(row[0])
+    payload: dict[str, Any] = json.loads(row[0])
+    return payload
 
 
 if __name__ == "__main__":

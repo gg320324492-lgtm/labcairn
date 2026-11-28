@@ -84,7 +84,7 @@ def _open(pdfplumber: Any, data: bytes, path: str) -> Any:
     return pdfplumber.open(_save(data, path))
 
 
-def _bands(chars: list[dict], min_gap: float) -> list[list[float]]:
+def _bands(chars: list[dict[str, Any]], min_gap: float) -> list[list[float]]:
     """Merge glyph x-extents, splitting wherever the gap exceeds min_gap."""
     edges = sorted((c["x0"], c["x1"]) for c in chars)
     merged = [list(edges[0])]
@@ -96,8 +96,8 @@ def _bands(chars: list[dict], min_gap: float) -> list[list[float]]:
     return merged
 
 
-def _groups(chars: list[dict]) -> dict[tuple[str, float], list[dict]]:
-    out: dict[tuple[str, float], list[dict]] = {}
+def _groups(chars: list[dict[str, Any]]) -> dict[tuple[str, float], list[dict[str, Any]]]:
+    out: dict[tuple[str, float], list[dict[str, Any]]] = {}
     for char in chars:
         out.setdefault((char["fontname"], round(char["size"], 2)), []).append(char)
     return out

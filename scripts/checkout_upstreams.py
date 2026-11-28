@@ -7,6 +7,7 @@ import json
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_VERSION = 1
@@ -74,7 +75,7 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def load_snapshot(out: Path) -> dict:
+def load_snapshot(out: Path) -> dict[str, Any]:
     """Return the previous manifest so a narrow run never erases earlier records.
 
     Study clones arrive in batches (``--group essential``, then ``--repo opencode``).

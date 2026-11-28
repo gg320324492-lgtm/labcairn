@@ -20,6 +20,7 @@ from __future__ import annotations
 import signal
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import FrameType
 
 PORT = int(sys.argv[1])
 DOSE = int(sys.argv[2])
@@ -52,7 +53,7 @@ def main() -> None:
     sys.stdout.write(f"writer-ready {PORT}\n")
     sys.stdout.flush()
 
-    def stop(_signum, _frame) -> None:
+    def stop(_signum: int, _frame: FrameType | None) -> None:
         """The group-ask: close the listener, exit 0, prove the ask worked."""
         server.server_close()
         sys.stdout.write("writer-stopped\n")

@@ -106,7 +106,8 @@ def test_files() -> list[str]:
 def load() -> dict[str, Any]:
     if not SHARD_FILE.is_file():
         return {"shards": {}, "costs": {}}
-    return json.loads(SHARD_FILE.read_text(encoding="utf-8"))
+    document: dict[str, Any] = json.loads(SHARD_FILE.read_text(encoding="utf-8"))
+    return document
 
 
 def shard_count(document: dict[str, Any]) -> int:
@@ -218,7 +219,7 @@ def files_outside_every_protected_leg(
 
 def repair_protected_legs(
     partitions: dict[str, list[list[str]]],
-    costs: dict[str, float],
+    costs: dict[str, dict[str, float]],
     protected: dict[str, set[int]],
 ) -> list[tuple[str, str, int, str]]:
     """Move every file outside every protected leg into one, by swapping.
@@ -249,8 +250,8 @@ def repair_protected_legs(
         for platform in PLATFORMS:
             if platform not in where or platform not in protected:
                 continue
-            cost = costs.get(platform, {}).get(Path(name).name, 0.0)
             platform_costs = costs.get(platform, {})
+            cost = platform_costs.get(Path(name).name, 0.0)
             platform_loads = _loads(partitions[platform], platform_costs)
             for index in sorted(protected[platform]):
                 for partner in partitions[platform][index]:

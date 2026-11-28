@@ -378,7 +378,13 @@ def is_refused(response: Any) -> bool:
     The status and the reason: a 403 with another reason is a different
     refusal, and one the operator would act on differently.
     """
-    return response.status_code == 403 and response.json()["reason"] == "approval_refused"
+    # The two conditions are compared separately and joined, rather than one
+    # expression that returns whatever the right-hand side returned: the
+    # response body is untyped, so a single expression yields ``Any`` and the
+    # checker cannot say the function returns a boolean.
+    if response.status_code != 403:
+        return False
+    return bool(response.json()["reason"] == "approval_refused")
 
 
 def changed_only(invalidation: Any, expected: str) -> bool:
@@ -677,7 +683,7 @@ def _walk_the_path(root: Path, session: Session) -> int:
 
     approval = make_approval(
         task_id=task_id,
-        operation_id=OperationId("00000000-0000-7000-8000-000000000001"),
+        operation_id=OperationId(uuid.UUID("00000000-0000-7000-8000-000000000001")),
         capability=CapabilityId.ANALYSIS_RUN.value,
         resource=workspace.path_in(MATERIAL_KEY, root_id),
         args=analysis_arguments(arguments),

@@ -55,7 +55,12 @@ def _stub_model_class() -> type:
     from paperqa.settings import make_default_litellm_model_list_settings
     from pydantic import PrivateAttr
 
-    class StubModel(LiteLLMModel):
+    # The base class is untyped: paper-qa ships no stubs, so ``LiteLLMModel``
+    # is ``Any`` to the checker, and a class cannot subclass ``Any``. The
+    # ignore names the one error code it covers, and ``warn_unused_ignores``
+    # is on -- so if paper-qa ever ships types, this line goes red rather
+    # than becoming a stale claim nothing checks.
+    class StubModel(LiteLLMModel):  # type: ignore[misc]
         _calls: list[str] = PrivateAttr(default_factory=list)
 
         def __init__(self) -> None:

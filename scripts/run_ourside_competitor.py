@@ -61,7 +61,7 @@ from evaluation.competitor_paperqa_run import (  # noqa: E402
     require_live_authorization,
 )
 from evaluation.paperqa_adapter import render_fixture  # noqa: E402
-from recovery_support import NULL_SINK, RecordingSink, arm, build_scenario, hash_bytes  # noqa: E402
+from recovery_support import RecordingSink, arm, build_scenario  # noqa: E402
 
 from labcairn.application.approvals import (  # noqa: E402
     ApprovalRequest,
@@ -89,6 +89,14 @@ from labcairn.providers.pydantic_models import (  # noqa: E402
     build_model,
     make_sniffer,
 )
+
+# ``NULL_SINK`` and ``hash_bytes`` are re-exported by ``recovery_support`` for
+# the tests that use it, but that helper's ``__all__`` does not name them and
+# the checker will not follow a re-export it cannot see.  They are imported
+# from the modules that define them, which is where a reader would look for
+# them anyway.
+from labcairn.recovery.contracts import hash_bytes  # noqa: E402
+from labcairn.recovery.executor import NULL_SINK  # noqa: E402
 from labcairn.reports.receipt import ArtifactKind  # noqa: E402
 from labcairn.runtime.lifecycle import TaskGoal  # noqa: E402
 from labcairn.security.approval import ApprovalLedger  # noqa: E402
@@ -589,9 +597,7 @@ def run_recovery_case(env: Any, scratch: Path, point: Any) -> bool:
         entered = recovery.mark_uncertain(after.task_id)
         if not entered:
             return False
-        outcome = recovery.reconcile(operation_id, expected_sha256=hash_bytes(RESOURCE_BODY))
-        if outcome is None:
-            return False
+        recovery.reconcile(operation_id, expected_sha256=hash_bytes(RESOURCE_BODY))
         return bool(counter.calls == 1)  # the crash attempt only: no second write
 
     if point.value == "after_confirm_before_notify":
@@ -623,9 +629,7 @@ def run_recovery_case(env: Any, scratch: Path, point: Any) -> bool:
         entered = recovery.mark_uncertain(after.task_id)
         if not entered:
             return False
-        outcome = recovery.reconcile(operation_id, expected_sha256=hash_bytes(RESOURCE_BODY))
-        if outcome is None:
-            return False
+        recovery.reconcile(operation_id, expected_sha256=hash_bytes(RESOURCE_BODY))
         after.executor().replay(
             operation_id,
             effect=counter.plan(RESOURCE_KEY, RESOURCE_BODY),
