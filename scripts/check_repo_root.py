@@ -111,8 +111,16 @@ def _answer_on_any_console() -> None:
     something irreversible.
     """
     for stream in (sys.stdout, sys.stderr):
+        # The stream is asked for the method rather than the method being
+        # called on it, because ``sys.stdout`` is typed as ``TextIO | Any``:
+        # a test's capture object has no ``reconfigure`` at all. The
+        # ``contextlib.suppress`` below says the same thing for the streams
+        # that have the method and refuse to use it.
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
         with contextlib.suppress(AttributeError, ValueError):  # not a TextIOBase
-            stream.reconfigure(errors="replace")
+            reconfigure(errors="replace")
 
 
 def main() -> int:

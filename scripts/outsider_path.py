@@ -83,7 +83,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 # --------------------------------------------------------------------------- #
 # Where things are
@@ -805,7 +805,7 @@ def the_pinned_pnpm(web: Path) -> str:
     """
     manifest = json.loads((web / "package.json").read_text(encoding="utf-8"))
     declared = manifest.get("packageManager", "")
-    if not declared.startswith("pnpm@"):
+    if not isinstance(declared, str) or not declared.startswith("pnpm@"):
         msg = (
             f"web/package.json declares no pnpm version ({declared!r}), so the "
             "script cannot know which pnpm to use"
@@ -928,7 +928,7 @@ def sweep_the_readme_commands(
 
     for command in README_COMMANDS:
         reduced = mode != "reviewer" and command.in_suite_argv is not None
-        argv = list(command.in_suite_argv if reduced else command.argv)
+        argv = list(command.in_suite_argv if reduced and command.in_suite_argv else command.argv)
         assert argv
         if argv[0] == "pnpm":
             argv = [*web_prefix, *argv[1:]]
@@ -1030,7 +1030,21 @@ trial series a row belongs to.
 """
 
 
-def _recompute_the_report(layer: Any, request: Any, moment: datetime) -> dict[str, str]:
+class Recomputation(TypedDict):
+    """What a second rendering of the report said.
+
+    **A named shape and not a ``dict[str, object]``**, because the walk hands
+    ``attempted`` to a check that takes a boolean and slices ``outcome`` as a
+    string: with an untyped dictionary the checker could not see either, and
+    the claim it was checking was never really checked.
+    """
+
+    attempted: bool
+    outcome: str
+    rendered: str
+
+
+def _recompute_the_report(layer: Any, request: Any, moment: datetime) -> Recomputation:
     """What happens when the report is rendered again from the revised bytes.
 
     **The answer is recorded, not asserted.** Whether the report can be
@@ -1038,6 +1052,11 @@ def _recompute_the_report(layer: Any, request: Any, moment: datetime) -> dict[st
     product on the day, and a walk that insisted on either answer would fail
     the day the product changed. So the walk asks, and writes down what it was
     told — a revision, or a refusal that names itself.
+
+    ``attempted`` is a **boolean**, because the walk hands it to a check that
+    takes a boolean: a recorder's ``check`` takes the condition and raises
+    when it does not hold, so a string there would be truthy whatever it said
+    and the claim would never be checked.
     """
     from labcairn.application import render_report
     from labcairn.application.refusal import ApplicationRefusedError
@@ -1046,13 +1065,13 @@ def _recompute_the_report(layer: Any, request: Any, moment: datetime) -> dict[st
         rendered = render_report(layer, request, now=moment)
     except ApplicationRefusedError as refused:
         return {
-            "attempted": "yes",
+            "attempted": True,
             "outcome": f"refused ({refused.reason.value}): {refused.detail}",
             "rendered": "",
         }
     layer.store.session.commit()
     return {
-        "attempted": "yes",
+        "attempted": True,
         "outcome": f"rendered as v{rendered.receipt.revision}",
         "rendered": rendered.receipt.receipt_id,
     }
@@ -1509,7 +1528,7 @@ def the_workspace_walk(spec: dict[str, Any], recorder: Recorder, report: dict[st
 
         approval = make_approval(
             task_id=task_id,
-            operation_id=OperationId("00000000-0000-7000-8000-0000000000a1"),
+            operation_id=OperationId(uuid.UUID("00000000-0000-7000-8000-0000000000a1")),
             capability=CapabilityId.ANALYSIS_RUN.value,
             resource=workspace_binding.path_in(TABLE_NAME, root_id),
             args=analysis_arguments(arguments),
@@ -1900,7 +1919,7 @@ def the_workspace_walk(spec: dict[str, Any], recorder: Recorder, report: dict[st
         root_id = workspace_binding.source_roots[0].root_id
         approval = make_approval(
             task_id=task_id,
-            operation_id=OperationId("00000000-0000-7000-8000-0000000000a2"),
+            operation_id=OperationId(uuid.UUID("00000000-0000-7000-8000-0000000000a2")),
             capability=CapabilityId.ANALYSIS_RUN.value,
             resource=workspace_binding.path_in(TABLE_NAME, root_id),
             args=analysis_arguments(arguments),
@@ -2211,7 +2230,8 @@ def service_get_bytes(service: dict[str, Any], path: str) -> bytes:
         f"{service['origin']}{path}", headers={"Origin": service["origin"]}
     )
     with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read()
+        payload: bytes = response.read()
+        return payload
 
 
 # --------------------------------------------------------------------------- #
@@ -2303,11 +2323,11 @@ def main() -> int:
         report: dict[str, Any] = {"mode": spec["mode"]}
         try:
             the_workspace_walk(spec, recorder, report)
-        except Exception as failure:
+        except Exception as walk_failure:
             # Any failure at all, not only a claim that did not hold: a run
             # that crashed has still got a report to write, and a report that
             # says what happened is worth more than a stack trace in a log.
-            error = f"{type(failure).__name__}: {failure}"
+            error = f"{type(walk_failure).__name__}: {walk_failure}"
             print(f"\nFAILED: {error}", file=sys.stderr)
         report["checks"] = recorder.checks
         report["error"] = error
@@ -2370,14 +2390,14 @@ def main() -> int:
             walk.get("exit_code") == 0,
             str(walk.get("error") or walk.get("stderr", ""))[-600:],
         )
-    except AssertionError as error:
-        failure = str(error)
-        print(f"\nFAILED: {error}", file=sys.stderr)
-    except FileNotFoundError as error:
+    except AssertionError as assertion_failure:
+        failure = str(assertion_failure)
+        print(f"\nFAILED: {assertion_failure}", file=sys.stderr)
+    except FileNotFoundError as missing_failure:
         # A tool the README names is missing, and the script cannot run the
         # README's commands without it. That is a refusal, not a crash.
-        failure = str(error)
-        print(f"\nFAILED: {error}", file=sys.stderr)
+        failure = str(missing_failure)
+        print(f"\nFAILED: {missing_failure}", file=sys.stderr)
 
     report = {
         "mode": arguments.mode,

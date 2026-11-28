@@ -30,6 +30,7 @@ import json
 import os
 import sys
 import tempfile
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -142,7 +143,7 @@ async def _live_answer(model_name: str, question: str, material: str) -> str:
     return str(session.answer)
 
 
-def _live_execute(model_name: str):
+def _live_execute(model_name: str) -> Callable[[Any, dict[str, bytes]], str]:
     """The seam ``run_planned_cases`` executes cases through, for real."""
 
     def execute_case(case: Any, inputs: dict[str, bytes]) -> str:

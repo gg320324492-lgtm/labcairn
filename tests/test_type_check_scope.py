@@ -1,0 +1,236 @@
+"""The type checker's scope, watched.
+
+**The property.** Every Python file the repository ships is inside the
+type checker's scope, and the checker is clean over that scope.
+
+**Why it needs watching.** The scope is a list of paths in
+``pyproject.toml``'s ``[tool.mypy] files``. It was
+``["src", "conftest.py", "tests"]``, and it left four directories out:
+``scripts/``, ``examples/``, ``migrations/`` and ``shell/``. Measured on
+2026-11-28, ``mypy --strict .`` over the whole tree found **95 errors** and
+the package alone was clean — so the hole was not in the code the tree
+holds to the checker, it was in the code the tree *ships* and that nobody
+runs.
+
+**Why the hole is the dangerous shape.** A file the checker never sees is
+a file whose type errors nobody finds, and the checker staying green is
+the *report* of that. The scripts are the ones a person runs by hand — the
+outsider's path, the licence watch, the archive extraction, the twelve-row
+closeout — and the demonstrations are the ones a gate was accepted on. This
+witness is what says the scope is what the tree says it is, rather than
+leaving it to a list nobody re-reads.
+
+**The three claims, and what would make each red.**
+
+* ``test_every_python_file_is_inside_the_type_checkers_scope`` — a Python
+  file in no path the configuration names. It fails with the file's own
+  path, so the gap is named rather than summarised. **A file outside the
+  scope is a file the type checker never sees**, and every other check
+  would stay green while it went.
+* ``test_the_scope_covers_every_directory_that_ships_python`` — a
+  top-level directory holding Python that the scope does not name. This
+  is the coarser reading of the same property, and it fails for a
+  *directory* so that the gap is obvious before the file is.
+* ``test_the_type_checker_is_clean_over_its_scope`` — the checker itself,
+  run the way the CI job runs it. It is the slowest witness in the file
+  and it is marked so, because it takes seconds and the other two take
+  milliseconds.
+
+**Why the scope is read from the configuration and not hard-coded here.**
+A witness that carries its own copy of the paths it watches cannot notice
+the paths being changed — it would keep checking the old list and stay
+green. The list is read out of ``pyproject.toml``, so the check is against
+what the checker will actually do.
+
+**What the dot-directories are.** ``.github`` is named in the scope
+because mypy skips dot-directories when it walks a tree: ``mypy --strict
+.`` does not reach it, and ``files`` is the only way in. The two scripts
+there build the CI partition, so a mistake in them is a mistake in which
+tests CI runs at all. ``.git``, ``.venv`` and the build outputs are
+excluded for the ordinary reason: they are not the repository's source.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+#: The directories that are not the repository's source, and are not the
+#: repository's source because they are not *in* the repository: a virtual
+#: environment, a checkout's metadata, and the caches the tools write.
+_NOT_SOURCE = frozenset(
+    {
+        ".git",
+        ".venv",
+        ".mypy_cache",
+        ".ruff_cache",
+        ".pytest_cache",
+        "node_modules",
+        "__pycache__",
+        "dist",
+        "build",
+        ".eggs",
+    }
+)
+
+
+def _python_files(root: Path) -> list[Path]:
+    """Every Python file the repository ships.
+
+    Walks the tree rather than reading the checker's own file list, because
+    the claim is about the *repository* and the checker's list is one of the
+    things under test.
+    """
+    found: list[Path] = []
+    for path in root.rglob("*.py"):
+        parts = set(path.relative_to(root).parts)
+        if parts & _NOT_SOURCE:
+            continue
+        found.append(path)
+    return sorted(found)
+
+
+def _scope(root: Path) -> list[str]:
+    """The paths the type checker is told to look at."""
+    document = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    files = document["tool"]["mypy"].get("files")
+    assert isinstance(files, list), (
+        "[tool.mypy] files must be a list of paths; the type checker's scope is "
+        f"read from it and found {files!r}"
+    )
+    return [str(entry) for entry in files]
+
+
+def _covered(root: Path, scope: list[str]) -> set[Path]:
+    """The files the scope names, resolved the way the checker resolves them.
+
+    A path in the scope is a *file* or a *directory*. A directory covers
+    every Python file under it; a file covers itself.
+    """
+    covered: set[Path] = set()
+    for entry in scope:
+        candidate = root / entry
+        if candidate.is_file():
+            if candidate.suffix == ".py":
+                covered.add(candidate.resolve())
+            continue
+        if not candidate.is_dir():
+            # A path that names nothing is a scope entry that cannot cover
+            # anything. It is reported by the coverage test rather than
+            # silently ignored here, so it cannot hide a real gap.
+            continue
+        for path in candidate.rglob("*.py"):
+            parts = set(path.relative_to(root).parts)
+            if parts & _NOT_SOURCE:
+                continue
+            covered.add(path.resolve())
+    return covered
+
+
+def _top_level_python_directories(root: Path) -> set[str]:
+    """The top-level directories that hold Python the repository ships."""
+    directories: set[str] = set()
+    for path in _python_files(root):
+        relative = path.relative_to(root)
+        if len(relative.parts) > 1:
+            directories.add(relative.parts[0])
+    return directories
+
+
+def test_every_python_file_is_inside_the_type_checkers_scope(repo_root: Path) -> None:
+    """No Python file is outside the paths the type checker is told to look at.
+
+    **What would make this red.** A script, a demonstration, a migration or
+    a fixture added outside the scope. The failure names the file's own
+    path, because "one file is uncovered" is not an actionable message and
+    "scripts/new_tool.py" is.
+    """
+    scope = _scope(repo_root)
+    covered = _covered(repo_root, scope)
+    uncovered = [
+        path.relative_to(repo_root).as_posix()
+        for path in _python_files(repo_root)
+        if path.resolve() not in covered
+    ]
+    assert not uncovered, (
+        "these Python files are in no path the type checker's scope names, so "
+        "the type checker never sees them and every other check stays green "
+        "while they rot:\n"
+        + "\n".join(f"  {name}" for name in uncovered)
+        + f"\nthe scope is: {scope}"
+    )
+
+
+def test_the_scope_covers_every_directory_that_ships_python(repo_root: Path) -> None:
+    """Every top-level directory holding Python is named in the scope.
+
+    **The coarser reading of the same property, and it exists because the
+    finer one is easy to satisfy by accident.** A single file left out
+    names one file; a directory left out names a *class* of file, and the
+    next one added to it is out too. The failure names the directory.
+
+    The directories that are not the repository's source are excluded, and
+    the exclusion list is stated in the module: a virtual environment, a
+    checkout's metadata, and the caches the tools write.
+    """
+    scope = _scope(repo_root)
+    named = {entry.rstrip("/").replace("\\", "/") for entry in scope}
+    uncovered = sorted(
+        directory
+        for directory in _top_level_python_directories(repo_root)
+        if directory not in named
+    )
+    assert not uncovered, (
+        "these directories ship Python and the type checker's scope does not "
+        "name them, so every Python file in them is invisible to the "
+        "checker:\n" + "\n".join(f"  {name}" for name in uncovered) + f"\nthe scope is: {scope}"
+    )
+
+
+def test_the_scope_names_only_paths_that_exist(repo_root: Path) -> None:
+    """Every path in the scope names something that is there.
+
+    **What would make this red.** A directory renamed, or a scope entry
+    left behind after a move. The scope would still name it, the checker
+    would still pass, and the directory it was written to protect would
+    have stopped being checked — silently, because a scope entry that
+    names nothing is not an error to the checker.
+    """
+    missing = [entry for entry in _scope(repo_root) if not (repo_root / entry).exists()]
+    assert not missing, (
+        "these paths are in the type checker's scope but name nothing in the "
+        "tree, so they protect nothing:\n" + "\n".join(f"  {name}" for name in missing)
+    )
+
+
+@pytest.mark.e2e
+def test_the_type_checker_is_clean_over_its_scope(repo_root: Path) -> None:
+    """The checker itself, run the way the CI job runs it.
+
+    **The way the CI job runs it**: ``uv run mypy`` with no path argument,
+    so the ``files`` list in ``pyproject.toml`` is what decides. A checker
+    run over some other set of paths would pass whether or not the
+    configured scope was clean, and then it would be a witness of nothing.
+
+    **Why it is marked e2e.** It takes seconds and the other three
+    witnesses take milliseconds, and a witness that makes every run of the
+    file slow is a witness people stop running.
+    """
+    result = subprocess.run(
+        [sys.executable, "-m", "mypy", "--strict"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=900,
+    )
+    assert result.returncode == 0, (
+        "the type checker is not clean over the scope it is configured with:\n"
+        f"{result.stdout}\n{result.stderr}"
+    )

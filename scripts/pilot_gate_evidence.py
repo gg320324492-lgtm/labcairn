@@ -1802,7 +1802,11 @@ class Collector:
             "rule_count": len(rules),
             "ledger_source_count": len(sources),
         }
-        read_from = ("GET /guidance/rules", "GET /sources")
+        # Annotated at the first binding because it grows: the check reads
+        # three routes by the time the chain is consulted, and a binding the
+        # checker had inferred as a two-tuple would have said so at the
+        # second assignment.
+        read_from: tuple[str, ...] = ("GET /guidance/rules", "GET /sources")
         if not rules:
             return SlotCheck(
                 "G3-2",
