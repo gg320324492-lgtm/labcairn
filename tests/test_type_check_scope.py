@@ -64,6 +64,7 @@ import pytest
 #: environment, a checkout's metadata, and the caches the tools write.
 _NOT_SOURCE = frozenset(
     {
+        ".claude",
         ".git",
         ".venv",
         ".mypy_cache",
@@ -85,8 +86,24 @@ def _python_files(root: Path) -> list[Path]:
     the claim is about the *repository* and the checker's list is one of the
     things under test.
     """
+    # **The files the repository ships, and not the files on the disk.**
+    # A walk finds what is there: another window's worktree, this project's
+    # own scratch directory, a half-written file from a killed run. None of
+    # them is shipped, and mypy's scope names paths, not whatever happens
+    # to be under them -- so the list to judge is the tracked one.
+    listed = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "--", "*.py"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    ).stdout
     found: list[Path] = []
-    for path in root.rglob("*.py"):
+    for name in listed.splitlines():
+        if not name:
+            continue
+        path = root / name
         parts = set(path.relative_to(root).parts)
         if parts & _NOT_SOURCE:
             continue
