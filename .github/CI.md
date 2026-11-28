@@ -12,6 +12,20 @@ Four kinds of job:
 | job | workflow | runner | what it runs |
 | --- | --- | --- | --- |
 | `lint` | `python.yml` | `ubuntu-latest`, one runner, no matrix | `ruff check .`, `ruff format --check .`, `mypy --strict` |
+
+**What `mypy --strict` covers.** It is run with **no path argument**, so the
+`[tool.mypy] files` list in `pyproject.toml` decides — and that list names
+**every Python file the repository ships**: `src`, `conftest.py`, `tests`,
+`scripts`, `examples`, `migrations`, `shell` and `.github`. The scope was
+widened from the package alone on 2026-11-28, when `mypy --strict .` over
+the whole tree found **95 errors** in the four directories the list had
+left out; all of them are closed, and the two real defects that were among
+them are described in
+`docs/acceptance/type-check-scope-2026-11-28.md`. **The scope is watched**
+by `tests/test_type_check_scope.py`, which fails if a Python file is in no
+path the list names — so a script added outside the scope is a file the
+type checker never sees, and every other check would stay green while it
+went.
 | `python-quality (${{ matrix.os }}, shard N)` | `python.yml` | 2 platforms × 6 shards = 12 jobs | `pytest` on that shard's files only |
 | `evaluation` | `python.yml` | `ubuntu-latest`, one runner, no matrix, **schedule event only** | `python -m tests.evaluation --classes unit,integration,negative,e2e,repository` |
 | `shell-test (${{ matrix.os }})` | `shell.yml` | 2 platforms = 2 jobs | `node --test 'test/*.test.mjs'` in `shell/` |

@@ -253,6 +253,47 @@ class Finding:
         }
 
 
+@dataclass(frozen=True)
+class IssueJudgement:
+    """What the run decided about one issue.
+
+    **A dataclass and not a ``dict[str, object]``.** The judgement is built
+    once, read in four places and written into the JSON artefact, and the
+    dictionary spelling left every reader to guess what the values were: the
+    checker read ``judgement["required_rows"]`` as an ``object`` and could not
+    tell that it is a list of row ids. The named fields say what each value
+    is, and the check that reads them can be trusted.
+    """
+
+    issue: str
+    title: str
+    verdict: str
+    required_rows: list[str]
+    missing_rows: list[str]
+    unmet: list[dict[str, str]]
+    blocked_by: list[str]
+    conditions: list[dict[str, str]]
+    owner_conditions: list[str]
+    owner_conditions_outstanding: list[str]
+    precondition: str
+
+    def as_dict(self) -> dict[str, object]:
+        """The JSON shape, so the artefact and the report still agree."""
+        return {
+            "issue": self.issue,
+            "title": self.title,
+            "verdict": self.verdict,
+            "required_rows": list(self.required_rows),
+            "missing_rows": list(self.missing_rows),
+            "unmet": list(self.unmet),
+            "blocked_by": list(self.blocked_by),
+            "conditions": list(self.conditions),
+            "owner_conditions": list(self.owner_conditions),
+            "owner_conditions_outstanding": list(self.owner_conditions_outstanding),
+            "precondition": self.precondition,
+        }
+
+
 @dataclass
 class Report:
     """Everything the run noticed, and everything it decided."""
@@ -269,7 +310,7 @@ class Report:
     rows: list[dict[str, str]] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     row_judgements: list[dict[str, str]] = field(default_factory=list)
-    issue_judgements: list[dict[str, object]] = field(default_factory=list)
+    issue_judgements: list[IssueJudgement] = field(default_factory=list)
     written: list[Path] = field(default_factory=list)
 
     def add(self, severity: str, scope: str, subject: str, message: str) -> None:
@@ -1162,19 +1203,19 @@ def judge_issues(report: Report, declarations: Declarations) -> None:
             verdict = "CLOSED-READY"
 
         report.issue_judgements.append(
-            {
-                "issue": str(rule.number),
-                "title": rule.title,
-                "verdict": verdict,
-                "required_rows": required,
-                "missing_rows": missing,
-                "unmet": unmet,
-                "blocked_by": blocked,
-                "conditions": conditions,
-                "owner_conditions": list(rule.owner_conditions),
-                "owner_conditions_outstanding": owner_gaps,
-                "precondition": str(rule.precondition) if rule.precondition else "",
-            }
+            IssueJudgement(
+                issue=str(rule.number),
+                title=rule.title,
+                verdict=verdict,
+                required_rows=required,
+                missing_rows=missing,
+                unmet=unmet,
+                blocked_by=blocked,
+                conditions=conditions,
+                owner_conditions=list(rule.owner_conditions),
+                owner_conditions_outstanding=owner_gaps,
+                precondition=str(rule.precondition) if rule.precondition else "",
+            )
         )
 
 
@@ -1271,12 +1312,12 @@ def render_closure_table(report: Report) -> str:
     lines.append("")
 
     for judgement in report.issue_judgements:
-        issue = judgement["issue"]
-        lines.append(f"## Issue #{issue} - {judgement['title']}")
+        issue = judgement.issue
+        lines.append(f"## Issue #{issue} - {judgement.title}")
         lines.append("")
-        lines.append(f"**Verdict: {judgement['verdict']}**")
+        lines.append(f"**Verdict: {judgement.verdict}**")
         lines.append("")
-        required = judgement["required_rows"]
+        required = judgement.required_rows
         lines.append(
             f"Rows this issue's closure condition needs: {len(required)} of this rerun's twelve."
         )
@@ -1284,42 +1325,42 @@ def render_closure_table(report: Report) -> str:
         for row_id in required:
             lines.append(f"- `{row_id}`")
         lines.append("")
-        if judgement["precondition"]:
+        if judgement.precondition:
             lines.append(
-                f"**Precondition:** #{judgement['precondition']}'s fix is a "
+                f"**Precondition:** #{judgement.precondition}'s fix is a "
                 "precondition of this issue's evidence. A construct fix is "
                 "only shown to be a fix once the caption is seen on every "
                 "host that opens the file, and on Word the caption cannot be "
                 f"seen while Word refuses the file, which is "
-                f"#{judgement['precondition']}."
+                f"#{judgement.precondition}."
             )
             lines.append("")
         lines.append("| condition | row | status | what the row says |")
         lines.append("|---|---|---|---|")
-        for condition in judgement["conditions"]:
+        for condition in judgement.conditions:
             lines.append(
                 f"| {condition['id']} | `{condition['row_id']}` | "
                 f"{condition['status']} | {condition['detail']} |"
             )
         lines.append("")
-        if judgement["unmet"]:
+        if judgement.unmet:
             lines.append("### What is unmet")
             lines.append("")
-            for item in judgement["unmet"]:
+            for item in judgement.unmet:
                 lines.append(f"- `{item['row_id']}` - {item['condition']}: {item['detail']}")
             lines.append("")
-        if judgement["blocked_by"]:
+        if judgement.blocked_by:
             lines.append("### What blocks the evidence")
             lines.append("")
-            for item in judgement["blocked_by"]:
-                lines.append(f"- {item}")
+            for blocker in judgement.blocked_by:
+                lines.append(f"- {blocker}")
             lines.append("")
-        outstanding = judgement["owner_conditions_outstanding"]
+        outstanding = judgement.owner_conditions_outstanding
         lines.append("### The owner's part")
         lines.append("")
         lines.append(
             "Conditions only a person can settle: "
-            + ", ".join(f"`{c}`" for c in judgement["owner_conditions"])
+            + ", ".join(f"`{c}`" for c in judgement.owner_conditions)
             + "."
         )
         if outstanding:
@@ -1331,8 +1372,8 @@ def render_closure_table(report: Report) -> str:
             )
         lines.append("")
 
-    for issue, note in OUT_OF_SCOPE.items():
-        lines.append(f"## Issue #{issue} - not in this round's scope")
+    for out_of_scope_issue, note in OUT_OF_SCOPE.items():
+        lines.append(f"## Issue #{out_of_scope_issue} - not in this round's scope")
         lines.append("")
         lines.append(note)
         lines.append("")
@@ -1361,7 +1402,7 @@ def render_manifest(report: Report, outputs: Sequence[Path]) -> str:
         },
         "findings": [finding.as_dict() for finding in report.findings],
         "rows": report.row_judgements,
-        "issues": report.issue_judgements,
+        "issues": [judgement.as_dict() for judgement in report.issue_judgements],
         "out_of_scope": {str(issue): note for issue, note in OUT_OF_SCOPE.items()},
         "written": [str(path) for path in outputs],
     }
@@ -1586,9 +1627,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(closure_text)
 
     blockers = len(report.blockers())
-    verdicts = {
-        str(judgement["issue"]): judgement["verdict"] for judgement in report.issue_judgements
-    }
+    verdicts = {judgement.issue: judgement.verdict for judgement in report.issue_judgements}
     if not args.json:
         sys.stdout.write(
             f"run {report.run_id}: {blockers} blocker(s), "

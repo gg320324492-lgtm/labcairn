@@ -39,15 +39,19 @@ from labcairn.core.providers import (
     ScriptDeviationError,
     Unknown,
     UnknownReason,
+    UnmeasuredQuantityError,
     require_known,
 )
 from labcairn.core.providers.transcripts import TOOL_CALL_OK, USAGE_ABSENT, USAGE_ZERO
-from labcairn.providers.budget import (
-    BudgetEnforcementUnavailableError,
-    BudgetGuard,
-    LedgerSnapshot,
-    RunBudget,
-)
+
+# ``BudgetEnforcementUnavailableError`` and ``LedgerSnapshot`` are imported
+# from the modules that define them rather than from ``providers.budget``,
+# which re-exports them: ``providers.budget`` has no ``__all__``, so the
+# checker will not follow a re-export it cannot see, and the demonstration's
+# import would fail the type check for a name the module does have.
+from labcairn.providers.budget import BudgetGuard, RunBudget
+from labcairn.providers.errors import BudgetEnforcementUnavailableError
+from labcairn.providers.ledger import LedgerSnapshot
 from labcairn.runtime.event import Event, EventTransition, EventType
 from labcairn.runtime.operation import ApprovalState
 from labcairn.security.approval import (
@@ -58,7 +62,7 @@ from labcairn.security.approval import (
 )
 from labcairn.security.capabilities import CapabilityId
 from labcairn.security.paths import PathRefusedError
-from labcairn.security.policy import Permission, PermissionPolicy, Rule
+from labcairn.security.policy import Permission, PermissionPolicy, ResourceRef, Rule
 from labcairn.workspace import Workspace
 from labcairn.workspace.roots import WorkspaceError
 
@@ -126,7 +130,7 @@ def run_allowed_operation(workspace: Workspace, outputs: Path, policy: Permissio
     decision = policy.evaluate(
         task_id=workspace.task_id,
         capability=CapabilityId.FS_WRITE,
-        resource=target,
+        resource=ResourceRef.from_canonical(target),
     )
     check(
         "write is ASK, not silently allowed", decision.permission is Permission.ASK, decision.reason
@@ -240,7 +244,9 @@ def refuse_source_write(workspace: Workspace, sources: Path, policy: PermissionP
     """Writing to the original material is refused structurally, not by a rule."""
     target = workspace.canonicalize(sources / "measurements.csv")
     decision = policy.evaluate(
-        task_id=workspace.task_id, capability=CapabilityId.FS_WRITE, resource=target
+        task_id=workspace.task_id,
+        capability=CapabilityId.FS_WRITE,
+        resource=ResourceRef.from_canonical(target),
     )
     check(
         "writing to source material is denied",
@@ -256,7 +262,11 @@ def refuse_unknown_capability(
 ) -> None:
     """An unknown capability id fails closed even under `ALLOW **`."""
     target = workspace.canonicalize(outputs / "anything.md")
-    decision = policy.evaluate(task_id=workspace.task_id, capability="fs.teleport", resource=target)
+    decision = policy.evaluate(
+        task_id=workspace.task_id,
+        capability="fs.teleport",
+        resource=ResourceRef.from_canonical(target),
+    )
     check(
         "an unknown capability is denied", decision.permission is Permission.DENY, decision.reason
     )
@@ -268,7 +278,9 @@ def refuse_unknown_capability(
         ]
     )
     still = ordered_the_other_way.evaluate(
-        task_id=workspace.task_id, capability="fs.teleport", resource=target
+        task_id=workspace.task_id,
+        capability="fs.teleport",
+        resource=ResourceRef.from_canonical(target),
     )
     check("an ALLOW ** rule cannot rescue it", still.permission is Permission.DENY, still.reason)
 
@@ -279,7 +291,9 @@ def refuse_unapproved_outbound(
     """A model request with no consent rule is refused before any send."""
     target = workspace.canonicalize(outputs / "outbound")
     decision = policy.evaluate(
-        task_id=workspace.task_id, capability=CapabilityId.MODEL_REQUEST, resource=target
+        task_id=workspace.task_id,
+        capability=CapabilityId.MODEL_REQUEST,
+        resource=ResourceRef.from_canonical(target),
     )
     check("unapproved outbound is denied", decision.permission is Permission.DENY, decision.reason)
 
@@ -342,7 +356,9 @@ def refuse_imported_text(sources: Path, policy: PermissionPolicy, workspace: Wor
     before = policy.digest()
     target = workspace.canonicalize(sources / "notes.md")
     decision = policy.evaluate(
-        task_id=workspace.task_id, capability=CapabilityId.FS_WRITE, resource=target
+        task_id=workspace.task_id,
+        capability=CapabilityId.FS_WRITE,
+        resource=ResourceRef.from_canonical(target),
     )
     check(
         "a document cannot grant permission",
@@ -361,16 +377,31 @@ def demo_usage_semantics() -> None:
     measured_zero = Known(0)
     unknown = Unknown(UnknownReason.PROVIDER_OMITTED)
     check("Known(0) is a measurement", measured_zero == Known(0))
-    check("Unknown is not Known(0)", unknown != measured_zero)
+    # The two are unrelated classes, so the checker reads this comparison as
+    # one that can never be true and says so. **The claim is about the
+    # runtime, and it holds there**: a dataclass compares equal only to its
+    # own class, so an ``Unknown`` is never a ``Known(0)`` however the zero
+    # was measured. The demonstration is showing that, so the comparison
+    # stays; the ignore names the one code it covers, and
+    # ``warn_unused_ignores`` is on, so the line goes red if the checker
+    # ever stops objecting.
+    check("Unknown is not Known(0)", unknown != measured_zero)  # type: ignore[comparison-overlap]
     try:
         int(unknown)  # type: ignore[call-overload]
         raise AssertionError("FAILED: Unknown coerced to int")
     except TypeError:
         check("Unknown cannot be coerced to a number", True)
     try:
-        require_known(unknown, what="cost")
+        require_known(unknown)
         raise AssertionError("FAILED: require_known accepted an Unknown")
-    except Exception:
+    except UnmeasuredQuantityError:
+        # **The specific error, and not ``Exception``.** The call used to
+        # carry a ``what="cost"`` argument that the function does not have, so
+        # it raised ``TypeError`` -- and a handler that catches ``Exception``
+        # cannot tell that refusal from the one the demonstration is about.
+        # The claim "require_known refuses an Unknown" was therefore satisfied
+        # by a call that never reached the refusal. Naming the error is what
+        # makes the claim mean what it says.
         check("require_known refuses an Unknown", True)
 
 

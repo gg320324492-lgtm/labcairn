@@ -431,7 +431,12 @@ def _walk_the_chain(root: Path, session: Session) -> int:
     for issue in issues:
         print(f"   {issue.issue_key}: {len(issue.feedback_ids)} comments, one issue")
     check(len(issues) == 1, "the two comments are one recurring issue")
-    check(issues[0].feedback_ids and len(issues[0].feedback_ids) == 2, "the issue names both rows")
+    # **The count is the condition, and not the tuple.** The expression used
+    # to be ``issues[0].feedback_ids and len(issues[0].feedback_ids) == 2``,
+    # which yields the *tuple* when it is non-empty -- and a tuple is
+    # truthy, so the check passed for any non-empty tuple at all. The
+    # condition is that there are two rows, and that is what is written down.
+    check(len(issues[0].feedback_ids) == 2, "the issue names both rows")
 
     unaddressed = list_unaddressed(context, project_id="proj-1")
     print(f"\n   the later version's comment, listed as unanswered: {len(unaddressed)}")
@@ -458,7 +463,10 @@ def _walk_the_chain(root: Path, session: Session) -> int:
     )
 
     # -- 9. the stream ---------------------------------------------------------------- #
-    events = events_after(session, TaskId(str(created.task.task_id)))
+    # The id is already a UUID; ``str(...)`` turned it back into a string
+    # and the checker would not let a string stand where a ``TaskId`` is
+    # asked for. The id itself is what is passed.
+    events = events_after(session, TaskId(created.task.task_id))
     chain_types = [
         event.type
         for event in events

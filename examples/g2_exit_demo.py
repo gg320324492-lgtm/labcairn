@@ -27,6 +27,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from sqlalchemy import Engine
+
 from labcairn.core.ids import (
     OperationId,
     RunId,
@@ -37,9 +39,13 @@ from labcairn.core.ids import (
 from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.repository import TaskStore
 from labcairn.db.session import create_db_engine, create_session_factory
-from labcairn.recovery.executor import SideEffect
+
+# ``SideEffect`` is defined in ``recovery.contracts``; ``recovery.executor``
+# does not name it in its ``__all__``, so the checker will not follow the
+# re-export and the import is made from the module that defines it.
+from labcairn.recovery.contracts import SideEffect
 from labcairn.recovery.resume import MaterialResolver, ResumeCoordinator
-from labcairn.runtime.event import EventTransition
+from labcairn.runtime.event import EventTransition, EventType
 from labcairn.runtime.lifecycle import Run, RunStatus, Stage, StageStatus, Task, TaskGoal
 from labcairn.runtime.operation import Checkpoint, Operation, OperationState
 
@@ -73,7 +79,7 @@ def rule(title: str) -> None:
     print(f"\n{'=' * 78}\n{title}\n{'=' * 78}")
 
 
-def _store(db: Path) -> tuple[TaskStore, object]:
+def _store(db: Path) -> tuple[TaskStore, Engine]:
     upgrade_to_head(db)
     engine = create_db_engine(db)
     factory = create_session_factory(engine)
@@ -136,7 +142,7 @@ def main() -> int:
             )
         )
         w.emit(
-            "operation_intent",
+            EventType.OPERATION_INTENT,
             run_id=run_id,
             stage_id=stage_id,
             operation_id=operation_id,
@@ -150,7 +156,7 @@ def main() -> int:
 
     with store.unit(task_id) as w:
         w.emit(
-            "operation_attempted",
+            EventType.OPERATION_ATTEMPTED,
             run_id=run_id,
             stage_id=stage_id,
             operation_id=operation_id,
@@ -159,7 +165,7 @@ def main() -> int:
     target.write_bytes(BODY)
     with store.unit(task_id) as w:
         w.emit(
-            "operation_confirmed",
+            EventType.OPERATION_CONFIRMED,
             run_id=run_id,
             stage_id=stage_id,
             operation_id=operation_id,
@@ -236,6 +242,10 @@ def main() -> int:
     deadline = 0
     while not sentinel.exists() and deadline < 300:
         deadline += 1
+    # The pipe is opened, so ``stdout`` is not ``None``. The checker reads
+    # ``Popen.stdout`` as optional and cannot see that ``stdout=PIPE`` was
+    # asked for, so the branch is written out rather than silenced.
+    assert child.stdout is not None
     child.stdout.readline()  # the child's own "ready", after the sentinel exists
     time.sleep(0.2)
     check("the child is still running before the kill", child.poll() is None)

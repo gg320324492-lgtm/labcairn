@@ -306,6 +306,10 @@ def main() -> int:
     stale = stale_copies([copy], [withdrawn], at=NOW)
     print(f"   after:  the copy is stale? {is_copy_stale(copy, [withdrawn], at=NOW)}")
     print(f"   stale copies: {[c.copy_id for c in stale]}")
+    # The withdrawal set the moment, so it is there; the type says it is
+    # optional because a grant that was never withdrawn has none, and the
+    # checker cannot see that this one was.
+    assert withdrawn.withdrawn_at is not None
     print(f"   withdrawn by {withdrawn.withdrawn_by!r} on {withdrawn.withdrawn_at.isoformat()}")
     check(
         is_copy_stale(copy, [withdrawn], at=NOW) is True,

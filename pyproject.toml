@@ -281,7 +281,45 @@ required-version = ">=0.11.21,<0.12"
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src", "conftest.py", "tests"]
+# **Every Python file the repository ships is checked.**
+#
+# The list was `["src", "conftest.py", "tests"]`, and it left four directories
+# out: `scripts/`, `examples/`, `migrations/` and `shell/`. Measured on
+# 2026-11-28, `mypy --strict .` over the whole tree found **95 errors**, and
+# the package alone was clean -- so the hole was not in the code the tree
+# holds to the checker, it was in the code the tree ships and nobody runs.
+#
+# The scripts are the ones a person runs by hand (the outsider's path, the
+# licence watch, the archive extraction, the twelve-row closeout), and the
+# demonstrations are the ones a gate was accepted on. Holding the package to
+# a line the tools are not held to is a line drawn in the wrong place.
+#
+# `.github` is named explicitly because mypy skips dot-directories when it
+# walks a tree: `mypy --strict .` does not reach it, and `files` is the only
+# way in. The two scripts there are the ones that build the CI partition, so
+# a mistake in them is a mistake in which tests CI runs at all.
+#
+# The order is not alphabetical on purpose: `tests` is named before the
+# others because the scripts and the demonstrations import the repository's
+# shared test helpers (`deadline_support`, `recovery_support`,
+# `analysis_fixtures`), and those helpers are modules under `tests/` that
+# the scripts put on `sys.path` at run time. Naming `tests` first means the
+# checker resolves those imports the same way the interpreter does.
+#
+# **This list is watched.** `tests/test_type_check_scope.py` fails if a
+# Python file in the repository is in none of these paths, so a script added
+# outside the scope is a file the type checker never sees -- and every other
+# check would stay green while it went.
+files = [
+    "src",
+    "conftest.py",
+    "tests",
+    "scripts",
+    "examples",
+    "migrations",
+    "shell",
+    ".github",
+]
 # Stated as a floor, not a target (docs/plans/§6.3). Raising it later is cheap.
 strict = true
 warn_unreachable = true
@@ -311,6 +349,27 @@ ignore_missing_imports = true
 # override above; remove if lxml-stubs ships with the package.
 [[tool.mypy.overrides]]
 module = ["lxml.*"]
+ignore_missing_imports = true
+
+# paper-qa and its LiteLLM shim are **not dependencies of this repository**.
+# The two competitor scripts under `scripts/` drive paper-qa's real ingestion
+# and retrieval paths, and they run in an isolated paper-qa environment with
+# its own pinned clone -- not in this project's environment, and not in CI
+# (docs/acceptance/LC-P2-18-preparation.md). Neither ships type stubs, and
+# there is no types-* package for either.
+#
+# Recorded once here, scoped to the two modules, the same way as the three
+# overrides above. The alternative -- an inline `# type: ignore[import-not-found]`
+# on each of the thirteen import sites -- would be a comment that says the
+# same thing thirteen times, and a `type: ignore` is a claim nothing checks.
+# This override is a claim the checker reads on every run.
+#
+# The one error this does **not** cover is `Class cannot subclass
+# "LiteLLMModel" (has type "Any")`: a class with an untyped base is not a
+# class the checker can see, and that error is left to be fixed in the
+# script rather than silenced here.
+[[tool.mypy.overrides]]
+module = ["paperqa.*", "lmi.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------------------
