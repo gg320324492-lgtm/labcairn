@@ -43,7 +43,8 @@
         "tests/test_analysis_grouped.py",
         "tests/test_public_fixtures.py",
         "tests/test_pilot_material_registration.py",
-        "tests/test_refusal_witnesses.py"
+        "tests/test_refusal_witnesses.py",
+        "tests/test_store_crash_recovery.py"
       ],
       [
         "tests/test_outsider_path.py",
@@ -486,7 +487,8 @@
         "tests/test_role_critique.py",
         "tests/test_cli_serve_bind_refusal.py",
         "tests/test_cli_support.py",
-        "tests/test_real_provider_smoke.py"
+        "tests/test_real_provider_smoke.py",
+        "tests/test_store_crash_recovery.py"
       ],
       [
         "tests/test_quality_checks.py",
@@ -771,6 +773,7 @@
       "test_status_consistency.py": 2.41,
       "test_store_atomicity.py": 3.07,
       "test_store_concurrency.py": 6.11,
+      "test_store_crash_recovery.py": 0.0,
       "test_store_events.py": 25.5,
       "test_store_migrations.py": 16.78,
       "test_store_persistence.py": 2.95,
@@ -1026,6 +1029,7 @@
       "test_status_consistency.py": 0.08,
       "test_store_atomicity.py": 0.02,
       "test_store_concurrency.py": 0.04,
+      "test_store_crash_recovery.py": 0.0,
       "test_store_events.py": 0.06,
       "test_store_migrations.py": 0.08,
       "test_store_persistence.py": 0.02,
