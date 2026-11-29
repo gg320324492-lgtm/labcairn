@@ -70,8 +70,8 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
-from deadline_support import bounded_git
 from child_encoding import CHILD_OUTPUT_ERRORS, GIT_OUTPUT_ENCODING
+from deadline_support import bounded_git
 from evaluation import manifest
 from evaluation.aggregate import (
     blocker_results,

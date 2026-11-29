@@ -186,7 +186,8 @@ def _extract(seven_zip: str, archive: Path, destination: Path) -> None:
         shutil.rmtree(destination)
     destination.mkdir(parents=True)
     result = bounded_run(
-        [seven_zip, "x", "-y", "-sccUTF-8", f"-o{destination}", str(archive)],        capture_output=True,
+        [seven_zip, "x", "-y", "-sccUTF-8", f"-o{destination}", str(archive)],
+        capture_output=True,
         text=True,
         # **Both halves of the pipe are stated, and they agree.** 7-Zip is
         # the one native tool this repository runs, and a native tool writes

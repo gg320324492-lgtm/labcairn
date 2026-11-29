@@ -95,10 +95,10 @@ from typing import Any, Final
 
 import pytest
 import yaml
-from deadline_support import bounded_run
 from child_encoding import (
     CHILD_OUTPUT_ERRORS,
 )
+from deadline_support import bounded_run
 
 #: The directory the workflows live in.
 WORKFLOW_DIR: Final[Path] = Path(".github") / "workflows"

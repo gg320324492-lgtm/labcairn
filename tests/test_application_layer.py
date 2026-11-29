@@ -40,12 +40,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from deadline_support import bounded_run
 from child_encoding import (
     CHILD_OUTPUT_ERRORS,
     PYTHON_OUTPUT_ENCODING,
     python_child_environment,
 )
+from deadline_support import bounded_run
 from feedback_chain_fixtures import ChainEnv, a_comment, build_chain
 from pydantic import ValidationError
 from sqlalchemy import select

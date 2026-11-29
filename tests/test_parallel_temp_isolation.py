@@ -52,12 +52,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from deadline_support import bounded_run
 from child_encoding import (
     CHILD_OUTPUT_ERRORS,
     PYTHON_OUTPUT_ENCODING,
     python_child_environment,
 )
+from deadline_support import bounded_run
 
 #: The program the subprocess runs: import the repository's root ``conftest``
 #: — which is what applies the isolation — and print the temp directory the
