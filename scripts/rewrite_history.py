@@ -1101,10 +1101,10 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
         timeout=COMMAND_TIMEOUT_SECONDS,
     ).stdout
     kinds: dict[str, str] = {}
-    for line in out.splitlines():
+    for token, line in zip(asked, out.splitlines(), strict=False):
         fields = line.split()
         if len(fields) == 2:
-            kinds[fields[0]] = fields[1]  # MUTATION: keyed by the full id
+            kinds[token] = fields[1]
     return kinds
 
 
