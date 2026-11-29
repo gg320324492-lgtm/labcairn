@@ -284,6 +284,8 @@ REWRITE_ARMS: Final = (
     "test_the_tool_refuses_a_citation_it_cannot_resolve",
     "test_the_tool_refuses_a_blob_citation",
     "test_the_tool_prints_no_name",
+    "test_the_tool_leaves_a_later_revision_of_a_document_alone",
+    "test_the_tool_re_points_an_abbreviated_citation",
 )
 
 #: The arms that run **without** ``git filter-repo``: the two refusals
