@@ -17,6 +17,15 @@ from a synthetic CSV of the tests' own whose cells read `1` and `2`. No
 document text, digest of a document, or key of the pilot appears in this
 record. No model request was made.
 
+> **Amended 2026-11-29 — the frontend exception is closed.** Two rows of this
+> record were answered afterwards by
+> `docs/acceptance/LC-P4-PILOT-web-workbench-gate-verdict-2026-11-29.md`: the
+> row that left the web workbench's read path unmeasured, and the bullet under
+> *"What this record does not decide"* that left the frontend unmeasured. Both
+> now say what was measured — **the workbench drops the gate's verdict** — and
+> both name the record that measured it. **Nothing else in this record
+> changed**, and no measurement in it moved.
+
 ## The question this record answers
 
 The gap record measured that `labcairn.evidence.store.advance` — the store's
@@ -148,7 +157,7 @@ The gap record's three items, resolved:
 | the store's `advance` preconditions for `VERIFIED_BY_RULE` | **live** | the passing-entry rule and the catalog rule are re-judged at transition time, and the verify door is the caller |
 | `UPGRADING_CHECKS` | **live** | consulted by `advance` and by the model's status validator, both on a path the product now takes |
 | the schema's `status` CHECK | **live** | the constraint's `verified_by_rule` member is now written by the product, so the constraint is doing work |
-| the web workbench's fake API serving a `verified_by_rule` record | **still only a test double** | the frontend's `web/src/test/fakeApi.ts` serves the state; the workbench's own read path is the frontend's, and nothing in this window measured it |
+| the web workbench's fake API serving a `verified_by_rule` record | **closed** — see below | the frontend's `web/src/test/fakeApi.ts` serves the state; the workbench's own read path is the frontend's, and the record `docs/acceptance/LC-P4-PILOT-web-workbench-gate-verdict-2026-11-29.md` measured it: the record's status and its logged verdict now reach the screen, and the gate's verdict over a *set* is dropped by the workbench |
 | the **forgery** the writer window found | **still open, and unchanged** | see below |
 
 **One thing this record did not close, and says so plainly.** The record's
@@ -305,9 +314,15 @@ forward.
   whose anchor resolves. The gate's re-verification cannot catch what the
   check itself would confirm. This record measures the gate; it does not
   close that door.
-- **The frontend is not measured.** The web workbench's own read path was not
-  exercised; only the tree's own types (`web/src/api/generated.ts`) and the
-  fake API were read.
+- **The frontend is measured now, and the answer is not the gate's.** The
+  web workbench's own read path was not exercised by this window; the record
+  `docs/acceptance/LC-P4-PILOT-web-workbench-gate-verdict-2026-11-29.md`
+  exercised it afterwards. **The workbench drops the gate's verdict**: the
+  body of `POST /report` carries it, and the workbench's handler binds
+  nothing from the body, so it reaches no screen. What the workbench does
+  carry is the ledger's own view of a record — its status and its
+  verification log — and a refused report, whose service's own sentence
+  reaches the refusal banner.
 - **The gate's behaviour under a *second* disagreement is not measured.** A
   record whose log holds two checks and whose two re-runs both disagree
   produces two `drift` findings, one per check — the code says so and this
