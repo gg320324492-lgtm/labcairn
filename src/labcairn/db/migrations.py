@@ -70,8 +70,53 @@ def upgrade_to_head(db_path: str | Path) -> None:
     returns without touching the schema or the data. That is the rerun
     behaviour LC-P1-05's acceptance asks for, and
     ``tests/test_store_migrations.py`` asserts it rather than assuming it.
+
+    **The store's journal mode is set here, once, when the store is built.**
+    Alembic's own engine sets no journal mode, so a store it built starts in
+    SQLite's default ``delete`` mode -- measured -- and the mode was then a
+    property of *whichever connection opened the store first*. The first
+    product connection to a freshly-migrated store therefore wrote the file
+    header, and a read-only connection wrote it too.
+
+    Setting the mode here makes it a property of the store: the operation that
+    built the store is the one that put it in the mode the product reads.
     """
     command.upgrade(alembic_config(db_path), "head")
+    _set_journal_mode(db_path)
+
+
+def _set_journal_mode(db_path: str | Path) -> None:
+    """Put the store in WAL mode, so the mode belongs to the store.
+
+    **This writes the file header**, which is why it happens once at build
+    time and not on every connection. ``labcairn.db.session`` reads the mode
+    on a read-only engine for exactly that reason.
+
+    **A store that cannot take the mode is not a failure.** A store on a
+    filesystem that does not support the shared-memory file stays in the mode
+    it was in, and the product still works: the mode is a performance
+    property, and refusing to build a store over it would trade a slow store
+    for no store.
+
+    **Only that is tolerated.** A store that is *not* there, or that is not a
+    database, is a different failure and it is raised: the caller asked to
+    build a store, and a store that was not built is not a store.
+    """
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import OperationalError
+
+    engine = create_engine(_as_url(db_path))
+    try:
+        with engine.connect() as connection:
+            try:
+                connection.execute(text("PRAGMA journal_mode=WAL"))
+                connection.commit()
+            except OperationalError:
+                # The filesystem's answer, not the store's. The store stays in
+                # the mode it was in, and it is still a store.
+                pass
+    finally:
+        engine.dispose()
 
 
 def downgrade_to_base(db_path: str | Path) -> None:

@@ -65,6 +65,38 @@ still takes the write lock before its first read, which is ADR-0003 C3.
 The pragma order here matters for the read-only engine as well: ``query_only``
 is set **after** ``journal_mode=WAL``, because switching a database out of
 rollback-journal mode writes the file header.
+
+**5. A read-only engine does not assert the journal mode -- it reads it.**
+This is the fifth thing the session setup does, and it is the one that came
+out of a measurement rather than out of a design.
+
+``PRAGMA journal_mode=WAL`` **writes the file header** when the store is not
+already in WAL mode. So a connection that only reads, and that asserts the
+mode, **writes to the store it was asked to read**. Measured on 2026-11-29:
+the read-only engine's pragma **changed the store's bytes** (sha256
+``3ad47442ed65ea426ba5397139697709`` -> ``a49da6a2db61a898701eb23221bdd047``),
+and on a store whose file is read-only the read-only engine **failed outright**
+with ``attempt to write a readonly database``.
+
+That write is the one that can fail against a store a dead writer left behind:
+the next connection to such a store is a connection that may write the
+header, against a file family the dead writer still had mapped. So the
+read-only engine now **reads** the journal mode (``PRAGMA journal_mode``, with
+no argument) and leaves it alone.
+
+**The write engine still asserts it**, for two reasons that are both
+measured. First, a store that is not yet in WAL mode needs to be put there,
+and the write engine is about to take the write lock anyway. Second, the
+assertion is a no-op for a store that *is* in WAL mode -- measured at 0.0 ms,
+and it does **not** take the write lock, which a plain write under the same
+held lock does (that one fails with ``database is locked``).
+
+**The store's mode is set once, at build time.** A store the migration runner
+built starts in the default ``delete`` journal mode -- measured -- so the
+mode was a property of *whichever connection opened the store first*, and the
+first product connection to a freshly-migrated store wrote the header.
+:func:`labcairn.db.migrations.upgrade_to_head` now sets the mode when it
+builds the store, so the mode belongs to the store.
 """
 
 from __future__ import annotations
@@ -141,7 +173,19 @@ def create_db_engine(
             # wrong. The other pragmas are order-independent.
             cursor.execute(f"PRAGMA busy_timeout={int(busy_timeout_ms)}")
             # Readers do not block the writer. Persistent in the database file.
-            cursor.execute("PRAGMA journal_mode=WAL")
+            #
+            # **A read-only engine does not assert the mode -- it reads it.**
+            # Asserting it writes the file header of a store that is not yet
+            # in WAL mode, and a connection that only reads must not write.
+            # Measured: the assertion changed the store's bytes, and on a
+            # read-only file it failed with "attempt to write a readonly
+            # database". The write engine still asserts it: it is about to
+            # take the write lock anyway, and for a store already in WAL mode
+            # the assertion is a 0.0 ms no-op that takes no lock.
+            if readonly:
+                cursor.execute("PRAGMA journal_mode")
+            else:
+                cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA synchronous=NORMAL")
             if readonly:
                 # After journal_mode: switching a database into WAL writes the

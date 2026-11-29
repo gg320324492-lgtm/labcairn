@@ -47,6 +47,7 @@ from recovery_support import (
 )
 from recovery_support import env as _shared_env
 from sqlalchemy import select, text
+from store_family_support import discard_shared_memory_file
 
 from labcairn.core.ids import OperationId
 from labcairn.db.models import ArtifactRow, EventRow, OperationRow, StageRow
@@ -832,37 +833,32 @@ def _kill_child_at(scenario: Scenario, point: CrashPoint) -> bool:
         # still mapped. Measured: this test failed about two runs in five, and
         # the failure moved from the child's death to the *next* connection.
         #
-        # Deleting the sidecars is correct rather than merely convenient. The
-        # writer is dead and cannot have committed anything the main file lacks:
-        # SQLite recovers a `-wal` into the database on next open, and a `-wal`
-        # whose writer was killed mid-transaction holds only what was rolled
-        # back. Rebuilding from the main file is exactly the crash the
-        # sidecars exist to survive.
-        _discard_wal_sidecars(scenario.env.db_path)
+        # **Only the `-shm` is discarded.** The `-wal` is the store's committed
+        # data: in WAL mode a committed transaction lives there until a
+        # checkpoint, so a `-wal` whose writer was killed mid-transaction holds
+        # **both** the frames that were rolled back *and* the frames of every
+        # transaction committed before it.
+        #
+        # The earlier version of this comment said the writer "cannot have
+        # committed anything the main file lacks", and that was false. Measured
+        # on 2026-11-29: deleting the `-wal` lost the committed rows, and on a
+        # store whose schema had been created after the last checkpoint it lost
+        # the **table** as well -- the next connection read
+        # `no such table: t`. The rule is in
+        # `docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md`, and
+        # the helper that carries it is `tests/store_family_support.py`.
+        #
+        # And the recovery is left to the **next connection**, because that is
+        # the mechanism that knows which frames in the `-wal` were committed.
+        # A test that repaired the store by hand would have replaced the
+        # property with its own procedure.
+        discard_shared_memory_file(scenario.env.db_path)
         return True
     finally:
         if child.poll() is None:  # pragma: no cover
             _hard_kill(child)
         if child.stderr is not None:
             child.stderr.close()
-
-
-def _discard_wal_sidecars(db_path: Path) -> None:
-    """Remove ``-wal`` and ``-shm`` left by a process that was hard-killed.
-
-    Retried, because the kernel may still hold the removal for a moment after
-    the child is reaped. Giving up quietly would reintroduce the flake; giving up
-    loudly would fail a test for a reason outside the thing under test, so the
-    loop is bounded and the last attempt is allowed to leave the files.
-    """
-    for suffix in ("-wal", "-shm"):
-        sidecar = db_path.with_name(db_path.name + suffix)
-        for _ in range(20):
-            try:
-                sidecar.unlink(missing_ok=True)
-                break
-            except PermissionError:  # pragma: no cover - Windows teardown
-                time_sleep(0.05)
 
 
 def _report_child_failure(child: subprocess.Popen[bytes], point: CrashPoint) -> None:
