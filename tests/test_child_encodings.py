@@ -22,19 +22,18 @@ the first worth having:
   pipe stops saying which encoding it decodes, and it fails *naming the
   file and line*, so the fix is where the failure is.
 * :func:`test_a_child_the_host_cannot_read_is_still_read` — the
-  behavioural gate. It drives a child that writes bytes the host's code
-  page cannot decode, and requires the reader to still hold them. This is
-  the failure that actually happened, reproduced.
+  behavioural gate. It drives a child that writes bytes which are not valid
+  UTF-8, and requires the reader to still hold them. This is the failure
+  that actually happened, reproduced.
 
 **Why the behavioural gate is written the way it is.** It cannot depend on
 the machine's locale, because a witness that only fails on a GBK machine is
 a witness that does not fail on the CI runner, and a witness that does not
 fail on the runner is not a witness. So the child is asked to write bytes
-that **no** single-byte code page can decode — a byte sequence that is
-invalid in UTF-8 and in every Latin-1/CP437-family code page — and the
-host's own code page is deliberately *not* consulted. The property under
-test is "the reader decoded what the child wrote", and that is decided by
-the encoding the reader was told to use.
+that are **not valid UTF-8** — a lone surrogate, which no UTF-8 reader can
+spell — and the host's own code page is deliberately *not* consulted. The
+property under test is "the reader decoded what the child wrote", and that
+is decided by the encoding the reader was told to use.
 
 **What the static gate does not claim.** It does not check that each
 encoding is the *right* one; it checks that each one is *stated*. Which
@@ -55,8 +54,6 @@ cause nor the fix.
 from __future__ import annotations
 
 import ast
-import locale
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -69,6 +66,7 @@ from child_encoding import (
     NATIVE_OUTPUT_ENCODING,
     PYTHON_OUTPUT_ENCODING,
     python_child_environment,
+    unpinned_child_environment,
 )
 
 #: The directory the sweep walks. Everything in the repository that is
@@ -114,12 +112,13 @@ TEXT_KEYWORDS: Final = frozenset({"text", "universal_newlines"})
 
 #: The files the sweep does not judge.
 #:
-#: This file is one of them, and the reason is that it *contains* a text
-#: pipe that states no encoding on purpose: the control in
-#: :func:`test_the_same_child_read_with_the_hosts_encoding_is_not_held` runs
-#: the child the way the tree used to, and that is the whole point of it.
-#: A gate that judged its own controls would have to be switched off for
-#: them, and a gate that is switched off is not a gate.
+#: This file is one of them, and the reason is that it holds the controls:
+#: the control in
+#: :func:`test_the_same_child_read_without_replacing_is_not_held` reads a
+#: child's bytes by hand and decodes them itself, because the failure it is
+#: about is a decode that raises. A gate that judged its own controls would
+#: have to be switched off for them, and a gate that is switched off is not
+#: a gate.
 SKIPPED_FILES: Final = frozenset({"tests/test_child_encodings.py"})
 
 
@@ -292,21 +291,26 @@ def test_a_child_the_host_cannot_read_is_still_read(tmp_path: Path) -> None:
     where the exception is swallowed — so the capture came back as
     ``None`` and the caller died on ``None.strip()``.
 
-    **Why the child's bytes are not decodable by *any* code page.** The
-    witness cannot depend on the machine's locale: a test that only fails on
-    a GBK machine does not fail on the CI runner, and a witness that does
-    not fail on the runner is not a witness. So the child is asked to write
-    a byte sequence that is invalid in UTF-8 *and* in every single-byte
-    code page — the surrogate range ``U+D800``..``U+DFFF`` encoded as
-    UTF-8 (``\\xed\\xa0\\x80``) is invalid UTF-8 by construction, and
-    ``\\xed`` is not a lead byte in any of the code pages this repository's
-    children write in.
+    **Why the child's bytes are not decodable by the code pages the tree
+    uses.** The witness cannot depend on the machine's locale: a test that
+    only fails on a GBK machine does not fail on the CI runner, and a
+    witness that does not fail on the runner is not a witness. So the child
+    is asked to write a byte sequence that is invalid in UTF-8 *and* in
+    cp936, the code page the machine this was measured on used — the
+    surrogate range ``U+D800``..``U+DFFF`` encoded as UTF-8
+    (``\\xed\\xa0\\x80``) is invalid UTF-8 by construction, and ``\\xed\\xa0``
+    is a valid cp936 pair but the ``\\x80`` after it is not a byte cp936 can
+    stand on. A code page that spells every byte — cp1252, which is the
+    Windows runner's — decodes them into characters that are not the
+    child's, which is why the reader is told UTF-8 rather than left to
+    guess.
 
     **What the reader has to do.** Decode them as UTF-8, with
     ``errors="replace"``, and hold them: the sentinel has to be there and
     the undecodable bytes have to be *replaced* rather than dropped and
-    rather than fatal. A reader that decodes with the host's code page
-    raises, and the capture comes back as ``None``.
+    rather than fatal. A reader that decodes them with the host's code
+    page raises on some hosts and spells them wrongly on others, and on
+    the hosts where it raises the capture comes back as ``None``.
 
     **Why the child writes through ``sys.stdout.buffer``.** The text layer
     and the binary layer of a stream are two buffers, and a write to one is
@@ -352,13 +356,14 @@ def test_a_child_the_host_cannot_read_is_still_read(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_the_same_child_read_with_the_hosts_encoding_is_not_held() -> None:
-    """The control: the same child, read with the host's code page, is not held.
+def test_the_same_child_read_without_replacing_is_not_held() -> None:
+    """The control: the same child, read without replacing, is not held.
 
     **Why a control is here.** A witness that passes for the wrong reason
     is not a witness. This test proves the first one has teeth: it runs the
-    *same* child and reads it the way the tree used to — with the host's
-    code page — and requires that this does **not** hold the bytes.
+    *same* child and reads it the way the tree used to — with a decode that
+    fails rather than replaces — and requires that this does **not** hold
+    the bytes.
 
     **Why it reads the bytes rather than the text.** The old way of
     reading them is what this test is about, and it is also what makes the
@@ -367,6 +372,16 @@ def test_the_same_child_read_with_the_hosts_encoding_is_not_held() -> None:
     as ``None``. Reading the bytes directly and decoding them here shows
     the same failure with its name attached — and does it without leaving
     an unhandled exception in a thread behind it.
+
+    **Why the encoding is the tree's own and not the host's.** The host's
+    code page is a fact about the machine, and the two runners disagree
+    about it: this machine's is cp936, which cannot spell these bytes, and
+    the Windows runner's is cp1252, which spells all three of them — so a
+    control that reads with the host's code page proves something on one
+    runner and nothing on the other, and a witness that proves nothing on
+    the runner is not a witness. The bytes hold a lone surrogate, which is
+    not valid UTF-8 on any host, so the tree's own encoding is a decode
+    that cannot hold them everywhere.
     """
     sentinel = "SENTINEL"
     code = (
@@ -386,11 +401,11 @@ def test_the_same_child_read_with_the_hosts_encoding_is_not_held() -> None:
     assert raw.stdout.startswith(sentinel.encode("utf-8")), (
         f"the child did not write what it was asked to: {raw.stdout!r}"
     )
-    # The host's code page cannot decode them, and that is the whole point:
-    # this is what the swallowed reader thread was dying on.
-    host_encoding = locale.getpreferredencoding(False)
+    # A decode that cannot represent these bytes fails, on every host: they
+    # hold a lone surrogate, which is not valid UTF-8. This is what the
+    # swallowed reader thread was dying on.
     with pytest.raises(UnicodeDecodeError):
-        raw.stdout.decode(host_encoding)
+        raw.stdout.decode(PYTHON_OUTPUT_ENCODING)
     # And the stated reader holds them.
     held = raw.stdout.decode(PYTHON_OUTPUT_ENCODING, errors=CHILD_OUTPUT_ERRORS)
     assert held.startswith(sentinel), "the stated reader did not hold the child's bytes"
@@ -405,19 +420,27 @@ def test_a_python_child_writes_what_the_tree_says_it_writes(tmp_path: Path) -> N
     """A Python child writes UTF-8 when the tree says so — and the tree's claim is measured.
 
     **What is watched.** The other half of the property. A parent told to
-    read UTF-8 while the child writes the machine's code page fails the
-    same way, with the arrow turned round, so **both** halves have to be
+    read UTF-8 while the child writes another code page fails the same
+    way, with the arrow turned round, so **both** halves have to be
     pinned. This test measures that the pinning on the child's side works,
     rather than taking it on trust.
 
     **The measurement.** The child is run twice: once with the environment
-    the tree gives its children, and once with the machine's own. The
-    first writes UTF-8; the second writes the machine's code page — which
-    on this machine is cp936 — and the two byte sequences differ. That
-    difference is the whole reason both halves are pinned.
+    the tree gives its children, and once with a code page that is not
+    UTF-8. The first writes UTF-8; the second writes that code page, and
+    the two byte sequences differ. That difference is the whole reason both
+    halves are pinned.
+
+    **Why the second code page is pinned and the host's is not asked for.**
+    The host's code page is a fact about the machine, and the two runners
+    disagree about it: this machine's is cp936, which spells the text, and
+    the Windows runner's is cp1252, which cannot spell the Chinese word in
+    it at all — so the child there died before it wrote anything, and the
+    measurement was about a crash rather than about an encoding. A pinned
+    code page is the same measurement on every host, and it never skips.
 
     **Why the characters are these ones.** They have to be encodable in
-    *both* code pages, so that the ambient child writes something rather
+    *both* code pages, so that the second child writes something rather
     than failing. A Latin letter with an acute accent, and a two-character
     Chinese word, are: GBK encodes the accent as two bytes and the word as four,
     UTF-8 as two and six. A character only UTF-8 can spell
@@ -436,20 +459,18 @@ def test_a_python_child_writes_what_the_tree_says_it_writes(tmp_path: Path) -> N
     ambient = subprocess.run(
         [sys.executable, "-c", code],
         capture_output=True,
-        env={**os.environ},
+        env=unpinned_child_environment(),
         timeout=120,
         check=False,
     )
     assert pinned.stdout.decode(PYTHON_OUTPUT_ENCODING) == text, (
         f"the child the tree pins did not write UTF-8: {pinned.stdout!r}"
     )
-    if ambient.stdout == pinned.stdout:
-        pytest.skip(
-            "the machine's code page is UTF-8, so the ambient child writes the "
-            "same bytes as the pinned one and this measurement has nothing to "
-            "distinguish; the pinned reader still holds them"
-        )
-    # The ambient child wrote something else, and it is not decodable as
-    # UTF-8 — which is exactly the arrow-turned-round failure.
+    assert ambient.stdout != pinned.stdout, (
+        "the child that is not pinned wrote the same bytes as the one that "
+        "is, so this measurement has nothing to distinguish"
+    )
+    # The child that is not pinned wrote something else, and it is not
+    # decodable as UTF-8 — which is exactly the arrow-turned-round failure.
     with pytest.raises(UnicodeDecodeError):
         ambient.stdout.decode(PYTHON_OUTPUT_ENCODING)
