@@ -31,7 +31,7 @@ quoted; the run's own command lines, exit codes and seconds are in §4.
 | The clone | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\clone` |
 | The workspace | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\workspace` — **outside** the clone and outside the checkout |
 | The machine | Windows 11 Pro 10.0.26300, `uv 0.11.21`, Node v24.16.0, pnpm 9.15.9, host Python 3.10.11, the clone's Python 3.12.10 |
-| The commit cloned | `6b4a8c6` — the head the run's own report names. The merge that brought this window's work in re-pointed this row at `7c138f9`; the two commits carry the same `scripts/outsider_path.py`, `README.md` and `README.zh-CN.md` byte for byte, so the count this record prints is the same at either. **The report's own head is the one that counts**, and it says `6b4a8c6`. |
+| The commit cloned | `6b4a8c6` — the head the run's own report names. The merge that brought this window's work in re-pointed this row at `6e945fe`; the two commits carry the same `scripts/outsider_path.py`, `README.md` and `README.zh-CN.md` byte for byte, so the count this record prints is the same at either. **The report's own head is the one that counts**, and it says `6b4a8c6`. |
 | The run | the **reviewer mode** makes **118 checks**, all held, in **6619.3 s** — of which the whole suite in the clone is 6515.4 s (§4) |
 
 **The run above is the record of the repair.** Two earlier 2026-11-28
@@ -45,7 +45,7 @@ attempts produced no result, and each ceiling is measured:
    command** — 5400 s. That ceiling was arithmetic rather than a stall: the
    runner's own measured per-file costs put the whole suite at **10119.7 s**
    on Windows and **4198.6 s** on Ubuntu when it runs as **one process**
-   (`.github/ci-shards.json`, measured at `468dc427`), and the clone runs it
+   (`.github/ci-shards.json`, measured at `b56f9994`), and the clone runs it
    as one process, the way the README writes it. (The six shards run in
    parallel on six runners, so the runner's wall clock is the slowest shard —
    1687 s.) **The timeout now rests on that measurement**: the command is
@@ -291,7 +291,7 @@ The run says this in its own output, and the report carries it:
   decision (`web/src/api/paths.ts` says so), and nothing here demonstrated a
   client reading it.
   **Corrected 2026-11-03:** true of the walk and of that tree; the workbench
-  reads the stream since `3b858d6`, and the file this bullet cites now says the
+  reads the stream since `37591c7`, and the file this bullet cites now says the
   opposite of what it said here — `web/src/views/EventsView.test.tsx` holds the
   reading, and the walk still starts no browser, so this bullet's own claim
   about *this run* stands.
@@ -457,7 +457,7 @@ and this walk.
 
 ### 7.4 The base branch was red when this work started
 
-`origin/local/g5-work` at `f35bc8d` added `tests/test_earlier_exit_demos.py`
+`origin/local/g5-work` at `26f161e` added `tests/test_earlier_exit_demos.py`
 without adding it to `.github/ci-shards.json`, so
 `tests/test_ci_shard_coverage.py` failed on two counts: the file was in no
 shard, and no cost was recorded for it. **A test file in no shard is a test
@@ -508,7 +508,7 @@ run again with a work root **given in the short form**, and it held:
 |---|---|
 | The work root as given | `C:\Users\pc\AppData\Local\Temp\A-VERY~1\outsider-t03` |
 | The work root the walk used | `C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test\outsider-t03` |
-| The result | the **witness mode** makes **115 checks**, all held, in 215.5 s, at commit `b2d0001` — re-measured on 2026-11-29 at the same commit, and the same 115 (see [the count record](LC-P1-14-outsider-path-count-2026-11-29.md)) |
+| The result | the **witness mode** makes **115 checks**, all held, in 215.5 s, at commit `2d968d2` — re-measured on 2026-11-29 at the same commit, and the same 115 (see [the count record](LC-P1-14-outsider-path-count-2026-11-29.md)) |
 
 **What is the script's and what is the product's.** The workaround is the
 script's. **The product's defect is still there**, and it is T02's to fix in
@@ -559,8 +559,8 @@ Node but no pnpm, in the order that is cheapest and most likely to work, and
 
 | The machine had | The walk ran the web commands with | The result |
 |---|---|---|
-| no pnpm, corepack yes | `corepack pnpm`, using the pnpm@9.15.9 `web/package.json` pins | the **witness mode** makes **115 checks**, all held, at commit `4b0d4926`; all five web commands ran and exited 0 |
-| no pnpm, no corepack, npm yes | `npm install` of the same pinned version into the work root | the **witness mode** makes **115 checks**, all held, at commit `cc1a4bdc`; all five web commands ran and exited 0 |
+| no pnpm, corepack yes | `corepack pnpm`, using the pnpm@9.15.9 `web/package.json` pins | the **witness mode** makes **115 checks**, all held, at commit `7e24e16f`; all five web commands ran and exited 0 |
+| no pnpm, no corepack, npm yes | `npm install` of the same pinned version into the work root | the **witness mode** makes **115 checks**, all held, at commit `20f8e517`; all five web commands ran and exited 0 |
 
 **And a failing command now says what it said.** pnpm writes its progress
 and its errors to standard output, so a failure report built from the error
