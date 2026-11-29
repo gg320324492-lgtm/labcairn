@@ -47,6 +47,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Final
 
 import pytest
 from child_encoding import (
@@ -247,21 +248,71 @@ def _filter_repo_available() -> bool:
     """Whether ``git filter-repo`` is importable by this interpreter.
 
     **The rewrite arms need it and the refusal arms do not.** The tool
-    rewrites the history with ``git filter-repo``, which is **not** one of
-    this repository's dependencies — it rewrites a repository, and this
-    repository is a product. A CI runner that has only the declared
-    dependencies therefore cannot run the rewrite arms.
+    rewrites the history with ``git filter-repo``.
 
-    So the arms that need it are **skipped** where it is absent, and the
-    arms that do not — the two tree refusals — still run. A skip says
-    what did not run; a green report that hid the gap would not.
+    **It is a declared dependency now.** On 2026-11-30 it was not: it was
+    absent from the ``dev`` group, so ``uv sync`` did not install it, so
+    **seven of the ten arms skipped on the CI runners as well as on a
+    developer machine** — and the arms that skipped are the ones that check
+    the rewrite itself. A check that never runs is not a check, so the
+    dependency is declared (``pyproject.toml``'s ``dev`` group) and locked
+    (``uv.lock``), and this function now finds it.
+
+    **It is still checked, because a declared dependency is a claim, not a
+    guarantee.** A runner that installs from a lockfile the tree does not
+    hold, a developer whose environment drifted, and a future removal of
+    the dependency all reach this function with the same answer: absent.
+    When it is absent the arms skip — and the skip says **what was not
+    checked**, because a skip that only names the missing tool reads as a
+    green report with a footnote.
+
+    So the reason names the arms that did not run, and
+    ``test_the_rewrite_arms_are_not_skipped`` holds the tree to it: the
+    skip is **watched**, not merely **stated**.
     """
     return importlib.util.find_spec("git_filter_repo") is not None
 
 
+#: The arms that need ``git filter-repo``. **Named, not counted**, so the
+#: skip reason can list what did not run and the watcher can check the
+#: list against the arms that carry the marker.
+REWRITE_ARMS: Final = (
+    "test_the_tool_rewrites_the_fixture_and_measures_zero",
+    "test_the_tool_re_points_the_citation_at_the_new_id",
+    "test_the_tool_corrects_a_message_that_names_a_moved_commit",
+    "test_the_tool_measures_the_exposure_with_the_trees_own_rule",
+    "test_the_tool_refuses_a_citation_it_cannot_resolve",
+    "test_the_tool_refuses_a_blob_citation",
+    "test_the_tool_prints_no_name",
+)
+
+#: The arms that run **without** ``git filter-repo``: the two refusals
+#: that come from the tree and the one that comes from the missing tool
+#: itself. They are the arms a runner without the dependency can still
+#: judge, which is why the tool checks the tree's own rule **before** it
+#: asks whether it has filter-repo.
+REFUSAL_ARMS: Final = (
+    "test_the_tool_refuses_when_the_trees_rule_cannot_be_loaded",
+    "test_the_tool_refuses_a_tree_without_the_registry",
+    "test_the_tool_refuses_without_git_filter_repo",
+)
+
+#: What the skip says when the dependency is missing. **It names what was
+#: not checked**, so the report says more than "something was skipped":
+#: the rewrite arms — the ones that hold the tool to the properties the
+#: job is judged by — did not run.
+SKIP_REASON: Final = (
+    "git-filter-repo is not installed, so the rewrite arms did not run: "
+    "the history was not rewritten, the citation was not re-pointed, the "
+    "commit message was not corrected, the exposure was not measured and "
+    "the rewritten history was not checked for the name. Only the refusal "
+    "arms ran. git-filter-repo is a declared dev dependency; if this skip "
+    "is reported, the environment did not get it."
+)
+
 needs_filter_repo = pytest.mark.skipif(
     not _filter_repo_available(),
-    reason="git filter-repo is not installed, and the rewrite arms need it",
+    reason=SKIP_REASON,
 )
 
 
@@ -802,3 +853,204 @@ print("NO REFUSAL")
     assert "git-filter-repo" in finished.stdout, (
         "the refusal did not say how to get the missing tool"
     )
+
+
+# --------------------------------------------------------------------------- #
+# the watcher of the skip
+# --------------------------------------------------------------------------- #
+
+
+def test_the_rewrite_arms_are_not_skipped() -> None:
+    """The rewrite arms run, or the run says which of them did not.
+
+    **Why this arm exists.** Until 2026-11-30 ``git filter-repo`` was not a
+    declared dependency, so ``uv sync`` did not install it and **seven of
+    the ten arms skipped** — in CI as well as on a developer machine. The
+    skip was visible in the report, but a visible skip is not a checked
+    arm: the arms that skipped are the ones that hold the tool to the
+    properties the job is judged by, and a run that skips them looks green
+    while checking nothing about the rewrite.
+
+    **So the dependency is declared and the skip is watched.** This arm
+    fails when the rewrite arms are skipped, and it fails **by name** — it
+    says which arms did not run, rather than that "some tests were
+    skipped".
+
+    **The tree's own rule is the rule this arm applies.** The evaluation
+    harness says it in a line: *"A skipped witness is a failed witness."*
+    A skip that names a platform fact is accepted and recorded; a skip
+    that names nothing standing is a failure. **A missing dependency is
+    neither** — it is not a fact about the machine, it is the tree's
+    environment failing to have what it declared. So this arm **fails**
+    when the rewrite arms are skipped, and the message says what to do.
+
+    **The watch has five parts, and each catches a different way the arms
+    could stop running.**
+
+    *The arms are the ones this file names.* The list is read off the
+    module's own functions rather than trusted, so an arm renamed or
+    added cannot drift away from the list that says which arms matter.
+
+    *The arms are not skipped.* The mark on each arm carries the
+    condition; this reads it. If the dependency is absent, the arms
+    carry ``skipif(True)`` and this fails, naming each arm.
+
+    *The refusal arms are never skipped.* They need no dependency, so a
+    skip on one of them is a broken marker and not an honest gap.
+
+    *The dependency is declared, locked and installed.* A declaration in
+    ``pyproject.toml`` that no lock carries is a claim nothing installs,
+    and a workflow that syncs without the dev group is an environment
+    that does not get the tool even when it is locked. All three are
+    checked, and the last is checked by reading the workflow's install
+    step rather than by assuming what it says.
+
+    *The skip reason names what was not checked.* Checked whether or not
+    the skip is active, because a reason that names only the missing tool
+    reads as a green report with a footnote.
+    """
+    arms = _arms_in_this_module()
+
+    # 1. The arms are the ones this file names. **Read off the module,
+    #    not off the list**, so an arm renamed or added cannot drift.
+    marked = {name for name, (carries, _) in arms.items() if carries}
+    assert marked == set(REWRITE_ARMS), (
+        "the arms carrying the rewrite marker are not the arms this file "
+        "names, so the watcher below would watch the wrong set:\n"
+        f"  marked but not named: {sorted(marked - set(REWRITE_ARMS))}\n"
+        f"  named but not marked: {sorted(set(REWRITE_ARMS) - marked)}"
+    )
+
+    # 2. The refusal arms carry no marker at all: they need no
+    #    dependency, so a skip on one is a broken marker.
+    for name in REFUSAL_ARMS:
+        assert name in arms, f"the refusal arm {name} is not in this module"
+        carries, _ = arms[name]
+        assert not carries, (
+            f"the refusal arm {name} carries the rewrite marker, so it would "
+            "be skipped where the dependency is absent — but it needs no "
+            "dependency, and a skip there is a broken marker"
+        )
+
+    # 3. The rewrite arms are **not skipped**. This is the watch.
+    skipped = sorted(name for name, (carries, condition) in arms.items() if carries and condition)
+    assert not skipped, (
+        "the rewrite arms did not run:\n  "
+        + "\n  ".join(skipped)
+        + "\n\nThe dependency is declared in pyproject.toml's dev group and "
+        "locked in uv.lock, so a runner that syncs it has it. If this is "
+        "reported, the environment did not get it — run `uv sync` — or the "
+        "mark is skipping an arm whose dependency is present.\n\n"
+        f"What was not checked: {SKIP_REASON}"
+    )
+
+    # 4. The dependency is declared, locked and installed by the CI.
+    assert _dependency_is_declared(), (
+        "git-filter-repo is not in pyproject.toml's dev group, so a runner "
+        "that installs the declared dependencies will not have it and the "
+        "rewrite arms will skip there"
+    )
+    assert _lock_declares_git_filter_repo(), (
+        "git-filter-repo is not in uv.lock, so a runner that installs from "
+        "the lock with --frozen will not have it and the rewrite arms will "
+        "skip there"
+    )
+    assert _ci_installs_the_dev_group(), (
+        "the python workflow does not install the dev group, so the "
+        "rewrite arms will skip on the runners even though the dependency "
+        "is declared and locked"
+    )
+
+    # 5. The skip reason names what was not checked. **Checked whether or
+    #    not the skip is active**, because a reason that says only "a tool
+    #    was missing" is the green report with a footnote.
+    assert "did not run" in SKIP_REASON, "the skip reason does not say what was not checked"
+    for phrase in ("rewritten", "re-pointed", "corrected", "measured", "name"):
+        assert phrase in SKIP_REASON, (
+            f"the skip reason does not say that the {phrase} was not checked"
+        )
+
+
+def _arms_in_this_module() -> dict[str, tuple[bool, bool]]:
+    """Each test in this module, and whether it carries the rewrite marker.
+
+    **The marker's condition, read off the function itself.** The value is
+    a plain bool — ``skipif(True)`` when the dependency is absent,
+    ``skipif(False)`` when it is there — so the watcher can say what the
+    skip *will* do without running the arms.
+
+    **Read from the module, not from a list.** A hand-written list of the
+    arms is a second copy of this file, and it drifts: an arm renamed
+    leaves the copy naming a test that no longer exists, and the watcher
+    passes while watching nothing. This reads the arms as they are, so
+    the watch cannot go stale quietly.
+    """
+    found: dict[str, tuple[bool, bool]] = {}
+    for name, obj in globals().items():
+        if not name.startswith("test_") or not callable(obj):
+            continue
+        carries = False
+        condition = False
+        for mark in getattr(obj, "pytestmark", []):
+            if mark.name != "skipif":
+                continue
+            carries = True
+            condition = any(bool(argument) for argument in mark.args)
+        found[name] = (carries, condition)
+    return found
+
+
+def _dependency_is_declared() -> bool:
+    """Whether ``pyproject.toml``'s ``dev`` group declares the dependency.
+
+    **The declaration is what ``uv sync`` resolves.** The lock records
+    what a resolution found; the declaration is what the tree *asks* for.
+    A dependency in the lock but not in the declaration is carried by
+    nothing, and the next re-lock drops it.
+    """
+    pyproject = REPO_ROOT / "pyproject.toml"
+    if not pyproject.is_file():
+        return False
+    return "git-filter-repo" in pyproject.read_text(encoding="utf-8")
+
+
+def _lock_declares_git_filter_repo() -> bool:
+    """Whether ``uv.lock`` carries ``git-filter-repo``.
+
+    **The lock is what a runner installs.** ``pyproject.toml`` says what
+    the tree wants; ``uv.lock`` says what every runner gets, and
+    ``uv sync --frozen`` — the command the CI uses — installs the lock and
+    fails if the two disagree. A dependency that is declared but not
+    locked is a claim nothing installs.
+    """
+    lock = REPO_ROOT / "uv.lock"
+    if not lock.is_file():
+        return False
+    return 'name = "git-filter-repo"' in lock.read_text(encoding="utf-8")
+
+
+def _ci_installs_the_dev_group() -> bool:
+    """Whether the python workflow installs the dev group.
+
+    **Read off the workflow, not assumed.** ``uv sync`` installs the dev
+    group by default, and the workflow's install step is what the runners
+    run. A workflow that changed to ``uv sync --no-dev`` would leave
+    every runner without the dependency while the declaration and the
+    lock both still named it — so the workflow is read, and a sync that
+    excludes the dev group is the thing it would catch.
+
+    **The check is deliberately narrow.** It looks for the install step
+    and asks whether it excludes the dev group. It does not try to
+    re-implement what ``uv sync`` does.
+    """
+    workflow = REPO_ROOT / ".github" / "workflows" / "python.yml"
+    if not workflow.is_file():
+        return False
+    syncs = [
+        line
+        for line in workflow.read_text(encoding="utf-8").splitlines()
+        if "uv sync" in line and not line.strip().startswith("#")
+    ]
+    if not syncs:
+        return False
+    return not any("--no-dev" in line for line in syncs)
