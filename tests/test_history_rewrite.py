@@ -43,6 +43,7 @@ counts.
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -171,6 +172,32 @@ def _build_fixture(repo: Path) -> dict[str, str]:
     }
 
 
+def _build_abbreviation_fixture(repo: Path) -> dict[str, str]:
+    """A history whose document cites a commit by an abbreviation.
+
+    The history is:
+
+    1. a commit that **leaks** the name into a document;
+    2. a document that cites the leaking commit by its **abbreviation** —
+       seven characters, which is how the tree's own records cite;
+    3. the **redaction commit**.
+    """
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "fixture@example.invalid")
+    _git(repo, "config", "user.name", "The Fixture")
+
+    _write(repo, DOC, f"# ADR-0001\n\nThe advisor is {NAME}.\n")
+    leaked = _commit(repo, "Record the advisor")
+
+    _write(repo, CITING, f"The advisor record is `{leaked[:7]}`.\n")
+    _commit(repo, "Cite the advisor record")
+
+    _write(repo, DOC, "# ADR-0001\n\nThe advisor is redacted.\n")
+    _commit(repo, "The record names no advisor")
+
+    return {"leaked": leaked, "abbreviated": leaked[:7]}
+
+
 def _run_tool(source: Path, work: Path, tree: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
     """The tool, run over the fixture.
 
@@ -236,6 +263,126 @@ needs_filter_repo = pytest.mark.skipif(
     not _filter_repo_available(),
     reason="git filter-repo is not installed, and the rewrite arms need it",
 )
+
+
+def _build_restructure_fixture(repo: Path) -> dict[str, str]:
+    """A history whose redaction commit also restructured the document.
+
+    The history is:
+
+    1. a commit that **leaks** the name into a table;
+    2. the **redaction commit**, which withdraws the name and restructures
+       the table around it — so the hunk the tool derives from carries
+       more than the withdrawal: a line the tree never withdrew, and the
+       blank line that separated the two parts of the table;
+    3. a commit that revises the table again and keeps one of those lines
+       and none of the name, so the tip of the history holds a version the
+       rule does not describe.
+    """
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "fixture@example.invalid")
+    _git(repo, "config", "user.name", "The Fixture")
+
+    head = "| row | note |\n| --- | --- |\n"
+    advisor = f"| the advisor | {NAME} |\n"
+    redacted = "| the advisor | redacted |\n"
+    beta = "| row two | beta |\n"
+    gamma = "| row two | gamma |\n"
+    delta = "| row three | delta |\n"
+
+    _write(repo, DOC, f"# ADR-0001\n\n{head}{advisor}{beta}\n{delta}")
+    leaked = _commit(repo, "Record the advisor")
+
+    # A document that cites the leaking commit, so that the tool has a
+    # citation to re-point and the rewrite has a re-pointing commit on top
+    # of it.
+    _write(repo, CITING, f"The advisor record is `{leaked}`.\n")
+    _commit(repo, "Cite the advisor record")
+
+    _write(repo, DOC, f"# ADR-0001\n\n{head}{redacted}{gamma}{delta}")
+    _commit(repo, "Withdraw the advisor")
+
+    # The later revision: one of the lines the redaction commit's hunk
+    # touched, and none of the name.
+    _write(repo, DOC, f"# ADR-0001\n\n{head}{redacted}{beta}{delta}")
+    _commit(repo, "Revise the table again")
+
+    return {
+        "tree": _git(repo, "rev-parse", "main^{tree}").strip(),
+        "commits": _git(repo, "rev-list", "--count", "main").strip(),
+        "leaked": leaked,
+    }
+
+
+@needs_filter_repo
+def test_the_tool_leaves_a_later_revision_of_a_document_alone(tmp_path: Path) -> None:
+    """A rule derived from one revision must not rewrite another revision.
+
+    **The case.** A redaction commit took a name out of a document *and*
+    restructured the table around it, so the hunk the tool derives from
+    carries more than the withdrawal. A later commit revised the table
+    again, keeping one of the lines the hunk touched and none of the name,
+    so the tip of the history holds a version the rule does not describe.
+
+    **What the tool must do.** Withdraw the name, rewrite the history,
+    and leave the document at the tip alone. Without the guards the rule
+    rewrites that line, and the whitespace rule the same hunk carries
+    takes every line break in the document with it — so the tree at the
+    tip changes, and the tool refuses to report the rewrite as a success.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    facts = _build_restructure_fixture(source)
+    work = tmp_path / "work"
+
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, (
+        f"the tool did not complete:\n{finished.stdout}\n{finished.stderr}"
+    )
+
+    # The tree at the tip of the **rewrite** is identical: the rule the
+    # tool derived describes the revision the withdrawal was made in, and
+    # not the revision the tip holds.
+    tree = _rewritten(work, "rev-parse", "main^^{tree}").strip()
+    assert tree == facts["tree"], (
+        f"the rewrite changed the tree at the tip: {facts['tree']} -> {tree}"
+    )
+    assert f"tip tree before       {facts['tree']}" in finished.stdout, (
+        f"the tool did not measure the tree at the tip as it was:\n{finished.stdout}"
+    )
+    assert f"tip tree rewritten    {facts['tree']}" in finished.stdout, (
+        f"the tool measured a tree at the tip that is not the tree it started "
+        f"from:\n{finished.stdout}"
+    )
+
+    # The document at the tip is byte for byte the one the fixture holds.
+    document = _rewritten(work, "show", f"main^:{DOC}")
+    expected = (source / DOC).read_text(encoding="utf-8")
+    assert document == expected, (
+        "the rewrite changed the document at the tip, and the tree at the tip "
+        "is supposed to be identical"
+    )
+
+    # **The document in the history keeps its line breaks.** The hunk the
+    # tool derives from carries a rule whose removed text is a line break
+    # -- the blank line the table lost -- and an unbounded replace of a
+    # line break takes every line break in the document with it. The
+    # document at the leaking commit is the one the rule fires on, so it is
+    # the one that shows the damage.
+    leaking = _rewritten(work, "rev-list", "--reverse", "main").splitlines()[0]
+    in_history = _rewritten(work, "show", f"{leaking}:{DOC}")
+    original = _git(source, "show", f"{facts['leaked']}:{DOC}")
+    assert in_history.count("\n") == original.count("\n"), (
+        "the rewrite took the document's line breaks with it: "
+        f"{original.count(chr(10))} line breaks became {in_history.count(chr(10))}"
+    )
+    assert NAME not in in_history, "the name is still in the history the rewrite produced"
+
+    # The name is still gone: the withdrawal happened, and the exposure the
+    # tree's own rule measures is zero.
+    assert "exposure strict       1 runs in 1 files -> 0 runs in 0 files" in finished.stdout, (
+        f"the tool did not measure the exposure as zero:\n{finished.stdout}"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -340,6 +487,51 @@ def test_the_tool_re_points_the_citation_at_the_new_id(tmp_path: Path) -> None:
     # gives the full id. A re-point that shortened it to an abbreviation
     # would change what the document says rather than what it points at.
     assert len(new_ids[0]) == len(facts["leaked"]), "the re-point changed the width of the citation"
+
+
+@needs_filter_repo
+def test_the_tool_re_points_an_abbreviated_citation(tmp_path: Path) -> None:
+    """A document that cites a moved commit by an abbreviation is re-pointed.
+
+    **The shape.** ``git cat-file --batch-check`` answers with the object's
+    **full** id, so an answer keyed by what the token resolved to holds no
+    entry for the token the document wrote. The tool then judges every
+    abbreviated citation to name nothing, counts it unresolved and leaves
+    it — and the document still names the commit the rewrite moved.
+
+    **Measured on 2026-11-30 on ``main`` at ``6fd6105b``:** with the
+    answer keyed by its full id the tool re-pointed **454** citations and
+    left **1632** unresolved, and the tree's own record-citations witness
+    went red on the status board's abbreviations.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    facts = _build_abbreviation_fixture(source)
+    work = tmp_path / "work"
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, finished.stderr
+
+    cited = _rewritten(work, "show", f"main:{CITING}")
+    assert facts["abbreviated"] not in cited, (
+        "the document still cites the commit the rewrite moved, by the abbreviation it had"
+    )
+
+    # The width is kept: the citation was an abbreviation, and a re-point
+    # that turned it into a full id would change what the document says
+    # rather than what it points at.
+    tokens = re.findall(r"`([0-9a-f]+)`", cited)
+    assert len(tokens) == 1, f"the document does not hold one citation: {cited}"
+    assert len(tokens[0]) == len(facts["abbreviated"]), (
+        f"the re-point changed the citation's width: "
+        f"{len(facts['abbreviated'])} became {len(tokens[0])}"
+    )
+
+    # And it names the commit the old abbreviation named: the rewrite keeps
+    # the message, and the message is what says which commit this is.
+    resolved = _rewritten(work, "rev-parse", tokens[0]).strip()
+    assert _rewritten(work, "show", "-s", "--format=%B", resolved) == _git(
+        source, "show", "-s", "--format=%B", facts["leaked"]
+    ), f"the re-pointed citation names another commit: {tokens[0]}"
 
 
 @needs_filter_repo
