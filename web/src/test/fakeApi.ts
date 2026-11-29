@@ -29,6 +29,7 @@ import type {
   EventStreamPage,
   EvidenceRecord,
   FigureRun,
+  GateResult,
   GuidanceRule,
   GuidanceRuleVerdictBody,
   Health,
@@ -43,6 +44,8 @@ import type {
   ProjectGraph,
   ProposalAcceptanceBody,
   ProposalSettled,
+  RefusalBody,
+  ReportRendered,
   ReviewSuggestRun,
   RoundQualityReport,
   Selection,
@@ -67,6 +70,21 @@ export const FAKE_TOKEN_PATH = 'C:/workspace/.labcairn/session-token'
 
 /** A marker that would be visible if an artefact's bytes were ever read into the page. */
 export const ARTEFACT_CONTENT_MARKER = 'ARTEFACT-BYTES-AS-TEXT'
+
+/**
+ * The refusal a report render gets when the task holds nothing a report may
+ * carry.
+ *
+ * **The service's own shape**: the reason a machine branches on and the
+ * message a person reads, and both are the layer's words rather than the
+ * fake's.
+ */
+export const REPORT_CONTENT_REFUSED: RefusalBody = {
+  reason: 'report_content_refused',
+  message:
+    'application refused (report_content_refused): the task has nothing a report ' +
+    'may carry. Nothing was written.',
+}
 
 /** One request the fake was asked to make. */
 export interface RecordedRequest {
@@ -948,6 +966,51 @@ export class FakeApi {
    */
   refuseReport = false
 
+  /**
+   * The refusal the service answers a refused report with.
+   *
+   * `null` means the ordinary content refusal — the one above, about a task
+   * that holds nothing a report may carry. **The gate's own refusal is a
+   * different reason and a different sentence**, and a test that wants to see
+   * what the workbench does with *that* one names it here: the reason the
+   * machine branches on, and the message a person reads, which is the gate's
+   * own sentence naming every objection it raised.
+   */
+  reportRefusal: RefusalBody | null = null
+
+  /**
+   * The gate's verdict the service answers an accepted report with.
+   *
+   * **The default is over records whose ids say what they are.** A test that
+   * says "the verdict is not on the screen" is only worth reading if the
+   * service really answered with one, so the default is a verdict with ids in
+   * it rather than an empty one.
+   */
+  reportGate: GateResult = {
+    passed: true,
+    findings: [],
+    considered: ['rec-judged-by-the-gate'],
+  }
+
+  /**
+   * The records the report names and the gate did not judge.
+   *
+   * The other half of the same statement, and the ids are distinctive for the
+   * same reason the gate's are.
+   */
+  reportUnjudged: string[] = ['rec-unjudged-by-the-gate']
+
+  /**
+   * The body the service last answered an accepted report with.
+   *
+   * Held so that a test can say what the service answered and not only what
+   * the screen shows.
+   */
+  lastReportRendered: ReportRendered | null = null
+
+  /** The body the service last answered a refused report with. */
+  lastReportRefusal: RefusalBody | null = null
+
   /** How many report renders the service has been asked for. */
   reportRenders = 0
 
@@ -1380,23 +1443,20 @@ export class FakeApi {
     if (method === 'POST' && path === '/report') {
       this.reportRenders += 1
       if (this.refuseReport) {
-        return jsonResponse(403, {
-          reason: 'report_content_refused',
-          message:
-            'application refused (report_content_refused): the task has nothing a report ' +
-            'may carry. Nothing was written.',
-        })
+        const refusal = this.reportRefusal ?? REPORT_CONTENT_REFUSED
+        this.lastReportRefusal = refusal
+        return jsonResponse(403, refusal)
       }
-      return jsonResponse(201, {
+      const rendered: ReportRendered = {
         receipt: {
           receipt_id: 'report-receipt-1',
-          task_id: this.state.task.task.task_id,
+          task_id: this.state.task.task.task_id ?? TASK_ID,
           kind: 'report',
           relative_path: 'report/v1/report.md',
           content_sha256: 'a'.repeat(64),
           size_bytes: 2048,
           revision: 1,
-          produced_by: 'report_template',
+          produced_by: 'stage',
           producer_id: 'default',
           derived_from: [],
           staleness: 'current',
@@ -1406,8 +1466,11 @@ export class FakeApi {
           schema_version: 1,
         },
         resource_key: 'report',
-        schema_version: 1,
-      })
+        evidence_gate: this.reportGate,
+        unjudged_records: this.reportUnjudged,
+      }
+      this.lastReportRendered = rendered
+      return jsonResponse(201, rendered)
     }
 
     if (method === 'POST' && path.startsWith('/guidance/rules/') && path.endsWith('/confirm')) {
