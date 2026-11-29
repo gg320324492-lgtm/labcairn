@@ -1,5 +1,5 @@
 # LabCairn — Threat Model
-**Anchors:** 53 — every converted pointer below carries the words it cites.  
+**Anchors:** 54 — every converted pointer below carries the words it cites.  
 **Gate:** G5 (Public alpha) · **Work order:** LC-P1-14 · **Task:** T05
 **Subject:** `main` @ `26f161e` · **Date:** 2026-10-25
 **Status:** the boundary this document draws, with the evidence for each line.
@@ -142,7 +142,7 @@ Writes outside that path, in the whole of `src/`:
 | **Session token file** | `src/labcairn/api/session.py:88-107` | The service's own secret, under `<workspace>/.labcairn/`. Not a task artefact — an artefact is something a report may cite, and a session secret must never be counted as a finding (`src/labcairn/api/session.py:28-37`). |
 | **matplotlib config + font cache** | `src/labcairn/analysis/chart/render.py:590-607` (the pinned directory), `src/labcairn/analysis/chart/render.py:1070-1097` (the font cache), `src/labcairn/analysis/chart/render.py:1100-1157` (the settings file) | **Outside the workspace, in the system temp directory** — `MPL_CONFIG_DIR` is `Path(tempfile.gettempdir()) / "labcairn-matplotlib"` (`src/labcairn/analysis/chart/render.py:267` — `MPL_CONFIG_DIR: Final[Path] = Path(tempfile.gettempdir()) / "labcairn-matplotlib"`). Pinned rather than ambient: an ambient `matplotlibrc` or font cache is an unrecorded input, and an unrecorded input is an input the reproducibility claim cannot cover. |
 | **Workspace config + policy** | `src/labcairn/cli/workspace.py:284-304` | The user's own configuration, written by `labcairn init`. |
-| **The task store** — `labcairn.db` | `src/labcairn/cli/workspace.py:85` — `DATABASE_NAME = "labcairn.db"`, `src/labcairn/cli/workspace.py:190-191` (where the file is named), `src/labcairn/db/session.py:112` — `engine = create_engine(` (the engine call; the read-only engine built from it refuses writes at SQLite), `src/labcairn/db/migrations.py:87` — `engine = create_engine(_as_url(db_path))` (where it is opened) | The SQLite file at the workspace root, written by the store. It is the **task authority** — the canonical state, not an artefact — and it is the one file in the workspace root that LabCairn writes on every run. **The API's evidence routes write through it** — `POST /claims`, `POST /claims/extract` and `POST /records/{evidence_id}/accept` — so a record's write is the store's transaction, not a file a route names. |
+| **The task store** — `labcairn.db` | `src/labcairn/cli/workspace.py:85` — `DATABASE_NAME = "labcairn.db"`, `src/labcairn/cli/workspace.py:190-191` (where the file is named), `src/labcairn/db/session.py:144` — `engine = create_engine(` (the engine call; the read-only engine built from it refuses writes at SQLite), `src/labcairn/db/migrations.py:132` — `engine = create_engine(_as_url(db_path))` (where it is opened), `src/labcairn/db/migrations.py:108` — `engine = create_engine(_as_url(db_path))` (the engine that writes the store's file header, setting its journal mode when the store is built) | The SQLite file at the workspace root, written by the store. It is the **task authority** — the canonical state, not an artefact — and it is the one file in the workspace root that LabCairn writes on every run. **The API's evidence routes write through it** — `POST /claims`, `POST /claims/extract` and `POST /records/{evidence_id}/accept` — so a record's write is the store's transaction, not a file a route names. |
 | **The workspace directories** | `src/labcairn/cli/commands.py:473-477`, `src/labcairn/workspace/roots.py:104` — `output_dir.mkdir(parents=True, exist_ok=True)` | `labcairn init` creates the workspace, its materials directory and its output directory; binding a task creates that task's own output directory, inside the output root it has just bound. Directories, not files — but they are created before any policy is in force, which is why `init` is the one command that may make a directory that did not exist. |
 | **TypeScript contract** | `src/labcairn/api/typescript.py:380-381` | A build-time generator, not a runtime path. |
 
@@ -557,7 +557,7 @@ precisely the `UNCERTAIN` state, and the product's answer is to **not guess**:
   not happen (`tests/test_recovery_crash_matrix.py:186-195`).
 - **A replay of an `UNCERTAIN` operation is refused**, and the refusal is
   checked with a **write counter** that proves the effect was not called at
-  all — `assert counter.calls == 0` (`tests/test_recovery_crash_matrix.py:211` — `assert counter.calls == 0`).
+  all — `assert counter.calls == 0` (`tests/test_recovery_crash_matrix.py:212` — `assert counter.calls == 0`).
   The counter is an injected hook rather than a global, so "the write counter
   is still 1" cannot depend on test ordering (`src/labcairn/workspace/outputs.py:72-79`).
 - **The stage is `BLOCKED`, and says why** — `blocked_reason` contains
