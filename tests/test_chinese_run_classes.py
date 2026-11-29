@@ -52,11 +52,11 @@ from pathlib import Path
 from typing import Final, cast
 
 import pytest
-from deadline_support import bounded_git, bounded_run
 from child_encoding import (
     CHILD_OUTPUT_ERRORS,
     PYTHON_OUTPUT_ENCODING,
 )
+from deadline_support import bounded_git, bounded_run
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "cjk_ceilings.py"
 REGISTRY = Path(__file__).resolve().parent / "cjk_run_classes.json"

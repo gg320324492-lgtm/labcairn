@@ -46,8 +46,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
-from deadline_support import bounded_git
 from child_encoding import CHILD_OUTPUT_ERRORS, GIT_OUTPUT_ENCODING
+from deadline_support import bounded_git
 
 #: The script, as a person runs it.
 SCRIPT: Path = Path(__file__).resolve().parent.parent / "scripts" / "outsider_path.py"

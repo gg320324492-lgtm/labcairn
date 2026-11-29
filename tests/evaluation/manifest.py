@@ -727,6 +727,9 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # The relocation that gives a drifted claim back its claimable state.
     "test_claim_relocation.py": ("integration", "event-append"),
     "test_claim_relocation_surfaces.py": ("e2e", "cli-task"),
+    # The round's load-bearing properties, watched over a copy of the
+    # pilot's workspace.
+    "test_pilot_round_witness.py": ("e2e", "fresh-install"),
     "test_child_encodings.py": ("unit", "typed-contracts"),
     "test_parallel_temp_isolation.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_readme_accuracy.py": (REPOSITORY_CLASS, "repository-gate"),

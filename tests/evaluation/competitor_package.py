@@ -59,8 +59,8 @@ from pathlib import Path
 from typing import Any, Final
 
 from analysis_fixtures import build_spreadsheet_fixtures, expected_path
-from deadline_support import bounded_git
 from child_encoding import CHILD_OUTPUT_ERRORS, GIT_OUTPUT_ENCODING
+from deadline_support import bounded_git
 
 from .corpus import CORPUS_FIXTURES
 from .paperqa_adapter import question_for

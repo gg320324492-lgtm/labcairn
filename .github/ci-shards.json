@@ -262,6 +262,7 @@
         "tests/test_evidence_outside_writer.py",
         "tests/test_evidence_rule_verified_gate.py",
         "tests/test_evidence_verify_door.py",
+        "tests/test_pilot_round_witness.py",
         "tests/test_type_check_scope.py"
       ]
     ],
@@ -308,6 +309,7 @@
         "tests/test_evidence_outside_writer.py",
         "tests/test_evidence_rule_verified_gate.py",
         "tests/test_evidence_verify_door.py",
+        "tests/test_pilot_round_witness.py",
         "tests/test_type_check_scope.py"
       ],
       [
@@ -692,6 +694,7 @@
       "test_pilot_material_registration.py": 0.11,
       "test_pilot_records_carry_no_names.py": 0.01,
       "test_pilot_redaction.py": 0.53,
+      "test_pilot_round_witness.py": 0.0,
       "test_pilot_runbook.py": 44.53,
       "test_pixel_comparison.py": 1.05,
       "test_ppt_deck.py": 3.69,
@@ -944,6 +947,7 @@
       "test_pilot_material_registration.py": 0.13,
       "test_pilot_records_carry_no_names.py": 0.22,
       "test_pilot_redaction.py": 0.05,
+      "test_pilot_round_witness.py": 0.0,
       "test_pilot_runbook.py": 33.06,
       "test_pixel_comparison.py": 0.1,
       "test_ppt_deck.py": 38.79,
