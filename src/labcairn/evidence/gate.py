@@ -447,9 +447,40 @@ def _the_source_still_supports(record: EvidenceRecord, index: SourceIndex) -> li
 
 
 def _logged_outcomes(record: EvidenceRecord) -> dict[CheckKind, CheckOutcome]:
-    """The most recent verdict the log holds for each check."""
+    """The verdict the log currently holds for each check.
+
+    **C4 is not one of them.** C4 is a person's attestation -- its only
+    outcome is ``not_checked`` -- and it is not a verdict about the material
+    that a re-run could disagree with, so it is left out of the comparison.
+
+    **An entry with no conclusion is not a verdict either.** ``not_checked``
+    is the vocabulary's word for *this check has no answer*, and a relocation
+    writes it for every check whose earlier verdict it abandons: the check
+    has not run against the new bytes, so there is nothing there for a re-run
+    to disagree with. The check is therefore left out -- **not** as "nothing
+    was found" but as "there is nothing to compare". That is a different
+    question from the ledger's, which asks whether a pass supports an upgrade
+    now; the two readers agree on **which entry is current** (the most recent
+    one for that check, as
+    :func:`labcairn.evidence.store._latest_upgrading_verdicts` reads it) and
+    differ only in what they ask of it.
+
+    **The most recent entry of each check wins, whatever made it.** A
+    relocation writes its own entry for each check whose earlier verdict it
+    abandons, and that entry is the most recent one for that check -- so a
+    record that was relocated and then re-verified compares its **new** verdict
+    against a re-run of the check, and the abandoned verdict does not make the
+    two disagree.
+    """
     outcomes: dict[CheckKind, CheckOutcome] = {}
     for entry in record.verification_log:
+        if entry.check is CheckKind.C4:
+            continue
+        if entry.outcome is CheckOutcome.NOT_CHECKED:
+            # The most recent entry for this check says it has no conclusion,
+            # so the check has no verdict to compare a re-run against.
+            outcomes.pop(entry.check, None)
+            continue
         outcomes[entry.check] = entry.outcome
     return outcomes
 

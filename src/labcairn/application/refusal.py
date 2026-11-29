@@ -100,6 +100,15 @@ class ApplicationRefusal(StrEnum):
     #: stands. The check's verdict, when it was appended, stays in the log; the
     #: record's status did not change.
     VERIFICATION_REFUSED = "verification_refused"
+    #: The ledger refused the relocation — the move was not on Contract 2's
+    #: table, the record cites no address to re-bind, or the record was
+    #: superseded. The original failure is kept as the cause.
+    RELOCATION_REFUSED = "relocation_refused"
+    #: The record was not drifted: the ledger's source row holds the same
+    #: bytes the record's anchor is bound to. **Nothing moved, so there is
+    #: nothing to re-bind** — and a relocation that wrote a move anyway would
+    #: record a change that did not happen.
+    RELOCATION_NOT_DRIFTED = "relocation_not_drifted"
     #: The attestation would make the record citable, but C1 could not confirm
     #: the source an anchor names -- the ledger no longer holds it, or its bytes
     #: have moved. ADR-0004 I4 invalidates such a record rather than certifying

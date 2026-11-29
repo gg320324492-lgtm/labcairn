@@ -12,7 +12,8 @@ sits on; the change is the commit that carries this record. Worktree
 Python 3.12.10 (a worktree-local `.venv`, created by `uv sync --frozen`).
 **Status:** local evidence only. No push, no pull request, no CI run, no
 merge. **This window changed nothing under `src/` and nothing under
-`tests/`** — it measured and recorded.
+`tests/`** — it measured and recorded. **§6.1 below is a later window's
+account**: it closed the gap §6 measured, and it changed `src/` and `tests/`.
 
 **The tree the round ran against.** The `.venv` in this worktree was created
 by `uv sync --frozen` and its editable install names this worktree's own
@@ -319,6 +320,143 @@ home for it: the record's own status is the thing it is asked about, and the
 store is already the only writer of that column. This is a **finding, not a
 change** — this window changed nothing under `src/`, and the gap is left for
 the owner to decide on.
+
+### §6.1 The gap, closed: the relocation
+
+**This is a later window's account, written after the round that measured
+the gap.** The gap above was closed, and what it cost is recorded here.
+
+**The tree the measurement was taken at:** this worktree's branch tip
+(`claude/eager-jackson-b9fd48`) plus this window's files, which land in the
+commit this section is committed with. Windows 11 Pro (10.0.26300 x64,
+AMD64), Python 3.12.
+
+#### What the remedy needs, said precisely
+
+The round's own table above names the two refusals and the state they would
+have to go through: `extracted`. ADR-0004 Contract 2's table already allows
+`verified_by_rule → extracted` and `user_attested → extracted` — the
+transitions are legal and **had no writer anywhere under `src/`**. Those are
+the missing transitions, and they are the whole of what the state machine was
+missing.
+
+**One operation, not two.** The round's framing left open whether the remedy
+needs one step or two, and the measurement settles it: **one**. A record
+names three hashes — the source's current one, the anchor's
+`bound_source_sha256`, and the record's own `source_content_hash` — and C1
+compares all three, while `locate_anchor` reads the text at an address
+**under the hash the anchor was bound to**. So after the re-ingest the old
+anchor resolves `UNRESOLVABLE`, and a record whose status alone was moved
+back to `extracted` would still cite bytes the source no longer holds: the
+verify door would refuse it with C1's own answer. **The binding has to move
+with the status**, and that is one operation, not two.
+
+**The operation** is `relocate_claim` in the application layer
+(`src/labcairn/application/evidence.py`), and its writer is
+`relocate_record` in the store (`src/labcairn/evidence/store.py`) — the
+store stays the only writer of `evidence_records.status`, and the surfaces
+reach the layer the way they reach `verify_claim`:
+
+| the surface | what it is |
+|---|---|
+| `labcairn task claim-relocate <claim-id>` | the console command (`src/labcairn/cli/commands.py`) |
+| `POST /records/{evidence_id}/relocate` | the API route (`src/labcairn/api/routes.py`) |
+
+**What it does.** It re-binds the record's anchors to the bytes the source
+holds now, returns the record to `extracted`, and **writes nothing else**: it
+does not verify the claim and it does not attest it. `extracted` is the state
+the verify door and the attestation door both write from, so the remedy's
+last step is unchanged — the record just has to be able to reach it.
+
+#### The measurement that forced the design
+
+Two readings changed the design, and both are recorded because the first one
+was wrong.
+
+**The abandonment entry is `not_checked`, not `fail`.** The relocation must
+stop the old verdict from counting: the log is append-only, so the pass
+earned against the old bytes is still there, and the preconditions read the
+**latest** verdict of each check. The first implementation wrote a `fail` for
+each abandoned check, and the end-to-end witness then failed:
+
+> the record's log says c1 concluded 'fail', but re-running it now concludes
+> 'pass'.
+
+The cause is worth stating, because it is a general shape rather than a slip:
+**the ledger and the gate ask two different questions.** The ledger asks
+*is there a pass supporting an upgrade now* — so the old pass must be voided.
+The gate asks *does the recorded verdict still hold* — so an entry with no
+conclusion has nothing to disagree with. Making both read the same entry
+forced the `fail`, and the `fail` was a **lie**: after a relocation the check
+has not run against the new bytes, so it has no conclusion about them. The
+vocabulary already had the word for that — `not_checked`, the tree's own
+closed term for *this check has no answer* — and it cost nothing: the store's
+"latest verdict per check" reading makes the old pass stop counting
+automatically, because `not_checked` is not a pass, and the gate's
+`_logged_outcomes` skips an entry with no conclusion because there is nothing
+for a re-run to disagree with.
+
+**The lie would have been expensive twice over.** A `fail` on C3 would have
+made the record *conflict* with a sibling whose C3 passed (the store's
+conflict rule reads the latest C3 verdict, and two records cannot both be
+right about a cell one of them never looked at), and a `fail` in any
+upgrading check would have opened the door to `extracted → unsupported` —
+the state that says the material does not support the claim. After a
+relocation the material has not been judged at all.
+
+#### What the remedy's wording is now
+
+The refusal's own remedy was two steps and named the second one as
+re-verify. It is now three, and the middle one is the step that had to be
+built:
+
+> "Nothing was written. Ingest the material again, then relocate the claims
+> it carries, then re-verify or re-attest them."
+
+**This is the wording change the measurement asks for**, and the owner should
+know that the two-step sentence was not wrong about the world — it was
+incomplete about its own remedy. A reader who follows it now finds the
+verify door refusing with "the transition is not on Contract 2's table",
+because a record whose material moved is citable and can only leave that
+state through `extracted` first.
+
+#### What the owner is now choosing between
+
+The measurement says the gap is closed, and it also says what it did **not**
+decide — because a closed gap is not the same as a settled question.
+
+* **The relocation is a door nobody may need.** It is now the only way out of
+  a citable state for a record whose material moved. If the owner's answer to
+  the verify door's open question — *which claims deserve a rule's pass* —
+  turns out to be "a person decides, and the rule's pass is rare", then the
+  relocation is a rare door and the tree carries it for a corner. The
+  alternative was to **not build it and change the refusal's wording
+  instead**: say plainly that a record whose material moved is not repairable
+  and must be recorded again from scratch. That is a real answer, and it is
+  still open. The measurement does not choose between them.
+* **A record that was citable and is now `extracted` is not citable**, so
+  the report's gate refuses the task until the record is verified again. That
+  is the intended shape of the remedy, and it means a task that moved its
+  material needs **two** passes over its claims, not one: one to make them
+  claimable again, and one to make them citable.
+* **The attestation door is unchanged.** `user_attested → extracted` is legal
+  and now has a writer, but the move does not re-attest: a person's word is
+  about bytes they read, and the bytes have moved.
+
+#### The witnesses, and what each one fails without
+
+| the witness | the property | the mutation that must turn it red |
+|---|---|---|
+| `tests/test_claim_relocation.py` | the operation exists, moves the binding and not only the status, stops the old verdict from counting, refuses what it should, and lets the report be written | the relocation's abandonment entry; the anchor's binding; the record's own hash; the store's "latest verdict" reading; the gate's skip of a conclusion-less entry; the layer's drift guard |
+| `tests/test_claim_relocation_surfaces.py` | the console command and the API route carry the move, and the report is **written** through the console script afterwards | the command's name; the route's path |
+
+**The measurement.** Eight mutations, applied one at a time to the worktree's
+own source and reverted after each; every one of them turned the witness that
+owns its property red, and no other witness claimed it. The rig prints the
+module path the tests load before it touches anything, because the `.venv`'s
+editable install names the **main checkout** — a mutation applied to the
+worktree and measured against the main checkout comes back green and means
+nothing.
 
 ## 7. The advisor loop, and the abstention path the tree gained
 

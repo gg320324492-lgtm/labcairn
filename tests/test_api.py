@@ -1206,6 +1206,13 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         # is the layer's own operation — the CLI's ``task claim-verify`` is
         # the same one.
         "POST /records/{evidence_id}/verify",
+        # The relocation's door (LC-P4-PILOT, the round replay): a record
+        # whose material moved is re-bound to the bytes the source holds now
+        # and returned to ``extracted``, which is the state the verify and
+        # attestation doors write from. It writes the binding and the status,
+        # and it is the layer's own operation — the CLI's
+        # ``task claim-relocate`` is the same one.
+        "POST /records/{evidence_id}/relocate",
         "POST /guidance/rules/{rule_id}/confirm",
         "POST /task/select",
         # The review workbench's writes (Phase 4, LC-P4-CAP): a suggestion

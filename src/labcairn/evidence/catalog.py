@@ -35,8 +35,9 @@ from typing import Final
 from labcairn.evidence.checks.c1 import C1_CHECKER_ID
 from labcairn.evidence.checks.c2 import C2_CHECKER_ID
 from labcairn.evidence.checks.c3 import C3_CHECKER_ID
+from labcairn.evidence.states import CheckKind
 
-__all__ = ["RULE_CHECKER_IDS", "is_registered_rule"]
+__all__ = ["RULE_CHECKER_IDS", "checker_id_for", "is_registered_rule"]
 
 #: The ids a machine-written verification may come from.
 #:
@@ -44,6 +45,28 @@ __all__ = ["RULE_CHECKER_IDS", "is_registered_rule"]
 #: ADR-0004 I2 makes it the permanent terminal for interpretation -- so it can
 #: never carry a pass, and a catalog containing it would suggest it could.
 RULE_CHECKER_IDS: Final[frozenset[str]] = frozenset({C1_CHECKER_ID, C2_CHECKER_ID, C3_CHECKER_ID})
+
+#: Which id each machine-written check answers under.
+#:
+#: Built from the check modules rather than spelled out, for the reason the
+#: catalog itself is built from them: one id has one spelling. A caller that
+#: needs the id of a particular check asks here, and a second list of ids
+#: elsewhere is a list that can drift from the checks it names.
+_CHECKER_IDS: Final[dict[CheckKind, str]] = {
+    CheckKind.C1: C1_CHECKER_ID,
+    CheckKind.C2: C2_CHECKER_ID,
+    CheckKind.C3: C3_CHECKER_ID,
+}
+
+
+def checker_id_for(check: CheckKind) -> str:
+    """The id a machine-written verdict of *check* carries.
+
+    :raises KeyError: *check* is not a machine-written check. C4 is a person's
+        attestation and has no rule id: it is not in the catalog, and asking
+        for one would name a rule that does not exist.
+    """
+    return _CHECKER_IDS[check]
 
 
 def is_registered_rule(checker_id: str) -> bool:
