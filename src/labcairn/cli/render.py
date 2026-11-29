@@ -85,16 +85,20 @@ def render_doctor(model: DoctorReport) -> RenderableType:
         workspace_finding += f", unusable: {root.name!r} ({root.problem})"
     table.add_row("workspace", workspace_finding)
     database = model.database
-    table.add_row(
-        "database",
-        f"{database.path} "
-        + (
+    if database.problem is not None:
+        # **A store that cannot be opened is named, not described.** The
+        # operator is looking at the one thing that is broken, and the word
+        # that names the fault is worth more than the path is.
+        database_finding = f"{database.path} (cannot be opened: {database.problem})"
+    else:
+        database_finding = f"{database.path} " + (
             f"(revision {database.revision}, at head)"
             if database.at_head
             else f"(revision {database.revision or 'none'})"
         )
-        if database.present
-        else "absent",
+    table.add_row(
+        "database",
+        database_finding if database.present else "absent",
     )
     policy = model.policy
     table.add_row("policy", f"{policy.source}, {len(policy.rules)} rule(s), {policy.digest[:12]}")
