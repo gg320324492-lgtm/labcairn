@@ -1,8 +1,8 @@
 # LC-P4 pilot — what the Chinese in the tree is, and what holds it
 
 **Date:** 2026-11-27
-**Base commit:** `4b90dbc152acbfbdf95535a20f0bddca0277ca4d`
-**Record read at:** commit `45e76a2f3784e5f71028889243b425a1ff4b8507`, which adds this file; this sentence
+**Base commit:** `726e62572d9261c67fc12a61f500dbab36b6fe3b`
+**Record read at:** commit `3d136b61caa713c404b6e8af17e6c43fb54c146a`, which adds this file; this sentence
 naming it is an amendment in the same branch.
 **Measured by:** the classification window, on the development machine.
 **Status:** the classification is measured and pinned; the runs that did not
@@ -244,9 +244,9 @@ repository."* After this batch that sentence has a checkable form:
 
 - **The published history still carries the removed labels and names.**
   Measured at this tree with local refs: the trial record (commit
-  `268d679`), the exit decision (`c19115f`), the readerB review
-  (`7d42b9d`), ADR-0014 and the synthetic corpus (`b1d73a3`), and the
-  LC-P2-11 task breakdown (`70aa66c`) are all ancestors of `origin/main`.
+  `2b2d3d6`), the exit decision (`30d0050`), the readerB review
+  (`33990b6`), ADR-0014 and the synthetic corpus (`a5d8f8c`), and the
+  LC-P2-11 task breakdown (`449aabc`) are all ancestors of `origin/main`.
   The redactions clean the tree tip only. Whether the published history is
   rewritten is the owner's decision, and the cost is the same one
   `LC-P4-PILOT-history-exposure-and-name-watcher-2026-11-27.md` measured

@@ -1,9 +1,9 @@
 # LC-P2-07 — the revision no paragraph holds: the row marker, measured and read
 
-**Date:** 2026-11-03 · **Base commit for the "before" numbers:** `e13b967` ·
-**The fix:** `1f1529d`, corrected and re-measured at `82d7161`, re-measured again
-after the parent branch was merged in at `5984f1e` (parent tip `eff6561`, which
-carries `bb8f8f6`) ·
+**Date:** 2026-11-03 · **Base commit for the "before" numbers:** `74c2067` ·
+**The fix:** `ed2599e`, corrected and re-measured at `3485176`, re-measured again
+after the parent branch was merged in at `cc8479e` (parent tip `d48c6d9`, which
+carries `30e374e`) ·
 **Measured by:** the executor, on the development machine ·
 **Pushed:** no. **Pull request opened:** no (CLAUDE.md: a run is the owner's
 call, and one was already in flight on the parent branch).
@@ -16,7 +16,7 @@ walked paragraphs, so a tracked change written **outside every paragraph**
 was invisible to it. The record here measures how many such changes the real
 material holds, fixes the scan, and names what the fix does not reach.
 
-**What the defect was, in the baseline's own words** (§5.6, at `e13b967`):
+**What the defect was, in the baseline's own words** (§5.6, at `74c2067`):
 
 > a table row's insertion marker (`w:trPr/w:ins`, an empty element
 > **outside** any paragraph) is invisible to a scan that walks paragraphs.
@@ -37,7 +37,7 @@ import was proved by printing `labcairn.material.ooxml.__file__`:
 
 | run | `ooxml.py` resolved to |
 |---|---|
-| "before" | `E:\labcairn-local\row-marker-measure\prefix\src\labcairn\material\ooxml.py` (a copy of `src/` at `e13b967`, taken with `git archive`) |
+| "before" | `E:\labcairn-local\row-marker-measure\prefix\src\labcairn\material\ooxml.py` (a copy of `src/` at `74c2067`, taken with `git archive`) |
 | "after" | `E:\LabCairn\.claude\worktrees\reader-row-markers-41cc54\src\labcairn\material\ooxml.py` |
 
 The "before" copy is not the checked-out reader: it is the reader **at the
@@ -55,7 +55,7 @@ below — no manuscript text, no revision id, no author name, no timestamp from
 a file, and no per-comment label; a file is identified only by what it
 demonstrates, and only where the demonstration needs it.
 
-| | at `e13b967` | at `1f1529d` |
+| | at `74c2067` | at `ed2599e` |
 |---|---|---|
 | revision elements in the parts | **4499** | 4499 (the files did not move) |
 | events the reader reported | **4498** | **4499** |
@@ -98,7 +98,7 @@ carries one.
 
 **The same document, read by both readers.** The hand-built document of §4
 holds five revision elements. Run against the reader **as it stood at the base
-commit** — the extracted `git archive e13b967 src`, not a reconstruction — it
+commit** — the extracted `git archive 74c2067 src`, not a reconstruction — it
 reported **two** of them, `301` (an insertion in a paragraph's run sequence)
 and `304` (the paragraph's own mark, `w:pPr/w:rPr/w:ins`); the three row marks
 `302`, `303` and `305` were absent. Run against the fixed reader it reports
@@ -150,8 +150,8 @@ paragraphs a manuscript touched.
 
 **What the fix does not change.** `derive_extraction_version` hashes the
 reader's own source, so the version moved, which is what it is designed to
-do: **`38e0d9591c8e2a9a13c913b5f2b5f0f3` at `e13b967`,
-`b021d3c3c61fd7fd2e4563db5c7eeba1` at `1f1529d`** (both measured on this
+do: **`38e0d9591c8e2a9a13c913b5f2b5f0f3` at `74c2067`,
+`b021d3c3c61fd7fd2e4563db5c7eeba1` at `ed2599e`** (both measured on this
 machine; a later change to that file moves it again). A **new** ingestion of
 the file that held the marker therefore records 223 rows where it recorded
 222. The pilot chain's
@@ -180,7 +180,7 @@ Re-measured over the same 193 files with the fixed reader:
 - **The library-wide gap is closed: 0 elements the reader never reports.**
 
 **The synthetic corpus did not move: 30 fixtures, 35 revisions** — counted
-again at `1f1529d`, not carried from the baseline. So §2 and §4 of
+again at `ed2599e`, not carried from the baseline. So §2 and §4 of
 `LC-P2-07-fidelity-baseline.md` stay the measurement they were, and the arm
 numbers in it needed no re-run.
 
@@ -189,7 +189,7 @@ numbers in it needed no re-run.
 ## 4. The witnesses, and the mutations
 
 Three cases were added to `tests/test_ooxml_revisions.py` by this order
-(27 at the base commit → 30 at `1f1529d`; **32** on this branch now, the parent
+(27 at the base commit → 30 at `ed2599e`; **32** on this branch now, the parent
 branch's identity work adding two more — counted by collecting the file at the
 merge commit, not carried), all reading
 one hand-built document that holds **five** revision elements in the places
@@ -248,7 +248,7 @@ The baseline for the set, on the merged tree with no mutation: **191 passed**.
 
 | # | The mutation | What went red |
 |---|---|---|
-| A | **not a reconstruction: the reader as it stood at the base commit.** `git archive e13b967 src migrations` was extracted and used unchanged, so the witnesses ran against the behaviour that had the defect | my four witnesses — `test_a_table_row_marker_is_reported_though_no_paragraph_holds_it`, `test_a_revision_in_a_paragraph_is_still_reported_by_that_paragraph`, `test_a_table_row_marker_is_reported_once_and_not_twice`, `test_the_reader_reports_each_revision_element_exactly_once` — **plus five witnesses that belong to the identity work now on this branch** (`test_the_revision_event_id_carries_an_occurrence_per_change_at_one_address`, `test_the_revision_event_id_is_re_derivable_not_position_dependent`, and three in `test_version_store.py`), which fail here because the extracted tree predates them and takes no `occurrence` argument. **9 failed, 182 passed** |
+| A | **not a reconstruction: the reader as it stood at the base commit.** `git archive 74c2067 src migrations` was extracted and used unchanged, so the witnesses ran against the behaviour that had the defect | my four witnesses — `test_a_table_row_marker_is_reported_though_no_paragraph_holds_it`, `test_a_revision_in_a_paragraph_is_still_reported_by_that_paragraph`, `test_a_table_row_marker_is_reported_once_and_not_twice`, `test_the_reader_reports_each_revision_element_exactly_once` — **plus five witnesses that belong to the identity work now on this branch** (`test_the_revision_event_id_carries_an_occurrence_per_change_at_one_address`, `test_the_revision_event_id_is_re_derivable_not_position_dependent`, and three in `test_version_store.py`), which fail here because the extracted tree predates them and takes no `occurrence` argument. **9 failed, 182 passed** |
 | B | one row marker, two events (the element appended twice to the scan's found-list) | `test_a_table_row_marker_is_reported_once_and_not_twice`, `test_the_reader_reports_each_revision_element_exactly_once` — **2 failed, 189 passed** |
 | C | the row's mark is given paragraph `0` and baseline `0..0` instead of `None` | `test_a_table_row_marker_is_reported_though_no_paragraph_holds_it`, `test_a_revision_in_a_paragraph_is_still_reported_by_that_paragraph` — **2 failed, 189 passed** |
 | D | the event quotes borrowed prose instead of the marker's own empty text | `test_a_table_row_marker_is_reported_though_no_paragraph_holds_it` — **1 failed, 190 passed** |
@@ -277,7 +277,7 @@ names above are the directory's, listed from `tests/` rather than recalled.
 file `pyproject.toml` names) are clean at each commit. The ledger counts are
 §8. The one red this branch carries is
 `tests/test_ci_shard_coverage.py::test_the_costs_belong_to_the_tree_they_were_measured_on`:
-the shard costs were measured at `bb8f8f6aaab46f0285f03b3ea511b8668b78ee45`
+the shard costs were measured at `30e374e46e34cda962a7002a656925bf02d8b7ee`
 and a heavy test file changed since, so it wants a runner and no cost may be
 invented locally. Nothing was regenerated.
 
@@ -353,12 +353,12 @@ above** — 0 addresses carrying two events over 64 real files, and every stored
 id byte-stable — and this order owes that file nothing.
 
 **What the merge did surface, in a file this order may not edit.** An import
-cycle, introduced upstream at `5f1e790` ("A rule may be learned from a tracked
+cycle, introduced upstream at `624187b` ("A rule may be learned from a tracked
 change, not only from a comment") when `read_paragraph_context` moved into
 `papers/revisions.py`: `labcairn.papers.revisions` imports
 `labcairn.application.consent`, whose package `__init__` imports
 `labcairn.application.chain`, which imports `labcairn.papers.revisions` back.
-Measured, on a clean `git archive eff6561` of the parent branch *alone* — not
+Measured, on a clean `git archive d48c6d9` of the parent branch *alone* — not
 on anything this order touched:
 
 ```
@@ -393,7 +393,7 @@ was run with.
 | a row mark is counted under the name `formatting_only` | The count is right — it is a change, not a cursor — and only the four-name vocabulary is wrong, because `empty_marker` means "carries no judgement" and a row's insertion does. The fifth name is `papers/chain.py`'s, and that file is another window's today. Measured in §5, named here, not reached. |
 | Revisions in parts other than `word/document.xml` | Measured: **0** revision elements outside the document part in all 193 real files, and 0 comment markers outside a paragraph. A latent gap, not a live loss, and the reader's part list is unchanged by this order. |
 | The shape is not a synthetic corpus fixture | The corpus's gold model derives a revision's range from a paragraph's baseline text, so it cannot declare a paragraph-less revision without reopening the harness the §4 arm numbers are measured with (§4). The count witness holds the shape instead. Moving it into the corpus — and re-measuring the arms against 31 fixtures — is a work order of its own. |
-| Shard costs for this change | `.github/ci-shards.json` records costs measured on a runner at `bb8f8f6aaab46f0285f03b3ea511b8668b78ee45` (the parent branch's re-measurement, now merged in). `tests/test_ooxml_revisions.py` grew 3 cases and 305 lines on top of that, so the coverage witness is red until a run re-measures it. `python .github/remeasure_shards.py <run-id>` is the fix, and it needs the run the owner batches. Nothing here was regenerated. |
+| Shard costs for this change | `.github/ci-shards.json` records costs measured on a runner at `30e374e46e34cda962a7002a656925bf02d8b7ee` (the parent branch's re-measurement, now merged in). `tests/test_ooxml_revisions.py` grew 3 cases and 305 lines on top of that, so the coverage witness is red until a run re-measures it. `python .github/remeasure_shards.py <run-id>` is the fix, and it needs the run the owner batches. Nothing here was regenerated. |
 | A row mark's own `w:id` is not a stable identifier | Not this order's claim to make: the baseline records that Word renumbers `w:id` on every save (the corpus's `KNOWN_GAPS`), so the event carries `element_id` as the file states it and nothing downstream keys on it. |
 
 ---
@@ -411,7 +411,7 @@ PYTHONPATH=E:/LabCairn/.claude/worktrees/reader-row-markers-41cc54/src \
 # the "before" count: the reader as it stood at the base commit, extracted.
 # `migrations` comes along because db/migrations.py derives REPO_ROOT from the
 # package location, and a copy of src/ alone cannot run the writer's tests.
-git -C E:/LabCairn/.claude/worktrees/reader-row-markers-41cc54 archive e13b967 src migrations \
+git -C E:/LabCairn/.claude/worktrees/reader-row-markers-41cc54 archive 74c2067 src migrations \
   | tar -x -C E:/labcairn-local/row-marker-measure/prefix
 PYTHONPATH=E:/labcairn-local/row-marker-measure/prefix/src \
   python measure.py "E:/labcairn-local/materials-library" > before.json 2> before.err
@@ -461,16 +461,16 @@ instead of the built wheel.
 
 | | |
 |---|---|
-| Branch | `claude/reader-row-markers-41cc54`, based on `e13b967`, with the parent branch `eff6561` (carrying `bb8f8f6`) merged at `5984f1e` |
-| The fix | `1f1529d` — `src/labcairn/material/ooxml.py`, +3 witnesses in `tests/test_ooxml_revisions.py` |
-| This record | `82d7161` — the record, the baseline's corrections, and the unnamed-marker assertion |
+| Branch | `claude/reader-row-markers-41cc54`, based on `74c2067`, with the parent branch `d48c6d9` (carrying `30e374e`) merged at `cc8479e` |
+| The fix | `ed2599e` — `src/labcairn/material/ooxml.py`, +3 witnesses in `tests/test_ooxml_revisions.py` |
+| This record | `3485176` — the record, the baseline's corrections, and the unnamed-marker assertion |
 | Pushed / PR / CI | **none**, on the parent's instruction and CLAUDE.md §1.5 |
 | Reader's test file | 32 cases (27 at the base commit, +3 here, +2 from the identity work) |
 | Verification set | 191 cases (reader + corpus + writer) green; 304 cases green over the eight files of §4 |
-| Ledger `e13b967 → 82d7161` | 3117 → 3120 test functions, **LOST -- none**, ADDED 3 |
-| Ledger across the merge | 3120 → 3202, ADDED 85, **LOST 3** — and the three are not this merge's doing: `tests/test_threat_model.py`'s two were removed upstream by `37591c7` (the workbench now *does* read its event stream, and the replacements `test_the_workbench_reads_the_event_stream` and `test_the_api_selects_a_task_and_the_document_says_so` are present), and `tests/test_analysis_report_render.py::test_the_two_container_forms_are_not_byte_reproducible` was removed by `521e481` once the DOCX became reproducible. The ledger is what makes "three fewer" a statement rather than a surprise. |
+| Ledger `74c2067 → 3485176` | 3117 → 3120 test functions, **LOST -- none**, ADDED 3 |
+| Ledger across the merge | 3120 → 3202, ADDED 85, **LOST 3** — and the three are not this merge's doing: `tests/test_threat_model.py`'s two were removed upstream by `58589b5` (the workbench now *does* read its event stream, and the replacements `test_the_workbench_reads_the_event_stream` and `test_the_api_selects_a_task_and_the_document_says_so` are present), and `tests/test_analysis_report_render.py::test_the_two_container_forms_are_not_byte_reproducible` was removed by `9375aab` once the DOCX became reproducible. The ledger is what makes "three fewer" a statement rather than a surprise. |
 | Static checks | `ruff check .`, `ruff format --check .` and `mypy` (`--strict`) clean |
-| Known red | `test_ci_shard_coverage::test_the_costs_belong_to_the_tree_they_were_measured_on` — costs measured at `bb8f8f6…`, a heavy test file changed since; it wants a runner, and no cost was invented locally |
+| Known red | `test_ci_shard_coverage::test_the_costs_belong_to_the_tree_they_were_measured_on` — costs measured at `30e374e…`, a heavy test file changed since; it wants a runner, and no cost was invented locally |
 | Not run | the whole suite. It is the review gate's measurement, not this order's, and the shard witness above is red on this branch until a runner re-measures |
 | Pilot database | read-only: `revision_events` 2164 rows, 0 null paragraphs, parser versions `d375f3a8…` and `38e0d959…` — untouched by this fix, which changes what a *new* read reports |
 | `docs/RELEASE-NOTES.md` | **not edited** — outside this order's files. Whoever batches the push may want a line for a defect the baseline named and this order closed. |

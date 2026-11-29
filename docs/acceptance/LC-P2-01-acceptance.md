@@ -95,8 +95,8 @@ anchors before writing.
 
 ## 4. What was measured, and on what tree
 
-- T00–T03 measured at commits `cdc1d71`, `bf5547c`, `2d70f62`,
-  `f2221d7`; T04 at `d76aac0`; T05 at `1357f8c`; T06 at `63dfbf8`; T07
+- T00–T03 measured at commits `fa26185`, `62b65bb`, `7040299`,
+  `dcc2795`; T04 at `a675db0`; T05 at `04504eb`; T06 at `6d14ac7`; T07
   on its own commit. The unit of evidence is the single worktree of
   `claude/p2-lc-p2-10-plans`; every run's `--basetemp` was outside the
   repository, and no two runs shared one.

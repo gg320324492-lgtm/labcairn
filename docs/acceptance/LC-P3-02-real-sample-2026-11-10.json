@@ -12,7 +12,7 @@
     "real-advisor-sample-R04-surgical-clean.docx",
     "real-advisor-sample-R04-surgical-marked.docx"
   ],
-  "base_head": "47a6d8d98f44c215599a9672734326d504fd3ce7",
+  "base_head": "81dbad2b0cbd5f2e4b2ea06e7407787926f0abd5",
   "batch_budget_seconds": 1800.0,
   "batch_count": 11,
   "batches": [
@@ -164,7 +164,7 @@
   "branch_roles": {
     "carries_this_work": "claude/lc-p302-real-half-resume-20261110",
     "note": "the originated window wrote no commits; the measured half-loop, its dated record and its batch checkpoints live only on this branch. Both branches are named here so neither side is dropped at review-merge time.",
-    "originated_from_head": "92ee1d0c19571ae901471813d9afd1af1a060913",
+    "originated_from_head": "6c227e3bb26772a1178252fecbe59621a5279344",
     "originated_the_task": "claude/compassionate-torvalds-5c5fee"
   },
   "complete": true,

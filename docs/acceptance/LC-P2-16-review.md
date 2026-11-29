@@ -3,7 +3,7 @@
 **Record reviewed:** `docs/acceptance/LC-P2-16-acceptance.md` (the outlet that
 lists the chain's issue keys: the layer read, the route, and the panel), as it
 stands in this branch.
-**The tree reviewed:** `e10359e`, the branch tip this review worked in.
+**The tree reviewed:** `d5fa9f8`, the branch tip this review worked in.
 **Platform:** Windows 11 (10.0.26300) AMD64.
 **Interpreters:** the repository's virtualenv at `E:\LabCairn\.venv` (CPython
 3.12) with `PYTHONPATH` pointed at this worktree's `src/` — `import labcairn`
@@ -59,7 +59,7 @@ its baselines are larger. Nothing in this review depends on that difference.)
    itself is witnessed and holds; the description of what broke it is one
    qualifier short of reproducible.
    **Resolved 2026-11-02:** the record's mutation-8 row now says the fixed id
-   must be one the store **holds**. Re-applied on the tree at `c19a83d`
+   must be one the store **holds**. Re-applied on the tree at `9993dd3`
    before the correction landed (source files byte-identical):
    `"fixed-project"` left the witness green; the fixture's `proj-1` reddened
    it with `200` and the absent project's list answered by `proj-1`'s keys.
@@ -83,7 +83,7 @@ its baselines are larger. Nothing in this review depends on that difference.)
 - Nothing in this record is a claim about a store or a file outside the
   tree; every claim it makes was checked here. The only numbers that were
   not re-measured are §4's own baseline counts, which belong to the tree
-  the record was measured on (`0656a6e` plus its commit) and which the
+  the record was measured on (`7841e3e` plus its commit) and which the
   record does not offer as evidence about any later tree.
 
 ## 4. Verdict

@@ -119,7 +119,7 @@ carry **dated corrections** — see §6 before trusting any figure in them.
 |---|---|
 | Work orders | LC-P1-02 (versioned contracts), LC-P1-03 (providers, budgets, capability probing), LC-P1-04 (workspace, permissions, approvals) |
 | Gate exit test | *"fake provider, typed tools, safe workspace; ≥2 architecture comparison ADRs"* |
-| Closed at | `main` @ `9f9c4f0`, 2026-10-16 |
+| Closed at | `main` @ `9e671cf`, 2026-10-16 |
 | Tests at close | 672 passed, 1 skipped. The record's per-package figures are 204 / 98 / 174 and 10 cross-cutting — **those four are the work orders' own packages and do not sum to 672**, which also counts the tests that predated the gate |
 | The ADR clause | `docs/adr/` holds **twelve ADRs and a template** at the time this checklist was written. The clause asks for at least two **comparison** ADRs, so the reviewer counts the ones that compare alternatives — ADR-0008 (PDF ingestion library), ADR-0012 (chart renderer) and ADR-0013 (report export libraries) are of that shape — rather than counting files |
 
@@ -129,7 +129,7 @@ carry **dated corrections** — see §6 before trusting any figure in them.
 |---|---|
 | Work orders | LC-P1-05 (SQLite task store, transactional events), LC-P1-06 (checkpoint, operation reconciliation, revision), LC-P1-07 (minimal research workflow, Skill contract) |
 | Gate exit test | *"persistent task, stage plan, injected restart"* |
-| Closed at | `main` @ `a361a7c`, 2026-10-16 |
+| Closed at | `main` @ `41dba59`, 2026-10-16 |
 | Tests at close | 998 passed, 2 skipped |
 
 ### 2.3 What changed after each gate closed
@@ -142,33 +142,33 @@ accepted now. Each SHA was verified with `git log -1`.
 
 | SHA | What it did |
 |---|---|
-| `66dbbab` | LC-P1-04 as accepted: workspace roots, capability policy, approval binding |
-| `56e43a5` | closed the permission bypass cross-review found (the case-fold one), and the cause behind it |
-| `4e7ba6d` | policy matched on the canonical resolved entry, not the declared name (ADR-0011) |
-| `6220a08` | a new file under an 8.3 short-spelled root is under the root (the G1 exit demonstration's Windows defect) |
-| `47259e0` | the refusals watched by what they say (G4 round; touches the boundary's refusal vocabulary) |
-| `51a982c` | the consent covers the recipe a figure is drawn from (ADR-0012 constraint 7) |
-| `26ab4cb` | the ledger asks the capability registry, so a capability that does not exist cannot spend a consent |
+| `22c312c` | LC-P1-04 as accepted: workspace roots, capability policy, approval binding |
+| `3c2c797` | closed the permission bypass cross-review found (the case-fold one), and the cause behind it |
+| `9c4ee77` | policy matched on the canonical resolved entry, not the declared name (ADR-0011) |
+| `9249c98` | a new file under an 8.3 short-spelled root is under the root (the G1 exit demonstration's Windows defect) |
+| `11d97b7` | the refusals watched by what they say (G4 round; touches the boundary's refusal vocabulary) |
+| `51995ed` | the consent covers the recipe a figure is drawn from (ADR-0012 constraint 7) |
+| `a832811` | the ledger asks the capability registry, so a capability that does not exist cannot spend a consent |
 
-**`providers/` — G1's fake and its budgets (LC-P1-03):** `a7841d1` (as accepted),
-`dd693c2` (the two cross-module gaps G1 left open: a cost ceiling that depended
-on callers remembering an argument, and two capability vocabularies), `18f257c`
+**`providers/` — G1's fake and its budgets (LC-P1-03):** `895dd01` (as accepted),
+`14f1d6e` (the two cross-module gaps G1 left open: a cost ceiling that depended
+on callers remembering an argument, and two capability vocabularies), `df385a2`
 (a false negative the real provider smoke exposed).
 
-**`db/` — G2's store (LC-P1-05):** 17 commits since `a361a7c`, of which the
-review-finding ones are `9c3bbfa`, `2e80ef2`, `73107d9` (the wrong-acceptance
+**`db/` — G2's store (LC-P1-05):** 17 commits since `41dba59`, of which the
+review-finding ones are `893a9a1`, `eddedb8`, `4d1363d` (the wrong-acceptance
 families in the material schema, and the fabrication/unreadable-file defects) and
-`d114810`, `ba07dd5`, `895dc6c`, `edddf5e`, `7aec3d0`, `b92a8ac`, `a4b451b`,
-`4121ae4`, `14a09af`, `9942e6c`, `d5bea0e`, `34193cf`, `080e487`.
+`9391259`, `d27f14d`, `673342d`, `11028da`, `25f8274`, `a6f6bd1`, `6a390f7`,
+`b5627f4`, `0a66c15`, `459f1df`, `14cb032`, `6640d9c`, `e24bf29`.
 
-**`recovery/` — G2's reconciliation and approvals (LC-P1-06):** `26ab4cb`,
-`7fa7821`.
+**`recovery/` — G2's reconciliation and approvals (LC-P1-06):** `a832811`,
+`93017d4`.
 
-**skills / orchestrator (LC-P1-07):** 1 commit — `ba07dd5` (the source id's type, which touched `skills/artifacts.py`). `git log --oneline a361a7c..HEAD -- src/labcairn/skills` returns exactly that one line.
+**skills / orchestrator (LC-P1-07):** 1 commit — `d27f14d` (the source id's type, which touched `skills/artifacts.py`). `git log --oneline 41dba59..HEAD -- src/labcairn/skills` returns exactly that one line.
 **`core/`, `runtime/`, `sources/`, `evidence/`, `reports/`** (LC-P1-02): 3 / 7 /
 6 / 15 / 8 commits, mostly later gates' features rather than changes to G1's
 contracts — the reviewer should confirm that rather than assume it:
-`git log --oneline 9f9c4f0..HEAD -- src/labcairn/core src/labcairn/runtime`.
+`git log --oneline 9e671cf..HEAD -- src/labcairn/core src/labcairn/runtime`.
 
 ---
 
@@ -219,7 +219,7 @@ they are shown together.
 | Crash **after** commit, before the UI receipt: zero reconciliation, `replay()` raises with a zero call count | `::test_at3_crash_after_commit_before_ui_receipt_needs_no_replay` | enter `UNCERTAIN` on a committed operation | |
 | No blind replay, refused by **two** independent guards | `RecoveryCoordinator.assert_replayable` **and** `SideEffectExecutor.replay`, both reached while the row is still `ATTEMPTING` by `tests/test_recovery_crash_matrix.py::test_at2c_an_attempting_operation_is_refused_before_reconciliation_runs`; the `UNCERTAIN` and `CONFIRMED` halves are `::test_at2_crash_after_write_before_commit_marks_uncertain_and_blocks_replay` and `::test_at3_crash_after_commit_before_ui_receipt_needs_no_replay` | make `SideEffectExecutor.replay` delegate to `assert_replayable` — AT-3 reddens, because the coordinator does not refuse `CONFIRMED`; or delete `assert_replayable`'s `ATTEMPTING` arm — the `at2c` witness reddens while AT-2 stays green (it reconciles first) | |
 | Changed source invalidates downstream, proved with mtime restored so a time-keyed implementation cannot pass | `tests/test_recovery_resume.py::test_resume_refuses_to_skip_a_stage_whose_material_moved`, with `::test_a_changed_source_invalidates_downstream_artifacts` and `::test_a_changed_source_invalidates_the_stage_that_consumed_it` | drop the `os.utime` restore and watch whether the sibling invalidation test still passes — [`G2-acceptance.md:56`](G2-acceptance.md) says that sibling **does not prove the clause**, because it is handed the previous hash and never touches the filesystem | |
-| No reuse of an expired approval; **all eight** refusal reasons of ADR-0003 C4 | `tests/test_recovery_approvals.py` — enumerate `ApprovalRefusal` and check **each member** has a witness (`::test_expired_approval_is_not_reusable`, `::test_approval_rejected_when_arguments_change`, `::test_approval_rejected_on_task_scope_mismatch`, `::test_approval_rejected_when_policy_changed`, `::test_approval_invalidated_by_source_change`, `::test_a_missing_source_counts_as_changed`, `::test_a_granted_approval_is_consumed_once`, and for the eighth `::test_an_unregistered_capability_is_refused_before_the_grant_is_spent`). **The count is eight, not the seven the G2 record still prints**: `capability_unregistered` arrived on 2026-10-27 in `26ab4cb`, after that gate closed, and `tests/test_runtime_contracts.py::test_adr_c4_and_the_enum_are_one_vocabulary` is what keeps the ADR's list and the enum together | see §6.2 — the durability half of this row is **corrected in the record** | |
+| No reuse of an expired approval; **all eight** refusal reasons of ADR-0003 C4 | `tests/test_recovery_approvals.py` — enumerate `ApprovalRefusal` and check **each member** has a witness (`::test_expired_approval_is_not_reusable`, `::test_approval_rejected_when_arguments_change`, `::test_approval_rejected_on_task_scope_mismatch`, `::test_approval_rejected_when_policy_changed`, `::test_approval_invalidated_by_source_change`, `::test_a_missing_source_counts_as_changed`, `::test_a_granted_approval_is_consumed_once`, and for the eighth `::test_an_unregistered_capability_is_refused_before_the_grant_is_spent`). **The count is eight, not the seven the G2 record still prints**: `capability_unregistered` arrived on 2026-10-27 in `a832811`, after that gate closed, and `tests/test_runtime_contracts.py::test_adr_c4_and_the_enum_are_one_vocabulary` is what keeps the ADR's list and the enum together | see §6.2 — the durability half of this row is **corrected in the record** | |
 | `UNCERTAIN` is entered, not assumed away; unreadable is CONFLICT, not REPLAY_SAFE | `tests/test_recovery_crash_matrix.py::test_at6_reconciliation_flags_conflicting_content_for_human` and `::test_the_probe_reads_the_filesystem_and_never_writes_to_it` — **the record states this as a design point and names no node id for it**, which is §6.1 again | treat unreadable as replay-safe, or let the probe write | |
 
 ### 4.3 LC-P1-07 — the workflow and the Skill contract
@@ -252,7 +252,7 @@ not taken from the records:
 
 They were run by **nothing** from the day they shipped until G5's review found
 G1's broken — G2, G3 and G4 each closed over the top of a demonstration nobody
-ran, and the reason turned out to be a real product defect (`6220a08`).
+ran, and the reason turned out to be a real product defect (`9249c98`).
 `tests/test_earlier_exit_demos.py` now runs all three as
 subprocesses, parametrised, with two properties: that they still hold
 (`::test_an_earlier_gates_exit_demonstration_still_holds`) and that **the exit
@@ -288,7 +288,7 @@ node ids for their findings; these two gates predate that habit.
 claimed single use was *"a conditional `UPDATE` whose affected-row count is the
 guarantee"*, which is true of `ApprovalStore.consume` — and `ApprovalStore` has
 **no production caller**. The shipped consent path spends from the in-memory
-`ApprovalLedger`. The refusal reasons — **eight since `26ab4cb`, seven at the gate** — still hold against the path that
+`ApprovalLedger`. The refusal reasons — **eight since `a832811`, seven at the gate** — still hold against the path that
 ships, so the *verdict* stands, but the *durability claim* does not, and the
 restart-durable store is scoped to Phase 2
 ([`docs/PHASE_1_WORKORDERS.md`](../PHASE_1_WORKORDERS.md), carried-issue row).

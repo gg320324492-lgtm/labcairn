@@ -6,7 +6,7 @@ test, and is green in CI, because the thing that was lost was the noticing.
 
 This compares the set of test functions in `tests/` between two commits and
 names every one that exists in the first and not in the second.  It is the
-check that would have caught F44: the composition commit `2f7ffc5` deleted
+check that would have caught F44: the composition commit `79698e2` deleted
 four test functions that its parents had, and the whole suite stayed green.
 
     python witness_ledger.py <before> <after> [repo]

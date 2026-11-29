@@ -4,7 +4,7 @@
 store at the pilot's revision cannot hold, and what it would cost to close
 that.
 **Date:** 2026-11-29.
-**Tree:** the window's commit merged into the local `main` (`f0a9c002`).
+**Tree:** the window's commit merged into the local `main` (`526c79b9`).
 **Status:** local evidence. The batch's shard costs are red until a runner
 re-measures them.
 

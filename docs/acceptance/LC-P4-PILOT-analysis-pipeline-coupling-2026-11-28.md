@@ -5,10 +5,10 @@
 *"record the decision that verification lives only inside the analysis
 pipeline"*, and the cost of each of its two sub-shapes.
 **Date:** 2026-11-28.
-**Tree:** `7bcfe53952e969ee1736af3623a656927d550d62` (`main`'s tip as this
+**Tree:** `8ec690942cd602d9103ad972817a64077a5ee8e0` (`main`'s tip as this
 window started; the worktree branch `claude/stoic-swirles-ae2142` carries it
-unchanged). The record above was measured at `58486d21` and closed at
-`f39b96b3` + `339f2042`; both readings are named where they are used.
+unchanged). The record above was measured at `e2feafd7` and closed at
+`37624eaa` + `f0773267`; both readings are named where they are used.
 Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.13 (the project's own
 `.venv` at `E:/LabCairn/.venv`).
 **Status:** local evidence only. No push, no pull request, no CI run, no merge.
@@ -325,7 +325,7 @@ application layer — where option A's `verify_claim` already sits.
 
 ### 2.1 What is already there, because a window wired the door
 
-Option A's closing (`339f2042`) landed **everything option B would need for
+Option A's closing (`f0773267`) landed **everything option B would need for
 a rule's pass to exist at all**:
 
 | What | Where | What it gives option B |
@@ -400,7 +400,7 @@ the API a future pipeline wires into.
 
 | Cost | Measured size |
 | --- | --- |
-| **Product code** | **None.** The machinery is already there and already correct. The verify door (`339f2042`) made the machinery *live* rather than *contractual*, which is a different thing: B1 as the record above describes it presupposes the door is not wired, and **the door is now wired**. B1's honest content on this tree is therefore *"the machinery stays, and the pipeline may wire into it later"* — which is a statement about the future, and the only thing it needs is that the statement be true. |
+| **Product code** | **None.** The machinery is already there and already correct. The verify door (`f0773267`) made the machinery *live* rather than *contractual*, which is a different thing: B1 as the record above describes it presupposes the door is not wired, and **the door is now wired**. B1's honest content on this tree is therefore *"the machinery stays, and the pipeline may wire into it later"* — which is a statement about the future, and the only thing it needs is that the statement be true. |
 | **Witnesses** | **None new.** The witnesses that keep the surfaces honest already exist: `tests/test_surface_status_reach.py` (inverted by option A) watches that the operation is the one caller of the writer and that the status column's SQL lives only in the store. `tests/test_evidence_verify_door.py` (nine tests) drives the operation, the CLI and the API. |
 | **Documents** | The record above's options section, and the docstrings' "this is the API a future pipeline wires into" sentence. **One caveat measured below:** the docstrings currently say the opposite — `application/evidence.py:55` describes `advance` as *"the ledger's only writer of that status, and it had no caller in the product"*, and the same file's `verify_claim` docstring (`application/evidence.py:518-524`) says the same. **Those sentences are now stale**, because the door exists. B1's documentary cost includes correcting them. |
 | **The cost of B1 that is easy to miss** | **B1 does not preserve what the record above describes.** The record above's option B was written against a tree where `verified_by_rule` was unreachable and the machinery was dead. The door has since made it **reachable and live**. So B1 as written is *vacuous*: it says "keep the machinery as the API a future pipeline wires into", and the machinery is already the API a **present** surface wires into. **The owner would be choosing to keep a contract for a coupling that a window has already made real, by a route the owner chose (option A) but did not necessarily choose knowing this.** |
@@ -423,7 +423,7 @@ because the door exists:**
 | **The record model's own refusals** | `evidence/record.py` — the status validator that refuses a record *constructed* with the status and no passing log entry. |
 | **The surfaces** | `api/routes.py` (the `POST /records/{evidence_id}/verify` route), `api/contracts.py` (`RecordVerificationBody`, `ClaimVerified`), `cli/commands.py` (`task claim-verify`), `application/evidence.py` (`verify_claim`, 100+ lines), `application/refusal.py` (`verification_refused`), `application/__init__.py` (the export and the capability table's row), `web/src/api/generated.ts` (regenerated). **That is the whole of option A's closing, undone.** |
 | **The schema** | **A new migration.** The `status` CHECK in `0005_evidence_ledger.py:121-124` names the six values, and it is not the head — the head is `0035_role_abstention_event.py`. Removing a member from the CHECK is a `drop_constraint`/`create_check_constraint` in a new revision, plus the ORM's `db/models.py:1381-1384`. **And existing rows matter:** a database holding a `verified_by_rule` row cannot have the CHECK narrowed under it. |
-| **The witnesses** | **This is the largest single cost, and it is larger than the record above says.** The record above measured "thirty-one call sites across six files" at `58486d21`. **At this tree the count is 33 call sites of the store's `advance` across 8 files, of which 17 name `VERIFIED_BY_RULE`** (measured by AST, the same way the tree's own witness reads it). The `VERIFIED_BY_RULE` sites, file by file: `tests/test_evidence_store.py` (6), `tests/test_identifier_records.py` (5), `tests/test_evidence_gate.py` (3), `tests/test_analysis_report_checks.py` (1), `tests/test_application_evidence.py` (1), and `src/labcairn/application/evidence.py` (1 — the door itself). **Plus** the witnesses that would have to be rewritten rather than merely adjusted: `tests/test_surface_status_reach.py` (271 lines, inverted by option A; its whole subject is the door), `tests/test_evidence_verify_door.py` (562 lines, nine tests, all about the door), `tests/test_evidence_contracts.py` (the six-states witness, `test_verification_states_are_exactly_the_six_architecture_declares`), `tests/test_evidence_schema.py`, `tests/test_evidence_gate.py`, `tests/test_cite_c1.py`, `tests/test_cite_c2.py`, `tests/test_analysis_report_*.py` (seven files), `tests/test_api.py` (the mutating-surface set), `tests/test_status_consistency.py`, `tests/test_skill_contracts.py`, `tests/evaluation/manifest.py`. |
+| **The witnesses** | **This is the largest single cost, and it is larger than the record above says.** The record above measured "thirty-one call sites across six files" at `e2feafd7`. **At this tree the count is 33 call sites of the store's `advance` across 8 files, of which 17 name `VERIFIED_BY_RULE`** (measured by AST, the same way the tree's own witness reads it). The `VERIFIED_BY_RULE` sites, file by file: `tests/test_evidence_store.py` (6), `tests/test_identifier_records.py` (5), `tests/test_evidence_gate.py` (3), `tests/test_analysis_report_checks.py` (1), `tests/test_application_evidence.py` (1), and `src/labcairn/application/evidence.py` (1 — the door itself). **Plus** the witnesses that would have to be rewritten rather than merely adjusted: `tests/test_surface_status_reach.py` (271 lines, inverted by option A; its whole subject is the door), `tests/test_evidence_verify_door.py` (562 lines, nine tests, all about the door), `tests/test_evidence_contracts.py` (the six-states witness, `test_verification_states_are_exactly_the_six_architecture_declares`), `tests/test_evidence_schema.py`, `tests/test_evidence_gate.py`, `tests/test_cite_c1.py`, `tests/test_cite_c2.py`, `tests/test_analysis_report_*.py` (seven files), `tests/test_api.py` (the mutating-surface set), `tests/test_status_consistency.py`, `tests/test_skill_contracts.py`, `tests/evaluation/manifest.py`. |
 | **The documents** | `docs/THREAT-MODEL.md` (C14's wording and the §"What no surface does is run the ledger's checks" paragraph), `docs/ARCHITECTURE.md` (the six states), `docs/adr/ADR-0004-scientific-provenance-and-evidence-model.md` (8 mentions), `docs/adr/ADR-0016-model-proposal-and-human-confirmation.md` (9 mentions), `docs/RELEASE-NOTES.md`, `docs/REVIEW-DOSSIER.md`, `docs/plans/` (three plans), `docs/handoff/CURRENT.md` (4 mentions), `docs/acceptance/` (several), and `web/src/api/generated.ts` + `web/src/test/fakeApi.ts`. |
 | **The shard costs** | A new migration and a large test rewrite both mean the shard costs must be re-measured on a runner (`python .github/remeasure_shards.py <run-id>`). |
 | **What removal would NOT cost** | The three checks C1/C2/C3 stay — C1 is the source-existence check the store runs at the door for citable records (`store.py:526`, `_require_source_still_supports`), C2 and C3 stay as the gate's re-verification. **Only the `verified_by_rule` status and its transition go.** |
@@ -493,7 +493,7 @@ be false."*
 **Why it is red:** option A's closing wired the door, and the witness that
 option A **inverted** was `tests/test_surface_status_reach.py` — but **this**
 witness, the threat model's, was not inverted with it. `git show
-339f2042 --stat` lists `docs/THREAT-MODEL.md` as changed, and the change is
+f0773267 --stat` lists `docs/THREAT-MODEL.md` as changed, and the change is
 **one re-pointed line number** (`cli/commands.py:3269` → `3338`) — no words
 changed. The threat model's own prose still says, at
 `docs/THREAT-MODEL.md:795-798`:
@@ -564,7 +564,7 @@ is red now**, a red in the required checks fails the pull request, and the
 repair is the owner's or the integrating session's call rather than this
 window's.
 
-**Measured at:** `7bcfe53952e969ee1736af3623a656927d550d62`, the tree this
+**Measured at:** `8ec690942cd602d9103ad972817a64077a5ee8e0`, the tree this
 window started from, which is also `main`'s tip. The red is **not** caused by
 anything this window did — this window changed no file under `src/` and no
 test.
@@ -573,9 +573,9 @@ test.
 
 ## 5. What was measured, and how
 
-**The tree:** `7bcfe53952e969ee1736af3623a656927d550d62` (`main`'s tip as
+**The tree:** `8ec690942cd602d9103ad972817a64077a5ee8e0` (`main`'s tip as
 this window started, and this worktree branch's tip). The record above was
-measured at `58486d21` and closed at `f39b96b3` + `339f2042`; where a number
+measured at `e2feafd7` and closed at `37624eaa` + `f0773267`; where a number
 is quoted from that tree, the tree is named.
 
 **The interpreter:** `E:/LabCairn/.venv/Scripts/python.exe` — Python 3.12.13.
@@ -602,7 +602,7 @@ itself, never from a pipe.
 | `git grep -n "EVIDENCE_RECORD" -- src/` | 3 lines, all the definition and its docs; no constructor |
 | `git grep -n "labcairn.analysis" -- src/labcairn/evidence/` | no match |
 | AST scan of `advance` call sites (this tree) | 33 call sites, 8 files; 17 name `VERIFIED_BY_RULE` |
-| AST scan of `advance` call sites (at `58486d21`) | 31 call sites, 6 files; 16 name `VERIFIED_BY_RULE` — **the record above's "thirty-one call sites across six files" is confirmed at its own commit** |
+| AST scan of `advance` call sites (at `e2feafd7`) | 31 call sites, 6 files; 16 name `VERIFIED_BY_RULE` — **the record above's "thirty-one call sites across six files" is confirmed at its own commit** |
 | `pytest tests/test_threat_model.py -q` | **1 failed, 39 passed** — the C14 red of §4 |
 | `pytest tests/test_surface_status_reach.py tests/test_evidence_verify_door.py -q` | 13 passed |
 | `pytest tests/test_threat_model.py -k no_product_operation_runs_the_ledger_checks -q` | 1 failed (the same red, isolated) |

@@ -104,7 +104,7 @@ restored byte-for-byte.
 
 ## 4. What was measured, and on what tree
 
-**Local, incremental, at the delivery branch's tip `0656a6e` plus this
+**Local, incremental, at the delivery branch's tip `7841e3e` plus this
 record's own commit.** The files this piece touched, under the suite's
 environment rules (`TEMP`/`TMP`/`TMPDIR` at `E:\labcairn-local\tmp`, a fresh
 `--basetemp` per run, statuses read from the command and not from a pipe),

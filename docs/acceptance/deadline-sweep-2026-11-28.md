@@ -346,7 +346,7 @@ same kind of thing**, and the difference was measured rather than assumed.
 **One failure pre-existed this sweep.** `test_the_costs_belong_to_the_tree_they_were_measured_on`
 fails because `tests/test_drill_rewrite_interrupted.py` and
 `tests/test_drill_interrupted_writes.py` changed after the costs were
-measured at `b56f9994c1429fafcd37072c0ed8599c8aba474d` — and those files
+measured at `494759800320fc709e3cb59ae481a03e2b2721e2` — and those files
 were changed by the **drill fix**, not by this sweep.
 
 **That was measured, not reasoned.** The sweep's changes were stashed

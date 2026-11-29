@@ -199,7 +199,7 @@ ABSENCES: Final[tuple[Absence, ...]] = (
         sha="25bad72383706e941e9ec22846f802033f6dea02",
         why=(
             "G4's branch commit, the state its acceptance record measured. The "
-            "work landed by squash as d65254d, whose tree is this commit's, so "
+            "work landed by squash as c0c5e7d, whose tree is this commit's, so "
             "this id is in no branch's history and the branch was deleted."
         ),
     ),
@@ -207,7 +207,7 @@ ABSENCES: Final[tuple[Absence, ...]] = (
         sha="d74ac7aa98069d647c4bbdfd3299280d12d24954",
         why=(
             "PR #195's branch commit, the head the shard costs were measured "
-            "on. The pull request landed by squash as b2e3661 and the branch "
+            "on. The pull request landed by squash as 8a722a1 and the branch "
             "was deleted; the record itself says this id is in no history main "
             "has."
         ),
@@ -267,7 +267,7 @@ ABSENCES: Final[tuple[Absence, ...]] = (
 #: The absence ids, for the judge to consult without re-parsing the reasons.
 _ABSENT_IDS: Final[frozenset[str]] = frozenset(absence.sha for absence in ABSENCES)
 
-#: What the scan found on 2026-11-28 at ``9fff78d``: 196 documents and the
+#: What the scan found on 2026-11-28 at ``ba139bd``: 196 documents and the
 #: token and commit counts below, rounded down. The floor is what a scan that
 #: stopped reading the tree would fall through; it is not a claim that these
 #: numbers cannot change.

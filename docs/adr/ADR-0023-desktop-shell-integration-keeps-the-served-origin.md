@@ -7,9 +7,9 @@ implementation is a separate window and is not claimed here
 — the selection and measurement stage, and the plan for the implementation stage
 **Date:** 2026-11-10 · accepted 2026-11-10
 **Drafted against:** local `main` at
-`26f816b2ecaf03a3d62b914d685edd4f54e0356b` ("the real sample is picked from the
+`f14174733bf6fe2310d166dbb1fe1260cbaf332f` ("the real sample is picked from the
 corpus registry"); local `main` is ahead of `origin/main`
-`571e4346a03374e166f3ab67d0067eb0e632dd52` (merge of PR #153) at draft time, and
+`5d12dba7a58f5be0c6c7765652734e9fdc9f3c34` (merge of PR #153) at draft time, and
 `git status --porcelain` was 0 lines.
 
 **Number, re-checked rather than carried.** The newest ADR in the tree at draft

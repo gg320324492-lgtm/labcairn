@@ -230,7 +230,7 @@ CI run are the owner's to call, not the session's.
 
 **Why it was taken.** The gate's own review found that the cost of a run had
 gone up for a reason nobody had decided: the suite was then six shards per
-platform (the six-shard matrix `d8f5788512318c8e9b8b85d13357867749a353f6`
+platform (the six-shard matrix `e897bef2633bc2487bddd3b8c741ad05fe1e3314`
 tried), so a single push starts twelve python jobs, and the `push`
 trigger ran on every branch, so a change was checked three times over. That
 is not a cost the owner asked for, and the answer is not "CI should be
@@ -248,7 +248,7 @@ change that is going to the owner should be checked by the runner first.
 > **Dated snapshot — true when written, re-measured 2026-11-12.** The
 > **sixteen** in the paragraph above is the branch-protection reading at this
 > document's writing. The reading taken on 2026-11-11 at
-> `6b3211ae631c7c9548ca160615f88daa6da7d5dd`, and re-read live on 2026-11-12,
+> `a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6`, and re-read live on 2026-11-12,
 > is **fifteen** required contexts (`gh api
 > repos/gg320324492-lgtm/labcairn/branches/main/protection --jq
 > '.required_status_checks.contexts | length'` → 15, exit 0); `.github/CI.md`'s

@@ -166,7 +166,7 @@ it says it is.
 
 ## 5. What was measured, and on what tree
 
-**Local, incremental, at commit `44ea84e` plus this record's own
+**Local, incremental, at commit `557549e` plus this record's own
 commit.** The roles suite (eight spec witnesses, three trajectory, five
 guidance, two critique, four orchestration), the demonstration's two,
 the migration suite's table check, the store's parity checks — all

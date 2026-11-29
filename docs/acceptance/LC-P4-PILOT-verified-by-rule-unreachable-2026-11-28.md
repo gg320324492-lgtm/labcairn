@@ -3,7 +3,7 @@
 **Ticket:** LC-P4-PILOT (the gap the owner named on 2026-11-28: the store's
 `advance` has no caller).
 **Date:** 2026-11-28.
-**Tree:** `58486d2180613aace95168d876c036221fd189af` (`main`'s tip as the
+**Tree:** `e2feafd759388c063f1927f4f41ca3f1120dbc1d` (`main`'s tip as the
 batch started, carried on the worktree branch
 `claude/adoring-bardeen-ff1f33`). The measurement below was taken at that
 commit; the record and the witness it names are the only files this work adds.
@@ -324,7 +324,7 @@ wired, what it cost, what was measured, and what the witness now says. It is
 written because the witness above was designed to go red at exactly this
 moment — it did, and it was inverted rather than silenced.
 
-**The tree the closing was measured at:** `f39b96b36bebbf20852ec570b393c9433fb0f01b`
+**The tree the closing was measured at:** `37624eaa6a0c5767215dc18b43f291ff4be02bc0`
 (the worktree's branch tip before the closing changes) plus the closing
 changes themselves, which land in the commit this section is committed with.
 Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.13 (the project's own
@@ -597,7 +597,7 @@ It is a third window's account, written after the closing window that wired
 the verify door. It changed nothing under `src/`: the product is not what was
 measured here.
 
-**The tree the measurement was taken at:** `7bcfe53952e969ee1736af3623a656927d550d62`
+**The tree the measurement was taken at:** `8ec690942cd602d9103ad972817a64077a5ee8e0`
 (this worktree's branch tip, `claude/zealous-noyce-54abd1`) plus this
 window's two files, which land in the commit this section is committed with.
 Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.13 (the project's own
@@ -809,9 +809,9 @@ asserts that the forgery *succeeds*.
 
 ## The price of the other side — what the door is worth, and what removing it would take
 
-**The tree the measurement was taken at:** `19a7fc730a6886c189c11d8e0a92adde630578e6`
-(this worktree's tip; the door was wired at `339f2042` and the threat model's
-claim was inverted with it at `91d5cd72`, both ancestors of that commit).
+**The tree the measurement was taken at:** `c354cbb1b3fb15a49f10ba6f3cbe597e054f666f`
+(this worktree's tip; the door was wired at `f0773267` and the threat model's
+claim was inverted with it at `f3f477ba`, both ancestors of that commit).
 Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.13 (the project's own
 `.venv` at `E:/LabCairn/.venv`).
 **Status:** local evidence only. No push, no pull request, no CI run, no merge.
@@ -1010,7 +1010,7 @@ $ git diff --stat web/src/api/generated.ts
  1 file changed, 9 deletions(-)
 ```
 
-**−9 lines, exactly the +9 the door added** (`git show 339f2042 --stat`:
+**−9 lines, exactly the +9 the door added** (`git show f0773267 --stat`:
 `web/src/api/generated.ts | 9 +`). The removal is symmetric with the
 addition on this file.
 
@@ -1039,7 +1039,7 @@ and the fourth watches something the door does not own.
 
 **2.6 — The threat model's claim that was inverted with it.** The threat
 model said, before the door, that "no module under `src/labcairn/` calls
-`advance`"; the correction (`91d5cd72`) inverted it to "the layer's verify
+`advance`"; the correction (`f3f477ba`) inverted it to "the layer's verify
 operation is the only product module that calls it"
 (`docs/THREAT-MODEL.md:795-802`), and the C14 row was re-pointed
 (`docs/THREAT-MODEL.md:1062`). Removing the door would **invert it a second
@@ -1244,11 +1244,11 @@ writer the product does not have.
 
 | | **Keeping the door** | **Removing the door** |
 | --- | --- | --- |
-| `src/` | **+266 net lines** (the door's own cost, `git show 339f2042 --numstat -- src/`: 272 added, 3 deleted, and the 3 are re-points) | **−266 lines** (measured on the fully stripped clone) |
+| `src/` | **+266 net lines** (the door's own cost, `git show f0773267 --numstat -- src/`: 272 added, 3 deleted, and the 3 are re-points) | **−266 lines** (measured on the fully stripped clone) |
 | Generated client | +9 lines | **−9 lines**, and a **mandatory** regeneration (`tests/test_api.py:1532`) |
 | Witnesses | 13 tests, green (measured: `13 passed`) | **8 witnesses red across 4 files**, plus a fifth file that cannot be collected (measured) |
 | Documents | — | **17 pointers in 17 documents** to re-point (measured) |
-| The threat model's claim | inverted once, at `91d5cd72`, and it is **true** | inverted **again**, and `tests/test_threat_model.py` goes **red** (measured) |
+| The threat model's claim | inverted once, at `f3f477ba`, and it is **true** | inverted **again**, and `tests/test_threat_model.py` goes **red** (measured) |
 | The record's own text | describes the tree as it is | describes a tree that no longer exists; rewritten, not annotated |
 | The shard list | current | re-made and **re-measured on a runner** |
 | What the tree can do | a rule's pass can make a claim citable, and a report can state it | the status is unreachable again; the gate's logged-drift finding is unreachable on product records |
@@ -1303,7 +1303,7 @@ owner.
 
 **The threat model's correction was partial, and the prose it left is still
 false.** The brief for this window said the threat model's claim "was
-inverted with" the door, and the correction at `91d5cd72` did invert the
+inverted with" the door, and the correction at `f3f477ba` did invert the
 *claim* — the paragraph at `docs/THREAT-MODEL.md:795-802` and the C14 row
 at `:1062` now say the opposite of what they said before. **But the same
 section still carries the old claim in two other places, and no witness

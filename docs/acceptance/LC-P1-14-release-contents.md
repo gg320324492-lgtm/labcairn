@@ -158,7 +158,7 @@ than reading a manifest.
 
 ### 3.1 What the lockfile names
 
-`uv export --frozen --no-dev` over the lockfile at `dd08573` resolves **171**
+`uv export --frozen --no-dev` over the lockfile at `8f60f94` resolves **171**
 requirement lines. **The closure is platform-dependent**, and the difference
 is the platform-conditional packages:
 
@@ -448,7 +448,7 @@ the step's own `env:`, the job's, the workflow's, or the platform's own
 set. The witness is fed a step that is missing a declaration and required
 to name the variable, so it cannot be a checker that passes everything.
 **The gate was green on CI for the first time on 2026-10-25**, on the run
-of `5a4d8e9`, on both platforms.
+of `61de5e3`, on both platforms.
 
 ### 6.5 The two python programs were run, not merely written
 
@@ -569,6 +569,6 @@ Stated without softening.
 | **The licence of `dsrom10`**, the one embedded font whose program carries no licence statement | **Undetermined.** It is a Computer Modern derivative generated from a MetaFont bitmap, and the bytes do not say. It travels inside a CC BY 4.0 paper, which is reproduced verbatim. |
 | **The `pdfcorefonts/` and `afm/` metric files' terms** | **Not stated by matplotlib.** Its licence inventory has no entry for either directory. The metrics carry no glyph outlines, and the NOTICE says what the inventory does and does not say rather than inventing a term. |
 | **The licences of the 171 distributions under their own licences' *terms*** | **Read, not assessed.** The licences are file-reading results; whether a term is satisfied in a given use is a legal question, and this record does not make one. |
-| **Whether the release workflow passes on GitHub** | **Established, on 2026-10-25.** The workflow ran on GitHub's runners on the run of `5a4d8e9` and **both licence-audit legs passed, on ubuntu-latest and windows-latest**, along with `release-contents`. It had **never** passed before: two runs failed with a `FileNotFoundError` on a file the workflow had never been told about, and the mechanism and the fix are in §6.4. The wiring that let it fail is now watched by `tests/test_release_workflow.py`. |
+| **Whether the release workflow passes on GitHub** | **Established, on 2026-10-25.** The workflow ran on GitHub's runners on the run of `61de5e3` and **both licence-audit legs passed, on ubuntu-latest and windows-latest**, along with `release-contents`. It had **never** passed before: two runs failed with a `FileNotFoundError` on a file the workflow had never been told about, and the mechanism and the fix are in §6.4. The wiring that let it fail is now watched by `tests/test_release_workflow.py`. |
 | **A platform the closure was not installed on** | The closure was installed and read on **Windows** (168 distributions), and the **union of all 171** was installed and read on this machine. The **Linux** and **macOS** counts in §3.1 are the marker evaluation of the same export, **not** an install on those platforms. The licences do not vary by platform, but the *installed set* was measured on one platform only; the workflow's two legs close that on CI. |
 | **The one distribution no CI job can install** | `httpx2-jsfetch` is under BSD-3-Clause and installs on no supported platform. It is recorded in NOTICE and read here, but **no CI job can re-read it**, because no runner can install it. |

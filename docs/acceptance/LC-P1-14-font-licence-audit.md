@@ -2,7 +2,7 @@
 
 **Work order:** LC-P1-14 (public alpha handoff) · **Status:** the factual half is
 done; **the licence itself is the owner's decision and is not taken here.**
-**Measured:** 2026-10-25, on the tree at `f4db1e8`, against the virtualenv's own
+**Measured:** 2026-10-25, on the tree at `630d021`, against the virtualenv's own
 installed wheels.
 
 **Why this is written down now.** The carried-forward table names the obligation

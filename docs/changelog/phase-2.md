@@ -10,7 +10,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 
 ### Phase 2 final closeout (2026-11-06)
 
-- PR #148 merged as `0d654b2038051805eb0ab410783ea2fe90545506`; its delivery
+- PR #148 merged as `f7d507075e31b383ba2a2699c0e1be80204c41c7`; its delivery
   branch was deleted locally and on the remote.
 - Batch 11's two-paper version graph, approved real-store write and three
   negative witnesses landed locally; both scratch refs were deleted.
@@ -129,7 +129,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   the harness could read a baseline document and nothing supplied one.
   The baseline is now committed at
   [`docs/acceptance/LC-P2-00-baseline.json`](../acceptance/LC-P2-00-baseline.json),
-  measured on `main` at `81babd5` (Windows 11, offline): five gate
+  measured on `main` at `6fea9ed` (Windows 11, offline): five gate
   classes, four measured metrics, the real-provider smoke honestly
   recorded as NOT RUN, and `model: ""` rather than an invented name.
   **A run on the same tree compares on all six conditions**, a doctored
@@ -176,7 +176,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   [`../ROADMAP.md`](../ROADMAP.md) today is **1819**, from a
   re-measurement on 2026-11-02 — a later date than this entry, and **a figure
   this archive row has never carried itself**: `grep -c 1819` on this file at
-  `0655bb8b22506dd851e1eff6f29a455465535a1a` exits 1 with a count of 0 (it is
+  `71c2bcc6b7368b6362942c3076c0ea5210b0b7bc` exits 1 with a count of 0 (it is
   3 here only because the note you are reading names the figure), and the
   1819 sentence itself lives only in the two plan and roadmap records.
   **Which corpus each covers is stated
@@ -388,7 +388,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   secret exists is a check branch protection waits on forever — so
   `.github/workflows/provider-smoke.yml` holds it and runs on a schedule and on
   demand, and fails rather than skipping when a variable is missing — and it has
-  run: dispatch 40663728369 at `0adfbe3`, 2026-10-28, printing the same endpoint
+  run: dispatch 40663728369 at `d69c3d9`, 2026-10-28, printing the same endpoint
   fingerprint as the two local runs. The
   predicate that decides whether the witness runs is witnessed in the unit class
   (`tests/test_provider_credentials.py:365` — `def test_the_live_smoke_is_configured_only_by_the_named_variables() -> None:` and

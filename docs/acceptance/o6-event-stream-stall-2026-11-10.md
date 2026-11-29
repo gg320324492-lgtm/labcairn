@@ -5,10 +5,10 @@ Anchors, printed live while this record was written:
 | what | value |
 |---|---|
 | branch | `claude/sharp-pasteur-464783` |
-| base commit (what everything was measured against) | `9f1f94b31fb858d3db96885825c5f9908253b94f` |
-| `main` at the time of writing | `4855ea66d71ea8363aa578e7ca6b00e03efde7de` |
-| fix commit | `102904819eee29fd37c574ab9a48f7ef9cb54d40` |
-| branch head the measurements and the ledger run were taken at | `9122bb510a66fc0a72df992824582e07317f2d8c` |
+| base commit (what everything was measured against) | `d293b38eb343b57d8ca6ef6b2edae973f6331f5e` |
+| `main` at the time of writing | `38e66dd38a5ce822b93b39a9f0cc6f6067f609cd` |
+| fix commit | `8d29bb159d4c4d9e81f7d6db7d288fe71c331a96` |
+| branch head the measurements and the ledger run were taken at | `45154a4ecaf35556e59d0254d7dbe6ff62e63f11` |
 | starlette / anyio / fastapi / uvicorn / Python | 1.8.0 / 4.15.1 / 0.151.0 / 0.54.0 / 3.12.13 (MSC v.1944, AMD64) |
 | platform | Windows 11 Pro, one machine, one run per measurement unless a row says otherwise |
 
@@ -199,7 +199,7 @@ fills the pipe and is caught by the capacity assertion.
 window's §11i records the editable-install shadow faithfully, and the shadow is real
 — `E:\LabCairn\.venv\Scripts\labcairn.exe` is a compiled launcher whose `.pth` names
 `E:\LabCairn\src`. The probes in §2 **were** run through it, and they are quoted
-against a check: `git diff main..9f1f94b31fb858d3db96885825c5f9908253b94f --
+against a check: `git diff main..d293b38eb343b57d8ca6ef6b2edae973f6331f5e --
 src/labcairn/api/` is **empty**, and the six files' SHA-256 prefixes are identical
 between the main checkout and this base commit — `routes.py 55d902ea…`,
 `events.py fc9ba1f7…`, `app.py 5f9bc545…`, `guards.py a56d8b41…`,
@@ -225,7 +225,7 @@ read from the process and never from a pipe:
 
 **The whole suite, once, on this machine.** `pytest -q` with
 `--basetemp=E:\labcairn-local\tmp\bt-full-o6`, at head
-`9f0edf2c9a1a89ca651f04f86a894c4b9bc6e37e`:
+`0951bdbd213b004f8d09aa5e88872ecbe7d4a38d`:
 
 ```
 5 failed, 5068 passed, 26 skipped, 1161 warnings in 1925.62s (0:32:05)
@@ -233,7 +233,7 @@ read from the process and never from a pipe:
 
 The 26 skips are the browser rows and the provider-gated rows (`web/dist` is not built
 here; no credential is named). **The 5 failures are not in the files this change
-touched** — the diff from `9f1f94b` names eight files, none of them
+touched** — the diff from `d293b38` names eight files, none of them
 `tests/test_no_reference_leakage.py` or `tests/test_outsider_path.py`. They were
 attributed rather than assumed, and the attribution has two parts.
 
@@ -262,10 +262,10 @@ uv: Failed to fetch: `https://pypi.org/simple/hatchling/` … tls handshake eof
 
 so `uv build` (the reference-leakage probe's build) and the outsider walk's `uv sync`
 both fail at the same place, in **both** trees. The control run at the base commit — a
-detached worktree at `9f1f94b31fb858d3db96885825c5f9908253b94f`, no `PYTHONPATH` —
+detached worktree at `d293b38eb343b57d8ca6ef6b2edae973f6331f5e`, no `PYTHONPATH` —
 reports the same failure set:
 
-| file | head `9f0edf2`, no PYTHONPATH | base `9f1f94b`, no PYTHONPATH |
+| file | head `0951bdb`, no PYTHONPATH | base `d293b38`, no PYTHONPATH |
 |---|---|---|
 | `tests/test_no_reference_leakage.py` | 102 passed, **8 errors** | 102 passed, **8 errors** |
 | `tests/test_outsider_path.py` | **6 failed**, 11 passed | **6 failed**, 11 passed |
@@ -321,8 +321,8 @@ that reads that section checks the §6.2 heading and the presence of
 `/events/stream`, both of which still hold.
 
 **The witness ledger, run against the base and the branch head.**
-`scripts/witness_ledger.py 9f1f94b31fb858d3db96885825c5f9908253b94f
-9122bb510a66fc0a72df992824582e07317f2d8c` reported **3,511 test functions before and
+`scripts/witness_ledger.py d293b38eb343b57d8ca6ef6b2edae973f6331f5e
+45154a4ecaf35556e59d0254d7dbe6ff62e63f11` reported **3,511 test functions before and
 3,512 after**, and named every delta:
 
 ```
@@ -361,14 +361,14 @@ agreement §5 describes. Nothing else that existed before is missing.
    this machine at all**. A run with network, or a warm `uv` cache, re-measures them;
    nothing in this record claims they pass.
 4. **One deviation in this window's own measuring, recorded.** The whole-suite run
-   (§5) was started at `4afb82969bcc0a69dadce5cc823a57499655a6d4`, and the tree was
-   committed twice while it ran — `e2b1a2faa4ea0f971cab661a6392da7faead7523` and
-   `9f0edf2c9a1a89ca651f04f86a894c4b9bc6e37e`, both touching only `docs/acceptance/`,
+   (§5) was started at `232e11ee4215f3cc2e144b94c3c454590deda659`, and the tree was
+   committed twice while it ran — `7857712e77533d256707140f35472878647b0e96` and
+   `0951bdbd213b004f8d09aa5e88872ecbe7d4a38d`, both touching only `docs/acceptance/`,
    which no test reads. The project's rule is *do not change the tree while a
    measurement runs*, and that rule was broken here. The §5 suite numbers belong to the
    tree as it stood when the run started, with a documentation-only change landing
    underneath them; the re-runs that decide the failure set (§5's table) were run
-   afterwards with the tree clean at `9f0edf2`, and the attribution rests on those.
+   afterwards with the tree clean at `0951bdb`, and the attribution rests on those.
 5. **The harness rule is a rule, not a guard.** A caller that puts the service's
    output in a pipe it never reads can still park *any* service that writes
    anything — the product's structured logging is not the only writer (uvicorn's

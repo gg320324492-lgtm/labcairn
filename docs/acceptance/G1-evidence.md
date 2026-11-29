@@ -1,8 +1,8 @@
 # G1 — Acceptance evidence (LC-P1-02, LC-P1-03, LC-P1-04)
 **Line numbers.** The `file:line` pointers in this record name the lines as they stood on 2026-10-16; the tree has moved since. Follow the sentence, not the number.  
-**Status:** implemented; **G1 NOT closed** — one acceptance clause is unmet and needs an authorisation this role cannot give itself. *(Written 2026-10-16 02:33; the clause was met ~17 hours later at `b237751` and G1 has since closed — see "The clause that was not met, and what became of it".)*
+**Status:** implemented; **G1 NOT closed** — one acceptance clause is unmet and needs an authorisation this role cannot give itself. *(Written 2026-10-16 02:33; the clause was met ~17 hours later at `e223d31` and G1 has since closed — see "The clause that was not met, and what became of it".)*
 **Branch:** `feat/g1-trusted-core` · **PR:** opened from this branch
-**Base:** `main` @ `9f9c4f0` · **Date:** 2026-10-16
+**Base:** `main` @ `9e671cf` · **Date:** 2026-10-16
 
 ## Verdict requested
 
@@ -178,12 +178,12 @@ below was always the real one; *"no new code"* made it sound cheaper than it was
 
 ### What happened after this was written
 
-This section was committed at `f694b61`, 2026-10-16 02:33. **The same day, at
+This section was committed at `8020f85`, 2026-10-16 02:33. **The same day, at
 19:52, the owner supplied a credential and the smoke ran against a live
-Anthropic-protocol endpoint** — `b237751`, PR #7. What it established, in that
+Anthropic-protocol endpoint** — `e223d31`, PR #7. What it established, in that
 merge's own words:
 
-| Capability | Outcome at `b237751` |
+| Capability | Outcome at `e223d31` |
 |---|---|
 | `tool_calls` | **ok** — a well-formed tool call naming the probe tool |
 | `usage_reporting` | **ok** — after the run exposed that an unread streaming body made every usage block `None`, so every budget refused to run |
@@ -204,7 +204,7 @@ the owner's open decision. **The clause is met; the gate class is not discharged
 
 **Corrected 2026-10-28 — the second half of that sentence moved.** The in-suite
 witness was rewritten into its own file and **has now run on a runner**
-(`provider-smoke.yml` dispatch 40663728369 at `0adfbe3`, green, printing the same
+(`provider-smoke.yml` dispatch 40663728369 at `d69c3d9`, green, printing the same
 endpoint fingerprint as the local runs). What the harness's *default* run still
 reports as NOT RUN is not "there is nothing to run" — it is "no required check
 holds a credential," which is answered by the scheduled workflow, not by code.
@@ -214,12 +214,12 @@ holds a credential," which is answered by the scheduled workflow, not by code.
 
 | Item | Severity | Note |
 |---|---|---|
-| Real-provider smoke not run | **was: blocks G1** — superseded | The clause ran live at `b237751` on 2026-10-16. **Updated 2026-10-28:** the standing witness now exists as its own file (`tests/test_real_provider_smoke.py`) and has run on GitHub (`provider-smoke.yml` dispatch 40663728369 at `0adfbe3`); what remains is only that no *required* check holds a credential, so the default harness run still reports NOT RUN — discharged by a scheduled/dispatched workflow rather than every pull request, which is the owner's §1.4.2 ruling |
+| Real-provider smoke not run | **was: blocks G1** — superseded | The clause ran live at `e223d31` on 2026-10-16. **Updated 2026-10-28:** the standing witness now exists as its own file (`tests/test_real_provider_smoke.py`) and has run on GitHub (`provider-smoke.yml` dispatch 40663728369 at `d69c3d9`); what remains is only that no *required* check holds a credential, so the default harness run still reports NOT RUN — discharged by a scheduled/dispatched workflow rather than every pull request, which is the owner's §1.4.2 ruling |
 | `ApprovalLedger.consume()` never resolves the capability | defence in depth | An id that has never existed can be issued, granted and consumed; only `policy.evaluate()` turns one into DENY, and nothing enforces that a caller evaluates first. The ordering constraint belongs in an ADR, not buried in a guard |
 | `RunLedger` no longer accepts a default `priced` | breaking for downstream callers | Deliberate; see above |
 | TOCTOU between containment check and `open()` | declared, not closed | Needs OS-level handle-relative opening. Not claimed as solved |
 | `ApprovalLedger` is in-memory | LC-P1-05 | `consume` becomes a conditional UPDATE, where affected-row count is the single-use guarantee |
-| ~~All path-guard tests ran on Windows only~~ **CLOSED 2026-11-02** | coverage | The POSIX half is witnessed at `e53db78` and `22dd085`: **48 passed / 15 skipped** on Ubuntu 24.04 and **51 passed / 12 skipped** on Windows, every skip named for its platform (`POSIX path semantics` / `Windows path semantics`). POSIX case sensitivity, `:` as an ordinary character, trailing-dot/space names, backslash-not-a-namespace and link-then-`..` are asserted. The four POSIX misreports this found — `:` refused as ADS, trailing dot refused as a Win32 alias, `\\` refused as a Windows namespace, and `*`/`?` admitted though `ResourceKey` excludes them — are fixed, each with a mutation that turns its witness red. **Not verified:** 8.3 short names are not applicable on POSIX and are not claimed; macOS is not on the CI matrix and is recorded as a difference only; this is a WSL Ubuntu run, not a GitHub runner |
+| ~~All path-guard tests ran on Windows only~~ **CLOSED 2026-11-02** | coverage | The POSIX half is witnessed at `36b97bf` and `01f35f1`: **48 passed / 15 skipped** on Ubuntu 24.04 and **51 passed / 12 skipped** on Windows, every skip named for its platform (`POSIX path semantics` / `Windows path semantics`). POSIX case sensitivity, `:` as an ordinary character, trailing-dot/space names, backslash-not-a-namespace and link-then-`..` are asserted. The four POSIX misreports this found — `:` refused as ADS, trailing dot refused as a Win32 alias, `\\` refused as a Windows namespace, and `*`/`?` admitted though `ResourceKey` excludes them — are fixed, each with a mutation that turns its witness red. **Not verified:** 8.3 short names are not applicable on POSIX and are not claimed; macOS is not on the CI matrix and is recorded as a difference only; this is a WSL Ubuntu run, not a GitHub runner |
 | `.gitattributes`, `.env.example` (LC-P1-00 B-1/B-2) | closed | Added earlier in this branch |
 | `httpx` reaches the provider layer transitively | dependency hygiene | LC-P1-01's reproducible-lock acceptance does not cover it; recommend an explicit declaration by the dependency owner |
 

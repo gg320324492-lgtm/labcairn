@@ -3,7 +3,7 @@
 **Status:** ready to implement. Detailed decomposition only — nothing here is
 implemented, and this document does not authorise starting without the
 owner's go-ahead.
-**Subject when written:** `claude/phase2-g0` @ `c5d22b6` (PR #126)
+**Subject when written:** `claude/phase2-g0` @ `03f8416` (PR #126)
 **Date:** 2026-10-29
 **Gate:** the first gate of the mentor-trajectory line (P2-G1).
 **Ordered by the owner, 2026-10-29:** LC-P2-08 comes before LC-P2-06,

@@ -1,6 +1,6 @@
 # ADR-0021 — Manuscript editing: a surgical run splice on a temporary copy
 
-**Date:** 2026-11-08. **Head:** `bbed26cf0c0468c0bc625542bd94ac9f0bd948ad`.
+**Date:** 2026-11-08. **Head:** `91cb4f557ff526e0ef939b8a8aa3a7620feba575`.
 **Status:** proposed. The independent copy is **temporary**, and the adoption
 is provisional until the real-sample run and the human reopen checklist exist.
 **Status read 2026-11-17:** both now exist — the real-sample run is recorded

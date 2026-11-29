@@ -3,7 +3,7 @@
 **Status:** ready to implement. Detailed decomposition only — nothing here is
 implemented, and this document does not authorise starting without the
 owner's go-ahead.
-**Subject when written:** `main` at `6ab9f3e`
+**Subject when written:** `main` at `c30dbf6`
 **Date:** 2026-10-29
 **Gate:** the second implementation of the mentor-trajectory line.
 **Ordered by the owner, 2026-10-29:** LC-P2-06 comes after LC-P2-08,

@@ -216,7 +216,7 @@ The superseded artifacts were **kept**, not deleted: they are in
 
 ## Why the earlier repair did not close it
 
-PR #195 (merge `b2e3661a8988bd36d3fc1d63348ac9dcb34473d8`) repaired the
+PR #195 (merge `8a722a15bb22d4262b7aab938d2bc98462cd455e`) repaired the
 text-box anchor and gave sample 08 its declared image. Its commit message
 says the missing `wp:docPr` and `wps:spPr` were "the most likely trigger
 of Word 2019's severe-open refusal" -- the hedge was right, because the

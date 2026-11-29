@@ -3,18 +3,18 @@
 **Ticket:** the two cards of 2026-11-28 — make the workbench show the gate's
 verdict, and measure the gap between the tree and the pilot's own workspace.
 **Date:** 2026-11-29.
-**Tree:** the two windows' commits merged into the local `main` (`0ea13369`,
-`1cba3c6a`).
+**Tree:** the two windows' commits merged into the local `main` (`d469b1c0`,
+`f88f6b7e`).
 **Status:** local evidence. The batch's shard costs are red until a runner
 re-measures them.
 
 ## What each window did
 
-- **The workbench's screen** (`1cba3c6a`). The workbench **now draws the
+- **The workbench's screen** (`f88f6b7e`). The workbench **now draws the
   gate's verdict** ✓, and **the Evidence panel's false sentence is gone** ✓.
   The web package's five commands are clean ✓ — 273 tests ✓ — and no test file
   was added ✓, no `src/` file changed ✓.
-- **The gap under the pilot's copy** (`0ea13369`). Measured and recorded ✓,
+- **The gap under the pilot's copy** (`d469b1c0`). Measured and recorded ✓,
   **with the pilot's own workspace untouched** ✓. The finding that matters:
   **revision 0035 carries the abstention type ✓, so a store at 0034 cannot
   record an abstention at all** ✓. A witness in

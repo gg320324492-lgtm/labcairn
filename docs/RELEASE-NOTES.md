@@ -1,21 +1,21 @@
 # LabCairn — Release notes
 **Anchors:** 17 — every converted pointer below carries the words it cites.  
 **Version:** 0.1.0 (`pyproject.toml`) · **Status:** unreleased — no tag has
-been cut · **The tree this describes:** the commit `50615ea` on `main`,
+been cut · **The tree this describes:** the commit `d8daf52` on `main`,
 2026-11-25
 
 **Items below dated 2026-11-03 are measured on the branch that has not
-landed** (`docs/debt-closures` at `bb8f8f6`, pull request #146 open). Their
+landed** (`docs/debt-closures` at `30e374e`, pull request #146 open). Their
 numbers belong to that tree and to the commit each of them names; they are
 not claims about `main` until the merge.
 
 > **The clause above is a dated snapshot from 2026-11-03, kept as written, and
 > its last sentence is no longer true.** Pull request #146 **merged** on
-> 2026-11-04T19:19:22Z as `384eb2f3a6c8a3f340dde625927bd8dbe9cf750c`, an
+> 2026-11-04T19:19:22Z as `5d5bf186918dc2c9256a94166ba5cd47f5b1248a`, an
 > ancestor of `main` (`gh pr view 146 --json state,mergedAt,mergeCommit` on
-> 2026-11-12 → `MERGED`; `git merge-base --is-ancestor bb8f8f6 HEAD` → exit 0).
+> 2026-11-12 → `MERGED`; `git merge-base --is-ancestor 30e374e HEAD` → exit 0).
 > So **the 2026-11-03 numbers *are* claims about `main` today**, and they belong
-> to `bb8f8f6` in the sense that a measurement belongs to the commit it was taken
+> to `30e374e` in the sense that a measurement belongs to the commit it was taken
 > at, not in the sense that the trunk lacks them. Read the quarantine as history:
 > it was accurate for one day.
 
@@ -84,17 +84,17 @@ collected by a tool that runs the read-only routes and writes a
 self-checking record
 ([`P4-G1-G4-system-capability-record.json`](acceptance/P4-G1-G4-system-capability-record.json)).
 
-**The tree it is cut from.** `main` at `50615ea` — the merge of pull request
+**The tree it is cut from.** `main` at `d8daf52` — the merge of pull request
 #223 (whose seventeen required checks were all green when it landed, the
 required set read from GitHub on 2026-11-18 at
-`ac362d2cb5536d05372cf02b49a499036efd2952`) and the work that followed it.
+`47ff60dc127900e762abd35de3a5f7349744d7c9`) and the work that followed it.
 Every number this section quotes was measured on this tree or on the tree
 the release names, and which is which is said: the 58 API endpoints
 counted in `src/labcairn/api/routes.py` at the commit this release names
 (**this** tree carries 60 — the work that followed added the rounds route
 and the suggest run's account), the migration chain the store reads, and
 the commit that rolls the release back. **The installer's
-own bytes were built from `4ddfa43`**, the commit that aligned the shell's
+own bytes were built from `72d7c35`**, the commit that aligned the shell's
 version with the workbench's. `shell/` is byte-identical between that
 commit and this one, so the installer this version ships is the one this
 version's shell would build — **but `src/` has moved on since**: the
@@ -109,11 +109,11 @@ different bytes and needs its own measurement.
 v0.1.0 cites those identities as that document records them:
 
 - **Code baseline:** the Phase 3 exit commit lineage — `main` at the merge
-  of PR #221 (`a8a822f…`), which carries the exit decision `15c7a18…`, the
-  strip fix `ce1f2f0…` and the final sweep `cf26a4e…`.
+  of PR #221 (`a8a822f…`), which carries the exit decision `39db0d1…`, the
+  strip fix `353dcb2…` and the final sweep `cf26a4e…`.
 - **Baseline installer lineage:** 0.0.3
   (`681607c7de0a2963016ff461e8999cef4fda369fa27b896475b70f6466874588`,
-  354,088,228 B, built from `ce1f2f0…`; install / HKCU registration /
+  354,088,228 B, built from `353dcb2…`; install / HKCU registration /
   `shell-env` materialisation / uninstall smoke passed 2026-11-22).
 - **Reference hosts:** WPS Office 12.1.0.29690 and Microsoft Office 2019
   (16.0.17932.21140) on Windows 11 Pro (10.0.26300), machine
@@ -152,7 +152,7 @@ are stated here rather than left to the next reader to find:
   and issues the request itself. The ADR records this as not done.
 
 > **Dated snapshot — true when measured, superseded since.** The four bullets
-> above were measured on the tree this section names (`50615ea`), and **each
+> above were measured on the tree this section names (`d8daf52`), and **each
 > of the four was closed by the eleventh batch**: the service now names the
 > workspace's own round (`GET /review/rounds`), the suggestion run's account
 > is served (`GET /review/suggest/runs/{run_id}`), `serve` hands the app an
@@ -325,7 +325,7 @@ make the browser claim.**
 *"The event stream is not among them. The service offers `/events` and
 `/events/stream`, and the workbench reads neither."*~~
 
-**Closed by `37591c7`, and the quotation this limitation rested on is now the
+**Closed by `58589b5`, and the quotation this limitation rested on is now the
 opposite of itself** — `paths.ts` reads *"The event stream is among them, and
 it is a second way to read the same log, not a second source of truth."* The
 workbench reads the SSE body with the client's own `fetch` in
@@ -355,7 +355,7 @@ rather than inventing an empty log.
 one bound workspace plus four mutating consent routes; none selects a
 workspace. The CLI can.~~
 
-**Closed by `37591c7`.** `POST /task/select` (`src/labcairn/api/routes.py:378` — `@router.post("/task/select", response_model=Health, tags=["task"])`)
+**Closed by `58589b5`.** `POST /task/select` (`src/labcairn/api/routes.py:378` — `@router.post("/task/select", response_model=Health, tags=["task"])`)
 moves the workspace's `current_task` through a host-supplied port; the task is
 validated through the application layer before anything is written, and the
 route needs the session token like every other change. The CLI and the page are
@@ -401,7 +401,7 @@ one never will: a check that runs only where a secret exists is a check branch
 protection would wait on forever, which is exactly what amendment C-1 refuses to
 paper over with a filter. The credential lives in the repository now, and
 `.github/workflows/provider-smoke.yml` is the job that spends it, on a schedule
-and on demand. **It has run there**: dispatch 40663728369 at `0adfbe3` completed
+and on demand. **It has run there**: dispatch 40663728369 at `d69c3d9` completed
 green on 2026-10-28 09:22 UTC, and the record it printed carries the same
 endpoint fingerprint as the two local runs above — `db47efa5…385c`, `tool_calls`
 and `usage_reporting` ok, both structured-output forms unsupported at the client.
@@ -439,7 +439,7 @@ forbids dressing that up with a path filter. **The class is discharged; the
 sentence "the required checks prove it ran" is false, and stays so.**
 **The clause and the class are not the same thing, and this row once conflated
 them**: LC-P1-03's acceptance *"real smoke on at least one provider"* **was met
-once, by hand** — `b237751`, 2026-10-16, on a credential the owner supplied
+once, by hand** — `e223d31`, 2026-10-16, on a credential the owner supplied
 against a live Anthropic-protocol endpoint, which is where the
 `tool_calls`/`usage_reporting` results on the status board come from. A probe
 that ran by hand is not a gate class that runs on every commit, and the 2026-10-28
@@ -603,7 +603,7 @@ and the write engine still opens `BEGIN IMMEDIATE` before its first read
 ### 2.19 The mentor's own material is in the chain, and it says something narrow
 
 **The rule memory serves nine rules, out of twenty-four confirmed and one
-candidate.** That is re-measured at `00a8072` through the product's own doors
+candidate.** That is re-measured at `23d77cd` through the product's own doors
 against a read-only copy of the pilot store, and the store came back
 byte-identical afterwards — the count this section first carried, **three of
 eighteen**, was the pilot's alone and had been overtaken by the second, third
@@ -622,7 +622,7 @@ carries an answered judgement and can stop standing when the judgement says
 it was not answered; **a revision source has no answered judgement to wait
 for** — its source is the change itself, so it stands while the chain holds
 the change and the reader may read the manuscript. Read back through the
-product's own doors at `7677e59` on 2026-11-03: **24 confirmed rules and one
+product's own doors at `50d1087` on 2026-11-03: **24 confirmed rules and one
 candidate; 9 served and 15 reported as unserved.** The nine are **the eight
 learned from tracked changes plus one from the first corpus** — every rule
 whose sources stand — and the fifteen are comment-derived rules with **no
@@ -670,7 +670,7 @@ sharing a path would lose one of them silently.**
 [LC-P2-07 fidelity baseline](acceptance/LC-P2-07-fidelity-baseline.md).
 
 **Closed 2026-11-03.** The double-read that produced the 243 was fixed by
-`f4a7e94` — that file now reads 239 events against 239 distinct addresses.
+`482401c` — that file now reads 239 events against 239 distinct addresses.
 The identity no longer rests on the path at all: a change is keyed by
 `(version, part, element_path, occurrence)`, the first change at an address
 keeping the id every stored row already carries, so the 2164 pilot rows and
@@ -699,7 +699,7 @@ happened once, and the log holds two operation rows saying so.
 
 ### 2.23 The largest file the product will read is one number, written once — with one split kept on purpose
 
-**Measured 2026-11-03 at `bb8f8f6`, single-sourced at `7e94338`.** The ceiling
+**Measured 2026-11-03 at `30e374e`, single-sourced at `ac9dc34`.** The ceiling
 on a supplied manuscript is **96 MB**, and the number came from material rather
 than from taste: the third pilot's late drafts are **71.4 MB** and the previous
 64 MB ceiling refused **seven versions of one real manuscript** — the refusal
@@ -951,7 +951,7 @@ names the document that carries it. The versions below are this machine's:
 
 | | |
 |---|---|
-| Commit measured | `dd08573650dd28b433c3aac387d88b4b71912cdc` (`main`, 2026-10-25) |
+| Commit measured | `8f60f9479eda55e388ad4dcb8a77b654dc2fa0bd` (`main`, 2026-10-25) |
 | Python | 3.12.13, pinned by `.python-version` |
 | uv | 0.11.21 |
 | Node | v24.16.0 · pnpm 9.15.9 — the versions `web/package.json` declares |
@@ -967,10 +967,10 @@ discharged. Both are true, and the difference is the owner's to settle.**
 G5's exit test is *"outsider fresh install, 3 fixtures, fault injection, docs and
 real-provider smoke"*; **four of the five are delivered and watched**, and the
 real-provider smoke (§2.7) and the competitor baseline (§2.8) had not run.
-**This paragraph was written at `dd08573` (2026-10-25), when the gate was still
+**This paragraph was written at `8f60f94` (2026-10-25), when the gate was still
 open.** (The smoke has run since — twice on 2026-10-28, §2.7 — and both sides of
 the competitor comparison ran for real on 2026-11-04, §2.8; neither run is one
-of the gate's required checks, and neither changes this gate record.) The closure landed two days later at `ff9afc5` (PR #118), on two
+of the gate's required checks, and neither changes this gate record.) The closure landed two days later at `8f47113` (PR #118), on two
 independent reviews that wrote none of the gate's fixes, verdict **PASS WITH
 NOTES** — the notes being exactly §2.7 and §2.8, and the four owner decisions
 in [`acceptance/G5-acceptance.md`](acceptance/G5-acceptance.md).

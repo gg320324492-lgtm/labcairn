@@ -15,7 +15,7 @@ what the closure actually is.
   * `uv export --frozen --no-dev` over `uv.lock`, whose requirement lines carry each
     package's PEP 508 marker. The five figures are a computation over those markers
     against three platform environments, not a number to be remembered. Measured on
-    this tree at `6cd8446`: 171 rows, 168 true on Windows, 165 on macOS, 167 on
+    this tree at `a9c5f49`: 171 rows, 168 true on Windows, 165 on macOS, 167 on
     Linux, union 170, and exactly one package installing on none of the three with
     the marker `sys_platform == 'emscripten'`. Those are §2.2's five figures,
     computed from the lock.

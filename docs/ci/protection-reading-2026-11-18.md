@@ -17,7 +17,7 @@ wrong, and both of those ways report success.
 | | |
 |---|---|
 | taken at | **2026-11-18T03:48:46Z** |
-| taken at the revision | `ac362d2cb5536d05372cf02b49a499036efd2952` (the tip of `origin/main` when it was taken) |
+| taken at the revision | `47ff60dc127900e762abd35de3a5f7349744d7c9` (the tip of `origin/main` when it was taken) |
 | read with | `gh api repos/gg320324492-lgtm/labcairn/branches/main/protection` |
 | `required_status_checks.contexts` | **17** |
 | `required_status_checks.checks` | **17**, every one of them bound to app `15368` |

@@ -2,7 +2,7 @@
 
 **Work order:** LC-P1-10 — bounded statistics and deterministic plots.
 **Verdict:** **PASS WITH NOTES**.
-**Reviewed against:** the merged state of `main` at `7c816a2` (PR #59) — all
+**Reviewed against:** the merged state of `main` at `f2a65cd` (PR #59) — all
 eleven subtasks merged, from the chart library's decision to the exit
 demonstration.
 **Reviewer:** Claude, the same party that specified the work and dispatched the
@@ -222,13 +222,13 @@ wrote it was **not discharged** at the time, and it was the same open item
 LC-P1-09's acceptance carried.
 
 **That requirement is now discharged, by a review this document did not
-have.** The independent review of the gate, at `d114810`, was carried out by
+have.** The independent review of the gate, at `9391259`, was carried out by
 a reviewer that wrote none of G3's fixes: it broke each of the gate's
 fourteen fixes, implementation only and never the test, and **no mutation
 survived** — the verdict is **PASS WITH NOTES**. Its mutation table, the three
 named items it answered and the three findings it added are recorded in the
 [gate review](G3-acceptance.md), and the three findings are fixed in
-`f0f7563`. What that adds is a second pair of eyes on the fixes, not a
+`d090541`. What that adds is a second pair of eyes on the fixes, not a
 rewriting of the review above — and the caveat above stands for the review
 above.
 
@@ -248,5 +248,5 @@ above.
   rot without anyone noticing. LC-P1-10's demonstration is covered by a test;
   the earlier ones are not, and nothing here fixes that.
 - **A second opinion.** The review above is one party's; a reader who wants a
-  different one now has the independent review at `d114810`, recorded in the
+  different one now has the independent review at `9391259`, recorded in the
   [gate review](G3-acceptance.md).

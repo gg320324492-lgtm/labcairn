@@ -20,18 +20,18 @@ re-anchored. Repaired by PR #197, guarded by PR #199.**
 | the branch commit the costs were measured on | `d74ac7aa98069d647c4bbdfd3299280d12d24954` |
 | the run that measured it | `44081024354`, head `d74ac7aa98069d647c4bbdfd3299280d12d24954`, conclusion `success` |
 | the tree that branch commit carries | `ec260b551655eac6dfc023eb93befa853084d608` |
-| the squash merge that landed the work | `b2e3661a8988bd36d3fc1d63348ac9dcb34473d8` |
-| the tree the squash merge carries | `340083a0f42602caae52427712a63f40587d6c86` |
-| the run that went red on `main` | `44092424276`, head `b2e3661a8988bd36d3fc1d63348ac9dcb34473d8`, conclusion `failure` |
+| the squash merge that landed the work | `8a722a15bb22d4262b7aab938d2bc98462cd455e` |
+| the tree the squash merge carries | `f703c10c0f4f544f2f386d24d24aeb2fed0ac05c` |
+| the run that went red on `main` | `44092424276`, head `8a722a15bb22d4262b7aab938d2bc98462cd455e`, conclusion `failure` |
 | the run the re-anchor measured from | `44087676811`, head `e16d82d3ce49d6859ff4c34b18e1880dc7ae417d`, conclusion `success` |
-| the tree that run's head carries | `340083a0f42602caae52427712a63f40587d6c86` |
-| the re-anchor (PR #197) | `7ab658f4834c3b1449222a794d22427353535a11` |
-| the ancestor witness (PR #199) | `a72a1ef7ae469e3452a99fb7d21f158b927ebe68` |
-| the shard file's `measured_at` now | `b2e3661a8988bd36d3fc1d63348ac9dcb34473d8` |
+| the tree that run's head carries | `f703c10c0f4f544f2f386d24d24aeb2fed0ac05c` |
+| the re-anchor (PR #197) | `de15c3bd6d09c20570ddc8c368280505e4e57235` |
+| the ancestor witness (PR #199) | `b934a5a1aa4384a219db15c35a132bba135e1393` |
+| the shard file's `measured_at` now | `8a722a15bb22d4262b7aab938d2bc98462cd455e` |
 
-Two of those rows are one tree: `git rev-parse b2e3661^{tree}` and
+Two of those rows are one tree: `git rev-parse 8a722a1^{tree}` and
 `git rev-parse e16d82d^{tree}` both print
-`340083a0f42602caae52427712a63f40587d6c86`. That is why run `44087676811`
+`f703c10c0f4f544f2f386d24d24aeb2fed0ac05c`. That is why run `44087676811`
 could stand in for the merged tree when the costs were re-measured, and why
 its numbers were worth carrying into the shard file unchanged.
 
@@ -45,7 +45,7 @@ runners' log timestamps.
 | 2026-11-17 12:12:23 | PR #195's branch commits `d74ac7a…` — the text-box repair and sample 08's declared image. |
 | 2026-11-17 12:12:49 | Run `44081024354` measures that branch head and succeeds. The re-measurement writes `measured_at: d74ac7aa98069d647c4bbdfd3299280d12d24954` into `.github/ci-shards.json` — the branch commit, because that is the run's head. |
 | 2026-11-17 12:55:11 | The branch takes `main` in and lands on `e16d82d…`, whose tree is byte-for-byte the tree the merge will produce. |
-| 2026-11-17 13:24:29 | PR #195 is merged by **squash**. The work lands as `b2e3661…`, a commit with one parent, `c9aa38bf808821a95262c2045c1c39093b11aacd`. The branch commit `d74ac7a…` is now in no history that `main` has. |
+| 2026-11-17 13:24:29 | PR #195 is merged by **squash**. The work lands as `8a722a1…`, a commit with one parent, `b136c16a742362d5ed81e2039a63e55d63c45879`. The branch commit `d74ac7a…` is now in no history that `main` has. |
 | 2026-11-17 13:24:32 | The push run on `main` starts: `44092424276`. The shard file it checks out still says `measured_at: d74ac7a…`. |
 | 2026-11-17 13:31:38 | `python-quality (ubuntu-latest, shard 2)` fails: the witness cannot find the anchor. |
 | 2026-11-17 13:43:27 | PR #194's run `44095579632` starts on head `0582cc533a8a52fe8df0e5399c703bf053427925`. |
@@ -69,7 +69,7 @@ in that run, and in both failing jobs of PR #194's run `44095579632`.
 
 Only two of the twelve shard jobs went red, and that is the shape of the
 mechanism rather than a coincidence of timing: the witness lives in one
-file, `tests/test_ci_shard_coverage.py`, and at `b2e3661` the partition
+file, `tests/test_ci_shard_coverage.py`, and at `8a722a1` the partition
 carried that file in ubuntu shard 2 and windows shard 5 — which are exactly
 the two jobs that failed. The shards that do not run that file stayed green.
 
@@ -88,16 +88,16 @@ override it. On a pull request the run's head is a **branch commit**, so the
 default wrote a revision whose place in history is decided *after* the
 measurement is taken, by whatever the merge turns out to be.
 
-A squash merge decides it by rewriting. `d74ac7a…` became `b2e3661…`, a
+A squash merge decides it by rewriting. `d74ac7a…` became `8a722a1…`, a
 new commit with one parent, and the branch commit entered no history at all.
 So the recorded anchor and the identity of the tree the work landed in came
 apart: the anchor was a revision **no clone of `main` contains**.
 
 Two things then followed, and both are visible in the tree today:
 
-- `.github/ci-shards.json` at `b2e3661` carries
+- `.github/ci-shards.json` at `8a722a1` carries
   `"measured_at": "d74ac7aa98069d647c4bbdfd3299280d12d24954"` — read it with
-  `git show b2e3661:.github/ci-shards.json`. The bad anchor is in the merged
+  `git show 8a722a1:.github/ci-shards.json`. The bad anchor is in the merged
   commit itself, not in some later mistake.
 - The witness, `test_the_costs_belong_to_the_tree_they_were_measured_on`,
   runs `git diff --name-only <anchor>..HEAD -- src/ tests/`. With an anchor
@@ -129,14 +129,14 @@ is the only reason the red was useful.**
 
 ## 4. The repairs
 
-**PR #197 — `7ab658f4834c3b1449222a794d22427353535a11`.** The costs were
+**PR #197 — `de15c3bd6d09c20570ddc8c368280505e4e57235`.** The costs were
 re-measured from run `44087676811`, whose head `e16d82d…` carries the tree
-`340083a0…` — the same tree `b2e3661…` carries — and the anchor was moved
+`340083a0…` — the same tree `8a722a1…` carries — and the anchor was moved
 to the commit `main` actually holds. The three documents that print the
 anchor and the figures moved with it: `.github/CI.md`,
 `.github/workflows/python.yml` and `docs/plans/LC-P1-13-evaluation-ci.md`.
 
-**PR #199 — `a72a1ef7ae469e3452a99fb7d21f158b927ebe68`.** A new witness,
+**PR #199 — `b934a5a1aa4384a219db15c35a132bba135e1393`.** A new witness,
 `test_the_costs_were_measured_on_an_ancestor_of_this_tree`, requires
 `measured_at` to satisfy `git merge-base --is-ancestor <measured_at> HEAD`,
 and it distinguishes the two accidents by git's own exit status:
@@ -152,11 +152,11 @@ pull-request run, the anchor is given explicitly with `--measured-at`, naming
 a commit that is already in `main`'s history:
 
 ```
-python .github/remeasure_shards.py 44087676811 --measured-at b2e3661a8988bd36d3fc1d63348ac9dcb34473d8
+python .github/remeasure_shards.py 44087676811 --measured-at 8a722a15bb22d4262b7aab938d2bc98462cd455e
 ```
 
-The tool already had the option (`8de1e24`, 2026-10-25) and already had the
-run-head default (`9b398fe`, 2026-10-25). What the accident changed is which
+The tool already had the option (`7f85a7d`, 2026-10-25) and already had the
+run-head default (`6e2ec2a`, 2026-10-25). What the accident changed is which
 one is used when.
 
 ## 5. The lesson
@@ -216,7 +216,7 @@ from pathlib import Path
 p = Path('.github/ci-shards.json')
 b = p.read_bytes()
 p.write_bytes(b.replace(
-    b'b2e3661a8988bd36d3fc1d63348ac9dcb34473d8',
+    b'8a722a15bb22d4262b7aab938d2bc98462cd455e',
     b'd74ac7aa98069d647c4bbdfd3299280d12d24954'))
 PY
 
@@ -234,7 +234,7 @@ E  Failed: the commit d74ac7aa98069d647c4bbdfd3299280d12d24954 is not in this ch
 "...must name a commit the checkout contains -- a run id, for instance, is
 not one." PR #199 extended the sentence when it added the second witness.)
 
-Replace `d74ac7a…` with `b2e3661a8988bd36d3fc1d63348ac9dcb34473d8` in the
+Replace `d74ac7a…` with `8a722a15bb22d4262b7aab938d2bc98462cd455e` in the
 shard file and run the same command again: it passes, together with
 `test_the_costs_were_measured_on_an_ancestor_of_this_tree`.
 

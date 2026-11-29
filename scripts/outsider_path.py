@@ -43,7 +43,7 @@ Two modes
     it. This is the mode an external reviewer runs, and it takes the length the
     whole suite takes. As one process on a Windows runner that length is
     measured at **10119.7 s** (``.github/ci-shards.json``, measured at
-    ``b56f9994``), and the command's timeout is 14400 s so the cost fits
+    ``49475980``), and the command's timeout is 14400 s so the cost fits
     inside it. The number is re-measured with the costs; see the note on the
     whole-suite row of ``README_COMMANDS``.
 
@@ -288,7 +288,7 @@ README_COMMANDS: tuple[ReadmeCommand, ...] = (
         # **The timeout fits the measured serial cost, and the measurement is
         # named here.** The clone runs the suite as one process, the way the
         # README writes it. Summed over all 242 files, the runner's own
-        # per-file costs in `.github/ci-shards.json` (measured at b56f9994,
+        # per-file costs in `.github/ci-shards.json` (measured at 49475980,
         # 2026-11-28) are 10119.7 s on windows-latest and 4198.6 s on
         # ubuntu-latest. The command used to be given 5400 s, which no Windows
         # host could finish inside; 14400 s leaves 4280 s (42%) of headroom
@@ -302,7 +302,7 @@ README_COMMANDS: tuple[ReadmeCommand, ...] = (
         timeout_s=14400.0,
         note="The whole suite, as one process, at the README's command. The timeout "
         "is 14400 s because the runner's measured per-file costs ("
-        ".github/ci-shards.json, measured at b56f9994) sum to 10119.7 s on "
+        ".github/ci-shards.json, measured at 49475980) sum to 10119.7 s on "
         "windows-latest when the 242 files run serially. In `witness` mode it is "
         "reduced to --collect-only, because running the whole suite from inside the "
         "suite would recurse: this file's own test runs the script, which runs the "

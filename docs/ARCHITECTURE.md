@@ -37,7 +37,7 @@ The same reasoning governs subagents: context isolation is a mechanism worth bor
 ## Proposed package layout
 
 **This block is the design as proposed on 2026-10-15, kept as written.** It is a
-proposal, not a description of the tree: `git ls-files` at `0655bb8b22506dd851e1eff6f29a455465535a1a`
+proposal, not a description of the tree: `git ls-files` at `71c2bcc6b7368b6362942c3076c0ea5210b0b7bc`
 reports **no tracked file** under `tests/unit/`, `tests/integration/`, `tests/e2e/`,
 `benchmarks/`, `web/e2e/` or `web/fixtures/` (the suite is flat in `tests/`, and the
 fixtures live in `tests/fixtures/` — 38 tracked files), `src/labcairn/retrieval/` is

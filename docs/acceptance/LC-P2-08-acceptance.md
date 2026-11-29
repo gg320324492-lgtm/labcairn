@@ -5,7 +5,7 @@ alignment) · **Subtasks:** T00–T05.
 **Task breakdown:** [`docs/plans/LC-P2-08-task-breakdown.md`](../plans/LC-P2-08-task-breakdown.md)
 **Status of the work order:** **implemented and measured**, and **not
 independently reviewed** — see §7.
-**Measured:** 2026-10-29 on the tree at `4aff29b`, on Windows 11 (AMD64),
+**Measured:** 2026-10-29 on the tree at `6fd8219`, on Windows 11 (AMD64),
 Python 3.12.13. **§6 was added 2026-11-01**: the revision events, their
 writer, their reads, their witnesses and their measurement over real
 material — see §6.5 for the machine and the date, and §6.6 for the two
@@ -126,7 +126,7 @@ papered over.
 
 ## 5. The suite on this tree
 
-**Measured on `4aff29b`** — the commit the runner measured, and the tree
+**Measured on `6fd8219`** — the commit the runner measured, and the tree
 this record was written at.
 
 ```
@@ -167,7 +167,7 @@ that the costs come from a runner is not ceremony: **the runner is the only
 place that can tell "this file is slow" from "this file migrates the
 schema twelve times."**
 
-`measured_at` is `4aff29b`, and both platforms balance at 1.000.
+`measured_at` is `6fd8219`, and both platforms balance at 1.000.
 
 ## 6. The seam closed: ADR-0014's revision events (2026-11-01)
 
@@ -469,7 +469,7 @@ corrected one.
 
 ### 6.8 The suite on this tree
 
-**Measured locally** on the tree at `f62d91b`, on Windows 11 (AMD64),
+**Measured locally** on the tree at `c413aac`, on Windows 11 (AMD64),
 Python 3.12.10, with `TEMP`, `TMP`, `TMPDIR` and `MPLCONFIGDIR` on
 `E:\labcairn-local\tmp` and a `--basetemp` outside the repository:
 

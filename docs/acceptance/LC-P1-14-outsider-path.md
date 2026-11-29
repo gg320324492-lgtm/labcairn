@@ -31,7 +31,7 @@ quoted; the run's own command lines, exit codes and seconds are in §4.
 | The clone | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\clone` |
 | The workspace | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\workspace` — **outside** the clone and outside the checkout |
 | The machine | Windows 11 Pro 10.0.26300, `uv 0.11.21`, Node v24.16.0, pnpm 9.15.9, host Python 3.10.11, the clone's Python 3.12.10 |
-| The commit cloned | `6e945fe` |
+| The commit cloned | `071c2ce` |
 | The run | **118 checks, all held**, in **6619.3 s** — of which the whole suite in the clone is 6515.4 s (§4) |
 
 **The run above is the record of the repair.** Two earlier 2026-11-28
@@ -45,7 +45,7 @@ attempts produced no result, and each ceiling is measured:
    command** — 5400 s. That ceiling was arithmetic rather than a stall: the
    runner's own measured per-file costs put the whole suite at **10119.7 s**
    on Windows and **4198.6 s** on Ubuntu when it runs as **one process**
-   (`.github/ci-shards.json`, measured at `b56f9994`), and the clone runs it
+   (`.github/ci-shards.json`, measured at `49475980`), and the clone runs it
    as one process, the way the README writes it. (The six shards run in
    parallel on six runners, so the runner's wall clock is the slowest shard —
    1687 s.) **The timeout now rests on that measurement**: the command is
@@ -274,7 +274,7 @@ The run says this in its own output, and the report carries it:
   decision (`web/src/api/paths.ts` says so), and nothing here demonstrated a
   client reading it.
   **Corrected 2026-11-03:** true of the walk and of that tree; the workbench
-  reads the stream since `37591c7`, and the file this bullet cites now says the
+  reads the stream since `58589b5`, and the file this bullet cites now says the
   opposite of what it said here — `web/src/views/EventsView.test.tsx` holds the
   reading, and the walk still starts no browser, so this bullet's own claim
   about *this run* stands.
@@ -440,7 +440,7 @@ and this walk.
 
 ### 7.4 The base branch was red when this work started
 
-`origin/local/g5-work` at `26f161e` added `tests/test_earlier_exit_demos.py`
+`origin/local/g5-work` at `c9c0261` added `tests/test_earlier_exit_demos.py`
 without adding it to `.github/ci-shards.json`, so
 `tests/test_ci_shard_coverage.py` failed on two counts: the file was in no
 shard, and no cost was recorded for it. **A test file in no shard is a test
@@ -491,7 +491,7 @@ run again with a work root **given in the short form**, and it held:
 |---|---|
 | The work root as given | `C:\Users\pc\AppData\Local\Temp\A-VERY~1\outsider-t03` |
 | The work root the walk used | `C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test\outsider-t03` |
-| The result | **115 checks, all held**, in 215.5 s, at commit `2d968d2` |
+| The result | **115 checks, all held**, in 215.5 s, at commit `14bedfa` |
 
 **What is the script's and what is the product's.** The workaround is the
 script's. **The product's defect is still there**, and it is T02's to fix in

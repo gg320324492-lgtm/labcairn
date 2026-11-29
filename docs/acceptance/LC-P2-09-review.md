@@ -4,7 +4,7 @@
 chain tables and their wiring (§1-§5), the reply (§6), the middle rings
 (§8), the rings filled on the pilot's own workspace (§9), and the
 settlement over a reply (§10) — as it stands in this branch.
-**The tree reviewed:** `e10359e`, the branch tip this review worked in.
+**The tree reviewed:** `d5fa9f8`, the branch tip this review worked in.
 **Platform:** Windows 11 (10.0.26300) AMD64.
 **Interpreter:** the repository's virtualenv at `E:\LabCairn\.venv` (CPython
 3.12) with `PYTHONPATH` pointed at this worktree's `src/` — `import labcairn`

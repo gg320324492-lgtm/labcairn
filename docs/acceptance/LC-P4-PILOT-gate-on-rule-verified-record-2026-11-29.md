@@ -4,7 +4,7 @@
 `docs/acceptance/LC-P4-PILOT-verified-by-rule-unreachable-2026-11-28.md`
 left open: *"nothing has measured what the gate actually does with it"*).
 **Date:** 2026-11-29.
-**Tree:** `ee9c1b1f342fde371a0e21a048e88643cadf3aaa` (the commit this work
+**Tree:** `f41757287874e9c610418bcfebbc647b3945c828` (the commit this work
 sits on), branch `claude/hopeful-vaughan-46c69f`, worktree
 `.claude/worktrees/hopeful-vaughan-46c69f`. Windows 11 Pro (10.0.26300 x64,
 AMD64), Python 3.12.13 (the project's own `.venv`).
@@ -247,9 +247,9 @@ runs must not share one.
 
 **The tree-wide `ruff check .` and `mypy --strict` are red, and the redness is
 not this window's.** Measured by setting this window's two files aside and
-running the same commands on the tree at `ee9c1b1f` exactly as it stands:
+running the same commands on the tree at `f4175728` exactly as it stands:
 
-| Command | At `ee9c1b1f` without this window's files | With them |
+| Command | At `f4175728` without this window's files | With them |
 | --- | --- | --- |
 | `ruff check .` | **exit 1**, 13 errors | exit 1, the same 13 errors |
 | `mypy --strict` (the project configuration, 600 files) | **exit 1**, 1 error | exit 1, the same 1 error |
@@ -257,7 +257,7 @@ running the same commands on the tree at `ee9c1b1f` exactly as it stands:
 The 13 ruff findings are in `scripts/lgpl_upstream_archives.py`,
 `tests/evaluation/competitor_package.py` and ten test files; the one mypy
 error is `scripts/check_external_paths.py:743` (*`Item "TextIO" of "TextIO |
-Any" has no attribute "reconfigure"`*), which the commit `ee9c1b1f` — a
+Any" has no attribute "reconfigure"`*), which the commit `f4175728` — a
 sibling window's — introduced. **Neither file is one this window owns**, and
 the tree-wide commands are reported here with their real exit statuses rather
 than with a clean bill that would be false.
@@ -269,9 +269,9 @@ source files.
 
 **Three other reds in the tree's own witnesses, and they are not this
 window's either.** Measured by setting this window's three files aside and
-running the same commands on the tree at `ee9c1b1f` exactly as it stands:
+running the same commands on the tree at `f4175728` exactly as it stands:
 
-| Command | At `ee9c1b1f` without this window's files | With them |
+| Command | At `f4175728` without this window's files | With them |
 | --- | --- | --- |
 | `pytest tests/test_status_consistency.py tests/test_scaffolding.py tests/test_no_reference_leakage.py` | **3 failed**, 734 passed | the **same 3 failed**, 736 passed |
 

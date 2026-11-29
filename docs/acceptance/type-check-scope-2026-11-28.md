@@ -453,7 +453,7 @@ uv run mypy                    # Success: no issues found in 599 source files
 ```
 
 The 13 `ruff check` errors and the 4 formatting differences were measured
-at this tree's base revision (`a987cbee`) and are in files this change does
+at this tree's base revision (`af305fbb`) and are in files this change does
 not touch: `scripts/lgpl_upstream_archives.py`,
 `tests/evaluation/competitor_package.py`,
 `tests/test_application_layer.py`, `tests/test_child_encodings.py`,
@@ -466,7 +466,7 @@ files** — the rule that a window touches only its own files is the rule
 that keeps parallel work from colliding.
 
 **Eight tests fail in this tree, and none of them is this change's.** They
-were measured at the base revision (`a987cbee`) with this window's changes
+were measured at the base revision (`af305fbb`) with this window's changes
 stashed, and the same eight fail there:
 
 | The test | What it fails on |

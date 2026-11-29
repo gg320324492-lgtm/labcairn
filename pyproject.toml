@@ -20,7 +20,7 @@ license = "MIT"
 # They were declared because the architecture committed to them and the lockfile
 # was the point of T02, not because a line of code needed them yet. **That
 # caveat is a historical fact, not a statement about this tree:** at
-# e991d49e511e6f273eadd61aa7836761b6a95753 (measured there, not carried forward)
+# 5cacb23ef22d74c329e7e07f5ba6cb9c79f168a3 (measured there, not carried forward)
 # every one of the declared runtime dependencies is imported under src/, each
 # with a non-zero `git grep -l -E '(import|from) +<pkg>' HEAD -- 'src/**/*.py'`
 # count. See the T02 delivery report for what was true when the list was written.

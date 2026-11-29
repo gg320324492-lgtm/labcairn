@@ -5,11 +5,11 @@
 **Status:** ready to implement. Detailed decomposition only — nothing here is
 implemented, and this document does not authorise starting without the owner's
 go-ahead.
-**Subject when written:** `main` @ `a7a2f48`
+**Subject when written:** `main` @ `f7eec16`
 **Date:** 2026-10-19
 **Gate:** G3. LC-P1-10 is the last of the three work orders G3 contains.
 **Preceded by:** [LC-P1-09 acceptance](../acceptance/LC-P1-09-acceptance.md) —
-PASS WITH NOTES, merged `a7a2f48`.
+PASS WITH NOTES, merged `f7eec16`.
 
 ## 0. How to read this document
 
@@ -1226,4 +1226,4 @@ T04; T06 follows T03 and T02; T07 follows T06 and T05; T08 follows T02 and
 T06; T09 follows everything; T10 follows T09.
 
 **T03 edits LC-P1-09's `c3.py`** and is therefore sequenced after the merge of
-`a7a2f48` and not in parallel with anything that touches the evidence package.
+`f7eec16` and not in parallel with anything that touches the evidence package.

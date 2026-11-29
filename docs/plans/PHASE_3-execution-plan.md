@@ -2,7 +2,7 @@
 
 **Status:** Proposal for owner decision — not approved, not dispatched.
 **Date:** 2026-11-06.
-**Baseline:** `b3fba5f1581b066e64c2bc7b884ebc952605245d`, printed by
+**Baseline:** `d752347e3a86562455712e9d3f825d16f3335acf`, printed by
 `git rev-parse HEAD` before this proposal was written.
 **Companions:**
 [`PHASE_3-design-traceability.md`](PHASE_3-design-traceability.md),

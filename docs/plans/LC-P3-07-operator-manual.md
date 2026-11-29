@@ -4,7 +4,7 @@
 > 2026-11-14 drill of the **0.0.0** package (`dist3/LabCairn Setup
 > 0.0.0.exe`). The trial package is the 2026-11-16 rebuild **0.0.1**
 > (sha256 `79b7f0bd21b741243dfd59f86419ccacabd279a0c943b0ac55213c1654764ed3`,
-> from `main` `da433d5`), which **materialises `shell-env.json` at install
+> from `main` `8396a66`), which **materialises `shell-env.json` at install
 > time** (no manual supply step) and defaults the workspace to
 > `%APPDATA%\@labcairn\workspace`. Where §1 below describes a manual supply
 > step or a workspace "beside the install", the trial-day behaviour is the
@@ -42,7 +42,7 @@ deliverable; their preservation claims are drilled in
 
 - Install from the trial package `LabCairn Setup 0.0.1.exe` (sha256
   `79b7f0bd21b741243dfd59f86419ccacabd279a0c943b0ac55213c1654764ed3`, built
-  from `main` `da433d5`; the 0.0.0 `dist3` package named below is the
+  from `main` `8396a66`; the 0.0.0 `dist3` package named below is the
   2026-11-14 drill build and is **not** the trial package). The package
   carries no Python; the backend is the frozen `labcairn.exe` the shell
   spawns exactly as its supervisor does.

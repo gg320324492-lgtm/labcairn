@@ -12,7 +12,7 @@ this batch's own.
 
 ## What each window did
 
-- **The door's other side** (`d670c251`). The options table priced what the
+- **The door's other side** (`da63d670`). The options table priced what the
   verify door **costs** and what option B would cost; it did not price
   **removing** it. That price is now measured: the removal is **-266 lines
   of `src/`** against the door's **+266**, with **8 witnesses red** and
@@ -20,7 +20,7 @@ this batch's own.
   threat model's correction had been **partial** ✓ — two places still said
   "not verified by it" ✓, and no witness read them ✓ — and that is closed
   ✓.
-- **The tools held to the checker** (`be1e5c1b`, `42201e55`). The scope
+- **The tools held to the checker** (`ffaea21c`, `0f980b83`). The scope
   grew from `src`, `conftest.py` and `tests` to **every Python file the
   repository ships** ✓ — `scripts/`, `examples/`, `migrations/`, `shell/`
   and `.github/` ✓ — and the scope is now **watched** ✓: a shipped file
@@ -29,7 +29,7 @@ this batch's own.
   module name ✓ — a duplicate module, not a type ✓ — and the blind
   evaluation script reaches the harness package by putting `tests/` on the
   path at runtime ✓, which the checker could not see ✓.
-- **The conventions and the ledger** (`ee9c1b1f`). The ledger now carries
+- **The conventions and the ledger** (`f4175728`). The ledger now carries
   a **presence axis** ✓ — 291 entries ✓ — and the fresh-machine gate is
   fixed ✓. **Following `CLAUDE.md` exactly leaves the witness green** ✓ —
   measured, not argued ✓: 10 passed ✓.

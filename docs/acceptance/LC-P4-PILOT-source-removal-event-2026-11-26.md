@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (pilot preparation, prerequisite material)
 **Date:** measured 2026-11-27; this record was written the same day.
-**Tree:** `b4e5169f5390df2146d0a452eafd284041b0c17c` (worktree
+**Tree:** `4d50b3b98dd5d2ede3dc7f7cb6a26772ec656630` (worktree
 `relaxed-ardinghelli-e553d2`, branch `claude/relaxed-ardinghelli-e553d2`),
 Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no
@@ -137,7 +137,7 @@ green, because that witness freezes the old shape — see §6.
 
 **The old removal witness now fails, and this window does not own it.**
 `tests/test_source_removal.py` was written by another window
-(commit `32d42c4`) and its
+(commit `59648e0`) and its
 `test_the_removal_is_recorded_in_the_log_as_the_task_s_own_revision` asserts
 `len(new) == 1` and `new[0].type is EventType.TASK_REVISED`. Its own
 docstring says it does not freeze the gap — *"an event that named the
@@ -195,7 +195,7 @@ sentence of the material.
 ## 8. Evidence
 
 - The code commit this record describes:
-  `b4e5169f5390df2146d0a452eafd284041b0c17c`.
+  `4d50b3b98dd5d2ede3dc7f7cb6a26772ec656630`.
 - The witnesses: `tests/test_source_removal_event.py`,
   `tests/test_store_migrations.py` (the 0034 witness).
 - The vocabulary: `src/labcairn/runtime/event.py` (`SOURCE_REMOVED`,

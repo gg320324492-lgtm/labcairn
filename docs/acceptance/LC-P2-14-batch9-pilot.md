@@ -19,7 +19,7 @@ sha256. The pilot's own outputs — indices, counts and hashes only — live out
 repository under `E:\labcairn-local\batch9-pilot\`, beside the read-only material.
 
 **Measured:** 2026-11-05 on the worktree branch over `main` at
-`4a9b70a`, on Windows 11 (AMD64), Python 3.12.13. The reconnaissance that names the
+`ec861c3`, on Windows 11 (AMD64), Python 3.12.13. The reconnaissance that names the
 material and its shapes is chain-external (`E:\labcairn-local\batch9-recon\RECON.md`);
 the material directory itself is not named here.
 

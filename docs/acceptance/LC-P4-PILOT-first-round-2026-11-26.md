@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (the pilot's first round, on the imported copy)
 **Date:** 2026-11-26.
-**Tree:** `64f1bb7e4a15e8ca72180864ea1067cadc6ce340` (worktree
+**Tree:** `bb8b76037fd5c30eb08cac8f47c3702c932de7f2` (worktree
 `charming-wiles-ae095c`), Windows 11 Pro (10.0.26300 x64, AMD64),
 Python 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no

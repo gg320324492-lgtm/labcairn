@@ -524,7 +524,7 @@ def test_a_load_bearing_anchor_that_moved_is_reported_with_where_it_went() -> No
     each naming the line its wording actually moved to.
 
     **What the old mechanism did on the real tree, measured rather than asserted.**
-    Replaying it at `0ec96df` (`dossier-old-tests-replay.py` in the evidence folder):
+    Replaying it at `af9871e` (`dossier-old-tests-replay.py` in the evidence folder):
     its blank-line test failed 3 times, its fragment-at-stored-line test failed 9
     times, and no broken anchor escaped both — so this demonstration is **not** proof
     that the old tests missed the drift; they saw it. It is proof that the new reader

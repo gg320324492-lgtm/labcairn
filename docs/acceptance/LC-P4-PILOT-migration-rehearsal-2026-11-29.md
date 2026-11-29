@@ -7,7 +7,7 @@ measured **that** the pilot's workspace is one event type behind the tree,
 carries**. **Nothing said what the operation does** — what it writes, what
 it changes, whether it can be undone, and what the owner should run).
 **Date:** 2026-11-29.
-**Tree:** `ac2a8634`, the commit this work sits on; the change is the commit
+**Tree:** `af439449`, the commit this work sits on; the change is the commit
 that carries this record. Branch `claude/sweet-bartik-62c2b6`, worktree
 `.claude/worktrees/sweet-bartik-62c2b6`. Windows 11 Pro (10.0.26300 x64,
 AMD64), Python 3.12.13 (the main checkout's `.venv`, run with `PYTHONPATH`
