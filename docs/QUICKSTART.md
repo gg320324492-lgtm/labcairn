@@ -91,12 +91,21 @@ uv run python scripts/outsider_path.py --mode reviewer --work-root E:\labcairn-l
   `<work-root>/outsider-path-report.json` and prints where everything is.
 
 **The measured run** is in
-[the acceptance record](acceptance/LC-P1-14-outsider-path.md): **118 checks,
-all held, in 6619.3 s** — of which the whole suite in the clone is 6515.4 s —
-in the reviewer mode, **at the commit it names** (`6b4a8c6`, measured
+[the acceptance record](acceptance/LC-P1-14-outsider-path.md): the **reviewer
+mode** makes **118 checks**, all held, in 6619.3 s — of which the whole suite
+in the clone is 6515.4 s — **at the commit it names** (`6b4a8c6`, measured
 2026-11-28). A reviewer-mode run costs the length of the whole suite as one
 process; the record says where that number and the command's timeout come
 from. §5 lists what the walk asserts.
+
+**The witness mode's count is a different number, and it is the one the
+ordinary suite watches.** The **witness mode** makes **108 checks**, all held,
+in 119.1 s, measured 2026-11-29 — it does not run the whole suite or the web
+package's commands, so it makes fewer. Both counts are **printed in the run's
+own report**, `<work-root>/outsider-path-report.json`, one entry per check.
+The two counts, the arithmetic that relates them and the cost of each are
+measured in
+[the count record](acceptance/LC-P1-14-outsider-path-count-2026-11-29.md).
 
 **The script is run by a test**, in the witness mode, on every CI run:
 [`tests/test_outsider_path.py`](../tests/test_outsider_path.py).
@@ -367,13 +376,16 @@ and it writes nothing to standard output.
 
 ## 5. What the walk asserts
 
-The script's checks are the claim. In the **reviewer mode** — the mode §3
-runs, measured 2026-11-28 at commit `6b4a8c6` — there are **118** of them,
-all held. The **witness mode** — the mode the tree's test runs — makes **83**
-of them, measured 2026-11-28: it does not run the whole suite or the web
-package's commands, so it makes fewer. They are not a summary; the report
-carries each one with its label, its outcome and its detail. The load-bearing
-ones:
+The script's checks are the claim. **The count depends on the mode, so each
+count names its mode.** In the **reviewer mode** — the mode §3 runs, measured
+2026-11-28 at commit `6b4a8c6` — there are **118 checks**, all held, and the
+run cost **6619.3 s**, of which the whole suite in the clone is 6515.4 s. In
+the **witness mode** — the mode the tree's test runs — there are **108
+checks**, all held, and the run cost **119.1 s**, measured 2026-11-29: it
+does not run the whole suite or the web package's commands, so it makes
+fewer. They are not a summary; **the count is printed in the run's own
+report**, `<work-root>/outsider-path-report.json`, one entry per check with
+its label, its outcome and its detail. The load-bearing ones:
 
 | The claim | Where |
 |---|---|
