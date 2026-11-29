@@ -130,6 +130,22 @@ dev = [
     "pytest>=8.3,<9",
     "ruff>=0.8,<1",
     "pytest-xdist>=3.6,<4",
+    # `git filter-repo`, the engine `scripts/rewrite_history.py` drives as
+    # `python -m git_filter_repo`. It is a **test-time** dependency, not a
+    # runtime one: the tool is a maintenance script, not part of the
+    # product, and the product's closure is what NOTICE §2.2 records.
+    #
+    # It was undeclared until 2026-11-30, and the witness for the tool
+    # skipped seven of its ten arms because of it -- in CI as well as on a
+    # developer machine, since `uv sync` installs only what is declared.
+    # The arms that check the rewrite itself never ran; the arms that check
+    # the refusals did. A check that never runs is not a check, so the
+    # dependency is declared and the arms run.
+    #
+    # The version is pinned to a lower bound and an upper bound like every
+    # other dependency here, and the lock carries the exact one the runner
+    # installs.
+    "git-filter-repo>=2.47,<3",
 ]
 
 # ---------------------------------------------------------------------------
