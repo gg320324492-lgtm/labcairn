@@ -3,10 +3,10 @@
 **Date:** 2026-11-10.
 **Branch:** `claude/nice-merkle-5b4007` (worktree
 `E:\LabCairn\.claude\worktrees\nice-merkle-5b4007`).
-**Base:** `4855ea66d71ea8363aa578e7ca6b00e03efde7de`.
-**Code head:** `06d8c7544aeb7daaf12bce704fbf1053418f3d0b` (two commits:
-`0b4cf89` product modules, `06d8c75` witnesses and registration).
-**Final head of this work:** `899da8368a66449dcdfe301759c6ef2a9f804e2d`,
+**Base:** `38e66dd38a5ce822b93b39a9f0cc6f6067f609cd`.
+**Code head:** `7fbee3b6ed9e1ec19415efb9b8f789e6212fbf6e` (two commits:
+`a566bea` product modules, `7fbee3b` witnesses and registration).
+**Final head of this work:** `7ef4955e456acccad7c7ef14875e85634f1167b7`,
 the record commit; the follow-up correction changes only this heading
 block. The full SHA of any later head is printed by `git rev-parse HEAD`
 in the checkout.
@@ -189,7 +189,7 @@ refusals. No status was read from a pipeline.
 | `ruff format --check .` | exit 0 — `530 files already formatted` (full-tree count reported by the command). |
 | `mypy --strict src tests` | exit 0 — `Success: no issues found in 422 source files`. |
 | Twelve counter-mutations | 12/12 RED for the intended assertion; worktree clean after each. |
-| `scripts/witness_ledger.py 4855ea6 HEAD` | exit 0 — `LOST -- none`; 3528 test functions before, 3561 after (+33, the two new files). |
+| `scripts/witness_ledger.py 38e66dd HEAD` | exit 0 — `LOST -- none`; 3528 test functions before, 3561 after (+33, the two new files). |
 | Full local `pytest` | **6 failed, 5116 passed, 26 skipped** in 2065.73s at `p306-full\bt1`. Every failure is named and classified in §8; none is a failure of the new witnesses (all 33 passed within the full run). |
 | Clean-room / outsider re-measurement, no `PYTHONPATH`, `UV_OFFLINE=1` | **127 passed**, exit 0, in 138.74s at `p306-h\bt1`. This covers `tests/test_no_reference_leakage.py` and `tests/test_outsider_path.py` together — including the five witnesses that failed in the full run for the shadowed-import reason and the fixture errors that the online re-run hit. |
 
@@ -203,7 +203,7 @@ refusals. No status was read from a pipeline.
 2. **The shard freshness witness is expected red for a file this window did
    not touch.** `tests/test_ci_shard_coverage.py::test_the_costs_belong_to_the_tree_they_were_measured_on`
    reports `tests/test_application_layer.py` on `windows-latest` as changed
-   since `fc6d65b64d5ff5a010d476725aca6b4660bccfa1`. That file was changed by
+   since `4d9d6e9311c95b9f2b7be298732c5d84f0232e55`. That file was changed by
    LC-P3-03's landed batch; this window registered its own two files and
    changed none of `test_application_layer.py`. It is the commander's
    re-measurement, per the G1 precedent.

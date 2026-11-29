@@ -1,6 +1,6 @@
 # Phase 2, Gate 0 — the evidence pack
 **Line numbers.** The `file:line` pointers in this record name the lines as they stood on 2026-10-29; the tree has moved since. Follow the sentence, not the number.  
-**Date:** 2026-10-29 · **Base commit:** `66dde87` · **Scope:** P2-G0 of the
+**Date:** 2026-10-29 · **Base commit:** `f961ba1` · **Scope:** P2-G0 of the
 Phase 2 execution design
 
 **What this pack is.** The six things the Phase 2 execution design asks for
@@ -404,7 +404,7 @@ the reason the table takes its numbers from a runner and nowhere else.
 **Measured, and the numbers are in this pack:**
 
 - **The whole suite, on the tree this pack was committed on**
-  (`b1d73a3`): **3783 passed, 5 skipped, 0 failed**, in 31 minutes 27
+  (`a5d8f8c`): **3783 passed, 5 skipped, 0 failed**, in 31 minutes 27
   seconds on this machine. The five skips are all of the project's own
   accepted kinds — a POSIX-only permission-bit case, the real-provider
   smoke that needs the owner's credential, and three Windows-path cases —
@@ -422,7 +422,7 @@ the reason the table takes its numbers from a runner and nowhere else.
 file puts `tests/test_ci_shard_coverage.py`'s two shard checks red: the
 file is in no shard and has no recorded cost. **The cost must come from a
 runner** (see D6), so this is a known, recorded, expected state — the
-project's own precedent is the commit `9799354`, whose message says the
+project's own precedent is the commit `1a9e870`, whose message says the
 board *"carried two red checks since this branch added
 `test_application_evidence.py`, `test_event_payload_vocabulary.py` and
 `test_real_provider_smoke.py` (no recorded cost)"*, and which supplied the

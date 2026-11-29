@@ -128,7 +128,7 @@ regexes = [
 # authenticates nothing.
 [[allowlists]]
 description = "One credential-shaped URL fragment in the threat model's witness, in the commit that added it"
-commits = ["8ddd8b0fde264bf579fde5e1d4c3d9878c2322c9"]
+commits = ["df8c18dfc3d141e3fcd680a556cd3678e98be9b8"]
 # No [[allowlists]] / [allowlist] block is present, on purpose. See the
 # "WHY THERE IS NO REFERENCE-PATH ALLOWLIST HERE" section above. T06, when
 # authoring .github/workflows/security.yml, must not add one either; the

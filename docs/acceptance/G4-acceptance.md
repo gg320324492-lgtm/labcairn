@@ -6,7 +6,7 @@ and the local FastAPI + React workbench).
 **Exit test:** *"CLI and Web produce same versioned report"*.
 **Verdict:** **PASS WITH NOTES** — the gate is closed, and the reasoning is in
 [The verdict](#the-verdict) below.
-**Reviewed against:** `9381036af0104172f16fe94a6edd2e8cb6d9ae04` — the tree the
+**Reviewed against:** `57f6ed559a1795a5475e73bc90a2d41eb6e4d7e6` — the tree the
 gate's independent review measured.
 
 ## Why this gate needed a review of its own
@@ -684,13 +684,13 @@ in all four places.
 
 ## Verification actually run
 
-- **The whole suite on the merged tree this review names** (`6035dbf`):
+- **The whole suite on the merged tree this review names** (`7cbf616`):
   **3173 passed, 3 skipped**, 990 s, and **no xfails left**. The three
   skips are pre-existing and explain themselves: a provider credential this
   machine does not have, a POSIX permission-bit assertion that is
   meaningless on Windows, and a Windows drive assertion that is meaningless
   on POSIX.
-- **The three surfaces' own reviewer, at `6035dbf`:** `ruff check` clean ·
+- **The three surfaces' own reviewer, at `7cbf616`:** `ruff check` clean ·
   `ruff format --check` 259 files already formatted · `mypy` (strict) clean,
   242 source files · the whole suite **3173 passed, 3 skipped**, exit 0,
   1024 s · the web package `pnpm lint` clean, `pnpm typecheck` clean,
@@ -698,7 +698,7 @@ in all four places.
   examples/g4_exit_demo.py` exits 0 with **54 checks**.
 - **`ruff check`, `ruff format --check` (258 files), `mypy` (strict —
   *"Success: no issues found in 242 source files"*):** clean.
-- **The merged tree this gate closes on, at `5dcd6d0` — the commit the
+- **The merged tree this gate closes on, at `f45f04a` — the commit the
   independent reviewers verified:** `ruff check` **All checks
   passed** · `ruff format --check` **260 files already formatted** · `mypy`
   (strict) **"Success: no issues found in 243 source files"** · the whole
@@ -743,7 +743,7 @@ in all four places.
 
 ### Scope A — the report path
 
-**Reviewed at `15344b4`** by a reviewer that wrote **no fix** into this
+**Reviewed at `507e50b`** by a reviewer that wrote **no fix** into this
 repository. Its mutation scripts and probes were left outside it, at
 `C:\Users\pc\labcairn-g4\g4rev-probes\`, so that whoever fixed the
 findings could re-run the exact things that produced the report.
@@ -883,7 +883,7 @@ suite: **12 failed, 3162 passed, 3 skipped** — and **all twelve are in
 demonstration** (F39 below). The reviewer confirmed the same twelve in a
 clean `git clone --shared` at the same commit. **This is a real, reproducible
 defect at `25bad72` — in the exit demonstration, not in the report path.**
-### Scope A — the re-verification at `5dcd6d0`
+### Scope A — the re-verification at `f45f04a`
 
 **The verdict was FAIL, with eight mutations surviving.** The reason is the
 same one the three earlier FAILs on this scope had, and it is the gate's own
@@ -920,7 +920,7 @@ text.
 **The nine applied together:** `4 failed, 3212 passed, 3 skipped` — the four
 failures are the four comparison tests. **The previous round's own combined
 run was not evidence for this**: at `25bad72` its twelve failures were all in
-`tests/test_smoke_path.py`, which was broken then. At `5dcd6d0` the smoke
+`tests/test_smoke_path.py`, which was broken then. At `f45f04a` the smoke
 path is green, so the four are attributable to the mutations.
 
 **And the two layer refusals, B6 and B7, are unchanged — and now measured.**
@@ -931,7 +931,7 @@ true**. So both are **defence in depth with no test**, and **neither can be
 reached by the tree as it stands**. That is a limit of the evidence, and it is
 recorded as one.
 
-**The baseline the re-review measured, at `5dcd6d0`:** the whole suite
+**The baseline the re-review measured, at `f45f04a`:** the whole suite
 **3216 passed, 3 skipped, 0 failed** in 44:49 · `ruff check` All checks passed
 · `ruff format --check` 260 files already formatted · `mypy` **Success: no
 issues found in 243 source files**.
@@ -967,7 +967,7 @@ repeated.** That is the same lesson F46 records, in a third form.
 **What the re-review did not check:** the 75 sweep branches in `model.py`,
 `manifest.py`, `revisions.py`, `checks.py` and `build.py`, which it inherited
 from the previous round on the ground that neither those modules nor their
-mapped test files differ between `25bad72` and `5dcd6d0`; the CLI, the API,
+mapped test files differ between `25bad72` and `f45f04a`; the CLI, the API,
 the store, the ingestion, the approvals and the stages; the `web/` tree and
 the other `examples/` scripts; **flakiness under repetition** — each mutation
 was run once, at one seed, with `pytest-randomly` disabled, and the unrelated
@@ -976,7 +976,7 @@ fixture's coverage of every block kind the model allows; Windows' non-UTC
 handling beyond the existing DOCX UTC test; and `describe_locator`'s other
 four locator kinds.
 
-### Scope A — the re-verification at `86e0226`
+### Scope A — the re-verification at `3ac6ba1`
 
 **The verdict was FAIL, with four mutations surviving the whole tree.** The
 fix under review is a real and large improvement, and that is on the record
@@ -1027,7 +1027,7 @@ caught it here.**
 | the sweep — the 75 branches in model/manifest/revisions/checks/build | 75 | **75** (inherited, on measured ground) | — |
 | **the survivors applied together** (N1+N3+N7) | one run | 0 — `3233 passed, 3 skipped` | — |
 
-**The baseline the re-review measured, at `86e0226`:** the whole suite
+**The baseline the re-review measured, at `3ac6ba1`:** the whole suite
 **3233 passed, 3 skipped, 0 failed** in 24:52.
 
 **The two layer refusals, re-measured and unchanged.** The unreachability
@@ -1042,7 +1042,7 @@ watched.** They are defence in depth with no test, and they cannot be reached
 by the tree as it stands.
 
 **And the head's movement, measured rather than reasoned.**
-`git diff --name-only 5dcd6d0 86e0226 -- src/labcairn/reports
+`git diff --name-only f45f04a 3ac6ba1 -- src/labcairn/reports
 src/labcairn/application src/labcairn/sources` is **empty**: the report
 path's product is byte-identical, so every anchor and every measurement of
 the product's behaviour is the same measurement. The *test* tree changed in
@@ -1087,12 +1087,12 @@ were not re-derived from the specification.
 
 ### Scope B — the three surfaces
 
-**Reviewed at `6035dbf`** by a reviewer that wrote **no fix** into this
-repository. It began at `8fe7466` and reviewed B1–B20, B22 and B23 there;
-when the second commit landed it **re-ran every mutation against `6035dbf`**
+**Reviewed at `7cbf616`** by a reviewer that wrote **no fix** into this
+repository. It began at `0e36264` and reviewed B1–B20, B22 and B23 there;
+when the second commit landed it **re-ran every mutation against `7cbf616`**
 and added B21. B21 was no longer held, and it is watched.
 
-**What it ran at `6035dbf`:** `ruff check` clean · `ruff format --check` 259
+**What it ran at `7cbf616`:** `ruff check` clean · `ruff format --check` 259
 files already formatted · `mypy` (strict) clean, 242 source files · the whole
 suite **3173 passed, 3 skipped**, exit 0, 1024 s · the web package `pnpm
 lint` clean, `pnpm typecheck` clean, `pnpm test` **62 passed**, `pnpm build`
@@ -1103,7 +1103,7 @@ against one workspace at the same time"* and *"the report carries the claim,
 and cites the address it rests on"*.
 
 **Seventy-two runs** in all, one property at a time, implementation only —
-never a test. **Eight properties survive the whole suite at `6035dbf`.** Two of
+never a test. **Eight properties survive the whole suite at `7cbf616`.** Two of
 them the reviewer made **blockers**; the other six are notes.
 
 | | Result |
@@ -1503,7 +1503,7 @@ sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) CHECK constraint failed:
 ```
 
 **It is not caused by any change of this gate.** It fails at `origin/main`
-(`d65254d`) exactly as it fails on the branches. **And no CI run had ever run
+(`c0c5e7d`) exactly as it fails on the branches. **And no CI run had ever run
 after 13:00 UTC** — the run history's last green run is at `11:10:54Z`, and
 every run since has failed. A gate whose exit test stops working at a fixed
 hour of the day is a gate with a time bomb in it, and **the demonstration's own
@@ -1693,7 +1693,7 @@ there. **The demonstration is the gate's exit test, and what it prints is
 part of what it says** — the same rule this gate holds the report path to,
 where a form that carries a sentence the document does not hold is a finding.
 
-**It is one line, and it is fixed in `5dcd6d0`.** Nothing else in the tree
+**It is one line, and it is fixed in `f45f04a`.** Nothing else in the tree
 differs from the commit the reviewers were asked to verify, and the
 demonstration's exit code, its **60 checks** and every comparison it makes are
 untouched by a line of prose in its list of what it did not exercise.
@@ -1703,20 +1703,20 @@ untouched by a line of prose in its list of what it did not exercise.
 **Found by the three surfaces' re-verification, and it is this gate's own
 doing.** The property F31 was fixed for — a stage run that follows an approval
 reuses the operation the approval was bound to — **had a witness, and the
-witness was correct.** The composition commit `2f7ffc5`, which rewrote
+witness was correct.** The composition commit `79698e2`, which rewrote
 `tests/test_application_layer.py` to hold three agents' additions at once,
 **deleted four test functions** that its parents had:
 
 | the witness | written in | lost at |
 |---|---|---|
-| `test_a_run_that_follows_an_approval_reuses_the_operation_it_was_bound_to` | `07c0710` | `2f7ffc5` |
-| `test_a_run_that_follows_a_crash_reuses_the_operation_that_was_authorised` | `07c0710` | `2f7ffc5` |
-| `test_a_stage_that_runs_twice_plans_two_operations` | `500f9cc` | `2f7ffc5` |
-| `test_a_run_that_follows_an_approval_reuses_that_approvals_operation_and_not_another` | `07c0710` | **`b30dea4`** |
+| `test_a_run_that_follows_an_approval_reuses_the_operation_it_was_bound_to` | `b7347be` | `79698e2` |
+| `test_a_run_that_follows_a_crash_reuses_the_operation_that_was_authorised` | `b7347be` | `79698e2` |
+| `test_a_stage_that_runs_twice_plans_two_operations` | `d37bd7e` | `79698e2` |
+| `test_a_run_that_follows_an_approval_reuses_that_approvals_operation_and_not_another` | `b7347be` | **`0492793`** |
 
 **Two different merges lost witnesses, and neither of them said so.** The
-fourth was lost earlier still — at `b30dea4`, the merge of
-`fix/g4-stage-reason-with-status` — and the other three at `2f7ffc5`, the
+fourth was lost earlier still — at `0492793`, the merge of
+`fix/g4-stage-reason-with-status` — and the other three at `79698e2`, the
 composition. **A merge that resolves a conflict by keeping both sides can
 also keep both sides of a *deletion*.** The merge's resolution produced a file that
 parsed, passed every test, and was green in CI — and had quietly lost the
@@ -2407,7 +2407,7 @@ place F30 was raised for.**
 
 F59's fix is a module, `tests/refusal_witnesses.py`, that reads a witness's
 **compared** words. **That module was not watched.** Measured against the whole
-suite at `47259e0`:
+suite at `11d97b7`:
 
 | the rule neutered | the result |
 |---|---|
@@ -2426,9 +2426,9 @@ own.**
 
 **And it has one now.** The fix adds **one file** — `tests/test_refusal_witnesses.py`,
 **nine tests** — and **leaves the rule itself byte-for-byte alone**:
-`tests/refusal_witnesses.py` is unchanged, its `sha256` at `affedb9` being
+`tests/refusal_witnesses.py` is unchanged, its `sha256` at `3d4bc44` being
 `a1c16386f9ceb4b4ffc5dc4aed1afaf66afb2c1860d0299378c28d70179ff7e1`, the
-digest it had at `47259e0`. **The rule is not changed; it is watched.**
+digest it had at `11d97b7`. **The rule is not changed; it is watched.**
 
 **The two neuterings that once left the whole suite green, re-measured on the
 tree this record ships with — the first against the rule's own file, the
@@ -2487,7 +2487,7 @@ test — and this one was watched by nothing at all.**
 
 **The one-line fix does not close the hole. It was measured.** Adding
 `"BindRefusedError"` to `UNREACHABLE_FAILURES` **and** deleting the refusal at
-1590, on the baseline `47259e0`:
+1590, on the baseline `11d97b7`:
 
 | the tree | the result |
 |---|---|
@@ -2605,7 +2605,7 @@ two new tests check:
 `test_the_witnesses_that_are_recorded_are_in_the_suite` and
 `test_the_two_enumerations_watch_the_same_refusals_the_same_way`.
 
-**The enumeration's own numbers, read out of the tree at `affedb9`:**
+**The enumeration's own numbers, read out of the tree at `3d4bc44`:**
 
 | | |
 |---|---|
@@ -2630,7 +2630,7 @@ branch they were measured on — where the refusal at 1590 was still not
 watchable — and they are wrong on the tree this record ships with, because the
 composition changed the count. **They were recomputed, and the record carries
 the recomputed ones: 27 and 34.** The witness count moves the same way: it is
-**102** at `affedb9`, **101** at `fafb81c`, and **99** at `90d2053` —
+**102** at `3d4bc44`, **101** at `1a3e83e`, and **99** at `9fb0bfa` —
 **a count is a count of the tree it is counted in**, and the tree the F63
 fix made is one where **nine tests were added and no witnesses were**: the
 file that watches the rule imports no CLI and names no refusal of the CLI's,
@@ -2808,7 +2808,7 @@ bypass (F41). **And the reviewer's own re-run found two more** — F44 and F45 �
 one of them in the batch's own composition. **The re-run is the last word, and
 it is recorded below.**
 
-### Scope B — the re-verification at `5dcd6d0`
+### Scope B — the re-verification at `f45f04a`
 
 **The verdict was BLOCKED, with two mutations surviving the whole suite.** The
 gate's exit test is now properly witnessed — the compound case is caught by
@@ -2829,19 +2829,19 @@ S8↔F35c, N3↔F34 — **and S4↔F31 is not.**
 #### The first survivor: F31, and its witness was written and then lost
 
 **This is the gate's own composition's fault, and the record says so.** The
-witness existed and was correct — and the composition commit `2f7ffc5`, which
+witness existed and was correct — and the composition commit `79698e2`, which
 rewrote `tests/test_application_layer.py` (501 insertions, 141 deletions),
 **deleted four test functions** that its parents had:
 
 | the witness | written in |
 |---|---|
-| `test_a_run_that_follows_an_approval_reuses_the_operation_it_was_bound_to` | `07c0710` |
-| `test_a_run_that_follows_an_approval_reuses_that_approvals_operation_and_not_another` | `07c0710` |
-| `test_a_run_that_follows_a_crash_reuses_the_operation_that_was_authorised` | `07c0710` |
-| `test_a_stage_that_runs_twice_plans_two_operations` | `500f9cc` |
+| `test_a_run_that_follows_an_approval_reuses_the_operation_it_was_bound_to` | `b7347be` |
+| `test_a_run_that_follows_an_approval_reuses_that_approvals_operation_and_not_another` | `b7347be` |
+| `test_a_run_that_follows_a_crash_reuses_the_operation_that_was_authorised` | `b7347be` |
+| `test_a_stage_that_runs_twice_plans_two_operations` | `d37bd7e` |
 
 **The reviewer's own experiment, in a clone:** the witnesses put back from
-`07c0710` — the commit that wrote them, not a whole-file swap, which does not
+`b7347be` — the commit that wrote them, not a whole-file swap, which does not
 parse against the head's code — leave the control **green** (2 passed, so the
 catch is the property and not the restore) and make the mutation **fail with
 the property's own words**: `AssertionError: the store holds 2 operations for
@@ -2885,7 +2885,7 @@ the demonstration's own comparison of them.
 
 **And the first review's "caught" for this property does not bear it.** That
 verdict came from a run whose suite was **already red for reasons unrelated to
-the mutation**, and the demonstration at `6035dbf` **cannot run at this hour**
+the mutation**, and the demonstration at `7cbf616` **cannot run at this hour**
 — the reviewer's own probe: exit 1, `sqlite3.IntegrityError: CHECK constraint
 failed: ck_approvals_expiry_after_grant`, at 20:41 UTC. **Every verdict
 measured against `tests/test_smoke_path.py` at that commit is measured against
@@ -2919,7 +2919,7 @@ verify and the one they verified was checked, not assumed:** it is not a
 `check(...)` call, so the count of `[ok]` lines is 60 at both commits and the
 exit code cannot be affected by a print; the only test that reads that text
 asserts a substring the surviving copy still carries; and **all fifty-four
-Python anchors and four web anchors hit exactly once at `5dcd6d0`**.
+Python anchors and four web anchors hit exactly once at `f45f04a`**.
 
 #### The reviewer's own ledger, because the result is only worth what the method is
 
@@ -2948,7 +2948,7 @@ Python anchors and four web anchors hit exactly once at `5dcd6d0`**.
    taken from the commit that wrote them, whose control is green.
 6. **The disk filled twice** and killed several runs; those runs were
    discarded and repeated.
-7. **The demonstration at `6035dbf` cannot run at this hour**, so that
+7. **The demonstration at `7cbf616` cannot run at this hour**, so that
    comparison is void and is **reported as void**.
 
 #### What the re-review did not check
@@ -2968,7 +2968,7 @@ Python anchors and four web anchors hit exactly once at `5dcd6d0`**.
 **The reviewer wrote no fix into the repository**: its worktree is clean, and
 every mutation was applied in a clone outside it.
 
-### Scope B — the re-verification at `86e0226`
+### Scope B — the re-verification at `3ac6ba1`
 
 **The verdict was BLOCKED, and the block is not where the last round's
 blockers were.**
@@ -2993,21 +2993,21 @@ ten survive** — F52 above, and all ten applied at once leave the whole suite
 **3233 passed, 3 skipped, 0 failed**, byte-for-byte the baseline.
 
 **What was measured, and against what.** Nine clones via
-`git clone --shared --no-checkout`, each checked out at `86e0226` and every
+`git clone --shared --no-checkout`, each checked out at `3ac6ba1` and every
 SHA verified; **every mutation applied in a clone**, never in the review
 worktree. The baseline: `uv run pytest tests` → **exit 0, 3233 passed, 3
 skipped, 0 failed** (1540.8 s); the web package `pnpm test` → **exit 0, 62
-passed**. **All 55 case anchors hit exactly once** at `86e0226` — and
-exactly once at `5dcd6d0` too. F46 re-measured: **all 24** subprocess calls
+passed**. **All 55 case anchors hit exactly once** at `3ac6ba1` — and
+exactly once at `f45f04a` too. F46 re-measured: **all 24** subprocess calls
 in the test tree that decode bytes now name an encoding, and **0** do not.
 F48/F49 re-measured before and after at a non-ASCII checkout path: the
-`5dcd6d0` guard **crashes** with `AttributeError: 'NoneType' object has no
-attribute 'strip'`; the `86e0226` guard **answers** — exit 0, *"OK: repository
+`f45f04a` guard **crashes** with `AttributeError: 'NoneType' object has no
+attribute 'strip'`; the `3ac6ba1` guard **answers** — exit 0, *"OK: repository
 root is this LabCairn checkout."* The compound case for F30 reproduced
 identically to the record's table.
 
-**And the head's movement, measured rather than reasoned.** `5dcd6d0 →
-86e0226` changes sixteen files. `src/` is **byte-identical**, so **0** of
+**And the head's movement, measured rather than reasoned.** `f45f04a →
+3ac6ba1` changes sixteen files. `src/` is **byte-identical**, so **0** of
 the 54 Python mutations edits a changed file, **0** files changed under
 `web/`, and the compound probe's three files are unchanged — and the web's
 four mutations and the compound case were re-run anyway. **23 mutations have
@@ -3048,7 +3048,7 @@ seed, and the F38 catch *rate* is still unmeasured; whether the product is
 `typecheck` / `build`; the application-layer properties other than the
 material-ingestion and approvals ones, which are in the 58 and are watched.
 
-### Scope B — the re-verification at `15cd63d`
+### Scope B — the re-verification at `33dae25`
 
 **The verdict was BLOCKED. The refusal sweep closed; the enumeration behind
 it did not.**
@@ -3083,7 +3083,7 @@ substring assertion is loose** — one satisfied by a refusal that says
 something false about the operator's policy, one not bound to the site it
 names.
 
-**The head's movement, measured rather than reasoned.** `86e0226 → 15cd63d`
+**The head's movement, measured rather than reasoned.** `3ac6ba1 → 33dae25`
 changes **exactly two files, both under `tests/`**; `src/` and `web/` are
 **byte-identical**, and **0 of the nineteen files the mutations edit**
 changed. 122 → 123 test files, **0 test functions removed and 11 added** —
@@ -3127,7 +3127,7 @@ whether the product is *right* as against whether its properties are
 tightness; and the CLI's usage-error refusals in `commands.py` beyond the
 two it probed.
 
-### Scope A — the re-verification at `15cd63d`
+### Scope A — the re-verification at `33dae25`
 
 **The verdict was PASS WITH NOTES — the first time this scope has not failed,
 and the fix under review closed the hole it was made to close.**
@@ -3137,7 +3137,7 @@ the report path is caught, each by a named test — 143 of 149 — and the five
 that survive break none.**
 
 **What was measured, and against what.** Everything below was measured
-against **`15cd63d`** in four clones each **verified byte-identical to the
+against **`33dae25`** in four clones each **verified byte-identical to the
 commit** (394 tracked files, 0 differ) — a byte check, not `git status`, and
 the reason is in the ledger.
 
@@ -3157,7 +3157,7 @@ are each caught by the witness that is about them, and the multiset's own
 blind spots — a duplicate, a text in another's bullet, an exchange, a section,
 two texts in one bullet, a dropped narrative — are caught too.
 
-**The baseline the re-review measured, at `15cd63d`:** the whole suite
+**The baseline the re-review measured, at `33dae25`:** the whole suite
 **3244 passed, 3 skipped, 0 failed** (32:28), exit 0 · `ruff check` All checks
 passed · `ruff format --check` 261 files already formatted · `mypy` **Success:
 no issues found in 244 source files**.
@@ -3234,7 +3234,7 @@ appear, at `tests/test_analysis_report_checks.py:1547` — but it witnesses **th
 manifest artefact's refusal at `src/labcairn/application/reports.py:504`**, a different
 guard with a different condition.
 
-**The head's movement, measured rather than reasoned.** `86e0226 → 15cd63d`
+**The head's movement, measured rather than reasoned.** `3ac6ba1 → 33dae25`
 changes **two files and no product file**: one added
 (`tests/test_cli_workspace_refusals.py`) and one changed
 (`tests/test_analysis_report_render.py`), **none removed**, and **none under
@@ -3305,7 +3305,7 @@ comparison is a **multiset**, so a duplicate is visible, and each of the three
 readers reads its own form with a standard library and not with the writer.
 
 
-### Scope B — the re-verification at `eed91fa`
+### Scope B — the re-verification at `8d74890`
 
 **The verdict was FAIL, and the sentence for it is the one the gate's own bar
 gives: the matrix is clean and the sweep is clean, and neither of those is
@@ -3327,9 +3327,9 @@ refusals the enumeration does not count** — plus the baseline, a byte
 verification of every clone, and four behavioural probes.
 
 **The crash fix works, and the before and after were measured, not argued.**
-At `15cd63d`, with `materials` — the directory `init` itself creates —
+At `33dae25`, with `materials` — the directory `init` itself creates —
 deleted, `task create`, `task status` and `sources ingest` all exited **1
-with a traceback**. At `eed91fa` the same three commands exit **3** with
+with a traceback**. At `8d74890` the same three commands exit **3** with
 `workspace_unusable` and no traceback.
 
 **And the review's own ledger is part of the record, because the result is
@@ -3354,7 +3354,7 @@ properties are watched**; the carry-level witnesses of F47 and F51; and
 be reached through the CLI's own path today, and a future change to
 `source_paths` could make them reachable, and nothing would notice.
 
-### Scope A — the re-verification at `eed91fa`
+### Scope A — the re-verification at `8d74890`
 
 **The verdict was PASS WITH NOTES, and it did not move.** The sentence for
 the reason: **the report path's product is byte-identical to the commit the
@@ -3365,7 +3365,7 @@ caught before **and two more**.
 **What was measured, and against what.** Everything was measured **against
 the commit**, in clones checked out at it and **byte-verified** against it,
 never in a working tree that happened to have the changes.
-`git diff 15cd63d eed91fa -- src/labcairn/reports src/labcairn/application/reports.py
+`git diff 33dae25 8d74890 -- src/labcairn/reports src/labcairn/application/reports.py
 src/labcairn/sources/locators.py` is **empty**: **so the only thing that
 could change this round was the witnesses** — which is exactly what the brief
 says is new, and what the review measured hardest.
@@ -3398,7 +3398,7 @@ byte-exactly, with the tree byte-checked before and after every case.
   one-directional: a statement may name more than it draws, but not less.**
 - **725 and 733 — the layer's two part-refusals.** Nothing observable
   today; the builder cannot produce the state they refuse. **Re-measured at
-  `eed91fa`, not inherited from the record:** 725's Scope A suite is green
+  `8d74890`, not inherited from the record:** 725's Scope A suite is green
   (*385 passed*) and the whole tree's **only** red is the README's own test —
   **and that red is not a catch of the property**, because with the guard's
   narrowing gone `mypy` reports three `union-attr` errors on the mutated
@@ -3407,17 +3407,17 @@ byte-exactly, with the tree byte-checked before and after every case.
   **the whole tree is green, byte-for-byte the baseline** — **a genuine
   unwatched branch**, and the same one the previous round found.
 
-**The baseline it measured, at `eed91fa`:** the whole tree **3257 passed, 3
+**The baseline it measured, at `8d74890`:** the whole tree **3257 passed, 3
 skipped, 1116 warnings** — and N7 against it is green **byte-for-byte the
 baseline**, which is what "survived" means here.
 
-### Scope B — the re-verification at `47259e0`
+### Scope B — the re-verification at `11d97b7`
 
 **The verdict was BLOCKED, and the sentence for it is: the four fixes in
 that commit are real, and three of them are unwatched.** The spelling
 guard's place in the order, the diagnostic's field, the `_refuse` boundary
 and the enumeration's "compares, not mentions" are all **measured working,
-from outside, at `47259e0`**. What is not there is the watching on three of
+from outside, at `11d97b7`**. What is not there is the watching on three of
 them: **five mutations survive the whole suite**, and the gate's own bar —
 G3 closed on *"no mutation survived"* — is not met.
 
@@ -3447,7 +3447,7 @@ implementation and watching that test fail.
 
 | | the finding | the fix | the witness that holds it |
 |---|---|---|---|
-| **F44** | **this gate's own composition deleted the witnesses for F31** — four test functions gone from `tests/test_application_layer.py`, and a fifth gone earlier at `b30dea4` | the four are back, adapted to the head's own helpers (`_die_between_the_intent_and_the_attempt`, `_a_stage_request_in`, `_the_operations`), and `_use()` takes the resource key again so a test can ask about a second file | `test_a_run_that_follows_an_approval_reuses_the_operation_it_was_bound_to` — *"the store holds 2 operations for one piece of work"* |
+| **F44** | **this gate's own composition deleted the witnesses for F31** — four test functions gone from `tests/test_application_layer.py`, and a fifth gone earlier at `0492793` | the four are back, adapted to the head's own helpers (`_die_between_the_intent_and_the_attempt`, `_a_stage_request_in`, `_the_operations`), and `_use()` takes the resource key again so a test can ask about a second file | `test_a_run_that_follows_an_approval_reuses_the_operation_it_was_bound_to` — *"the store holds 2 operations for one piece of work"* |
 | **F45** | the demonstration's own comparison of the two surfaces was unwatched — its control calls the comparison with *different arguments*, so changing which arguments the **check** passes left the control untouched | a witness that plants the disagreement **from outside**: a third mode in the test file's driver wrapping `routes.read_task_state`, requiring the demonstration to exit non-zero **and name the differing field**. **The demonstration's source is never edited and it grows no hook**, and its check count stays 60 | `test_the_demonstration_fails_when_the_two_surfaces_really_disagree` |
 | **F46** | a test's pass or fail depended on the **machine's locale encoding** | the encoding is stated on **both** sides of every subprocess that decodes — pinning only the parent's decoding turns the failure around rather than fixing it | the two analysis-demo tests pass with `PYTHONIOENCODING` set to utf-8, gbk, latin-1, cp1252 and unset |
 | **F47** | **what a form says about itself, outside its own text** — the DOCX's title property and description, the PDF's `/Title` and `/Author`, and the list-item shape of the Markdown and the DOCX | seven witnesses, each reading its carrier **with the reader its own form is read by** (`zipfile`+`ElementTree`, `pdfplumber`, `markdown-it-py`) and comparing it with **the document's own value** — no literal in the test, and **no product change**: the carriers already hold what they should | `test_the_docx_carries_the_title_in_its_own_title_property`, `test_the_pdf_carries_the_title_in_its_own_title`, `test_the_pdf_names_the_producer_the_docx_names`, `test_the_docx_carries_the_limit_in_its_own_description`, `test_the_markdown_draws_a_finding_as_a_list_item`, `test_the_docx_draws_a_finding_as_a_list_item`, `test_the_pdf_marks_one_list_item_for_each_of_the_report_s_list_items` |
@@ -3533,7 +3533,7 @@ copied out of a renderer.
 **The exit test is met.** The three surfaces produce the same report bytes,
 compared field by field — **255 fields, none differing** — and by hash, for
 each of the four forms, against the file the report operation wrote and the
-bytes the service serves. That was demonstrated at `15cd63d` and the
+bytes the service serves. That was demonstrated at `33dae25` and the
 demonstration has been re-run against the tree this gate closes on.
 
 **And the tree this gate closes on is green.** The whole suite, on the
@@ -3554,7 +3554,7 @@ the fixed code.
 two open defects and five unwatched refusals; the second was one unwatched
 refusal the first fix had introduced; the third was fourteen surviving
 mutations out of a hundred and sixteen; the fourth was eight, in a class
-the fix's mechanism could not reach; and the fifth, at `86e0226`, was four —
+the fix's mechanism could not reach; and the fifth, at `3ac6ba1`, was four —
 which the fix under review had closed down to, and which **found a real defect
 of its own**, the list-item witness comparing a count rather than a marker.
 **Every one of the five failed on a property table that was entirely clean** —
@@ -3563,12 +3563,12 @@ clean and the review still fail.* The report path's review now passes, and
 its verdict is **PASS WITH NOTES**.
 
 **Scope B — the three surfaces.** **Five BLOCKED and one FAIL, then a pass.**
-The first, at `6035dbf`, was two blockers and six notes, one of the blockers
+The first, at `7cbf616`, was two blockers and six notes, one of the blockers
 sitting directly under the gate's own exit test; the second, at `5cd6d0`, was
 two surviving mutations, one of them **the witnesses for a blocker having been
-deleted by this gate's own composition**; the third and fourth, at `86e0226`
-and `15cd63d`, were BLOCKED again; the fifth, at `eed91fa`, was a **FAIL**; and
-the sixth, at `47259e0`, was BLOCKED again, on four findings — **the shared
+deleted by this gate's own composition**; the third and fourth, at `3ac6ba1`
+and `33dae25`, were BLOCKED again; the fifth, at `8d74890`, was a **FAIL**; and
+the sixth, at `11d97b7`, was BLOCKED again, on four findings — **the shared
 rule that reads the witnesses was itself unwatched**, **one command-level
 refusal was watched by nothing**, **the pairing between a refusal and its
 witness was unwatched**, and **the crash fix's two catches were load-bearing
@@ -3668,7 +3668,7 @@ from every section of the record. **This is that list.**
 **And one of G3's seven this gate touched, though it did not close it**:
 **source provenance preserved through report generation** — the report's model
 carries a provenance field (`src/labcairn/reports/model.py`), but that field
-predates this gate (it came with the document model, `a9e7cf6`), and **what
+predates this gate (it came with the document model, `df66c86`), and **what
 G3 named is the *link* — the reason the ledger's records reach a report at
 all**, which this gate did not build and this review did not check. **It is
 carried, not closed.**
@@ -3714,7 +3714,7 @@ added two that attack the new mechanism itself. The other measurements were
 not re-run** — and the review says so rather than letting the number stand
 for a whole. Those are the last round's figures, anchored to the tree they
 were measured on: **the fifty-eight-mutation matrix and the refusal sweep at
-`47259e0`**, and **the report path's own hundred and sixteen mutations at
+`11d97b7`**, and **the report path's own hundred and sixteen mutations at
 `25bad72`**. **What was not re-measured is the catch rate under repetition**
 — every mutation ran once, at one seed — and **the seventy-five sweep
 branches of the application layer**, the carry-level witnesses of F47 and

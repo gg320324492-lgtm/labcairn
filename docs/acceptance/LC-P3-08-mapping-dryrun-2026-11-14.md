@@ -12,7 +12,7 @@ the existing acceptance records, not on a build).
 **Object under test:** [`LC-P3-08-trial-protocol-2026-11-14.md`](LC-P3-08-trial-protocol-2026-11-14.md)
 §3's per-row evidence map (this worktree, branch
 `claude/silly-margulis-65e484`, HEAD
-`a7cde5999a9db1524e2ec5514685b449e43de4b1`, printed by `git rev-parse HEAD`
+`a7c35fd7c9eac8da79878043198009550a0b4e18`, printed by `git rev-parse HEAD`
 before the dry run started).
 **Authorities read as data:** [`PHASE_3-execution-plan.md`](../plans/PHASE_3-execution-plan.md)
 §4 and §9; [`PHASE_3-work-orders.md`](../plans/PHASE_3-work-orders.md) §13

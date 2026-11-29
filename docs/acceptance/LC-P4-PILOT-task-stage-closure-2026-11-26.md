@@ -2,9 +2,9 @@
 
 **Ticket:** LC-P4-PILOT (pilot preparation, the first round's §6 findings)
 **Date:** 2026-11-26 (the change and its witnesses), recorded 2026-11-26.
-**Tree:** `ddfee5ff262641d6647551de3621daf9bdbb5ebe`, branch
+**Tree:** `0a6276ddec7e3c446ce85850e10cc9bec1f06e48`, branch
 `claude/task-stage-closure`, based on `main` @
-`e6822fc15daa5eb63379c1690bcabf22030d8769`. Windows 11 Pro (10.0.26300
+`2df7fa3ad303ff55ecdd50c1c60c61d20d887598`. Windows 11 Pro (10.0.26300
 x64, AMD64), Python 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no
 merge.
@@ -199,9 +199,9 @@ outside the repository; no two runs shared a base temp directory.
 | number | where it is used | how it was read |
 | --- | --- | --- |
 | `32` event types | §3.1, §3.3 | `python -c "from labcairn.runtime.event import EventType; print(len(EventType))"` → `32`; the membership check printed `True` for `refusal_recorded` |
-| `31` before | §3.1 | the value `tests/test_store_events.py` asserted at `e6822fc`; it is re-measured there as `32` |
+| `31` before | §3.1 | the value `tests/test_store_events.py` asserted at `2df7fa3`; it is re-measured there as `32` |
 | `0033` / `0032` | §3.3 | `alembic.script.ScriptDirectory.from_config(...).get_heads()` → `['0033']`; 0032 is 0033's `down_revision` |
-| `8` files, `+1,291 / −28` | the change | `git show --stat --format="" ddfee5f` |
+| `8` files, `+1,291 / −28` | the change | `git show --stat --format="" 0a6276d` |
 | `4` witnesses in W1–W4 | §4 | `pytest tests/test_task_stage_closure.py -q` → `4 passed` |
 | `1` migration witness | §4 W5 | `pytest tests/test_store_migrations.py::test_a_store_at_the_previous_head_reaches_the_refusal_event_after_the_upgrade -q` → `1 passed` |
 | `17` events, `seq 57 … 73` | §2 | **not re-measured here**; read from the origin record §6 item 1, which measured it on the pilot copy |
@@ -213,7 +213,7 @@ outside the repository; no two runs shared a base temp directory.
 | `25` | §8 | `pytest tests/test_recovery_stage_bridge.py tests/test_apply_cancel_recover.py tests/test_approval_crash_matrix.py tests/test_cancel_entry.py -q` → `25 passed` |
 | `67` | §8 | `pytest tests/test_event_payload_vocabulary.py tests/test_diagnostics_package.py tests/test_operation_states.py tests/test_store_persistence.py tests/test_store_concurrency.py tests/test_recovery_crash_matrix.py -q` → `67 passed` |
 | `212` passed, `1` skipped | §8 | `pytest tests/test_api.py tests/test_application_layer.py -q`; the one failure in that run was the checked-in-TypeScript witness, which passed alone after regeneration |
-| `128` / `342` / `480` | the change | `git show --numstat --format="" ddfee5f`: insertions in `roles_run.py`, lines in the new migration, lines in the new test file |
+| `128` / `342` / `480` | the change | `git show --numstat --format="" 0a6276d`: insertions in `roles_run.py`, lines in the new migration, lines in the new test file |
 
 ## 7. What the work did not exercise, and what looked wrong
 
@@ -261,8 +261,8 @@ not passed.
 
 ## 8. Where the evidence is
 
-- The commit: `ddfee5ff262641d6647551de3621daf9bdbb5ebe` on branch
-  `claude/task-stage-closure`, based on `e6822fc`. Its diff is the
+- The commit: `0a6276ddec7e3c446ce85850e10cc9bec1f06e48` on branch
+  `claude/task-stage-closure`, based on `2df7fa3`. Its diff is the
   evidence for every claim about the code.
 - The witnesses: `tests/test_task_stage_closure.py` (W1–W4) and the 0033
   witness in `tests/test_store_migrations.py` (W5).

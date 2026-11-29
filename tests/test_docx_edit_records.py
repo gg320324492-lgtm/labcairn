@@ -102,7 +102,7 @@ def test_the_three_records_exist_and_are_dated() -> None:
         assert path.is_file(), f"{path.name} is not in the tree"
         text = path.read_text(encoding="utf-8")
         assert "2026-11-08" in text, f"{path.name} carries no date"
-        assert "bbed26c" in text or "bbed26cf0c0468c0bc625542bd94ac9f0bd948ad" in text, (
+        assert "bbed26c" in text or "91cb4f557ff526e0ef939b8a8aa3a7620feba575" in text, (
             f"{path.name} prints no commit its numbers belong to"
         )
 

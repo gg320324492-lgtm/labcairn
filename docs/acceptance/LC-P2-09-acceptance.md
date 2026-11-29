@@ -139,7 +139,7 @@ limit, not as a completion.
 
 ### 5.1 The suite on this tree
 
-**Measured on the tree at `fed5161`, on Windows 11 (AMD64), Python 3.12.13.**
+**Measured on the tree at `73a2b1c`, on Windows 11 (AMD64), Python 3.12.13.**
 
 ```
 4101 passed, 5 skipped, 0 failed, in 30 minutes 1 second
@@ -150,7 +150,7 @@ long line.** The renamed witness
 (`test_a_stored_edge_round_trips_through_the_models_own_checks`) was written on
 one line, `ruff check` refused it at 110 characters, and the outsider-path walk
 — which runs the README's own commands against a clone of this tree — failed six
-times downstream of that one lint failure. **The line is formatted in `fed5161`,
+times downstream of that one lint failure. **The line is formatted in `73a2b1c`,
 and the full suite was re-run on it**: the number above is the re-run's, not the
 pre-fix one.
 
@@ -165,9 +165,9 @@ carry.
 **The first step was apportioned, and the second is a measurement.** The seven
 new test files had never run, so the table carried the local suite's seconds
 multiplied by the platform ratio it already holds (`ubuntu = 0.473 × windows`).
-**Then the CI run at `b20fa1b` (run `41025301922`) executed them**, and
+**Then the CI run at `a1bc3e0` (run `41025301922`) executed them**, and
 `.github/remeasure_shards.py` read each file's seconds out of the durations
-section of that run's logs and wrote them back with `measured_at = b20fa1b`.
+section of that run's logs and wrote them back with `measured_at = a1bc3e0`.
 
 | | Ubuntu | Windows |
 |---|---|---|
@@ -333,7 +333,7 @@ mutation 9, whose refusal happens before the plan is complete.
   witnesses and no mutation recorded against them in this record (§4).
 - **The review is not independent.** The agent that wrote most of the code also
   merged it; the board's independent-review rule is **not discharged**.
-- **The shard costs are measured at `b20fa1b`**, and the Ubuntu partition's
+- **The shard costs are measured at `a1bc3e0`**, and the Ubuntu partition's
   balance factor is 1.545 (§5.2).
 - **The chain is not rendered.** Whether a report shows it, and what a reader
   sees, is the owner's decision — ADR-0017's first re-evaluation trigger.
@@ -870,7 +870,7 @@ witness for that belongs to LC-P2-07.
 
 **Landed 2026-11-03** in
 [LC-P2-07 revision-event identity](LC-P2-07-revision-event-identity.md):
-the double-read is gone (`f4a7e94`) and the id is keyed by
+the double-read is gone (`482401c`) and the id is keyed by
 `(version, part, element_path, occurrence)` rather than the path — the
 occurrence-0 digest is byte-identical to the stored id, so the rows here and
 the rules bound to them do not move.
@@ -950,7 +950,7 @@ restored from the commit taken before the first mutation.
 **The suite on this tree**, run in one process, in the worktree this
 work order was carried out in:
 
-- **4,430 passed, 1 failed, 5 skipped** (36:25) at commit `6bfeeec`,
+- **4,430 passed, 1 failed, 5 skipped** (36:25) at commit `e37312a`,
   with `PYTHONPATH` pointing at the worktree's `src` — the way every
   test in the tree except the clean-room ones must be run here, because
   the editable install points at the main checkout and would shadow the
@@ -961,7 +961,7 @@ work order was carried out in:
   resolved to the worktree's `src` instead of the clean venv, and the
   assertion — *"the editable install of the working tree shadowed the
   wheel"* — refused a shadow that the run itself had made.
-- **140 passed** (2:39) at commit `cde56e8`, across
+- **140 passed** (2:39) at commit `030a1f1`, across
   `tests/test_no_reference_leakage.py`, `tests/test_readme_accuracy.py`
   and `tests/test_outsider_path.py`, run **without** `PYTHONPATH`,
   after the first two clean-room runs had failed: the walk's own record
@@ -969,8 +969,8 @@ work order was carried out in:
   reformatted assertion, the tree was formatted, and the walk then
   passed whole. **The clean-room files are the evidence, and they are
   evidence only in the environment they assert** — a lesson the run
-  demonstrated rather than merely repeated. `cde56e8` differs from
-  `6bfeeec` in `tests/test_feedback_events.py`'s whitespace and in this
+  demonstrated rather than merely repeated. `030a1f1` differs from
+  `e37312a` in `tests/test_feedback_events.py`'s whitespace and in this
   document; **every byte under `src/` is the same**, so the 4,430
   measured one tree's product code and the 140 measured the other's,
   and the two numbers stand for the same source.

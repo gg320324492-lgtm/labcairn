@@ -4,26 +4,26 @@
 
 **Work order:** LC-P1-14 (public alpha handoff and review dossier) · **Task:** T08
 **Status:** the dossier exists; the checkbox it discharges is `docs/UPSTREAM_REFERENCES.md:197`.
-**Tree it describes:** `dd08573` — the merge of the first four G5 components into the delivery branch. Every claim below is about the tree at that commit.
+**Tree it describes:** `8f60f94` — the merge of the first four G5 components into the delivery branch. Every claim below is about the tree at that commit.
 **Measured:** 2026-10-25.
 
 > **Dated snapshot — true when written, superseded since.** The sentence above was
 > written on 2026-10-25 and was true then: every test, ADR and path this dossier named
-> existed at `dd08573`, and all 36 of its catalogue citations resolved in the catalogue
+> existed at `8f60f94`, and all 36 of its catalogue citations resolved in the catalogue
 > there, which was 195 lines long and had none of them on a blank line. Three things have
 > moved since. The catalogue has grown to 327 lines, so the citations below name where
 > the wording is **now**: 9 of the 37 wordings the dossier leans on sat ten lines higher
-> at `dd08573`, and the wording the commit-SHA column is cited for was rewritten in place
-> on 2026-11-02 (`bff64e1`), whose claim is about that tree and not about `dd08573`. The
-> dossier has also since named two things that are not in the tree at `dd08573`: its own
-> witness `tests/test_review_dossier.py` (added the same day, `76d5e1c`), and
+> at `8f60f94`, and the wording the commit-SHA column is cited for was rewritten in place
+> on 2026-11-02 (`676df9b`), whose claim is about that tree and not about `8f60f94`. The
+> dossier has also since named two things that are not in the tree at `8f60f94`: its own
+> witness `tests/test_review_dossier.py` (added the same day, `33d8907`), and
 > `tests/test_source_contracts.py::test_locator_kinds_are_closed_at_eight_members` (added
-> 2026-10-29, `56595a1`). **Phase 4's work is in the tree now, and §7 is where this
+> 2026-10-29, `b9ad7ac`). **Phase 4's work is in the tree now, and §7 is where this
 > dossier says what it does not cover**: the exit skeleton
 > `docs/acceptance/P4-G1-G4-record-skeleton.md`, the capability record
 > `docs/acceptance/P4-G1-G4-system-capability-record.json` and the release notes
 > `docs/RELEASE-NOTES.md` are named below, and none of the three is in the tree at
-> `dd08573`. The sentence is left as written because it records what the dossier was
+> `8f60f94`. The sentence is left as written because it records what the dossier was
 > measured against; the items named above are the exceptions.
 
 **What this document is for.** One external reviewer, with no access to any upstream
@@ -624,7 +624,7 @@ Stated plainly, because a dossier that lists only its strengths is a brochure.
    `docs/acceptance/LC-P1-14-font-licence-audit.md` and
    `docs/plans/LC-P1-13-14-task-breakdown.md` §1.4.1.
 5. **The claims here are about a tree, not about the product.** Everything is
-   stated at `dd08573`. A later change can make this document wrong, and the
+   stated at `8f60f94`. A later change can make this document wrong, and the
    project rule applies to it as to everything else: *a value that can change is
    re-measured, not carried forward.*
 6. **This dossier's citations are watched; its sentences are not.**
@@ -642,7 +642,7 @@ Stated plainly, because a dossier that lists only its strengths is a brochure.
    five Phase 1 clones in this catalogue — so Phase 4 has no upstream column,
    §2 has no comparison to make of it and §3 has no refusal to record, and a
    Phase 4 row in either would be a comparison without a pair. **Everything
-   above this item is about the tree at `dd08573`** — the rule §0 sets out —
+   above this item is about the tree at `8f60f94`** — the rule §0 sets out —
    and the tree now holds Phase 4's work, which is the pilot's runbook and
    exit skeleton and the material registration, and the eleventh batch's
    additions to it, which are what closed the evidence gaps the gates had: the

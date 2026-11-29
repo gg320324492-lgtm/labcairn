@@ -9,10 +9,10 @@ explicit word.
 
 **Anchors, printed live at drafting:** the batched commits this record
 follows are the gap-register correction
-`9a01a92b07c58caca294bede12054cf4bd4fd467`, the A2 path neutralisation
-`fc3813c18be98f74f88fec1012cd52ec6d8a8c94` and the multisource landing
-`a4232b44e0cae59f830837b6e64ef2fca01ad932`. `origin/main` is
-`bda9f516f73c484350c0aa060e363b28c73fe542`. Mutable values are re-anchored
+`f7feb8d3e31022d064731fa39d6e97022cc8a4bb`, the A2 path neutralisation
+`78d6e6282c8cdfbd3879d9a359e1d0dd584a746d` and the multisource landing
+`627fc50c02edf9293d0173aa7a58f1ed155ca780`. `origin/main` is
+`057d69476631675cd20fc4b12c93af285886e64c`. Mutable values are re-anchored
 at every landing, never carried from this file.
 
 ## 1. Ticket numbering
@@ -133,7 +133,7 @@ pointers and the changelog — declined, that evidence stays operator-side;
 A2 replaced the owner-side absolute workspace path in the
 `PHASE_3-planning-decisions-2026-11-06` record with neutral English
 wording (local commit
-`fc3813c18be98f74f88fec1012cd52ec6d8a8c94`); A3, A4 and A5 concern a
+`78d6e6282c8cdfbd3879d9a359e1d0dd584a746d`); A3, A4 and A5 concern a
 historical actor handle, a dated material-boundary paragraph and dated
 pilot-method workspace paths inside dated records — reaffirmed untouched.
 The labels identify candidates across the dialogs; this section is their

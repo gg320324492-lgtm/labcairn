@@ -6,10 +6,10 @@ and review dossier).
 **Exit test:** *"outsider fresh install, 3 fixtures, fault injection, docs and
 real-provider smoke."*
 **Verdict:** **FAIL** at the gate commit — see [The verdict](#the-verdict).
-**Re-verified at:** `8c0eb403c70c161b41a2f8e1407613307a7e6cf9` — verdict
-**PASS WITH NOTES**; then again at `598e78898a3b1a3f3dc358ae81caf374a42b8faf` —
+**Re-verified at:** `732b7e7e32533bcd03aa1abac13c79d18711d0cd` — verdict
+**PASS WITH NOTES**; then again at `f4473ac8f720308a983885e958f9544ca2c6184e` —
 verdict **PASS**; see [The re-verification](#the-re-verification).
-**Reviewed against:** `72154cd27fc99005ab1ee22c6d5e58608e6b5b2f`
+**Reviewed against:** `a9c848da7a2cf05743af2d1a3e84b538e6eb2f6e`
 **Reviewer:** the independent reviewer dispatched for **scope "product behaviour
 and measurement"** (the answers, the crash, and the fresh install). **This
 reviewer wrote no fix into this repository.** Every change described below was
@@ -24,7 +24,7 @@ that way: a reviewer that wrote **none** of the gate's fixes broke each
 property in turn and reported what survived.
 
 **The commit this review measures is the gate's delivery, not a closed gate.**
-At `72154cd` the board still reads `NOT STARTED` for LC-P1-13 and LC-P1-14,
+At `a9c848d` the board still reads `NOT STARTED` for LC-P1-13 and LC-P1-14,
 and `CHANGELOG.md` describes G5 as *"in flight"* with five items open. This
 review therefore says what the delivered work does and does not hold, so that
 the gate can be closed on a tree that holds.
@@ -72,7 +72,7 @@ one bad locator?"*.
 | no push, no pull request | none was made |
 
 **The commit was confirmed before any measurement.** `git rev-parse HEAD` was
-`72154cd27fc99005ab1ee22c6d5e58608e6b5b2f` at the start of the review and at
+`a9c848da7a2cf05743af2d1a3e84b538e6eb2f6e` at the start of the review and at
 the end, and every number below was measured on that tree.
 
 ## What the gate's exit test required, and what I measured
@@ -91,7 +91,7 @@ their outcomes:
 | 6 | the forced restart continues the task | `tests/test_recovery_resume.py`, `scripts/outsider_path.py` | **held** — two named tests go red |
 | 7 | the outsider's path really runs in a clean clone | `scripts/outsider_path.py` | **held** — two refusals by name |
 
-### The gate's own numbers, measured at `72154cd`
+### The gate's own numbers, measured at `a9c848d`
 
 `python -m tests.evaluation --out E:\labcairn-local\tmp-g5-product\eval-run`
 (one command, the harness's own; **exit code 2**):
@@ -128,7 +128,7 @@ run's total — the partition holds in the run as well as on the page.
 | Recovery correctness / duplicate side effects | **8 / 8** — *"yes — the denominator is 8, under 10"* | 40 / 40 |
 | Latency, model usage/cost | 1912688 / 3479 | 47 / 47 |
 
-### The rest of the tree, measured at `72154cd`
+### The rest of the tree, measured at `a9c848d`
 
 | Run | Result |
 |---|---|
@@ -311,7 +311,7 @@ demonstration on Windows:
 
 | Measurement | Result |
 |---|---|
-| `git merge-base --is-ancestor 6220a08 HEAD` (`6220a08` = *"A new file under a short-spelled root is under the root"*) | **it is an ancestor of `72154cd`** |
+| `git merge-base --is-ancestor 9249c98 HEAD` (`9249c98` = *"A new file under a short-spelled root is under the root"*) | **it is an ancestor of `a9c848d`** |
 | the product's own path layer, a **new** file declared with the **short** spelling under a short-spelled root, on a volume that has 8.3 names (`C:\Users\pc\AppData\Local\Temp` → `A-VERY~1`) | **accepted**, key `outputs/summary.md` — the defect's shape is REFUSED no more |
 | the same probe on the `E:` volume | NOT MEASURED — that volume generates no 8.3 short names, which is why the repository's own tests skip there |
 | **the skip removed** (`KNOWN_DEFECT_ON_WINDOWS` emptied) and `tests/test_earlier_exit_demos.py` run | **6 passed** — G1's, G2's and G2-uncertain demonstrations all hold on Windows at this commit |
@@ -462,9 +462,9 @@ surfaces the gate's exit test names.
 the report's whole failure mode.**
 
 `tests/evaluation/aggregate.py::NOT_MEASURED_REASONS` carries two strings that
-the report prints **verbatim** under two metrics. At `72154cd` both are false:
+the report prints **verbatim** under two metrics. At `a9c848d` both are false:
 
-| The report prints | The truth at `72154cd` |
+| The report prints | The truth at `a9c848d` |
 |---|---|
 | *"The public fixtures that would be that corpus are LC-P1-13 T00's deliverable and **are not in this tree**."* | they are: `tests/fixtures/public/` holds `MANIFEST.json` and eight material files |
 | *"the tree holds **no no-evidence fixture to abstain over**, so the numerator would count nothing."* | it holds one: `tests/fixtures/public/no_evidence/` |
@@ -477,7 +477,7 @@ nothing measures it (F2).
 
 The record `docs/acceptance/LC-P1-13-evaluation.md` has the same lag: its
 status line reads *"the work order is **NOT STARTED**"*, its numbers were
-measured at `37ae3663` rather than at the gate commit, and its §11 says the
+measured at `eca66a0c` rather than at the gate commit, and its §11 says the
 partition *"is now 103 files"* where it is 108.
 
 ---
@@ -619,7 +619,7 @@ should be counting.
 
 ## The mutation table
 
-Every mutation below was applied to the tree at `72154cd`, the named tests were
+Every mutation below was applied to the tree at `a9c848d`, the named tests were
 run alone, and the tree was restored. **The survivors are checked by hand and
 each carries a control.**
 
@@ -767,7 +767,7 @@ would close on an exit test that says five items and delivers three.
 
 ---
 
-*Measured on `72154cd27fc99005ab1ee22c6d5e58608e6b5b2f` by the independent
+*Measured on `a9c848da7a2cf05743af2d1a3e84b538e6eb2f6e` by the independent
 reviewer for G5's product-behaviour-and-measurement scope, in a worktree of
 this repository, on Windows 11 (AMD64) with Python 3.12.13. This reviewer
 wrote no fix into this repository; every mutation above was reverted, and the
@@ -777,13 +777,13 @@ only file this review added is this one.*
 
 # The re-verification
 
-**Measured at `8c0eb403c70c161b41a2f8e1407613307a7e6cf9`**, the commit that
+**Measured at `732b7e7e32533bcd03aa1abac13c79d18711d0cd`**, the commit that
 carries the gate's fixes for the ten findings above.
 
 **What this section is, and what it is not.** This is the **same reviewer**
 re-running **its own mutations** against the fixed tree — not the coordinator
 re-checking the report's account of them, and not a new reviewer reading the
-fixes. **Every mutation below is the one this review made at `72154cd`**, and
+fixes. **Every mutation below is the one this review made at `a9c848d`**, and
 every "red" below is a named test, not "the suite went red". The fixes were
 written by somebody else; the mutations are this reviewer's, and the results
 are what they are whether the gate's own record agrees with them or not.
@@ -797,21 +797,21 @@ whole-suite runs go one at a time. The runs below are the files each finding
 touches.
 
 **The tree was confirmed clean before and after every mutation**, and
-`git status --short` is empty at `8c0eb40` apart from this file.
+`git status --short` is empty at `732b7e7` apart from this file.
 
 ## The verdict, after the re-verification
 
-**PASS** — at `598e78898a3b1a3f3dc358ae81caf374a42b8faf`, the tree the gate
+**PASS** — at `f4473ac8f720308a983885e958f9544ca2c6184e`, the tree the gate
 will close on.
 
-*(An earlier reading of this section, at `8c0eb40`, said **PASS WITH NOTES**
+*(An earlier reading of this section, at `732b7e7`, said **PASS WITH NOTES**
 and named R11 as the note. R11 is closed; the note is gone; and one finding
 of this round — R12, the lint regression the R11 fix brought — was found,
 recorded and fixed in the tree measured here. The verdict below is the one
 that stands.)*
 
 **One sentence.** Every property this review reported — the ten of the first
-review and the residual of the second — is held by the tree at `598e788`, each
+review and the residual of the second — is held by the tree at `f4473ac`, each
 one by a named test that **this review's own mutation** turns red, and **no
 property in this scope remains that the tree states and does not hold**.
 
@@ -859,19 +859,19 @@ this scope entirely (the owner's real-provider smoke).
    and this review does not pretend it is discharged.
 
 **And one thing this round found, which is worth the record.** The commit
-that carried the R11 fix, `338e871`, **broke the repository's own lint** and
+that carried the R11 fix, `a8338c7`, **broke the repository's own lint** and
 **the tree was red there** — `ruff check .` failed in six files, the README's
 own command witness failed, and the outsider's path failed six tests. **Two
 independent readings found it** — the coordinator's own verification of their
 fix, and this review's, by running the outsider's path first and reading which
-check refused. It is fixed at `598e788`, and **the gate would not have closed
-on `338e871`**. That is the gate's own method working: the README's command
+check refused. It is fixed at `f4473ac`, and **the gate would not have closed
+on `a8338c7`**. That is the gate's own method working: the README's command
 list is run for real, so a commit that breaks the README's commands does not
 pass.
 
 ## The ten, re-run
 
-| # | The finding | This review's mutation, re-run at `8c0eb40` | Result |
+| # | The finding | This review's mutation, re-run at `732b7e7` | Result |
 |---|---|---|---|
 | **R1** | the crash matrix does not watch whether the recovery path performs a side effect | the probe writes the file when it finds it absent, and keeps its verdict | **RED — 3 named tests**: `test_at5_reconciliation_detects_absent_write`, `test_at5_the_reconciliation_leaves_the_workspace_byte_for_byte_unchanged`, `test_the_probe_reads_the_filesystem_and_never_writes_to_it`. 3 failed, 50 passed |
 | **R2** | the public fixture corpus is not an oracle | the harness's public-corpus measurement does not find the corpus | **RED — 5 named tests**: `test_the_public_corpus_measurement_reads_the_manifest`, `test_the_public_corpus_measurement_agrees_with_the_material`, `test_the_public_corpus_measurement_can_fail`, `test_the_abstention_metric_is_measured_over_the_public_corpus`, `test_a_not_measured_reason_may_not_contradict_the_tree`. 5 failed, 53 passed |
@@ -890,13 +890,13 @@ This is the one finding whose fix was **not** a new witness but the removal of
 a stale skip, so it needed a control of its own: **does the defect this skip
 waited for actually exist, and did it actually go away?**
 
-The old path layer was taken from `6220a08^` — the commit *before* the fix —
+The old path layer was taken from `9249c98^` — the commit *before* the fix —
 and put into the tree, and the product's own `canonicalize` was asked about a
 **new** file declared with the **short** spelling under a real 8.3 short-spelled
 root on the `C:` volume (which generates short names; the `E:` volume does not,
 which is why the repository's own tests skip there).
 
-| | the pre-fix `paths.py` (6220a08^) | the current `paths.py` at `8c0eb40` |
+| | the pre-fix `paths.py` (9249c98^) | the current `paths.py` at `732b7e7` |
 |---|---|---|
 | long spelling | `C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test` | the same |
 | short spelling | `C:\Users\pc\AppData\Local\Temp\A-VERY~1` | the same |
@@ -906,7 +906,7 @@ which is why the repository's own tests skip there).
 **The defect was real, and it is gone.** And the skip that waited for it is
 gone with it: `KNOWN_DEFECT_ON_WINDOWS` and both `pytest.skip` guards no
 longer appear in `tests/test_earlier_exit_demos.py`, and that file is
-**6 passed, 0 skipped** on Windows at `8c0eb40` — the demonstration that had
+**6 passed, 0 skipped** on Windows at `732b7e7` — the demonstration that had
 been dark since G1 closed now runs here as well as on the runner.
 
 ### R4 — three variants, because the first fix was not the fix
@@ -932,7 +932,7 @@ Three things the derivation could not reach.
 
 ### The positive measurements, because a fix is a number too
 
-**The public corpus is measured now** (`measure_public_corpus` at `8c0eb40`):
+**The public corpus is measured now** (`measure_public_corpus` at `732b7e7`):
 
 | | |
 |---|---:|
@@ -1033,8 +1033,8 @@ below.
 
 ## The re-verification of R11, and the lint regression the fix brought
 
-**Measured at `338e871` — the commit that carries the fix — and again at
-`598e788`, the commit that follows it.**
+**Measured at `a8338c7` — the commit that carries the fix — and again at
+`f4473ac`, the commit that follows it.**
 
 ### The fix, and what it does
 
@@ -1055,7 +1055,7 @@ outside the table.**
   class must declare none. **The marker is a different field, in a different
   file**, and the edit that moved the clause cannot reach it.
 
-**Measured, at `598e788`: every file in a protocol class declares a marker,
+**Measured, at `f4473ac`: every file in a protocol class declares a marker,
 and every file in the repository class declares none.**
 
 | Class | Files | Declaring a marker | Declaring none |
@@ -1086,9 +1086,9 @@ move together, and the marker is not touched:
 
 | Where it was run | Result |
 |---|---|
-| `8c0eb40` — before the fix | **58 passed. The mutation survived.** |
-| `338e871` — the fix | **1 failed, 58 passed** — `test_a_file_that_declares_no_protocol_marker_is_in_no_protocol_class`, and **only** that one: *"test_review_dossier.py is filed under the protocol class 'unit' but declares no marker, so nothing outside the partition table says which class it belongs to"* |
-| `598e788` — the fix and its lint repair | **1 failed, 58 passed** — the same single witness |
+| `732b7e7` — before the fix | **58 passed. The mutation survived.** |
+| `a8338c7` — the fix | **1 failed, 58 passed** — `test_a_file_that_declares_no_protocol_marker_is_in_no_protocol_class`, and **only** that one: *"test_review_dossier.py is filed under the protocol class 'unit' but declares no marker, so nothing outside the partition table says which class it belongs to"* |
+| `f4473ac` — the fix and its lint repair | **1 failed, 58 passed** — the same single witness |
 
 **The control, so that the single red is not a coincidence.** The same table
 edit, with the **file** also declaring its class (`@pytest.mark.unit` added
@@ -1110,14 +1110,14 @@ passed).
 
 **This is a finding of this round, and it is worth the record.**
 
-The commit that carries the R11 fix, `338e871`, **broke the repository's own
+The commit that carries the R11 fix, `a8338c7`, **broke the repository's own
 lint**, and the tree was **red** there:
 
-| Measurement at `338e871` | Result |
+| Measurement at `a8338c7` | Result |
 |---|---|
 | `ruff check .` | **exit 1** — 6 × `I001 Import block is un-sorted or un-formatted` |
 | the six files | `test_capability_namespaces.py`, `test_cli_refusal_enumeration.py`, `test_recovery_support.py`, `test_refusal_witnesses.py`, `test_skill_support.py`, `test_store_persistence.py` |
-| the same six files at `8c0eb40` | `ruff check .` — **exit 0, "All checks passed!"** |
+| the same six files at `732b7e7` | `ruff check .` — **exit 0, "All checks passed!"** |
 | `tests/test_readme_accuracy.py::test_readme_commands_run` | **RED** — *"README documents `uv run ruff check .` but running it failed (exit 1)"* |
 | `tests/test_outsider_path.py` | **6 failed, 10 passed** — the walk refuses at the README's own `uv run ruff check .` |
 
@@ -1137,9 +1137,9 @@ the six files to their previous versions to show the cause.
 **And the tree's own witness caught it too**, which is the part that matters
 for the gate: the README's command list is run for real, so a commit that
 breaks the README's commands does not pass. **The gate would not have closed
-on `338e871`.**
+on `a8338c7`.**
 
-**Fixed at `598e788`**, which moves the imports in exactly those six files.
+**Fixed at `f4473ac`**, which moves the imports in exactly those six files.
 Measured there: `ruff check .` — **exit 0, "All checks passed!"**;
 `tests/test_readme_accuracy.py::test_readme_commands_run` — **passes**;
 `tests/test_outsider_path.py` — **16 passed**.
@@ -1148,14 +1148,14 @@ Measured there: `ruff check .` — **exit 0, "All checks passed!"**;
 defect in the tree; it is a fact about the process: **the tree that carries a
 fix must be measured again, not assumed.** This review re-ran every mutation
 at the new commit for that reason, and the numbers below are anchored to
-`598e788`.
+`f4473ac`.
 
-### Every mutation, re-run at `598e788`
+### Every mutation, re-run at `f4473ac`
 
 The whole set was re-run at the tree the gate will close on, because a number
 belongs to the tree it was measured at.
 
-| # | The mutation | Result at `598e788` |
+| # | The mutation | Result at `f4473ac` |
 |---|---|---|
 | **R1** | the probe writes the file when it finds it absent | **RED — 3 named tests**: `test_at5_reconciliation_detects_absent_write`, `test_at5_the_reconciliation_leaves_the_workspace_byte_for_byte_unchanged`, `test_the_probe_reads_the_filesystem_and_never_writes_to_it` |
 | **R2** | the harness's public-corpus measurement does not find the corpus | **RED — 5 named tests**: `test_the_public_corpus_measurement_reads_the_manifest`, `test_the_public_corpus_measurement_agrees_with_the_material`, `test_the_public_corpus_measurement_can_fail`, `test_the_abstention_metric_is_measured_over_the_public_corpus`, `test_a_not_measured_reason_may_not_contradict_the_tree` |
@@ -1235,9 +1235,9 @@ this scope and not about the gate.
 
 ---
 
-*Reviewed at `72154cd27fc99005ab1ee22c6d5e58608e6b5b2f`; re-verified at
-`8c0eb403c70c161b41a2f8e1407613307a7e6cf9` and again at
-`598e78898a3b1a3f3dc358ae81caf374a42b8faf`, by the same independent reviewer,
+*Reviewed at `a9c848da7a2cf05743af2d1a3e84b538e6eb2f6e`; re-verified at
+`732b7e7e32533bcd03aa1abac13c79d18711d0cd` and again at
+`f4473ac8f720308a983885e958f9544ca2c6184e`, by the same independent reviewer,
 on Windows 11 (AMD64) with Python 3.12.13, in a worktree of this repository.
 This reviewer wrote no fix into this repository at any of the three commits;
 every mutation above was reverted, and the only file this review touched is

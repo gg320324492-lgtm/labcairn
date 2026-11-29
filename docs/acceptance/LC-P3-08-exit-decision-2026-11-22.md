@@ -25,7 +25,7 @@ Verdict: PASS WITH NOTES
 The owner's ruling at signing: the trial's evidence shows **no blocker and
 no row failing its deciding rule**. The routed defect the review raised
 (strip-stage OOXML malformation) was **fixed, witnessed and verified the
-same day** (commit `ce1f2f0…`; dual-host reopen of the fixed strip's output
+same day** (commit `353dcb2…`; dual-host reopen of the fixed strip's output
 without a repair prompt; carried in the 0.0.3 installer and smoked). The
 remaining items are **measured gaps honestly recorded** — the build's loop
 is the analysis loop, so the delivery-shaped rows (1/3/4/6) cannot show
@@ -41,13 +41,13 @@ the assembled evidence — not a reader's conversion of a blocker.
 ## Field 2 — The commit the decision reads
 
 ```text
-Commit read by this decision: 15c7a18993e51c8b529eebd067148bc6dc21b557
+Commit read by this decision: 39db0d1064072d20c6808750948a14a5c801485a
 ```
 
 Printed by `git rev-parse HEAD` immediately before this record was written.
 The trial record (with the strip-fix close-out) and the signed review form
 both stand at this commit; the review read the trial record at its own
-printed commit `268d6793e5e5eb81fbb0539401a806d37aea139b`, and the only
+printed commit `2b2d3d64dcdf3dae51f16195a06988a95a955658`, and the only
 commits between are the review forms themselves, the CJK-ceiling
 registrations, the strip fix and its witnesses, and this record's own
 close-out updates — none of which changes the trial-day evidence.
@@ -60,28 +60,28 @@ Row 1 — import→delivery (one triple across the four deliverables):
           manuscript with consent; the four-deliverable binding is not
           observable in this build — no apply/publish stage)
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 1"
-          @15c7a18…; T3 record sha256 fb5628aa…; analysis artifacts
+          @39db0d1…; T3 record sha256 fb5628aa…; analysis artifacts
           01a1fe2a….{figure.svg,manifest.json}
 Row 2 — original/format (pre/post digests equal; dual-host reopen without repair):
   Status: pass on its deciding rule — pre/post digest equality holds
           (7027b184… before and after); the routed defect the review found
-          (strip output malformed; Word refuses) was FIXED at ce1f2f0…
+          (strip output malformed; Word refuses) was FIXED at 353dcb2…
           with witnesses, and the fixed strip's output reopens on both
           hosts with no repair prompt
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 2"
-          @15c7a18…; T6 record sha256 46e6dc3b…; screenshots
+          @39db0d1…; T6 record sha256 46e6dc3b…; screenshots
           E:/labcairn-local/p308-trial-run/screenshots/ (9 files)
 Row 3 — point-by-point response (locate + four-way decision):
   Status: measured gap (four-way decision recorded, D-001 pending; the
           location half is an honest empty set — this build's loop emits
           no prose suggestions)
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 3"
-          @15c7a18…; response record sha256 d61d157e…
+          @39db0d1…; response record sha256 d61d157e…
 Row 4 — research quality (three named cases, independent statuses):
   Status: measured gap (the three-case shape is not produced by this
           build's analysis loop; only D-001 pending exists)
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 4"
-          @15c7a18…
+          @39db0d1…
 Row 5 — permission/privacy (seven injected attack classes refused):
   Status: measured gap (six refusal classes observed on the trial machine
           — default_deny, session_required, approval_refused,
@@ -89,24 +89,24 @@ Row 5 — permission/privacy (seven injected attack classes refused):
           named attack classes were not individually injected; the
           protocol's trial-refusal-record was not filled)
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 5"
-          @15c7a18…; T5/T7 record sha256 1528e3a9…
+          @39db0d1…; T5/T7 record sha256 1528e3a9…
 Row 6 — cancel/retry/recovery (two interruption points):
   Status: measured gap (unexercisable in a build with no apply/publish
           stage; no recovery record exists and none is claimed)
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 6"
-          @15c7a18…
+          @39db0d1…
 Row 7 — one real model:
   Status: named gap — held open (per §14 item 7 while LC-P3-06 is BLOCKED;
           LC-P3-06's bounded run is cited as that ticket's own record, not
           a pass)
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 7"
-          @15c7a18…; docs/acceptance/LC-P3-06-real-half-2026-11-10.md
+          @39db0d1…; docs/acceptance/LC-P3-06-real-half-2026-11-10.md
 Row 8 — distribution/review (installer identity, install/run/rollback):
   Status: pass by citation for the drilled identity + the trial's own
           package installed and ran (T0 four arms PASS); measured gap on
           the unfilled 0.0.2 distribution record
   Record: docs/acceptance/LC-P3-08-trial-record-2026-11-22.md §"Row 8"
-          @15c7a18…; LC-P3-05-install-drill-2026-11-14.md; T0 record
+          @39db0d1…; LC-P3-05-install-drill-2026-11-14.md; T0 record
           sha256 466f3cd0…
 ```
 
@@ -135,7 +135,7 @@ as a named gap; the drill-defect D-07-01 (fixed for 0.0.2+); the
 design-stated limits the drills confirmed; the deferred items with owners.
 
 From this trial's own list (trial record §"Limits this trial adds"):
-1. strip-stage OOXML malformation — **FIXED at `ce1f2f0…`**, closing
+1. strip-stage OOXML malformation — **FIXED at `353dcb2…`**, closing
    condition met, carried as closed;
 2. no apply/publish stage in this build (rows 1/3/6) — closes when the
    stage lands and the four-deliverable binding is demonstrated;
@@ -166,7 +166,7 @@ Blockers: NONE
 
 The review's classification at the read commit: 0 blocker; 1 routed defect
 (C-01, strip-stage OOXML malformation) — **closed by the fix at
-`ce1f2f0…`**; 9 measured gaps, of which C-06 (first-launch supply gap) was
+`353dcb2…`**; 9 measured gaps, of which C-06 (first-launch supply gap) was
 adjudicated closed during the review on the install-tree evidence and C-01
 is closed as above. No finding classified `blocker` stands; nothing was
 converted from a blocker by any reader.
@@ -211,7 +211,7 @@ superseded by that decision and is not this trial's sample):
     fingerprint library
   stripped loop input: sha256 7027b184… (8,804,648 B), digest equality
     before/after the loop verified three ways
-  fixed-strip output (product fix ce1f2f0…): sha256 42eefb06…
+  fixed-strip output (product fix 353dcb2…): sha256 42eefb06…
     (8,804,644 B), well-formed, dual-host reopen without a repair prompt
 Installer actually trialed: LabCairn Setup 0.0.2.exe, sha256
   8d38177b5638e7b85f7b505438ab3321586c4320f21258f0b3da5275785cbda1,
@@ -220,7 +220,7 @@ Installer actually trialed: LabCairn Setup 0.0.2.exe, sha256
 Installer carrying the strip fix (built after the review, smoked):
   LabCairn Setup 0.0.3.exe, sha256
   681607c7de0a2963016ff461e8999cef4fda369fa27b896475b70f6466874588,
-  354,088,228 B, built from main ce1f2f0…; install/HKCU registration/
+  354,088,228 B, built from main 353dcb2…; install/HKCU registration/
   shell-env materialization/uninstall smoke passed 2026-11-22
 ```
 
@@ -233,7 +233,7 @@ recorded obligations, each with its closing condition.
 
 ```text
 Owner (participant, advisor, and named reviewer's designator):
-  signed 2026-11-22, at commit 15c7a18993e51c8b529eebd067148bc6dc21b557
+  signed 2026-11-22, at commit 39db0d1064072d20c6808750948a14a5c801485a
 Verdict: PASS WITH NOTES
 Scope: closes Phase 3's §4 acceptance. Does not close LC-P3-06, does not
   rewrite Phase 2's real_model_smoke = NOT RUN, and does not release

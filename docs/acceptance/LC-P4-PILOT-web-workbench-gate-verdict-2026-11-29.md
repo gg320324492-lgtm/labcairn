@@ -4,7 +4,7 @@
 `docs/acceptance/LC-P4-PILOT-gate-on-rule-verified-record-2026-11-29.md`
 left open: *"The frontend is not measured"*).
 **Date:** 2026-11-29.
-**Tree:** `5197a7376ad7705c9322411efc79db374aec6001` (the commit this work
+**Tree:** `07394d26ab818792589cfb9e259de5e60251cea6` (the commit this work
 sits on), branch `claude/ecstatic-shirley-ebf1f9`, worktree
 `.claude/worktrees/ecstatic-shirley-ebf1f9`. Windows 11 Pro (10.0.26300 x64,
 AMD64), Node v24.16.0, pnpm 9.15.9 (the web package's own pins).
@@ -246,7 +246,7 @@ with one, and the screen shows none of it.
 ### The failures that are not this window's
 
 **They are on the tree this window sits on, and they were measured there.**
-The base commit `5197a737` was exported with `git archive` to a scratch
+The base commit `07394d26` was exported with `git archive` to a scratch
 directory outside the repository and the four commands were run there
 unchanged. `ruff check .` reported **the same 13 errors in the same 13
 files**, `ruff format --check .` reported **the same 4 files**, and `mypy`

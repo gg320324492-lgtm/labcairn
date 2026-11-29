@@ -44,7 +44,7 @@ The distinction is what `release-dependency-licences (matrix.os)` needed (see
 Branch protection lives outside the repository, so the repository can only keep a
 **dated reading** of it — and a dated reading is what lets a later one be compared
 with it. The first reading was measured 2026-11-11 at
-`6b3211ae631c7c9548ca160615f88daa6da7d5dd`, when the matrix had five shards and
+`a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6`, when the matrix had five shards and
 every shard leg was among the names:
 
 ```
@@ -53,18 +53,18 @@ gh api repos/gg320324492-lgtm/labcairn/branches/main/protection \
 ```
 
 The 17 contexts, printed one per line: the names that call returned. It returned
-fifteen on 2026-11-11 at `6b3211ae631c7c9548ca160615f88daa6da7d5dd`; it was
-read again on 2026-11-18 at `d8ec8c9b1ed8f50c18030695e7ede5140469f961` with the
+fifteen on 2026-11-11 at `a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6`; it was
+read again on 2026-11-18 at `2a21efc20c62e32807da14239a4096dd1b223782` with the
 same fifteen names, the matrix having grown to six shards in the meantime; and
 read once more on 2026-11-18 at
-`ac362d2cb5536d05372cf02b49a499036efd2952` with **seventeen** — the fifteen
+`47ff60dc127900e762abd35de3a5f7349744d7c9` with **seventeen** — the fifteen
 above and the two `shard 5` legs the matrix grew on 2026-11-15, which the owner
 added to GitHub's protection that day. The newest reading is a file a program can
 read — `docs/ci/required-checks-reading.json` — and it is the file
 `tests/test_ci_shard_coverage.py` checks against this block (see 2026-11-18
 below).
 
-<!-- required-status-checks:begin — measured 2026-11-18 at ac362d2cb5536d05372cf02b49a499036efd2952; the 2026-11-11 reading at 6b3211ae631c7c9548ca160615f88daa6da7d5dd returned fifteen -->
+<!-- required-status-checks:begin — measured 2026-11-18 at 47ff60dc127900e762abd35de3a5f7349744d7c9; the 2026-11-11 reading at a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6 returned fifteen -->
 - `web-quality`
 - `reference-exclusion`
 - `secret-scan`
@@ -84,7 +84,7 @@ below).
 - `lint`
 <!-- required-status-checks:end -->
 
-<!-- unprotected-jobs:begin — read 2026-11-18 at ac362d2cb5536d05372cf02b49a499036efd2952 -->
+<!-- unprotected-jobs:begin — read 2026-11-18 at 47ff60dc127900e762abd35de3a5f7349744d7c9 -->
 - `evaluation`
 - `real-model smoke`
 - `release-contents`
@@ -145,7 +145,7 @@ say so, which is what the `unprotected-jobs` block and the reading record do.
 > is the state as of 2026-11-11, the date of this section, and it is left as
 > written. On 2026-11-18 the owner added both `shard 5` legs to GitHub's
 > required status checks, and the reading taken that day at
-> `ac362d2cb5536d05372cf02b49a499036efd2952` returns seventeen contexts — the
+> `47ff60dc127900e762abd35de3a5f7349744d7c9` returns seventeen contexts — the
 > fifteen of 2026-11-11 and those two legs, `strict` still true and none of the
 > fifteen lost (`gh api
 > repos/gg320324492-lgtm/labcairn/branches/main/protection --jq
@@ -179,7 +179,7 @@ shape was the thing that had changed.
 reading in a form a program can read: the instant it was taken, the revision
 it was taken at, the names it returned, the names every workflow in the tree
 reports, and the names that are reported and not required. Read on 2026-11-18
-at `69be18efc52e08c19087db61de9ecdc9a8257772`, it returned the same fifteen
+at `1efc289a54369912f0761e0e057599d65146f794`, it returned the same fifteen
 contexts, and it named the two `shard 5` legs as reported and not required.
 
 **What the witness checks, and what it cannot.** `tests/test_ci_shard_coverage.py`
@@ -210,7 +210,7 @@ corrected to fifteen**, and that correction is not this change's to make.
 > shape are now the same seventeen, and `docs/REPOSITORY-MAP.md`'s sentence was
 > corrected to name seventeen — the reading — rather than the shape. The
 > reading is `docs/ci/required-checks-reading.json`, taken at
-> `ac362d2cb5536d05372cf02b49a499036efd2952` (`gh api
+> `47ff60dc127900e762abd35de3a5f7349744d7c9` (`gh api
 > repos/gg320324492-lgtm/labcairn/branches/main/protection --jq
 > '.required_status_checks.contexts | length'` → 17 at that reading).
 
@@ -222,7 +222,7 @@ twelve shard legs — `python-quality (ubuntu-latest, shard 5)` and
 that sits **only** in one of those legs is a test file **no required check
 runs**: the same hole as a file in no shard at all, wearing a different hat.
 On the partition built from the costs measured at
-`2bf0ce097d8fcd572c4cc9c5a0aad4b6d652baee`, **nine** test files sat only in
+`a5bd0c4f28b790222c45eed5e854b7dcf3abc136`, **nine** test files sat only in
 the two unprotected legs.
 
 > **Dated snapshot — true when written, superseded since.** The paragraph above
@@ -230,7 +230,7 @@ the two unprotected legs.
 > named fifteen contexts, and the two `shard 5` legs were among the names the
 > tree reported and the protection did not wait for. The owner added both legs
 > on 2026-11-18, and the reading taken that day at
-> `ac362d2cb5536d05372cf02b49a499036efd2952` names seventeen contexts — all
+> `47ff60dc127900e762abd35de3a5f7349744d7c9` names seventeen contexts — all
 > twelve shard legs among them. The constraint `.github/make_ci_shards.py`
 > enforces therefore has nothing left to repair: every leg the matrix expands
 > to is a leg the reading names, so the partition is the plain balance again.
@@ -249,17 +249,17 @@ checked on every change instead of being a fact that was true once.
 
 **What it does not do.** It does not change the protection setting, which is
 the owner's: the reading of 2026-11-18 at
-`d8ec8c9b1ed8f50c18030695e7ede5140469f961` still does not find the two
+`2a21efc20c62e32807da14239a4096dd1b223782` still does not find the two
 `shard 5` legs among the fifteen. When the owner adds them, the reading
 changes, the constraint has nothing left to repair, and the partition returns
 to being the plain balance.
 
 > **Dated snapshot — true when written, superseded since.** The paragraph above
 > is the state as of 2026-11-18, and it is left as written: the reading of that
-> day at `d8ec8c9b1ed8f50c18030695e7ede5140469f961` did not find the two
+> day at `2a21efc20c62e32807da14239a4096dd1b223782` did not find the two
 > `shard 5` legs among the fifteen. The owner added them on 2026-11-18, so the
 > reading taken that day at
-> `ac362d2cb5536d05372cf02b49a499036efd2952` returns seventeen contexts,
+> `47ff60dc127900e762abd35de3a5f7349744d7c9` returns seventeen contexts,
 > `strict` still true and none of the fifteen lost (`gh api
 > repos/gg320324492-lgtm/labcairn/branches/main/protection --jq
 > '.required_status_checks.contexts | length'` → 17 at that reading). The
@@ -274,7 +274,7 @@ checks on 2026-11-18. The protection requires **seventeen** contexts now: the
 fifteen of 2026-11-11 and those two legs, `strict` still `true`,
 `enforce_admins` still on, every one of the seventeen bound to app `15368`,
 and none of the fifteen lost. The reading was taken again afterwards, at
-`ac362d2cb5536d05372cf02b49a499036efd2952`, and that is the reading
+`47ff60dc127900e762abd35de3a5f7349744d7c9`, and that is the reading
 `docs/ci/required-checks-reading.json` now carries:
 `pending_protection_additions` is empty, and the two legs are no longer named
 in the `unprotected-jobs` block above.
@@ -356,7 +356,7 @@ no witness-ledger entry sees the Node cases. Before this change, deleting
 
 **The witness.** `tests/test_shell_ci.py`: **17 test functions**, counted
 2026-11-11 with `grep -c "^def test_" tests/test_shell_ci.py`. The 14 this entry
-carried was the count at `6b3211ae631c7c9548ca160615f88daa6da7d5dd`; the CI
+carried was the count at `a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6`; the CI
 declaration fixes below add three — a name with no matrix, the
 `include`/`exclude` refusal, and the tree-side half of that scope. Its cases: every
 `shell/test/*.test.mjs` is a file the CI command actually runs; the step carries
@@ -407,10 +407,10 @@ spends. What this sentence printed before 2026-11-15 was **eleven** —
 `2 platforms × 5 shards = 10` plus `lint` — and it became **thirteen** on
 2026-11-15, when the `test_cli.py` split made a six-shard partition balance
 and the matrix became `[0, 1, 2, 3, 4, 5]`. As history:
-the six-shard matrix `d8f5788` (2026-10-24) tried reported **12** shard jobs
+the six-shard matrix `e897bef` (2026-10-24) tried reported **12** shard jobs
 with no `lint` job (`lint` was split out on 2026-11-02), and with five
 shards and
-`lint` the count was **11** at `6cdd89d` (2026-11-03, the commit that wrote
+`lint` the count was **11** at `e5bc9ab` (2026-11-03, the commit that wrote
 this section) and stayed **11** until the split.
 `python.yml`'s `lint` comment and `docs/plans/LC-P1-13-evaluation-ci.md` §5
 carry the same sentence and are corrected with it.
@@ -419,7 +419,7 @@ carry the same sentence and are corrected with it.
 twelve shard jobs already run. Its cost on an Ubuntu runner over the five
 offline classes is 2494.8 s (about 42 minutes) — the
 runner-measured per-file costs in `.github/ci-shards.json`, anchored at
-`eaf3ae58e95fb11df6eb6d35b5f48e03ddc2fa4d`. On a pull request it would add
+`754d9768110d1d105bc46665f84020d2922d021b`. On a pull request it would add
 about forty minutes to the wall clock and become the new bottleneck.
 A schedule produces the report without touching that clock.
 
@@ -486,9 +486,9 @@ required.
 > above are the state as of 2026-11-02, the date of this section, and they are
 > left as written. `lint` **is** a required status check now: it is one of the
 > fifteen required contexts read from GitHub on 2026-11-11 at
-> `6b3211ae631c7c9548ca160615f88daa6da7d5dd` and listed in "The required-check
+> `a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6` and listed in "The required-check
 > set, measured" above, and re-read live on 2026-11-12 at
-> `0655bb8b22506dd851e1eff6f29a455465535a1a` (`gh api
+> `71c2bcc6b7368b6362942c3076c0ea5210b0b7bc` (`gh api
 > repos/gg320324492-lgtm/labcairn/branches/main/protection --jq
 > '.required_status_checks.contexts | length'` → 15 at that reading, `lint`
 > among them; the matrix has been six shards since 2026-11-15 and the same
@@ -510,16 +510,16 @@ them from a runner log before treating them as current.
 
 **What it is.** On Ubuntu, shard 0 is one file: `tests/test_cli.py`. The
 partition is not broken — the other four shards are balanced at 264.7s each
-against the file's 325.8s (the costs `ci-shards.json` recorded at `e5472f8`,
-the commit that wrote this section, whose own `measured_at` is `cf081e4`),
+against the file's 325.8s (the costs `ci-shards.json` recorded at `7f73eb4`,
+the commit that wrote this section, whose own `measured_at` is `1dc4f3a`),
 **a balance factor of 1.2308** inside the 1.6 limit. The file is simply the
 floor: no arrangement of the remaining files makes the shard that holds it any
 shorter.
 
 **The anchor is the cost table's, not a partition's, and the two readings
-differ.** `cf081e4` is the revision those *costs* were measured at. The
-partition printed above belongs to `e5472f8`. A reader who opens the shard file
-**at `cf081e4` itself** finds a different table and a different partition —
+differ.** `1dc4f3a` is the revision those *costs* were measured at. The
+partition printed above belongs to `7f73eb4`. A reader who opens the shard file
+**at `1dc4f3a` itself** finds a different table and a different partition —
 Ubuntu 422.8s against 248.6s, `max / min` **1.7010**, a negative slack — because
 that tree had not been re-partitioned yet. Re-measure both from the table named
 in the row you are reading, not from the anchor's own tree.
@@ -527,21 +527,21 @@ in the row you are reading, not from the anchor's own tree.
 **And `measured_at` names a tree, not a table — so a second anchor is needed.**
 `measured_at` says which tree the per-file costs were timed on, and this
 repository measured the *same* tree twice. Five revisions of
-`.github/ci-shards.json` declare `measured_at = cf081e404be9…`: `6a5e17d`,
-`2ee2dc8`, `f724eab`, `b534bee` and `5c8abf1`. The first four record Ubuntu
-`[325.81, 264.73, 264.72, 264.72, 264.73]`; `5c8abf1` records
+`.github/ci-shards.json` declare `measured_at = 1dc4f3a04be9…`: `1e63a18`,
+`b448652`, `5a8bd10`, `51c27d7` and `9880615`. The first four record Ubuntu
+`[325.81, 264.73, 264.72, 264.72, 264.73]`; `9880615` records
 `[325.81, 264.70, 264.69, 264.69, 264.70]`. The tables differ by hundredths of a
 second per file, so the ratio differs in the fourth decimal: **1.2308** from the
-first group, **1.2309** from `5c8abf1`. Both are correct arithmetic on a real
-table, and "re-measure it from the costs measured at `cf081e4`" reproduces
+first group, **1.2309** from `9880615`. Both are correct arithmetic on a real
+table, and "re-measure it from the costs measured at `1dc4f3a`" reproduces
 **either one** — so the instruction cannot be checked, because nothing says which
 table it expects.
 
 **So this row carries both anchors, and the rule is stated rather than implied.**
-The figure above is `max / min` on the table **as carried by `e5472f8`** — which
-is the table `6a5e17d` wrote (their `ci-shards.json` blobs are byte-identical);
-`e5472f8` itself is not a revision of that file, it only carries it. Its
-`measured_at` is `cf081e4`. A `measured_at` anchor identifies the tree the timings
+The figure above is `max / min` on the table **as carried by `7f73eb4`** — which
+is the table `1e63a18` wrote (their `ci-shards.json` blobs are byte-identical);
+`7f73eb4` itself is not a revision of that file, it only carries it. Its
+`measured_at` is `1dc4f3a`. A `measured_at` anchor identifies the tree the timings
 came from; the revision you **open the file at** identifies the table. A record
 quoting a derived figure needs the second anchor too, or a later reader reproduces
 a number and cannot tell whether it matches. Where a record quotes `measured_at`
@@ -561,7 +561,7 @@ denominators, and the record named the one no witness reads.
 
 **The same quantity today, re-measured rather than carried.** At the costs
 `ci-shards.json` records at
-`a7cde5999a9db1524e2ec5514685b449e43de4b1`, Ubuntu's shards are 476.0s against
+`a7c35fd7c9eac8da79878043198009550a0b4e18`, Ubuntu's shards are 476.0s against
 476.0s — `max / min` **1.0000**, floor against mean 1.0000 — and Windows is
 960.4s against 960.4s, **1.0000**. `tests/test_cli.py` is the Ubuntu floor there
 as well, and the 1.6 limit is unchanged.

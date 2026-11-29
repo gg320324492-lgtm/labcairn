@@ -72,12 +72,12 @@ NODE_CASE: Final[re.Pattern[str]] = re.compile(r"(?m)^(?:test|it)\(")
 #: The per-file Node case counts, and the commit they were measured at.
 #: The six original files were measured with
 #: `node --test --test-reporter=spec` on Node v24.16.0 at
-#: `9dee4ed6a9e4e00a92f28d792a7b72f3e1a16d92` — 27 cases, 27 pass, 0 fail.
+#: `fb6733e97363daa459f79074230afc53c88a8b55` — 27 cases, 27 pass, 0 fail.
 #: `packaging-config.test.mjs` arrived with T08; its four cases were measured
-#: from the combined tree at `6cdbfb56ce29dd19e4f56dae549b4d476d998d1e`.
+#: from the combined tree at `8ae711666c61b0ba293c00ae3684dc2dc0c3d43b`.
 #: `notice-licences.test.mjs` arrived with the full NOTICE surface; its seven
 #: cases were measured from the final branch tree at
-#: `f0f55929a35ffb59b682c289045eef26aaeb99dc`, whose `shell/test/` tree is
+#: `d7a07c9a4c220a8719bf3b145deba18527dc3c2b`, whose `shell/test/` tree is
 #: identical to the merged tree.
 #: `notice-scope.test.mjs` arrived with the widened NOTICE scope; its eight
 #: cases watch §0.1's surface table against the two lockfiles and against the
@@ -95,7 +95,7 @@ NODE_CASE: Final[re.Pattern[str]] = re.compile(r"(?m)^(?:test|it)\(")
 #: `command-line.test.mjs`, `shell-env.test.mjs` and `update-path.test.mjs`
 #: arrived with T08's input policy, T09's two supply ways and T06's
 #: reinstall-only update path; their six, nine and six cases were measured
-#: from the tree at `0acd146` on Node v24.16.0. `config.test.mjs` rose from
+#: from the tree at `bd9e4de` on Node v24.16.0. `config.test.mjs` rose from
 #: five to nine with T09's supply precedence (file, environment-wins,
 #: dev-reads-no-file, broken-file refusal), and `packaging-config.test.mjs`
 #: from fourteen to fifteen with the two supply templates' shipping watch.
@@ -136,7 +136,7 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
     "web-tree-terms.test.mjs": 7,
     "window-security.test.mjs": 4,
 }
-CASE_FLOORS_MEASURED_AT: Final[str] = "0b8c6e6d1a524b06d5caaaea0f1f91fe0d3e8dcd"
+CASE_FLOORS_MEASURED_AT: Final[str] = "f3a18d1af6c988993fdc1b642fc06f36de12eeaf"
 
 
 # --------------------------------------------------------------------------

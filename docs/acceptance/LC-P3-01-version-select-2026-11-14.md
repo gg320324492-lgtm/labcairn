@@ -13,7 +13,7 @@ plan's own rule requires — what was **not** covered.
 
 | what | value |
 |---|---|
-| base commit (what everything here was measured against, before this record) | `39c53c793e62328e4d13782872032f3147eb38eb` |
+| base commit (what everything here was measured against, before this record) | `8e2e3369d814e880a28bf84eeffbef24819675b1` |
 | branch carrying this work | `claude/cranky-curran-8ef0b5` (a worktree branch; nothing pushed, no PR, no CI) |
 | web suite at this record | `web/` vitest: **142 passed / 142** (16 files), `tsc -b --force` clean, `eslint` clean, `prettier --check` clean, `pnpm build` clean |
 | wire-level witness at this record | `tests/test_workbench_live_service.py`: **3 passed / 3** |

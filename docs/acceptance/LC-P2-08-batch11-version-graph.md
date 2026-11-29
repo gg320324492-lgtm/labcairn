@@ -230,9 +230,9 @@ model proposal.
 
 The scratch branch carrying this record was merged into local `main` after
 PR #148 merged. The delivery merge is
-`0d654b2038051805eb0ab410783ea2fe90545506`; the local tree carrying both
+`f7d507075e31b383ba2a2699c0e1be80204c41c7`; the local tree carrying both
 batch-11 records is
-`c2cd25a2f817a7a28e37f3ed2b571af8e979961f`. The worktree and its scratch
+`daefcdb0276ac620cafcac9012d4d3ce2c33007d`. The worktree and its scratch
 ref were deleted after the merge. The witness ledger over
 `0d654b2..c2cd25a` reported `LOST -- none`. No push, pull request or
 runner measurement was added by this local merge; the real-store write in

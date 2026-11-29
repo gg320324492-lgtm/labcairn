@@ -112,7 +112,7 @@ input the tree has.
 ## 5. The mutations
 
 Every refusal above was mutation-checked on 2026-11-04, at this branch's
-`04f2020`. The harness, for each row: apply the mutation to the committed
+`14a2184`. The harness, for each row: apply the mutation to the committed
 file (bytes-for-bytes, verified to have landed), run the witness, restore
 the file. A mutation that does not apply is an error, not a surviving
 mutant.
@@ -183,7 +183,7 @@ the one a later retrieval change will be compared against.
 
 The first baseline taken **after** the filled sample exists is
 [`LC-P2-26-baseline.json`](LC-P2-26-baseline.json). It was measured at
-`c5e1f40cc204a225e5f2a7c8aec711d00363b116`, on a clean worktree, Windows 11
+`0116ecf42284429173abcd2b9deb429a293c5995`, on a clean worktree, Windows 11
 (Python 3.12.13), with `python -m tests.evaluation --citation-sample
 <the 45-row table> --out E:\labcairn-local\citation-sample\baseline-run2`.
 

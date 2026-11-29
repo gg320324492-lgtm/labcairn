@@ -1,7 +1,7 @@
 {
   "record": "Branch protection's required status checks, read from GitHub.",
   "read_at_utc": "2026-11-18T03:48:46Z",
-  "read_at_revision": "ac362d2cb5536d05372cf02b49a499036efd2952",
+  "read_at_revision": "47ff60dc127900e762abd35de3a5f7349744d7c9",
   "read_at_revision_meaning": "the tip of origin/main when the reading was taken",
   "read_via": "gh api repos/gg320324492-lgtm/labcairn/branches/main/protection --jq '.required_status_checks.contexts'",
   "read_with": "a local session holding GitHub credentials",

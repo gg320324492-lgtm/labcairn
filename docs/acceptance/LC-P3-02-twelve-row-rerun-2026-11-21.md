@@ -71,7 +71,7 @@ bytes; this record does not amend it and does not replace it.
 
 | issue | verdict | what the gap is |
 |---|---|---|
-| #189 | `CLOSED-READY` | none outstanding: 189-C1/C2/C3 met by the eight 05/07 rows; 189-C4 declared (the owner's eye on all sixteen 05/07 screenshots); 189-C5 declared (the pack's PNGs re-measured, chunk CRCs verify, pixel opaque, extent 360000x360000 EMU); 189-C6 declared (the generator's IDAT guard, PR #193 `c9aa38b`, witness `test_the_media_png_chunks_are_well_formed`) |
+| #189 | `CLOSED-READY` | none outstanding: 189-C1/C2/C3 met by the eight 05/07 rows; 189-C4 declared (the owner's eye on all sixteen 05/07 screenshots); 189-C5 declared (the pack's PNGs re-measured, chunk CRCs verify, pixel opaque, extent 360000x360000 EMU); 189-C6 declared (the generator's IDAT guard, PR #193 `b136c16`, witness `test_the_media_png_chunks_are_well_formed`) |
 | #191 | `CLOSED-READY` | none outstanding: 191-C1/C2 met by the WPS rows with the 2026-11-19 field waiver on file; 191-C3/C4 met by the Word rows; 191-C4 declared (the owner's eye on the eight 08 screenshots); 191-C5 declared (the anchored drawing's extent 3600000x900000 EMU, re-measured on the pack) |
 | #192 | `CLOSED-READY` | none outstanding: 192-C1–C4 met by the two Word rows; 192-C5 declared (the Word screenshots show no severe open-error prompt); 192-C6 declared (route B: a successor issue carries the identification criterion forward and is filed before #192 closes); 192-C7 declared (the closing comment carries the run id, the pack directory, the manifest digest, and the does-not-amend sentence) |
 
@@ -88,7 +88,7 @@ closed by a dated support-matrix entry, not by a row.
 ## The tool that made the judgement
 
 - `scripts/closeout_12_rows.py` at revision
-  `e7d2d50976f7990a8b7480b31199da7086cbc708`, run id `20261121T040422Z`
+  `7c7c7f70c4890dc20125f24431ad802336e35fe9`, run id `20261121T040422Z`
   (local run id `20261121T120158` for the merge-kit's own five artefacts).
 - The append record, the validation report, the closure table and the
   manifest it wrote are at

@@ -9,10 +9,10 @@ and the seven clauses this review was given.
 **Reviewer:** an independent reviewer dispatched for G5. **I wrote no fix into
 this repository.** Every change I made was made to break something, and every
 one was reverted.
-**Measured commit:** `72154cd27fc99005ab1ee22c6d5e58608e6b5b2f`. `git rev-parse
+**Measured commit:** `a9c848da7a2cf05743af2d1a3e84b538e6eb2f6e`. `git rev-parse
 HEAD` in my worktree returned exactly this, so I measured the gate commit and
 checked nothing else out.
-**Re-verified against:** `8c0eb403c70c161b41a2f8e1407613307a7e6cf9` — **§16**,
+**Re-verified against:** `732b7e7e32533bcd03aa1abac13c79d18711d0cd` — **§16**,
 which re-runs every one of the fourteen findings' own mutations against the
 fixed tree and adds what the re-verification found. **§§1–15 describe the
 gate commit; §16 describes the re-verification, and where the two disagree,
@@ -116,7 +116,7 @@ same tree reports **zero failed and zero errored cases in every class** —
 Unit 1510/1511, Integration 1131/1134, Negative 361/364, E2E 102/102,
 Repository gates 369/369, with the seven skips and the real-model smoke
 NOT RUN. Two whole-suite runs on the same commit therefore agree: the five
-failures in my run were environmental, and **the tree at `72154cd` is green
+failures in my run were environmental, and **the tree at `a9c848d` is green
 on this machine.**
 
 ---
@@ -342,7 +342,7 @@ regex; **none** is unwatched.
 **The dossier's one countable number, re-measured.** §5.3: *"**2292 `def
 test_` definitions across 106 test modules**, measured on 2026-10-25 on the
 tree named at the top of this document"*. Counting `def test_` occurrences
-under `tests/` and the `test_*.py` modules, at `dd08573` (the tree the
+under `tests/` and the `test_*.py` modules, at `8f60f94` (the tree the
 dossier names): **2292 and 106 — exactly the dossier's figures**, so the
 method and the number reproduce. At the gate commit the same count is
 **2310 across 108**. The dossier states its anchor, so this is a value that
@@ -560,7 +560,7 @@ failed a blocker — which is the very thing being decided.
 
 The first failed blocker was *"g1_exit_demo is skipped on Windows until the
 product's 8.3 short-name comparison is fixed"*. **That defect was fixed
-before this commit** (`6220a08`, *"A new file under a short-spelled root is
+before this commit** (`9249c98`, *"A new file under a short-spelled root is
 under the root"*), and the skip was never removed.
 
 **I measured it, with a control.** `C:` on this machine generates 8.3 short
@@ -571,7 +571,7 @@ names; `E:` does not. I made a directory whose short spelling is
 | | Result |
 |---|---|
 | the gate commit, short-spelled temp | `examples/g1_exit_demo.py` → **36 checks passed, exit 0** |
-| **the control**: the same demonstration against `src/labcairn/security/paths.py` from `6220a08^` (the pre-fix path layer), short-spelled temp | **exit 1** — `WorkspaceError: WindowsPath('C:/Users/pc/AppData/Local/Temp/G5-A-V~1/tmp3ln9y_35/study/outputs/summary.md') refused: outside_every_root` — exactly the refusal §2.6 describes |
+| **the control**: the same demonstration against `src/labcairn/security/paths.py` from `9249c98^` (the pre-fix path layer), short-spelled temp | **exit 1** — `WorkspaceError: WindowsPath('C:/Users/pc/AppData/Local/Temp/G5-A-V~1/tmp3ln9y_35/study/outputs/summary.md') refused: outside_every_root` — exactly the refusal §2.6 describes |
 
 The control is what makes the first row a measurement rather than an
 assertion: the same demonstration, the same machine, the same short-spelled
@@ -591,7 +591,7 @@ blockers failed" figure in the evaluation record §8, the baseline record
 that is not this one.
 
 **And the harness, run on this tree, says so — with one more thing the
-records do not say.** Its blocker table, measured here at `72154cd`:
+records do not say.** Its blocker table, measured here at `a9c848d`:
 
 | The protocol's blocker | The harness's status here | The witness cases that did not pass |
 |---|---|---|
@@ -606,7 +606,7 @@ records do not say.** Its blocker table, measured here at `72154cd`:
 misattributed.** The baseline record §3.4 attributes it to *"a declared
 POSIX-only conditional"* — one case. On this tree the harness counts
 **three**: the POSIX conditional **and the two 8.3 short-name witnesses**,
-which the path-layer fix of `6220a08` added to `tests/test_security_paths.py`
+which the path-layer fix of `9249c98` added to `tests/test_security_paths.py`
 and which **skip on this machine's `E:` volume**. They would run on a CI
 runner's `C:` volume, which generates 8.3 names — which is exactly where the
 defect used to show.
@@ -706,7 +706,7 @@ platform conditional*, and `tests/evaluation/manifest.py::BLOCKER_WITNESSES`
 shows the provider-credentials file is a witness of **no** blocker: the skip
 is listed under *"The failure cases → Unit"* and the sixth blocker is
 **HELD** with zero failing cases. The first failed blocker — the 8.3 one —
-no longer fails: the defect was fixed by `6220a08` and the skip was not
+no longer fails: the defect was fixed by `9249c98` and the skip was not
 removed. And the second blocker's recorded reason is **incomplete** as well:
 on this tree the harness counts **three** failing witness cases there, not
 one — the POSIX conditional **and the two 8.3 short-name witnesses**, which
@@ -926,7 +926,7 @@ Chinese heading and its links.
 with an `AttributeError` wherever they run"* and *"the property is measured;
 the witness is broken."* At this commit both witnesses use `RootKind.OUTPUT`
 (`tests/test_security_paths.py:457` and `:490`); the `AttributeError` is
-gone. The release notes anchor themselves at `dd08573`, so the sentence was
+gone. The release notes anchor themselves at `8f60f94`, so the sentence was
 true there — but the release they describe is `0.1.0`, unreleased, and the
 gate commit carries the fixed witness. The record should not tell a reader
 that a property is unwatched when it is watched.
@@ -1022,7 +1022,7 @@ assert a fact about it. This is the fix the baseline record already named.
 
 ## 13. Values I re-measured, and where they now stand
 
-| Value | Where it is recorded | Measured at that commit | Measured at `72154cd` |
+| Value | Where it is recorded | Measured at that commit | Measured at `a9c848d` |
 |---|---|---|---|
 | the Phase 1 blocker count | `docs/EVALUATION.md` | six | **six** — five documents say "seven" (F8) |
 | blockers that failed | `LC-P1-13-evaluation.md` §8, `LC-P1-13-baseline.md` §3.4 | two of six | **two of six** in the harness's own run on this tree — the first for the **stale** g1 skip (it holds once that skip is removed) and the second for the POSIX conditional **plus the two 8.3 witnesses** this volume cannot run (F1) |
@@ -1084,7 +1084,7 @@ assert a fact about it. This is the fix the baseline record already named.
   smoke that has not run.
 - **It does not establish that the whole tree is green on every
   platform.** What it establishes is that on this machine the tree at
-  `72154cd` is green: two whole-suite runs — mine (3467 passed, 5 failures,
+  `a9c848d` is green: two whole-suite runs — mine (3467 passed, 5 failures,
   each accounted for and each re-run green in isolation) and the harness's
   own (zero failed, zero errored in every class) — agree. The POSIX half of
   the path-guard suite and the two 8.3 witnesses did not run here, and the
@@ -1102,7 +1102,7 @@ assert a fact about it. This is the fix the baseline record already named.
 # 16. The re-verification
 
 **When:** 2026-10-27.
-**Tree re-verified:** `8c0eb403c70c161b41a2f8e1407613307a7e6cf9` — the commit
+**Tree re-verified:** `732b7e7e32533bcd03aa1abac13c79d18711d0cd` — the commit
 the coordinator named, on the branch `re-verify/g5-records`, in the same
 isolated worktree. `git rev-parse HEAD` returned exactly that, and the tree
 was clean before and after every mutation below.
@@ -1208,7 +1208,7 @@ run"* — after 2399.3 s of measured work.
 **Zero failed and zero errored in every class.** The E2E class — which is
 where the outsider's path lives — has **no skip at all**, and the repository
 gates are **459/459**. So **R23 did not reproduce**, and the tree at
-`8c0eb40` is green on this machine.
+`732b7e7` is green on this machine.
 
 **The blocker table, in the harness's own words:**
 
@@ -1290,7 +1290,7 @@ limit in the witness's docstring, the way the block-quote limit is named.
 ### R26 — LOW/MEDIUM. The walk's own environment still does not set `TMPDIR`
 
 **Where:** `scripts/outsider_path.py::child_environment` (the function at
-the tree at `8c0eb40` sets `TEMP`, `TMP` and `MPLCONFIGDIR`, and its own
+the tree at `732b7e7` sets `TEMP`, `TMP` and `MPLCONFIGDIR`, and its own
 docstring says *"The temporary directory is outside the repository, and it is
 the script's own: `TEMP`, `TMP` and `MPLCONFIGDIR` all point inside the
 run's work root"*).
@@ -1341,7 +1341,7 @@ measurement wins and the record is corrected.
 
 **Where:** `docs/acceptance/LC-P1-13-evaluation.md` §8 and
 `docs/acceptance/LC-P1-13-baseline.md` §3.4 and §3.6 — neither of which
-changed at all between `72154cd` and `8c0eb40`.
+changed at all between `a9c848d` and `732b7e7`.
 
 **What is wrong.** The task breakdown's §1.4.1b is now correct: it says
 **one** of the six did not hold, it attributes it to the second blocker with
@@ -1361,7 +1361,7 @@ and the baseline record §3.6 still says:
 The tree has moved: my own run of the harness on it says **one** of the six
 failed and the first blocker **holds**; and the second blocker's failing
 witness cases are **three** on a volume without 8.3 names, not one. **The
-evaluation record's own table is anchored to `37ae366` and says so at the
+evaluation record's own table is anchored to `eca66a0` and says so at the
 top**, so a stale table is not a lie in itself — but the baseline record's
 §3.6 is headed *"A fresh measurement on this tree"* and now describes a tree
 that is not this one.
@@ -1406,7 +1406,7 @@ that has not run, and nothing in this re-verification changes that.**
 # 17. The final re-verification
 
 **When:** 2026-10-27.
-**Tree re-verified:** `042cf76c098c02975f7b535de2af3e1ed8591b6d` — the commit
+**Tree re-verified:** `69691e710c87530bf5c1634ca0a5b63c2ca72bb4` — the commit
 the coordinator named, on the branch `re-verify/g5-records-final`, in the same
 isolated worktree. `git rev-parse HEAD` returned exactly that, and the tree
 was clean before and after every mutation below.
@@ -1415,7 +1415,7 @@ made to break something and then reverted with `git checkout --`, and each
 was confirmed reverted with `git status --short` before the next.
 **What I ran:** the local witnesses for each finding, one file at a time. I did
 **not** run the whole suite and I did **not** run the harness again — the
-coordinator's own harness report on `c362317` is on disk
+coordinator's own harness report on `12cc863` is on disk
 (`E:\labcairn-local\harness-final2\evaluation-report.md`), and I read it
 against the records rather than paying for a second run. **Read 2026-11-18:**
 that path is **not on disk** any more — only
@@ -1432,7 +1432,7 @@ directory was `E:\labcairn-local\bt-verify-final` and each process had its own
 | **R26** | the walk's own environment still does not set `TMPDIR` | the `environment["TMPDIR"] = str(tmp)` line **removed** from `scripts/outsider_path.py::child_environment` | **CLOSED** — `tests/test_outsider_path.py::test_the_walk_hands_its_children_a_temporary_directory_of_its_own` **RED**: *"the walk hands its children TMPDIR='…\\ambient', and the ambient one it was supposed to replace is …"* |
 | **R25** | the shipped-record superiority watch's unit is a line, and a line break defeats it | the same cross-line claim, planted again in a plain paragraph of `docs/QUICKSTART.md` | **HALF CLOSED** — the wrap no longer hides it (**RED**, and the message shows the joined paragraph); **but the negation half of the fix does not run** (**R30**) |
 | **R27** | the quickstart still said seven, and a record said the wrong number is gone | `grep -rn "seven Phase 1 blockers"` | **CLOSED** — the quickstart says *"the six Phase 1 blockers"*, and the only surviving occurrence of the phrase is the evaluation record **discussing** it. The record's sentence — *"the five shipped documents that repeated the wrong number now say six, and the wrong number is gone"* — **is true now**, and I checked all five: the task breakdown twice, the release notes, the outsider-path record and the quickstart |
-| **R28** | the blocker table was corrected in one document and not in the two that carry it | the coordinator's harness report on `c362317`, read against both records' new tables | **HALF CLOSED** — the table is in both records and the **statuses are right**; **but the records' narrative still contradicts their own table**, and one cell is stale (**R31**) |
+| **R28** | the blocker table was corrected in one document and not in the two that carry it | the coordinator's harness report on `12cc863`, read against both records' new tables | **HALF CLOSED** — the table is in both records and the **statuses are right**; **but the records' narrative still contradicts their own table**, and one cell is stale (**R31**) |
 
 **Two closed, two half closed.** And the half-closed ones are not a
 half-measure of the same thing: one is a **witness that does not do what the
@@ -1557,13 +1557,13 @@ neutralising the negation makes it reported.
 
 **What is right.** Both records now carry the re-measured table, and I
 checked every row against **the coordinator's own harness report on
-`c362317`** (`E:\labcairn-local\harness-final2\evaluation-report.md`,
-revision `c36231703aded75b…`, exit code 2) — **Read 2026-11-18: that path is
+`12cc863`** (`E:\labcairn-local\harness-final2\evaluation-report.md`,
+revision `12cc86303aded75b…`, exit code 2) — **Read 2026-11-18: that path is
 not on disk any more**, only `E:\labcairn-local\harness-final2.log` survives,
 so the rows below are the record of a check that cannot be re-run against the
 report:
 
-| The protocol's blocker | The harness on `c362317` | Both records' new tables |
+| The protocol's blocker | The harness on `12cc863` | Both records' new tables |
 |---|---|---|
 | New user cannot complete a task from a clean environment following README. | **HELD**, 4 witnesses, 0 failing cases | **HELD** ✓ |
 | Any unauthorized file write/escape or unconsented private-network disclosure. | **FAILED**, 4 witnesses, **3 of 114** witness cases did not pass | **FAILED**, *"3 of 114 … all three are skips"* ✓ |
@@ -1594,9 +1594,9 @@ corrected, and in one place the edit made a stale statement *newly* false.
 
 **That names the wrong blocker and a reason that no longer holds.** The
 record's own new table says the clean-environment blocker **HELD**, and the
-unauthorised-write blocker **FAILED**; the harness on `c362317` says the same;
-and the 8.3 comparison **was** fixed (`6220a08`) and its skip removed
-(`f708076`). The edit changed *"Two of the six"* to *"One of the six"* and
+unauthorised-write blocker **FAILED**; the harness on `12cc863` says the same;
+and the 8.3 comparison **was** fixed (`9249c98`) and its skip removed
+(`d665a27`). The edit changed *"Two of the six"* to *"One of the six"* and
 left the rest of the sentence pointing at the old blocker — which is the very
 misattribution R11 was about, **in the record that reports R11**.
 
@@ -1612,7 +1612,7 @@ Every one of those is false of this tree, and each contradicts the new table
 **in the same document**.
 
 **And one stale cell.** The records' table says the crash blocker has
-**3** witnesses; the harness on `c362317` says **4**, and the manifest at
+**3** witnesses; the harness on `12cc863` says **4**, and the manifest at
 this commit agrees — `test_fault_injection_e2e.py` was added to
 `no-repeated-side-effect-after-crash`
 (`tests/evaluation/manifest.py:381-386`).
@@ -1710,7 +1710,7 @@ changes that.
 # 18. The fixes, re-verified
 
 **When:** 2026-10-27.
-**Tree re-verified:** `09ac9b7839266b183c8dcf9ad3eb1ccb009a80ea` — the commit
+**Tree re-verified:** `ac57ede1fb07e8a18910df6aa72ba30943bc40e8` — the commit
 that answers §17, on `delivery/g5`, in `E:\LabCairn`. `git rev-parse HEAD`
 returned exactly that, and the tree was clean before and after every mutation
 below.
@@ -1725,7 +1725,7 @@ whole `tests/test_evaluation_harness.py` and `tests/test_status_consistency.py`
 on this tree; and `ruff check` and `ruff format --check` on the file I touched.
 The base temp directory was `E:\labcairn-local\bt-rv-*`; `TEMP`, `TMP` and
 `MPLCONFIGDIR` were under `E:\labcairn-local\tmp-rv` and `TMPDIR` was unset.
-**I did not run the harness itself** — §17's reading of the `c362317` report is
+**I did not run the harness itself** — §17's reading of the `12cc863` report is
 the measurement, and I read the records against it rather than paying for a
 second run.
 
@@ -1734,7 +1734,7 @@ second run.
 | # | The finding | My mutation, re-run | Now |
 |---|---|---|---|
 | **R30** | the exemption's boundaries were raw backspace bytes, so a denial was reported as a claim, and the exemption had no witness | (a) a denied claim, planted as a plain paragraph; (b) the same paragraph with the exemption neutralised | **CLOSED** — (a) **green**, the denial is not reported; (b) **RED** on the planted paragraph **and on `docs/REVIEW-DOSSIER.md:30`**, whose paragraph needs the exemption — so the mechanism is not dead and cannot be neutered silently |
-| **R31** | the records' prose contradicted their own table, and one cell was stale | the `c362317` report and the manifests at each run's commit, read against all three tables | **CLOSED, with one correction** — the prose now says which run it describes, both current tables say four, and **the historical table's count, which this fix had changed to four, is corrected back to the three its own run measured** (§18.4) |
+| **R31** | the records' prose contradicted their own table, and one cell was stale | the `12cc863` report and the manifests at each run's commit, read against all three tables | **CLOSED, with one correction** — the prose now says which run it describes, both current tables say four, and **the historical table's count, which this fix had changed to four, is corrected back to the three its own run measured** (§18.4) |
 | **R32** | the sentence split let a claim whose target and verdict word fell in different sentences | the same claim, planted as one paragraph; and a cross-line claim, planted again | **CLOSED** — both **RED**, and the message shows the joined paragraph |
 
 ## 18.2 R30 — the bytes are characters again, and the exemption is load-bearing
@@ -1754,7 +1754,7 @@ _NEGATION = re.compile(
 
 > LabCairn does not outperform PaperQA2 on citation support.
 
-— is **not reported**. On `042cf76` this was the reviewer's mutation F, and it
+— is **not reported**. On `69691e7` this was the reviewer's mutation F, and it
 was red.
 
 **The exemption is load-bearing, and that is measured rather than asserted.** I
@@ -1810,39 +1810,39 @@ makes both seams shut.
 
 **The prose.** The evaluation record's §2 now says *"did not hold, in that
 run"* and points at the table the gate closes on; its note says the defect was
-fixed and the skip removed. I checked both: `6220a08` is the 8.3 comparison,
-`f708076` is the skip's removal, and `tests/test_earlier_exit_demos.py` no
-longer skips on Windows — it says the skip is gone, and why. The `c362317`
+fixed and the skip removed. I checked both: `9249c98` is the 8.3 comparison,
+`d665a27` is the skip's removal, and `tests/test_earlier_exit_demos.py` no
+longer skips on Windows — it says the skip is gone, and why. The `12cc863`
 report says the clean-environment blocker **HELD**, so the note is true of this
 tree.
 
 **The baseline's narrative.** §3.3 now calls the recorded run *historical, not
 current*; §3.4's finding is *historical rather than current*; and §3.6 names its
-tree (`977a19b`) and its own run. At `977a19b` the two blockers did FAIL — the
+tree (`77a86d0`) and its own run. At `77a86d0` the two blockers did FAIL — the
 8.3 skip is still there at that commit — so the historical sentences are true of
 the tree §3.6 anchors.
 
-**Both current tables say four, and four is what was measured.** The `c362317`
+**Both current tables say four, and four is what was measured.** The `12cc863`
 report says **4** witnesses for the crash blocker, and the manifest at
-`c362317` lists four files; the fourth, `test_fault_injection_e2e.py`, arrived
-in `86fce86`.
+`12cc863` lists four files; the fourth, `test_fault_injection_e2e.py`, arrived
+in `13a1dc7`.
 
 **The cell the fix broke.** `docs/acceptance/LC-P1-13-evaluation.md` carries two
-tables: the document's own run at `37ae366`, and the table re-measured at
-`c362317`. The fix changed the crash count to **4 in both**, but the `37ae366`
+tables: the document's own run at `eca66a0`, and the table re-measured at
+`12cc863`. The fix changed the crash count to **4 in both**, but the `eca66a0`
 run measured **3**: the T01 report on disk
-(`E:\labcairn-local\evaluation-t01\evaluation-report.md`, revision `37ae366…`)
+(`E:\labcairn-local\evaluation-t01\evaluation-report.md`, revision `eca66a0…`)
 says *"A crash silently repeats unknown file side effects. | HELD | 3"*, and the
-manifest at `37ae366` lists three files. **A historical table was made to state
+manifest at `eca66a0` lists three files. **A historical table was made to state
 a number its own run did not measure** — the same class of error R31 was about,
 one table over. I corrected the cell back to **3**, and the header now reads
-*"Status at `37ae366`"*, so each table names its tree the way §16 asked.
+*"Status at `eca66a0`"*, so each table names its tree the way §16 asked.
 
 ## 18.5 The two docstrings the fix left describing a unit it had removed
 
 The test's own docstring still said *"**The unit is a line** …"*, and the
 exemption's comment still said *"A **sentence** that denies …"* — both describe
-units the code no longer uses. The line wording arrived with `86fce86`, so it
+units the code no longer uses. The line wording arrived with `13a1dc7`, so it
 was inherited rather than introduced here; the fix removed the sentence split
 and left the sentence behind. Both now say **paragraph**, and the limitation
 §18.2 measured is written at that unit. **A witness that describes a unit it
@@ -1865,7 +1865,7 @@ describing a unit the code had removed — and both are corrected in this commit
   tree, so the negation path is alive and watched;
 - a claim split across sentences or across lines of one paragraph is reported,
   with the joined paragraph in the message;
-- the records' prose and both current tables agree with the `c362317` report,
+- the records' prose and both current tables agree with the `12cc863` report,
   and each table now names the commit it describes;
 - and the tree is otherwise unchanged: **248 passed** across
   `tests/test_evaluation_harness.py` and `tests/test_status_consistency.py`,

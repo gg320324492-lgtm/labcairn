@@ -4,8 +4,8 @@
 (2026-10-30). **It is a matrix, not a new plan.** Every work order keeps
 its number; nothing here reopens an accepted module.
 
-**What was read to produce it:** the current `main` at **`179f386`** — which
-is **two commits past** the `503b5fe` P2-AMD-01 names, because LC-P2-06's
+**What was read to produce it:** the current `main` at **`05ecfa2`** — which
+is **two commits past** the `699df8a` P2-AMD-01 names, because LC-P2-06's
 review fixes and LC-P2-09's design landed in between. The tree that this
 matrix describes is therefore **newer** than the one the adjustment was
 written against, and every row below was checked against it.
@@ -27,7 +27,7 @@ order's **contract** is extended, not replaced.
 | **LC-P2-03** The competitor baseline | **keep** | Unchanged. The adjustment adds a requirement the draft already implies: the comparison must be **like-for-like on the same tasks and a comparable budget**, and **a difference in role is not a weight-training result**. | Low. But a comparison against a **cloud** model needs the budget and the model version recorded; Phase 1's baseline mechanism already records the model name. |
 | **LC-P2-04** Citation identity and support | **keep** | Unchanged. | Low. |
 | **LC-P2-05** Retrieval beyond three papers | **keep** | Unchanged, and it becomes **the retrieval half of LC-P2-11**: the guidance memory is a *retrieval over stored cases and rules*, not a second database. The adjustment says so explicitly: *"do not introduce a second database without permissions for 'memory'"*. | Low. **One boundary to hold:** the memory retrieval is a **different query** from a literature retrieval, and it must not be able to reach material the consent does not cover. |
-| **LC-P2-06** Data governance, consent and access | **keep the implementation; supplement the wiring** | The grant table, the permission check, the two gates, the withdrawal and the intake guards **are done and measured** (`503b5fe`; the record is `docs/acceptance/LC-P2-06-acceptance.md`). What is missing is **wiring**: nothing in `src/` reads a grant row, and **the withdrawal's propagation has no production caller**. The adjustment asks for exactly this: *"check the wiring, do not redo it"*. | **Medium.** A gate that nothing calls is a gate that cannot be exercised. The acceptance clause the adjustment names — *"the withdrawal's indexes and caches really stop"* — needs a caller, and that caller is LC-P2-01's model path. |
+| **LC-P2-06** Data governance, consent and access | **keep the implementation; supplement the wiring** | The grant table, the permission check, the two gates, the withdrawal and the intake guards **are done and measured** (`699df8a`; the record is `docs/acceptance/LC-P2-06-acceptance.md`). What is missing is **wiring**: nothing in `src/` reads a grant row, and **the withdrawal's propagation has no production caller**. The adjustment asks for exactly this: *"check the wiring, do not redo it"*. | **Medium.** A gate that nothing calls is a gate that cannot be exercised. The acceptance clause the adjustment names — *"the withdrawal's indexes and caches really stop"* — needs a caller, and that caller is LC-P2-01's model path. |
 | **LC-P2-07** DOCX revision and comment fidelity | **keep the implementation; supplement the reading** | The reader, the two views, the anchors and the fidelity numbers are **done and measured**. Two additions, both small and both in this repository's existing shape: the **anchored text** is not carried today (`CommentAnchor.text` is `""` on every path), and the **events are not persisted** into the version graph. | **Medium.** An anchor with no text is an address to nothing, and LC-P2-09's first link is that text. |
 | **LC-P2-08** Paper projects and the version graph | **keep the contracts; supplement the writer** | The tables, the models, the alignment, the confirmation path and the duplicate/gap checks are **done and measured**. **There is no writer**: nothing in `src/` stores a `PaperVersion` or a `VersionEdge` — `confirm_edge` builds in-memory edges and `propose_alignment` builds a proposal. The adjustment's *"add the seam from revision events to persistent versions and feedback relations"* is exactly this. | **Medium.** Everything downstream names an edge. **This is being done inside LC-P2-09 as its first subtask (T00),** because LC-P2-09's edit rows name an edge and an edge that cannot exist is a reference to nothing. |
 | **LC-P2-09** Feedback, response and follow-up | **keep the design; supplement the contract** | **Designed on 2026-10-30** (`ADR-0017`, `LC-P2-09-task-breakdown.md`) and **under implementation now**. The adjustment's requirement — *"support candidates, unknowns and human confirmation"* — is **already the design's shape**: the three evidence grades, the nullable `issue_key`, and the judgement-with-evidence. One thing the adjustment sharpens, and it is a **real gap in ADR-0017**: see §2.2. | **Low** — the design is young enough to take the correction now. |
@@ -76,7 +76,7 @@ whatever indexes the model path builds. Both are in the second step's scope,
 and **neither is new** — the pieces exist.
 
 **What it does not cost.** Nothing in LC-P2-06 is redone. The review of
-LC-P2-06 (merged as `503b5fe`) found seven gaps and fixed all seven; this
+LC-P2-06 (merged as `699df8a`) found seven gaps and fixed all seven; this
 matrix does not reopen them.
 
 ### 2.2 ADR-0017 needs one correction, and the adjustment is what found it
@@ -128,9 +128,9 @@ the sixteen required checks still run on it, and the review that decides
 whether a work order is *accepted* is still the independent one.
 
 > **Dated snapshot — true when written, re-measured 2026-11-12.** This matrix
-> was written on 2026-10-30 (`87ed186`), when the branch-protection reading was
+> was written on 2026-10-30 (`790e71b`), when the branch-protection reading was
 > sixteen contexts. On 2026-11-11 at
-> `6b3211ae631c7c9548ca160615f88daa6da7d5dd` the reading was **fifteen** contexts;
+> `a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6` the reading was **fifteen** contexts;
 > re-read live on 2026-11-12 it is **fifteen** (`gh api
 > repos/gg320324492-lgtm/labcairn/branches/main/protection --jq
 > '.required_status_checks.contexts | length'` → 15, exit 0), and the fenced
@@ -154,7 +154,7 @@ contract is where the difference lives.
 The adjustment's §4 requires the operation approval **and** the
 material-purpose grant, with the material check **first**. ADR-0015 D2/D3
 and LC-P2-06 say the same thing, and LC-P2-06's `transmit_request` (merged
-in `503b5fe`) implements the order. **No conflict; the wiring is what is
+in `699df8a`) implements the order. **No conflict; the wiring is what is
 missing** — see §2.1.
 
 ## 3. New objects, and where they live

@@ -15,9 +15,9 @@ and it dispatches nothing.
 
 | what | value |
 |---|---|
-| base commit (what everything here was measured against, before this record) | `794327bf552ab2579a0ea06db757caf635228b80` |
+| base commit (what everything here was measured against, before this record) | `4376af7efd6e29f452e15bc4fa346b8b9256100c` |
 | branch carrying the re-run | `claude/elastic-colden-673b63` (a worktree branch; this record and the threat-model rows land in a later commit on it, whose id is printed live at review) |
-| last change to `tests/test_workbench_real_browser.py` before this window | `4afb82969bcc0a69dadce5cc823a57499655a6d4` (2026-11-10) |
+| last change to `tests/test_workbench_real_browser.py` before this window | `232e11ee4215f3cc2e144b94c3c454590deda659` (2026-11-10) |
 | driver installed for this run | Playwright **1.65.1** (Python side) |
 | browser channel measured | `msedge` — **Microsoft Edge 157.0.4341.46**, `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`, probed with `msedge.exe --version` |
 | build the browser loaded | `web/dist` built 2026-11-13T22:33 (+0800 local) by `pnpm install --frozen-lockfile && pnpm build`, pnpm 9.15.9, Node v24.16.0 |

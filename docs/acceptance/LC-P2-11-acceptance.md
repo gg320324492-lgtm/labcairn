@@ -134,7 +134,7 @@ is about. **The mutation was then re-applied, and it was caught.**
 
 ## 5. What was measured, and on what tree
 
-**Local, incremental, at commit `826cc49` plus this record's own commit.**
+**Local, incremental, at commit `1485a84` plus this record's own commit.**
 Thirty guidance witnesses (twelve rules, fifteen retrieval, three
 distillation), the migration suite's twelve, the demonstration's two, the
 store's parity checks — all green, under the suite's environment rules
@@ -397,7 +397,7 @@ reading of real material that wrote nothing to it. No statement text is
 quoted here or anywhere in this record: a version's words are named by length
 and digest, because the material is the owner's unpublished work.
 
-**What landed** (`d6cf117`, wired in `f21ebe0`, merged at `00a8072`):
+**What landed** (`1fc9caf`, wired in `793c848`, merged at `23d77cd`):
 `read_guidance_rule_version(context, rule_id=…, version=…)` selects the
 row at `(rule_id, version)` and refuses a version the memory does not
 hold. The sources, the counterexamples and the checks are stored
@@ -412,7 +412,7 @@ its commit carried `application/guidance.py` and the tests only, so the
 read existed in the module and was not an operation of the layer. It was
 committed after the four witnesses were re-measured here, not before.
 
-**What was measured, on this tree (`00a8072`).** `tests/test_guidance_rules.py`
+**What was measured, on this tree (`23d77cd`).** `tests/test_guidance_rules.py`
 and `tests/test_application_layer.py`: **134 passed**, with the worktree's
 own `src` first on `PYTHONPATH` — proved by printing
 `labcairn.application.__file__` in the same interpreter, since the venv's
@@ -431,7 +431,7 @@ green again after restore):
 | a version the memory does not hold is accepted | the refusal witness alone |
 | the highest-version read moved to the oldest row | the highest-version witness alone |
 
-**The ledger after the merge** (`witness_ledger e71dc51 00a8072`): 3279
+**The ledger after the merge** (`witness_ledger e71dc51 23d77cd`): 3279
 test functions before, 3283 after, **LOST — none**, the four additions
 named. The merge added 180 lines and deleted none, which is why nothing
 could be swallowed this time; that is not how the check is satisfied.
@@ -445,7 +445,7 @@ rather than to use the door.
 **And one witness is red on this tree, by design and not because of this
 piece.** `test_the_costs_belong_to_the_tree_they_were_measured_on`
 fails naming **`tests/test_cli.py`** — measured, not inferred: the run
-on `00a8072` says *"these files changed since the costs were measured at
+on `23d77cd` says *"these files changed since the costs were measured at
 0a8f391…, and each costs more than the partition's slack (57s):
 tests/test_cli.py"*. The reason it names that file and not the two this
 piece changed is the witness's own construction: it walks **the files

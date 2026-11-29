@@ -1,16 +1,16 @@
 # LabCairn — Threat Model
 **Anchors:** 53 — every converted pointer below carries the words it cites.  
 **Gate:** G5 (Public alpha) · **Work order:** LC-P1-14 · **Task:** T05
-**Subject:** `main` @ `26f161e` · **Date:** 2026-10-25
+**Subject:** `main` @ `c9c0261` · **Date:** 2026-10-25
 **Status:** the boundary this document draws, with the evidence for each line.
 
-> **Anchor note (added 2026-11-12).** `26f161e` is a real commit and is an
-> ancestor of `8ddd8b0`, the commit that first added this file on 2026-10-25 —
+> **Anchor note (added 2026-11-12).** `c9c0261` is a real commit and is an
+> ancestor of `df8c18d`, the commit that first added this file on 2026-10-25 —
 > but it does not contain this file (`git cat-file -e
-> 26f161e:docs/THREAT-MODEL.md` exits 128). The subject line therefore names the
+> c9c0261:docs/THREAT-MODEL.md` exits 128). The subject line therefore names the
 > tree the threat model's *subject matter* was measured on, not a revision a
 > reader can open to see this document. The document is a dated review of that
-> tree, and every claim below is about `26f161e`; it is not a statement about
+> tree, and every claim below is about `c9c0261`; it is not a statement about
 > the current checkout.
 
 ---
@@ -871,7 +871,7 @@ real paid provider credential; skipped wherever the owner has not named one"*
 
 **It has run.** Three times on 2026-10-28 against `MiniMax-M3.1-Flash` over an
 Anthropic-protocol endpoint — twice locally and once on GitHub, dispatch
-40663728369 at `0adfbe3` — with the same endpoint fingerprint each time:
+40663728369 at `d69c3d9` — with the same endpoint fingerprint each time:
 `tool_calls` and `usage_reporting` **ok**, both structured-output capabilities
 **unsupported** for a reason that is the client's, not the endpoint's (§6.9).
 The records differed only in `observed_at`.

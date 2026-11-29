@@ -359,7 +359,7 @@ files exist, shard count matches the matrix, balance not shortened, job
 names distinct) are green. The fix after the next runner run is
 `python .github/remeasure_shards.py <run-id>`.
 
-**The full suite on this worktree, measured at `4cf0634`:** 4661 passed,
+**The full suite on this worktree, measured at `644a33a`:** 4661 passed,
 5 skipped, 6 failed in 2399.27 s. One failure is the expected shard-cost
 red above. The other five are `test_outsider_path.py` (4) and
 `test_no_reference_leakage.py::test_wheel_installs_clean_and_imports`

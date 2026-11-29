@@ -21,7 +21,7 @@ round; a re-review gets a new id.
 **Tree this form was finalised at:** worktree
 `E:\LabCairn\.claude\worktrees\silly-margulis-65e484`, branch
 `claude/silly-margulis-65e484`, HEAD
-`a7cde5999a9db1524e2ec5514685b449e43de4b1` (printed by `git rev-parse HEAD`
+`a7c35fd7c9eac8da79878043198009550a0b4e18` (printed by `git rev-parse HEAD`
 immediately before this file was written).
 
 ## 0. The rules this form carries
@@ -75,7 +75,7 @@ reviewer designation is now `LabCairn`** — the project's own name
 replaces the personal designation everywhere the trial records name a
 reviewer.) as the named human
 reviewer on 2026-11-16 (recorded in `docs/handoff/CURRENT.md` and
-`docs/changelog/phase-3.md` at commit `17a1abf73f254843cf54e62b5687fb7e884c62bc`).
+`docs/changelog/phase-3.md` at commit `b700f8e1004ad806fdad0a02f4c739bae9b0d45a`).
 Form field F-05's placeholder (`[enter: owner-designated name]`) is a
 blank to be filled at review time, not an unresolved decision; the
 designation it waits on now exists. The designation does not complete any

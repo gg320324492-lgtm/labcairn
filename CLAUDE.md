@@ -56,10 +56,10 @@ spent on the whole of a body of work rather than on each piece of it.
 **What it does not change.** `main` is a protected branch, so a pull
 request is how anything reaches it, and the **seventeen required checks**
 (reading taken from GitHub on 2026-11-11 at
-`6b3211ae631c7c9548ca160615f88daa6da7d5dd`, re-read on 2026-11-18 at
-`69be18efc52e08c19087db61de9ecdc9a8257772` with the same fifteen names, and
+`a6e6a01fc5f6e7e318e2701deafe9bcf2b4d21f6`, re-read on 2026-11-18 at
+`1efc289a54369912f0761e0e057599d65146f794` with the same fifteen names, and
 read again on 2026-11-18 at
-`ac362d2cb5536d05372cf02b49a499036efd2952` with seventeen — the owner added
+`47ff60dc127900e762abd35de3a5f7349744d7c9` with seventeen — the owner added
 the two `shard 5` legs that day) have to pass
 on it. The count is a **reading, not a constant**:
 
@@ -190,11 +190,11 @@ is the worst possible arrangement for a suite whose cost is spread unevenly.
 only.** The `lint` job runs `ruff check .`, `ruff format --check .` and
 `mypy --strict` on Ubuntu with no matrix. The same three commands used to
 run in every shard job (2026-11-02, when the shard matrix was the five-way
-one: `e5472f8fdb5739d37e1c997546784aa38255329c`): one lint error turned
+one: `7f73eb4eb437cb40a26bed42559756cad408cfc6`): one lint error turned
 every shard red, and the work was paid for once per shard. **`lint` is a
 required check**: it is one of the
 seventeen required contexts read from GitHub on 2026-11-18 at
-`ac362d2cb5536d05372cf02b49a499036efd2952` and recorded in
+`47ff60dc127900e762abd35de3a5f7349744d7c9` and recorded in
 `.github/CI.md` and in the reading file
 `docs/ci/required-checks-reading.json`. Before that reading this document
 recorded the job as optional until the owner added it, and the owner had. **No workflow file can
@@ -207,7 +207,7 @@ still the slowest shard (Windows). What the split removes is ten duplicate
 runs, not minutes.
 
 **And the count is measured as well.** Six shards were tried on 2026-10-25
-(the six-shard matrix `d8f5788512318c8e9b8b85d13357867749a353f6`), and the
+(the six-shard matrix `e897bef2633bc2487bddd3b8c741ad05fe1e3314`), and the
 best arrangement their costs allow was a balance factor of 1.603; on that
 tree five was better, and a sixth shard only added a job without shortening
 the wall clock. **That reading is 2026-10-25's, and it was overtaken**: the

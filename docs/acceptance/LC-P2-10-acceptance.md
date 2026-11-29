@@ -421,7 +421,7 @@ of one annotator's output by the other**. The one channel that was open is
 the manifest's `issue_key`, and §6 says what it did.
 
 **The shard costs were re-measured from the runner's own log** — CI run
-`41062950360`, on commit `5499ede`, its ten `python-quality` job logs read
+`41062950360`, on commit `ec1c50f`, its ten `python-quality` job logs read
 for the per-file seconds pytest's `--durations=0` puts there. **The four
 new test files are in the table with apportioned shares**, because the log
 does not name them; the rest of the table is the runner's own measurement.
@@ -431,7 +431,7 @@ is set by `tests/test_cli.py` alone (278 seconds of a 959-second suite).
 
 **`ruff check`, `ruff format --check` and `mypy --strict` are clean**, and
 **the full suite is green locally** — **4166 passed and 5 skipped in 38
-minutes** on the tree at `0f5e29c`, **with one test that failed and was then
+minutes** on the tree at `a9e7ccc`, **with one test that failed and was then
 shown to be the machine rather than the property.** It is
 `tests/test_fault_injection_e2e.py::test_a_crash_through_the_cli_leaves_the_task_state_on_disk`,
 and it failed **while opening a database**:
@@ -445,9 +445,9 @@ re-run, not the exit code.
 
 **A further attempt to carry the whole suite over the final tree failed,
 and the failures are the machine's.** (The attempt before it, the night
-before, on the tree at `9228f25`, had failed the same way — 99 tests and 57
+before, on the tree at `1574e8a`, had failed the same way — 99 tests and 57
 errors — and was discarded without entering this record as evidence.) The
-run on the tree at `73dbd06` lost **100 tests, 59 errors and 66 extra
+run on the tree at `d5caead` lost **100 tests, 59 errors and 66 extra
 skips in 20 minutes 51 seconds**, and the fingerprint is the one this
 record already knows: **`3221225794`, which is `0xC0000142`, "DLL
 initialisation failed" — Windows refusing to start a new process.** It
@@ -461,16 +461,16 @@ the failed tests between them — were re-run on their own, twice, each with
 its own basetemp, and passed 35 and 35.** The machine measurement agrees:
 the nonpaged pool stood at **6.72 GB** (this machine carries a known
 driver leak), with **453 processes**, while a spawn after the run works.
-**The run at `0f5e29c` got through because the pool was still under the
+**The run at `a9e7ccc` got through because the pool was still under the
 threshold; two failed attempts later it is not**, and only a restart
 clears this machine's leak.
 
 **So this record says it plainly: the full suite has not been measured as
 one run on the final tree, and the reason is the machine, not the tree.**
 What the final tree carries instead is the chain: the suite green at
-`0f5e29c`; the two witnesses added since measured green on their own,
+`a9e7ccc`; the two witnesses added since measured green on their own,
 mutation-checked (M33–M34), and green inside the broken run itself; and
-**the bytes between `0f5e29c` and `73dbd06` outside `docs/` and `tests/`
+**the bytes between `a9e7ccc` and `d5caead` outside `docs/` and `tests/`
 are none** — the product under test did not change; only the records and
 the two witnesses did.
 
@@ -490,7 +490,7 @@ never pinned the field in its life — and every other consumer is safe
 because they compare a corpus with itself on one machine; **the gold
 manifest's hash is the first binding that crosses platforms, so it was
 the first to fall.** The corpus tests were added to the branch after
-`5499ede`, the tree of the previous runner run, so this run was the
+`ec1c50f`, the tree of the previous runner run, so this run was the
 binding's first. **The fix pins `create_system = 3`** and the manifest's
 four hashes are recomputed over the pinned bytes — on the machine that
 recorded them, and now on every machine that regenerates them.
@@ -503,20 +503,20 @@ the work is in the tree, and the owner's rule is that a run is spent on a
 whole body of work rather than on each piece of it.
 
 **Every number here is anchored to the tree it was measured on.** The shard
-costs were read from the runner's log for `5499ede`; the local suite run and
+costs were read from the runner's log for `ec1c50f`; the local suite run and
 the twenty-nine mutations were run on `claude/p2-lc-p2-10-plans` at
-`1e601a8`, the commit before this record was amended. **The three later
+`4438e36`, the commit before this record was amended. **The three later
 mutations (M30–M32) were run separately, on the tree as it stands after the
 manifest's `issue_key` was renamed and the arbiter's rule was added**, and
 that tree is not the one the other twenty-nine were measured on — so this
 record names two trees rather than one. **And the suite run above is a
-third**: it is the tree at `0f5e29c`, which carries the arbiter's rule and
+third**: it is the tree at `a9e7ccc`, which carries the arbiter's rule and
 the renamed key. **The two mutations after it (M33–M34) were run on the tree
 that also carries the external readings**, and the parts of the suite those
 two mutations touch — the gold set's four files and the status consistency
 file, 312 witnesses — were re-run there and are green. **The two isolation
 re-runs that judged the broken suite were run on the tree as it stands
-now, `73dbd06`, with a clean working tree at that commit** — the last
+now, `d5caead`, with a clean working tree at that commit** — the last
 anchor this record names.
 
 ## 6. The limits, and what is not done

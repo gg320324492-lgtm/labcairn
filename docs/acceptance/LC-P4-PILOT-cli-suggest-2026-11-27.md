@@ -3,7 +3,7 @@
 **Ticket:** LC-P4-PILOT (the CLI route to a model, for material that carries
 no comments)
 **Date:** 2026-11-27.
-**Tree:** based on `main` @ `9d3d4a7` ("Merge the removal's naming event into
+**Tree:** based on `main` @ `6459121` ("Merge the removal's naming event into
 main"), worktree `youthful-villani-266836`, Windows 11 Pro (10.0.26300 x64),
 Python 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no

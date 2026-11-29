@@ -75,7 +75,7 @@ on:
   # The evaluation harness runs on a schedule, not on every pull request.
   # A full offline run costs about 40 minutes on an Ubuntu runner (measured
   # per-file costs in `.github/ci-shards.json`, anchored at
-  # a7cde5999a9db1524e2ec5514685b449e43de4b1), and
+  # a7c35fd7c9eac8da79878043198009550a0b4e18), and
   # the twelve shard jobs already run the same files; adding it to
   # `pull_request` would make it the wall-clock bottleneck for a report that
   # can be produced periodically instead. The job is `evaluation`, below.
@@ -108,7 +108,7 @@ jobs:
     # 2 platforms × 6 shards). Without this guard, every scheduled run
     # would also repeat the static checks and all twelve shards. The figure
     # this comment printed before 2026-11-15 was "eleven" (five shards plus
-    # `lint`); six was rejected on 2026-10-25 at `5a4d8e9` on the costs of
+    # `lint`); six was rejected on 2026-10-25 at `61de5e3` on the costs of
     # that tree, and the matrix stayed `[0, 1, 2, 3, 4]` until 2026-11-15,
     # when the `test_cli.py` split made a six-shard partition balance
     # (1.03 Ubuntu / 1.00 Windows) and the matrix became
@@ -197,7 +197,7 @@ jobs:
         #
         # **Six shards, after the floor file was split.** One file was the
         # floor: `tests/test_cli.py` cost 647.24 seconds on the Windows runner
-        # and 350.60 on Ubuntu at a7cde5999a9db1524e2ec5514685b449e43de4b1
+        # and 350.60 on Ubuntu at a7c35fd7c9eac8da79878043198009550a0b4e18
         # (`.github/ci-shards.json`'s previous anchor), and no arrangement of
         # the other files made the shard it sat in any shorter, so a sixth
         # shard only added a job. On 2026-11-15 the file was split into
@@ -211,7 +211,7 @@ jobs:
         # not "the shards are equal".
         #
         # The split files' costs in the table are runner measurements
-        # anchored at eaf3ae58e95fb11df6eb6d35b5f48e03ddc2fa4d (the remains of
+        # anchored at 754d9768110d1d105bc46665f84020d2922d021b (the remains of
         # `test_cli.py` cost 0.03 seconds on Windows and 1.21 on
         # Ubuntu), re-measured by this workflow's own run;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
@@ -368,7 +368,7 @@ jobs:
 
       # Lint and type checking run once, in the `lint` job above. They used
       # to be repeated here, in all ten shard jobs (2026-11-02, when the
-      # matrix was five shards: e5472f8fdb5739d37e1c997546784aa38255329c): one lint error turned ten checks
+      # matrix was five shards: 7f73eb4eb437cb40a26bed42559756cad408cfc6): one lint error turned ten checks
       # red, and the same three commands were paid for ten times. The counts
       # are the measurement of that revision, not today's.
 
@@ -432,7 +432,7 @@ jobs:
   # the Phase 1 blocker table with its denominators. It is not on
   # `pull_request` because a full offline run costs about 65 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at eaf3ae58e95fb11df6eb6d35b5f48e03ddc2fa4d, sum to 2494.8 s over the
+  # at 754d9768110d1d105bc46665f84020d2922d021b, sum to 2494.8 s over the
   # five offline classes), and the twelve shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.

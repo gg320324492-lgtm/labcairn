@@ -43,7 +43,7 @@ into Phase 4 with its closing owner:
 
 | # | Carried item (Phase 3 record) | Phase 4 owner | Closing condition in Phase 4 terms |
 |---|---|---|---|
-| 1 | Strip-stage OOXML malformation — **FIXED** at `ce1f2f0…`; product `src/labcairn/editing/strip.py`, 7 witnesses (`tests/test_editing_strip.py`); closed | — (closed; regression-watched by the existing witnesses) | None — stays closed unless a witness fails |
+| 1 | Strip-stage OOXML malformation — **FIXED** at `353dcb2…`; product `src/labcairn/editing/strip.py`, 7 witnesses (`tests/test_editing_strip.py`); closed | — (closed; regression-watched by the existing witnesses) | None — stays closed unless a witness fails |
 | 2 | No apply/publish stage (rows 1/3/6 measured gaps) | **P4-CAP** (§7.1–7.3 of the plan) | The ten-step apply/publish loop runs end to end on the pilot paper; the four deliverables bind to one task, input version and output version; cancel/timeout/lock/interrupt/restart-recovery verified |
 | 3 | Row-7 named gap — one real model (LC-P3-06 `BLOCKED`) | **P4-CAP** (§7.2) | One authorised real model generates suggestions on the desensitised sample under §5's budget/stop conditions, with retry and fallback; model suggestions stored separately from human approvals |
 | 4 | First-launch supply gap — **closed for 0.0.2+** (adjudicated 2026-11-22) | — (closed) | None — the 0.0.2+ installer materialises a live `resources/shell-env.json`; regression-watched by the installer smoke |
@@ -64,11 +64,11 @@ re-stated in the trial record), and Phase 2's `real_model_smoke = NOT RUN`
 Frozen at this ticket's commit:
 
 - **Code baseline:** the Phase 3 exit commit lineage — `main` at the merge
-  of PR #221 (`a8a822f…`), which carries the exit decision `15c7a18…`, the
-  strip fix `ce1f2f0…` and the final sweep `cf26a4e…`.
+  of PR #221 (`a8a822f…`), which carries the exit decision `39db0d1…`, the
+  strip fix `353dcb2…` and the final sweep `cf26a4e…`.
 - **Baseline installer lineage:** 0.0.3
   (`681607c7de0a2963016ff461e8999cef4fda369fa27b896475b70f6466874588`,
-  354,088,228 B, built from `ce1f2f0…`; install / HKCU registration /
+  354,088,228 B, built from `353dcb2…`; install / HKCU registration /
   `shell-env` materialisation / uninstall smoke passed 2026-11-22).
 - **Reference hosts:** WPS Office 12.1.0.29690 and Microsoft Office 2019
   (16.0.17932.21140) on Windows 11 Pro (10.0.26300), machine

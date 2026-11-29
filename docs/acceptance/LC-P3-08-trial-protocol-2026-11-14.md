@@ -20,7 +20,7 @@ fixes, before the trial runs, which evidence satisfies which execution-plan
 **Tree this protocol was written at:** worktree
 `E:\LabCairn\.claude\worktrees\silly-margulis-65e484`, branch
 `claude/silly-margulis-65e484`, HEAD
-`a7cde5999a9db1524e2ec5514685b449e43de4b1` (printed by `git rev-parse HEAD`
+`a7c35fd7c9eac8da79878043198009550a0b4e18` (printed by `git rev-parse HEAD`
 immediately before this file was written).
 **Status:** PROTOCOL FIXED. The trial itself stays blocked on the
 owner-supplied real-material inputs registered in §7; nothing in this record
@@ -271,7 +271,7 @@ this protocol cites them by address and never quotes one as if it were here.
   cite is [`LC-P3-05-install-drill-2026-11-14.md`](LC-P3-05-install-drill-2026-11-14.md)
   (installer `LabCairn Setup 0.0.0.exe`, 234 325 233 B, sha256
   `9805be54821ae8af549bb7cd2e3c9924186550127005130004680e4ff5e155c4`,
-  drilled from `main` at `7a44f569ceafb4c5c284c183e764f53b8f6ad1af` —
+  drilled from `main` at `f1756840738f94d1520c2f6d0625fcbffce67858` —
   values printed in that record). Its known supply gap — the installed
   package ships `shell-env.template.json` and no `shell-env.json`, so the
   first launch needs one operator action — is carried into the trial's
@@ -390,7 +390,7 @@ replaces the personal designation everywhere the trial records name a
 reviewer.) as the
 named human reviewer on 2026-11-16, recorded in
 `docs/handoff/CURRENT.md` and `docs/changelog/phase-3.md` at commit
-`17a1abf73f254843cf54e62b5687fb7e884c62bc`. Registry row 4's
+`b700f8e1004ad806fdad0a02f4c739bae9b0d45a`. Registry row 4's
 designation prerequisite is therefore resolved; the row itself stays as
 written, because the reviewer's reading is still a future act. Rows 1,
 2, 3, 5, 6 and 7 remain PENDING-OWNER — each names a live act or

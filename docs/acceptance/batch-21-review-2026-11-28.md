@@ -4,7 +4,7 @@
 product cannot reach, a witness for the hashes the records cite, and the
 gate's verdict on the command line.
 **Date:** 2026-11-28.
-**Tree:** `b56f999` (`main`, and `origin/claude/delivery-phase5`).
+**Tree:** `4947598` (`main`, and `origin/claude/delivery-phase5`).
 **Status:** local evidence and one CI run. The checklist is
 `docs/review-checklist-2026-11-14.md` (R1–R6); R7 is this batch's own.
 **The windows.** Two of the three were finished by sessions the owner
@@ -15,7 +15,7 @@ the other two.
 
 ## What each window did
 
-- **The status the product cannot reach** (`aa920a9`).
+- **The status the product cannot reach** (`ad8aa6b`).
   `store.advance` is the only writer of `verified_by_rule`, and **nothing in
   `src/` calls it**: the six surfaces produce `planned`, `extracted` and
   `user_attested`, so the reachable state machine is **three states wide** —
@@ -23,11 +23,11 @@ the other two.
   The record names the three options with their costs and **does not choose
   for the owner**. The witness (`tests/test_surface_status_reach.py`) reads
   `src/` with `ast`, so the gap is watched rather than described.
-- **The gate's verdict on the command line** (`4145ad3`, `9eb017a`,
-  `d094802`). `labcairn task report` now draws the gate's verdict beside the
+- **The gate's verdict on the command line** (`21a8152`, `65fc501`,
+  `dab92db`). `labcairn task report` now draws the gate's verdict beside the
   receipt: the verdict, the ids it judged, the ids it did not judge, and the
   findings count. Seven witnesses and an acceptance record.
-- **A witness for the hashes the records cite** (`94bf9b6`). The
+- **A witness for the hashes the records cite** (`ddc8799`). The
   delivery-line rewrite re-pointed seventy-two citations in eighteen files
   with a script of its own, and **no witness in the tree could tell a right
   commit from a wrong one** — both are ancestors of a branch, and only
@@ -209,11 +209,11 @@ its marker; with the deadline removed from the helper, that witness **fails**
 deadline of its own.
 
 **One consequence is still open, and it is red.** The shard costs were
-measured at `b56f9994`, so
+measured at `49475980`, so
 `tests/test_ci_shard_coverage.py::test_the_costs_belong_to_the_tree_they_were_measured_on`
 **fails on this commit** — measured, not predicted. The same witness was
-green at the parent commit `f39b96b`, so the red is this change and nothing
-else: `b56f9994..HEAD` touches `tests/` in `5d54391` and nowhere else.
+green at the parent commit `37624ea`, so the red is this change and nothing
+else: `49475980..HEAD` touches `tests/` in `6ab8ab2` and nowhere else.
 `tests/test_drill_rewrite_interrupted.py` is the Ubuntu partition's
 structural bottleneck, and its recorded cost — 1209.03 s — *is* the hang that
 was fixed; the file now costs 24.41 s. The re-measurement is

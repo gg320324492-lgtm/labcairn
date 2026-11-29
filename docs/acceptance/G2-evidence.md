@@ -1,7 +1,7 @@
 # G2 — Acceptance evidence (LC-P1-05, LC-P1-06, LC-P1-07)
 
 **Status:** implemented and merged; **the blocking clause is now met** — see "The clause that was not met".
-**Merged:** LC-P1-05 `917f844` · LC-P1-06 `3c2269e` · LC-P1-07 `a6c6671` · demo `f944767` · integration `10f26e4`
+**Merged:** LC-P1-05 `ba10c2b` · LC-P1-06 `2dd7081` · LC-P1-07 `dabcea7` · demo `c46e651` · integration `a49fcd6`
 **Date:** 2026-10-16
 
 ## What was built

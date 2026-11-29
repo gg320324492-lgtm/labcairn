@@ -5,7 +5,7 @@
 `E:\LabCairn\.claude\worktrees\musing-cray-46abd9`; the worktree's own path
 is named here because this is a local run record, not a public-boundary
 document).
-**Base:** `4855ea6` (LC-P3-03's merge into `main`).
+**Base:** `38e66dd` (LC-P3-03's merge into `main`).
 **Head of this work:** the last commit on this worktree branch when the
 record was written; its full SHA is printed by `git rev-parse HEAD` in the
 checkout, and the six code/evidence commits are `3d3a8ea…` (the binding and
@@ -27,10 +27,10 @@ authored in the test tree.
 |---|---|---|
 | 17 witnesses (two new files) | Windows 11 Pro 10.0.26300, CPython 3.12, local venv at `E:\LabCairn\.venv`, `PYTHONPATH` pointed at this worktree's `src` | `python -m pytest tests/test_binding_loop.py tests/test_binding_loop_refusals.py --basetemp=E:\labcairn-local\tmp\b404\btN` → **17 passed** (`bt33`; repeated `bt6` through `bt32` while the code was being fixed). |
 | The whole suite (first full run) | same machine, same interpreter, `PYTHONPATH` pointed at this worktree's `src` | `python -m pytest --basetemp=E:\labcairn-local\tmp\p304-suite\bt1` → **13 failed, 5093 passed, 26 skipped** in 1783.85 s, at `62c02c9…`. Every failure was re-run individually and classified — see §5. |
-| The whole suite (verification runs) | same machine, same interpreter | After the classification's fixes landed (`2bb9f35…`): `tests/test_outsider_path.py tests/test_readme_accuracy.py` → **48 passed** (`bt16`); `tests/test_ci_shard_coverage.py` + the partition witness → **4 failed** — the registration reds §3 rule 3 expects, naming only the two new files (`bt17`); `tests/test_no_reference_leakage.py::test_wheel_installs_clean_and_imports` → **passed** when run without `PYTHONPATH` (`bt7`), failed with it (`bt6`) — see §5 item 3. |
+| The whole suite (verification runs) | same machine, same interpreter | After the classification's fixes landed (`b450fa8…`): `tests/test_outsider_path.py tests/test_readme_accuracy.py` → **48 passed** (`bt16`); `tests/test_ci_shard_coverage.py` + the partition witness → **4 failed** — the registration reds §3 rule 3 expects, naming only the two new files (`bt17`); `tests/test_no_reference_leakage.py::test_wheel_installs_clean_and_imports` → **passed** when run without `PYTHONPATH` (`bt7`), failed with it (`bt6`) — see §5 item 3. |
 | Six counter-mutations | same machine | `run_mutations.py` in `E:\labcairn-local\tmp\p304-mutations`; each patch applied to the product module with raw bytes, one witness run, module restored. All six ended **RED** — see §4. |
-| The witness ledger | same machine | `python scripts/witness_ledger.py 4855ea6 62c02c9` → **LOST — none**; **ADDED — 17**. |
-| The witness ledger at the merge itself | same machine, run 2026-11-14 by the G2/G3 review | `python scripts/witness_ledger.py 4855ea6 2dce121` → **LOST — 1; ADDED — 52**. The LOST row is `test_the_events_panel_reports_the_stream_live_on_a_service_that_has_none`, **renamed** by `4afb829` (the O6 record commit, brought in by the other parent) to `…_says_the_stream_was_refused_…`; the ledger counts names, so a rename is a LOST+ADDED pair. The property is intact under its new name — both bodies assert the same refusal behaviour, and the rename is what the O6 record describes. No witness was lost; the merge-time reading was never recorded here before 2026-11-14, and this line closes that gap. |
+| The witness ledger | same machine | `python scripts/witness_ledger.py 38e66dd 62c02c9` → **LOST — none**; **ADDED — 17**. |
+| The witness ledger at the merge itself | same machine, run 2026-11-14 by the G2/G3 review | `python scripts/witness_ledger.py 38e66dd 06db23c` → **LOST — 1; ADDED — 52**. The LOST row is `test_the_events_panel_reports_the_stream_live_on_a_service_that_has_none`, **renamed** by `232e11e` (the O6 record commit, brought in by the other parent) to `…_says_the_stream_was_refused_…`; the ledger counts names, so a rename is a LOST+ADDED pair. The property is intact under its new name — both bodies assert the same refusal behaviour, and the rename is what the O6 record describes. No witness was lost; the merge-time reading was never recorded here before 2026-11-14, and this line closes that gap. |
 | The workbench | same machine | `pnpm typecheck`, `pnpm lint`, `npx vitest run` in `web/` → **14 files, 129 tests passed**, lint clean; re-verified after the prettier fix (`ReviewView.test.tsx` 5 passed). |
 
 Every pytest run set `TEMP`, `TMP` and `TMPDIR` to
@@ -130,7 +130,7 @@ shard-cost re-measurement is owed from a runner log, not a local timing.
 
 - `test_application_layer.py::test_no_module_outside_the_layer_reaches_past_it`:
   the binding reaches the store and was not named in
-  `_ALLOWED_STORE_READERS`. Fixed at `2bb9f35…` in the same commit as the
+  `_ALLOWED_STORE_READERS`. Fixed at `b450fa8…` in the same commit as the
   reason: it is the paper domain's operation, joining the chain's operations
   beside it, and the policy is asked before the material is read.
 - `test_readme_accuracy.py::test_readme_commands_run` (and, through the same
@@ -138,7 +138,7 @@ shard-cost re-measurement is owed from a runner log, not a local timing.
   window ran had missed the support module's import order and the review
   panel's prettier style; the README's own verified commands
   (`uv run ruff check .`, `pnpm format:check`) caught what the per-file run
-  did not. Both fixed at `2bb9f35…`, and the outsider path re-run from that
+  did not. Both fixed at `b450fa8…`, and the outsider path re-run from that
   commit's HEAD → **48 passed**.
 
 **Class C — measurement-environment artefacts, not failures (2 families).**
@@ -151,7 +151,7 @@ shard-cost re-measurement is owed from a runner log, not a local timing.
   broken; the environment around it was.
 - `test_outsider_path.py`'s six, in the first full run: the walk clones the
   repository **HEAD**, and the fixes of Class B were still uncommitted, so
-  the clone carried the format slips. After committing (`2bb9f35…`) the
+  the clone carried the format slips. After committing (`b450fa8…`) the
   whole file passes from the new HEAD (`bt16`). Within the first run these
   were the same Class-B failures seen through a clone; nothing in them was
   independent of the tree.

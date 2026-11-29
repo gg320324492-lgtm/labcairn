@@ -3,7 +3,7 @@
 **Record reviewed:** `docs/acceptance/LC-P2-07-fidelity-baseline.md` (the DOCX
 revision-fidelity baseline, the reader `src/labcairn/material/ooxml.py`, the
 double-read fix of §5.6 and corpus fixture 30), as it stands in this branch.
-**The tree reviewed:** `e10359e`, the branch tip this review worked in.
+**The tree reviewed:** `d5fa9f8`, the branch tip this review worked in.
 **Platform:** Windows 11 (10.0.26300) AMD64.
 **Interpreter:** the repository's virtualenv at `E:\LabCairn\.venv` (CPython
 3.12) with `PYTHONPATH` pointed at this worktree's `src/` — `import labcairn`
@@ -57,7 +57,7 @@ and the re-measurement form (B) reddens as the record says.
 - **The extraction version moved as claimed.** `_parser_version()` computed
   on this tree returns `38e0d9591c8e2a9a13c913b5f2b5f0f3` — the record's
   "after" value, unchanged since the fix, which also means §5.6's statement
-  that the fix's value is the hash of `ooxml.py` at `f4a7e94` still holds
+  that the fix's value is the hash of `ooxml.py` at `482401c` still holds
   for this tree.
 - **The reader has no write path.** A scan of `src/labcairn/material/ooxml.py`
   for every string on the no-write witness's forbidden list finds none, and

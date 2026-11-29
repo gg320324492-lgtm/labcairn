@@ -335,7 +335,7 @@ The other two are **not** this sweep's:
 
 * `tests/test_ci_shard_coverage.py::test_the_costs_belong_to_the_tree_they_were_measured_on`
   fails because `tests/test_drill_rewrite_interrupted.py` changed since the
-  shard costs were measured, and that change came from `5d54391c` — *"Give
+  shard costs were measured, and that change came from `6ab8ab27` — *"Give
   the drill tests' wait a deadline, and make the injector fire on the write
   it names"* — which is on `main` and is not this sweep's work.
   **Verified by running that one test on the pristine tree** (this sweep's

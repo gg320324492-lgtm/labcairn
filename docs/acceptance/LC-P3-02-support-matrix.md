@@ -1,6 +1,6 @@
 # LC-P3-02 — DOCX structure support matrix (2026-11-08)
 
-**Date:** 2026-11-08. **Head:** `bbed26cf0c0468c0bc625542bd94ac9f0bd948ad`.
+**Date:** 2026-11-08. **Head:** `91cb4f557ff526e0ef939b8a8aa3a7620feba575`.
 **Type:** dated record for the support table in
 `docs/plans/PHASE_3-work-orders.md` §5. The class list is
 `labcairn.editing.survey.StructureClass`; the verdicts are
@@ -135,7 +135,7 @@ and its media part present. The findings behind issues
 [#191](https://github.com/gg320324492-lgtm/labcairn/issues/191) and
 [#192](https://github.com/gg320324492-lgtm/labcairn/issues/192) are
 `CLOSED-READY` on this evidence (`scripts/closeout_12_rows.py` at
-`e7d2d50`, run `20261121T040422Z`, with the owner's declarations on file);
+`7c7c7f7`, run `20261121T040422Z`, with the owner's declarations on file);
 the issues themselves are closed on GitHub by the owner. Issue
 [#190](https://github.com/gg320324492-lgtm/labcairn/issues/190) is not among
 them: its row is a WPS rendering limitation, not a defect in the documents
@@ -145,5 +145,5 @@ that day's observation (SHA-256 `b24f22e5…`, unchanged) — and the twelve new
 rows are recorded beside it as an append record on the same 27 columns,
 under `E:/labcairn-local/rerun12-merge-kit-20261118/`. The rerun's record is
 [`LC-P3-02-twelve-row-rerun-2026-11-21.md`](LC-P3-02-twelve-row-rerun-2026-11-21.md)
-(commit `a8fd307`); its closure table and per-issue map are under
+(commit `eef5fb3`); its closure table and per-issue map are under
 `E:/labcairn-local/rerun12-merge-kit-20261118/`.

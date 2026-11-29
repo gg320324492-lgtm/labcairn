@@ -3,7 +3,7 @@
 **Work order:** LC-P1-06 (checkpoint, operation reconciliation and revision) —
 the debt G2's acceptance recorded, not one of the work order's own clauses
 **Gate:** G2
-**Subject:** this branch over `c19a83d`
+**Subject:** this branch over `9993dd3`
 **Date:** 2026-11-02
 **Verdict:** the debt is paid locally; one measurement is outstanding (the CI
 shard cost for the new test file, which must come from a runner)

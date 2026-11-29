@@ -3,7 +3,7 @@
 **Ticket:** LC-P4-PILOT (pilot preparation, prerequisite material)
 **Status:** `MEASURED — the format is written down from the code that reads it, and the example below is the file one real request went through on 2026-11-25.`
 **Measured:** 2026-11-25, on the tree at
-`ea2a7711bd4523b5f53930a6bbf75e6f4ca77d81` (worktree `angry-poincare-b31569`),
+`4b44a7221126d54fd860ba78ec58d8a867608736` (worktree `angry-poincare-b31569`),
 Windows 11 Pro (10.0.26300 x64), Python 3.12.10.
 **Related:** the owner's signed record,
 [`LC-P4-PILOT-model-authorisation-draft.md`](../plans/LC-P4-PILOT-model-authorisation-draft.md);

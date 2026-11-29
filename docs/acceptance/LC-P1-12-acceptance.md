@@ -3,14 +3,14 @@
 **Work order:** LC-P1-12 — the Typer CLI and the local FastAPI + React
 workbench.
 **Verdict:** **PASS WITH NOTES**.
-**Reviewed against:** the merged state of `main` at `8fe7466` (PR #92) with
+**Reviewed against:** the merged state of `main` at `0e36264` (PR #92) with
 the ingestion operation (PR #93) —
 the one application layer the three surfaces call, the Typer CLI, the local
 FastAPI service with its three guards, the React workbench, and the
 end-to-end smoke path that demonstrates them agreeing.
 **And, at the gate's close, against the tree the gate's independent
-reviewers verified:** the four round-five fixes composed at `9a6319e`, at
-**`9381036af0104172f16fe94a6edd2e8cb6d9ae04`**.
+reviewers verified:** the four round-five fixes composed at `e0cd261`, at
+**`57f6ed559a1795a5475e73bc90a2d41eb6e4d7e6`**.
 **Reviewer:** Claude, the same party that specified the work, dispatched the
 implementation and wrote the fixes. **This is not an independent review** —
 see "Reviewer independence" below, and the same caveat LC-P1-09's,
@@ -28,8 +28,8 @@ the gate's independent review**, which covered this work order; see
 ## Verification actually run
 
 - **The whole suite on the gate's tree**, at the four round-five fixes
-  composed in `9a6319e` and verified by the gate's own reviewers at
-  **`9381036af0104172f16fe94a6edd2e8cb6d9ae04`**: **3289 passed, 3 skipped and 1 failed**, 29 min 32 s, of
+  composed in `e0cd261` and verified by the gate's own reviewers at
+  **`57f6ed559a1795a5475e73bc90a2d41eb6e4d7e6`**: **3289 passed, 3 skipped and 1 failed**, 29 min 32 s, of
   **3293 collected** — **fourteen more than the previous round's 3279**, and
   the fourteen are the witnesses the gate's round-five fixes added; none was
   removed. **The one failure is not the tree's**: it is the `--basetemp`
@@ -50,7 +50,7 @@ the gate's independent review**, which covered this work order; see
   Windows-drive assertion that is meaningless on POSIX — and **the tree
   that closes the gate is green**, where the tree the reviewers measured had
   one red that was the `--basetemp` trap and not the tree.
-- **The whole suite on the merged tree this review names** (`6035dbf`):
+- **The whole suite on the merged tree this review names** (`7cbf616`):
   **3173 passed, 3 skipped**, 990 s, and **no xfails left** — the ingestion
   gap's strict xfail came off with its fix. The three skips are pre-existing
   and explain themselves: a provider credential this machine does not have,
@@ -347,14 +347,14 @@ notes, one of the blockers sitting directly under the gate's own exit test —
 survive**: the witnesses for one of the blockers **had been deleted by this
 gate's own composition**, and the demonstration's own comparison of the two
 surfaces was unwatched. It was re-verified four more times — **BLOCKED**,
-**BLOCKED**, **FAIL**, and **BLOCKED** again at `47259e0`, where the four
+**BLOCKED**, **FAIL**, and **BLOCKED** again at `11d97b7`, where the four
 fixes in that commit were real and three of them were unwatched.
 
 **Every finding is fixed, and the reviewer re-ran its own mutations against
 the fixed code.** The [gate review](G4-acceptance.md) carries the whole
 ledger — every round, every mutation count, every finding and the named
 witness that holds it — and it names the commit this gate closed on:
-**`9381036af0104172f16fe94a6edd2e8cb6d9ae04`**. **The gate is closed, with the verdict PASS WITH NOTES**,
+**`57f6ed559a1795a5475e73bc90a2d41eb6e4d7e6`**. **The gate is closed, with the verdict PASS WITH NOTES**,
 and this work order's row can be marked done on the strength of **that**
 review and not of this one.
 

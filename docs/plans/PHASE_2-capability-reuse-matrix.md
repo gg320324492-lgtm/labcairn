@@ -2,7 +2,7 @@
 
 **Anchors:** 19 — every converted pointer below carries the words it cites.
 
-**Date:** 2026-10-29 · **Base commit:** `66dde87` (the merge of PR #125) ·
+**Date:** 2026-10-29 · **Base commit:** `f961ba1` (the merge of PR #125) ·
 **Scope:** what Phase 1 already provides that Phase 2's mentor-trajectory
 mainline can build on, what must be extended, and what must **not** be reused.
 
@@ -472,7 +472,7 @@ the same refusal discipline for pages it cannot read.
 ## 6. Verification of this matrix
 
 Every claim in §2–§4 names a file and a line. The ones that matter most were
-checked against the tree at `66dde87`:
+checked against the tree at `f961ba1`:
 
 | Claim | How it was checked |
 |---|---|
@@ -489,7 +489,7 @@ checked against the tree at `66dde87`:
 | the migration head is `0008_c2_profile` | `migrations/versions/` listing |
 
 **What is not verified by this matrix.** Every row above is a reading of
-**the tree as it stood at `66dde87`**, and no number in it was measured by
+**the tree as it stood at `f961ba1`**, and no number in it was measured by
 running Phase 2 code — because the matrix is about what Phase 2 would
 *build on*, and that is a reading of what exists. The performance-related
 claims in §3.6 and §3.7 are quoted from the Phase 1 records they name
