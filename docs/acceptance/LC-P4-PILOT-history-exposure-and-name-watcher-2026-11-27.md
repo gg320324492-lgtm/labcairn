@@ -6,7 +6,7 @@ exposure, costed).
 host was rewritten against a fresh measurement of the host's state, and two
 numbers in this record were corrected; see
 `docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md`.
-**Tree:** `e6d6abafbc50d9bc93ab6fff0746733079b55ec4` (worktree `sad-proskuriakova-79abb4`), Windows 11 Pro
+**Tree:** `b425005568bed02236e5a327d9eef767cdbd7fdf` (worktree `sad-proskuriakova-79abb4`), Windows 11 Pro
 (10.0.26300 x64, AMD64), Python 3.12.13.
 **Status:** local evidence only. No push, no pull request, no CI run, no
 merge, and no history rewritten. This record measures and costs; it does
@@ -14,7 +14,7 @@ not act on the published history.
 **Scope:** the exposure measurements are about the **remote** refs
 (`origin/main`, `origin/claude/delivery-phase5`, the `refs/pull/*` set) and
 are therefore independent of the local commits this window adds; the
-tree-side measurements are about the tree at `e6d6abafbc50d9bc93ab6fff0746733079b55ec4`.
+tree-side measurements are about the tree at `b425005568bed02236e5a327d9eef767cdbd7fdf`.
 
 **What is claimed here.** Two things, and only those. First, the tree's two
 name mechanisms, stated precisely: what each catches and what it lets past,
@@ -107,12 +107,12 @@ document, and both are reachable from a public ref:
 
 | commit | date | the document | Han runs | characters | UTF-8 bytes | redacted at the tip by |
 |---|---|---|---|---|---|---|
-| `0160ed5` | 2026-11-01 | `docs/acceptance/second-corpus-absorption.md` | 3 | 20 | 60 | `4867b4d` |
-| `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` | 2026-11-27 | `docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md` | 5 | 26 | 78 | `6635c274ab30e05cdd25aefa83c1214f1e3f6508` |
+| `e67269a` | 2026-11-01 | `docs/acceptance/second-corpus-absorption.md` | 3 | 20 | 60 | `f0f9cdb` |
+| `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` | 2026-11-27 | `docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md` | 5 | 26 | 78 | `80bc7e53a50cd88ca95f59e57664cf0ee4d1376a` |
 
 **A correction to this table, measured on 2026-11-30.** The second row's
 figures are the figures of the blob the rewrite **replaced**, not of the
-one the commit `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` holds. That commit
+one the commit `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` holds. That commit
 was the id the 2026-11-28 rewrite **gave** the delivery line's commit, and it
 holds the clean document: the blob it now holds is
 `14e08b34c64764cfe0eb88a6a7fc1b4057d747b4`, with **0** Han runs. The
@@ -130,7 +130,7 @@ the file carries the same blob `14e08b34…` on both sides of it. The clean
 document was never a redaction of that file — **it is the file as it was
 first written**, and the name-bearing blob reached `main` because the
 delivery line was **rewritten** on 2026-11-28, not because a later commit
-redacted it. The first row's column is right: `4867b4d` did redact the
+redacted it. The first row's column is right: `f0f9cdb` did redact the
 document it names (the blob changes from `0de14566…` to `a77c2b07…` across
 that commit).
 
@@ -144,13 +144,13 @@ with no credential, answers **HTTP 200** with the runs in the body. The
 counts and byte lengths above are what was measured; the characters
 themselves are not printed here, in a commit, or in any other file.
 
-The redactions (`4867b4d`, `6635c274ab30e05cdd25aefa83c1214f1e3f6508`) cleaned the **tree tips** only; the
+The redactions (`f0f9cdb`, `80bc7e53a50cd88ca95f59e57664cf0ee4d1376a`) cleaned the **tree tips** only; the
 blobs stayed in history, and history is what the remote serves. A name is
 material, so this is a disclosure, not a stale tree.
 
 **Which public refs carry the name.**
 
-| ref | `0160ed5` | `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` |
+| ref | `e67269a` | `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` |
 |---|---|---|
 | `origin/main` | yes | no |
 | `origin/claude/delivery-phase5` | yes | yes |
@@ -158,14 +158,14 @@ material, so this is a disclosure, not a stale tree.
 | `refs/pull/225/head` | yes | yes |
 | `refs/pull/225/merge` | yes | yes |
 
-Of the **220** public `refs/pull/*/head` refs, two carry `0160ed5`
-(`#224`, `#225`) and one carries `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` (`#225`). The repository has
-**0** forks today. `0160ed5` is in the default branch already; `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41`
+Of the **220** public `refs/pull/*/head` refs, two carry `e67269a`
+(`#224`, `#225`) and one carries `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` (`#225`). The repository has
+**0** forks today. `e67269a` is in the default branch already; `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e`
 is not — it reaches `main` only when pull request #225 merges.
 
 **A correction to that count, measured on 2026-11-30.** The repository has
 **221** `refs/pull/*/head` refs and **2** `refs/pull/*/merge` refs now, and
-**89** of the pull refs carry `0160ed5` — every pull request merged since
+**89** of the pull refs carry `e67269a` — every pull request merged since
 2026-11-01, not two. The "two" above names the two pull requests this
 record was reasoning about; it reads as a count of all the refs that carry
 the commit, and it is not one. The rewrite's own measurement says the same
@@ -198,17 +198,17 @@ step is outside this window's authority.
 A rewrite re-hashes every commit from the named commit forward, and every
 tracked citation of a re-hashed commit dangles. Measured:
 
-- **Rewriting `main` to drop `0160ed5`** re-hashes **1088** commits
-  (the range from `0160ed5` to the `origin/main` tip), **252** of them
+- **Rewriting `main` to drop `e67269a`** re-hashes **1088** commits
+  (the range from `e67269a` to the `origin/main` tip), **252** of them
   merge commits. Tracked-document citations inside that range: **414**
   distinct commit ids across **126** files, the upper bound of what would
   dangle. The assertions that would redden are the **ancestor** checks —
   a "measured at" or "describes the tree at" anchor is legal only while
   the revision is an ancestor of `HEAD`, and every one of them
   (`test_status_consistency.py` holding the six "measured at" anchors
-  `3eeede3`, `ee74bba`, `9309b1a`, `0b9a7dd`, `6d70361`, `8760ab6` and
+  `a29e0eb`, `384eb2f`, `109d791`, `a1f9e54`, `5446df8`, `3fcfbf6` and
   the board-cited merge commits; `test_ci_shard_coverage.py` holding the
-  required-check reading revisions `1e183b1`, `ec3870e`, `f11fc33` and
+  required-check reading revisions `6b3211a`, `69be18e`, `ac362d2` and
   the shard cost anchor) stops being satisfied. The **existence**
   checks ("cites a commit that is in this checkout") would still be
   satisfied, because the old objects stay reachable through the other
@@ -216,11 +216,11 @@ tracked citation of a re-hashed commit dangles. Measured:
   matters. A force-push to the protected `main` also requires the owner
   to relax branch protection, and it invalidates the open pull request
   #225.
-- **Rewriting the delivery line to drop `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41`** re-hashes **21**
-  commits (from `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` to the `delivery-phase5` tip). Tracked
+- **Rewriting the delivery line to drop `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e`** re-hashes **21**
+  commits (from `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` to the `delivery-phase5` tip). Tracked
   citations inside that range: **24** across **8** files, **17**
   distinct. It would also require closing and recreating pull request
-  #225 and one new run. It does **not** reach `0160ed5`, which is already
+  #225 and one new run. It does **not** reach `e67269a`, which is already
   in `main`.
 
 ## A name, not a credential
@@ -242,9 +242,9 @@ breach to contain. What follows:
 
 | Option | What it does | Measured cost | What it does not do |
 |---|---|---|---|
-| **1. Do nothing.** | Both names stay anonymously fetchable; `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` also enters `main` when #225 merges. The tree tips and the pilot's records stay clean, and the new total-Han pin watches the tree going forward. | 0 — no commits, no refs, no run. | Reach any copy of the name. |
-| **2. Rewrite the delivery line only** (drop `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` from `origin/claude/delivery-phase5`, recreate #225, request a host purge), **before** #225 merges. | The second leak stops reaching `main`; the delivery tip no longer serves the blob. | 21 commits re-hashed; 24 tracked citations in 8 files (17 distinct) re-measured; #225 closed and recreated; one new run; a host-side purge for the old objects. | `0160ed5`, already in `main`, is untouched. |
-| **3. Rewrite both** (drop `0160ed5` from `main` and `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` from the delivery line, request a host purge). | The only option that removes **both** names from the default branch's tips. | 1088 commits re-hashed (252 merges); 414 tracked citations in 126 files re-measured (upper bound); the required-check revisions, the shard cost anchor and the six `test_status_consistency` "measured at" anchors all move; a force-push to protected `main` under relaxed branch protection; the open PR #225 closed and recreated; a host-side purge — the 220 `refs/pull/*/head` refs (nearly all merged PRs) keep the old objects reachable, so the purge is the only step that reaches them. | Erase cached or already-cloned copies outright; the purge is best-effort. |
+| **1. Do nothing.** | Both names stay anonymously fetchable; `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` also enters `main` when #225 merges. The tree tips and the pilot's records stay clean, and the new total-Han pin watches the tree going forward. | 0 — no commits, no refs, no run. | Reach any copy of the name. |
+| **2. Rewrite the delivery line only** (drop `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` from `origin/claude/delivery-phase5`, recreate #225, request a host purge), **before** #225 merges. | The second leak stops reaching `main`; the delivery tip no longer serves the blob. | 21 commits re-hashed; 24 tracked citations in 8 files (17 distinct) re-measured; #225 closed and recreated; one new run; a host-side purge for the old objects. | `e67269a`, already in `main`, is untouched. |
+| **3. Rewrite both** (drop `e67269a` from `main` and `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` from the delivery line, request a host purge). | The only option that removes **both** names from the default branch's tips. | 1088 commits re-hashed (252 merges); 414 tracked citations in 126 files re-measured (upper bound); the required-check revisions, the shard cost anchor and the six `test_status_consistency` "measured at" anchors all move; a force-push to protected `main` under relaxed branch protection; the open PR #225 closed and recreated; a host-side purge — the 220 `refs/pull/*/head` refs (nearly all merged PRs) keep the old objects reachable, so the purge is the only step that reaches them. | Erase cached or already-cloned copies outright; the purge is best-effort. |
 
 None of these was performed when this record was written, and none was
 recommended as the owner's: the record states the measured cost of each so
@@ -265,7 +265,7 @@ kept the merges (`--rebase-merges`), and **two commit messages that cited a
 hash the rewrite moves were corrected in the same pass**, so no message
 names a commit that no longer exists. The old commit
 `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` became
-`6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41`, and the delivery tip
+`9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e`, and the delivery tip
 `40609d659fc434556fbd8f88ddd8bc4c3e04f3d4` became
 `fbffd9a16fad…`.
 
@@ -297,7 +297,7 @@ it by its id** — `HTTP 200`, measured, and the body was not read.
 
 **What it did not reach.**
 
-- `0160ed5` is in `main` and was not touched, by this option's own terms.
+- `e67269a` is in `main` and was not touched, by this option's own terms.
 - **The history `main` already holds.** Measured on 2026-11-28, with the
   tree's own definition of a name-shaped run (one surname and one title),
   over `origin/main` and the delivery head: **17 blobs in 4 files**
@@ -338,7 +338,7 @@ the request cannot do.**
 >
 > **2.** The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
 > `docs/acceptance/second-corpus-absorption.md`, last held by the commit
-> `0160ed57d385d08e6fb27d89d8e4c643e783cae7` (2026-11-01). This one is
+> `e67269a0e6726a0afcc10aac2efae1313a946106` (2026-11-01). This one is
 > **still reachable**: it is an ancestor of the default branch and of 89 of
 > the repository's pull-request refs, whose heads are points in the history
 > before a rewrite. We are preparing a rewrite of the default branch that
