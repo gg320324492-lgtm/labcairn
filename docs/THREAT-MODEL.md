@@ -414,7 +414,7 @@ OpenAPI document at `/openapi.json` — is generated locally and is served.
 | Path | Destination | Evidence |
 |---|---|---|
 | Model request | The configured provider's `base_url` | `src/labcairn/providers/pydantic_models.py:122` — `return httpx.AsyncClient(transport=transport, timeout=settings.timeout_s, limits=limits)` — the only place an `httpx.AsyncClient` is **constructed** in the tree. (The other mention, `src/labcairn/providers/usage_capture.py:235` — `client = httpx.AsyncClient(transport=HttpxUsageSniffer(inner))`, is an example inside a docstring, not code.) |
-| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3338` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
+| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3399` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
 
 **There is no telemetry, no update check, no CDN fetch, no analytics, no
 font download.** `src/labcairn/sources/`, `src/labcairn/material/`,
@@ -863,11 +863,11 @@ docstring, and it is now accurate in a different way.** The witness is
 `LABCAIRN_PROVIDER_SMOKE_KEY` and `LABCAIRN_PROVIDER_SMOKE_MODEL`, and a
 credential that merely happens to sit in a developer's environment —
 `ANTHROPIC_API_KEY`, say — does not satisfy it. The predicate is itself
-witnessed in the unit class (`tests/test_provider_credentials.py:362` — `def test_the_live_smoke_is_configured_only_by_the_named_variables() -> None:` and
-`tests/test_provider_credentials.py:398` — `assert live_settings({SMOKE_KEY_ENV: FAKE_KEY}) is None, (`), because a rule that gates a class
+witnessed in the unit class (`tests/test_provider_credentials.py:365` — `def test_the_live_smoke_is_configured_only_by_the_named_variables() -> None:` and
+`tests/test_provider_credentials.py:401` — `assert live_settings({SMOKE_KEY_ENV: FAKE_KEY}) is None, (`), because a rule that gates a class
 cannot be checked only inside that class. The marker is registered as *"needs a
 real paid provider credential; skipped wherever the owner has not named one"*
-(`pyproject.toml:331` — `requires_provider: needs a real paid provider credential; skipped wherever the owner has not named one`).
+(`pyproject.toml:401` — `requires_provider: needs a real paid provider credential; skipped wherever the owner has not named one`).
 
 **It has run.** Three times on 2026-10-28 against `MiniMax-M3.1-Flash` over an
 Anthropic-protocol endpoint — twice locally and once on GitHub, dispatch
