@@ -14,6 +14,9 @@ Python 3.12.10 (a worktree-local `.venv`, created by `uv sync --frozen`).
 merge. **This window changed nothing under `src/` and nothing under
 `tests/`** — it measured and recorded. **§6.1 below is a later window's
 account**: it closed the gap §6 measured, and it changed `src/` and `tests/`.
+**§6.2 below is a third window's account**: it replayed the round on the
+pilot's own material now that the remedy can be carried out, and it changed
+nothing at all.
 
 **The tree the round ran against.** The `.venv` in this worktree was created
 by `uv sync --frozen` and its editable install names this worktree's own
@@ -457,6 +460,51 @@ module path the tests load before it touches anything, because the `.venv`'s
 editable install names the **main checkout** — a mutation applied to the
 worktree and measured against the main checkout comes back green and means
 nothing.
+
+### §6.2 The gap, closed on real material: the round that replayed the round
+
+**This is a later window's account, written after the relocation landed.**
+§6 above measured the gap on the pilot's own material and found that no
+surface could carry out the remedy's second half. §6.1 above is the
+measurement of the surface that was built to carry it out. **Neither is a
+measurement of the remedy running**, and that is what this section is.
+
+**The record that holds the measurement:**
+`docs/acceptance/LC-P4-PILOT-round-replay-relocated-2026-11-29.md`.
+In short:
+
+- **The remedy was run on the pilot's own material, and the report came
+  back.** The material was moved — one byte, the way §5 above moved it —
+  the report refused with the remedy in its message, the material was
+  ingested again, the claim was relocated, the claim was re-verified or
+  re-attested, and the report was **written, with the claim cited**, at a
+  receipt whose staleness says `current`. **The round did that four times
+  over, to four different digests**, so the remedy was exercised repeatedly
+  rather than once.
+- **The relocation moves the binding and the status together**, on both
+  kinds of record: the pilot's own attested claim, and a second claim the
+  round recorded on the same material and verified with a rule.
+- **The old verdict stops counting and the log says so.** The rule-verified
+  record's log reads `c1 → pass`, then `c1 → not_checked` naming the new
+  bytes, then a fresh `c1 → pass` after the re-verification.
+- **The remedy is two passes, not one.** The relocation makes a record
+  *claimable*; only the verify door or the attestation door makes it
+  *citable*. The report written between the two passes states the claim
+  **with its status beside it** — `(extracted)` — and the gate's
+  `unjudged_records` names it. **§6.1 above predicted this** ("a task that
+  moved its material needs **two** passes over its claims, not one"), and the
+  measurement confirms it.
+- **The gate's part is measured too**: it re-verifies and does not take the
+  log as it stands, and a disagreement between the log and the re-run is
+  **one drift finding** that names the check, the verdict the log records
+  and the verdict the re-run reaches, and refuses the report.
+- **Both surfaces were driven on the same drifted record**: the console
+  command and the API route move the same record the same way, and the
+  second call on an already-moved record gets the same refusal from both.
+
+**So the gap §6 measured is closed on real material** — not by an argument,
+and not by a test, but by a report that was written over a file that had
+moved.
 
 ## 7. The advisor loop, and the abstention path the tree gained
 
