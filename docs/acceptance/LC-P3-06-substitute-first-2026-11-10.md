@@ -3,10 +3,10 @@
 **Date:** 2026-11-10.
 **Branch:** `claude/nice-merkle-5b4007` (worktree
 `E:\LabCairn\.claude\worktrees\nice-merkle-5b4007`).
-**Base:** `4855ea66d71ea8363aa578e7ca6b00e03efde7de`.
-**Code head:** `06d8c7544aeb7daaf12bce704fbf1053418f3d0b` (two commits:
-`0b4cf89` product modules, `06d8c75` witnesses and registration).
-**Final head of this work:** `899da8368a66449dcdfe301759c6ef2a9f804e2d`,
+**Base:** `0c5e99c25ed7c59c972350fcc2844f3eb21aed73`.
+**Code head:** `f2ca290ea2d3cfb697f32dd62731154d320a6a0e` (two commits:
+`104a0f9` product modules, `f2ca290` witnesses and registration).
+**Final head of this work:** `6553666c1903c75bc53250bb7a0490881a7512d0`,
 the record commit; the follow-up correction changes only this heading
 block. The full SHA of any later head is printed by `git rev-parse HEAD`
 in the checkout.
@@ -203,7 +203,7 @@ refusals. No status was read from a pipeline.
 2. **The shard freshness witness is expected red for a file this window did
    not touch.** `tests/test_ci_shard_coverage.py::test_the_costs_belong_to_the_tree_they_were_measured_on`
    reports `tests/test_application_layer.py` on `windows-latest` as changed
-   since `fc6d65b64d5ff5a010d476725aca6b4660bccfa1`. That file was changed by
+   since `a0a5ab3b20d788802dc2d28700e6789eaf521173`. That file was changed by
    LC-P3-03's landed batch; this window registered its own two files and
    changed none of `test_application_layer.py`. It is the commander's
    re-measurement, per the G1 precedent.

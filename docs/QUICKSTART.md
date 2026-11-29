@@ -420,7 +420,7 @@ The run says this in its own output, and the report carries it:
   between two surfaces.
 - **The event stream was not consumed by the walk.** It was not consumed
   *then* because the workbench did not read it — a limit closed on 2026-11-02
-  by `37591c7` ([release notes §2.5](RELEASE-NOTES.md)), and the file this
+  by `3b858d6` ([release notes §2.5](RELEASE-NOTES.md)), and the file this
   bullet used to cite for the omission, `web/src/api/paths.ts`, now says the
   opposite. **What still holds is the bullet above it: the walk never starts a
   browser**, so the stream the page reads is witnessed by

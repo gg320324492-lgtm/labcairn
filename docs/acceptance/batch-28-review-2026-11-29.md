@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-28 — replay the round, and say whether the gap
 the round of 2026-11-28 found is closed on real material.
 **Date:** 2026-11-29.
-**Tree:** the window's commits merged into the local `main` (`71fc7aa5`).
+**Tree:** the window's commits merged into the local `main` (`aa426871`).
 **Status:** local evidence. The batch's shard costs are red until a runner
 re-measures them.
 

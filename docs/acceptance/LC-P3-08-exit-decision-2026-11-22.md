@@ -41,13 +41,13 @@ the assembled evidence — not a reader's conversion of a blocker.
 ## Field 2 — The commit the decision reads
 
 ```text
-Commit read by this decision: 15c7a18993e51c8b529eebd067148bc6dc21b557
+Commit read by this decision: eb8605773102f9b7beee72922469fa1a72749d35
 ```
 
 Printed by `git rev-parse HEAD` immediately before this record was written.
 The trial record (with the strip-fix close-out) and the signed review form
 both stand at this commit; the review read the trial record at its own
-printed commit `268d6793e5e5eb81fbb0539401a806d37aea139b`, and the only
+printed commit `15c7646fd485a56b7f80e16d3d84623677011021`, and the only
 commits between are the review forms themselves, the CJK-ceiling
 registrations, the strip fix and its witnesses, and this record's own
 close-out updates — none of which changes the trial-day evidence.
@@ -233,7 +233,7 @@ recorded obligations, each with its closing condition.
 
 ```text
 Owner (participant, advisor, and named reviewer's designator):
-  signed 2026-11-22, at commit 15c7a18993e51c8b529eebd067148bc6dc21b557
+  signed 2026-11-22, at commit eb8605773102f9b7beee72922469fa1a72749d35
 Verdict: PASS WITH NOTES
 Scope: closes Phase 3's §4 acceptance. Does not close LC-P3-06, does not
   rewrite Phase 2's real_model_smoke = NOT RUN, and does not release

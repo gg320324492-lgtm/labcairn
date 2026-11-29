@@ -4,7 +4,7 @@
 the tree that has gained the claim relocation, and measured against the
 pilot's own material).
 **Date:** 2026-11-29.
-**Tree:** `5197a7376ad7705c9322411efc79db374aec6001`, the commit this work
+**Tree:** `3042d0ea5d4430aba76dde91a3240239936f11aa`, the commit this work
 sits on; the change is the commit that carries this record. Worktree
 `.claude/worktrees/mystifying-heisenberg-655120`, branch
 `claude/mystifying-heisenberg-655120`. Windows 11 Pro (10.0.26300 x64,

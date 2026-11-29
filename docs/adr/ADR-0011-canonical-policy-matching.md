@@ -147,7 +147,7 @@ fails only the seventh test.
 
 Ratification approves the execution of §C5 described above. It does not close
 these, which are open as of the merge. The first two were measured against the
-tree at `729a84a`, not inferred:
+tree at `48ce946`, not inferred:
 
 - **`filter_listing`'s resolver is optional, so the unsound path stays
   reachable.** Contract 6 requires that a caller without a resolver keeps the

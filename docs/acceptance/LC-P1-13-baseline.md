@@ -6,7 +6,7 @@ baseline) · **Subtask:** T09 — the competitor baseline, at the scope
 §1.4.3 settles.
 **Status of the work order:** this document was written while LC-P1-13 was
 `NOT STARTED`. The board now records the work order **`PASS WITH NOTES`** —
-delivered at `72154cd` and `3852cde`, and reviewed by two independent reviewers who
+delivered at `1255ddf` and `47e48e1`, and reviewed by two independent reviewers who
 wrote none of its fixes ([the gate review](G5-acceptance.md)). **What this document
 still does not do is claim its own clause is discharged**, and §6 is the reason:
 half of the work order's baseline sentence is deferred and half is outstanding.
@@ -107,7 +107,7 @@ real HTTP provider behind a capability gate and a budget pre-flight. **What
 is missing is a credential configured in this tree, and the owner's
 authorisation to spend money on one** — which is §1.4.2's decision, and it is
 not this document's to make. **The project has held a credential once**: the
-live probe at `b237751` ran on one the owner supplied, and nothing of it was
+live probe at `6ace4a4` ran on one the owner supplied, and nothing of it was
 committed. *(Corrected 2026-10-28: **twice now** — the same owner supplied one
 for the probe that ran from the suite on that date, and again, nothing of it was
 committed. The tree still holds no credential, and CI still reads none.)*
@@ -329,7 +329,7 @@ an implementation that is not LabCairn's.
 **The measured value, and where it comes from.** The harness's recorded
 run of this measurement is in
 [`LC-P1-13-evaluation.md`](LC-P1-13-evaluation.md) §5, at the tree
-`37ae3663d28555b6b760416f10630a81b3ec1ecb`:
+`98749dc6186c74c9a58bd9e5b8da0fa41d83f018`:
 
 | The protocol's metric | Value | Witnesses' score |
 |---|---|---|
@@ -423,7 +423,7 @@ work: the dishonest document is the one that is never written.**
 ### 3.6 A fresh measurement on this tree
 
 **The numbers in §3.2, §3.3 and §3.4 are anchored to T01's run at
-`37ae366`.** This subtask re-ran the harness on the tree this document is
+`98749dc`.** This subtask re-ran the harness on the tree this document is
 committed to, so those figures can be read against a tree that still
 describes them rather than carried forward across a merge.
 
@@ -431,7 +431,7 @@ describes them rather than carried forward across a merge.
 
 | | |
 |---|---|
-| tree | **`977a19b2bd744a4cd87a862cc126b7d258394f24`** — the second commit of this document |
+| tree | **`491879cea15d02287ec268f20a2613b6e918bf20`** — the second commit of this document |
 | command | `python -m tests.evaluation --out E:/labcairn-local/evaluation-t09` |
 | machine | Windows 11 (AMD64), Python 3.12.13 |
 | wall clock | 1451.6 s |
@@ -479,7 +479,7 @@ two as the recorded run and for the same reasons (§3.3).
 **Every difference is accounted for by a file that arrived in the gate's
 merge**, and none of them is a change in the product's behaviour:
 
-| Class | at `37ae366` | at `977a19b` | The difference |
+| Class | at `98749dc` | at `491879c` | The difference |
 |---|---|---|---|
 | Unit | 1469/1470 (45 files) | **1510/1511** (46 files) | **+41 cases**, and the file count +1 — `test_public_fixtures.py` (T00's witness over the public corpus) |
 | E2E | 86/86 (2 files) | **102/102** (3 files) | **+16 cases**, file count +1 — `test_outsider_path.py` (T03's outsider-path witness) |
@@ -577,7 +577,7 @@ reports for the class itself is unchanged: **NOT RUN**, with its reason.
 **And cost and model name are NOT MEASURED for the same reason**: no real
 provider ran **in the harness's run**, so there is no cost to report, and the
 offline run's model is not a declared model, version and parameter set. *(The
-one live call this project has made — `b237751`, 2026-10-16 — was a capability
+one live call this project has made — `6ace4a4`, 2026-10-16 — was a capability
 probe outside the harness, and it records no cost against this run.)*
 
 **Corrected 2026-10-28.** Two things in this section were overtaken. The class
@@ -821,7 +821,7 @@ statement from "delivered", and it is the one this document makes.
 
 ### The blocker table, re-measured on the tree the gate closes on
 
-| The Phase 1 blocker | Status at `c362317` | Witnesses | What the status means |
+| The Phase 1 blocker | Status at `8ff10db` | Witnesses | What the status means |
 |---|---|---|---|
 | New user cannot complete a task from a clean environment following README. | **HELD** | 4 | every witness was collected and passed |
 | Any unauthorized file write/escape or unconsented private-network disclosure. | **FAILED** | 4 | 3 of 114 witness cases did not pass, and **all three are skips**: the POSIX half of a platform pair, and the two 8.3 short-name witnesses, which a volume that generates no short names skips. **No single runner of the CI matrix carries all of them.** |

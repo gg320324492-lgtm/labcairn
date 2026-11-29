@@ -1,6 +1,6 @@
 # LC-P3-02 - real-sample half-loop (2026-11-10)
 
-**Date:** 2026-11-10. **Branch:** `claude/lc-p302-real-half-resume-20261110`. **Base head:** `47a6d8d98f44c215599a9672734326d504fd3ce7`.
+**Date:** 2026-11-10. **Branch:** `claude/lc-p302-real-half-resume-20261110`. **Base head:** `8106a5cd8739164ba093da77eefa3cd241eebd53`.
 **Type:** dated machine-side evidence record for section 5.9 and the section 14 item 4 real-material half.
 **Status:** COMPLETE.
 
@@ -13,7 +13,7 @@ This is the exact status sentence the completion report quotes. It names the 42-
 ## Branch roles
 
 - branch carrying this work and its checkpoints: `claude/lc-p302-real-half-resume-20261110`
-- branch the task was originated from: `claude/compassionate-torvalds-5c5fee` (head `92ee1d0c19571ae901471813d9afd1af1a060913`)
+- branch the task was originated from: `claude/compassionate-torvalds-5c5fee` (head `365babb050a6a04cc91ace37d7a8adfeac5d7cf0`)
 
 the originated window wrote no commits; the measured half-loop, its dated record and its batch checkpoints live only on this branch. Both branches are named here so neither side is dropped at review-merge time.
 

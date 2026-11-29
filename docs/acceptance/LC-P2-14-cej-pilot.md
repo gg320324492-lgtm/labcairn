@@ -22,7 +22,7 @@ under `E:\labcairn-local\cej-pilot\`, beside the read-only material. The tests
 use synthetic sentences written for this file's purpose; no sentence from the
 material is in the tree.
 
-**Measured:** 2026-11-05 on `main` at `fc06cee7e79f20e831c9412f880e30fb323a8b30`,
+**Measured:** 2026-11-05 on `main` at `01ce84be58aebbfe23b8f18f3ca3a08c3041206e`,
 on Windows 11 (AMD64), Python 3.12.13. The recon that named the material and
 the two gap types is `E:\labcairn-local\batch7-recon\RECON.md` (chain-external).
 

@@ -7,7 +7,7 @@ phase's exit gate (*"measured capability gain against a frozen P1
 baseline"*) now has the denominator it was missing.
 
 **Measured:** 2026-11-02 on the tree at
-`81babd51685c5dc72152fb424b1543e74c787140` (main after PR #143), on
+`db39f580c2a84e344b66b995a9e1e7ccdf6a241a` (main after PR #143), on
 Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.13, by
 
 ```
@@ -31,7 +31,7 @@ printed beside a later run's.
 ## The run
 
 The run recorded here is the **canonical** one: it ran on the main
-checkout at `81babd5`, with no `PYTHONPATH` set, so the repository's
+checkout at `db39f58`, with no `PYTHONPATH` set, so the repository's
 clean-room witnesses (the outsider path, the wheel install) ran the way
 they are designed to run, importing the installed package rather than a
 development tree. `git status --porcelain` was clean while the harness

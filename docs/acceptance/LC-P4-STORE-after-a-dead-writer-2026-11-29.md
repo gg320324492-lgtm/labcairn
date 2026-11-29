@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-29 — make a store that a child left mid-write
 openable by the next connection.
 **Date:** 2026-11-29.
-**Tree:** `eaf3ae58e95fb11df6eb6d35b5f48e03ddc2fa4d` — the commit this work sits
+**Tree:** `f0187a5fe56eff60bdd8b69acb9dd9e5accffdba` — the commit this work sits
 on; the change is the commit that carries this record. Worktree
 `.claude/worktrees/blissful-cohen-66d4ee`, branch
 `claude/blissful-cohen-66d4ee`. Windows 11 Pro, Python 3.12.13 (the main
@@ -82,8 +82,8 @@ what this change is:
 
 | # | the brief's failure | re-measured on 2026-11-29 |
 |---|---|---|
-| 1 | the two drill files hang at zero CPU on a `readline()` with no deadline | **already fixed.** `4610c560` gave every wait in the tree a deadline; `tests/test_drill_interrupted_writes.py` + `tests/test_drill_rewrite_interrupted.py` → **9 passed in 31.15 s** |
-| 2 | `tests/test_fault_injection_e2e.py` fails with `disk I/O error` on `PRAGMA journal_mode=WAL` | **not reproducible as stated** — the file → **8 passed in 69.07 s**. **But the error itself is**, and it is the *same* error: reverting this change reproduces `disk I/O error` at `session.py:188` (§1.5). The `busy_timeout`-before-`journal_mode` ordering that the session module's own comment names was already in `56ea354a`, so what was left was the *other* half: who switches the store |
+| 1 | the two drill files hang at zero CPU on a `readline()` with no deadline | **already fixed.** `e7d19d95` gave every wait in the tree a deadline; `tests/test_drill_interrupted_writes.py` + `tests/test_drill_rewrite_interrupted.py` → **9 passed in 31.15 s** |
+| 2 | `tests/test_fault_injection_e2e.py` fails with `disk I/O error` on `PRAGMA journal_mode=WAL` | **not reproducible as stated** — the file → **8 passed in 69.07 s**. **But the error itself is**, and it is the *same* error: reverting this change reproduces `disk I/O error` at `session.py:188` (§1.5). The `busy_timeout`-before-`journal_mode` ordering that the session module's own comment names was already in `1a9525ff`, so what was left was the *other* half: who switches the store |
 | 3 | `tests/test_pilot_workspace_migration_rehearsal.py::test_the_hand_that_recovers_the_failed_operation` fails with `unable to open database file` on the `DROP TABLE` | **not reproducible.** The file → **13 passed in 22.97 s**; the one test alone → **5 of 5 runs passed** |
 
 So **this change closes one of the three** — failure 2, whose error it
@@ -386,7 +386,7 @@ already closed by other windows and the third does not fail on this machine
 
 | # | the failure | closed here? |
 |---|---|---|
-| 1 | the drill files hang on a `readline()` with no deadline | **no — and it was not this defect.** Closed by `4610c560`, which gave every wait a deadline. The hang was a *wait* defect, not a store defect |
+| 1 | the drill files hang on a `readline()` with no deadline | **no — and it was not this defect.** Closed by `e7d19d95`, which gave every wait a deadline. The hang was a *wait* defect, not a store defect |
 | 2 | `disk I/O error` on `PRAGMA journal_mode=WAL` after a kill | **yes — the instance, measured.** Reverting this change reproduces the exact error on the exact line: `disk I/O error` at `session.py:188`, which is `PRAGMA journal_mode=WAL`. The mechanism is measured: the mode was left to the first connection, so the *writer* switched the store, so the next connection met a half-torn-down `-shm` with a pragma that writes |
 | 3 | `unable to open database file` on the `DROP TABLE` that repairs a failed operation | **the class, yes; the instance, unproven.** The failure did not reproduce here. What this removes is a store that cannot be opened, and it states R1 — the next connection opens the family whole and recovers it — so the *repair* is the next connection's job and not a test's |
 

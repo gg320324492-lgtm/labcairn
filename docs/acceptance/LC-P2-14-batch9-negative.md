@@ -17,7 +17,7 @@ and written in the test files themselves; the material is referred to only as **
 and only by counts and shapes. The reconnaissance that names the material and its shapes is
 chain-external (`E:\labcairn-local\batch9-recon\RECON.md`).
 
-**Measured:** 2026-11-05 on the worktree branch over `main` at `54ac696`, on Windows 11
+**Measured:** 2026-11-05 on the worktree branch over `main` at `4b69659`, on Windows 11
 (AMD64), Python 3.12.13.
 
 ---

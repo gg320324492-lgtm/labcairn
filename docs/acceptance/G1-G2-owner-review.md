@@ -9,7 +9,7 @@ rule for G1 and G2 therefore stays unmet. What this record does carry is the
 owner's confirmation of a measured review packet, row by row.
 
 **The packet.** The evidence was produced by a reviewing session against
-`6c77a018713bae1a5117e2f9099cb76717f11f21` in the worktree
+`852327e0ed32a431d7d4e57b83fc32db18b59109` in the worktree
 `claude/nice-swartz-ee3439`, which was left uncommitted and clean. The packet
 lives outside the repository at `E:\labcairn-local\G1-G2-review-packet\`
 (`REVIEW-SHEET.md`, `SUMMARY.md`); the row-level evidence, the commands and
@@ -107,7 +107,7 @@ The 33 rows are the checklist's own: G1's 13, G2's 7 + 7 + 6.
 ## 5. The twelve B rows, followed up — 2026-11-05
 
 After the owner's confirmation the twelve B rows were worked through. The
-work is commit `eff2b68cb8dd1850a6f1ba5929aadedc2c419e0a`, merged into
+work is commit `791bca0b97cf3f9be8ed5d05c5669089799fa45e`, merged into
 `main` after the review record; **the independence gap this record names is
 not changed by it**.
 
@@ -156,7 +156,7 @@ human being performed this reading.**
 | D | **0** | 0 |
 
 - The independent reading's reviewed commit is
-  `1d328fd97f2b61d02aab396a8322e8fc8cc084ad`; the later `main` carries the
+  `3c1f731823442d973c129b9e729cd7bf48915b93`; the later `main` carries the
   four new B-row witnesses and three citation corrections named in §5. A
   row marked B on the earlier tree is not a claim that it is still unfixed.
 - **All 33 rows have evidence, with no C and no D.** Every product claim

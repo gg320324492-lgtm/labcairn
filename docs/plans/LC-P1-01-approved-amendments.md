@@ -1,7 +1,7 @@
 # LC-P1-01 — Approved amendments (binding decisions)
 
 **Status:** Approved design decisions, **not implementation**.  
-**Date:** 2026-10-15 · **Subject:** `623e3ca31caba327d2f8b1af40ab67c35c7a61d3`.  
+**Date:** 2026-10-15 · **Subject:** `cee774d73957477eab8dc8c3377a9749acb04f46`.  
 **Review:** [LC-P1-00 formal review](../acceptance/LC-P1-00-review-623e3ca.md).
 
 These C-1–C-8 decisions supersede contradictory instructions in `docs/UPSTREAM_REFERENCES.md`, `docs/PHASE_1_WORKORDERS.md`, and `docs/plans/LC-P1-01-task-breakdown.md`. **Synchronize those files before implementing relevant steps.**
@@ -34,7 +34,7 @@ packages = ["src/labcairn"]
 2. Fix and test the reference checkout helper's invalid JSON and checkout-root guard.
 3. Retain tracked-file secrets scanning with no broad excluded-path allowlist.
 4. No PyMuPDF dependency or publication under MIT without a documented licensing/ownership decision. A placeholder such as `LICENSE.PENDING.md` **does not grant open-source rights**.
-5. Existing `623e3ca` is already the initial commit. Do not repeat T01's first-commit step.
+5. Existing `cee774d` is already the initial commit. Do not repeat T01's first-commit step.
 6. Verify that clean build/CI does not require the sibling `labcairn-upstreams` checkout; FakeProvider-only behavior must not be presented as real-provider evidence.
 
 ## GitHub is the authority for project work

@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-28 — rehearse the pilot workspace's migration
 on a copy, and write the owner the operation.
 **Date:** 2026-11-29.
-**Tree:** the window's commit merged into the local `main` (`9b414508`).
+**Tree:** the window's commit merged into the local `main` (`8de957b0`).
 **Status:** local evidence, and one witness is red here.
 
 ## What the window did

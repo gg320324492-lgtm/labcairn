@@ -3,10 +3,10 @@
 **Status:** ready to implement. Detailed decomposition only — nothing here is
 implemented, and this document does not authorise starting without the owner's
 go-ahead.
-**Subject when written:** `main` @ `98b5ea5`
+**Subject when written:** `main` @ `971cbec`
 **Date:** 2026-10-18
 **Preceded by:** [LC-P1-08 acceptance](../acceptance/LC-P1-08-acceptance.md) —
-PASS WITH NOTES, merged `98b5ea5`.
+PASS WITH NOTES, merged `971cbec`.
 
 ## 0. How to read this document
 
@@ -83,7 +83,7 @@ A7 requires that an unreadable asset be distinguishable from a file with no
 matching results, and excluded from the index while refusing to be cited. For
 most of LC-P1-08's life a scanned PDF was recorded `READABLE` — the state whose
 meaning is "may be indexed and cited" — so the exclusion rule would have had
-nothing to select on. `98b5ea5` makes `readability` mean what
+nothing to select on. `971cbec` makes `readability` mean what
 `source.py` says it means. **The index build can now filter on it**, and T04 is
 where that is exercised.
 
@@ -223,7 +223,7 @@ citation. Refusing makes the emptiness an absence, which is A6's own semantics.
 Walk the store, filter, index, and record what was excluded.
 
 - **Filter `readability = 'readable'`.** This is A7, and it is the first thing
-  that becomes possible because of `98b5ea5`. A scanned PDF is excluded and the
+  that becomes possible because of `971cbec`. A scanned PDF is excluded and the
   exclusion is recorded, not silent.
 - **Excluded pages of a multi-column PDF** never reach `source_texts` at all —
   LC-P1-08 refuses them — so the index inherits the refusal for free. Do not add
@@ -246,7 +246,7 @@ because `fail` here means the report cites nothing.
   label to trim, so there is no graceful degradation available even if someone
   wanted one.
 - `indeterminate` for a material the format cannot address — which, after
-  `98b5ea5`, is a real state rather than a hypothetical one.
+  `971cbec`, is a real state rather than a hypothetical one.
 
 Two decisions the contract does not settle, now written down:
 
@@ -588,7 +588,7 @@ being worked on.
 | A4 | Ambiguous quotation → `indeterminate`, routed to `user_attested` only | T02, T06 | Ligature/reflow case is `indeterminate` and never auto-promotes |
 | A5 | Conflicting numbers → both `conflicted`, neither wins by recency | T09 | Two records, same key, differing verdicts; both conflicted |
 | A6 | Empty retrieval → explicit no-evidence, no model call | T10 | Zero hits above threshold: flow stops, no answer produced |
-| A7 | Unreadable source excluded and uncitable | T04 | Scanned PDF absent from the index and refused as a citation — **first possible at `98b5ea5`** |
+| A7 | Unreadable source excluded and uncitable | T04 | Scanned PDF absent from the index and refused as a citation — **first possible at `971cbec`** |
 | A8 | Unknown is not zero | T10 | Absent telemetry stored and disclosed as unknown, never `0` |
 | A9 | Failed search is not a negative result | T10 | `provider_failure` ≠ `no_hit`; a failure cannot discharge an evidence requirement |
 | A10 | Interpretation always unverified | T08, LC-P1-11 | Marker present on every `CLAIM`/`RESULT` record — **rendering is LC-P1-11's** |

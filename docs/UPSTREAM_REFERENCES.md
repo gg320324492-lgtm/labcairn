@@ -151,12 +151,12 @@ For each LabCairn work order:
 
 > **Rulings C-1, C-2 and C-4 of the [LC-P1-00 review](acceptance/LC-P1-00-review-623e3ca.md) are binding and were applied to this table** (see the amended rows marked *(C-1)*, *(C-2)*, *(C-4 / R-07)*). The superseded wording was: filter `pull_request` with `paths-ignore` (C-1); use `packages = ["src/labcairn"]` as an "explicit package list" alongside a `MANIFEST.in` (C-2); allowlist the reference paths out of the secret scan (C-4). Each was independently reproduced before being changed — see the review report. Any future edit must re-check against [`LC-P1-01-approved-amendments.md`](plans/LC-P1-01-approved-amendments.md), which supersedes this document.
 
-The exclusion promise stated above was, on `main` before `89c16d4`, **unenforceable slogan**: that branch held documentation only — no `pyproject.toml`, no CI workflow, no index configuration and no secret-scan configuration. On `feat/lc-p1-01-baseline` (PR #2, not merged) the situation is the opposite: every row of the table below exists as real configuration, and `tests/test_no_reference_leakage.py` plus the `reference-exclusion` required status check are what turn the slogan into an executable gate. **The honest statement is two-sided: enforced on the branch, unproven on the main branch.** Only two of the three promises are physically in force today — reference clones genuinely live outside the repository, `git check-ignore` was verified to match all three ignore rules, and the `snapshot.json` mechanism records pins locally. **"Not packaged", "not indexed" and "secret scan covers tracked files only" are asserted in prose on `main` and backed by nothing; on the branch they are backed by configuration that has not yet been merged.** The table below converts them into artifacts that must exist and be verified.
+The exclusion promise stated above was, on `main` before `2551366`, **unenforceable slogan**: that branch held documentation only — no `pyproject.toml`, no CI workflow, no index configuration and no secret-scan configuration. On `feat/lc-p1-01-baseline` (PR #2, not merged) the situation is the opposite: every row of the table below exists as real configuration, and `tests/test_no_reference_leakage.py` plus the `reference-exclusion` required status check are what turn the slogan into an executable gate. **The honest statement is two-sided: enforced on the branch, unproven on the main branch.** Only two of the three promises are physically in force today — reference clones genuinely live outside the repository, `git check-ignore` was verified to match all three ignore rules, and the `snapshot.json` mechanism records pins locally. **"Not packaged", "not indexed" and "secret scan covers tracked files only" are asserted in prose on `main` and backed by nothing; on the branch they are backed by configuration that has not yet been merged.** The table below converts them into artifacts that must exist and be verified.
 
 > **Dated snapshot — true when written, superseded since.** The paragraph above
 > describes the state before PR #2 landed: `feat/lc-p1-01-baseline` was open and
 > its configuration had not reached `main`. PR #2 **merged on 2026-10-15 at
-> 12:58:46 UTC** as `89c16d4c40da857e42f34cef27d11617278e9670`
+> 12:58:46 UTC** as `2551366f2ed86e583c96b1dcc6661f79f1086cc8`
 > (`gh pr view 2 --json state,mergedAt,mergeCommit` → `MERGED`, exit 0). The
 > `pyproject.toml`, CI workflows, ignore rules and `tests/test_no_reference_leakage.py`
 > it names are in `main` today; the "not merged" and "unproven on the main
@@ -185,7 +185,7 @@ These are recorded here because they will otherwise be re-discovered as false co
 
 ## Acceptance for LC-P1-00
 
-> **Frozen snapshot — as reviewed at `623e3ca` for LC-P1-00 (G0).** The bullets below record the repository *as it stood at that review*. They are not a statement about the repository today, and later work orders do not rewrite them: [`LC-P1-00-review-623e3ca.md`](acceptance/LC-P1-00-review-623e3ca.md) remains the authority for this record, and the checkboxes are the gate's disposition as accepted. Where a later work order has overtaken a condition recorded here, the current disposition is appended below the list.
+> **Frozen snapshot — as reviewed at `cee774d` for LC-P1-00 (G0).** The bullets below record the repository *as it stood at that review*. They are not a statement about the repository today, and later work orders do not rewrite them: [`LC-P1-00-review-623e3ca.md`](acceptance/LC-P1-00-review-623e3ca.md) remains the authority for this record, and the checkboxes are the gate's disposition as accepted. Where a later work order has overtaken a condition recorded here, the current disposition is appended below the list.
 
 - [x] References are outside tracked LabCairn source, or ignored and independently verified as untracked.
 - [x] Chosen projects have a recorded exact commit SHA, license and reason for examination.
@@ -196,20 +196,20 @@ These are recorded here because they will otherwise be re-discovered as false co
 - [x] Any copied/adapted source has a per-file license/notice review; custom-license material is not copied by default. — Vacuously satisfied: **no upstream source was copied or adapted.** The tracked tree is 14 LabCairn-authored files. The AGPL subpackage and the AI Scientist v2 custom license were both identified and excluded from reuse by default rather than reviewed for compatibility.
 - [ ] P1 review dossier names relevant upstream designs and clearly identifies LabCairn's independent implementation and its tests. — Belongs to LC-P1-14 (G5). Not achievable now: there is no implementation and no LabCairn test suite to distinguish from upstream behaviour.
 
-**Current disposition (merged to `main` at `89c16d4` via PR #2, accepted `PASS WITH NOTES` at `c23ef775`):** the three conditions above that were accurate at LC-P1-00 have been overtaken **on that branch**, and become properties of the project when LC-P1-01 is accepted and merged:
+**Current disposition (merged to `main` at `2551366` via PR #2, accepted `PASS WITH NOTES` at `fc244be7`):** the three conditions above that were accurate at LC-P1-00 have been overtaken **on that branch**, and become properties of the project when LC-P1-01 is accepted and merged:
 
 - **A build system now exists** — Hatchling `pyproject.toml` with the recursive package root, Python 3.12 package under `src/labcairn`, lockfile, and five CI workflows green on Ubuntu and Windows. "An external contributor can build without reference clones" is therefore **exercised rather than deferred**.
 - **`tests/test_no_reference_leakage.py` exists** (99 tests) and `reference-exclusion` is a required status check, so "not committed / not packaged" is **verified, not asserted**.
 - **The tracked tree is no longer 14 LabCairn-authored files**, and LabCairn has its own test suite (174 tests) that is independent of upstream behaviour. That supplies the *material* the last bullet's dossier must distinguish — the dossier itself still belongs to LC-P1-14 (G5) and that checkbox remains **unchecked**.
 
-The frozen bullets above describe `main` as it stood at LC-P1-00. Since `89c16d4` they are **superseded on `main`** by the disposition above; they are left unchanged because they are a record of a review that happened, not a live status.
+The frozen bullets above describe `main` as it stood at LC-P1-00. Since `2551366` they are **superseded on `main`** by the disposition above; they are left unchanged because they are a record of a review that happened, not a live status.
 
 > **Denominators for the disposition's two counts, re-measured 2026-11-12.** The
-> **five CI workflows** and **99 tests** are the values at `89c16d4`, the merge
+> **five CI workflows** and **99 tests** are the values at `2551366`, the merge
 > this disposition names: `git ls-tree -r --name-only 89c16d4 -- .github/workflows
 > | wc -l` → 5, and `pytest --collect-only -q` on a `git archive 89c16d4` export
 > → 99 collected for `tests/test_no_reference_leakage.py` and **174** for the
-> whole suite (both exit 0). At `e991d49e511e6f273eadd61aa7836761b6a95753` the
+> whole suite (both exit 0). At `699dba2e245dddb1599a4bbfd4bf5e11b70913f5` the
 > counts are **8 workflows** (`git ls-files .github/workflows | wc -l`), **110**
 > collected for that one file and **5237** for the whole suite. The three figures
 > in the disposition are not statements about today's tree; they are the

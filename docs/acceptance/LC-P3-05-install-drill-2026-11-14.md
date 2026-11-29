@@ -11,7 +11,7 @@ record.
 
 | what | value |
 |---|---|
-| tree the drill started from | `main` at `7a44f569ceafb4c5c284c183e764f53b8f6ad1af` (`git rev-parse HEAD`, printed) — the commit that wired the frozen backend into the installer (PR #166) |
+| tree the drill started from | `main` at `e3d92b6dafe328dd7afff0c1f655d1fe61cfd4bf` (`git rev-parse HEAD`, printed) — the commit that wired the frozen backend into the installer (PR #166) |
 | installer drilled | `E:\labcairn-local\shell-o3-package\dist3\LabCairn Setup 0.0.0.exe`, 234,325,233 B, sha256 `9805be54821ae8af549bb7cd2e3c9924186550127005130004680e4ff5e155c4` (`Get-FileHash -Algorithm SHA256`, printed; matches the value recorded in `LC-P3-05-input-update-supply-2026-11-14.md` §3.3) |
 | Node | v24.16.0 (`node --version`) |
 | install mode | NSIS `/S`, per-user (`perMachine: false`), no UAC prompt, installer exit **0** |
@@ -76,7 +76,7 @@ absolute or installation-relative such as "backend/labcairn").
 `Start-Process` and once with the three supply variables explicitly
 removed from the environment — identical refusal.) The asar was unpacked
 and the installed `src/config.mjs` and `src/main.mjs` were diffed against
-this tree at `7a44f56`: **byte-identical** (the only differences are a
+this tree at `e3d92b6`: **byte-identical** (the only differences are a
 leading blank line and a missing final newline — asar padding, not code).
 The installed resolver does read `resources/shell-env.json`
 (`packagedShellEnvPath` joins `resourcesDir` with `shell-env.json`, and
@@ -132,7 +132,7 @@ while the shell process stayed alive — the §4.3 "crash-before-ready" row's
 visible-failure behaviour, observed rather than asserted. After
 `init` + `task create` on the workspace (driven with the frozen exe, which
 needs `PYDANTIC_DISABLE_PLUGINS=1` outside the supervisor — set by the
-supervisor itself on the spawn path since `6e6b376`/`0a71e91`), the same
+supervisor itself on the spawn path since `bb5b1d3`/`ac7390c`), the same
 launch reached readiness. Second, a second-instance probe
 (`/SECOND-INSTANCE-PROBE` argv, single-instance lock held by the first
 shell) exited **0 in 6.2 s** with no second window — the T08 argv refusal

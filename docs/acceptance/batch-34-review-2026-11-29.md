@@ -9,7 +9,7 @@ owner's ✓.
 
 ## What was done
 
-The rewrite was **re-run from scratch** against `main` at `d5ff1169` ✓ — the
+The rewrite was **re-run from scratch** against `main` at `ccbadeca` ✓ — the
 `main` that carries the delivery ✓ and this batch ✓ — and produced a tip
 **byte-identical to the rehearsal's** ✓ (`8b22ec14` ✓). That is the measure
 that matters: **the procedure is reproducible** ✓, not a one-off ✓.

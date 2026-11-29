@@ -3,12 +3,12 @@
 **Date:** 2026-11-21 (T0–T5, T7) and 2026-11-22 (T6). **Machine:**
 `DESKTOP-BJJHSDF`. **Participant:** the owner (the owner's 2026-11-21
 decision). **Reviewer designation:** LabCairn (owner ruling 2026-11-21,
-repository commit `1d52ef3`).
+repository commit `dade7d4`).
 **Status:** TRIAL RUN COMPLETE — records assembled; the exit decision
 awaits T9 (independent review) and T10 (owner's signed verdict).
 
 **This record names its own commit:** it is written at
-`268d6793e5e5eb81fbb0539401a806d37aea139b` on `main` (the commit that
+`15c7646fd485a56b7f80e16d3d84623677011021` on `main` (the commit that
 adds this file; the commit that carries this sentence is an amendment
 naming it). Execution plan §9 forbids quoting an unprinted SHA; the T9
 reviewers read the record at this commit.
@@ -41,7 +41,7 @@ the baseline recorded at
 **Build identity.** The trial ran on the installed package
 **`LabCairn Setup 0.0.2.exe`**, sha256
 `8d38177b5638e7b85f7b505438ab3321586c4320f21258f0b3da5275785cbda1`,
-built from `main` at `b90e2b53d4aab79f4ec36a3e15a17537b8c7bbeb` (the B9
+built from `main` at `6e18cd2e65ffd81c9c222142fc9eba1d6dabed87` (the B9
 preload fix). Checksums:
 `E:/labcairn-local/p308-trial-run/installer/SHA256SUMS.txt`; build
 source: `installer/BUILD-SOURCE.txt`.
@@ -181,7 +181,7 @@ path + digest.
   `LC-P3-05-install-drill-2026-11-14.md` (installer
   `LabCairn Setup 0.0.0.exe`, 234 325 233 B, sha256
   `9805be54821ae8af549bb7cd2e3c9924186550127005130004680e4ff5e155c4`,
-  drilled from `main` at `7a44f569ceafb4c5c284c183e764f53b8f6ad1af`).
+  drilled from `main` at `e3d92b6dafe328dd7afff0c1f655d1fe61cfd4bf`).
 - The trial's own package (`0.0.2`, sha256 `8d38177b…`) was installed and
   ran the trial loop (T0 four-arm precondition PASS —
   `T0-PRECONDITION-RECORD-0.0.2-20261121.md`, sha256
@@ -223,7 +223,7 @@ evidence, and this trial's reopen evidence stands separately above.
 ## Limits this trial adds to the recorded list
 
 1. **Strip-stage OOXML malformation (new, found by this trial) — FIXED
-   2026-11-22 at commit `ce1f2f086421ceeea50b66cf6eb687cdc13ce595`:** the
+   2026-11-22 at commit `937eaf34f172c7857b8f15e15a3eee0e713e7288`:** the
    strip stage's output carried two malformed `document.xml` sites
    (four missing close tags) that Word 2019 refuses. Found by the
    dual-host reopen; repaired for the trial to proceed; the repair is

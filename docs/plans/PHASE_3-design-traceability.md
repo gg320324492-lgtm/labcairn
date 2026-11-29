@@ -2,7 +2,7 @@
 
 **Status:** Proposal for owner decision — not approved, not dispatched, not a work order
 **Date:** 2026-11-06.
-**Baseline:** `b3fba5f1581b066e64c2bc7b884ebc952605245d`, printed by `git rev-parse HEAD` before this draft was written. No other commit id is quoted.
+**Baseline:** `cf49d6aa813d237afd3be248dc90da388a05b32e`, printed by `git rev-parse HEAD` before this draft was written. No other commit id is quoted.
 **Companions:**
 [`PHASE_3-execution-plan.md`](PHASE_3-execution-plan.md),
 [`PHASE_3-scoping-pack.md`](PHASE_3-scoping-pack.md),

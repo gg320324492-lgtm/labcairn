@@ -333,7 +333,7 @@ the execution script recomputes it and refuses to call the run done
 without it.
 
 **Anchored values, re-measured as this section was written.** Tree at
-`f1809a47d17701dfe5bbf69115c49392d74b337c` (printed with
+`11c7a8e445fcbfdbab3718ff6cfda6c8da194ee1` (printed with
 `git rev-parse HEAD`); `src/labcairn/material/ooxml.py` at
 `954e6825cbf7693d7cf72239f3bcd0c35cf7fdbc55eaddfcf0a2693de6fb105a`; the
 live store at `0023` with 80 rows and statuses
@@ -356,7 +356,7 @@ and `fb-8bc0ab3105ecf2cc` to (11, 105, 114) / 9 / `fa466b74c698…`, status
 `src/labcairn/material/ooxml.py` still hashes
 `954e6825cbf7693d7cf72239f3bcd0c35cf7fdbc55eaddfcf0a2693de6fb105a`, the
 bytes §6 and the rehearsal measured against, and the tree ran from
-`2fc7e03a3adf493b08052a818bc302bae940a4b2`.
+`b1f23e5687ecdf4362c22206743ce87cbf961388`.
 
 *The backup, and the rollback point.* `E:\labcairn-local\pilot-ws\labcairn.20261104T073605Z.pre-two-rows.db`,
 sha256 `d4a9a8cb2b5d20d66c7cd70bc7f15082bb1b1b1925222e5b21732da81d5869be` —

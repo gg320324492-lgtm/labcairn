@@ -58,7 +58,7 @@ work order here.
 
 ## 5. Delivery and branch state
 
-PR #148 merged as `0d654b2038051805eb0ab410783ea2fe90545506`, its delivery
+PR #148 merged as `001f571947d3eb0f30674329c51266986d1c11ec`, its delivery
 branch was deleted locally and on the remote, and batch 11's two scratch refs
 were merged locally then deleted. The final closeout branch carries this
 ledger, the MIT grant, the credential owner's instructions and the

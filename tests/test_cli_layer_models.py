@@ -73,7 +73,7 @@ def test_the_task_can_bind_a_material_the_product_ingests() -> None:
     matches the bound ids against the ledger — could not find it. The old
     test recorded that inconsistency rather than working around it.
 
-    The type is now the id the store holds (`ba07dd5`), so the binding works,
+    The type is now the id the store holds (`67adfdc`), so the binding works,
     and this test is the marker that it keeps working: the same
     ``src-<hash>`` the product mints goes into a task and comes back out.
     """

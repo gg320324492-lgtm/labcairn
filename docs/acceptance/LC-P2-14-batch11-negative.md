@@ -16,7 +16,7 @@ here. No product source file, real pilot store, CI run, push or pull request is
 part of this work.
 
 **Measured:** 2026-11-05, Windows 11 (AMD64), Python 3.12, in a git worktree
-whose `main` was `00e675864a1a1d1a98605338b7f6a75253685ace`. `PYTHONPATH` pointed
+whose `main` was `90731301d5bc152239ada81d1ded1a7a4ae967da`. `PYTHONPATH` pointed
 at this worktree's `src`. Every pytest basetemp, and all four temp variables
 (`TEMP`, `TMP`, `TMPDIR`, `MPLCONFIGDIR`), were outside the repository and
 distinct per run. No whole-suite pytest run was performed.
@@ -107,9 +107,9 @@ delivery after PR #148 and starts no CI run itself.
 ## 6. Local delivery (2026-11-06)
 
 The worktree's branch was merged into local `main` after PR #148 merged.
-The delivery merge is `0d654b2038051805eb0ab410783ea2fe90545506`; the local
+The delivery merge is `001f571947d3eb0f30674329c51266986d1c11ec`; the local
 tree carrying this record and the batch-11 version graph is
-`c2cd25a2f817a7a28e37f3ed2b571af8e979961f`. Both scratch worktrees and
+`742e8f42c6ba086be406a5b72eddec6cf6d2a196`. Both scratch worktrees and
 their refs were deleted after the merge. The ledger over
 `0d654b2..c2cd25a` reported `LOST -- none` and named the three witnesses
 above as additions; ruff, format, mypy and `git diff --check` were clean.

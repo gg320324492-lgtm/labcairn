@@ -6,13 +6,13 @@ handoff: the delivery documents, the release contents, the review dossier and
 the licence audit).
 **Exit test:** *"outsider fresh install, 3 fixtures, fault injection, docs and
 real-provider smoke"*.
-**Subject:** `main` @ `72154cd27fc99005ab1ee22c6d5e58608e6b5b2f` — the merge of
+**Subject:** `main` @ `1255ddffe8ca3ba937b791a9e0a8e053947024be` — the merge of
 PR #116, which carries the whole of G5.
 **Verdict:** **PASS WITH NOTES** — four of the exit test's five clauses delivered and
 watched; the fifth, the real-provider smoke, has not run and is the owner's decision.
 The reasoning is in "The verdict" below, and the notes it carries are in "The
 decisions that are still the owner's".
-**Reviewed against:** `72154cd27fc99005ab1ee22c6d5e58608e6b5b2f`
+**Reviewed against:** `1255ddffe8ca3ba937b791a9e0a8e053947024be`
 
 ## Why this gate needed a review of its own
 
@@ -43,7 +43,7 @@ carried and what carries it, in this repository, at the subject commit.
 | 2 | **3 fixtures** | T00 | `tests/fixtures/public/` — three fixtures with answer keys and locators, **plus one that must find nothing**; the witnesses are `tests/test_public_fixtures.py` and the manifest in `tests/evaluation/manifest.py`. [The record](../acceptance/LC-P1-13-fixtures.md) |
 | 3 | **fault injection** | T02 | `tests/test_recovery_crash_matrix.py` (AT1–AT7) and `tests/test_earlier_exit_demos.py`. [The record](../acceptance/LC-P1-13-evaluation.md) |
 | 4 | **docs** | T06 | `README.md`, `README.zh-CN.md`, `docs/QUICKSTART.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/RELEASE-NOTES.md`; the README's commands are extracted and run by `tests/test_readme_accuracy.py`. [The record](../acceptance/LC-P1-14-outsider-path.md) §4 |
-| 5 | **real-provider smoke** | T04 | **Not run as a standing witness.** No credential is configured in this tree, and `tests/test_provider_credentials.py:285` is skipped with its reason written into the test. **The project has made one live call in its history** — `b237751`, 2026-10-16, on a credential the owner supplied, which is the run that discharged LC-P1-03's own *"real smoke on at least one provider"*. A manual probe that ran once is not the protocol's real-model smoke **class**, and the harness reports it NOT RUN with exit code 2. Whether a declared, reported skip is a blocker that failed is the judgement the independent review had to make — see below. **Corrected 2026-10-28:** the class now has the witness file T04 named and never wrote — `tests/test_real_provider_smoke.py` — and **it ran, twice, on a credential the owner supplied for this purpose**: model `MiniMax-M3.1-Flash`, protocol `anthropic`, endpoint `https://api.minimax.cn/anthropic`, fingerprint `db47efa5986d25d9bae6a7d9788a5b0b7d5db0240a83c29aefb42ac0420f385c`. `tool_calls` **ok**, `usage_reporting` **ok**, `structured_output_native` **unsupported** (*probe raised UserError*), `structured_output_prompted` **unsupported** (*probe raised KeyError*); the two records were identical but for `observed_at`. Those two refusals are pydantic-ai's profile declining **before a request is sent**, so the capability remains **unmeasured**, not absent — §2.14 of the release notes stands. **What has not changed:** the *required* checks still name no credential, so the default harness run reports the class NOT RUN and exits 2 — and one never will, because a required check that can only pass where a secret exists is a check branch protection waits on forever. **What did change afterwards:** the credential is now configured on the repository, and `.github/workflows/provider-smoke.yml` spends it — on a schedule and on demand, and **it has run there**: dispatch 40663728369 at `0adfbe3`, 2026-10-28 09:22 UTC, green, printing the same endpoint fingerprint as the two local runs above. The gate class is therefore discharged by that workflow, not by every pull request; §1.4.2's remaining half is whether that shape satisfies the protocol's intent, which is the owner's call. |
+| 5 | **real-provider smoke** | T04 | **Not run as a standing witness.** No credential is configured in this tree, and `tests/test_provider_credentials.py:285` is skipped with its reason written into the test. **The project has made one live call in its history** — `6ace4a4`, 2026-10-16, on a credential the owner supplied, which is the run that discharged LC-P1-03's own *"real smoke on at least one provider"*. A manual probe that ran once is not the protocol's real-model smoke **class**, and the harness reports it NOT RUN with exit code 2. Whether a declared, reported skip is a blocker that failed is the judgement the independent review had to make — see below. **Corrected 2026-10-28:** the class now has the witness file T04 named and never wrote — `tests/test_real_provider_smoke.py` — and **it ran, twice, on a credential the owner supplied for this purpose**: model `MiniMax-M3.1-Flash`, protocol `anthropic`, endpoint `https://api.minimax.cn/anthropic`, fingerprint `db47efa5986d25d9bae6a7d9788a5b0b7d5db0240a83c29aefb42ac0420f385c`. `tool_calls` **ok**, `usage_reporting` **ok**, `structured_output_native` **unsupported** (*probe raised UserError*), `structured_output_prompted` **unsupported** (*probe raised KeyError*); the two records were identical but for `observed_at`. Those two refusals are pydantic-ai's profile declining **before a request is sent**, so the capability remains **unmeasured**, not absent — §2.14 of the release notes stands. **What has not changed:** the *required* checks still name no credential, so the default harness run reports the class NOT RUN and exits 2 — and one never will, because a required check that can only pass where a secret exists is a check branch protection waits on forever. **What did change afterwards:** the credential is now configured on the repository, and `.github/workflows/provider-smoke.yml` spends it — on a schedule and on demand, and **it has run there**: dispatch 40663728369 at `a0172cb`, 2026-10-28 09:22 UTC, green, printing the same endpoint fingerprint as the two local runs above. The gate class is therefore discharged by that workflow, not by every pull request; §1.4.2's remaining half is whether that shape satisfies the protocol's intent, which is the owner's call. |
 
 ### The Phase 1 deliverable, clause by clause
 
@@ -127,7 +127,7 @@ names the files.
 invented superiority, no skipped blocking tests; forced-restart task
 continuation demonstrated; no unsafe file/network permissions"*
 
-| # | The clause | The witness at `72154cd` |
+| # | The clause | The witness at `1255ddf` |
 |---|---|---|
 | 1 | **transparent denominators** | `tests/evaluation/manifest.py` files **every** `tests/test_*.py` in a gate class, and `tests/test_evaluation_harness.py` (39 test functions) refuses a file that is in no class — the failure that caught this round's own new witness, and the reason a file's cases cannot enter no denominator |
 | 2 | **scores and failure cases** | the harness **lists** the failures rather than averaging them away, and records the denominator's own count beside every rate |
@@ -141,7 +141,7 @@ reproduce the canonical task with own provider, or deterministic fixture
 without provider; `uv run` and `pnpm` commands documented and actually
 tested; artifact examples real; commit SHA and …"*
 
-| # | The clause | The witness at `72154cd` |
+| # | The clause | The witness at `1255ddf` |
 |---|---|---|
 | 1 | **an external reviewer can start fresh** | `scripts/outsider_path.py` in a **clean clone**, and `tests/test_outsider_path.py` (16 test functions) |
 | 2 | **reproduce the canonical task** | `tests/test_public_fixtures.py` (22 test functions): the fixtures' answer keys are compared with what the product produced, and the keys are **not** the product's output |
@@ -153,7 +153,7 @@ tested; artifact examples real; commit SHA and …"*
 ## What the evaluation harness measured
 
 **The command:** `python -m tests.evaluation`, run on this machine against
-the tree at `c362317`. **Its exit code was 2** — the protocol's real-model
+the tree at `8ff10db`. **Its exit code was 2** — the protocol's real-model
 smoke class was *selected*, could not be run, and is reported NOT RUN with
 the reason. The tool did its job; the protocol is not satisfied by this
 tree.
@@ -329,7 +329,7 @@ first blocker is no longer held down by a defect that is gone.
 ## The independent review
 
 **Two reviewers, one per scope, and neither wrote a fix into this repository.**
-Both measured the gate commit `72154cd` in a worktree of their own, and both
+Both measured the gate commit `1255ddf` in a worktree of their own, and both
 reported.
 
 **The numbers below are the coordinator's, not the reviewers'.** Every
@@ -342,7 +342,7 @@ second; this document's own findings are `S1`–`S6`, above.
 ### The product-and-measurement scope — verdict FAIL, and PASS after the re-verification
 
 **The report:** [g5-review-product.md](g5-review-product.md). **First
-measured at** `72154cd`, and **re-verified at** `598e788`. **First verdict:
+measured at** `1255ddf`, and **re-verified at** `9e965f1`. **First verdict:
 FAIL. Verdict after the re-verification: PASS.** The first verdict's reason
 is G4's reason again: *a property table can be entirely clean and the review
 still fail.*
@@ -365,7 +365,7 @@ still fail.*
 ### The documents, claims and release scope — verdict PASS WITH NOTES
 
 **The report:** [g5-review-records.md](g5-review-records.md). **First
-measured at** `72154cd`, and **re-verified at** `8c0eb40`. **Verdict: PASS
+measured at** `1255ddf`, and **re-verified at** `5cd349c`. **Verdict: PASS
 WITH NOTES**, and the report says plainly that this verdict **does not close
 the gate**, because the exit test names the real-provider smoke and it has
 not run.
@@ -421,7 +421,7 @@ person's blind spot.
 and watched.** The fifth — the real-provider smoke — **has not run as a standing
 witness**, and it cannot here: no credential is configured in this tree, and the
 in-suite witness that would run it is skipped with its reason in the test. **The
-one live call this project has made** — `b237751`, 2026-10-16, on an owner-supplied
+one live call this project has made** — `6ace4a4`, 2026-10-16, on an owner-supplied
 credential against a live Anthropic-protocol endpoint — discharged **LC-P1-03's
 acceptance clause**, and it is not the protocol's real-model smoke **class**, which
 the harness still reports NOT RUN with exit code 2. **That is the owner's decision
@@ -519,7 +519,7 @@ harness did not make the ruling for the owner, in either direction.**
 
 **Ruled 2026-10-28, after this gate closed and after PR #119 merged.** The
 credential is configured on the repository; the probe file `T04` named exists
-and has run — locally and, dispatch 40663728369 at `0adfbe3`, on GitHub, with
+and has run — locally and, dispatch 40663728369 at `a0172cb`, on GitHub, with
 the same endpoint fingerprint each time. `provider-smoke.yml` spends it on a
 schedule and on demand. **The owner's answer to §1.4.2 is that this shape
 discharges the fifth gate class:** a required check that could pass only where

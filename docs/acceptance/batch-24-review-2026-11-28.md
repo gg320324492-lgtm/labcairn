@@ -12,17 +12,17 @@ this batch's own.
 
 ## What each window did
 
-- **The waits** (`4610c560`). **99 waits with no deadline, across 47 files.**
+- **The waits** (`e7d19d95`). **99 waits with no deadline, across 47 files.**
   97 were given one through a shared helper (`tests/deadline_support.py`),
   and the two that were left alone are read-only and watched instead. Sixteen
   witnesses in `tests/test_deadlines.py` ✓, each of which fails by hanging
   when its deadline is removed ✓.
-- **The encodings** (`5c449d1a`). **30 text pipes** decoded a child's output
+- **The encodings** (`6ff604b4`). **30 text pipes** decoded a child's output
   with the host's code page, plus 13 missing `errors=` and 4 sites where the
   fix had been turned round. The witness `tests/test_child_encodings.py`
   names the file and the line when a pipe's encoding is removed ✓.
-- **The round** (`8032ce87`). The pilot round was replayed on a **copy** of
-  the pilot workspace at `19a7fc7`, with the pilot's own workspace untouched ✓.
+- **The round** (`ce2dd97c`). The pilot round was replayed on a **copy** of
+  the pilot workspace at `d98eac4`, with the pilot's own workspace untouched ✓.
   The verify door, the command line's drawing of the gate's verdict, the
   report's refusal over a moved source and both demonstrations **all behaved
   as designed on real material** ✓.

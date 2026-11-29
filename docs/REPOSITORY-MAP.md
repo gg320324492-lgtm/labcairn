@@ -6,12 +6,12 @@ records, rewrite frozen acceptance evidence, or authorise Phase 3
 implementation.
 
 **Read 2026-11-10 (re-measurement):** the 733-file figure in §1 is the scan at
-`7029bc28500f2d676a01b9586f04c17419dc0493`, a historical measurement that is
+`055c4fbe272def530147e94e0ccfa991e953e111`, a historical measurement that is
 left as written. At the follow-up branch's measured code head
-`6c0007e547711c0637edfaf518eaca70b33205c5`, and again at its documentation-only
-delivery head `6a53644eff8ed1b2edd6c0bb251a6c00689b1ef5`, the count was **821
+`202bceafde19f07fb4ffc6c9a3dd8792344acc11`, and again at its documentation-only
+delivery head `fef141ee4ca2d4434ba004e53adfdf1a63a3a38c`, the count was **821
 tracked files**. After the real-sample machine half landed, re-measured at
-`e3aed01a18a56036d64a8e1bc93d4fa0041b16d8`, `git ls-files | wc -l` prints
+`e6bf6a20a9327cd0ef78a38b45925cd641c0b818`, `git ls-files | wc -l` prints
 **823 tracked files**: 481 `.py`, 192 `.md`, 29 `.json`, 27 `.mjs`, 26
 `.tsx`, 23 `.ts`, 13 `.csv`, 7 `.yml`, 3 `.pdf`, and the remaining
 configuration, fixture and binary files. The two added files are the dated
@@ -21,19 +21,19 @@ real-sample Markdown record and its JSON summary. The 27 `.mjs` files are the
 claim the CI gate holds.
 
 **Read 2026-11-11 (re-measurement after the CHANGELOG split):** at
-`9dee4ed6a9e4e00a92f28d792a7b72f3e1a16d92` the three phase archives had
+`e1019ca3fcfcdca01f3d46d24bec8c30bbca525f` the three phase archives had
 raised the dated count to **826 tracked files** and **195 Markdown files**.
 After the shell CI workflow and the T08 packaging configuration merged,
-`6cdbfb56ce29dd19e4f56dae549b4d476d998d1e` printed **831 tracked files**.
+`7babd771c810eda460bd8c74983763e1e031b16c` printed **831 tracked files**.
 After the full NOTICE dependency surface landed, the measurement at
-`bf2f6f450c93104b34fac38d4f853880dca53872` prints **833 tracked files**:
+`ebf86bd7cc78e131c20db7f5217dbfb016ea5b98` prints **833 tracked files**:
 483 `.py`, 195 `.md`, 29 `.json`, 30 `.mjs`, 26 `.tsx`, 23 `.ts`, 13
 `.csv`, 9 `.yml`, 3 `.pdf`, and the remaining configuration, fixture and
 binary files. The 823 / 192, 826 / 195 and 831 / 195 figures are named
 earlier measurements, not current totals.
 
 **Read 2026-11-11 (after the packaging guard landed):** at
-`806e3ddd0a9413d3c0b02febee02ec5a0eceaaf1` the measurement prints
+`422d20979b7306bd0cd8517e5f4261d77f57fe87` the measurement prints
 **834 tracked files**: 483 `.py`, 195 `.md`, 29 `.json`, 31 `.mjs`, 26
 `.tsx`, 23 `.ts`, 13 `.csv`, 9 `.yml`, 3 `.pdf`, and the remaining
 configuration, fixture and binary files. The 833 figure is the one named
@@ -41,7 +41,7 @@ in the paragraph above; it, and the 823 / 192, 826 / 195 and 831 / 195
 figures before it, are earlier measurements, not current totals.
 
 **Read 2026-11-12 (after the NOTICE scope widened):** at
-`df18d46b3bbc110027ea8268fb79cebca55ab1b7` the measurement prints
+`51ed4cd11b911764d0010570251dad9c8914549e` the measurement prints
 **836 tracked files**: 483 `.py`, 195 `.md`, 29 `.json`, 33 `.mjs`, 26
 `.tsx`, 23 `.ts`, 13 `.csv`, 9 `.yml`, 3 `.pdf`, and the remaining
 configuration, fixture and binary files. The two new files are the two the
@@ -51,7 +51,7 @@ watches NOTICE's scope against the surfaces it names. The 834 figure is the
 one named above and is an earlier measurement, not the current total.
 
 **Read 2026-11-12 (after the web attribution landed):** at
-`6cd844670f4136df5b7e49613ce201c22d20590a` the measurement prints
+`93f6f37165e9528d901ab00cb3f1aae97a447d5f` the measurement prints
 **838 tracked files**: 483 `.py`, 195 `.md`, 29 `.json`, 33 `.mjs`, 26
 `.tsx`, 25 `.ts`, 13 `.csv`, 9 `.yml`, 3 `.pdf`, and the remaining
 configuration, fixture and binary files. The two new files are the web
@@ -60,7 +60,7 @@ attribution's: `web/scripts/third-party-notices.ts` and
 and is an earlier measurement, not the current total.
 
 **Read 2026-11-12 (after the four-surface licence coverage landed):** at
-`214cf3a6a802a6d2c5c26a5b8e453514dd9305a7` the measurement prints
+`4d09901ac6aac1f7d056e536b096596390f4daf4` the measurement prints
 **852 tracked files**: 484 `.py`, 195 `.md`, 39 `.mjs`, 29 `.json`, 26 `.tsx`,
 25 `.ts`, 13 `.csv`, 9 `.yml`, 6 `.txt`, 3 `.pdf`, and the remaining
 configuration, fixture and binary files. The fourteen new files are the
@@ -73,7 +73,7 @@ The 838 figure is the one named above and is an earlier measurement, not the
 current total.
 
 **Read 2026-11-14 (after the browser re-run and the LGPL delivery landed):** at
-`39c53c793e62328e4d13782872032f3147eb38eb` the measurement prints
+`47787e348a5f3ff73a9d288a5eeb0b2bceb54251` the measurement prints
 **855 tracked files**: 486 `.py`, 196 `.md`, 39 `.mjs`, 29 `.json`, 26 `.tsx`,
 25 `.ts`, 13 `.csv`, 9 `.yml`, 6 `.txt`, 3 `.pdf`, and the remaining
 configuration, fixture and binary files. The three new files since the reading
@@ -84,7 +84,7 @@ delivery scripts (`scripts/lgpl_replaceability.py`,
 an earlier measurement, not the current total.
 
 **Read 2026-11-14 (after PRs #162–#164 merged):** at
-`6ba6fa82caffd8a9ba78ab9ae9b7ea1b45c1f1e3` the measurement prints
+`3cbcbc306c83204d8dc947e046c7ec6e1abd62d4` the measurement prints
 **870 tracked files**: 487 `.py`, 198 `.md`, 46 `.mjs`, 30 `.json`, 28 `.tsx`,
 26 `.ts`, 13 `.csv`, 9 `.yml`, 6 `.txt`, 3 `.pdf`, and the remaining
 configuration, fixture and binary files. The fifteen new files since the
@@ -105,7 +105,7 @@ is an earlier measurement, not the current total.
 ## 1. Classification measured on 2026-11-07
 
 The read-only scan measured **733 tracked files** at
-`7029bc28500f2d676a01b9586f04c17419dc0493`; the 2026-11-06 figure was **727**
+`055c4fbe272def530147e94e0ccfa991e953e111`; the 2026-11-06 figure was **727**
 before this map was added, and the six files since are this map and five
 Phase 3 planning and decision records: 448 Python files, 169 Markdown
 files, 27 JSON files, 24 TSX files, 23 TypeScript files, 13 CSV files, 7
@@ -184,14 +184,14 @@ differently.
 `.github/workflows/` holds eight workflows: `lockfiles.yml`,
 `provider-smoke.yml`, `python.yml`, `reference-exclusion.yml`, `release.yml`,
 `security.yml`, `shell.yml` and `web.yml` — counted from the directory at
-`6b3211ae631c7c9548ca160615f88daa6da7d5dd` on 2026-11-11, the reading
+`1e183b16437cf17a7638456b8d2350198eced7b5` on 2026-11-11, the reading
 `tests/test_ci_shard_coverage.py::test_the_workflow_directory_count_the_map_prints_is_the_count_it_holds`
 re-derives with the shared reader `tests/workflow_job_names.py`. The earlier
 figure of seven is the count before `shell.yml` joined on 2026-11-11. **Which
 names branch protection requires is read from GitHub, not from this
 directory**: the reading taken on 2026-11-11 named fifteen of the tree's
 names, the 2026-11-18 re-read named the same fifteen, and the re-read taken
-later on 2026-11-18 at `ac362d2cb5536d05372cf02b49a499036efd2952` named
+later on 2026-11-18 at `f11fc332278de65c5db8d4d7bb997d10b50e3c75` named
 **seventeen required contexts** — those fifteen and the two `shard 5` legs the
 matrix grew on 2026-11-15, which the owner added to GitHub's protection that
 day — listed in `.github/CI.md`, where `lint` is a required check among them.

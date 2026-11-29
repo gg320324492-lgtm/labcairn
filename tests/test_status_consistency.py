@@ -858,9 +858,9 @@ def _unopenable_issue_paths(text: str, tracked: set[str]) -> list[str]:
     is still open at a path that exists. Or the **same row** cites a revision at which the
     path existed: the row is naming the file as it was when the finding was filed, which is
     what a closed issue legitimately does. `PHASE_1_WORKORDERS.md`'s three support-module rows
-    are exactly this case — `tests/test_store_support.py` has not existed since `a1f9e54`
-    renamed them out of the `test_*` glob on 2026-11-02, and the row cites `e9b56ba`, `5dbf09b`
-    and `a1f9e54`, all of which have it.
+    are exactly this case — `tests/test_store_support.py` has not existed since `0b9a7dd`
+    renamed them out of the `test_*` glob on 2026-11-02, and the row cites `0cd01ac`, `b4c7a2d`
+    and `0b9a7dd`, all of which have it.
 
     A row that cites a path neither tracked today nor present at any revision the row itself
     names is a pointer to nothing, and the reader following it finds no evidence either way.
@@ -900,7 +900,7 @@ def test_a_carried_open_issue_cites_a_path_a_reader_can_open() -> None:
     and `tests/test_skill_support.py`, and no such file exists in this checkout: they were
     renamed out of the `test_*` glob on 2026-11-02. Banning those paths would be the mistake
     this project already names — rewriting a dated record to match today. They are legal
-    **because the same row cites `e9b56ba`, `5dbf09b` and `a1f9e54`, and each of those
+    **because the same row cites `0cd01ac`, `b4c7a2d` and `0b9a7dd`, and each of those
     revisions has the files.** The exemption is measured at the revision the row itself names;
     a row that names no revision gets no exemption.
 
@@ -1255,7 +1255,7 @@ def test_the_release_notes_agree_with_the_repositorys_own_state() -> None:
     **The case this was written for.** Line 8 says the 2026-11-03 items are measured on a
     branch that has not landed, "pull request #146 open", and that their numbers "are not
     claims about `main` until the merge". Pull request #146 **merged** on 2026-11-04 as
-    `384eb2f3a6c8`, a merge commit this repository has. The claim is true of 2026-11-03 and
+    `ee74bba491cc`, a merge commit this repository has. The claim is true of 2026-11-03 and
     false today, and the file already says so: the marker at line 12 states that the clause
     above is a dated snapshot and that #146 merged. **The exemption is the marker, and the
     marker is what is watched** — remove the phrase and the same sentence is reported.
@@ -1476,7 +1476,7 @@ def _dossier_exceptions(revision: str, text: str) -> list[str]:
 def _unnamed_exceptions(text: str, revision: str) -> list[str]:
     """The claims the dossier makes outside its declared tree that it does not name.
 
-    A dossier that says "every claim below is about the tree at `dd08573`" and then cites
+    A dossier that says "every claim below is about the tree at `55011c3`" and then cites
     something that tree does not carry is sending the reader to a tree where the evidence is
     not. The repair is not to hide the claim; it is to **name** it, in a marker, so that the
     reader knows which claims are later readings and which are about the declared tree.
@@ -1488,7 +1488,7 @@ def _unnamed_exceptions(text: str, revision: str) -> list[str]:
 def test_the_dossier_holds_to_the_tree_it_declares() -> None:
     """Every claim the dossier makes must be about the tree it declares, or be named.
 
-    ``docs/REVIEW-DOSSIER.md`` says "**Tree it describes:** `dd08573` ... Every claim below
+    ``docs/REVIEW-DOSSIER.md`` says "**Tree it describes:** `55011c3` ... Every claim below
     is about the tree at that commit." A reader who opens that tree to check a claim must
     find what the claim leans on: the witness test, the ADR, the path. Where the dossier
     has since named something the declared tree does not carry, it must **say so** in its
@@ -1498,9 +1498,9 @@ def test_the_dossier_holds_to_the_tree_it_declares() -> None:
     **Measured at the tree the dossier declares** (`dossier-labcairn-side.py` in the
     evidence folder): of the 24 witness tests, 12 ADRs and 59 paths the dossier names, two
     are not in that tree -- its own witness ``tests/test_review_dossier.py`` (added the same
-    day, ``76d5e1c``) and
+    day, ``84bb234``) and
     ``tests/test_source_contracts.py::test_locator_kinds_are_closed_at_six_members`` (added
-    2026-10-29, ``56595a1``). Both are named in the marker, which is what makes them
+    2026-10-29, ``e7d9a45``). Both are named in the marker, which is what makes them
     legal rather than a mismatch.
 
     The one check here that can be skipped: a checkout without the declared revision cannot
@@ -1596,8 +1596,8 @@ def test_the_dossier_tree_check_fails_when_the_marker_stops_naming_an_exception(
 #: one -- the wording is **found**, and the report names the line it moved to.
 #:
 #: **A pointer without words is not read.** The conversion is happening in several windows,
-#: and 540 single-line pointers exist across 55 documents at `3fcfbf6` (543 across 56 at
-#: `5446df8`); a check that reddened on the documents that have not converted yet is a check
+#: and 540 single-line pointers exist across 55 documents at `8760ab6` (543 across 56 at
+#: `6d70361`); a check that reddened on the documents that have not converted yet is a check
 #: people route around. The declaration is what opts a document in -- which is also the gap: a
 #: document that never declares is unchecked, and that is stated here rather than hidden.
 
@@ -1608,7 +1608,7 @@ def test_the_dossier_tree_check_fails_when_the_marker_stops_naming_an_exception(
 _ANCHOR_DECLARATION = re.compile(r"^\*\*Anchors:\*\*[ \t]+(?P<count>\d+)\b", re.MULTILINE)
 
 #: A pointer: a path and one line number, in backticks. A **span** citation (``:120-135``) is
-#: not this form and is not read here: **264** exist across **28** documents at `5446df8`,
+#: not this form and is not read here: **264** exist across **28** documents at `6d70361`,
 #: counted with this file's own patterns -- fence-skipped and shape-guarded, the same ruler
 #: that counts the single-line pointers (266 under a looser pattern that also counts two
 #: upstream symbol citations). That is a gap in the format, recorded rather than papered over
@@ -1628,7 +1628,7 @@ _POINTER = re.compile(r"`(?P<path>[^`\s:]+):(?P<line>\d{1,6})`")
 #: arrives, and a witness is not allowed to be *almost* right about the document that opts in.
 #:
 #: The cost is stated, and measured rather than eyeballed: an extensionless file
-#: (``Makefile:12``) is not read either. At `109d791`, the revision this rule landed in,
+#: (``Makefile:12``) is not read either. At `9309b1a`, the revision this rule landed in,
 #: **41** ``name:NUMBER`` tokens are rejected, in nine documents: **7** dotted quads
 #: (``127.0.0.1``), **33** names with no dot at all (the upstream studies' symbol citations
 #: -- `_step:707`, `FilesystemPermission:366` -- plus `ADR-0002:391`, two `l=2` measurement
@@ -1645,7 +1645,7 @@ _FILE_SHAPED_PATH = re.compile(r"^[A-Za-z0-9_/+.\-]*\.[A-Za-z][A-Za-z0-9]*$")
 _ANCHOR_TAIL = re.compile(r"(?P<gap>\s*)(?:—|--)[ \t]*`(?P<words>[^\n`]+)`")
 
 #: A pointer that is a link **label**: ``[`path:LINE`](target)``. **9** such pointers exist in
-#: four documents at `5446df8`, and the format as written cannot be applied to one -- the
+#: four documents at `6d70361`, and the format as written cannot be applied to one -- the
 #: words would have to sit either inside the label, making the link's own text carry the
 #: citation, or after the closing parenthesis, where a reader-only pattern would not find them.
 #: This reads the second shape, and resolves the file from the link's **target**, which is
@@ -1714,7 +1714,7 @@ def _word_lines(lines: list[str], needle: str, limit: int = 8) -> list[int]:
 def _cited_file(doc: Path, cited: str, href: str | None = None) -> Path | None:
     """The file a cited path names: repo-root-relative, or relative to the document.
 
-    Both are used in this tree -- measured at `5446df8`, over the 543 candidates this reader
+    Both are used in this tree -- measured at `6d70361`, over the 543 candidates this reader
     accepts: **240** resolve from the repository root and **6** from the document's own
     directory. **297 resolve neither way**, and they are not one kind: **111** are written
     under a package root the reader will not guess (`application/context.py` for
@@ -2045,7 +2045,7 @@ def test_the_pointer_pattern_reads_a_file_and_not_a_host() -> None:
 
     *It keeps something out that is a file.* The shape rule accepts a dot and an extension
     beginning with a letter, so an extensionless file is not read. Measured through the
-    witness's own patterns at `109d791`, the revision the rule landed in, **41**
+    witness's own patterns at `9309b1a`, the revision the rule landed in, **41**
     ``name:NUMBER`` tokens are rejected, and not one of them names a file this repository
     tracks: **7** dotted quads, **33** names with no dot (the upstream studies' symbol
     citations -- `_step:707`, `FilesystemPermission:366` -- plus `ADR-0002:391`, two `l=2`
@@ -2228,7 +2228,7 @@ def test_the_anchored_pointer_shape_reads_what_the_format_says_it_reads() -> Non
 #:   escape the completeness rule by citing only ranges -- but converting a span means replacing
 #:   it, not annotating it.
 #: - **Conversion takes the line that carries the claim, and the range dissolves.** Not the
-#:   first line of the range, and not the whole range. Measured at `a29e0eb`, on the span this
+#:   first line of the range, and not the whole range. Measured at `3eeede3`, on the span this
 #:   window was asked to convert -- `src/labcairn/providers/pydantic_models.py:137-150`, cited
 #:   at `docs/plans/P2-AMD-01-provider-and-data-options.md:55` for the sentence *"Two protocols,
 #:   both through pydantic-ai"*: **line 137 is empty**, 138-144 are a paragraph about the usage
@@ -2243,7 +2243,7 @@ def test_the_anchored_pointer_shape_reads_what_the_format_says_it_reads() -> Non
 #:   pointers, each anchored on the line carrying its own fact. That is what `P2-AMD-01` now
 #:   does: `:149` for `anthropic`, `:162` for `openai`, and its declaration reads **2**.
 #:
-#: Measured at `a29e0eb`: **264** spans across **28** documents, and **0** of them carry words.
+#: Measured at `3eeede3`: **264** spans across **28** documents, and **0** of them carry words.
 _SPAN_CITATION = re.compile(r"`(?P<path>[^`\s:]+):(?P<first>\d{1,6})-(?P<last>\d{1,6})`")
 
 
@@ -2293,7 +2293,7 @@ def _derive_live_candidates() -> dict[Path, tuple[int, int]]:
 #: indistinguishable from a forgotten document. The owner's ruling of 2026-11-12 is that the
 #: dated records **keep their line numbers** and gain a sentence saying those numbers are a
 #: reading of their own date -- separate work, not started -- so the completeness rule stops at
-#: this line rather than half-converting a dated record. Measured at `a29e0eb`: the tree holds
+#: this line rather than half-converting a dated record. Measured at `3eeede3`: the tree holds
 #: **40** documents carrying citations into carried files; these rules remove **24** of them,
 #: leaving the **16** listed below.
 #:
@@ -2345,7 +2345,7 @@ def _exclusion_reason(name: str) -> str | None:
 
 
 #: **The live documents.** Every one of these is a document a reader opens today, and every one
-#: of them must carry `**Anchors:** N`. Read at `a29e0eb`: the tree's 40 candidates, minus the
+#: of them must carry `**Anchors:** N`. Read at `3eeede3`: the tree's 40 candidates, minus the
 #: 24 the rules above remove, is exactly these 16 -- and `test_the_live_document_list_covers_
 #: what_the_tree_contains` is what notices when that stops being true in either direction.
 #:

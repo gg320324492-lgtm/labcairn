@@ -1956,7 +1956,7 @@ BEFORE_HEADING_251: Final[str] = 'How "corresponding source" is being read here'
 BEFORE_CLOSE_252: Final[str] = "is a legal judgement §2.5.2 puts to the owner, not decided here"
 
 #: §2.5.1's paragraph on the reading as it stood while the choice was open, quoted from
-#: revision `1e59502` rather than paraphrased: the control has to be the wording the record
+#: revision `40fd48e` rather than paraphrased: the control has to be the wording the record
 #: actually had, not an approximation of it.
 OPEN_READING_PARAGRAPH: Final[str] = (
     "The narrower reading, that the plug-in's own release archive is the corresponding source "

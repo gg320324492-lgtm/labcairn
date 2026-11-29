@@ -10,7 +10,7 @@ in §6.5 of `LC-P2-11-revision-distillation.md` is the parent session's to
 write, and that file is **not** modified here.
 
 - **Branch**: `claude/check-binding-pilot3-feaddf`
-- **Measured at**: `991c063` (the merge of `docs/debt-closures` into this
+- **Measured at**: `7693c04` (the merge of `docs/debt-closures` into this
   branch; `git merge-base --is-ancestor bb8f8f6 HEAD` succeeds)
 - **Pilot database**: `E:\labcairn-local\pilot-ws\labcairn.db`
 
@@ -238,7 +238,7 @@ prevent exactly that; the cost is that `proposed_at` stops being a time.
 instant to the draft rather than to the wall clock, so a re-run is the same
 row *and* the column means what its name says.
 
-**Closed 2026-11-03 at `437987b`.** Both mint doors — `_rule_id` and
+**Closed 2026-11-03 at `5c02d11`.** Both mint doors — `_rule_id` and
 `_check_id` — now derive from the **whole draft**, length-prefixed so no field
 boundary can shift, with **no instant in the digest**; and the proposal doors
 **read before they write**, so a re-run of one draft returns the row already in
@@ -442,7 +442,7 @@ drafts and not between two rows.
   modified** in the state this branch now carries. A closure pointer for
   §6.5 was drafted here and **reverted** so that this branch and the
   parent session do not write the same file; the draft survives in commit
-  `f9a16b5` of this branch if it is wanted.
+  `0c84317` of this branch if it is wanted.
 - **No product code under `src/` was changed.** No missing door and no
   wrong behaviour was found: `bind_check` attaches to the highest version
   as the project requires, and an unconfirmed check is refused as the

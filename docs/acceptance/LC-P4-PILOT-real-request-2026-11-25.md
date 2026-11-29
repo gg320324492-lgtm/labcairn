@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (pilot preparation, prerequisite material)
 **Date:** 2026-11-25.
-**Tree:** `ea2a7711bd4523b5f53930a6bbf75e6f4ca77d81` (worktree
+**Tree:** `f1d9a49fbf9c2c27346e3040a8bacb25d5e30241` (worktree
 `angry-poincare-b31569`), Windows 11 Pro (10.0.26300 x64, AMD64), Python
 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no
@@ -279,7 +279,7 @@ change, not a key that has to be re-issued.
 ## 8. The second round — the imported copy, and the gate
 
 **Date:** 2026-11-26 (the run itself is on the night of 2026-11-25 UTC).
-**Tree:** `5a4e4587d076f1e934df86ed6a00e6126981fcc0` (worktree
+**Tree:** `17139aab190a6f06be5a388abb85116b1e591e06` (worktree
 `pilot-import-request-0745db`).
 **Status:** local evidence only. No push, no pull request, no CI run, no
 merge.

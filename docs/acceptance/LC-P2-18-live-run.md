@@ -9,9 +9,9 @@
 comparable, and the comparison document carries no winner's language.**
 
 **Measured:** 2026-11-04, on the tree at
-`4798c11d8e5038b0fde2c206de86a439cca01437` (the worktree branch
+`d59eafd38c6560830e1d3426de65601057daf321` (the worktree branch
 `worktree-lc-p2-18-live-run`, on top of `docs/debt-closures`' tip
-`8469bef`), Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.13. The
+`9992c21`), Windows 11 Pro (10.0.26300 x64, AMD64), Python 3.12.13. The
 run's raw artifacts live **outside the repository** at
 `E:/labcairn-local/lc-p2-18-run/2026-11-04/` (`package/`, `ourside/`,
 `paperqa/`, `comparison.json`); nothing in this record's numbers comes

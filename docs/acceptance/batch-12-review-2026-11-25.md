@@ -1,6 +1,6 @@
 # The twelfth batch, reviewed — 2026-11-25
 
-**Base:** `14b6189` (the tree before the batch's four windows) → `d92ebed`.
+**Base:** `7f0b9ff` (the tree before the batch's four windows) → `0ed8e26`.
 **Checklist:** [`docs/review-checklist-2026-11-14.md`](../review-checklist-2026-11-14.md),
 items R1–R7.
 **Status:** `REVIEWED TWICE — the first pass found fourteen findings, an independent reader found more; both tables are here`.
@@ -90,20 +90,20 @@ so.
 
 | # | Severity | Finding | Closed by |
 |---|---|---|---|
-| 1 | high | the citation path's check was narrower than ADR-0016 C10: it detected one way a rule dies, while the retrieval layer's answer covers three, and the role run puts a citation's statement into the excerpts that leave the machine | `0e4c4d0` — the retrieval layer now answers "does the memory serve this rule?" in one place (`serving_sources` / `serves_rule`), the citation path asks it, and the second, weaker definition is deleted |
-| 2 | medium | the citation path's docstring said the chain read drops an unreachable source; the chain read applies no permission filter | `0e4c4d0` — the false sentence went with the deleted helper |
-| 3 | medium | a card could cite a rule the memory never held: `RuleCitation` was a plain public dataclass | `0e4c4d0` — a citation carries a token only `cite_rule` can present, and the card refuses one without it |
-| 4 | medium | "no such rule" and "its material was withdrawn" shared one refusal member | `0e4c4d0` — each has its own member, and both render |
-| 5 | low-medium | the "card path" assertion put `cite_rule` inside the lambda, so `build_card` was never reached | `0e4c4d0` |
-| 6 | low-medium | the role run's wiring had no witness | `0e4c4d0` — driven through the run, and the two fixtures' rule now judged |
-| 7 | low | ADR-0016's C10 row still said "a witness for that path is owed" | `0e4c4d0` |
-| 8 | low | "a source nobody judged is not withdrawn" was witnessed only as a side effect of a fixture's state | `0e4c4d0` |
-| 9 | high | **revision 0001 was amended to carry the new event type, so only a store built afterwards would accept it** — measured: a store built with the pre-amendment first migration and then upgraded to head still refused `operation_denied`, because alembic does not run the first migration again | `64fcd66` — revision 0032 rebuilds the `events` table with the vocabulary the models already carry, with its own witness |
-| 10 | high | **the enumeration's candidate rule had no witness of its own**: a mechanism that reads the tests could be neutered while the tree stayed green | `f1b72a6` — a witness that names a test whose file reaches the CLI and which does not, and that goes red when the rule reads the file |
-| 11 | medium | the merge broke three of the tree's own gates — the evaluation harness's partition did not know the three new test files, three anchored pointers drifted, and the tree carried more Chinese than was measured | `752efa6` |
-| 12 | low | the acceptance record quoted a reading without the digest it was taken on | `fadc4e4` |
-| 14 | medium | **the checked-in TypeScript was not regenerated** when the event vocabulary grew, so the tree's own witness — *the checked-in TypeScript is what the Python models produce* — was red at fourteen per cent of the suite; the same shape as finding 11, from the same merge | `5fae156` |
-| 13 | medium | **the two role-run fixtures confirmed a rule without ever judging the change the rule cites**, so the memory reported it as invalidated and the run was citing a rule the memory does not serve — the repair in finding 1 made 15 tests red, which is how this showed | `d92ebed` |
+| 1 | high | the citation path's check was narrower than ADR-0016 C10: it detected one way a rule dies, while the retrieval layer's answer covers three, and the role run puts a citation's statement into the excerpts that leave the machine | `31c6324` — the retrieval layer now answers "does the memory serve this rule?" in one place (`serving_sources` / `serves_rule`), the citation path asks it, and the second, weaker definition is deleted |
+| 2 | medium | the citation path's docstring said the chain read drops an unreachable source; the chain read applies no permission filter | `31c6324` — the false sentence went with the deleted helper |
+| 3 | medium | a card could cite a rule the memory never held: `RuleCitation` was a plain public dataclass | `31c6324` — a citation carries a token only `cite_rule` can present, and the card refuses one without it |
+| 4 | medium | "no such rule" and "its material was withdrawn" shared one refusal member | `31c6324` — each has its own member, and both render |
+| 5 | low-medium | the "card path" assertion put `cite_rule` inside the lambda, so `build_card` was never reached | `31c6324` |
+| 6 | low-medium | the role run's wiring had no witness | `31c6324` — driven through the run, and the two fixtures' rule now judged |
+| 7 | low | ADR-0016's C10 row still said "a witness for that path is owed" | `31c6324` |
+| 8 | low | "a source nobody judged is not withdrawn" was witnessed only as a side effect of a fixture's state | `31c6324` |
+| 9 | high | **revision 0001 was amended to carry the new event type, so only a store built afterwards would accept it** — measured: a store built with the pre-amendment first migration and then upgraded to head still refused `operation_denied`, because alembic does not run the first migration again | `abdfd42` — revision 0032 rebuilds the `events` table with the vocabulary the models already carry, with its own witness |
+| 10 | high | **the enumeration's candidate rule had no witness of its own**: a mechanism that reads the tests could be neutered while the tree stayed green | `8fa315f` — a witness that names a test whose file reaches the CLI and which does not, and that goes red when the rule reads the file |
+| 11 | medium | the merge broke three of the tree's own gates — the evaluation harness's partition did not know the three new test files, three anchored pointers drifted, and the tree carried more Chinese than was measured | `25d5a6d` |
+| 12 | low | the acceptance record quoted a reading without the digest it was taken on | `cad6353` |
+| 14 | medium | **the checked-in TypeScript was not regenerated** when the event vocabulary grew, so the tree's own witness — *the checked-in TypeScript is what the Python models produce* — was red at fourteen per cent of the suite; the same shape as finding 11, from the same merge | `74891e4` |
+| 13 | medium | **the two role-run fixtures confirmed a rule without ever judging the change the rule cites**, so the memory reported it as invalidated and the run was citing a rule the memory does not serve — the repair in finding 1 made 15 tests red, which is how this showed | `0ed8e26` |
 
 Each repair carries a witness, and each witness was mutation-checked: the
 production line was broken and the witness that watches it was seen to go
@@ -123,13 +123,13 @@ five hash seeds.
 
 | # | Severity | Finding | State |
 |---|---|---|---|
-| 15 | high | **the gate can be neutered.** `_pieces` (`tests/test_cli_refusal_enumeration.py:305`) resolves a string literal, an f-string or a call to a function of the same module — and **not a name**, while `_value_text` (`:298`) does follow bindings. Hoisting a refusal's message to a module constant takes it out of the watch set; **deleting its witness as well leaves the gate green** (measured: 10 passed), where the control — message inline, witness deleted — is red | closed by `182ab60` |
-| 16 | medium | **a candidacy rule that is too wide.** One of the three ways `_witness_reaches_the_cli` (`:807`) recognises a test as reaching the CLI is *it says one of the CLI's refusal reasons*. Any new test that asserts a CLI refusal reason therefore becomes a candidate, and a refusal that interpolates no value cannot be narrowed to one — so the gate goes **red on a tree whose product did not change** | closed by `182ab60` |
-| 17 | high | **the trace of a denial is three transactions, not one.** `_record_denial` (`src/labcairn/application/stages.py:205-241`) calls `ensure_run`, then `ensure_stage`, then `deny_operation`, each in its own unit of work. Measured with the event write failing: `operations` is empty, but `runs` holds a `running` row and `stages` an `entered` one — **a trace that could be mistaken for a partial success**, which the records module's own comment says a refusal must not leave, while the record says "one transaction" | closed by `0e3b06b` |
-| 18 | low | the operation row and the `operation_denied` event **are** one transaction — measured by making the event write raise: no operation row survives — but **no witness shows it**, and there is no fault-injection point to write one against | closed by `0e3b06b` |
-| 19 | low | "a refusal for another reason leaves nothing at all" is witnessed for the ASK case only; the recovery-uncertain and approval-consumed refusals also leave nothing, and unwitnessed | closed by `0e3b06b` |
-| 20 | medium | **revision 0032's carries are unwitnessed.** Its witness inserts its row *after* the upgrade, so nothing checks that rows written *before* it survive a rebuild that copies all fourteen columns; and the plain indexes (`ix_events_run_id`, `ix_events_task_id_type`) are compared nowhere | closed by `c72e7fe` |
-| 21 | low | the records say *a `DENY` from the policy layer is recorded*, and that holds **on one path only**: `consent.decide` — the function that returns a verdict a caller can record — has one caller (the stage layer), while the other thirty consent calls go through `consent.evaluate`, which raises and writes nothing | **the owner decided**, and **closed** in `0e3b06b`: a denial is recorded on the path that writes, and the ADR's wording now says so |
+| 15 | high | **the gate can be neutered.** `_pieces` (`tests/test_cli_refusal_enumeration.py:305`) resolves a string literal, an f-string or a call to a function of the same module — and **not a name**, while `_value_text` (`:298`) does follow bindings. Hoisting a refusal's message to a module constant takes it out of the watch set; **deleting its witness as well leaves the gate green** (measured: 10 passed), where the control — message inline, witness deleted — is red | closed by `0915bf5` |
+| 16 | medium | **a candidacy rule that is too wide.** One of the three ways `_witness_reaches_the_cli` (`:807`) recognises a test as reaching the CLI is *it says one of the CLI's refusal reasons*. Any new test that asserts a CLI refusal reason therefore becomes a candidate, and a refusal that interpolates no value cannot be narrowed to one — so the gate goes **red on a tree whose product did not change** | closed by `0915bf5` |
+| 17 | high | **the trace of a denial is three transactions, not one.** `_record_denial` (`src/labcairn/application/stages.py:205-241`) calls `ensure_run`, then `ensure_stage`, then `deny_operation`, each in its own unit of work. Measured with the event write failing: `operations` is empty, but `runs` holds a `running` row and `stages` an `entered` one — **a trace that could be mistaken for a partial success**, which the records module's own comment says a refusal must not leave, while the record says "one transaction" | closed by `c8fc1e4` |
+| 18 | low | the operation row and the `operation_denied` event **are** one transaction — measured by making the event write raise: no operation row survives — but **no witness shows it**, and there is no fault-injection point to write one against | closed by `c8fc1e4` |
+| 19 | low | "a refusal for another reason leaves nothing at all" is witnessed for the ASK case only; the recovery-uncertain and approval-consumed refusals also leave nothing, and unwitnessed | closed by `c8fc1e4` |
+| 20 | medium | **revision 0032's carries are unwitnessed.** Its witness inserts its row *after* the upgrade, so nothing checks that rows written *before* it survive a rebuild that copies all fourteen columns; and the plain indexes (`ix_events_run_id`, `ix_events_task_id_type`) are compared nowhere | closed by `1f1bab8` |
+| 21 | low | the records say *a `DENY` from the policy layer is recorded*, and that holds **on one path only**: `consent.decide` — the function that returns a verdict a caller can record — has one caller (the stage layer), while the other thirty consent calls go through `consent.evaluate`, which raises and writes nothing | **the owner decided**, and **closed** in `c8fc1e4`: a denial is recorded on the path that writes, and the ADR's wording now says so |
 | 22 | low | two paths plan an operation outside the stage layer: `approvals.request_approval` (`src/labcairn/application/approvals.py:189-200`) and the recovery executor (`src/labcairn/recovery/executor.py:157-192`, which **never consults the policy at all**) | recorded |
 
 **What the second reader confirmed, by measurement.** The four constraint
@@ -187,7 +187,7 @@ finish the job it was given: it reported eight findings and did not repair
 them, because repairing them changes the tree the review is about.
 
 **The whole-suite run on the merged tree was not completed** when this
-record was written; a run started against `548e849` afterwards, and its
+record was written; a run started against `3bc8452` afterwards, and its
 result is not in this record either.
 
 **The shard costs for the three new test files are not measured.** They

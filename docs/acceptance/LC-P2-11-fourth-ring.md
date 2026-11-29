@@ -7,7 +7,7 @@ owner chose on 2026-11-03 to have the judgements made case by case by the
 coordinating session, with the grade decided per case, and to start from the
 comment-derived rules.
 
-**Measured on** `docs/debt-closures` at `d693521`, against the pilot store. The
+**Measured on** `docs/debt-closures` at `271c47b`, against the pilot store. The
 store was `0db2e3a3e4976aa8…` before the five rows were written and
 `6c956096f07c1b3eac54c1a0c79b4121f846c2a68ec78e82fb5621ad9e17fe33` after; **the
 only table that changed is `followup_assessments`**, and it went from 0 rows to
@@ -46,7 +46,7 @@ paragraph 171, whose text the old reader had collapsed to nothing, and the
 correction gave it back (ten characters, `fb-71edce76…`). The other re-anchored
 key belongs to a rule that was already judgeable through a different case, so
 the rule count moves by one, not by two. The numbers above stay as measured at
-`d693521` over the `0019` store — a claim about one store state does not carry
+`271c47b` over the `0019` store — a claim about one store state does not carry
 to another — and the re-measurement is witnessed the same way: both states were
 run through the identical three tests, the before-state reproducing this
 record's 14 and 5 exactly. **The sixth rule's assessment was recorded on

@@ -3,7 +3,7 @@
 **Status:** the tool and its witness are in the tree.
 **Date:** 2026-11-29.
 **Branch:** `claude/goofy-cartwright-9d5f4d` (worktree `goofy-cartwright-9d5f4d`),
-based on `main` at `d5ff1169`. Nothing pushed; no pull request; no CI run.
+based on `main` at `ccbadeca`. Nothing pushed; no pull request; no CI run.
 **Tool:** `scripts/rewrite_history.py`. **Witness:**
 `tests/test_history_rewrite.py`. The witness is not registered in
 `tests/evaluation/manifest.py` or `.github/ci-shards.json` — the
@@ -44,7 +44,7 @@ In order, and the order is fixed:
    that path removes a run and replaces it with something the tree
    sanctioned. Each such diff is turned into replacement rules, and each
    rule is applied to **every** history blob of that path. **Measured on
-   `main` at `6fd6105b`: 31 redaction commits across 25 paths, 116 rules,
+   `main` at `3fcaeaac`: 31 redaction commits across 25 paths, 116 rules,
    45 hunks the registry declined to call a withdrawal.** The rules are
    derived, not written by hand, so the tool carries no knowledge of what
    was withdrawn.
@@ -72,7 +72,7 @@ and not a copy of it. A copy would drift, and a drifted copy would report
 0 on a history that still carries the name.
 
 **The measurement reproduces the window's numbers exactly.** Run against
-`main` at `6fd6105b` on 2026-11-29, the tool measured:
+`main` at `3fcaeaac` on 2026-11-29, the tool measured:
 
 | shape | the window read | the tool measures |
 |---|---|---|
@@ -113,7 +113,7 @@ so the tree spends none of the budget it protects.
 
 ## 4. What it costs
 
-Measured on 2026-11-29, on this machine, `main` at `6fd6105b` (1876
+Measured on 2026-11-29, on this machine, `main` at `3fcaeaac` (1876
 commits, 395 merges, 1119 tracked files):
 
 | step | cost |

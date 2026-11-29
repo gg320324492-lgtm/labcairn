@@ -3,7 +3,7 @@
 **Ticket:** LC-P4-PILOT (the surface gap the review measured on 2026-11-28:
 the API returns the gate's verdict and the command line prints neither).
 **Date:** 2026-11-28.
-**Tree:** `9fff78da38769e6b6e5e0fe09e478926615895e1`, the commit this work sits
+**Tree:** `71b1249cdc4c7039c6e6631400d912102c3d9ccd`, the commit this work sits
 on; the change is the commit that carries this record. Worktree
 `.claude/worktrees/upbeat-villani-9c12d4`, branch
 `claude/upbeat-villani-9c12d4`. Windows 11 Pro (10.0.26300.9711 x64, AMD64),
@@ -24,7 +24,7 @@ record. No model request was made.
 ## The gap, as it was measured at the base revision
 
 The task statement measured it, and the measurement is re-run here at
-`9fff78d`:
+`71b1249`:
 
 ```
 git grep -n "evidence_gate\|unjudged" 9fff78d -- \
@@ -212,17 +212,17 @@ measured"). The integrating session registers it.
 - `tests/test_status_consistency.py` (two failures) — this window's edit to
   `commands.py` shifted it by **eleven lines**, and five anchors in three
   documents cite lines in it. Each was re-pointed with the checker's own
-  word-matching, the way commit `49d3659` did for the same reason. **Both
+  word-matching, the way commit `a70a7ca` did for the same reason. **Both
   witnesses pass now (599 passed).**
 
 **Nineteen are not this window's, and the measurement says so.** The same four
-test files were run at the base revision `9fff78d`, in a separate worktree with
+test files were run at the base revision `71b1249`, in a separate worktree with
 its own environment: **19 failures there, 19 the same tests**. The
 difference between the two sets is exactly the three above and the three
 shard/manifest ones.
 
-**Their cause, measured.** `55942a3` — "Ask every citable record about its
-source, and the file before the receipt" — merged into `main` as `1d62b95`
+**Their cause, measured.** `a02ae39` — "Ask every citable record about its
+source, and the file before the receipt" — merged into `main` as `ca9c047`
 *before* this window's base. It made the report render compare every source
 its citations name against the ledger's account, and **refuse before writing**
 when the file has moved. The exit demonstration and the outsider path both
@@ -281,7 +281,7 @@ reproduces with nothing else on the machine:
 
 - **At this tree**, `tests/test_drill_rewrite_interrupted.py` alone: attempt 1
   passed, attempt 2 passed, **attempt 3 hung** (killed after 600 s).
-- **At the base revision `9fff78d`**, in a separate worktree with its own
+- **At the base revision `71b1249`**, in a separate worktree with its own
   environment: attempt 1 passed, **attempt 2 hung** (killed after 400 s).
 
 **So it is a pre-existing flake in that test file, not this window's change.**
@@ -406,12 +406,12 @@ parent instead of failing it
 ```
 
 **What this window did not do, and why — a witness that is now red.** The
-shard costs in `.github/ci-shards.json` were measured at `b56f9994`, and
+shard costs in `.github/ci-shards.json` were measured at `468dc427`, and
 `tests/test_ci_shard_coverage.py::test_the_costs_belong_to_the_tree_they_were_measured_on`
 **is red on this commit** — measured, not predicted:
 
 ```
-AssertionError: the anchor b56f9994c1429fafcd37072c0ed8599c8aba474d could be
+AssertionError: the anchor 468dc42705866fa2396c405b6dc1081723d8e7c3 could be
 compared against HEAD, but on ubuntu-latest these files changed since the
 costs were measured, and the partition is outside the limit by structure
 (tests/test_drill_rewrite_interrupted.py alone costs 1209s of a 1209s shard
@@ -419,9 +419,9 @@ set), so only the bottleneck's own change is worth measuring again:
   tests/test_drill_rewrite_interrupted.py
 ```
 
-The same witness was **green at the parent commit `f39b96b`** (48 passed), so
+The same witness was **green at the parent commit `ccc0a7d`** (48 passed), so
 the red is this window's own change and nothing else: `b56f9994..HEAD` touches
-`tests/` in `5d54391` and nowhere else.
+`tests/` in `2e591c5` and nowhere else.
 
 **Why it is red is the point.** `tests/test_drill_rewrite_interrupted.py` is
 the Ubuntu partition's structural bottleneck, and its recorded cost — 1209.03 s

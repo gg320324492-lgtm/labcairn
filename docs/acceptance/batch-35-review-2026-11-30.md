@@ -5,22 +5,22 @@ tree as a script; re-measure what the host serves and write the purge
 request to match; watch the walk's claim count.
 **Date:** 2026-11-30.
 **Tree:** the three windows' commits merged into the local `main`
-(`888595da`, `64206214`, `c3410ef7`).
+(`c6a8c030`, `2d617bc6`, `b36d4a36`).
 **Status:** local evidence.
 
 ## What each window did
 
-- **The rewrite is a tool** (`888595da`). `scripts/rewrite_history.py` ✓,
+- **The rewrite is a tool** (`c6a8c030`). `scripts/rewrite_history.py` ✓,
   witnessed by `tests/test_history_rewrite.py` — **ten arms, each
   mutation-checked** ✓ — and recorded in
   `docs/acceptance/history-rewrite-tool-2026-11-29.md` ✓. The tool measures
   a **fixture's** exposure at 0 ✓, keeps the merges ✓, and leaves the tip's
   tree identical ✓.
-- **The request rewritten to match the measurement** (`64206214`). The host
+- **The request rewritten to match the measurement** (`2d617bc6`). The host
   was re-measured **after** the rewrite ✓, and the purge request now says
   what was measured ✓ and when ✓, instead of describing a state that was
   about to change ✓. Two files ✓, and **0 Han characters** in them ✓.
-- **The walk's claim count is watched** (`c3410ef7`). The count the records
+- **The walk's claim count is watched** (`b36d4a36`). The count the records
   print — **118 in the reviewer mode** ✓, **83 in the witness mode** ✓ — is
   now watched by `tests/test_outsider_claim_count.py` ✓, with the mode
   named ✓, and the quickstart and the acceptance record carry the two

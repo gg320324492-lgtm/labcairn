@@ -2,7 +2,7 @@
 
 **Line numbers.** The `file:line` pointers in this record name the lines as
 they stood at the revision this record was measured against
-(`114a8a4c36ae34a897f7cbd0e68b286dc9ab877f`, local `main` at this writing);
+(`3b5d5bb68813fe5d839a12b262c37daf4e05552c`, local `main` at this writing);
 the tree has moved since. Follow the sentence, not the number.
 
 **Date:** 2026-11-14. **Work order:**

@@ -48,7 +48,7 @@ because the process restarted.
   — the in-memory ledger, its eight refusal reasons, its single-use
   guarantee. **The semantics are kept; the durability is what is added.**
 - **ADR-0003 C4's eight refusal reasons** (seven at G2's close;
-  `capability_unregistered` joined on 2026-10-27 in `26ab4cb`). **They
+  `capability_unregistered` joined on 2026-10-27 in `7f30006`). **They
   are not softened.**
 - **The event stream's shape.** `UnitOfWork.emit` and the per-Task gapless
   `seq`. What changes is **who emits what** (§3.2), not the stream.

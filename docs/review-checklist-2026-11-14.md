@@ -6,7 +6,7 @@ not the number.
 
 **Anchors, printed live while this record was written** — every commit SHA
 below was produced on 2026-11-14 by `git log --format=%H` on this machine,
-from the tree at `main` = `dfb63cd274f7c0189126d12af65cae2a276a44d4`; none was
+from the tree at `main` = `bef0eaf9d2b01bf7067db2bccfe5a57ce8bcd35e`; none was
 carried from another record.
 
 **Purpose.** This checklist distils the review rounds of 2026-11-14 into six
@@ -31,7 +31,7 @@ against the diff it reviews.
   `shell/test/packaging-config.test.mjs` read the real frozen backend and the
   real `shell/build/` outputs; the CI runner has neither, and CI went red for
   three consecutive runs.
-- **Repair:** `6c176f994e8df3c56dafeea0381c9aff12d37e42` — *Make the
+- **Repair:** `0adfc6f90a2942fb67b267319272d1eb12a8d3ea` — *Make the
   packaging-guard witnesses use a synthetic frozen tree*.
 - **Reviewer's question:** *if I delete every build output on this machine,
   does this witness still run, and still mean something?*
@@ -45,8 +45,8 @@ against the diff it reviews.
 - **Where it went red today:** the hollow-backend witness asserted the
   Windows-only `labcairn.exe` name unconditionally; on Ubuntu the entry
   binary is `labcairn`, and two assertions went red.
-- **Repair:** `6e208225906744450968dc6c69c4319a910027b9` — *Make the packaging
-  witnesses platform-honest about the freeze*; `7a44f569ceafb4c5c284c183e764f53b8f6ad1af`
+- **Repair:** `a33f4455820544d9e134bcefba4dc698851a4547` — *Make the packaging
+  witnesses platform-honest about the freeze*; `e3d92b6dafe328dd7afff0c1f655d1fe61cfd4bf`
   — *Use the platform's entry binary in the hollow-backend witness, too*.
 - **Reviewer's question:** *does this assertion survive on the other platform
   in the matrix, or is it quoting one machine's filesystem?*
@@ -66,11 +66,11 @@ against the diff it reviews.
   `PYDANTIC_DISABLE_PLUGINS=1` injection had no witness at all until review
   caught it; and the channel-skip test asserted the skip connection only
   inside the skipped arm, so CI never executed it.
-- **Repair:** `8bf367a6a64712b9f092fe41e463636e120f261f` — *Watch the frozen
-  backend's PYDANTIC_DISABLE_PLUGINS injection*; `f2479c410b6bc487715bcab5a6addb3f3e7234e5`
+- **Repair:** `94ab5126ce9b9b9bb2f91fcf5fd7d06a4b2855f0` — *Watch the frozen
+  backend's PYDANTIC_DISABLE_PLUGINS injection*; `d85fcfbce41543257051a596027c7cd8a64f1c3a`
   — *Watch the channel-skip connection as syntax, not as a sentence* (the
   count/list watching itself came in earlier the same day as
-  `1c654212ffb848704ca827c7a016f34473a06f51`).
+  `9acee27c1c7a1648827718f02f46d7bff83394af`).
 - **Reviewer's question:** *if someone deletes this defence tomorrow, which
   test in this diff fails — and does that test run on CI, or only on the arm
   CI skips?*
@@ -85,7 +85,7 @@ against the diff it reviews.
 - **Where it went red today:** the LC-P3-05 drill record quoted the D17
   wording in its original Chinese; the reference-exclusion and
   release-contents gates both fired on it.
-- **Repair:** `22232e2e877c9ddd09c56b5b47f24e12c855cf9e` — *Quote the D17
+- **Repair:** `2526e6336ab315139f7f4f35f48761ed5875f480` — *Quote the D17
   wording in English, not in its original Chinese*.
 - **Reviewer's question:** *does any string in this diff match the external
   corpus, and is every quotation carried as an English paraphrase with
@@ -101,7 +101,7 @@ against the diff it reviews.
   workspace is "never an escape" from the installation, but the
   implementation only refused escapes on one side of the path comparison; a
   `..`-climbing path escaped.
-- **Repair:** `817a7e54c4890610de84b255f25c7d623f6d4d71` — *Refuse a workspace
+- **Repair:** `1d007ff475747973915871da1c92a445464448c1` — *Refuse a workspace
   that climbs out of the installation* (with its witness in
   `shell/test/shell-env.test.mjs`).
 - **Reviewer's question:** *for each "never/always" sentence in the touched
@@ -115,11 +115,11 @@ against the diff it reviews.
       says **at which commit** the measurement was taken. A number carried
       forward from an older tree is rewritten or re-anchored, not inherited.
 - **Where it was caught today:** record files carried file/job counts that no
-  longer matched the tree; the sweep at `a691fb699c5c11904bc265cc631ca1db14090e6a`
-  corrected the misleading readings, and `c51fb23bba4cbdfb8e795bc71347c176c0b49c25`
+  longer matched the tree; the sweep at `eebba64b8f7d80684ff1107c55d5b812f6c36b07`
+  corrected the misleading readings, and `510bdd593fae0fe31d7cea584aca536c8aaaad81`
   added the map's fresh 2026-11-14 file-count reading with its command.
-- **Repair:** `c51fb23bba4cbdfb8e795bc71347c176c0b49c25` — *Add the map's
-  2026-11-14 file-count reading*; `a691fb699c5c11904bc265cc631ca1db14090e6a`
+- **Repair:** `510bdd593fae0fe31d7cea584aca536c8aaaad81` — *Add the map's
+  2026-11-14 file-count reading*; `eebba64b8f7d80684ff1107c55d5b812f6c36b07`
   — *Correct the records a 2026-11-14 sweep measured as misleading today*.
 - **Reviewer's question:** *for every number in this diff, can I re-run the
   command named beside it at the named commit and get the same value?*

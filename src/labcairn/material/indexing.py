@@ -2,7 +2,7 @@
 
 ADR-0004 A7: *an unreadable source is excluded from the index and refused as a
 citation.* That is only implementable because LC-P1-08 made ``readability`` mean
-what ``source.py`` says it means -- until ``98b5ea5`` a scanned PDF was recorded
+what ``source.py`` says it means -- until ``971cbec`` a scanned PDF was recorded
 ``READABLE``, whose meaning is "may be indexed and cited", so there was nothing
 honest for a filter to select on.
 
