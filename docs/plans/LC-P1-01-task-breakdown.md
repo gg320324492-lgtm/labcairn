@@ -304,7 +304,7 @@ the allowlist is what protects the clones. It does not; T11's operating procedur
 | `test_upload_artifact_and_cache_paths_exclude_reference_paths` | every `actions/upload-artifact` / `actions/cache` `path:` excludes them |
 | `test_workflows_do_not_require_upstream_checkouts` | no workflow step references `labcairn-upstreams`, `../labcairn-upstreams`, or `checkout_upstreams.py` outside an exclusion context — **this is the "external contributor has no clone" gate** |
 | `test_workflows_do_not_use_no_git_secret_scan` | see T04 |
-| `test_checkout_upstreams_script_rejects_in_repo_destination` | exercises the existing guard at `scripts/checkout_upstreams.py:144` — `dest == ROOT or ROOT in dest.parents` — without cloning anything |
+| `test_checkout_upstreams_script_rejects_in_repo_destination` | exercises the existing guard at `scripts/checkout_upstreams.py:145` — `dest == ROOT or ROOT in dest.parents` — without cloning anything |
 | `test_gitignore_ignores_reference_paths_case_variants` | **behavioural**, via `git check-ignore` against paths created in a temp dir inside the repo — never by matching `.gitignore` text |
 
 **Depends on**: T02 (build config exists so `uv build` works). **T05 may be written in
