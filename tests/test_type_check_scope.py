@@ -97,6 +97,7 @@ def _python_files(root: Path) -> list[Path]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=120.0,
         check=True,
     ).stdout
     found: list[Path] = []
@@ -244,6 +245,7 @@ def test_the_type_checker_is_clean_over_its_scope(repo_root: Path) -> None:
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=120.0,
         check=False,
         timeout=900,
     )

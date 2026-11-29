@@ -1245,7 +1245,7 @@ writer the product does not have.
 | | **Keeping the door** | **Removing the door** |
 | --- | --- | --- |
 | `src/` | **+266 net lines** (the door's own cost, `git show 339f2042 --numstat -- src/`: 272 added, 3 deleted, and the 3 are re-points) | **−266 lines** (measured on the fully stripped clone) |
-| Generated client | +9 lines | **−9 lines**, and a **mandatory** regeneration (`tests/test_api.py:1525`) |
+| Generated client | +9 lines | **−9 lines**, and a **mandatory** regeneration (`tests/test_api.py:1532`) |
 | Witnesses | 13 tests, green (measured: `13 passed`) | **8 witnesses red across 4 files**, plus a fifth file that cannot be collected (measured) |
 | Documents | — | **17 pointers in 17 documents** to re-point (measured) |
 | The threat model's claim | inverted once, at `91d5cd72`, and it is **true** | inverted **again**, and `tests/test_threat_model.py` goes **red** (measured) |
