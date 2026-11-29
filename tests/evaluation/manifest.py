@@ -736,8 +736,6 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # The rewrite as a tool, and the walk's claim count watched.
     "test_history_rewrite.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_outsider_claim_count.py": ("e2e", "cli-task"),
-    # The secret scan's exemptions, and every copy of the commit they name.
-    "test_gitleaks_exemptions.py": (REPOSITORY_CLASS, "repository-gate"),
     # What a store a dead writer left is, and what the next connection may assume.
     "test_store_crash_recovery.py": ("integration", "migrations"),
     # The rehearsal of the pilot workspace's migration, and the owner's operation.
