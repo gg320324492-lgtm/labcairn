@@ -3,36 +3,140 @@
  *
  * **What the contract can say about evidence.** The service's routes answer
  * about the task, its plan, its runtime stages, its material and its
- * artefacts. They do not carry the evidence records themselves — the
- * contract has no evidence route — so this view does not draw any. What it
- * draws is the two things the contract *does* say about evidence: how far
+ * artefacts, and they answer about the ledger's records — `GET /records`
+ * serves them, and the Proposals panel draws them. What this panel draws is
+ * the two things the contract says about the task's **evidence work**: how far
  * the **declared** workflow has got through its evidence stage, and what the
  * **runtime** stages named `evidence` recorded when they ran.
  *
- * That is a status and not a set of records, and the panel says so in as
- * many words rather than implying that the evidence itself is on the screen.
- * A panel that drew a list of claims it could not see would be a second
- * spelling of the evidence model, and a reader would believe it.
+ * **And the gate's verdict, when this page has one.** The evidence gate
+ * judges a *set* of records and says so: it passes or it does not, and it
+ * names the records it judged and the records it did not. The service answers
+ * a report render with that statement, and **the statement does not travel
+ * with the report** — it is in the response body and nowhere else: no row
+ * holds it, no event carries it, and the report's own bytes do not print it.
+ * So the answer this panel draws is the one the service gave, held as it was
+ * given, and the panel says where it came from.
+ *
+ * **Why it is held rather than read again.** The tree's rule is that a
+ * panel's own read must be a question the service can answer twice, and the
+ * gate's verdict is not such a question: no route serves it, so a panel that
+ * asked would have nothing to show. Holding the answer of the write that
+ * produced it is the same shape the Figure panel uses for its own run, and it
+ * is honest about what it is — **the service's answer to the last report
+ * render this page made**, and not a second reading of the task.
+ *
+ * **What this panel does not draw.** A record's own words. What travels is the
+ * id, so a reader can look the record up in the ledger — the same rule the
+ * command line follows when it draws the gate's statement.
  */
 
 import type { JSX } from 'react'
 
 import type { ApiRead } from '../app/useWorkbench'
 import { combineReads } from '../app/useWorkbench'
-import type { TaskPlan, TaskStep } from '../api/generated'
+import type { GateResult, TaskPlan, TaskStep } from '../api/generated'
 import { Panel, RecordList } from './Panel'
+
+/**
+ * What the gate said, and how sure the page is of it.
+ *
+ * **Three states, and none of them is invented.** The page knows the gate's
+ * verdict only when the service sent it: in the body of an accepted report
+ * render. A render the service refused carries no verdict, so the page says
+ * that the refusal is the service's own sentence rather than inventing a
+ * verdict beside it.
+ */
+export type GateVerdict =
+  /** The gate judged a set of records and the report was written. */
+  | {
+      readonly kind: 'judged'
+      /** What the gate concluded, and what it objected to. */
+      readonly gate: GateResult
+      /** The records the report named and the gate did not judge. */
+      readonly unjudged: readonly string[]
+    }
+  /** The last render was refused; the service's own sentence carries the reason. */
+  | { readonly kind: 'refused' }
+  /** No render has been answered on this page yet. */
+  | { readonly kind: 'none' }
 
 interface EvidenceViewProps {
   /** The declared workflow and how far this task has got through it. */
   readonly plan: ApiRead<TaskPlan>
   /** The runtime stages the store holds. */
   readonly steps: ApiRead<TaskStep[]>
+  /**
+   * The gate's verdict over the records the last report render stated as
+   * established, and the records that render named and the gate did not judge.
+   */
+  readonly verdict: GateVerdict
 }
 
 /** The name the declared workflow gives the evidence stage. */
 const EVIDENCE_STAGE = 'evidence'
 
-export function EvidenceView({ plan, steps }: EvidenceViewProps): JSX.Element {
+/**
+ * What the gate said, in the words the command line uses.
+ *
+ * **The two lists are one statement.** The gate judged *these* records and
+ * passed them, and *those* records the report names are outside the gate. A
+ * reader who sees only the judged list cannot tell what the other list holds,
+ * and the two together are every record the report carries.
+ */
+function GateStatement({
+  gate,
+  unjudged,
+}: {
+  readonly gate: GateResult
+  readonly unjudged: readonly string[]
+}): JSX.Element {
+  const judged = gate.considered ?? []
+  const findings = gate.findings
+  return (
+    <>
+      <h3 className="panel__subtitle">The gate&rsquo;s verdict on the last report</h3>
+      <p className="panel__status">
+        The evidence gate{' '}
+        <strong className={`record__flag record__flag--${gate.passed ? 'passed' : 'failed'}`}>
+          {gate.passed ? 'passed' : 'did not pass'}
+        </strong>{' '}
+        over {judged.length} record(s).
+      </p>
+      <RecordList>
+        <li className="record">
+          <span className="record__name">judged</span>
+          <span className="record__detail">
+            {judged.length === 0 ? '(none)' : judged.join(', ')}
+          </span>
+        </li>
+        <li className="record">
+          <span className="record__name">unjudged</span>
+          <span className="record__detail">
+            {unjudged.length === 0 ? '(none)' : unjudged.join(', ')}
+          </span>
+        </li>
+        <li className="record">
+          <span className="record__name">findings</span>
+          <span className="record__detail">{findings.length}</span>
+        </li>
+      </RecordList>
+      {findings.length === 0 ? null : (
+        <RecordList>
+          {findings.map((finding) => (
+            <li className="record" key={`${finding.evidence_id}|${finding.kind}`}>
+              <span className="record__name">{finding.evidence_id}</span>
+              <span className="record__flag record__flag--failed">{finding.kind}</span>
+              <span className="record__detail">{finding.reason}</span>
+            </li>
+          ))}
+        </RecordList>
+      )}
+    </>
+  )
+}
+
+export function EvidenceView({ plan, steps, verdict }: EvidenceViewProps): JSX.Element {
   const both = combineReads(plan, steps)
   return (
     <Panel title="Evidence" read={both}>
@@ -42,8 +146,8 @@ export function EvidenceView({ plan, steps }: EvidenceViewProps): JSX.Element {
         return (
           <>
             <p className="panel__note">
-              The status of the task&rsquo;s evidence work. The service exposes no evidence records,
-              so this is the stage&rsquo;s standing and nothing more.
+              The status of the task&rsquo;s evidence work: how far the declared workflow has got
+              through its evidence stage, and what the runtime stages named evidence recorded.
             </p>
             {stage !== null ? (
               <p className="panel__status">
@@ -80,6 +184,18 @@ export function EvidenceView({ plan, steps }: EvidenceViewProps): JSX.Element {
                 </RecordList>
               </>
             ) : null}
+            {verdict.kind === 'judged' ? (
+              <GateStatement gate={verdict.gate} unjudged={verdict.unjudged} />
+            ) : verdict.kind === 'refused' ? (
+              <p className="panel__status">
+                The last report render was refused, so the service&rsquo;s own sentence is the
+                reason and no verdict was sent.
+              </p>
+            ) : (
+              <p className="panel__status">
+                No report has been rendered from this page yet, so there is no gate verdict to show.
+              </p>
+            )}
           </>
         )
       }}

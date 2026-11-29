@@ -25,6 +25,18 @@ record. No model request was made.
 > now say what was measured — **the workbench drops the gate's verdict** — and
 > both name the record that measured it. **Nothing else in this record
 > changed**, and no measurement in it moved.
+>
+> **Amended 2026-11-29 (second) — the workbench no longer drops it.** The
+> measurement above was correct and the screen that followed from it was
+> **false**: the Evidence panel said, in as many words, *"The service exposes
+> no evidence records, so this is the stage's standing and nothing more"*, and
+> `GET /records` serves them and the Proposals panel draws them on the same
+> screen. So the workbench now **draws the gate's verdict** — the verdict, the
+> records the gate judged and the records it did not — and the false sentence
+> is gone. The witness that said the verdict was *not* on the screen was
+> inverted, because it guarded a design and the design moved. **No
+> measurement in this record moved**: what changed is the workbench's
+> behaviour, and the record that measures it is the workbench window's own.
 
 ## The question this record answers
 
@@ -157,7 +169,7 @@ The gap record's three items, resolved:
 | the store's `advance` preconditions for `VERIFIED_BY_RULE` | **live** | the passing-entry rule and the catalog rule are re-judged at transition time, and the verify door is the caller |
 | `UPGRADING_CHECKS` | **live** | consulted by `advance` and by the model's status validator, both on a path the product now takes |
 | the schema's `status` CHECK | **live** | the constraint's `verified_by_rule` member is now written by the product, so the constraint is doing work |
-| the web workbench's fake API serving a `verified_by_rule` record | **closed** — see below | the frontend's `web/src/test/fakeApi.ts` serves the state; the workbench's own read path is the frontend's, and the record `docs/acceptance/LC-P4-PILOT-web-workbench-gate-verdict-2026-11-29.md` measured it: the record's status and its logged verdict now reach the screen, and the gate's verdict over a *set* is dropped by the workbench |
+| the web workbench's fake API serving a `verified_by_rule` record | **closed** — see below | the frontend's `web/src/test/fakeApi.ts` serves the state; the workbench's own read path is the frontend's, and the record `docs/acceptance/LC-P4-PILOT-web-workbench-gate-verdict-2026-11-29.md` measured it: the record's status and its logged verdict reach the screen, and the gate's verdict over a *set* now reaches the screen too — the workbench **draws** it, the verdict and both of the gate's lists |
 | the **forgery** the writer window found | **still open, and unchanged** | see below |
 
 **One thing this record did not close, and says so plainly.** The record's
@@ -314,15 +326,19 @@ forward.
   whose anchor resolves. The gate's re-verification cannot catch what the
   check itself would confirm. This record measures the gate; it does not
   close that door.
-- **The frontend is measured now, and the answer is not the gate's.** The
+- **The frontend is measured now, and it draws the gate's verdict.** The
   web workbench's own read path was not exercised by this window; the record
   `docs/acceptance/LC-P4-PILOT-web-workbench-gate-verdict-2026-11-29.md`
-  exercised it afterwards. **The workbench drops the gate's verdict**: the
-  body of `POST /report` carries it, and the workbench's handler binds
-  nothing from the body, so it reaches no screen. What the workbench does
-  carry is the ledger's own view of a record — its status and its
+  exercised it afterwards, and it **changed** afterwards too. The workbench
+  used to drop the gate's verdict: the body of `POST /report` carried it and
+  the workbench's handler bound nothing from the body, so it reached no
+  screen. **The workbench now draws it** — the verdict, the records the gate
+  judged, and the records it did not — and the panel's false sentence about
+  the service exposing no evidence records is gone. What the workbench also
+  carries is the ledger's own view of a record — its status and its
   verification log — and a refused report, whose service's own sentence
-  reaches the refusal banner.
+  reaches the refusal banner; a refused render carries **no verdict**, because
+  a refused report judged nothing.
 - **The gate's behaviour under a *second* disagreement is not measured.** A
   record whose log holds two checks and whose two re-runs both disagree
   produces two `drift` findings, one per check — the code says so and this
