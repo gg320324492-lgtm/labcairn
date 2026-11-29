@@ -733,6 +733,8 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # What a store at the pilot's revision cannot hold, and what each of the
     # records that cite it is for.
     "test_older_store_cannot_hold_the_abstention.py": ("integration", "migrations"),
+    # The rehearsal of the pilot workspace's migration, and the owner's operation.
+    "test_pilot_workspace_migration_rehearsal.py": ("integration", "migrations"),
     "test_child_encodings.py": ("unit", "typed-contracts"),
     "test_parallel_temp_isolation.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_readme_accuracy.py": (REPOSITORY_CLASS, "repository-gate"),
