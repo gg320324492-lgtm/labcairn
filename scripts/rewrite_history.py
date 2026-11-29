@@ -136,22 +136,6 @@ MESSAGE_TOKEN = re.compile(r"\b[0-9a-f]{7,40}\b")
 #: bound is generous and finite.
 REWRITE_TIMEOUT_SECONDS = 3600.0
 
-#: How much content one batch read holds at once, in bytes.
-#:
-#: **The bound is on the peak, not on the total.** A history's blobs are
-#: read in chunks of about this size, so the raw output of one read is
-#: bounded by it however large the history is. On this tree's own history
-#: the blobs that change come to 200 MiB, and one read of all of them
-#: would hold that twice — once as the output git wrote and once as the
-#: objects the caller keeps.
-#:
-#: **The number is not a performance knob.** A larger chunk is fewer
-#: processes and a larger peak; a smaller one is the reverse. It is set
-#: so that the peak stays well inside what a rewrite of a large history
-#: needs, and the cost of the split — a handful of processes rather than
-#: one — is a price worth paying for a bounded peak.
-BATCH_CHUNK_BYTES = 16 * 1024 * 1024
-
 
 class RefusalError(Exception):
     """The tool cannot judge what it was asked to do, and stops.
@@ -421,19 +405,11 @@ class Redaction:
     to one version of one file; a history blob is a different version. A
     rule keyed on the removed **line's own text** transfers to every
     version that carries that line, and to no version that does not.
-
-    **The runs it withdraws.** ``runs`` holds the material the hunk the
-    rule came from withdrew: the runs the tree's registry does not hold.
-    A blob that carries none of them is a version the rule does not
-    describe, and the rule must not touch it -- a rule derived from one
-    revision of a document is not a licence to rewrite another revision of
-    the same document.
     """
 
     path: str
     removed: str
     added: str
-    runs: tuple[str, ...] = ()
 
     def key(self) -> tuple[str, str]:
         return (self.path, self.removed)
@@ -501,11 +477,6 @@ def rules_from_hunk(
             notes.append("a label swap the registry does not admit")
             continue
         notes.append(f"a hunk with {len(removed_runs)} removed and {len(added_runs)} added runs")
-    # **A rule that removes no material is not a rule.** A hunk that took a
-    # blank line away yields a rule whose removed text is the line break
-    # itself, and an unbounded replace of a line break takes every line
-    # break in the blob with it. The tree withdrew nothing there.
-    rules = [(removed, added) for removed, added in rules if removed.strip()]
     return rules, notes
 
 
@@ -527,21 +498,6 @@ def derive_rules(repo: Path, tree: Path, ref: str) -> RuleDerivation:
     every commit's before-and-after blob id for every path in one walk, so
     the derivation does not cost a process per commit per path.
 
-    **And one process for the blobs too.** The walk names the blobs, and
-    then every one of them is read — and a blob read one at a time is a
-    **process per blob**. On this tree's own history that was 5585
-    processes for one question, and the processes cost far more than the
-    reading did. So the blobs are read in **batches**: ``git cat-file
-    --batch`` answers many objects from one process, and the derivation
-    reads them all through it.
-
-    **The batch reads every blob the walk named, and the walk names every
-    blob.** A batch read that silently skipped an object would make the
-    tool *faster because it read less*, and a rule derived from a blob that
-    was not read is a rule the tree never sanctioned. So the read refuses
-    when it did not answer every object it was asked for, and no rules are
-    derived from a smaller answer.
-
     The derivation is measured against the tree, not carried forward: a
     value that can change is re-measured, and this one changes every time
     the tree's own history does.
@@ -560,52 +516,45 @@ def derive_rules(repo: Path, tree: Path, ref: str) -> RuleDerivation:
             continue
         entries.append((fields[2], fields[3], fields[4], path))
 
-    bodies: dict[str, bytes]
+    bodies: dict[str, bytes] = {}
     null_sha = "0" * 40
-    wanted: list[str] = []
-    seen: set[str] = set()
     for old_sha, new_sha, status, _path in entries:
         if status.startswith("D"):
             continue
         for sha in (old_sha, new_sha):
-            if sha and sha != null_sha and sha not in seen:
-                seen.add(sha)
-                wanted.append(sha)
-    # The read refuses if it did not answer every object it was asked for,
-    # so a rule is never derived from a blob that was not read.
-    bodies = batch_blobs(repo, wanted)
+            if sha and sha != null_sha and sha not in bodies:
+                bodies[sha] = _read_blob(repo, sha)
 
-    for old_sha, new_sha, status, path in entries:
+    for old_sha, new_sha, _status, path in entries:
         if status.startswith("D") or old_sha == new_sha:
             continue
         old_text = _decode(bodies.get(old_sha, b""))
         new_text = _decode(bodies.get(new_sha, b""))
-        commit_rules: list[tuple[str, str, tuple[str, ...]]] = []
+        commit_rules: list[tuple[str, str]] = []
         notes: list[str] = []
         for old, new in diff_lines(old_text, new_text):
             found, found_notes = rules_from_hunk(old, new, known)
+            commit_rules.extend(found)
             notes.extend(found_notes)
-            if not found:
-                continue
-            # **The runs the hunk withdrew.** Every rule of a hunk belongs
-            # to the withdrawal that hunk made, and the rule carries the
-            # material so that a blob holding none of it is left alone.
-            withdrawn = tuple(
-                sorted({run for line in old for run in han_runs(line) if digest(run) not in known})
-            )
-            for removed, added in found:
-                commit_rules.append((removed, added, withdrawn))
         if not commit_rules:
             if notes:
                 derivation.development += 1
             continue
         derivation.redaction_commits.append(f"{old_sha[:12]}:{new_sha[:12]}")
-        for removed, added, withdrawn in commit_rules:
-            derivation.rules.append(
-                Redaction(path=path, removed=removed, added=added, runs=withdrawn)
-            )
+        for removed, added in commit_rules:
+            derivation.rules.append(Redaction(path=path, removed=removed, added=added))
         derivation.paths.add(path)
     return derivation
+
+
+def _read_blob(repo: Path, sha: str) -> bytes:
+    """One blob's bytes."""
+    return bounded_git(
+        ["git", "-C", str(repo), "cat-file", "blob", sha],
+        capture_output=True,
+        check=True,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+    ).stdout
 
 
 def _decode(body: bytes) -> str:
@@ -645,24 +594,12 @@ def apply_rules(content: str, rules: list[Redaction], path: str) -> str:
     line endings were normalised, and a blob may hold CRLF. A rule that
     matched only LF would leave the CRLF versions of a file untouched, and
     the name would still be in the history.
-
-    **The rule applies only to a blob that carries what it withdraws.** A
-    rule belongs to the withdrawal its hunk made, and the rule carries the
-    runs that withdrawal took. A blob that holds none of them is a version
-    the rule does not describe -- a later revision of the same document,
-    which the tree kept -- and rewriting it would change content the tree
-    never withdrew. **Measured on 2026-11-30 on ``main`` at
-    ``3fcaeaac``:** without this guard the rewrite changed the tree at the
-    tip, and the tool refused; with it, the tree at the tip is identical
-    and the withdrawn material is still gone.
     """
     out = content
     for rule in rules:
         if rule.path != path:
             continue
         if not rule.removed:
-            continue
-        if rule.runs and not any(run in content for run in rule.runs):
             continue
         if rule.removed in out:
             out = out.replace(rule.removed, rule.added)
@@ -793,109 +730,7 @@ def build_blob_map(mirror: Path, rules: list[Redaction]) -> dict[str, dict[str, 
 
 
 def batch_blobs(repo: Path, oids: list[str]) -> dict[str, bytes]:
-    """The content of many blobs, read in batches.
-
-    **One process for many objects.** ``git cat-file --batch`` reads a list
-    of object names on its input and writes each object's header and
-    content on its output. So a history's blobs are read by a **handful** of
-    processes rather than one process each — and on this tree's own history
-    that is the difference between 5585 processes and **fourteen** (one
-    that measures the objects, and thirteen that read them).
-
-    **The read is split into chunks, and the size of the split is bounded.**
-    One process for the whole history would hold the whole history's
-    content **twice** — once as the output git wrote, and once as the
-    objects the caller keeps — and that is a peak of twice what the shape
-    this replaced used. So the objects are measured first, and then read in
-    chunks of about :data:`BATCH_CHUNK_BYTES`, and the raw output of a
-    read is bounded by that rather than by the history.
-
-    **A missing object is named, not skipped.** ``cat-file --batch`` answers
-    an object it does not have with a header of ``<name> missing`` — two
-    fields, no size, and no content. A reader that counted fields and moved
-    on would **silently drop** that object, and the caller would get a
-    smaller answer that looks like a complete one. That is the shape of a
-    tool that is fast because it read less.
-
-    **So the answer is checked against the question.** The count of the
-    objects returned is checked against the count of the objects asked
-    for, and a shortfall is a **refusal** rather than a smaller answer.
-    The check is a count and not a check of the parse, so it catches a
-    reader that dropped an object for **any** reason — including a bug in
-    the reader itself, which is the reason it is stated as a count.
-
-    **The content is read as bytes.** A blob is a byte sequence and a rule
-    is keyed on text; the decoding happens where the rule is applied, so a
-    blob that is not valid UTF-8 is not lost to a decode error here.
-    """
-    unique = list(dict.fromkeys(oids))
-    if not unique:
-        return {}
-    sizes = _blob_sizes(repo, unique)
-    out: dict[str, bytes] = {}
-    chunk: list[str] = []
-    chunk_bytes = 0
-    for oid in unique:
-        size = sizes.get(oid, 0)
-        if chunk and chunk_bytes + size > BATCH_CHUNK_BYTES:
-            out.update(_read_batch_chunk(repo, chunk))
-            chunk = []
-            chunk_bytes = 0
-        chunk.append(oid)
-        chunk_bytes += size
-    if chunk:
-        out.update(_read_batch_chunk(repo, chunk))
-    if len(out) != len(unique):
-        raise RefusalError(
-            f"the batch read answered {len(out)} of the {len(unique)} blobs it "
-            "was asked for; a blob that was not read cannot carry a rule, so "
-            "the answer would be smaller than the question"
-        )
-    return out
-
-
-def _blob_sizes(repo: Path, oids: list[str]) -> dict[str, int]:
-    """The size of each object, in one process.
-
-    ``git cat-file --batch-check`` answers with each object's name, its
-    type and its size, and no content. The sizes are what the read is
-    split by, so this is the one place that has to know how big the
-    objects are before they are read.
-
-    **An object git does not have has no size here**, and that is left to
-    the read to say: the read answers the same question and the count
-    catches the shortfall.
-    """
-    data = bounded_git(
-        ["git", "-C", str(repo), "cat-file", "--batch-check"],
-        input=("\n".join(oids) + "\n").encode("utf-8"),
-        capture_output=True,
-        check=True,
-        timeout=COMMAND_TIMEOUT_SECONDS,
-    ).stdout
-    sizes: dict[str, int] = {}
-    for line in data.decode("utf-8", errors="replace").splitlines():
-        parts = line.split()
-        if len(parts) < 3:
-            continue
-        try:
-            sizes[parts[0]] = int(parts[2])
-        except ValueError:  # pragma: no cover - git writes a number here
-            continue
-    return sizes
-
-
-def _read_batch_chunk(repo: Path, oids: list[str]) -> dict[str, bytes]:
-    """The content of one chunk of blobs, read in one process.
-
-    **The names are the ones that were asked for.** The header's first
-    field is the name git echoed, which is the name that was asked for, so
-    the answer is keyed by what was asked for and not by what came back.
-
-    **A header this reader does not understand is an object this reader
-    did not read**, and it is left out of the answer rather than guessed
-    at. The caller counts the answer against the question.
-    """
+    """The content of many blobs, read in one process."""
     if not oids:
         return {}
     data = bounded_git(
@@ -908,15 +743,9 @@ def _read_batch_chunk(repo: Path, oids: list[str]) -> dict[str, bytes]:
     out: dict[str, bytes] = {}
     position = 0
     for _ in oids:
-        newline = data.find(b"\n", position)
-        if newline < 0:
-            # The output ended in the middle of an answer.  The object was
-            # not read, and the count catches it.
-            break
+        newline = data.index(b"\n", position)
         header = data[position:newline].decode("utf-8", errors="replace").split()
         position = newline + 1
-        if len(header) == 2 and header[1] == "missing":
-            continue
         if len(header) < 3:
             continue
         size = int(header[2])
@@ -1202,23 +1031,9 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
     152 blobs and every tree that carries one, and a document that names a
     blob has to be *changed* rather than re-pointed — that is a decision
     for a reader, and this tool refuses to make it.
-
-    **The map is keyed by the token, not by what the token resolved to.**
-    ``git cat-file --batch-check`` answers with the object's **full** id,
-    so an abbreviated token is answered under its full name. A map keyed
-    by that answer holds no entry for the token the document actually
-    wrote, and every abbreviated citation is then judged to name nothing:
-    the tool counts it unresolved and leaves it, so the citation still
-    names a commit the rewrite moved. **Measured on 2026-11-30 on
-    ``main`` at ``3fcaeaac``:** with the answer keyed by its full id the
-    tool re-pointed **454** citations and left **1632** unresolved, and
-    the tree's own record-citations witness went red on the status
-    board's abbreviations. The answer is read in the order the tokens
-    were asked in, and keyed by the token.
     """
     if not tokens:
         return {}
-    asked = sorted(tokens)
     out = subprocess.run(
         [
             "git",
@@ -1227,7 +1042,7 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
             "cat-file",
             "--batch-check=%(objectname) %(objecttype)",
         ],
-        input="\n".join(asked) + "\n",
+        input="\n".join(sorted(tokens)) + "\n",
         capture_output=True,
         check=True,
         text=True,
@@ -1236,10 +1051,10 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
         timeout=COMMAND_TIMEOUT_SECONDS,
     ).stdout
     kinds: dict[str, str] = {}
-    for token, line in zip(asked, out.splitlines(), strict=False):
+    for line in out.splitlines():
         fields = line.split()
         if len(fields) == 2:
-            kinds[token] = fields[1]
+            kinds[fields[0]] = fields[1]
     return kinds
 
 
@@ -1288,16 +1103,9 @@ def repoint_documents(
     all_tokens: set[str] = set()
     for rel in text_files:
         try:
-            raw = git_bytes(source, "show", f"{ref}:{rel}")
+            body = git(source, "show", f"{ref}:{rel}")
         except subprocess.CalledProcessError:
             continue
-        # **The bytes are decoded, not translated.** `subprocess` in text mode
-        # applies universal newlines, so a document the history holds with
-        # CRLF would arrive with LF -- and writing it back would change the
-        # bytes of a file the re-point never touched. The licence texts are
-        # copied byte for byte from their upstream sources, and a re-point
-        # that renormalised them would be a change nobody asked for.
-        body = raw.decode("utf-8", errors="replace")
         documents.append((rel, body))
         all_tokens.update(token for token, _, _, _ in citation_tokens(body))
 
@@ -1305,13 +1113,7 @@ def repoint_documents(
     sit_on_prefixes = {sit_on[:width] for width in range(7, len(sit_on) + 1)} if sit_on else set()
     for rel, body in documents:
         new_body, counts = _repoint_text(body, index, moved, kinds, sit_on_prefixes)
-        # **Only a document the re-point changed is written back.** A
-        # document with no citation to move is not part of this commit, and
-        # writing it back would put a byte-identical copy of it into the
-        # history -- which is how a licence text once lost its upstream
-        # bytes to a commit that was about something else entirely.
-        if new_body != body:
-            result.files[rel] = new_body
+        result.files[rel] = new_body
         result.re_pointed += counts[0]
         result.unchanged += counts[1]
         result.unresolved += counts[2]
@@ -1636,17 +1438,6 @@ def _write_repointed(mirror: Path, work: Path, ref: str, files: dict[str, str]) 
     file, which is not what a re-point does. The newline is therefore
     suppressed and the blob's bytes are what land.
 
-    **Only the re-pointed documents are staged.** The worktree is a
-    **checkout**, and a checkout is not the history: ``.gitattributes`` says
-    ``* text=auto eol=lf``, so every text file the history still holds with
-    CRLF -- the licence texts the tree keeps byte for byte, and the older
-    blobs written before the rule existed -- comes out of the checkout with
-    LF. Staging the worktree with ``git add --all`` would then write those
-    normalised bytes back into the history, and the re-point commit would
-    change fourteen blobs it never meant to touch. The commit is about the
-    documents it re-points, so it stages **those documents** and leaves
-    every other blob alone.
-
     **A commit that changes nothing is not made.** Some documents were
     re-pointed and some were not; if none of them changed, there is
     nothing to commit, and ``git commit`` refuses an empty commit. The
@@ -1662,21 +1453,18 @@ def _write_repointed(mirror: Path, work: Path, ref: str, files: dict[str, str]) 
         timeout=REWRITE_TIMEOUT_SECONDS,
     )
     try:
-        written: list[str] = []
         for rel, text in sorted(files.items()):
             path = checkout / rel
             if not path.parent.exists():
                 continue
             with path.open("w", encoding="utf-8", newline="") as handle:
                 handle.write(text)
-            written.append(rel)
-        if written:
-            bounded_git(
-                ["git", "-C", str(checkout), "add", "--", *written],
-                capture_output=True,
-                check=True,
-                timeout=GIT_TIMEOUT_SECONDS,
-            )
+        bounded_git(
+            ["git", "-C", str(checkout), "add", "--all"],
+            capture_output=True,
+            check=True,
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
         staged = git(checkout, "diff", "--cached", "--name-only").splitlines()
         if not staged:
             return git(mirror, "rev-parse", ref).strip()
