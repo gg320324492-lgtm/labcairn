@@ -740,7 +740,9 @@ def _answer_on_any_console() -> None:
     """
     for stream in (sys.stdout, sys.stderr):
         with contextlib.suppress(AttributeError, ValueError):  # not a TextIOBase
-            getattr(stream, "reconfigure", None)(errors="replace")
+            reconfigure = getattr(stream, "reconfigure", None)
+            if reconfigure is not None:
+                reconfigure(errors="replace")
 
 
 def main() -> int:
