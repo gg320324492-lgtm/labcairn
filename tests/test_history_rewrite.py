@@ -1,0 +1,612 @@
+"""The history-rewrite tool, run against a fixture history.
+
+**Why this file exists.** On 2026-11-29 a window took a name out of
+``main``'s published history. Every number it reported was measured and
+every witness it ran passed. **But the procedure was the session's
+improvisation**: nine scripts lived outside the repository, in a shared
+notes folder, where a reader of this tree could not run them, read them or
+check them. The next time a name has to leave a history, the same
+improvisation would be repeated, and the second one would be the one that
+misses something.
+
+So the procedure is now ``scripts/rewrite_history.py``, and this file is
+its witness. **The fixture is a small history built here, not ``main``.** A
+witness that rewrote the repository's own history would cost minutes a run
+and would leave the tree dirty; a fixture keeps the test cheap and keeps
+the tool honest, because the tool has to work on a history it has never
+seen.
+
+**What the witness holds.** The tool is asked to do the whole job on the
+fixture, and the fixture is then asked the questions the job is judged by:
+
+* the merges are **kept** — a rewrite that drops a merge is a different
+  history;
+* the tree at the tip is **identical** — a rewrite of the history must not
+  change what the tree holds;
+* the citations are **re-pointed** — a document that names a commit the
+  rewrite moved has to name the commit's new id, at the same width;
+* the exposure is **measured at zero** — by the tree's own rule, loaded
+  rather than re-typed, so the number is the tree's number.
+
+**And the arms.** Each of those is a separate test, so a failure names the
+property that broke rather than "the rewrite went wrong". Each has a
+mutation that makes it fail, and the mutation is what shows the arm has
+teeth.
+
+**The fixture's name is built from code points.** The example name is
+assembled at run time from three code points, so this file spends **none**
+of the budget it protects: the tree's own rule counts a Han run in this
+file if it were written out, and the point of the tree's rule is that it
+counts.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from child_encoding import (
+    CHILD_OUTPUT_ERRORS,
+    GIT_OUTPUT_ENCODING,
+    PYTHON_OUTPUT_ENCODING,
+    python_child_environment,
+)
+from deadline_support import COMMAND_TIMEOUT_SECONDS, bounded_git, bounded_run
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TOOL = REPO_ROOT / "scripts" / "rewrite_history.py"
+
+#: The name-shaped run the fixture leaks: one surname and one title,
+#: **built from code points** so this file does not carry the Chinese it
+#: watches. The tree's own rule matches a three-character Han run that is
+#: exactly one surname followed by one title.
+NAME = "".join(chr(cp) for cp in (0x674E, 0x8001, 0x5E08))
+
+#: The document the fixture leaks the name into.
+DOC = "docs/adr/ADR-0001-example.md"
+
+#: The document that cites the commit the fixture leaks into.
+CITING = "docs/acceptance/fixture-citation.md"
+
+
+def _git(repo: Path, *args: str, check: bool = True) -> str:
+    """A git command in ``repo``, with an identity that is not the machine's."""
+    finished = bounded_git(
+        [
+            "git",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "user.name=The Fixture",
+            *args,
+        ],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        encoding=GIT_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        check=check,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+    )
+    if check:
+        assert finished.returncode == 0, f"git {' '.join(args)} failed: {finished.stderr}"
+    return finished.stdout
+
+
+def _write(repo: Path, rel: str, text: str) -> None:
+    """Write a file into the fixture, creating its directory."""
+    path = repo / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="")
+
+
+def _commit(repo: Path, message: str) -> str:
+    """Commit everything in the fixture and return the new commit's id."""
+    _git(repo, "add", "--all")
+    _git(repo, "commit", "-m", message)
+    return _git(repo, "rev-parse", "HEAD").strip()
+
+
+def _build_fixture(repo: Path) -> dict[str, str]:
+    """Build the fixture history and return what the witness asks about.
+
+    The history is:
+
+    1. a commit that **leaks** the name into a document;
+    2. a commit that **cites** the leaking commit, in a document and in a
+       commit message;
+    3. a side branch and a **merge**, so there is a merge to keep;
+    4. a commit whose message cites the **side branch**, which is merged
+       later — so the citation points forward in the import stream and
+       filter-repo cannot translate it on its own;
+    5. the **redaction commit**: the tree withdraws the name.
+    """
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "fixture@example.invalid")
+    _git(repo, "config", "user.name", "The Fixture")
+
+    # 1. The leak.
+    _write(repo, DOC, f"# ADR-0001\n\nThe advisor is {NAME}.\n\nThe review was thorough.\n")
+    leaked = _commit(repo, "Record the advisor")
+
+    # 2. A document that cites the leaking commit, and a message that
+    #    cites it too.
+    _write(repo, CITING, f"The advisor record is `{leaked}`.\n")
+    _commit(repo, "Cite the advisor record")
+
+    # 3. A side branch, and a merge of it.
+    _git(repo, "checkout", "-b", "side")
+    _write(repo, "side.txt", "side work\n")
+    side = _commit(repo, "Side work")
+    _git(repo, "checkout", "main")
+    _write(repo, "main.txt", "main work\n")
+    _commit(repo, "Main work")
+
+    # 4. A **commit message** that cites the **side branch**, which is
+    #    merged later. The citation points forward in filter-repo's import
+    #    stream, so filter-repo's own hash translation cannot resolve it:
+    #    this is the case the message pass exists for. The id has to be
+    #    in the **message**, not in a file — a file's bytes are rewritten
+    #    as content, and a message's are rewritten as text.
+    _write(repo, "forward.txt", "the side branch is recorded\n")
+    _commit(repo, f"Mention the side branch {side}")
+    _git(repo, "merge", "--no-ff", "side", "-m", "Merge the side branch")
+    merge = _git(repo, "rev-parse", "HEAD").strip()
+
+    # 5. The redaction: the tree withdraws the name.
+    _write(repo, DOC, "# ADR-0001\n\nThe advisor is redacted.\n\nThe review was thorough.\n")
+    _commit(repo, "The record names no advisor")
+
+    return {
+        "leaked": leaked,
+        "side": side,
+        "merge": merge,
+        "tip": _git(repo, "rev-parse", "HEAD").strip(),
+        "tree": _git(repo, "rev-parse", "HEAD^{tree}").strip(),
+        "merges": str(len(_git(repo, "rev-list", "--merges", "HEAD").splitlines())),
+        "commits": str(len(_git(repo, "rev-list", "HEAD").splitlines())),
+    }
+
+
+def _run_tool(source: Path, work: Path, tree: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
+    """The tool, run over the fixture.
+
+    **The child writes UTF-8, and the parent decodes UTF-8.** A Python
+    child writes in the host's code page unless it is told otherwise, and
+    this machine's code page is cp936. So the environment pins the child's
+    encoding and the parent decodes what the child wrote — both halves,
+    because pinning only one turns the failure around. Without this the
+    tool's output would arrive mangled, and the arm that looks for a name
+    in it would find nothing **because it could not read the output**,
+    which is the green report nobody questions.
+    """
+    return bounded_run(
+        [
+            sys.executable,
+            str(TOOL),
+            "--source",
+            str(source),
+            "--ref",
+            "main",
+            "--work",
+            str(work),
+            "--tree",
+            str(tree),
+        ],
+        capture_output=True,
+        text=True,
+        encoding=PYTHON_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        check=False,
+        timeout=COMMAND_TIMEOUT_SECONDS * 6,
+        env=python_child_environment(),
+    )
+
+
+def _mirror(work: Path) -> Path:
+    """The mirror the tool leaves behind."""
+    return work / "mirror.git"
+
+
+def _rewritten(work: Path, *args: str, check: bool = True) -> str:
+    """A git command in the rewritten mirror."""
+    return _git(_mirror(work), *args, check=check)
+
+
+def _filter_repo_available() -> bool:
+    """Whether ``git filter-repo`` is importable by this interpreter.
+
+    **The rewrite arms need it and the refusal arms do not.** The tool
+    rewrites the history with ``git filter-repo``, which is **not** one of
+    this repository's dependencies — it rewrites a repository, and this
+    repository is a product. A CI runner that has only the declared
+    dependencies therefore cannot run the rewrite arms.
+
+    So the arms that need it are **skipped** where it is absent, and the
+    arms that do not — the two tree refusals — still run. A skip says
+    what did not run; a green report that hid the gap would not.
+    """
+    return importlib.util.find_spec("git_filter_repo") is not None
+
+
+needs_filter_repo = pytest.mark.skipif(
+    not _filter_repo_available(),
+    reason="git filter-repo is not installed, and the rewrite arms need it",
+)
+
+
+# --------------------------------------------------------------------------- #
+# the arms
+# --------------------------------------------------------------------------- #
+
+
+@needs_filter_repo
+def test_the_tool_rewrites_the_fixture_and_measures_zero(tmp_path: Path) -> None:
+    """The whole job, on a history that held a name.
+
+    The tool is run once, and the fixture is asked every question the job
+    is judged by. This is the arm that says the tool *does the thing*.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    facts = _build_fixture(source)
+    work = tmp_path / "work"
+
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, (
+        f"the tool did not complete:\n{finished.stdout}\n{finished.stderr}"
+    )
+
+    # The exposure, measured by the tree's own rule: the fixture held the
+    # name before, and holds none of it after.
+    assert "exposure strict       1 runs in 1 files -> 0 runs in 0 files" in finished.stdout, (
+        f"the tool did not measure the exposure as zero:\n{finished.stdout}"
+    )
+    assert "exposure wide         1 runs in 1 files -> 0 runs in 0 files" in finished.stdout, (
+        f"the tool did not measure the wide exposure as zero:\n{finished.stdout}"
+    )
+
+    # The merges are kept.
+    merges = len(_rewritten(work, "rev-list", "--merges", "main").splitlines())
+    assert merges == int(facts["merges"]), (
+        f"the rewrite kept {merges} merges and the fixture had {facts['merges']}"
+    )
+
+    # The tree at the tip of the **rewrite** is identical: a rewrite of the
+    # history must not change what the tree holds. The re-pointing commit
+    # that sits on top of it does change the documents, and its tree is a
+    # different tree — so the tool reports the two separately, and the
+    # witness asks for the rewrite's.
+    tree = _rewritten(work, "rev-parse", "main^^{tree}").strip()
+    assert tree == facts["tree"], (
+        f"the rewrite changed the tree at the tip: {facts['tree']} -> {tree}"
+    )
+
+    # The commit count: the rewrite keeps every commit the fixture had,
+    # and the re-pointing commit the tool puts **on top of** the rewritten
+    # history adds exactly one.
+    commits = len(_rewritten(work, "rev-list", "main").splitlines())
+    rewritten_commits = len(_rewritten(work, "rev-list", "main^").splitlines())
+    assert rewritten_commits == int(facts["commits"]), (
+        f"the rewritten history holds {rewritten_commits} commits and the "
+        f"fixture had {facts['commits']}; a rewrite must not add or drop a commit"
+    )
+    assert commits == rewritten_commits + 1, (
+        "the tool did not put exactly one re-pointing commit on top of the rewritten history"
+    )
+
+
+@needs_filter_repo
+def test_the_tool_re_points_the_citation_at_the_new_id(tmp_path: Path) -> None:
+    """A document that names a moved commit names the commit's new id.
+
+    The width is kept too: the citation was an abbreviation, and a
+    re-point that turned it into a full id would change what the document
+    says rather than what it points at.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    facts = _build_fixture(source)
+    work = tmp_path / "work"
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, finished.stderr
+
+    cited = _rewritten(work, "show", f"main:{CITING}")
+    assert facts["leaked"] not in cited, (
+        "the re-pointed document still names the commit the rewrite moved"
+    )
+
+    # The new id it names must **resolve** to the commit the old id named.
+    # A re-point that produced a token that names nothing would look right
+    # and be wrong, which is the whole rot this arm exists for.
+    new_ids = [
+        token.strip("`")
+        for token in cited.split("`")
+        if len(token.strip("`")) >= 7 and all(c in "0123456789abcdef" for c in token.strip("`"))
+    ]
+    assert new_ids, f"the re-pointed document names no id at all: {cited!r}"
+    resolved = _rewritten(work, "rev-parse", f"{new_ids[0]}^{{commit}}").strip()
+    old_subject = _git(source, "show", "-s", "--format=%s", facts["leaked"]).strip()
+    new_subject = _rewritten(work, "show", "-s", "--format=%s", resolved).strip()
+    assert new_subject == old_subject, (
+        f"the re-pointed citation names {new_subject!r}, and the commit the old "
+        f"id named was {old_subject!r}"
+    )
+
+    # The width is kept: the citation was the full id, and the re-point
+    # gives the full id. A re-point that shortened it to an abbreviation
+    # would change what the document says rather than what it points at.
+    assert len(new_ids[0]) == len(facts["leaked"]), "the re-point changed the width of the citation"
+
+
+@needs_filter_repo
+def test_the_tool_corrects_a_message_that_names_a_moved_commit(tmp_path: Path) -> None:
+    """A commit message that names a moved commit names the new id.
+
+    **The case is the forward citation.** The message names a commit that
+    is merged *later*, so at the time filter-repo translates the message
+    the commit has not been imported and the translation cannot resolve it.
+    The message pass is what resolves it, and it runs to a fixpoint
+    because the pass itself moves the id it writes.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    facts = _build_fixture(source)
+    work = tmp_path / "work"
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, finished.stderr
+
+    # The pass must have **run**: a pass that found nothing would leave
+    # the citation standing, and the arm below would be measuring a
+    # fixture that never exercised the mechanism.
+    assert "message passes        1" in finished.stdout, (
+        f"the message pass did not run:\n{finished.stdout}"
+    )
+    assert "message citations     1" in finished.stdout, (
+        f"the message pass fixed no citation:\n{finished.stdout}"
+    )
+
+    messages = _rewritten(work, "log", "--format=%B", "main")
+    assert facts["side"] not in messages, (
+        "a commit message still names the commit the rewrite moved"
+    )
+
+    # And the token it now names must resolve to a commit that exists.
+    import re
+
+    tokens = set(re.findall(r"\b[0-9a-f]{7,40}\b", messages))
+    stale = [
+        token
+        for token in tokens
+        if _rewritten(work, "cat-file", "-t", token, check=False).strip() == ""
+    ]
+    assert not stale, f"a message names ids the rewritten history does not hold: {stale}"
+
+    # The token must name the **same commit** the old id named. A message
+    # that named some other commit would be a re-point that produced a
+    # plausible answer.
+    new_ids = sorted(token for token in tokens if token != facts["side"])
+    resolved = _rewritten(work, "rev-parse", f"{new_ids[0]}^{{commit}}").strip()
+    old_subject = _git(source, "show", "-s", "--format=%s", facts["side"]).strip()
+    new_subject = _rewritten(work, "show", "-s", "--format=%s", resolved).strip()
+    assert new_subject == old_subject, (
+        f"the corrected message names {new_subject!r}, and the commit the old "
+        f"id named was {old_subject!r}"
+    )
+
+
+@needs_filter_repo
+def test_the_tool_measures_the_exposure_with_the_trees_own_rule(tmp_path: Path) -> None:
+    """The number the tool prints is the tree's number.
+
+    The rule is ``tests/test_chinese_run_classes.py``'s own
+    ``_name_shaped_runs``, loaded rather than re-typed. This arm holds two
+    things: that the tool measures the fixture's name before the rewrite,
+    and that it uses the tree's rule rather than a copy of it.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+    work = tmp_path / "work"
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, finished.stderr
+
+    # The rule the tree holds, loaded the way the tool loads it.
+    sys.path.insert(0, str(REPO_ROOT / "tests"))
+    import test_chinese_run_classes as rule_module
+
+    assert rule_module._name_shaped_runs(f"text {NAME} text") == [NAME], (
+        "the fixture's name is not of the shape the tree's rule catches, so "
+        "the fixture does not exercise the rule"
+    )
+    assert rule_module._name_shaped_runs("no name here") == []
+
+    # The tool's own report says the exposure was one before and zero
+    # after, which is the number the tree's rule gives for the fixture.
+    assert "exposure strict       1 runs in 1 files -> 0 runs in 0 files" in finished.stdout
+
+
+@needs_filter_repo
+def test_the_tool_refuses_a_citation_it_cannot_resolve(tmp_path: Path) -> None:
+    """A token that names nothing is counted, not rewritten.
+
+    The tool re-points a citation it can resolve to a commit of the old
+    history. A token that names no object at all — a CI run id, a digest
+    prefix — is not a citation the tool can judge, and rewriting it would
+    be a guess. It is counted as unresolved and left alone.
+
+    **The tokens are lowercase hex**, because that is the shape the tree's
+    own citation witness judges: a code span whose whole content is
+    lowercase hex of 7 to 64 characters. A code span holding ``succeeded``
+    is not a citation the tree judges at all, so a tool that rewrote it
+    would be rewriting something the tree never claimed was a citation.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+    _write(
+        source,
+        CITING,
+        "The advisor record is in `deadbee` and the run was `abcdef1`.\n",
+    )
+    _git(source, "add", "--all")
+    _git(source, "commit", "-m", "Cite things that are not commits")
+    work = tmp_path / "work"
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, finished.stderr
+
+    assert "citations unresolved  2" in finished.stdout, (
+        f"the tool did not count the unresolvable citations:\n{finished.stdout}"
+    )
+    cited = _rewritten(work, "show", f"main:{CITING}")
+    assert "deadbee" in cited, "the tool rewrote a token it could not resolve"
+    assert "abcdef1" in cited, "the tool rewrote a token it could not resolve"
+
+
+@needs_filter_repo
+def test_the_tool_refuses_a_blob_citation(tmp_path: Path) -> None:
+    """A citation that names a blob is counted, not re-pointed.
+
+    The rewrite replaces the blobs it redacts, and a document that names a
+    blob has to be **changed** rather than re-pointed — which is a decision
+    for a reader, not for this tool.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+    blob = _git(source, "rev-parse", f"main:{DOC}").strip()
+    _write(source, CITING, f"The document is `{blob}`.\n")
+    _git(source, "add", "--all")
+    _git(source, "commit", "-m", "Cite the document by blob")
+    work = tmp_path / "work"
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, finished.stderr
+
+    assert "citations blob/tree   1" in finished.stdout, (
+        f"the tool did not count the blob citation:\n{finished.stdout}"
+    )
+    cited = _rewritten(work, "show", f"main:{CITING}")
+    assert blob in cited, "the tool re-pointed a citation that names a blob"
+
+
+def test_the_tool_refuses_when_the_trees_rule_cannot_be_loaded(tmp_path: Path) -> None:
+    """A rewrite whose exposure cannot be measured is not attempted.
+
+    The tool measures the exposure with the tree's own rule, loaded from
+    the tree. A tree that does not hold the rule cannot be measured with,
+    and a tool that measured with a copy of it would print a number that
+    looks like the tree's and is not.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+
+    # A tree with no rule module at all.
+    empty_tree = tmp_path / "empty-tree"
+    (empty_tree / "tests").mkdir(parents=True)
+    work = tmp_path / "work"
+    finished = _run_tool(source, work, tree=empty_tree)
+    assert finished.returncode != 0, "the tool ran without the tree's rule"
+    assert "REFUSED" in finished.stdout, finished.stdout
+    assert "name-shape rule" in finished.stdout, finished.stdout
+
+
+def test_the_tool_refuses_a_tree_without_the_registry(tmp_path: Path) -> None:
+    """A tree whose registry cannot be read is not rewritten.
+
+    The registry is what tells a **withdrawal** from the project rewording
+    its own voice. Without it the tool would apply every rule it derived,
+    including the ones that rewrite the tree's own Chinese — so it stops.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+
+    partial_tree = tmp_path / "partial-tree"
+    (partial_tree / "tests").mkdir(parents=True)
+    shutil_copy = (REPO_ROOT / "tests" / "test_chinese_run_classes.py").read_text(encoding="utf-8")
+    (partial_tree / "tests" / "test_chinese_run_classes.py").write_text(
+        shutil_copy, encoding="utf-8"
+    )
+    work = tmp_path / "work"
+    finished = _run_tool(source, work, tree=partial_tree)
+    assert finished.returncode != 0, "the tool ran without the tree's registry"
+    assert "REFUSED" in finished.stdout, finished.stdout
+    assert "run registry" in finished.stdout, finished.stdout
+
+
+@needs_filter_repo
+def test_the_tool_prints_no_name(tmp_path: Path) -> None:
+    """Nothing the tool writes carries the name.
+
+    The tool prints counts, paths and ids. A tool that printed the
+    material it removed would put the name back into the tree's own
+    records — which is the one thing the rewrite exists to prevent.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+    work = tmp_path / "work"
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, finished.stderr
+    assert NAME not in finished.stdout, "the tool printed the name"
+    assert NAME not in finished.stderr, "the tool printed the name"
+
+    # And nothing it wrote to the scratch carries the name either.
+    for path in sorted(work.rglob("*")):
+        if path.is_file():
+            body = path.read_bytes()
+            assert NAME.encode("utf-8") not in body, f"the tool wrote the name into {path.name}"
+
+
+def test_the_tool_refuses_without_git_filter_repo(tmp_path: Path) -> None:
+    """The tool says what is missing rather than failing halfway through.
+
+    ``git filter-repo`` is **not** one of this repository's dependencies: it
+    rewrites a repository, and this repository is a product. A runner that
+    has only the declared dependencies therefore cannot run the rewrite.
+
+    **The refusal carries the install line.** A traceback from a missing
+    module names the symptom; a refusal that says which module and how to
+    get it names the cause.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+
+    # The tool is asked to run with a tree that has no filter-repo: the
+    # check is the tool's own, so the arm drives it through the tool's
+    # entry point rather than through a second copy of the rule.
+    script = f"""
+import importlib.util, sys
+sys.path.insert(0, r"{TOOL.parent}")
+real = importlib.util.find_spec
+def fake(name, *a, **k):
+    return None if name == "git_filter_repo" else real(name, *a, **k)
+importlib.util.find_spec = fake
+import rewrite_history
+try:
+    rewrite_history.require_filter_repo()
+except rewrite_history.RefusalError as error:
+    print("REFUSED:", error)
+    raise SystemExit(2)
+print("NO REFUSAL")
+"""
+    finished = bounded_run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        encoding=PYTHON_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        check=False,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+        env=python_child_environment(),
+    )
+    assert finished.returncode != 0, "the tool did not refuse"
+    assert "REFUSED:" in finished.stdout, finished.stdout
+    assert "git-filter-repo" in finished.stdout, (
+        "the refusal did not say how to get the missing tool"
+    )
