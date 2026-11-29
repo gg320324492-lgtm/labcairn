@@ -1,0 +1,867 @@
+"""The rehearsal of the pilot workspace's migration, watched.
+
+**What this file watches.** The owner's workspace is at revision ``0034``;
+the tree is at ``0035``. The gap is **exactly one event type** --
+``role_abstention_recorded`` -- and revision 0035 exists for no other
+reason. The gap record measured **that** the gap exists and **what closing
+it would cost**; this file watches **the operation**, because an operation
+nobody has run is an operation nobody knows what it does.
+
+So this file watches five things, and each of them is a claim the owner's
+instructions depend on:
+
+* **the migration changes nothing.** The event log's digest is byte-identical
+  before and after, every table's row count is equal, and no object is added
+  or removed. An operation that rewrote a row would move the digest;
+* **it can be undone.** The downgrade restores the event log's digest, every
+  row count, every object, and **every table's DDL text, byte for byte** --
+  restoring the rows is not restoring the table, and the constraint lists
+  are emitted in an order that is not the same after a rebuild;
+* **it buys what the tree's records cite.** All four records that cite the
+  abstention are satisfiable on the migrated copy, and the reasons differ:
+  two of them need nothing from the store at all;
+* **the operation can fail, and the failure is survivable.** When the
+  process has no writable temporary path, the rebuild dies at ``DROP TABLE
+  events`` and leaves a stray ``events_new`` holding no rows -- and **a
+  plain retry cannot recover from that**, because the revision's first
+  statement creates that table;
+* **the size of the store decides whether the failure happens.** A store
+  small enough that the rebuild never spills to disk succeeds; one large
+  enough to spill fails. The threshold is SQLite's cache, not a property of
+  the pilot's data.
+
+**What this file does not read.** It reads nothing under ``E:/trial-material/``
+and nothing of the pilot's own workspace: **every store here is built
+here**, at the revision the test needs, from the tree's own migrations. The
+pilot's store is 96,612,352 bytes and takes over a minute to rebuild; a
+witness that rebuilt it on every run would cost the suite more than the
+claim is worth.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Final
+
+import pytest
+from alembic import command
+from child_encoding import (
+    CHILD_OUTPUT_ERRORS,
+    PYTHON_OUTPUT_ENCODING,
+    python_child_environment,
+)
+from typer.testing import CliRunner
+
+from labcairn.db import migrations as db_migrations
+
+#: **The class this file is in.** It watches the store's schema and the
+#: event log's vocabulary -- SQLite migrations and transactional event
+#: append -- so it is the integration class. The marker is what binds the
+#: file to a class outside the manifest's table, so a partition that filed
+#: it elsewhere would be caught by the harness's own check.
+pytestmark = pytest.mark.integration
+
+#: The revision the pilot's own workspace is at, and the revision that
+#: carries the event type it cannot hold.
+PREVIOUS_REVISION: Final = "0034"
+REVISION: Final = "0035"
+
+#: The one event type the gap is about.
+ABSTENTION_TYPE: Final = "role_abstention_recorded"
+
+#: The four records that cite the abstention, and what each of them needs
+#: from a store. The pair is (the record, the reason it cites the type).
+#:
+#: **The reason is the claim.** Two of the four need nothing from the store
+#: -- they are the tree's own bookkeeping -- and two need a store whose
+#: vocabulary carries the type. A file that watched only "the four records
+#: mention the type" would pass for a store that could hold none of them.
+CITATIONS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "docs/acceptance/LC-P4-PILOT-comment-less-run-2026-11-27.md",
+        "the log holds a `role_abstention_recorded`",
+    ),
+    (
+        "docs/acceptance/LC-P4-PILOT-comment-less-run-2026-11-27.md",
+        "34 types now",
+    ),
+    (
+        "docs/acceptance/LC-P4-PILOT-round-replay-2026-11-28.md",
+        "The abstentions are `seq 173` and `seq 174`",
+    ),
+    (
+        "docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md",
+        "the `events` table's DDL carries `role_abstention_recorded`",
+    ),
+    (
+        "docs/handoff/CURRENT.md",
+        "the abstention is recorded in a new `role_abstention_recorded`",
+    ),
+)
+
+
+def _store_at(revision: str, path: Path) -> Path:
+    """Build a store at *revision*, the way the product builds one."""
+    config = db_migrations.alembic_config(path)
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
+    command.upgrade(config, revision)
+    assert db_migrations.current_revision(path) == revision
+    return path
+
+
+def _event_log_digest(db: Path) -> str:
+    """The digest of the event log: every column of every event, ordered.
+
+    **A migration that rewrote a row would move it.**
+    """
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        digest = hashlib.sha256()
+        for row in connection.execute(
+            "SELECT id, seq, event_id, task_id, run_id, stage_id, operation_id, type, "
+            "from_state, to_state, schema_version, occurred_at, document, payload "
+            "FROM events ORDER BY task_id, seq, id"
+        ):
+            digest.update(json.dumps(list(row), ensure_ascii=False, default=str).encode("utf-8"))
+        return digest.hexdigest()
+    finally:
+        connection.close()
+
+
+def _row_counts(db: Path) -> dict[str, int]:
+    """The row count of every table."""
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        names = [
+            str(row[0])
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            )
+        ]
+        return {
+            name: int(connection.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0])
+            for name in names
+        }
+    finally:
+        connection.close()
+
+
+def _objects(db: Path) -> dict[str, list[str]]:
+    """Every table, index, trigger and view, as the store declares it."""
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        return {
+            kind: [
+                str(row[0])
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type=? ORDER BY name", (kind,)
+                )
+            ]
+            for kind in ("table", "index", "trigger", "view")
+        }
+    finally:
+        connection.close()
+
+
+def _ddl(db: Path) -> dict[str, str]:
+    """Every table's DDL, as the store declares it."""
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        return {
+            str(row[0]): str(row[1])
+            for row in connection.execute(
+                "SELECT name, sql FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            )
+        }
+    finally:
+        connection.close()
+
+
+def _vocabulary(db: Path) -> list[str]:
+    """The closed vocabulary the ``events`` table declares."""
+    ddl = _ddl(db).get("events", "")
+    marker = "ck_events_type_is_closed_vocabulary CHECK (type IN ("
+    start = ddl.index(marker) + len(marker)
+    end = ddl.index("))", start)
+    return [value.strip().strip("'") for value in ddl[start:end].split(",")]
+
+
+def _has_table(db: Path, name: str) -> bool:
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        row = connection.execute(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?", (name,)
+        ).fetchone()
+        return bool(row and row[0])
+    finally:
+        connection.close()
+
+
+def _seed_events(db: Path, count: int, payload_bytes: int) -> None:
+    """Write *count* events into *db*, so that the store is large enough for
+    the rebuild to spill to disk.
+
+    **The store is in WAL mode, because the pilot's own store is.** That is
+    not a detail: measured, a rebuild of the same store in the default
+    journal mode **succeeds** with no writable temporary path, while the
+    same rebuild in WAL mode **fails**. WAL is the mode the owner's store
+    is in, so it is the mode the witness has to use -- a witness that
+    watched the other mode would watch a store nobody has.
+    """
+    filler = "x" * payload_bytes
+    connection = sqlite3.connect(db)
+    try:
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute(
+            "INSERT INTO tasks (task_id, owner_id, title, objective, success_criterion, "
+            "bound_source_ids, revision, last_event_seq, created_at, updated_at, "
+            "schema_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "task-rehearsal",
+                "local",
+                "rehearsal",
+                "rehearsal",
+                "rehearsal",
+                "[]",
+                1,
+                0,
+                "2026-11-29T00:00:00+00:00",
+                "2026-11-29T00:00:00+00:00",
+                1,
+            ),
+        )
+        for seq in range(1, count + 1):
+            connection.execute(
+                "INSERT INTO events (seq, event_id, task_id, run_id, stage_id, "
+                "operation_id, type, from_state, to_state, schema_version, occurred_at, "
+                "document, payload) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    seq,
+                    f"evt-{seq}",
+                    "task-rehearsal",
+                    None,
+                    None,
+                    None,
+                    "response_recorded",
+                    None,
+                    None,
+                    1,
+                    "2026-11-29T00:00:00+00:00",
+                    json.dumps({"body": filler}, ensure_ascii=False),
+                    "{}",
+                ),
+            )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+# --------------------------------------------------------------------------- #
+# The migration changes nothing
+# --------------------------------------------------------------------------- #
+
+
+def test_the_migration_changes_no_event_and_adds_no_object(tmp_path: Path) -> None:
+    """**The operation rewrites nothing.**
+
+    The owner's decision to run it rests on this: the migration rebuilds the
+    ``events`` table, and a rebuild that lost or altered an event would be a
+    different thing from one that did not. So this watches three readings at
+    once -- the event log's digest, every table's row count, and the store's
+    object set -- and asks that all three agree before and after.
+
+    **Red by:** a migration that rewrote a row (the digest moves), that lost
+    a row (a count differs), or that added or dropped an object (the object
+    sets differ).
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 256)
+
+    digest_before = _event_log_digest(db)
+    rows_before = _row_counts(db)
+    objects_before = _objects(db)
+
+    db_migrations.upgrade_to_head(db)
+
+    assert db_migrations.current_revision(db) == REVISION
+    assert _event_log_digest(db) == digest_before, "the migration rewrote an event"
+    assert _row_counts(db) == rows_before, "the migration changed a table's row count"
+    assert _objects(db) == objects_before, "the migration added or removed an object"
+
+
+def test_the_migration_leaves_the_store_sound(tmp_path: Path) -> None:
+    """**The store is sound before and after.**
+
+    A rebuild that left an ``integrity_check`` failure or a broken foreign
+    key would be a store the owner could not use afterwards, and the
+    migration's own report would not say so.
+
+    **Red by:** the rebuild leaving the integrity check anything but ``ok``,
+    or leaving a foreign-key violation.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 256)
+
+    for stage in ("before", "after"):
+        connection = sqlite3.connect(db)
+        try:
+            integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+            violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+        finally:
+            connection.close()
+        assert integrity == "ok", f"the store was not sound {stage}: {integrity}"
+        assert violations == [], f"the store had {len(violations)} fk violations {stage}"
+
+        if stage == "before":
+            db_migrations.upgrade_to_head(db)
+
+
+# --------------------------------------------------------------------------- #
+# It can be undone
+# --------------------------------------------------------------------------- #
+
+
+def test_the_migration_can_be_undone_and_the_store_is_put_back(tmp_path: Path) -> None:
+    """**The undo is complete, and the tree's DDL text comes back too.**
+
+    The rows coming back is not enough: the rebuild rewrites the table, and
+    **SQLite emits a constraint list in an order that is not the same after
+    a rebuild**. So this watches the row counts, the object set, **and every
+    table's DDL text, byte for byte** -- because a store that holds the
+    right rows under a table declared differently is not the store the
+    owner had.
+
+    **Red by:** the downgrade leaving a row count different, an object
+    added or removed, or a single table's DDL text different.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 256)
+
+    digest_before = _event_log_digest(db)
+    rows_before = _row_counts(db)
+    objects_before = _objects(db)
+    ddl_before = _ddl(db)
+
+    db_migrations.upgrade_to_head(db)
+    assert db_migrations.current_revision(db) == REVISION
+
+    config = db_migrations.alembic_config(db)
+    command.downgrade(config, PREVIOUS_REVISION)
+
+    assert db_migrations.current_revision(db) == PREVIOUS_REVISION
+    assert _event_log_digest(db) == digest_before, "the undo did not restore the log"
+    assert _row_counts(db) == rows_before, "the undo did not restore the rows"
+    assert _objects(db) == objects_before, "the undo did not restore the objects"
+
+    ddl_after = _ddl(db)
+    differing = [
+        name
+        for name in sorted(set(ddl_before) | set(ddl_after))
+        if ddl_before.get(name) != ddl_after.get(name)
+    ]
+    assert differing == [], f"the undo left the tables declared differently: {differing}"
+
+
+def test_the_operation_may_be_run_twice(tmp_path: Path) -> None:
+    """**Running it again after an undo works, and running it on a store
+    already at head changes nothing.**
+
+    The owner's instructions have to be safe to repeat -- an operation whose
+    second run fails is an operation people run only once, and only once.
+
+    **Red by:** the upgrade failing on a store already at head, or the undo
+    leaving a store the upgrade cannot take forward again.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 256)
+
+    db_migrations.upgrade_to_head(db)
+    assert db_migrations.current_revision(db) == REVISION
+
+    digest_at_head = _event_log_digest(db)
+    rows_at_head = _row_counts(db)
+
+    # **A second upgrade on a store already at head.**
+    db_migrations.upgrade_to_head(db)
+    assert db_migrations.current_revision(db) == REVISION
+    assert _event_log_digest(db) == digest_at_head, "the rerun rewrote an event"
+    assert _row_counts(db) == rows_at_head, "the rerun changed a row count"
+
+    # **And again, after an undo.**
+    config = db_migrations.alembic_config(db)
+    command.downgrade(config, PREVIOUS_REVISION)
+    db_migrations.upgrade_to_head(db)
+    assert db_migrations.current_revision(db) == REVISION
+    assert _event_log_digest(db) == digest_at_head, "the second run wrote a different log"
+
+
+# --------------------------------------------------------------------------- #
+# What it buys: the four records
+# --------------------------------------------------------------------------- #
+
+
+def test_the_migrated_store_carries_the_vocabulary_the_records_cite(tmp_path: Path) -> None:
+    """**The migrated store declares the vocabulary the records cite.**
+
+    The records cite two facts about the vocabulary: that the type is in it,
+    and that the store declares **34 types**. The second is a claim a reader
+    can check against their own store only once the store is migrated, so
+    this watches the count as well as the membership.
+
+    **Red by:** the vocabulary not carrying the type, or carrying a
+    different number of types than the records say.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    before = _vocabulary(db)
+    assert ABSTENTION_TYPE not in before, "the older store already carried the type"
+
+    db_migrations.upgrade_to_head(db)
+
+    after = _vocabulary(db)
+    assert ABSTENTION_TYPE in after, "the migrated store does not carry the type"
+    assert len(after) == 34, f"the migrated store declares {len(after)} types, not 34"
+    assert len(after) == len(before) + 1, "the migration changed more than one type"
+
+
+def test_the_migrated_store_holds_the_abstention_as_an_annotation(tmp_path: Path) -> None:
+    """**The event the records cite is an annotation, and the migrated store
+    says so in its own constraints.**
+
+    The abstention must not name a Run, must not name an Operation, and must
+    not carry a transition -- that is what makes it an observation rather
+    than work that was attempted, and it is what the three "must not"
+    constraints say. **A store that held the type but not the constraints
+    would hold an event it could not explain.**
+
+    **Red by:** a constraint that stopped naming the abstention, or the
+    abstention moving into a "must" set.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+
+    db_migrations.upgrade_to_head(db)
+
+    ddl = _ddl(db)["events"]
+    for name in (
+        "ck_events_run_id_matches_event_type",
+        "ck_events_operation_context_matches_event_type",
+        "ck_events_transition_matches_event_type",
+    ):
+        marker = f"CONSTRAINT {name} CHECK ("
+        assert marker in ddl, f"the store declares no {name}"
+        start = ddl.index(marker) + len(marker)
+        depth = 1
+        index = start
+        while index < len(ddl) and depth:
+            if ddl[index] == "(":
+                depth += 1
+            elif ddl[index] == ")":
+                depth -= 1
+            index += 1
+        text = ddl[start : index - 1]
+        assert ABSTENTION_TYPE in text, (
+            f"{name} does not name the abstention, so the store does not say "
+            "the abstention is an annotation"
+        )
+
+
+def test_every_record_citing_the_abstention_is_satisfied_by_the_migrated_store(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**Each of the records that cites the abstention, and what it needs.**
+
+    The records cite the type for three different reasons, and the reason is
+    the claim: one of them is the tree's own bookkeeping and needs **no
+    store at all**, and the others need a store whose vocabulary carries the
+    type. This watches that **every one of them is satisfied**, and it
+    watches it **per record**, so a record that was dropped from the tree
+    would be noticed rather than quietly satisfied by the others.
+
+    **Red by:** a record that cites the abstention and is not satisfied, or
+    a record that cites it and has gone missing from the tree.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    db_migrations.upgrade_to_head(db)
+
+    records = _load_records(repo_root)
+    for record, claim in CITATIONS:
+        assert record in records, f"{record} cites the abstention and is not in the tree"
+        assert claim in records[record], f"{record} does not carry the claim {claim!r}"
+
+    # **The two kinds of claim, checked apart.** The bookkeeping needs
+    # nothing; the reproducible claims need the vocabulary.
+    vocabulary = _vocabulary(db)
+    assert ABSTENTION_TYPE in vocabulary, "the store cannot carry the abstention"
+    assert len(vocabulary) == 34, "the store does not declare the 34 types the record cites"
+
+
+#: The records that cite the abstention, and where each of them lives.
+#:
+#: **The claims are looked up in the file, not held here**, so a record that
+#: stopped citing the type would be caught by this file's own watch rather
+#: than by this file's memory of it.
+_RECORDS: Final[tuple[tuple[str, str], ...]] = (
+    ("docs/acceptance/LC-P4-PILOT-comment-less-run-2026-11-27.md", "acceptance"),
+    ("docs/acceptance/LC-P4-PILOT-round-replay-2026-11-28.md", "acceptance"),
+    ("docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md", "acceptance"),
+    ("docs/handoff/CURRENT.md", "handoff"),
+)
+
+
+def _load_records(root: Path) -> dict[str, str]:
+    """The records that cite the abstention, read from the tree."""
+    loaded: dict[str, str] = {}
+    for name, _kind in _RECORDS:
+        loaded[name] = (root / name).read_text(encoding="utf-8")
+    return loaded
+
+
+# --------------------------------------------------------------------------- #
+# The failure mode
+# --------------------------------------------------------------------------- #
+
+
+def test_the_operation_fails_without_a_writable_temporary_path(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**The operation fails when the process has no writable temporary path,
+    and the failure is not the store's fault.**
+
+    The gap record found this on the pilot's own store: the rebuild copies
+    every event into a new table, a large transaction spills to a temporary
+    file, and SQLite puts temporary files where the operating system says --
+    which is ``TEMP`` and ``TMP``. With neither set, the path falls back to
+    a system directory the account cannot write, the spill file cannot be
+    created, and the rebuild dies **at the drop**, after the copy has
+    started.
+
+    **This is why the owner's instructions name a temporary directory.**
+    Without this witness the instruction would be a superstition.
+
+    **Red by:** the migration succeeding with no writable temporary path --
+    which would mean the operation does not need one, and the instruction
+    would be noise.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 1200, 4096)
+
+    result = _run_child(
+        repo_root,
+        _UPGRADE_CODE,
+        str(db),
+        temp=tmp_path / "no-such-temp-dir" / "nested",
+    )
+
+    assert result.returncode != 0, (
+        "the migration succeeded with no writable temporary path, so the "
+        "operation does not need one"
+    )
+    assert "unable to open database file" in result.stderr, (
+        f"the migration failed for another reason: {result.stderr[-400:]}"
+    )
+
+
+#: The child that runs the migration, with the encoding it decodes named.
+_UPGRADE_CODE: Final = (
+    "import sys;from labcairn.db.migrations import upgrade_to_head;upgrade_to_head(sys.argv[1])"
+)
+
+
+def _child_environment(
+    repo_root: Path,
+    temp: Path,
+) -> dict[str, str]:
+    """The environment a child runs in.
+
+    **This checkout's ``src`` goes first on ``PYTHONPATH``, because the
+    virtualenv this machine runs carries an editable install that names the
+    **main** checkout.** Without this, a child would import another tree's
+    ``labcairn`` -- and a witness that measures another tree's code proves
+    nothing about the tree under test. That trap is invisible: the child
+    runs, it succeeds, and the number is wrong.
+
+    **``TEMP`` and ``TMP`` are named**, because the operation needs a
+    writable temporary path and that is the point several of these tests
+    are about.
+    """
+    source = (repo_root / "src").resolve()
+    existing = os.environ.get("PYTHONPATH", "")
+    # **The ambient environment is inherited, and only the four variables
+    # this test is about are changed.** A child launched without
+    # ``SYSTEMROOT`` cannot start the interpreter's own event loop on
+    # Windows -- so a child that inherits nothing fails before it reaches
+    # the migration, and the failure names the wrong thing.
+    environment = python_child_environment()
+    environment["PYTHONPATH"] = f"{source}{os.pathsep}{existing}" if existing else str(source)
+    environment["TEMP"] = str(temp)
+    environment["TMP"] = str(temp)
+    environment["TMPDIR"] = str(temp)
+    return environment
+
+
+def _run_child(
+    repo_root: Path,
+    code: str,
+    *args: str,
+    temp: Path,
+) -> subprocess.CompletedProcess[str]:
+    """Run *code* in a child that imports **this** tree, with a deadline, and
+    decode its output as UTF-8."""
+    return subprocess.run(
+        [sys.executable, "-c", code, *args],
+        capture_output=True,
+        text=True,
+        encoding=PYTHON_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        timeout=300,
+        env=_child_environment(repo_root, temp),
+        cwd=str(repo_root),
+    )
+
+
+def test_a_failed_operation_leaves_a_stray_table_a_plain_retry_cannot_recover(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**The failure leaves a store that a plain retry cannot recover from,
+    and this is the fact the owner's instructions must carry.**
+
+    The revision's first statement creates ``events_new``, so a store that
+    still holds one refuses the retry outright with *"table events_new
+    already exists"* -- **a second failure that looks like a different
+    fault**. The store is not corrupt: its integrity is ``ok`` and its events
+    are intact. It needs a hand.
+
+    **Red by:** the failure leaving nothing behind (the retry would work,
+    and the instruction would be telling the owner to do something that is
+    not needed), or the retry succeeding where the record says it cannot.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 1200, 4096)
+
+    first = _run_child(
+        repo_root,
+        _UPGRADE_CODE,
+        str(db),
+        temp=tmp_path / "no-such-temp-dir" / "nested",
+    )
+    assert first.returncode != 0, "the operation did not fail, so there is nothing to recover"
+
+    # **The store is not corrupt, but it holds a stray table.**
+    connection = sqlite3.connect(db)
+    try:
+        integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+        stray = connection.execute(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='events_new'"
+        ).fetchone()[0]
+    finally:
+        connection.close()
+    assert integrity == "ok", "the failed operation corrupted the store"
+    assert stray == 1, "the failed operation left no stray table"
+
+    # **And a plain retry cannot recover from it.**
+    retry = _run_child(
+        repo_root,
+        _UPGRADE_CODE,
+        str(db),
+        temp=tmp_path / "no-such-temp-dir" / "nested",
+    )
+    assert retry.returncode != 0, "the plain retry succeeded, so the retry is the fix"
+    assert "already exists" in retry.stderr, (
+        f"the retry failed for another reason: {retry.stderr[-400:]}"
+    )
+
+
+def test_the_hand_that_recovers_the_failed_operation(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**The fix that works: drop the stray table, then migrate again.**
+
+    The owner has to be told what to do when the operation goes wrong, and
+    the thing to tell them has to be known to work. **The store comes back
+    with the event log's digest matching what it was before the attempt.**
+
+    **Red by:** the repair failing, or the store's log differing from what
+    it was before the attempt.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 1200, 4096)
+    digest_before = _event_log_digest(db)
+
+    failed = _run_child(
+        repo_root,
+        _UPGRADE_CODE,
+        str(db),
+        temp=tmp_path / "no-such-temp-dir" / "nested",
+    )
+    assert failed.returncode != 0, "the operation did not fail, so there is nothing to repair"
+
+    connection = sqlite3.connect(db)
+    try:
+        connection.execute("DROP TABLE IF EXISTS events_new")
+        connection.commit()
+    finally:
+        connection.close()
+
+    db_migrations.upgrade_to_head(db)
+
+    assert db_migrations.current_revision(db) == REVISION
+    assert _event_log_digest(db) == digest_before, "the repair changed the event log"
+
+
+def test_the_store_size_decides_whether_the_operation_fails(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**A store small enough that the rebuild never spills succeeds; one
+    large enough to spill fails.**
+
+    The failure the owner's instructions guard against is not a property of
+    the pilot's data -- it is a property of **how much the rebuild has to
+    spill**. This watches both ends of that line, so the threshold cannot
+    move without this going red.
+
+    **Red by:** the small store failing (the failure is not about size), or
+    the large store succeeding (the operation no longer needs a writable
+    temporary path, and the instruction would be unnecessary).
+    """
+    missing = tmp_path / "no-such-temp-dir"
+
+    # **A small store: the rebuild fits in the cache and never spills.**
+    small = _store_at(PREVIOUS_REVISION, tmp_path / "small.db")
+    _seed_events(small, 10, 64)
+    small_result = _run_child(
+        repo_root,
+        _UPGRADE_CODE,
+        str(small),
+        temp=missing,
+    )
+    assert small_result.returncode == 0, (
+        "the small store failed, so the failure is not about the size: "
+        f"{small_result.stderr[-400:]}"
+    )
+
+    # **A large store: the rebuild spills, and the spill has nowhere to go.**
+    large = _store_at(PREVIOUS_REVISION, tmp_path / "large.db")
+    _seed_events(large, 1200, 4096)
+    large_result = _run_child(
+        repo_root,
+        _UPGRADE_CODE,
+        str(large),
+        temp=missing,
+    )
+    assert large_result.returncode != 0, (
+        "the large store succeeded, so the operation no longer needs a writable temporary path"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# The checks the owner runs afterwards
+# --------------------------------------------------------------------------- #
+
+
+def test_doctor_reports_the_revision_and_whether_the_store_is_at_head(
+    tmp_path: Path,
+) -> None:
+    """**The check the owner runs afterwards says what the operation did.**
+
+    ``doctor`` reports the store's revision and whether it is at head, and
+    those are the two readings that tell the owner the operation landed.
+    **This watches that the report changes when the operation runs** -- so
+    the check the owner is told to run is known to be a check.
+
+    **Red by:** ``doctor`` reporting the same thing before and after (the
+    check would tell the owner nothing).
+    """
+    from labcairn.cli.commands import app
+
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+
+    before = _doctor_database_finding(app, tmp_path, db)
+    assert before["revision"] == PREVIOUS_REVISION
+    assert before["at_head"] is False, "the store at the older revision is reported at head"
+
+    db_migrations.upgrade_to_head(db)
+
+    after = _doctor_database_finding(app, tmp_path, db)
+    assert after["revision"] == REVISION
+    assert after["at_head"] is True, "the migrated store is not reported at head"
+
+
+def _doctor_database_finding(app: Any, workspace: Path, db: Path) -> dict[str, Any]:
+    """What ``doctor --json`` says about the store."""
+    import json as json_module
+
+    from typer.testing import CliRunner
+
+    runner = CliRunner()
+    result = runner.invoke(
+        app,
+        ["--workspace", str(workspace), "doctor", "--json"],
+        catch_exceptions=False,
+    )
+    assert result.exit_code == 0, f"doctor failed: {result.output}"
+    payload = json_module.loads(result.stdout)
+    return dict(payload["database"])
+
+
+def test_the_cli_has_no_command_that_migrates_an_existing_workspace(
+    tmp_path: Path,
+) -> None:
+    """**The owner's operation is a library call, and there is no CLI command
+    that does it.**
+
+    The CLI's ``init`` **refuses** a workspace that already holds one, and
+    there is no ``migrate`` command beside it -- so the operation is
+    ``labcairn.db.migrations.upgrade_to_head``, and the owner's instructions
+    have to say so. This watches that, because **an instruction that names a
+    command that does not exist is worse than no instruction**: it makes the
+    owner believe the operation is a product feature.
+
+    **Red by:** a ``migrate`` command appearing (the instructions would then
+    be naming the wrong thing), or ``init`` accepting a workspace that
+    already holds one (the owner could believe ``init`` is the operation).
+    """
+    from labcairn.cli.commands import app
+
+    names = {command.name for command in app.registered_commands}
+    assert "migrate" not in names, "the CLI has a migrate command now; the instructions must say so"
+    assert "upgrade" not in names, (
+        "the CLI has an upgrade command now; the instructions must say so"
+    )
+
+    runner = CliRunner()
+
+    # **A workspace that already holds a store is refused.**
+    existing = tmp_path / "existing"
+    existing.mkdir()
+    (existing / "labcairn.db").write_bytes(b"")
+    refused = runner.invoke(
+        app,
+        ["--workspace", str(existing), "init"],
+        catch_exceptions=False,
+    )
+    assert refused.exit_code != 0, "init accepted a workspace that already holds one"
+
+    # **And an empty directory is not refused** -- so the refusal above is
+    # about the workspace, not about the command being broken.
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    accepted = runner.invoke(
+        app,
+        ["--workspace", str(empty), "init"],
+        catch_exceptions=False,
+    )
+    assert accepted.exit_code == 0, (
+        "init refused an empty directory, so the refusal is not about the workspace"
+    )
