@@ -287,12 +287,27 @@ class WorkspaceFinding(Result):
 
 
 class DatabaseFinding(Result):
-    """What ``doctor`` found about the store."""
+    """What ``doctor`` found about the store.
+
+    ``problem`` is **why the store could not be read**, and it is ``None``
+    when the store was read. The values are the words the finding uses:
+    ``not a database`` for a file that is not one, and ``unreadable`` for a
+    store that is a database and cannot be opened.
+
+    **A store that cannot be opened is reported, not left to fail
+    obscurely.** The rule is in
+    ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: a
+    store a dead or failed writer left is **openable by the next
+    connection**, and a store that cannot be opened is **reported as such**.
+    A diagnostic that crashed with a traceback on the one store the operator
+    most needs a reading of would be the opposite of a diagnostic.
+    """
 
     path: str
     present: bool
     revision: str | None
     at_head: bool
+    problem: str | None = None
 
 
 class PolicyFinding(Result):

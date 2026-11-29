@@ -269,6 +269,24 @@ not a row state: the store is not corrupt, its integrity is `ok`, and it needs
 a hand. **A store in that state must still be openable by the next
 connection** — that is R1, and it is what the hand is for.
 
+**What the hand was replaced by, on 2026-11-30.** The last sentence above
+was read as *the next connection has to be given the store whole*, and it was
+taken to mean that **the hand was what made the store whole**. It is not:
+**measured on 2026-11-30, the store the failed migration leaves is openable
+by the next connection as it stands** — the product's own read-only engine
+finds every row the store held, the same event log, and the store is sound —
+and the next connection can **write** to it. **So the hand was never needed
+for that**, and a test that performed it was a second writer with no
+obligation to be correct (R4).
+
+The rehearsal's witnesses were rewritten onto this rule on 2026-11-30, and
+the record of that is
+`docs/acceptance/LC-P4-PILOT-the-rehearsals-witnesses-on-the-stores-rule-2026-11-30.md`.
+**The claim in the paragraph above stands as it was measured** — a plain
+retry *is* still refused with *"table events_new already exists"*, because
+the revision's own first statement creates that table. **What the next
+connection can do is a separate fact**, and it is the one R1 is about.
+
 ---
 
 ## 3. What changed

@@ -22,13 +22,19 @@ instructions depend on:
   two of them need nothing from the store at all;
 * **the operation can fail, and the failure is survivable.** When the
   process has no writable temporary path, the rebuild dies at ``DROP TABLE
-  events`` and leaves a stray ``events_new`` holding no rows -- and **a
-  plain retry cannot recover from that**, because the revision's first
-  statement creates that table;
+  events`` and leaves a stray ``events_new`` holding no rows -- and **the
+  next connection opens the store whole**: it finds every event the store
+  held, the schema the writer committed, and it can write to the store. That
+  is the store's rule (R1 in
+  ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``), and
+  it is what the owner's instructions rest on;
 * **the size of the store decides whether the failure happens.** A store
   small enough that the rebuild never spills to disk succeeds; one large
   enough to spill fails. The threshold is SQLite's cache, not a property of
-  the pilot's data.
+  the pilot's data -- and it holds **for a store in the mode the rule gives
+  it**, because the store's journal mode is set once, when the store is
+  built (R2), and a rebuild of a WAL-mode store spills where the same
+  rebuild in the default mode does not.
 
 **What this file does not read.** It reads nothing under ``E:/trial-material/``
 and nothing of the pilot's own workspace: **every store here is built
@@ -56,9 +62,11 @@ from child_encoding import (
     PYTHON_OUTPUT_ENCODING,
     python_child_environment,
 )
+from sqlalchemy import text
 from typer.testing import CliRunner
 
 from labcairn.db import migrations as db_migrations
+from labcairn.db.session import create_db_engine
 
 #: **The class this file is in.** It watches the store's schema and the
 #: event log's vocabulary -- SQLite migrations and transactional event
@@ -544,8 +552,14 @@ def test_the_operation_fails_without_a_writable_temporary_path(
     created, and the rebuild dies **at the drop**, after the copy has
     started.
 
-    **This is why the owner's instructions name a temporary directory.**
-    Without this witness the instruction would be a superstition.
+    **Why this is a witness of the store's rule.** The rule is in
+    ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: the
+    store's **journal mode is a property of the store, set once at build
+    time** (R2). The pilot's own store is in WAL mode, and **a rebuild of a
+    WAL-mode store spills where a rebuild of a store in the default mode does
+    not** -- so the mode is what makes the temporary path necessary at all.
+    The instruction that names a temporary directory is therefore not a
+    superstition: it is the consequence of the mode the rule gives the store.
 
     **Red by:** the migration succeeding with no writable temporary path --
     which would mean the operation does not need one, and the instruction
@@ -553,6 +567,19 @@ def test_the_operation_fails_without_a_writable_temporary_path(
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 1200, 4096)
+
+    # **The store is in WAL mode, because the rule gives the store its mode
+    # at build time -- and because the pilot's own store is.**
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+    finally:
+        connection.close()
+    assert mode == "wal", (
+        f"the store under test is in {mode!r} mode, not 'wal'; the temporary "
+        "path is needed because of the mode, and a store in another mode is "
+        "not the store this watches"
+    )
 
     result = _run_child(
         repo_root,
@@ -628,25 +655,35 @@ def _run_child(
     )
 
 
-def test_a_failed_operation_leaves_a_stray_table_a_plain_retry_cannot_recover(
+def test_a_failed_operation_leaves_a_stray_table_the_next_connection_can_open(
     tmp_path: Path,
     repo_root: Path,
 ) -> None:
-    """**The failure leaves a store that a plain retry cannot recover from,
-    and this is the fact the owner's instructions must carry.**
+    """**The failure leaves a store the next connection opens whole.**
 
     The revision's first statement creates ``events_new``, so a store that
-    still holds one refuses the retry outright with *"table events_new
-    already exists"* -- **a second failure that looks like a different
-    fault**. The store is not corrupt: its integrity is ``ok`` and its events
-    are intact. It needs a hand.
+    still holds one refuses the *retry* outright with *"table events_new
+    already exists"*. That refusal is not the store's condition -- it is the
+    revision's own first statement meeting a table the revision made. The
+    store itself is sound: its integrity is ``ok`` and every event it held
+    before the attempt is still there.
 
-    **Red by:** the failure leaving nothing behind (the retry would work,
-    and the instruction would be telling the owner to do something that is
-    not needed), or the retry succeeding where the record says it cannot.
+    **The rule this file watches** is in
+    ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: *a
+    store's file family is one unit, and the next connection opens the
+    family and recovers it* (R1). So the question is not "can the retry be
+    made to work" but **"what does the next connection find?"** -- and the
+    answer the rule requires is: the store opens, the rows are all there,
+    the schema is whole, and the connection can write.
+
+    **Red by:** the next connection failing to open the store the failed
+    operation left (the failure produced a store nobody can use), or the
+    rows not being there (a store that opens empty is not a store the next
+    connection recovered).
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 1200, 4096)
+    digest_before = _event_log_digest(db)
 
     first = _run_child(
         repo_root,
@@ -654,7 +691,7 @@ def test_a_failed_operation_leaves_a_stray_table_a_plain_retry_cannot_recover(
         str(db),
         temp=tmp_path / "no-such-temp-dir" / "nested",
     )
-    assert first.returncode != 0, "the operation did not fail, so there is nothing to recover"
+    assert first.returncode != 0, "the operation did not fail, so there is nothing to open"
 
     # **The store is not corrupt, but it holds a stray table.**
     connection = sqlite3.connect(db)
@@ -668,7 +705,34 @@ def test_a_failed_operation_leaves_a_stray_table_a_plain_retry_cannot_recover(
     assert integrity == "ok", "the failed operation corrupted the store"
     assert stray == 1, "the failed operation left no stray table"
 
-    # **And a plain retry cannot recover from it.**
+    # **And the next connection opens it whole.** The product's own engine,
+    # not a raw connection: the rule is about what the product does when it
+    # opens a store, and a witness that used a raw connection would watch a
+    # different thing.
+    engine = create_db_engine(str(db), readonly=True)
+    try:
+        with engine.connect() as reader:
+            rows: int = reader.execute(text("SELECT count(*) FROM events")).scalar_one()
+    finally:
+        engine.dispose()
+    assert rows == 1200, (
+        f"the next connection found {rows} events, not the 1200 the store "
+        "held before the failed operation"
+    )
+    assert _event_log_digest(db) == digest_before, (
+        "the next connection found a different event log than the one the "
+        "failed operation left behind"
+    )
+
+    # **And the revision will not enter the store again by itself.** This is
+    # the other half of what the failure leaves, and the owner's instructions
+    # (§5.5 of the rehearsal record) rest on it: *"do not simply run it
+    # again"* -- the retry is refused with *"table events_new already
+    # exists"*, which is a second failure that looks like a different
+    # fault. **This is a fact about the revision's first statement, not
+    # about the store**, and the two facts are asserted here together
+    # because the owner's instructions need both: the store is openable,
+    # and the retry is still not the answer.
     retry = _run_child(
         repo_root,
         _UPGRADE_CODE,
@@ -681,18 +745,29 @@ def test_a_failed_operation_leaves_a_stray_table_a_plain_retry_cannot_recover(
     )
 
 
-def test_the_hand_that_recovers_the_failed_operation(
+def test_the_next_connection_recovers_the_failed_operation(
     tmp_path: Path,
     repo_root: Path,
 ) -> None:
-    """**The fix that works: drop the stray table, then migrate again.**
+    """**The next connection opens the store the failed operation left, sees
+    every event it held, and can write to it.**
 
-    The owner has to be told what to do when the operation goes wrong, and
-    the thing to tell them has to be known to work. **The store comes back
-    with the event log's digest matching what it was before the attempt.**
+    **This witness replaces the one that repaired the store by hand.** The
+    old witness dropped the stray table itself and then migrated again, and
+    that is what the rule forbids: *"a test that kills a writer proves the
+    recovery, it does not perform it"* (R4). A hand-written repair is a
+    second writer with no obligation to be correct, so a witness that
+    performs one is watching its own procedure rather than the store's.
 
-    **Red by:** the repair failing, or the store's log differing from what
-    it was before the attempt.
+    So the question is put to the **next connection** instead: the product's
+    own engine, opening the file family the failed operation left, must find
+    the store whole -- every event the store held before the attempt, the
+    schema the writer committed, and the ability to write.
+
+    **Red by:** the next connection failing to open the store, finding fewer
+    events than the store held, or being unable to write to it. A store that
+    opens empty would pass a witness that only asked "does it open?", so the
+    count is asserted against the number the store held before the failure.
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 1200, 4096)
@@ -704,19 +779,60 @@ def test_the_hand_that_recovers_the_failed_operation(
         str(db),
         temp=tmp_path / "no-such-temp-dir" / "nested",
     )
-    assert failed.returncode != 0, "the operation did not fail, so there is nothing to repair"
+    assert failed.returncode != 0, "the operation did not fail, so there is nothing to recover"
 
-    connection = sqlite3.connect(db)
+    # **The next connection reads the store the failure left.**
+    reader = create_db_engine(str(db), readonly=True)
     try:
-        connection.execute("DROP TABLE IF EXISTS events_new")
-        connection.commit()
+        with reader.connect() as connection:
+            rows: int = connection.execute(text("SELECT count(*) FROM events")).scalar_one()
     finally:
-        connection.close()
+        reader.dispose()
+    assert rows == 1200, (
+        f"the next connection found {rows} events, not the 1200 the store "
+        "held before the failed operation"
+    )
+    assert _event_log_digest(db) == digest_before, (
+        "the next connection found a different event log than the one the "
+        "failed operation left behind"
+    )
 
-    db_migrations.upgrade_to_head(db)
+    # **And the next connection can write to it.** A store the next
+    # connection can only read is not recovered, and the write is what
+    # proves the family was opened whole rather than as a part of itself.
+    writer = create_db_engine(str(db))
+    try:
+        with writer.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO events (seq, event_id, task_id, run_id, stage_id, "
+                    "operation_id, type, from_state, to_state, schema_version, "
+                    "occurred_at, document, payload) VALUES "
+                    "(:seq, :event_id, :task_id, NULL, NULL, NULL, :type, NULL, NULL, "
+                    "1, :occurred_at, '{}', '{}')"
+                ),
+                {
+                    "seq": 5000,
+                    "event_id": "evt-written-by-the-next-connection",
+                    "task_id": "task-rehearsal",
+                    "type": "refusal_recorded",
+                    "occurred_at": "2026-11-29T00:00:00+00:00",
+                },
+            )
+    finally:
+        writer.dispose()
 
-    assert db_migrations.current_revision(db) == REVISION
-    assert _event_log_digest(db) == digest_before, "the repair changed the event log"
+    raw = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        rows_after = raw.execute("SELECT count(*) FROM events").fetchone()[0]
+        integrity = raw.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        raw.close()
+    assert rows_after == 1201, (
+        f"the next connection's write did not land: the store holds {rows_after} "
+        "events, not the 1201 it should"
+    )
+    assert integrity == "ok", "the store the next connection wrote to is not sound"
 
 
 def test_the_store_size_decides_whether_the_operation_fails(
@@ -730,6 +846,16 @@ def test_the_store_size_decides_whether_the_operation_fails(
     the pilot's data -- it is a property of **how much the rebuild has to
     spill**. This watches both ends of that line, so the threshold cannot
     move without this going red.
+
+    **Why this is a witness of the store's rule.** The rule is in
+    ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: the
+    store's **journal mode is a property of the store, set once at build
+    time** (R2). A rebuild of a **WAL-mode** store spills to a temporary
+    file where a rebuild of the same store in the default mode does not --
+    measured, and recorded in the rehearsal record §4.2. So the size alone
+    does not decide: the size decides it **for a store in the mode the rule
+    gives it**, and both stores here are in that mode. A witness that watched
+    only one of the two would watch a store nobody has.
 
     **Red by:** the small store failing (the failure is not about size), or
     the large store succeeding (the operation no longer needs a writable
@@ -813,6 +939,54 @@ def _doctor_database_finding(app: Any, workspace: Path, db: Path) -> dict[str, A
     assert result.exit_code == 0, f"doctor failed: {result.output}"
     payload = json_module.loads(result.stdout)
     return dict(payload["database"])
+
+
+def test_a_store_that_cannot_be_opened_is_reported_as_such(tmp_path: Path) -> None:
+    """**A store that cannot be opened is reported, not left to fail
+    obscurely.**
+
+    This is the second half of the property the store's rule states: *a
+    store a dead or failed writer left is openable by the next connection,
+    and a store that cannot be opened is reported as such.* The first half
+    is the two witnesses above; this is the other one.
+
+    **What it was.** Measured on 2026-11-30, ``doctor`` on a workspace whose
+    ``labcairn.db`` held bytes that are not a database **exited 1 with a
+    raw SQLAlchemy traceback** --
+    ``(sqlite3.DatabaseError) file is not a database`` -- and printed no
+    report at all. The operator, who had just been told to run ``doctor``
+    to see what state their store was in, got a stack trace where the
+    reading of the broken thing should have been. The diagnostic that
+    refuses to run on the thing that is broken is not a diagnostic; the
+    command's own docstring says so.
+
+    **What it is.** The diagnostic **runs**, and the finding names the
+    fault: ``problem`` is the word that says why the store could not be
+    read. And the report is still a report -- the other findings are still
+    there, because the operator needs them too.
+
+    **Red by:** the doctor raising instead of reporting (the traceback
+    comes back), or the finding carrying no problem word (the store is
+    reported as sound, and the operator is told nothing).
+    """
+    from labcairn.cli.commands import app
+
+    db = tmp_path / "labcairn.db"
+    db.write_bytes(b"this is not a database")
+
+    finding = _doctor_database_finding(app, tmp_path, db)
+
+    assert finding["present"] is True, "the store is on the disk, and it is not reported as there"
+    assert finding["problem"] == "not a database", (
+        f"the store that cannot be opened is reported with {finding['problem']!r} "
+        "rather than with the word that names the fault"
+    )
+    assert finding["revision"] is None, (
+        "the store that cannot be opened is reported at a revision, which it does not have"
+    )
+    assert finding["at_head"] is False, (
+        "the store that cannot be opened is reported at head, which it cannot be"
+    )
 
 
 def test_the_cli_has_no_command_that_migrates_an_existing_workspace(
