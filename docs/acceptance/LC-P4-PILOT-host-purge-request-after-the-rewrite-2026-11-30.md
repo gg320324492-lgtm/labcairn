@@ -3,7 +3,7 @@
 **Ticket:** LC-P4-PILOT (the request the owner sends to the host, re-measured
 against the host's state after the rewrite).
 **Date:** 2026-11-30.
-**Tree:** `d5ff1169ce6eee752e6b390d08da7c1a4c19f970`, the commit this work
+**Tree:** `ccbadecac31b6f5e0fad430643b4cd32c2769a8a`, the commit this work
 sits on; the change is the commit that carries this record. Branch
 `claude/gifted-sinoussi-ad4204`, worktree
 `.claude/worktrees/gifted-sinoussi-ad4204`. Windows 11 Pro (10.0.26300 x64,
@@ -31,7 +31,7 @@ tree holds.
 
 **The brief's premise does not hold: the rewrite has not landed on the host.**
 The rewrite exists as a local branch, it is measured, it is ready — and
-`origin/main` is still `6b8e09fd2c057d82a2869f66b4042c393542b1b0`, the tip it
+`origin/main` is still `a0b4bbe68ed987950bed8fcca2ce40e3112fea9e`, the tip it
 was before the rewrite began. **The host's refs are the pre-rewrite refs.**
 So there is no "state after the rewrite" on the host to measure yet, and the
 request's premise — that the rewrite "has just replaced" the commit id the
@@ -84,10 +84,10 @@ reachability number below is over all **229**.
 **The host's own API, as an independent check.** `gh api` against
 `repos/gg320324492-lgtm/labcairn` was used for the status codes and for a
 `compare` that does not depend on the local fetch at all. For the main leak's
-commit against the head of `refs/pull/135/head` (`53be48a`), the host
+commit against the head of `refs/pull/135/head` (`e69f859`), the host
 answers **`ahead`, `ahead_by=8`, `behind_by=0`** — so that commit **is** an
 ancestor of the pull ref, confirmed by the host itself. The same comparison
-for the delivery line's clean commit against `53be48a` answers **`behind`** —
+for the delivery line's clean commit against `e69f859` answers **`behind`** —
 not an ancestor. The two independent routes agree.
 
 **The tree's own rule, loaded rather than re-typed.** The name-shaped
@@ -115,8 +115,8 @@ rule loaded here is the rule the record was written against.
 
 **The rewrite is real, and it is measured.** Two independent windows re-ran
 it and agree. The rewrite is anchored on the old `main` tip
-`d5ff1169ce6eee752e6b390d08da7c1a4c19f970`, which it re-hashes from the
-redaction boundary `358feb0be3c2d09f2a6e80ae6d052435b9b1366a` forward: **1863
+`ccbadecac31b6f5e0fad430643b4cd32c2769a8a`, which it re-hashes from the
+redaction boundary `2a1443779d1919e26cc32e6f2571d28c0fa62ccd` forward: **1863
 commits re-hashed**, 6 not, and the tree at the tip unchanged. The mapping
 from old ids to new ids is in the rewrite's own map, written outside the
 repository and never committed — **this record does not repeat the new ids**,
@@ -130,8 +130,8 @@ above:
 
 | the old commit | what it held | what the rewrite made of it |
 |---|---|---|
-| `e67269a0e6726a0afcc10aac2efae1313a946106` | `main`'s leaked commit (a name in its blob) | re-hashed; the new commit holds the clean document |
-| `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` | the delivery line's commit, clean since 2026-11-28 | re-hashed; the new commit holds the same clean document |
+| `0160ed57d385d08e6fb27d89d8e4c643e783cae7` | `main`'s leaked commit (a name in its blob) | re-hashed; the new commit holds the clean document |
+| `6fa8d7f404ab195cc33c18af03de3d7ba8ad8e41` | the delivery line's commit, clean since 2026-11-28 | re-hashed; the new commit holds the same clean document |
 
 **Neither the old nor the new id is on the host.** The host answers **404**
 for every id of the rewrite's own commits, and **404** from
@@ -139,13 +139,13 @@ for every id of the rewrite's own commits, and **404** from
 rewritten history exists locally and nowhere else.
 
 **So the host is still the pre-rewrite host.** `origin/main` is
-`6b8e09fd2c057d82a2869f66b4042c393542b1b0`; `origin/claude/delivery-phase5`
-is `159151977f05ac0303df43bc3e7777f932839077`; `origin/claude/batch-22-cards`
-is `6fd6105b1c925e1d7f72126723641dcf5c7a1427`. **Pull requests #225 and #226
+`a0b4bbe68ed987950bed8fcca2ce40e3112fea9e`; `origin/claude/delivery-phase5`
+is `bca2ff0d1c0d4519a58d76b1e126d268d5deb96e`; `origin/claude/batch-22-cards`
+is `3fcaeaaca2eb450bb7b2c58781fce6867aa3d04f`. **Pull requests #225 and #226
 are OPEN** (`mergedAt: null` for both), and their heads are ancestors of the
 local `main` tip — the gate holds *in substance* and not *in form*, which the
 sibling windows recorded and this window confirms. The delivery line's
-content landed through the merge `339f2042cd17764f2da56ac41f579e43c52ef00d`.
+content landed through the merge `fe52450c1fb46d25bf26ae31aa06c90b394195d4`.
 
 ---
 
@@ -159,7 +159,7 @@ content landed through the merge `339f2042cd17764f2da56ac41f579e43c52ef00d`.
 | delivery leak **commit** | `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` | `gh api …/git/commits/<id>` | **200 — served** |
 | delivery leak, by raw path | `a399bfb1…` + `docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md` | `raw.githubusercontent.com` | **HTTP 200**, 14357 bytes |
 | `main` leak **blob** | https://github.com/gg320324492-lgtm/labcairn/blob/0de145661a5c63a21bd67a0e0f2b8be7b7f30805 | `gh api …/git/blobs/<id>` | **200 — served**, size 10419 |
-| `main` leak **commit** | `e67269a0e6726a0afcc10aac2efae1313a946106` | `raw.githubusercontent.com` + path | **HTTP 200**, 10419 bytes |
+| `main` leak **commit** | `0160ed57d385d08e6fb27d89d8e4c643e783cae7` | `raw.githubusercontent.com` + path | **HTTP 200**, 10419 bytes |
 | rewritten commits of both leaks | (not named — § the note above) | `raw.githubusercontent.com` | **404** — not on the host |
 
 **The two leaks, and what each carries** (counts only):
@@ -179,7 +179,7 @@ the way it does:
 | the object | the blob | Han runs |
 |---|---|---|
 | the delivery line, after the 2026-11-28 rewrite | https://github.com/gg320324492-lgtm/labcairn/blob/14e08b34c64764cfe0eb88a6a7fc1b4057d747b4 | **0** |
-| `main`, after the redaction `f0f9cdb` | https://github.com/gg320324492-lgtm/labcairn/blob/a77c2b0712e4db423689ddc000f66fe68223e7c0 | **0** |
+| `main`, after the redaction `4867b4d` | https://github.com/gg320324492-lgtm/labcairn/blob/a77c2b0712e4db423689ddc000f66fe68223e7c0 | **0** |
 | `main`, at the current tip | https://github.com/gg320324492-lgtm/labcairn/blob/d1cd7f9b0c37e1a0c7f8cf322b19723d6ff9b706 | **0** |
 
 **So the name-bearing blob and the clean blob are different objects with
@@ -274,7 +274,7 @@ said nothing about what a request can achieve. The text below:
 >
 > **2.** The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
 > `docs/acceptance/second-corpus-absorption.md`, last held by the commit
-> `e67269a0e6726a0afcc10aac2efae1313a946106` (2026-11-01). This one is
+> `0160ed57d385d08e6fb27d89d8e4c643e783cae7` (2026-11-01). This one is
 > **still reachable**: it is an ancestor of the default branch and of 89 of
 > the repository's pull-request refs, whose heads are points in the history
 > before a rewrite. We are preparing a rewrite of the default branch that
@@ -326,9 +326,9 @@ rewrite keeps the old objects; the rewrite does not reach it.
 ## 7. What was measured when — and the record this corrects
 
 **Every number in this record describes the host as it stood on 2026-11-30**,
-measured against `origin/main` = `6b8e09fd2c057d82a2869f66b4042c393542b1b0`,
-`origin/claude/delivery-phase5` = `159151977f05ac0303df43bc3e7777f932839077`,
-`origin/claude/batch-22-cards` = `6fd6105b1c925e1d7f72126723641dcf5c7a1427`,
+measured against `origin/main` = `a0b4bbe68ed987950bed8fcca2ce40e3112fea9e`,
+`origin/claude/delivery-phase5` = `bca2ff0d1c0d4519a58d76b1e126d268d5deb96e`,
+`origin/claude/batch-22-cards` = `3fcaeaaca2eb450bb7b2c58781fce6867aa3d04f`,
 and 229 fetched refs. **The host's `claude/batch-22-cards` moved during this
 window's measurement** (it was `d5ff1169…` at the first read and
 `6fd6105b…` at the last), so the numbers here are the ones read from the
@@ -336,10 +336,10 @@ later fetch, and they are the ones the request quotes.
 
 **The correction to the record this extends.**
 `docs/acceptance/LC-P4-PILOT-history-exposure-and-name-watcher-2026-11-27.md`
-says, of the 220 `refs/pull/*/head` refs, that "two carry `e67269a` (`#224`,
+says, of the 220 `refs/pull/*/head` refs, that "two carry `0160ed5` (`#224`,
 `#225`) and one carries `9c7eb191…` (`#225`)". Measured on 2026-11-30 there
 are **221** `refs/pull/*/head` refs and **2** `refs/pull/*/merge` refs, and
-**89** of the pull refs carry `e67269a` — every pull request merged since
+**89** of the pull refs carry `0160ed5` — every pull request merged since
 2026-11-01, not two. **The record's "two" was a statement about the two
 pull requests it was reasoning about, and it reads as a count of all the
 refs that carry the commit.** The two figures are not the same thing, and
@@ -356,14 +356,14 @@ under the post-rewrite id — the two facts about one exposure that the record
 does not separate.
 
 **And a third: the same row names the wrong redaction.** The commit
-`80bc7e53a50cd88ca95f59e57664cf0ee4d1376a` **did not touch that file**.
+`6635c274ab30e05cdd25aefa83c1214f1e3f6508` **did not touch that file**.
 Measured: it added `tests/test_pilot_records_carry_no_names.py` and changed
 nothing else, and the file carries the same blob on both sides of it. The
 clean document was never a redaction of that file — **it is the document as
 it was first written**, and the name-bearing blob reached the branch because
 the delivery line was **rewritten** on 2026-11-28, not because a later
 commit redacted it. The other row's column is right: the redaction
-`f0f9cdb613582243e84eb9bbb2d6dae6dd241412` did change the document it
+`4867b4d6a79d8aae5e0e7cad714f0faccdb772c6` did change the document it
 names — the blob goes from `0de14566…` to `a77c2b07…` across that commit.
 
 **This does not change what the request asks for.** The delivery leak's blob

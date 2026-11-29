@@ -120,9 +120,9 @@ own script.
 
 | The revision | The mode the row belongs to | The checks the run makes | The seconds |
 |---|---|---|---|
-| `2d968d2` | **`witness`** | **115 checks** | 132.984 |
-| `7e24e16f` | **`witness`** | **115 checks** | 141.984 |
-| `20f8e517` | **`witness`** | **115 checks** | 139.281 |
+| `b2d0001` | **`witness`** | **115 checks** | 132.984 |
+| `4b0d4926` | **`witness`** | **115 checks** | 141.984 |
+| `cc1a4bdc` | **`witness`** | **115 checks** | 139.281 |
 
 **Every one of them is a witness-mode count, and that is not a guess** — each
 was re-run and each made 115. **And the reason is in the count itself**: at
@@ -135,7 +135,7 @@ those revisions the count was
 **The sweep was 22, not 12, because the web-package skip did not exist yet.**
 The witness mode ran every command the README shows, including the five web
 commands, so the two modes made the same number. **The modes began to differ
-at `c31de969`** — *"The web package's commands are the web workflow's job,
+at `c64902e6`** — *"The web package's commands are the web workflow's job,
 and the walk says so"* — and the difference of ten appeared with it.
 
 **So the 115s are witness-mode counts, and the number alone never said so.**
@@ -196,10 +196,10 @@ row nobody will read again — and **the derivation costs nothing**.
 
 | The revision | The ``recorder.check`` call sites | The walk body the run made |
 |---|---|---|
-| `2d968d2` | 81 | 80 |
-| `7e24e16f` | 81 | 80 |
-| `20f8e517` | 81 | 80 |
-| `92cc9202` | 81 | 80 |
+| `b2d0001` | 81 | 80 |
+| `4b0d4926` | 81 | 80 |
+| `cc1a4bdc` | 81 | 80 |
+| `783a2ed1` | 81 | 80 |
 | `6b4a8c6` | 84 | 83 |
 | the tip of the tree | 84 | 83 |
 
