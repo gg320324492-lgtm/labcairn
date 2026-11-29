@@ -264,6 +264,7 @@
         "tests/test_evidence_verify_door.py",
         "tests/test_older_store_cannot_hold_the_abstention.py",
         "tests/test_pilot_round_witness.py",
+        "tests/test_pilot_workspace_migration_rehearsal.py",
         "tests/test_type_check_scope.py"
       ]
     ],
@@ -312,6 +313,7 @@
         "tests/test_evidence_verify_door.py",
         "tests/test_older_store_cannot_hold_the_abstention.py",
         "tests/test_pilot_round_witness.py",
+        "tests/test_pilot_workspace_migration_rehearsal.py",
         "tests/test_type_check_scope.py"
       ],
       [
@@ -699,6 +701,7 @@
       "test_pilot_redaction.py": 0.53,
       "test_pilot_round_witness.py": 0.0,
       "test_pilot_runbook.py": 44.53,
+      "test_pilot_workspace_migration_rehearsal.py": 0.0,
       "test_pixel_comparison.py": 1.05,
       "test_ppt_deck.py": 3.69,
       "test_provider_adapter.py": 0.05,
@@ -953,6 +956,7 @@
       "test_pilot_redaction.py": 0.05,
       "test_pilot_round_witness.py": 0.0,
       "test_pilot_runbook.py": 33.06,
+      "test_pilot_workspace_migration_rehearsal.py": 0.0,
       "test_pixel_comparison.py": 0.1,
       "test_ppt_deck.py": 38.79,
       "test_provider_adapter.py": 0.05,
