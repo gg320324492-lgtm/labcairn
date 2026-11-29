@@ -16,7 +16,11 @@ the type's impl — and this test stops anyone putting the dependency back.
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -1100,3 +1104,447 @@ def test_a_store_at_the_previous_head_reaches_the_source_removal_event_after_the
     finally:
         connection.close()
     assert count == 1, "the removal event did not land in the store after the upgrade"
+
+
+# --------------------------------------------------------------------------- #
+# The rebuild's temporary file, and what a failed migration leaves behind
+# --------------------------------------------------------------------------- #
+
+# **What this section watches.** Revision 0035 rebuilds the ``events``
+# table: it creates a new table, copies every row across, drops the old one
+# and renames. On a store that is in **WAL mode** and whose ``events`` table
+# is above about 1.25 MiB, that rebuild spills a transient structure to a
+# **temporary file**, and SQLite puts temporary files where the platform's
+# ``GetTempPath`` says -- which on Windows is decided by the ``TEMP`` and
+# ``TMP`` environment variables.
+#
+# So the migration has a **failure mode that depends on the environment it
+# runs in**, and the witnesses above never met it: they use small stores,
+# which never spill. The failure's own message is ``unable to open database
+# file``, which names a *file* and not a *temporary directory* -- a poor
+# guide for whoever meets it. And the failure is not clean: it happens
+# **after** the migration has created its new table, so the store is left
+# holding a table the revision will not be able to create again. **A plain
+# retry does not work.**
+#
+# The record ``docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md``
+# measures all of this on the pilot's own workspace, and names the
+# threshold. This section holds the mechanism.
+
+#: The revision this section is about -- the one that rebuilds the
+#: ``events`` table to carry the mentor loop's abstention.
+_GAP_REVISION = "0035"
+
+#: The revision a store has to be at for the rebuild to be ahead of it.
+_GAP_PREVIOUS_REVISION = "0034"
+
+#: The size of one event's payload, in bytes. The pilot's own events carry
+#: real documents; this size makes the table big enough to spill, and the
+#: row count is then a function of the table size rather than the other way
+#: round.
+_GAP_PAYLOAD_BYTES = 8192
+
+#: How many events the store this section builds holds. The threshold is
+#: between 1.25 MiB and 1.66 MiB of ``events`` table; this is comfortably
+#: above it and still a store a test can build in a second.
+_GAP_EVENT_COUNT = 400
+
+#: The environment a child gets when it must **not** find a writable
+#: temporary directory: no ``TEMP`` and no ``TMP``. Every other variable the
+#: child needs is carried over, so the difference between this environment
+#: and the one below is exactly the two variables that decide where SQLite
+#: puts its temporary files.
+_GAP_ENVIRONMENT_WITHOUT_TEMP: dict[str, str] = {
+    "PATH": os.environ.get("PATH", ""),
+    "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
+    "SYSTEMROOT": os.environ.get("SYSTEMROOT", "C:/Windows"),
+    "PYTHONIOENCODING": "utf-8",
+    "PYTHONUTF8": "1",
+}
+
+#: The deadline every child process carries, in seconds.
+_GAP_DEADLINE_SECONDS = 300.0
+
+#: The migration, run the way the tree's own code runs it, in a child
+#: process so the environment is the variable under test.
+_GAP_MIGRATE_IN_A_CHILD = """
+import sys
+from labcairn.db.migrations import upgrade_to_head, current_revision
+upgrade_to_head(sys.argv[1])
+print(current_revision(sys.argv[1]))
+"""
+
+
+def _gap_child_environment(temp: Path | None) -> dict[str, str]:
+    """The environment a child gets, with or without a writable temp."""
+    if temp is None:
+        return dict(_GAP_ENVIRONMENT_WITHOUT_TEMP)
+    return {
+        **dict(_GAP_ENVIRONMENT_WITHOUT_TEMP),
+        "TEMP": temp.as_posix(),
+        "TMP": temp.as_posix(),
+    }
+
+
+def _gap_run_the_migration(db: Path, temp: Path | None) -> subprocess.CompletedProcess[str]:
+    """Run the tree's own migration in a child, and return what it did.
+
+    **The deadline is here**, because this is a wait on a child and a wait
+    with no deadline is a hang waiting for a cause.
+    """
+    return subprocess.run(
+        [sys.executable, "-c", _GAP_MIGRATE_IN_A_CHILD, str(db)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=_GAP_DEADLINE_SECONDS,
+        env=_gap_child_environment(temp),
+    )
+
+
+def _gap_stores_own_account(db: Path) -> dict[str, Any]:
+    """What the store says about itself: the revision, the rows, the shape."""
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        return {
+            "revision": connection.execute("SELECT version_num FROM alembic_version").fetchone()[0],
+            "events": connection.execute("SELECT count(*) FROM events").fetchone()[0],
+            "has_events_new": "events_new" in tables,
+            "events_new_rows": (
+                connection.execute("SELECT count(*) FROM events_new").fetchone()[0]
+                if "events_new" in tables
+                else None
+            ),
+            "journal_mode": connection.execute("PRAGMA journal_mode").fetchone()[0],
+            "integrity": connection.execute("PRAGMA integrity_check").fetchone()[0],
+            "events_ddl": (
+                connection.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name='events'"
+                ).fetchone()
+                or ("",)
+            )[0],
+        }
+    finally:
+        connection.close()
+
+
+def _gap_write_events(connection: sqlite3.Connection, count: int) -> None:
+    """Write *count* events, the way the store holds them.
+
+    ``refusal_recorded`` is an annotation: it carries no run, no stage and
+    no transition, so it satisfies the vocabulary of any revision.
+    """
+    connection.execute(
+        "INSERT INTO tasks (task_id, owner_id, title, objective, success_criterion, "
+        "bound_source_ids, revision, last_event_seq, created_at, updated_at, schema_version) "
+        "VALUES ('task-1', 'owner-1', 'A task', 'An objective', 'A criterion', "
+        "'[]', 1, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 1)"
+    )
+    payload = "x" * _GAP_PAYLOAD_BYTES
+    connection.executemany(
+        "INSERT INTO events (seq, event_id, task_id, run_id, stage_id, operation_id, "
+        "type, from_state, to_state, schema_version, occurred_at, document, payload) "
+        "VALUES (?, ?, ?, NULL, NULL, NULL, ?, NULL, NULL, 1, ?, '{}', ?)",
+        [
+            (
+                index,
+                f"event-{index}",
+                "task-1",
+                "refusal_recorded",
+                "2026-01-01T00:00:00Z",
+                '{"pad":"' + payload + '"}',
+            )
+            for index in range(1, count + 1)
+        ],
+    )
+    connection.commit()
+
+
+def _gap_a_store_at_0034(directory: Path) -> Path:
+    """A store at ``0034``, in WAL mode, holding enough events to spill.
+
+    The store is built by migrating to head and **downgrading** to ``0034``,
+    so the rows are added to a store that still has an upgrade ahead of it --
+    a store that was already at head would have nothing to upgrade, and the
+    migration would never run.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    db = directory / "wal-store.db"
+    upgrade_to_head(db)
+    alembic_command.downgrade(alembic_config(db), _GAP_PREVIOUS_REVISION)
+    connection = sqlite3.connect(db)
+    try:
+        connection.execute("PRAGMA journal_mode=WAL")
+        _gap_write_events(connection, _GAP_EVENT_COUNT)
+    finally:
+        connection.close()
+    return db
+
+
+@pytest.fixture()
+def gap_store_at_0034(tmp_path: Path) -> Path:
+    """A WAL-mode store at ``0034`` whose ``events`` table is above the threshold."""
+    db = _gap_a_store_at_0034(tmp_path / "store")
+    account = _gap_stores_own_account(db)
+    assert account["revision"] == _GAP_PREVIOUS_REVISION, account["revision"]
+    assert account["journal_mode"] == "wal", account["journal_mode"]
+    assert account["events"] == _GAP_EVENT_COUNT, account["events"]
+    assert account["integrity"] == "ok", account["integrity"]
+    return db
+
+
+def test_the_migration_needs_a_writable_temporary_directory(tmp_path: Path) -> None:
+    """**P1 -- the rebuild needs somewhere writable to put its temporary file.**
+
+    The tree's own migration, on a store this test builds, **fails** when
+    the child process can find no writable temporary directory, and
+    **succeeds** when it can.
+
+    **Why the property needs watching.** The tree's own migration witnesses
+    use small stores, which never spill, so the failure cannot happen there
+    -- and the failure's own message is ``unable to open database file``,
+    which names a *file* and not a *temporary directory*. A reader who
+    meets it on a large WAL-mode store has nothing to go on.
+
+    **Why two stores.** The first attempt leaves a stray table behind (P2),
+    so the store that succeeds has to be a **different** store -- otherwise
+    this test would be measuring the stray table rather than the temporary
+    directory.
+
+    **Red by:** the failure not happening (the store too small to spill, so
+    the first run succeeds), or the success not happening (the migration not
+    needing a temporary file, so the first run fails for some other reason).
+    """
+    writable = tmp_path / "writable-temp"
+    writable.mkdir()
+
+    failing = _gap_a_store_at_0034(tmp_path / "failing")
+    without = _gap_run_the_migration(failing, None)
+    assert without.returncode != 0, (
+        "the migration succeeded with no writable temporary directory, so the "
+        "rebuild did not need one -- and the failure this watches for cannot "
+        "happen on a large store"
+    )
+    assert "unable to open database file" in without.stderr, without.stderr[-2000:]
+
+    succeeding = _gap_a_store_at_0034(tmp_path / "succeeding")
+    with_temp = _gap_run_the_migration(succeeding, writable)
+    assert with_temp.returncode == 0, with_temp.stderr[-2000:]
+    assert with_temp.stdout.strip() == _GAP_REVISION, with_temp.stdout
+
+
+def test_a_failed_migration_leaves_the_store_needing_a_hand(tmp_path: Path) -> None:
+    """**P2 -- a failed migration is not recovered by running it again.**
+
+    The revision's first statement creates the table it copies into. So a
+    store that already holds one -- left behind by a failed attempt --
+    **refuses the retry** with ``table events_new already exists``.
+
+    **Why the property needs watching.** "Run it again" is what an operator
+    does, and it meets a *second* failure that looks like a different fault.
+    The store is not corrupted, so nothing warns them: its integrity is
+    ``ok`` and its events are intact.
+
+    **Red by:** the failed attempt leaving the store clean (the retry then
+    succeeding), or the retry succeeding where it should be refused.
+    """
+    store = _gap_a_store_at_0034(tmp_path / "store")
+
+    failed = _gap_run_the_migration(store, None)
+    assert failed.returncode != 0, "the first attempt was supposed to fail"
+
+    after_failure = _gap_stores_own_account(store)
+    assert after_failure["has_events_new"], (
+        "the failed attempt left no stray table, so a plain retry would work "
+        "and the operator would not meet the second failure"
+    )
+    assert after_failure["events_new_rows"] == 0, after_failure["events_new_rows"]
+    assert after_failure["revision"] == _GAP_PREVIOUS_REVISION, after_failure["revision"]
+    assert after_failure["integrity"] == "ok", (
+        "the store is not corrupted by the failure, which is exactly why "
+        "nothing warns the operator that it needs a hand"
+    )
+
+    retried = _gap_run_the_migration(store, None)
+    assert retried.returncode != 0, "the plain retry succeeded, so it is the answer after all"
+    assert "already exists" in retried.stderr, retried.stderr[-2000:]
+
+
+def test_the_migration_carries_every_event_across_and_adds_none(
+    gap_store_at_0034: Path, tmp_path: Path
+) -> None:
+    """**P3 -- the rebuild changes no event. It changes the vocabulary.**
+
+    A migration that adds an event type adds a vocabulary, not a row. The
+    store's rows are the evidence -- the approvals and the operations rest
+    on them -- so the row count and the rows themselves have to survive the
+    rebuild untouched.
+
+    **Red by:** the migration losing a row, adding one, or leaving the
+    vocabulary without the new type.
+    """
+    before = _gap_stores_own_account(gap_store_at_0034)
+    assert before["events"] == _GAP_EVENT_COUNT, before["events"]
+    assert "role_abstention_recorded" not in before["events_ddl"], (
+        "the store was built at 0034, so its vocabulary must not carry the abstention type yet"
+    )
+
+    writable = tmp_path / "writable-temp"
+    writable.mkdir()
+    migrated = _gap_run_the_migration(gap_store_at_0034, writable)
+    assert migrated.returncode == 0, migrated.stderr[-2000:]
+
+    after = _gap_stores_own_account(gap_store_at_0034)
+    assert after["revision"] == _GAP_REVISION, after["revision"]
+    assert after["events"] == before["events"], (
+        f"the rebuild changed the row count: {before['events']} before, {after['events']} after"
+    )
+    assert not after["has_events_new"], after["has_events_new"]
+    assert after["integrity"] == "ok", after["integrity"]
+    assert "role_abstention_recorded" in after["events_ddl"], (
+        "the rebuild did not carry the vocabulary the models now hold, so a "
+        "store built before this revision would refuse the abstention"
+    )
+
+
+def _gap_the_rows_of(db: Path) -> list[tuple[Any, ...]]:
+    """Every event's content, in the store's own order."""
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        return [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT id, seq, event_id, task_id, run_id, stage_id, operation_id, type, "
+                "from_state, to_state, schema_version, occurred_at, document, payload "
+                "FROM events ORDER BY id"
+            )
+        ]
+    finally:
+        connection.close()
+
+
+def test_the_rows_survive_the_rebuild_unchanged(gap_store_at_0034: Path, tmp_path: Path) -> None:
+    """**The rows themselves, not only their number.**
+
+    A count says how many rows there are; it does not say they are the same
+    rows. The rebuild copies them with a ``SELECT ... INSERT``, so this
+    compares the content of every row before and after, ordered by the key
+    the store orders them by.
+
+    **Red by:** the rebuild altering a row's content, or reordering them.
+    """
+    before = _gap_the_rows_of(gap_store_at_0034)
+    writable = tmp_path / "writable-temp"
+    writable.mkdir()
+    migrated = _gap_run_the_migration(gap_store_at_0034, writable)
+    assert migrated.returncode == 0, migrated.stderr[-2000:]
+    after = _gap_the_rows_of(gap_store_at_0034)
+    assert after == before, "the rebuild changed a row's content"
+
+
+def _gap_insert_an_abstention(db: Path, event_id: str) -> None:
+    """Write one ``role_abstention_recorded`` event, the way the store holds them.
+
+    The row names no Run, no Stage, no Operation and carries no transition --
+    an abstention is an observation, and the constraints say so.
+    """
+    connection = sqlite3.connect(db)
+    try:
+        connection.execute(
+            "INSERT INTO events (seq, event_id, task_id, run_id, stage_id, operation_id, "
+            "type, from_state, to_state, schema_version, occurred_at, document, payload) "
+            "VALUES (?, ?, ?, NULL, NULL, NULL, ?, NULL, NULL, 1, ?, '{}', ?)",
+            (
+                _GAP_EVENT_COUNT + 1,
+                event_id,
+                "task-1",
+                "role_abstention_recorded",
+                "2026-01-01T00:00:00Z",
+                json.dumps({"role_id": "trajectory", "role_version": 1}),
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def test_a_store_at_the_previous_revision_refuses_what_the_new_one_accepts(
+    gap_store_at_0034: Path, tmp_path: Path
+) -> None:
+    """**The gap itself, on a store this test owns.**
+
+    This is what the pilot's own workspace cannot do, reproduced on a store
+    the test builds: a store at ``0034`` **refuses** the mentor loop's
+    abstention, because its closed vocabulary does not carry the type. A
+    store at ``0035`` accepts it.
+
+    **Why the property needs watching.** The tree's witnesses cover the
+    *product's* abstention path (``tests/test_role_run_commentless.py``),
+    and the witnesses above cover the *vocabulary's* arrival. What neither
+    covers is the **join**: that a store built before the vocabulary carried
+    the abstention **refuses** it -- which is the whole reason revision 0035
+    exists, and the reason the pilot's own store is behind.
+
+    **Red by:** the store at ``0034`` accepting the abstention (so the
+    migration was not needed), or the store at ``0035`` refusing it (so the
+    migration did not do its work).
+    """
+    with pytest.raises(sqlite3.IntegrityError, match="ck_events_type_is_closed_vocabulary"):
+        _gap_insert_an_abstention(gap_store_at_0034, "abstention-before")
+
+    writable = tmp_path / "writable-temp"
+    writable.mkdir()
+    migrated = _gap_run_the_migration(gap_store_at_0034, writable)
+    assert migrated.returncode == 0, migrated.stderr[-2000:]
+
+    _gap_insert_an_abstention(gap_store_at_0034, "abstention-after")
+    connection = sqlite3.connect(f"file:{gap_store_at_0034.as_posix()}?mode=ro", uri=True)
+    try:
+        count = connection.execute(
+            "SELECT count(*) FROM events WHERE type = 'role_abstention_recorded'"
+        ).fetchone()[0]
+    finally:
+        connection.close()
+    assert count == 1, "the abstention the upgrade made possible was not written"
+
+
+def test_a_store_that_never_spilled_was_never_in_danger(tmp_path: Path) -> None:
+    """**The threshold, from the other side: a small store is safe.**
+
+    The failure needs the rebuild to spill. A store whose ``events`` table
+    is small enough does not, and the migration succeeds with no writable
+    temporary directory at all -- which is why the tree's own witnesses use
+    small stores and never met this.
+
+    **Why it is watched.** A reader of the failing case would otherwise
+    conclude that the migration always needs a temporary directory, and
+    would treat "the store was small" as the fix. It is not the fix: the
+    size of the table the rebuild copies is what decides, and the operator's
+    store is large.
+
+    **Red by:** the small store failing too (so the property above would be
+    about the environment rather than about the size), or the large store
+    succeeding (so the property above would be about the size rather than
+    about the environment).
+    """
+    small = tmp_path / "small-store.db"
+    upgrade_to_head(small)
+    alembic_command.downgrade(alembic_config(small), _GAP_PREVIOUS_REVISION)
+    connection = sqlite3.connect(small)
+    try:
+        connection.execute("PRAGMA journal_mode=WAL")
+        _gap_write_events(connection, 10)
+    finally:
+        connection.close()
+
+    outcome = _gap_run_the_migration(small, None)
+    assert outcome.returncode == 0, (
+        "the migration failed on a store too small to spill, so the failure "
+        "is not about the size of the table the rebuild copies"
+    )
+    assert current_revision(small) == _GAP_REVISION, current_revision(small)
