@@ -21,6 +21,40 @@ what the path is expected to be:
     directory a run cleaned up, a path a script creates, a path that was
     deleted and the record says so.
 
+**The presence axis — the disk is a witness for some paths and not for
+others.** ``expectation`` says what a path *is*; it does not say whether
+the disk is the evidence. Some of these paths are **material**: a reader
+is sent to them, so if the directory is not there the reader has been
+sent nowhere and the disk is the witness. The others are **paths the
+project's own conventions create**: the temp root, the matplotlib
+configuration directory, a base temp directory, a rehearsal scratch
+root. A documented command creates those on every run, so they are
+**present by construction** — recording them as absent is a ledger that
+turns the tree red for doing what the tree's own instructions say. And a
+path that exists only if a session chose it is **absent until chosen**.
+
+The axis is **separate from ``kind``, and the two do not constrain each
+other**. ``kind`` says what a *record* does with the path, and it is what
+the announcement rule reads: a material path is one a record offers to a
+reader, so when it is gone the record has to say so. ``presence`` says
+whether the *disk* may be used as the evidence, and it is what the
+existence check reads. A path can be material **and** created by
+construction — the shell scratch roots are: a record offers them, so they
+carry their announcements, and a run makes them, so the disk says nothing
+about whether they are there.
+
+So every entry says which of the four it is on the ``presence`` axis,
+and the existence check reads the axis rather than guessing:
+
+* ``by-disk`` — the disk is the witness. The path must be there.
+* ``by-construction`` — the path's creator makes it on every run. The
+  ledger's expectation is the witness, not the disk; the path may be
+  there or not, and neither state is a defect.
+* ``by-choice`` — the path comes into being only if a session picks it.
+  The ledger's expectation is the witness; the disk says nothing.
+* ``not-applicable`` — the entry is a shape rather than an address, so
+  there is no disk to ask about.
+
 **The rule the ledger encodes.** *A rename is not a defect; a bare
 pointer to the old name is.* A path that moved is still the material a
 reader wants, so the record is repaired by naming the new address
@@ -54,6 +88,7 @@ Exit codes
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
 import subprocess
@@ -93,6 +128,40 @@ APPARATUS: Final[tuple[str, ...]] = (
 
 #: The expectation vocabulary, and what each one means.
 EXPECTATIONS: Final[tuple[str, ...]] = ("present", "renamed", "absent")
+
+#: The presence vocabulary — **whether the disk is a witness for this
+#: entry at all**. It is a separate axis from ``expectation`` and from
+#: ``kind``: ``expectation`` says what a path *is*, ``kind`` says what a
+#: record does with it, and this says what may be used as evidence that
+#: it is so.
+#:
+#: ``by-disk``
+#:     the disk is the witness. The path held something a reader was sent
+#:     to, so the disk has to agree with the ledger or a reader has been
+#:     sent nowhere.
+#: ``by-construction``
+#:     the path's own creator makes it on every run — the temp root, the
+#:     matplotlib configuration directory, a base temp directory, a
+#:     rehearsal scratch root. The ledger's expectation is the witness;
+#:     the disk is not, because the path is there or not depending on
+#:     whether the run has happened yet, and **neither state is a
+#:     defect**. This is the axis that keeps a session that follows
+#:     ``CLAUDE.md`` from turning the tree red.
+#: ``by-choice``
+#:     the path comes into being only if a session picks it. The ledger's
+#:     expectation is the witness; the disk says nothing.
+#: ``not-applicable``
+#:     the entry is a shape rather than an address, so there is no disk
+#:     to ask. A pattern has no single path behind it.
+PRESENCES: Final[tuple[str, ...]] = (
+    "by-disk",
+    "by-construction",
+    "by-choice",
+    "not-applicable",
+)
+
+#: The presences whose existence the disk decides.
+DISK_WITNESSES: Final[frozenset[str]] = frozenset({"by-disk"})
 
 #: The kind vocabulary, and what each one means for the announcement rule.
 #:
@@ -374,6 +443,23 @@ def well_formed_problems(ledger: dict[str, Any]) -> list[str]:
         kind = str(entry.get("kind", ""))
         if kind not in KINDS:
             problems.append(f"{path}: the kind {kind!r} is not one of {KINDS}")
+        presence = str(entry.get("presence", ""))
+        if presence not in PRESENCES:
+            problems.append(f"{path}: the presence {presence!r} is not one of {PRESENCES}")
+        elif presence == "by-disk" and kind != "material":
+            problems.append(
+                f"{path}: the disk decides it, so its kind has to be material "
+                f"— a path a record does not offer is not witnessed by the disk"
+            )
+        elif presence == "not-applicable" and kind != "pattern":
+            problems.append(
+                f"{path}: it has no disk to ask about, so its kind has to be pattern, not {kind!r}"
+            )
+        elif presence == "by-choice" and kind == "material":
+            problems.append(
+                f"{path}: it is by-choice — it comes into being only if a "
+                f"session picks it — so a record cannot offer it as material"
+            )
         replacement = entry.get("replacement")
         if expectation == "renamed":
             if not isinstance(replacement, str) or not replacement:
@@ -503,11 +589,30 @@ def existence_problems(ledger: dict[str, Any]) -> list[str]:
     This is the half that needs a machine with the packs on it. On a
     runner the root is not there, so the check is skipped rather than
     failed — a question about a machine is not a failure of the tree.
+
+    **Which entries the disk decides.** The presence axis says it: only
+    a ``by-disk`` entry is judged by the disk, because only a path a
+    record offered to a reader is one whose absence sends anybody
+    nowhere. A ``by-construction`` path is made by its own creator on
+    every run, so the disk is not a witness — it is there or not
+    depending on whether the run has happened yet, and **neither state
+    is a defect**. A ``by-choice`` path is the same: it comes into
+    being only if a session picks it. A ``not-applicable`` entry is a
+    shape, and there is no disk to ask.
+
+    So the check below compares the disk only where the disk is the
+    witness, and says so in every message it writes.
     """
     problems: list[str] = []
     for entry in ledger_entries(ledger):
         path = str(entry.get("path", ""))
         expectation = str(entry.get("expectation", ""))
+        presence = str(entry.get("presence", ""))
+        if presence not in DISK_WITNESSES:
+            # The disk is not the witness for this entry. The ledger's
+            # expectation is, and the well-formedness check has already
+            # said that this entry is a shape it can read.
+            continue
         here = Path(path)
         if expectation == "present":
             if not here.exists():
@@ -524,6 +629,84 @@ def existence_problems(ledger: dict[str, Any]) -> list[str]:
     return problems
 
 
+def presence_report(ledger: dict[str, Any]) -> list[str]:
+    """Which entries the disk decides, and which it does not.
+
+    **Why this is printed.** The existence check has a rule now, and a
+    rule that cannot be read is a rule a session has to reverse-engineer
+    from a failure. So the tool says, for each presence, how many entries
+    it holds and what it means — and it says **which paths are the ones
+    the project's own conventions create**, because those are the paths a
+    session is most likely to see appear and then wonder about.
+    """
+    counts: dict[str, int] = {}
+    convention: list[str] = []
+    for entry in ledger_entries(ledger):
+        presence = str(entry.get("presence", ""))
+        counts[presence] = counts.get(presence, 0) + 1
+        if presence == "by-construction":
+            convention.append(str(entry.get("path", "")))
+    lines: list[str] = []
+    for presence in PRESENCES:
+        lines.append(f"  {presence}: {counts.get(presence, 0)} entries")
+    if convention:
+        lines.append("  the disk is not the witness for these, so their state is not a defect:")
+        for path in sorted(convention):
+            lines.append(f"    {path}")
+    return lines
+
+
+def the_packs_are_here(ledger: dict[str, Any]) -> bool:
+    """Whether this machine holds the packs, as opposed to the root alone.
+
+    **Why the root's existence is not the answer.** The root is
+    ``E:/labcairn-local``, and the tree's own instructions create it:
+    ``CLAUDE.md`` pins the runtime temp directory at
+    ``E:/labcairn-local/tmp`` and pins ``MPLCONFIGDIR`` under it, and
+    **matplotlib makes that directory on import** — so a machine that
+    has never held a pack still has the root, with the temp directory
+    under it, the moment it runs anything.
+
+    Measured on 2026-11-29: with the root absent, one ``import
+    matplotlib`` with the pinned ``MPLCONFIGDIR`` created the root, the
+    temp directory and the matplotlib directory inside it.
+
+    So the gate is **not** "the root exists". A machine that has the
+    root but none of the packs would run the packs half against a tree
+    that holds nothing, and would report every pack path missing — two
+    hundred problems, none of which is the tree's fault. The gate is
+    **one of the paths a record offers a reader to**, because a pack is
+    that: material a reader is sent to.
+
+    The check picks the first ``by-disk`` entry the ledger expects to be
+    present and that is not a container of other entries, and asks
+    whether it is on disk. If the ledger has no such entry, the packs
+    half does not run here — and says so.
+    """
+    for entry in ledger_entries(ledger):
+        path = str(entry.get("path", ""))
+        if not path.startswith(f"E:/{ROOT_MARKER}/"):
+            continue
+        if entry.get("presence") != "by-disk":
+            continue
+        if entry.get("expectation") != "present":
+            continue
+        # The root itself and the temp root are containers: they are on
+        # disk on a machine that has neither packs nor anything else.
+        tail = path[len(f"E:/{ROOT_MARKER}/") :]
+        if "/" not in tail and tail in _CONTAINER_NAMES:
+            continue
+        return Path(path).exists()
+    return False
+
+
+#: The paths under the root that hold other entries rather than holding
+#: material of their own. They are on disk on a machine that follows the
+#: tree's own instructions, so their presence says nothing about the
+#: packs.
+_CONTAINER_NAMES: Final[frozenset[str]] = frozenset({"tmp"})
+
+
 def check(root: Path, ledger_path: Path, existence: bool) -> tuple[list[str], bool]:
     """Run the checks. Returns the problems, and whether existence ran."""
     ledger = load_ledger(ledger_path)
@@ -534,10 +717,30 @@ def check(root: Path, ledger_path: Path, existence: bool) -> tuple[list[str], bo
     problems.extend(announcement_problems(ledger, root, files))
     problems.extend(rename_problems(ledger, root, files))
     ran_existence = False
-    if existence and Path(f"E:/{ROOT_MARKER}").exists():
+    if existence and the_packs_are_here(ledger):
         problems.extend(existence_problems(ledger))
         ran_existence = True
     return problems, ran_existence
+
+
+def _answer_on_any_console() -> None:
+    """Make the tool's own output impossible to fail on.
+
+    The tool prints the paths it finds and the presence axis in prose,
+    and the prose holds em dashes. On a console whose code page is
+    Western those characters are not representable, and ``print`` raises
+    ``UnicodeEncodeError`` — the tool then dies **before it answers**,
+    with a traceback and exit code 1, which reads as a refusal rather
+    than a report.
+
+    The encoding itself is left to the machine: a console that can show
+    the text should show it, and this tool does not decide what a
+    terminal is able to display. What is changed is that a character it
+    cannot show is replaced rather than raised.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError):  # not a TextIOBase
+            stream.reconfigure(errors="replace")
 
 
 def main() -> int:
@@ -549,7 +752,13 @@ def main() -> int:
         action="store_true",
         help="only the checks that need no packs (the CI half)",
     )
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="also print which entries the disk decides, and which it does not",
+    )
     args = parser.parse_args()
+    _answer_on_any_console()
     root = Path(args.repo) if args.repo else repo_root()
     ledger_path = Path(args.ledger) if args.ledger else root / LEDGER_RELPATH
     try:
@@ -562,6 +771,10 @@ def main() -> int:
     if problems:
         print(f"{len(problems)} problem(s)")
         return 2
+    if args.report:
+        print("the presence axis, and what each entry is judged by:")
+        for line in presence_report(load_ledger(ledger_path)):
+            print(line)
     if not ran_existence:
         print("the repository half passed; the packs half was skipped (the root is not here)")
     else:

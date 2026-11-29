@@ -68,7 +68,12 @@ _DISPOSITIONS: Final[dict[str, str]] = {
 _NAME_END: Final = re.compile(r"[`'\"|<>\n]")
 
 #: The date the ledger records, when the caller does not give one.
-_DEFAULT_READ_AT: Final = "2026-11-18"
+#: The default is **the date the existing ledger already records**, so a
+#: refresh cannot claim the reading is older than it is. A frozen
+#: constant here used to rewind ``read_at`` from 2026-11-28 to
+#: 2026-11-18 on every ``--write`` — the ledger then said the reading
+#: was taken ten days before the reading it holds.
+_DEFAULT_READ_AT: Final = ""
 
 
 def _seed_entries(path: Path) -> dict[str, dict[str, Any]]:
@@ -158,6 +163,82 @@ def scan(root: Path, files: list[str]) -> dict[str, dict[str, Any]]:
     return found
 
 
+def _default_presence(kind: str) -> str:
+    """The presence axis, for an entry nobody has judged.
+
+    A material path is judged by the disk, because a reader is sent to
+    it. Everything else the tree names is a path the project's own
+    conventions create, or one a session chooses — so the disk is not a
+    witness for it, and the expectation is.
+    """
+    if kind == "pattern":
+        return "not-applicable"
+    if kind == "material":
+        return "by-disk"
+    return "by-construction"
+
+
+#: The presences whose entries the **scan cannot see**, so a refresh
+#: would otherwise drop them. A path the project's own conventions
+#: create is often named by the convention and not by a record — the
+#: matplotlib configuration directory is derived from the temp
+#: directory at run time, so no file holds its full path — and a path
+#: that comes into being only if a session picks it is the same. The
+#: scan finds what a record *writes down*; the ledger also has to hold
+#: what the tree *does*.
+#:
+#: A pattern is carried for the same reason: ``tmp/labcairn-worker-``
+#: is the shape ``conftest.py`` gives each pytest worker, and the
+#: worker id is a suffix that no file writes down.
+_CARRIED_PRESENCES: Final[frozenset[str]] = frozenset(
+    {"by-construction", "by-choice", "not-applicable"}
+)
+
+
+def _carried_forward(
+    existing: dict[str, dict[str, Any]], found: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The entries the scan cannot see, carried forward unchanged.
+
+    **Why this exists.** A refresh used to rebuild the ledger from the
+    scan alone, so any entry the scan could not see was **dropped** —
+    silently, and without the count changing enough to notice. The
+    entries at risk are exactly the ones the tree's own conventions
+    create, because a convention is often a *derivation* at run time
+    (``tempfile.gettempdir() / "labcairn-matplotlib"``) rather than a
+    path written down in a file. Dropping them would put the trap
+    back: the path would be created by a run, the ledger would not
+    know it, and the tree would turn red.
+
+    An entry is carried forward when the scan did not find it and its
+    presence says the disk is not its witness. A ``by-disk`` entry the
+    scan cannot see is a different thing: a record names it, the
+    record is gone, and the ledger's own coverage rule is what should
+    say so — not this tool.
+    """
+    carried: list[dict[str, Any]] = []
+    for path in sorted(existing):
+        if path in found:
+            continue
+        known = existing[path]
+        presence = str(known.get("presence", ""))
+        if presence not in _CARRIED_PRESENCES:
+            continue
+        carried.append(
+            {
+                "path": path,
+                "expectation": str(known.get("expectation", "absent")),
+                "kind": str(known.get("kind", "created")),
+                "presence": presence,
+                "replacement": known.get("replacement"),
+                "note": str(known.get("note", "")),
+                "announcements": list(known.get("announcements", [])),
+                "sites": list(known.get("sites", [])),
+            }
+        )
+    return carried
+
+
 def build(
     root: Path,
     files: list[str],
@@ -197,16 +278,22 @@ def build(
                 joined = f"{replacement}/{Path(path).name}"
                 if Path(path).suffix and Path(joined).exists():
                     replacement = checker.normalise(joined)
+        presence = str(known.get("presence", ""))
+        if presence not in checker.PRESENCES:
+            presence = _default_presence(known["kind"])
         entry: dict[str, Any] = {
             "path": path,
             "expectation": known["expectation"],
             "kind": known["kind"],
+            "presence": presence,
             "replacement": replacement if known["expectation"] == "renamed" else None,
             "note": known.get("note", ""),
             "announcements": list(known.get("announcements", [])),
             "sites": sorted(found[path]["sites"]),
         }
         entries.append(entry)
+    entries.extend(_carried_forward(existing, found))
+    entries.sort(key=lambda entry: str(entry["path"]))
     return {
         "schema": "labcairn-external-path-ledger/v1",
         "read_at": read_at,
@@ -214,10 +301,13 @@ def build(
         "what_this_is": (
             "Every path under E:/labcairn-local that a tracked file names, and "
             "what each one is expected to be: present, renamed (with the path "
-            "that replaced it), or absent. The rule it encodes: a rename is not "
-            "a defect, a bare pointer to the old name is. The half that needs "
-            "the packs runs on a development machine; the half that only needs "
-            "the tree runs in CI."
+            "that replaced it), or absent. Each entry also says, on its presence "
+            "axis, whether the disk is a witness for it at all: a by-disk path is "
+            "judged by the disk, while a path the project's own conventions create "
+            "is judged by the ledger, so following CLAUDE.md cannot turn the tree "
+            "red. The rule it encodes: a rename is not a defect, a bare pointer to "
+            "the old name is. The half that needs the packs runs on a development "
+            "machine; the half that only needs the tree runs in CI."
         ),
         "apparatus": list(checker.APPARATUS),
         "paths": entries,
@@ -231,7 +321,14 @@ def main() -> int:
     parser.add_argument(
         "--seed", default=None, help="a judgements file to seed the kinds and notes from"
     )
-    parser.add_argument("--read-at", default=_DEFAULT_READ_AT, help="the date the reading is from")
+    parser.add_argument(
+        "--read-at",
+        default=_DEFAULT_READ_AT,
+        help=(
+            "the date the reading is from; the default is the date the existing "
+            "ledger records, so a refresh cannot rewind it"
+        ),
+    )
     parser.add_argument("--write", action="store_true", help="write the ledger")
     args = parser.parse_args()
     root = Path(args.repo) if args.repo else checker.repo_root()
@@ -239,12 +336,23 @@ def main() -> int:
     try:
         files = checker.tracked_files(root)
         existing: dict[str, dict[str, Any]] = {}
+        read_at = args.read_at
         if ledger_path.exists():
             document = checker.load_ledger(ledger_path)
             for entry in checker.ledger_entries(document):
                 existing[checker.normalise(str(entry.get("path", "")))] = entry
+            if not read_at:
+                # The reading the ledger holds is the reading this
+                # refresh carries forward. A frozen default used to
+                # rewind ``read_at`` on every ``--write``, and the ledger
+                # then claimed the reading was older than it was.
+                read_at = str(document.get("read_at", ""))
+        if not read_at:
+            raise checker.LedgerError(
+                f"{ledger_path} records no read_at date, and no --read-at was given"
+            )
         seeded = _seed_entries(Path(args.seed)) if args.seed else {}
-        ledger = build(root, files, existing, seeded, args.read_at)
+        ledger = build(root, files, existing, seeded, read_at)
     except checker.LedgerError as error:
         print(f"the build could not run: {error}")
         return 1
