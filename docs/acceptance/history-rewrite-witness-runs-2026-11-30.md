@@ -198,7 +198,7 @@ E    test_the_tool_refuses_a_blob_citation
 E    test_the_tool_refuses_a_citation_it_cannot_resolve
 E    test_the_tool_rewrites_the_fixture_and_measures_zero
 ...
-1 failed, 10 skipped
+1 failed, 3 passed, 7 skipped
 ```
 
 **The run is red, not green.** Before this change the same environment
@@ -271,7 +271,7 @@ run's exit status was read from the command itself.
 |---|---|
 | `pytest tests/test_history_rewrite.py -q -rs` (before) | `3 passed, 7 skipped in 3.82s` — exit 0 |
 | `pytest tests/test_history_rewrite.py -q -rs` (after) | `11 passed in 40.59s` — exit 0 |
-| `pytest tests/test_history_rewrite.py -q -rs` (dependency hidden) | `1 failed, 10 skipped` — **exit 1** |
+| `pytest tests/test_history_rewrite.py -q -rs` (dependency hidden) | `1 failed, 3 passed, 7 skipped` — **exit 1** |
 | `pytest tests/test_ci_shard_coverage.py -q` | `48 passed in 13.71s` — exit 0 |
 | `pytest tests/test_readme_accuracy.py -q` | `31 passed in 43.34s` — exit 0 |
 | `ruff check .` | `All checks passed!` — exit 0 |
