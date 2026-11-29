@@ -558,3 +558,63 @@ is well inside it** and the partition does not need rebalancing because of
 this. **These are development-machine seconds, not runner seconds** — the
 tree's rule is that a cost that decides a partition is measured on the
 runner, and this section does not change a partition.
+
+---
+
+## 9. The operation, rehearsed — 2026-11-29
+
+**This section was added by the window that rehearsed the operation.** The
+sections above measured **that** the gap exists, **what closing it would
+cost**, and **the failure mode it carries**. **Nobody had run the
+operation against a copy and said what it did** — what it wrote, what it
+changed in the event log, whether anything it touched could be put back.
+
+**The rehearsal is in
+`docs/acceptance/LC-P4-PILOT-migration-rehearsal-2026-11-29.md`**, and its
+findings are here in one place, because this record is where a reader comes
+to learn what closing the gap involves.
+
+**What the rehearsal measured, on copies of the pilot's own workspace:**
+
+| | the measurement |
+|---|---|
+| the migration | **exit 0**, `0034` → `0035`, **1.13–1.51 s** over three runs |
+| the event log | **10,401 events before and after**, **digest byte-identical** |
+| every table's row count | **all equal** — **no** row added, removed or changed |
+| tables, indexes, triggers, views | **the same set** — none added, none removed |
+| the peak disk | the store's own file family **+9,834,280 to +10,022,696 bytes** (about **10 MiB**); the temporary directory **+0** |
+| the store's soundness | `integrity_check` `ok`, **0** foreign-key violations, before and after |
+| **the undo** | **complete** — the digest, every row count, every object, and **every table's DDL text byte for byte** |
+
+**The operation changes the table's declaration and nothing else.** The four
+CHECK constraints on `events` are rebuilt with the vocabulary the models now
+carry — `role_abstention_recorded` joins, the closed vocabulary goes from
+**33 types to 34**, and it appears in the three "must not" sets and in none
+of the three "must" sets, which is what makes it an **annotation**.
+
+**What it buys: all four records that cite the abstention, each for its own
+reason.** Two of them — the vocabulary count and the handoff's flat
+statement — **need nothing from the store at all**; the other two need a
+store whose vocabulary carries the type, and the migrated copy carries it.
+**The mentor loop was driven over the migrated copy**: at `0034` it **exits
+1** with `ck_events_type_is_closed_vocabulary` and **writes nothing**; at
+`0035` it **exits 0** and the abstention lands with the payload fields the
+record names — `missing`, `project_id` and `roles`.
+
+**And the failure mode above is now rehearsed, not only described.** The
+failure needs **a writable temporary directory**, and the reason is
+measured rather than assumed: without `TEMP` and `TMP` the temporary path
+falls back to `C:\Windows\Temp`, which an ordinary account cannot write;
+and the rebuild spills to disk **only when the store is in WAL mode and
+large enough to exceed SQLite's cache** — which the pilot's store is. The
+retry cannot recover from it (*"table events_new already exists"*), and
+**one statement repairs it** — `DROP TABLE IF EXISTS events_new` — after
+which the migration succeeds and **the event log's digest matches what it
+was before the attempt**.
+
+**The pilot's own workspace was not touched.** Its `labcairn.db` carries the
+**same sha256** before and after the rehearsal.
+
+**The owner's operation is in §5 of the rehearsal record**: the command, what
+it changes, what to check afterwards, what to do when it fails, and how to
+undo it.
