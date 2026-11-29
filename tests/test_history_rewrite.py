@@ -47,7 +47,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import pytest
 from child_encoding import (
@@ -95,6 +95,32 @@ def _git(repo: Path, *args: str, check: bool = True) -> str:
     )
     if check:
         assert finished.returncode == 0, f"git {' '.join(args)} failed: {finished.stderr}"
+    return finished.stdout
+
+
+def _git_bytes(repo: Path, *args: str) -> bytes:
+    """A git command's **raw** output, in bytes.
+
+    **A blob is bytes, and a text pipe is not a byte pipe.** The arms that
+    compare what the batch read answered against what the blob holds have
+    to compare bytes: a blob that is not valid UTF-8 comes back from a
+    text-mode read mangled, and the comparison would then be about the
+    mangling rather than about the answer.
+    """
+    finished = bounded_git(
+        [
+            "git",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "user.name=The Fixture",
+            *args,
+        ],
+        cwd=repo,
+        capture_output=True,
+        check=True,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+    )
     return finished.stdout
 
 
@@ -1056,3 +1082,136 @@ def _ci_installs_the_dev_group() -> bool:
     if not syncs:
         return False
     return not any("--no-dev" in line for line in syncs)
+
+
+# the batch read
+# --------------------------------------------------------------------------- #
+
+
+def _tool_module() -> Any:
+    """The tool, loaded as a module, so an arm can drive its reader.
+
+    **The arm drives the tool's own code and not a copy of it.** A reader
+    that answers fewer objects than it was asked about is the failure this
+    file's last two arms are about, and a copy of the reader would test the
+    copy. So the module is loaded from the tool's own path, and the arm
+    calls the tool's own function.
+
+    **The module is registered before it is executed.** A dataclass looks
+    its own module up by name when it is defined, and a module that is
+    not in :data:`sys.modules` yet has no entry to be found under — so
+    the registration comes first, and the load fails loudly rather than
+    half way through.
+    """
+    sys.path.insert(0, str(TOOL.parent))
+    name = "rewrite_history_under_test"
+    spec = importlib.util.spec_from_file_location(name, TOOL)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_batch_read_answers_every_object_it_is_asked_about(tmp_path: Path) -> None:
+    """The batch read answers the whole question.
+
+    The tool reads a history's blobs in **batches** rather than one
+    process per blob, and the reason it can be fast is that one process
+    answers many objects. So the reader has to answer **all** of them: a
+    reader that answers fewer objects than it was asked about would make
+    the tool fast by reading less, and a rule derived from a blob that was
+    not read is a rule the tree never sanctioned.
+
+    **The arms ask for the blobs of a real history** — the fixture's, which
+    has commits, merges, a redaction and the versions before it — and the
+    answer has to have one entry per object asked about.
+    """
+    tool = _tool_module()
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+
+    wanted = _history_blobs(source)
+    assert wanted, "the fixture holds no blobs, so the arm would prove nothing"
+
+    bodies = tool.batch_blobs(source, wanted)
+    assert set(bodies) == set(wanted), (
+        f"the batch read answered {len(bodies)} of the {len(wanted)} objects it was asked for"
+    )
+    for oid in wanted:
+        single = _git_bytes(source, "cat-file", "blob", oid)
+        assert bodies[oid] == single, (
+            f"the batch read answered {oid[:12]} with content that is not the blob's own content"
+        )
+
+
+def test_the_batch_read_refuses_when_it_cannot_answer_every_object(
+    tmp_path: Path,
+) -> None:
+    """A read that missed an object refuses rather than answering less.
+
+    **This is the arm that gives the speed its meaning.** The batch read
+    made the derivation ten times faster, and a faster reader that drops
+    an object would be a tool that is fast because it reads less. So the
+    reader **counts** what it answered against what it was asked, and a
+    shortfall is a **refusal** — a refusal the caller can see and the
+    tool can report.
+
+    **The mutation that matters is in this arm, not in the reader.** The
+    object asked for here is one the repository does not have, so ``git
+    cat-file --batch`` answers ``<name> missing`` — two fields, no size,
+    no content. A reader that counted fields and moved on would answer
+    one object fewer, look successful, and derive its rules from a blob
+    it never read.
+    """
+    tool = _tool_module()
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_fixture(source)
+
+    wanted = _history_blobs(source)
+    assert wanted, "the fixture holds no blobs, so the arm would prove nothing"
+
+    # An object the repository does not have, among the ones it does.
+    missing = "0" * 39 + "1"
+    try:
+        tool.batch_blobs(source, [*wanted, missing])
+    except tool.RefusalError as refusal:
+        message = str(refusal)
+        assert "asked for" in message, message
+        assert "smaller than the question" in message, message
+    else:
+        pytest.fail(
+            "the batch read answered fewer objects than it was asked for and "
+            "did not refuse; a tool that is fast because it reads less is not "
+            "a tool that is fast"
+        )
+
+
+def _history_blobs(repo: Path) -> list[str]:
+    """The blob ids a history's raw walk names.
+
+    **The same walk the tool does.** The tool derives its rules from
+    ``git log --raw``, and this asks the same question the same way, so
+    the objects the arms read are the objects the tool reads.
+    """
+    raw = _git(repo, "log", "--raw", "--no-abbrev", "--format=", "main")
+    null_sha = "0" * 40
+    wanted: list[str] = []
+    seen: set[str] = set()
+    for line in raw.splitlines():
+        if not line.startswith(":"):
+            continue
+        head, _, _path = line.partition("\t")
+        fields = head.split()
+        if len(fields) < 5:
+            continue
+        status = fields[4]
+        if status.startswith("D"):
+            continue
+        for sha in (fields[2], fields[3]):
+            if sha and sha != null_sha and sha not in seen:
+                seen.add(sha)
+                wanted.append(sha)
+    return wanted

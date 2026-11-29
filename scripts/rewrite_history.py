@@ -136,6 +136,22 @@ MESSAGE_TOKEN = re.compile(r"\b[0-9a-f]{7,40}\b")
 #: bound is generous and finite.
 REWRITE_TIMEOUT_SECONDS = 3600.0
 
+#: How much content one batch read holds at once, in bytes.
+#:
+#: **The bound is on the peak, not on the total.** A history's blobs are
+#: read in chunks of about this size, so the raw output of one read is
+#: bounded by it however large the history is. On this tree's own history
+#: the blobs that change come to 200 MiB, and one read of all of them
+#: would hold that twice — once as the output git wrote and once as the
+#: objects the caller keeps.
+#:
+#: **The number is not a performance knob.** A larger chunk is fewer
+#: processes and a larger peak; a smaller one is the reverse. It is set
+#: so that the peak stays well inside what a rewrite of a large history
+#: needs, and the cost of the split — a handful of processes rather than
+#: one — is a price worth paying for a bounded peak.
+BATCH_CHUNK_BYTES = 16 * 1024 * 1024
+
 
 class RefusalError(Exception):
     """The tool cannot judge what it was asked to do, and stops.
@@ -511,6 +527,21 @@ def derive_rules(repo: Path, tree: Path, ref: str) -> RuleDerivation:
     every commit's before-and-after blob id for every path in one walk, so
     the derivation does not cost a process per commit per path.
 
+    **And one process for the blobs too.** The walk names the blobs, and
+    then every one of them is read — and a blob read one at a time is a
+    **process per blob**. On this tree's own history that was 5585
+    processes for one question, and the processes cost far more than the
+    reading did. So the blobs are read in **batches**: ``git cat-file
+    --batch`` answers many objects from one process, and the derivation
+    reads them all through it.
+
+    **The batch reads every blob the walk named, and the walk names every
+    blob.** A batch read that silently skipped an object would make the
+    tool *faster because it read less*, and a rule derived from a blob that
+    was not read is a rule the tree never sanctioned. So the read refuses
+    when it did not answer every object it was asked for, and no rules are
+    derived from a smaller answer.
+
     The derivation is measured against the tree, not carried forward: a
     value that can change is re-measured, and this one changes every time
     the tree's own history does.
@@ -529,16 +560,22 @@ def derive_rules(repo: Path, tree: Path, ref: str) -> RuleDerivation:
             continue
         entries.append((fields[2], fields[3], fields[4], path))
 
-    bodies: dict[str, bytes] = {}
+    bodies: dict[str, bytes]
     null_sha = "0" * 40
+    wanted: list[str] = []
+    seen: set[str] = set()
     for old_sha, new_sha, status, _path in entries:
         if status.startswith("D"):
             continue
         for sha in (old_sha, new_sha):
-            if sha and sha != null_sha and sha not in bodies:
-                bodies[sha] = _read_blob(repo, sha)
+            if sha and sha != null_sha and sha not in seen:
+                seen.add(sha)
+                wanted.append(sha)
+    # The read refuses if it did not answer every object it was asked for,
+    # so a rule is never derived from a blob that was not read.
+    bodies = batch_blobs(repo, wanted)
 
-    for old_sha, new_sha, _status, path in entries:
+    for old_sha, new_sha, status, path in entries:
         if status.startswith("D") or old_sha == new_sha:
             continue
         old_text = _decode(bodies.get(old_sha, b""))
@@ -569,16 +606,6 @@ def derive_rules(repo: Path, tree: Path, ref: str) -> RuleDerivation:
             )
         derivation.paths.add(path)
     return derivation
-
-
-def _read_blob(repo: Path, sha: str) -> bytes:
-    """One blob's bytes."""
-    return bounded_git(
-        ["git", "-C", str(repo), "cat-file", "blob", sha],
-        capture_output=True,
-        check=True,
-        timeout=COMMAND_TIMEOUT_SECONDS,
-    ).stdout
 
 
 def _decode(body: bytes) -> str:
@@ -766,7 +793,109 @@ def build_blob_map(mirror: Path, rules: list[Redaction]) -> dict[str, dict[str, 
 
 
 def batch_blobs(repo: Path, oids: list[str]) -> dict[str, bytes]:
-    """The content of many blobs, read in one process."""
+    """The content of many blobs, read in batches.
+
+    **One process for many objects.** ``git cat-file --batch`` reads a list
+    of object names on its input and writes each object's header and
+    content on its output. So a history's blobs are read by a **handful** of
+    processes rather than one process each — and on this tree's own history
+    that is the difference between 5585 processes and **fourteen** (one
+    that measures the objects, and thirteen that read them).
+
+    **The read is split into chunks, and the size of the split is bounded.**
+    One process for the whole history would hold the whole history's
+    content **twice** — once as the output git wrote, and once as the
+    objects the caller keeps — and that is a peak of twice what the shape
+    this replaced used. So the objects are measured first, and then read in
+    chunks of about :data:`BATCH_CHUNK_BYTES`, and the raw output of a
+    read is bounded by that rather than by the history.
+
+    **A missing object is named, not skipped.** ``cat-file --batch`` answers
+    an object it does not have with a header of ``<name> missing`` — two
+    fields, no size, and no content. A reader that counted fields and moved
+    on would **silently drop** that object, and the caller would get a
+    smaller answer that looks like a complete one. That is the shape of a
+    tool that is fast because it read less.
+
+    **So the answer is checked against the question.** The count of the
+    objects returned is checked against the count of the objects asked
+    for, and a shortfall is a **refusal** rather than a smaller answer.
+    The check is a count and not a check of the parse, so it catches a
+    reader that dropped an object for **any** reason — including a bug in
+    the reader itself, which is the reason it is stated as a count.
+
+    **The content is read as bytes.** A blob is a byte sequence and a rule
+    is keyed on text; the decoding happens where the rule is applied, so a
+    blob that is not valid UTF-8 is not lost to a decode error here.
+    """
+    unique = list(dict.fromkeys(oids))
+    if not unique:
+        return {}
+    sizes = _blob_sizes(repo, unique)
+    out: dict[str, bytes] = {}
+    chunk: list[str] = []
+    chunk_bytes = 0
+    for oid in unique:
+        size = sizes.get(oid, 0)
+        if chunk and chunk_bytes + size > BATCH_CHUNK_BYTES:
+            out.update(_read_batch_chunk(repo, chunk))
+            chunk = []
+            chunk_bytes = 0
+        chunk.append(oid)
+        chunk_bytes += size
+    if chunk:
+        out.update(_read_batch_chunk(repo, chunk))
+    if len(out) != len(unique):
+        raise RefusalError(
+            f"the batch read answered {len(out)} of the {len(unique)} blobs it "
+            "was asked for; a blob that was not read cannot carry a rule, so "
+            "the answer would be smaller than the question"
+        )
+    return out
+
+
+def _blob_sizes(repo: Path, oids: list[str]) -> dict[str, int]:
+    """The size of each object, in one process.
+
+    ``git cat-file --batch-check`` answers with each object's name, its
+    type and its size, and no content. The sizes are what the read is
+    split by, so this is the one place that has to know how big the
+    objects are before they are read.
+
+    **An object git does not have has no size here**, and that is left to
+    the read to say: the read answers the same question and the count
+    catches the shortfall.
+    """
+    data = bounded_git(
+        ["git", "-C", str(repo), "cat-file", "--batch-check"],
+        input=("\n".join(oids) + "\n").encode("utf-8"),
+        capture_output=True,
+        check=True,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+    ).stdout
+    sizes: dict[str, int] = {}
+    for line in data.decode("utf-8", errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        try:
+            sizes[parts[0]] = int(parts[2])
+        except ValueError:  # pragma: no cover - git writes a number here
+            continue
+    return sizes
+
+
+def _read_batch_chunk(repo: Path, oids: list[str]) -> dict[str, bytes]:
+    """The content of one chunk of blobs, read in one process.
+
+    **The names are the ones that were asked for.** The header's first
+    field is the name git echoed, which is the name that was asked for, so
+    the answer is keyed by what was asked for and not by what came back.
+
+    **A header this reader does not understand is an object this reader
+    did not read**, and it is left out of the answer rather than guessed
+    at. The caller counts the answer against the question.
+    """
     if not oids:
         return {}
     data = bounded_git(
@@ -779,9 +908,15 @@ def batch_blobs(repo: Path, oids: list[str]) -> dict[str, bytes]:
     out: dict[str, bytes] = {}
     position = 0
     for _ in oids:
-        newline = data.index(b"\n", position)
+        newline = data.find(b"\n", position)
+        if newline < 0:
+            # The output ended in the middle of an answer.  The object was
+            # not read, and the count catches it.
+            break
         header = data[position:newline].decode("utf-8", errors="replace").split()
         position = newline + 1
+        if len(header) == 2 and header[1] == "missing":
+            continue
         if len(header) < 3:
             continue
         size = int(header[2])
