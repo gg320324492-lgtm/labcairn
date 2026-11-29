@@ -1151,7 +1151,7 @@ def _paired(
 #:
 #: **A witness is bound to a refusal by the value that refusal names, and
 #: where the value cannot tell two refusals apart the pairing is written
-#: down here.** Four refusals are in that state:
+#: down here.** Seven refusals are in that state:
 #:
 #: * the module's refusal for a source root outside the workspace and the
 #:   command's refusal for the same condition, which say the same words and
@@ -1161,7 +1161,13 @@ def _paired(
 #:   carries;
 #: * the policy rule with no effect and the policy rule with an effect this
 #:   build does not know, which one ``raise`` refuses together;
-#: * and the source root that is not a directory, which two tests watch.
+#: * the source root that is not a directory, which two tests watch;
+#: * and the three claim doors — attesting a claim, relocating a claim and
+#:   verifying a claim — which refuse an id that is not a claim id with one
+#:   sentence and name one value, because all three take the claim's id.
+#:   The sentence cannot say which door refused and neither can the value,
+#:   so the door each witness drives is what tells the three apart, and the
+#:   record says so.
 #:
 #: **The first entry is the witness this enumeration names for the refusal,
 #: and the rest are the other tests that watch it.** A refusal with two
@@ -1219,6 +1225,30 @@ WATCHED_BY: Final[tuple[tuple[str, str, str, str, tuple[str, ...]], ...]] = (
             "tests/test_cli_workspace_refusals.py::"
             "test_a_configured_source_directory_that_is_not_a_directory_is_refused",
         ),
+    ),
+    (
+        "src/labcairn/cli/commands.py",
+        "task_claim_attest",
+        "is not a claim id",
+        "tests/test_cli_confirmation_guidance.py::"
+        "test_task_claim_attest_refuses_an_id_that_is_not_an_evidence_id",
+        (),
+    ),
+    (
+        "src/labcairn/cli/commands.py",
+        "task_claim_relocate",
+        "is not a claim id",
+        "tests/test_cli_confirmation_guidance.py::"
+        "test_task_claim_relocate_refuses_an_id_that_is_not_a_claim_id",
+        (),
+    ),
+    (
+        "src/labcairn/cli/commands.py",
+        "task_claim_verify",
+        "is not a claim id",
+        "tests/test_cli_confirmation_guidance.py::"
+        "test_task_claim_verify_refuses_an_id_that_is_not_a_claim_id",
+        (),
     ),
 )
 
