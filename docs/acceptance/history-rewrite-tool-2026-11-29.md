@@ -1,13 +1,13 @@
 # The history rewrite, as a tool
 
 **Status:** the tool and its witness are in the tree.
-**Date:** 2026-11-29.
+**Date:** 2026-11-29; the batch read re-measured and recorded on
+**2026-11-30** (§3a, §4, §6).
 **Branch:** `claude/goofy-cartwright-9d5f4d` (worktree `goofy-cartwright-9d5f4d`),
-based on `main` at `ccbadeca`. Nothing pushed; no pull request; no CI run.
+based on `main` at `ccbadeca`; the batch read on
+`claude/elated-maxwell-fe7d90`. Nothing pushed; no pull request; no CI run.
 **Tool:** `scripts/rewrite_history.py`. **Witness:**
-`tests/test_history_rewrite.py`. The witness is not registered in
-`tests/evaluation/manifest.py` or `.github/ci-shards.json` — the
-integrating session does that, and §7 says where it goes.
+`tests/test_history_rewrite.py`.
 
 This record says what the tool does, what it refuses, what it costs, and
 the order in which it may be run. It does not push anything, and it does
@@ -111,6 +111,71 @@ twice. So the tool refuses, and says why:
 only. The fixture's example name is built from **code points at run time**,
 so the tree spends none of the budget it protects.
 
+## 3a. The batch read: how the blobs are read, and what it cost
+
+**What was measured first.** On 2026-11-30 the derivation was run against
+this repository's own history — **1882 commits** — and the time was
+measured, and the time was **in the reading**. The derivation walks the
+history once (`git log --raw`, 0.07 s) and names **5585 blobs**; it then
+read each one with **its own `git cat-file` process**, so one question
+cost **5585 processes**. Measured on the base this tree now carries:
+**190.2 s**.
+
+**The same work, read in batches.** `git cat-file --batch` answers many
+objects from one process. The same 5585 objects, read that way, took
+**1.13 s** — and the answers were compared object by object against the
+one-at-a-time read: **5585 same, 0 different**.
+
+**What the tool does now.** The blobs are read in **chunks** of about
+16 MiB, and the chunk size is bounded so that the raw output of one read
+is bounded however large the history is. One read of all 5585 would hold
+the history's content **twice** — once as the output git wrote and once
+as the objects the caller keeps — so the chunking is what keeps the peak
+where it was. On this history the read is **fourteen processes**: one that
+measures the objects and **thirteen** that read them, against **5585**.
+
+| shape | derivation | peak working set | rules |
+|---|---|---|---|
+| one process per blob (before) | **190.2 s** | 249.9 MiB | 115 |
+| the chunked batch read (after) | **21.3 s** | 248.9 MiB | 115 |
+
+The three runs of the batched shape: **21.3 s, 25.2 s, 19.8 s** — **8.9
+times** faster than the one-process-per-blob shape measured on the same
+base.
+
+**The rules did not change, and that is checked by the numbers and not by
+assertion.** The derived rules were fingerprinted — a hash over the path,
+the removed text and the added text of every rule — once per shape:
+**`d6263d6fc913a51a72af2c6b224c8817492d540f500cdcc23091b14df165c8af`**
+both times. The counts did not change either: **115 rules, 31 redaction
+commits, 25 paths, 45 hunks the registry declined to call a withdrawal**.
+
+**And the two shapes agree object by object.** The same 5585 objects were
+read both ways and compared: **5585 same, 0 different**.
+
+**These are the numbers on the base this tree now carries.** The first
+measurement of this change was on `main` at `9fc17eda`, where the tool
+refused and the derived rules were **116** (§6a). The base has moved —
+the fix that stopped the refusal is now in the tree — so the rules are
+**115** and the fingerprint is a different one. **The claim does not
+change with it**: the two *shapes of the read* derive the same rules,
+and the claim is about the shapes.
+
+**The answer is checked against the question.** A batch read that
+**missed** an object would make the tool faster still, and would derive
+its rules from a blob it never read — a tool that is fast because it reads
+less. So the reader counts what it answered against what it was asked
+for, and a shortfall is a **refusal**. `git cat-file --batch` answers an
+object it does not have with `<name> missing` — two fields, no size, no
+content — and a reader that counted fields and moved on would drop it
+silently. **That is what the mutation removes**, and the witness goes red
+without it (§6).
+
+**The two new arms need no `git filter-repo`.** They drive the tool's
+reader against the fixture's own blobs, so they run on a runner that
+does not have it — where the seven rewrite arms are skipped. So a runner
+without the tool still checks the property the batch read has to hold.
+
 ## 4. What it costs
 
 Measured on 2026-11-29, on this machine, `main` at `3fcaeaac` (1876
@@ -128,10 +193,16 @@ the blobs the redaction commits touch. A rewrite of `main` itself adds the
 `git filter-repo` run and the message passes on top, and those are the
 window's numbers — 1863 commits re-hashed.
 
+**Re-measured on 2026-11-30**, on the base this tree now carries
+(1882 commits), after the batch read (§3a): the derivation over the whole
+history is **21.3 s** where it was **190.2 s** on the same base before the
+change. The peak working set did not move: **248.9 MiB** against
+**249.9 MiB**.
+
 **The witness's cost is one run per arm.** The witness file runs the tool
-**ten times**, one per arm, against a fixture of seven commits. Measured
-at **26.5 s** for the whole file on this machine, with the per-arm
-breakdown:
+**once per arm**, against a fixture of seven commits. Measured at
+**26.5 s** for the whole file on this machine (ten arms), with the
+per-arm breakdown:
 
 | arm | seconds |
 |---|---|
@@ -145,6 +216,12 @@ breakdown:
 | the tree's registry must be read | 1.28 |
 | the tree's rule must be loaded | 1.08 |
 | the missing filter-repo is refused | 0.09 |
+
+**The two arms added on 2026-11-30** cost **3.2 s** between them: the
+batch read answered every object it was asked about, and the batch read
+refused when it could not. Neither runs the whole tool — they drive the
+tool's reader against the fixture — so they are cheaper than an arm that
+rewrites a history.
 
 **The fixture is a fixture.** The witness does not rewrite this
 repository's own history: a witness that did would cost minutes a run and
@@ -204,7 +281,7 @@ because it touches the lockfile.
 
 ## 6. What the witness holds, and what the mutations showed
 
-`tests/test_history_rewrite.py` holds ten arms. Each was checked by a
+`tests/test_history_rewrite.py` holds twelve arms. Each was checked by a
 mutation applied to the tool, and each mutation's result is recorded here
 because **a witness that has not been mutation-checked is a claim**.
 
@@ -220,6 +297,17 @@ because **a witness that has not been mutation-checked is a claim**.
 | the tree's registry must be read | the registry path is wrong | **red** |
 | the missing filter-repo is refused | the check is skipped | **red** |
 | no name is printed | the tool prints the name | **red** |
+| the batch read answers every object | the reader's answer is keyed by what came back rather than by what was asked for | **red** — the answer no longer held the objects that were asked for |
+| a missed object is refused | **the count of what was answered against what was asked is removed** | **red** — *"the batch read answered fewer objects than it was asked for and did not refuse; a tool that is fast because it reads less is not a tool that is fast"* |
+
+**The last mutation is the one that gives the batch read its meaning.**
+The batch read made the derivation **8.9 times faster** (190.2 s →
+21.3 s), and a reader that *misses* an object would make it faster still:
+`git cat-file --batch` answers an object it does not have with
+`<name> missing` — two fields, no size, no content — and a reader that
+counted fields and moved on would drop it and answer less while looking
+successful. The mutation removes the count that compares what was
+answered against what was asked, and the arm goes red with that sentence.
 
 **Two of the nine mutations were wrong the first time, and the measurement
 showed it.** The first attempt at the "no name is printed" arm mutated the
@@ -245,6 +333,122 @@ cannot be re-pointed to — a document naming it would name nothing — so the
 tool now rewrites with `--prune-empty never` and **refuses** a map that
 contains a deleted commit. The count is now 7 → 7.
 
+**A fourth finding was a defect found by reading the code, on
+2026-11-30.** The derivation's second loop unpacked the entry's own status
+into `_status` and then tested **`status`** — a variable left over from
+the *first* loop. On this history the leaked value is `A`, so no deleted
+entry was skipped and **the rules were unchanged**: the derivation was run
+both ways and the fingerprints were the same. The defect is fixed, and
+the record says so because **a fix that changes nothing is still a fix**,
+and the measurement that shows it changes nothing is what says that.
+
+**And the fix this branch sits on top of changed the rules**, so the
+fingerprint on the base this tree now carries is
+`d6263d6fc913a51a72af2c6b224c8817492d540f500cdcc23091b14df165c8af`
+rather than the one measured on `9fc17eda`. **That is the base's change,
+not this one's** — and §3a measures the two read shapes against **the
+same** base, which is the only comparison the claim rests on.
+
+## 6a. What the whole tool does on this repository's own history
+
+**On the base this section was first written against, the tool refused —
+and the batch read was not the reason.** On 2026-11-30 the whole tool was
+run over `main` at `9fc17eda` — 1882 commits — twice: once with the tool
+as it was at `9fc17eda` and once with the batch read. **Both refused,
+with the same sentence and the same two tree ids**:
+
+```
+REFUSED: the rewrite changed the tree at the tip
+(b6a5e9905e4eef8f11fa479d3afcda1a58693098
+ -> 84529b4b928d672b97926c1ee853ecd5e68c1a74)
+```
+
+| whole run over `main` at `9fc17eda` | wall clock |
+|---|---|
+| the tool as it was at `9fc17eda` | **632.8 s** |
+| the tool with the batch read | **436.1 s**, and **471.2 s** on a second run |
+
+**So the refusal was a property of the history, and the batch read only
+made the tool reach it faster.** That was the finding at the time.
+
+**The refusal has since been fixed, and this section has been
+re-measured on the base that carries the fix.** The cause was measured
+too: a rule derived from one commit's diff was applied to **every** blob
+of its path, and a blob that holds none of the withdrawn material is a
+version the rule does not describe — a later revision of the same
+document, which the tree kept. On `9fc17eda` the rules changed **one**
+file at the tip, `docs/plans/LC-P2-11-task-breakdown.md`
+(**20842 → 20936 characters**): of the 18 rules on that path, **12** had
+their removed text present in the tip's blob — as a **substring**, not a
+whole line, and **not name-shaped** (strict 0, wide 0). The text had
+been **put back after the redaction removed it**. **That was the
+diagnosis, and it was the same one the fix reached.**
+
+**The fix** — every rule carries the **runs** its hunk withdrew, and
+applies only to a blob holding one of them — is in the tree, and it is
+watched by `test_the_tool_leaves_a_later_revision_of_a_document_alone`.
+**Measured on the rebased base: the rules change 0 files at the tip**,
+and the derived rules are **115** rather than 116 — the rule that
+removed no material is no longer made.
+
+**And with that fix the whole tool now completes on this history.** Run
+over `main` on the rebased base, the tool **exits 0** and reports:
+
+| shape | before | after |
+|---|---|---|
+| the tip tree | `b6a5e990…` | **identical** (`b6a5e990…`) |
+| commits | 1882 | **1882** |
+| merges | 395 | **395** |
+| rules | — | **115** |
+| blobs rewritten | — | **165** |
+| message passes | — | **3** |
+| citations re-pointed | — | **1661** (496 unresolved, 35 blob/tree) |
+| exposure, strict | 13 runs in 2 files | **0 runs in 0 files** |
+| exposure, wide | 17 runs in 4 files | **0 runs in 0 files** |
+
+**The wall clock for that whole run is 450.1 s** — of which the
+derivation is 21.3 s. **That is the shape of the result the batch read
+makes possible**: the reading was the largest single cost before it, and
+now the largest costs are `git filter-repo`'s own work.
+
+**What this means for the batch read.** Nothing: the batch read is
+orthogonal to the rule's reach. What changed between the two bases is
+**the rules themselves**, so the fingerprint changed with them:
+
+| base | rules | fingerprint (sha256 over path + removed + added) |
+|---|---|---|
+| `9fc17eda` | 116 | `92b51842e336fb5a192b7c1f7b3f469742e40ce62a897982a38be7ebe52c9b17` |
+| the rebased base | **115** | `d6263d6fc913a51a72af2c6b224c8817492d540f500cdcc23091b14df165c8af` |
+
+**The claim the batch read makes is about the two shapes of the same
+read, not about the rules.** Measured on the rebased base, both shapes
+derive the **same** rules and the same fingerprint:
+
+| shape | derivation | peak working set | rules | fingerprint |
+|---|---|---|---|---|
+| one process per blob | **190.2 s** | 249.9 MiB | 115 | `d6263d6f…` |
+| the chunked batch read | **21.3 s** | 248.9 MiB | 115 | `d6263d6f…` |
+
+**Where the whole run's time goes, measured.** Each phase of a run over
+`main`, timed on this machine:
+
+| phase | seconds |
+|---|---|
+| the cost measurement | 0.1 |
+| the exposure measurement, before | 5.6 |
+| **the derivation** | **22.0** |
+| the rewrite (`git filter-repo` over 1882 commits) | 158.1 |
+| the message passes (3 of them) | 232.3 |
+| the exposure measurement, after | 6.2 |
+
+**The derivation was 190.2 s before the batch read, so the read was the
+larger half of what the tool did and is now the smallest.** What costs
+the run is `git filter-repo`'s own work: **the rewrite** (158.1 s) and
+**the message passes** (232.3 s) — and a message pass is not a scan, it
+is **another full rewrite** over 1882 commits, three of them, each one
+re-hashing what the last one wrote. **Those are the next thing this tool
+would have to read in batches**, and nothing in this change touches them.
+
 ## 7. What the integrating session has to do
 
 - **Register the witness** in `tests/evaluation/manifest.py` and in
@@ -256,12 +460,19 @@ contains a deleted commit. The count is now 7 → 7.
   `test_the_recorded_costs_cover_every_test_file`. Both name the file
   and say that CI never runs it.
 - **Decide about `git-filter-repo`** — add it to the `dev` dependency group
-  and re-lock, or accept that seven of the ten arms are skipped on the
+  and re-lock, or accept that seven of the twelve arms are skipped on the
   runner. §5 says why the first option is the right one.
 - **Re-measure the shard costs** if the shard file records them at a
   revision that this commit moved. The witness measured at **26.5 s** on
   this machine; the shard costs are the runner's numbers, and
   `python .github/remeasure_shards.py <run-id>` is what renews them.
+- **Read §6a before running the tool on `main`.** On the base this tree
+  carried when §6a was written, the tool **refused**; the fix that stopped
+  the refusal is now in the tree, so the run **completes** — **450.1 s**,
+  exit 0, the tip tree identical and the exposure zero. §6a says what the
+  run measures, so nobody measures it twice.
+- **The push is still the owner's.** The tool leaves a mirror and a
+  report; §5 says what the owner has to decide.
 - **Nothing else.** The tool changes no product behaviour: `src/` is not
   touched, and no branch is rewritten.
 
@@ -276,3 +487,17 @@ contains a deleted commit. The count is now 7 → 7.
 - **The tool does not push.** §5 says what the owner has to decide, and
   §2 says what the tool measured. The gap between them is the owner's,
   and it is not a gap the tool closes on its own.
+- **The rule's reach is now bounded, and the bound is the fix's own.**
+  Every rule carries the **runs** its hunk withdrew, and it applies only to
+  a blob holding one of them — so a rule derived from one revision of a
+  document does not rewrite another revision of the same document. **That
+  is what stopped the refusal §6a records**: on `9fc17eda` the rules
+  changed one file at the tip, and on this base **they change none**.
+- **A rule still cannot tell an undone rule from a restored one.** The
+  bound is the *material* the rule withdrew, not the *revision* it came
+  from: a blob that carries the withdrawn material again — because a later
+  commit restored it — still matches. **On this history that does not
+  happen**, and the tip's exposure is unchanged, but the tool has no way to
+  say "this text came back, so the rule should not apply to this version".
+  **Deciding that is a judgement about what the tree meant**, and the tool
+  refuses rather than makes it.
