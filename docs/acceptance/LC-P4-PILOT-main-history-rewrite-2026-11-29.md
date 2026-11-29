@@ -19,9 +19,9 @@ invalidates any open pull request based on it.
 The gate is satisfied **in substance and not in form**, and the difference
 is recorded here rather than worked around:
 
-- The pull request's head, `159151977f05ac0303df43bc3e7777f932839077`,
+- The pull request's head, `95117818af369a119e2c6d40bffdb9515cc5d54e`,
   **is an ancestor of local `main`**: its content landed through the
-  merge `339f2042cd17764f2da56ac41f579e43c52ef00d`, whose second parent
+  merge `f0773267a7c23e48b3bb0551ed7b02803c1d686e`, whose second parent
   is that head. The delivery's work is in the tree that is to become
   `main`.
 - The pull request is nevertheless **still open**, and the delivery's
@@ -48,7 +48,7 @@ the tree as it stands.
 |---|---|---|
 | name-shaped blobs in `main`'s history | "17 blobs in 4 files" | **2 blobs in 2 files, 13 runs** (strict) |
 | the same, counting a name-shaped *window* inside a longer run | — | **4 files, 17 runs** (wide) |
-| commits in `main` | 1088 (at `6b8e09fd`) | **1869** |
+| commits in `main` | 1088 (at `889e7028`) | **1869** |
 | merges | 252 | **395** |
 | citations a rewrite would move | 414 in 126 files | **1578 in 209 files** |
 
@@ -121,15 +121,17 @@ import stream — a side branch merged later — is left naming a commit
 that no longer exists.
 
 **374 messages cited a commit the rewrite moved. 5 were left stale**,
-in three messages, and they were corrected by a **second pass**:
+in three messages, and they were corrected by a **second pass**. The
+table gives the id the message carried **before** the rewrite and the
+id it carries **after** it:
 
-| the commit | the citation | corrected to |
+| the message | the old citation | the citation now |
 |---|---|---|
-| the sixth batch's merge | `4c465f1` | the cited commit's new id |
-| the sixth batch's merge | `85c9b3e` | the cited commit's new id |
-| the LC-P3-06 merge | `e06da69` | the cited commit's new id |
-| the sixth batch's merge (the other one) | `4c465f1` | the cited commit's new id |
-| the sixth batch's merge (the other one) | `85c9b3e` | the cited commit's new id |
+| the sixth batch's merge | `4c465f1` | `73959e9` |
+| the sixth batch's merge | `85c9b3e` | `861dd1a` |
+| the LC-P3-06 merge | `e06da69` | `6450d0a` |
+| the sixth batch's merge (the other one) | `4c465f1` | `73959e9` |
+| the sixth batch's merge (the other one) | `85c9b3e` | `861dd1a` |
 
 **Measured afterwards: 0 messages name a moved commit by its old id**,
 and the number of dangling citations the history carries went from **18
@@ -166,8 +168,8 @@ pass inside it.** This is the delivery line's own arrangement, and the
 reason is structural: editing a document changes the id of the commit
 that holds it, so a document re-pointed *inside* the rewritten history
 would cite a commit that has itself moved. The delivery's 72 re-points
-are one commit (`9fff78da`) whose parent is the rewritten tip
-(`3e6323c3`) — and the 42 rewritten commits that still carry the stale
+are one commit (`ba139bdd`) whose parent is the rewritten tip
+(`eaaf83e7`) — and the 42 rewritten commits that still carry the stale
 hash are the direct evidence.
 
 The self-reference was checked: **no tracked document cites the tip**,
