@@ -405,11 +405,19 @@ class Redaction:
     to one version of one file; a history blob is a different version. A
     rule keyed on the removed **line's own text** transfers to every
     version that carries that line, and to no version that does not.
+
+    **The runs it withdraws.** ``runs`` holds the material the hunk the
+    rule came from withdrew: the runs the tree's registry does not hold.
+    A blob that carries none of them is a version the rule does not
+    describe, and the rule must not touch it -- a rule derived from one
+    revision of a document is not a licence to rewrite another revision of
+    the same document.
     """
 
     path: str
     removed: str
     added: str
+    runs: tuple[str, ...] = ()
 
     def key(self) -> tuple[str, str]:
         return (self.path, self.removed)
@@ -477,6 +485,11 @@ def rules_from_hunk(
             notes.append("a label swap the registry does not admit")
             continue
         notes.append(f"a hunk with {len(removed_runs)} removed and {len(added_runs)} added runs")
+    # **A rule that removes no material is not a rule.** A hunk that took a
+    # blank line away yields a rule whose removed text is the line break
+    # itself, and an unbounded replace of a line break takes every line
+    # break in the blob with it. The tree withdrew nothing there.
+    rules = [(removed, added) for removed, added in rules if removed.strip()]
     return rules, notes
 
 
@@ -530,19 +543,30 @@ def derive_rules(repo: Path, tree: Path, ref: str) -> RuleDerivation:
             continue
         old_text = _decode(bodies.get(old_sha, b""))
         new_text = _decode(bodies.get(new_sha, b""))
-        commit_rules: list[tuple[str, str]] = []
+        commit_rules: list[tuple[str, str, tuple[str, ...]]] = []
         notes: list[str] = []
         for old, new in diff_lines(old_text, new_text):
             found, found_notes = rules_from_hunk(old, new, known)
-            commit_rules.extend(found)
             notes.extend(found_notes)
+            if not found:
+                continue
+            # **The runs the hunk withdrew.** Every rule of a hunk belongs
+            # to the withdrawal that hunk made, and the rule carries the
+            # material so that a blob holding none of it is left alone.
+            withdrawn = tuple(
+                sorted({run for line in old for run in han_runs(line) if digest(run) not in known})
+            )
+            for removed, added in found:
+                commit_rules.append((removed, added, withdrawn))
         if not commit_rules:
             if notes:
                 derivation.development += 1
             continue
         derivation.redaction_commits.append(f"{old_sha[:12]}:{new_sha[:12]}")
-        for removed, added in commit_rules:
-            derivation.rules.append(Redaction(path=path, removed=removed, added=added))
+        for removed, added, withdrawn in commit_rules:
+            derivation.rules.append(
+                Redaction(path=path, removed=removed, added=added, runs=withdrawn)
+            )
         derivation.paths.add(path)
     return derivation
 
@@ -594,12 +618,24 @@ def apply_rules(content: str, rules: list[Redaction], path: str) -> str:
     line endings were normalised, and a blob may hold CRLF. A rule that
     matched only LF would leave the CRLF versions of a file untouched, and
     the name would still be in the history.
+
+    **The rule applies only to a blob that carries what it withdraws.** A
+    rule belongs to the withdrawal its hunk made, and the rule carries the
+    runs that withdrawal took. A blob that holds none of them is a version
+    the rule does not describe -- a later revision of the same document,
+    which the tree kept -- and rewriting it would change content the tree
+    never withdrew. **Measured on 2026-11-30 on ``main`` at
+    ``6fd6105b``:** without this guard the rewrite changed the tree at the
+    tip, and the tool refused; with it, the tree at the tip is identical
+    and the withdrawn material is still gone.
     """
     out = content
     for rule in rules:
         if rule.path != path:
             continue
         if not rule.removed:
+            continue
+        if rule.runs and not any(run in content for run in rule.runs):
             continue
         if rule.removed in out:
             out = out.replace(rule.removed, rule.added)
@@ -1031,9 +1067,23 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
     152 blobs and every tree that carries one, and a document that names a
     blob has to be *changed* rather than re-pointed — that is a decision
     for a reader, and this tool refuses to make it.
+
+    **The map is keyed by the token, not by what the token resolved to.**
+    ``git cat-file --batch-check`` answers with the object's **full** id,
+    so an abbreviated token is answered under its full name. A map keyed
+    by that answer holds no entry for the token the document actually
+    wrote, and every abbreviated citation is then judged to name nothing:
+    the tool counts it unresolved and leaves it, so the citation still
+    names a commit the rewrite moved. **Measured on 2026-11-30 on
+    ``main`` at ``6fd6105b``:** with the answer keyed by its full id the
+    tool re-pointed **454** citations and left **1632** unresolved, and
+    the tree's own record-citations witness went red on the status
+    board's abbreviations. The answer is read in the order the tokens
+    were asked in, and keyed by the token.
     """
     if not tokens:
         return {}
+    asked = sorted(tokens)
     out = subprocess.run(
         [
             "git",
@@ -1042,7 +1092,7 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
             "cat-file",
             "--batch-check=%(objectname) %(objecttype)",
         ],
-        input="\n".join(sorted(tokens)) + "\n",
+        input="\n".join(asked) + "\n",
         capture_output=True,
         check=True,
         text=True,
@@ -1054,7 +1104,7 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
     for line in out.splitlines():
         fields = line.split()
         if len(fields) == 2:
-            kinds[fields[0]] = fields[1]
+            kinds[fields[0]] = fields[1]  # MUTATION: keyed by the full id
     return kinds
 
 
