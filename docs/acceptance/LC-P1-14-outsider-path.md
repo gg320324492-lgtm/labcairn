@@ -31,8 +31,8 @@ quoted; the run's own command lines, exit codes and seconds are in §4.
 | The clone | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\clone` |
 | The workspace | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\workspace` — **outside** the clone and outside the checkout |
 | The machine | Windows 11 Pro 10.0.26300, `uv 0.11.21`, Node v24.16.0, pnpm 9.15.9, host Python 3.10.11, the clone's Python 3.12.10 |
-| The commit cloned | `6e945fe` |
-| The run | **118 checks, all held**, in **6619.3 s** — of which the whole suite in the clone is 6515.4 s (§4) |
+| The commit cloned | `6b4a8c6` — the head the run's own report names. The merge that brought this window's work in re-pointed this row at `6e945fe`; the two commits carry the same `scripts/outsider_path.py`, `README.md` and `README.zh-CN.md` byte for byte, so the count this record prints is the same at either. **The report's own head is the one that counts**, and it says `6b4a8c6`. |
+| The run | the **reviewer mode** makes **118 checks**, all held, in **6619.3 s** — of which the whole suite in the clone is 6515.4 s (§4) |
 
 **The run above is the record of the repair.** Two earlier 2026-11-28
 attempts produced no result, and each ceiling is measured:
@@ -74,9 +74,26 @@ attempts produced no result, and each ceiling is measured:
 
 **What the tree's witness runs meanwhile.** The witness mode reduces the
 whole-suite command to a collection, and `tests/test_outsider_path.py` runs
-it on every CI run. It made **83** checks, measured on 2026-11-28; §5's
-counts are now written from the reviewer mode's run (118), and the witness
-mode's own count is the one §8's test reads.
+it on every CI run. The **witness mode** makes **108 checks**, all held, in
+**119.1 s**, measured 2026-11-29 — it does not run the whole suite or the web
+package's commands, so it makes fewer than the reviewer mode does.
+
+**And the two counts are not two versions of one number.** The count is made
+of four parts — the clone's own facts, two claims for each README command that
+ran, one check about the walk itself, and the walk body's own claims — and
+only one of them depends on the mode: the sweep. So the **reviewer mode**
+makes **118 checks** and the **witness mode** makes **108 checks**, and the
+difference of ten is exactly the five web commands the witness mode leaves
+alone, at two claims each.
+
+**Where the count is printed.** Both counts are printed in the run's own
+report, `<work-root>/outsider-path-report.json`, one entry per check with its
+label, its outcome and its detail. **What the counts cost to run** is in §9,
+and the measurement that corrected the count this record used to print — it
+said 83, which is the walk body's own count and not either mode's total — is
+in
+[the count record](LC-P1-14-outsider-path-count-2026-11-29.md), measured
+2026-11-29.
 
 To run it yourself:
 
@@ -96,11 +113,11 @@ not the claim.
 **A note on the seconds.** The run in §1 had the machine to itself — the
 walk's rule that a whole-suite run gets the machine alone was kept — so they
 are the machine's own measurement, not an upper bound taken under load. The
-counts (118 checks, eleven commands, three sources, six files per revision)
-are the facts; the seconds are what this machine gave, and a quieter runner
-will give less. The shard file's costs were measured the other way, under
-load, which is the safe direction: a file that looks dearer than it is makes
-its shard look dearer than it is.
+counts (the **reviewer mode** makes **118 checks**, eleven commands, three
+sources, six files per revision) are the facts; the seconds are what this
+machine gave, and a quieter runner will give less. The shard file's costs
+were measured the other way, under load, which is the safe direction: a file
+that looks dearer than it is makes its shard look dearer than it is.
 
 ---
 
@@ -491,7 +508,7 @@ run again with a work root **given in the short form**, and it held:
 |---|---|
 | The work root as given | `C:\Users\pc\AppData\Local\Temp\A-VERY~1\outsider-t03` |
 | The work root the walk used | `C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test\outsider-t03` |
-| The result | **115 checks, all held**, in 215.5 s, at commit `2d968d2` |
+| The result | the **witness mode** makes **115 checks**, all held, in 215.5 s, at commit `2d968d2` — re-measured on 2026-11-29 at the same commit, and the same 115 (see [the count record](LC-P1-14-outsider-path-count-2026-11-29.md)) |
 
 **What is the script's and what is the product's.** The workaround is the
 script's. **The product's defect is still there**, and it is T02's to fix in
@@ -542,8 +559,8 @@ Node but no pnpm, in the order that is cheapest and most likely to work, and
 
 | The machine had | The walk ran the web commands with | The result |
 |---|---|---|
-| no pnpm, corepack yes | `corepack pnpm`, using the pnpm@9.15.9 `web/package.json` pins | **115 checks, all held**; all five web commands ran and exited 0 |
-| no pnpm, no corepack, npm yes | `npm install` of the same pinned version into the work root | **115 checks, all held**; all five web commands ran and exited 0 |
+| no pnpm, corepack yes | `corepack pnpm`, using the pnpm@9.15.9 `web/package.json` pins | the **witness mode** makes **115 checks**, all held, at commit `7e24e16f`; all five web commands ran and exited 0 |
+| no pnpm, no corepack, npm yes | `npm install` of the same pinned version into the work root | the **witness mode** makes **115 checks**, all held, at commit `20f8e517`; all five web commands ran and exited 0 |
 
 **And a failing command now says what it said.** pnpm writes its progress
 and its errors to standard output, so a failure report built from the error
