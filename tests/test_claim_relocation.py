@@ -208,7 +208,7 @@ def _a_quotation_claim(context: ApplicationContext) -> str:
     """Record a quotation claim over the note's sentence, and return its id."""
     notes_id = _source_id(context, "notes.md")
     locator_key, text = _an_address(
-        context, notes_id, predicate=lambda a: a.text.strip().startswith("The yield")
+        context, notes_id, predicate=lambda a: str(getattr(a, "text", "")).strip().startswith("The yield")
     )
     recorded = record_claim(
         context,
