@@ -185,9 +185,44 @@ record read its before-column from — and the witness failed on both:
 The ledger was rebuilt with
 `python scripts/build_external_path_ledger.py --read-at 2026-11-26 --write`,
 which found both on the disk and entered them as expected to be present.
-Its `read_at` is therefore **2026-11-26**, while this reading's two
+Its `read_at` was therefore **2026-11-26**, while this reading's two
 moments stay 2026-11-18: the reading says what was read then, and the
 ledger says when it was last read. **A path's expectation is a judgement
 and a refresh does not re-make it** — the tool keeps an existing
 judgement, and takes a new one from the disk only for a path nobody has
 judged yet.
+
+## 8. The ledger grew a presence axis on 2026-11-29
+
+**The ledger now says, per entry, whether the disk is a witness for it
+at all.** That is the **presence axis**, and it is what keeps a session
+that follows `CLAUDE.md` from turning the tree red — the rule, the
+measurement and the paths it covers are in
+[`external-path-presence.md`](external-path-presence.md).
+
+Two things about the ledger's date changed on that date, and both are
+recorded here because a date that lies is worse than no date.
+
+**The `read_at` is now the date every path's disk state was last
+re-read**, and the reading of 2026-11-29 re-read all of them: every
+`by-disk` entry expected to be present was confirmed on disk, and every
+one expected to be absent was confirmed absent. The ledger's `read_at`
+is therefore **2026-11-29** — and §7's 2026-11-26 is the date *that*
+rebuild happened, not the date the ledger was last read.
+
+**The builder no longer rewinds the date.** Its default used to be a
+frozen constant, so every `--write` put the ledger's reading date back
+to 2026-11-18 while the ledger held a later reading — the ledger then
+claimed the reading was older than it was. The default is now **the
+date the existing ledger records**, so a refresh cannot rewind it, and
+`--read-at` is the way to set a date deliberately.
+
+**A refresh also no longer loses the paths the scan cannot see.** The
+scan finds what a record *writes down*; the tree's conventions often
+*derive* a path at run time instead — `tempfile.gettempdir() /
+"labcairn-matplotlib"` — so no file holds the full path, and a rebuild
+from the scan alone dropped those entries. The builder now carries
+forward every entry whose presence says the disk is not its witness, and
+keeps the entry list sorted by path. Measured on 2026-11-29: a rebuild
+kept every entry and added none.
+
