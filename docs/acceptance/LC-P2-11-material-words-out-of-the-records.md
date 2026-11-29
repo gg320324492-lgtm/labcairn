@@ -6,13 +6,13 @@ up **three documents that quoted the owner's unpublished material in its own
 words** — in two of them, under a sentence that asserted the opposite. The
 repository is public. The corpus is not.
 
-**Measured, on the tree at `d693521`:**
+**Measured, on the tree at `271c47b`:**
 
 | File | What it carried | Where it came from |
 |---|---|---|
-| `docs/acceptance/LC-P2-11-check-binding.md` | a distilled rule statement of **76** characters, its `context` of 37, the manuscript paragraph a tracked change was made in (quoted **twice**), four `rv-` case texts, both checks' questions and pass criteria, and two retrieval queries | commits `5f1e790`, `43ffff5` |
-| `docs/acceptance/LC-P2-11-revision-distillation.md` | four cases labelled **"The mentor's own words"**, plus three rejected-case texts quoted to explain why they yielded no rule | `5f1e790` |
-| `docs/handoff/CURRENT.md` | two of the advisor's comments quoted in full, and the group's writing template named by title with two of its own lines quoted | `0c32971`, `a724768` |
+| `docs/acceptance/LC-P2-11-check-binding.md` | a distilled rule statement of **76** characters, its `context` of 37, the manuscript paragraph a tracked change was made in (quoted **twice**), four `rv-` case texts, both checks' questions and pass criteria, and two retrieval queries | commits `6ee8d24`, `95fbde2` |
+| `docs/acceptance/LC-P2-11-revision-distillation.md` | four cases labelled **"The mentor's own words"**, plus three rejected-case texts quoted to explain why they yielded no rule | `6ee8d24` |
+| `docs/handoff/CURRENT.md` | two of the advisor's comments quoted in full, and the group's writing template named by title with two of its own lines quoted | `a5fb946`, `fcb299f` |
 
 **And the sentence that made it a governance failure rather than a typo.** The same
 paragraph of `CURRENT.md` in which the advisor's critique was quoted began
@@ -98,7 +98,7 @@ reaches those is the fingerprinting convention and the audit that found this.
 ## 4. What is not fixed
 
 **The published history still holds the words.** The two `CURRENT.md` quotations
-landed in `0c32971` (2026-10-31) and `a724768` (2026-11-01), both **already merged to
+landed in `a5fb946` (2026-10-31) and `fcb299f` (2026-11-01), both **already merged to
 `origin/main`**; the acceptance-record quotations came in commits that were pushed to
 `docs/debt-closures` on 2026-11-03. Redacting the tree does not unpublish a commit.
 **The owner decided on 2026-11-03: the history is not rewritten.** `main` stays as it
@@ -106,7 +106,7 @@ is — protected, never force-pushed, and no rewrite was attempted before or aft
 decision. That is a decision with a consequence worth stating plainly rather than
 softening: **those two sentences remain retrievable from `origin/main`'s history by
 anyone who knows to look**, and the project's protection now runs forward from
-`9f6d034`, not backward. What the pin and the cap defend is the present and the
+`464400d`, not backward. What the pin and the cap defend is the present and the
 future tree; nothing in this repository defends a commit that has already been
 published, which is why the rule is now watched instead of merely asserted — an
 assertion that had already been contradicted once is not a control.
@@ -117,7 +117,7 @@ repository has already served breaks every clone and every open pull request, th
 one included. The route runs through GitHub's support for removing content from a
 public repository's history, and it is a request the owner makes, not an operation a
 session performs. Revisiting it is cheap in information — this record names the two
-commits, `0c32971` and `a724768`, and the file and lines involved — which is the
+commits, `a5fb946` and `fcb299f`, and the file and lines involved — which is the
 form the decision should be kept in: **dated, reversible in judgement, and not
 requiring anyone to rediscover the exposure.**
 

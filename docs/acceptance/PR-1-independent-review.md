@@ -3,7 +3,7 @@
 **Verdict:** Approve with the corrections applied here. No C-1/C-2/R-01/R-02 finding was refuted; all four were reproduced from primary evidence before being accepted.
 **Reviewer:** Claude (Opus), reviewing a prior review produced by a different model.
 **Date:** 2026-10-15
-**Subject:** PR #1 @ `356401f1` (`docs/lc-p1-00-review-p1-01-decisions`), base `main` @ `623e3ca`
+**Subject:** PR #1 @ `8646cbe8` (`docs/lc-p1-00-review-p1-01-decisions`), base `main` @ `cee774d`
 **Reviewed artifacts:** all 18 tracked files — the full PR diff (4 new files), plus `PHASE_1_WORKORDERS.md`, `UPSTREAM_REFERENCES.md`, `ARCHITECTURE.md`, ADR-0002/0003/0004, `LC-P1-01-task-breakdown.md`, `README.md`, `acceptance/LC-P1-00-evidence.md`.
 
 ## Why this re-review exists
@@ -131,7 +131,7 @@ The instruction was to leave no two conflicting sets of implementation requireme
 |---|---|
 | README → document links | Resolves; README license status now matches the repo's actual state |
 | `docs/README.md` index | Covers every document via `adr/`, `plans/`, `acceptance/`, `handoff/` |
-| `acceptance/LC-P1-00-evidence.md` | Still accurate; its recorded disk-measurement drift was resolved before `623e3ca` and the note says so |
+| `acceptance/LC-P1-00-evidence.md` | Still accurate; its recorded disk-measurement drift was resolved before `cee774d` and the note says so |
 | `handoff/CURRENT.md` | Updated — it previously listed "synchronize older documents" as next, which is now done |
 | Upstream clones vs. repository | 693 MB sibling directory; repository is 14 authored files; no submodule, no vendored source, no third-party LICENSE |
 | LC-P1-01 | **Not started.** No `pyproject.toml`, `src/`, `web/`, `tests/` or `.github/` exists. Nothing in this review implements it |

@@ -5,7 +5,7 @@
 `E:\LabCairn\.claude\worktrees\cool-vaughan-fadf22`; the worktree's own path
 is named here because this is a local run record, not a public-boundary
 document).
-**Base:** `26f816b2ecaf03a3d62b914d685edd4f54e0356b`.
+**Base:** `5bd0d0f2cdd8fa5bd7dbbfa733c7d68c70209b50`.
 **Head of this work:** the last commit on this worktree branch when the record was written; its full SHA is printed by `git rev-parse HEAD` in the checkout, and the three code/evidence commits are `20a4fbd…` (loop), `7f1bd6c…` (witnesses) and `b889872…` (record). The record-correction commit that follows them changes only this file.
 **Status:** local evidence only. No push, no pull request, no CI run. The
 board row is the commander's to move; this record does not claim `PASS` for

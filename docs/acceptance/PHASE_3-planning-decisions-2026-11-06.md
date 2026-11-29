@@ -5,7 +5,7 @@
 status board, an ADR, an implementation instruction, or evidence that Phase 3
 has started.
 
-**Baseline:** `b3fba5f1581b066e64c2bc7b884ebc952605245d`, printed by
+**Baseline:** `cf49d6aa813d237afd3be248dc90da388a05b32e`, printed by
 `git rev-parse HEAD` at the start of this work. No other commit SHA is
 quoted in this record.
 

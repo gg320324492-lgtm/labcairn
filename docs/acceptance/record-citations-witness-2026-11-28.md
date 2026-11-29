@@ -3,8 +3,8 @@
 **Status:** CLOSED — the witness, its arms and its exception list are in the tree.
 **Date:** 2026-11-28.
 **Branch:** `claude/angry-gould-0c9892` (worktree `angry-gould-0c9892`), based on
-`main` at `c8117b9`. Nothing pushed; no pull request; no CI run.
-**Witness:** `tests/test_record_citations.py`, landed as `94bf9b6` and registered
+`main` at `13dfe1c`. Nothing pushed; no pull request; no CI run.
+**Witness:** `tests/test_record_citations.py`, landed as `66a4b27` and registered
 in `tests/evaluation/manifest.py` and `.github/ci-shards.json` by the same
 commit. Its measured cost there is 1.7 s on Ubuntu and 2.12 s on Windows.
 
@@ -105,8 +105,8 @@ revision nor a declared absence fails. The list is not a tolerance.
 
 | id (prefix) | what it is | why the repository no longer has it |
 | --- | --- | --- |
-| `25bad72383706e941e9ec22846f802033f6dea02` | G4's branch commit, the state its acceptance record measured | the work landed by squash as `d65254d`, whose tree is this commit's; the branch was deleted |
-| `d74ac7aa98069d647c4bbdfd3299280d12d24954` | PR #195's branch commit, the head the shard costs were measured on | landed by squash as `b2e3661`; the branch was deleted, and the record says the id is in no history `main` has |
+| `25bad72383706e941e9ec22846f802033f6dea02` | G4's branch commit, the state its acceptance record measured | the work landed by squash as `be03495`, whose tree is this commit's; the branch was deleted |
+| `d74ac7aa98069d647c4bbdfd3299280d12d24954` | PR #195's branch commit, the head the shard costs were measured on | landed by squash as `711b92f`; the branch was deleted, and the record says the id is in no history `main` has |
 | `e16d82d3ce49d6859ff4c34b18e1880dc7ae417d` | a merge commit on PR #195's branch, measured by the re-anchor run | the branch was squash-merged and deleted |
 | `0582cc533a8a52fe8df0e5399c703bf053427925` | the head of PR #194's run, which failed the same way an hour later | a merge of `main` into that branch; the branch is gone |
 | `ec260b551655eac6dfc023eb93befa853084d608` | the tree `d74ac7aa98069d647c4bbdfd3299280d12d24954` carries, named beside it | unreachable with its commit; no surviving commit carries that tree |
@@ -127,7 +127,7 @@ repositories and are skipped by the provenance rule:
 
 ## 5. What was measured
 
-The reading below is from the tree at `c8117b9` plus this record, on
+The reading below is from the tree at `13dfe1c` plus this record, on
 2026-11-28. The counts are a reading, not a constant: a document or a citation
 added later changes them, and the floors in the witness are set below the
 measured values so a scan that stopped reading falls through them.
@@ -148,7 +148,7 @@ measured values so a scan that stopped reading falls through them.
 The first run on the merged tree found **one** citation the rewrite had
 missed: a record written after the rewrite named the commit its batch started
 from under the **pre-rewrite** name. The citation was re-pointed, the record
-now says the hash moved, and the diff of `94bf9b6` carries both.
+now says the hash moved, and the diff of `66a4b27` carries both.
 
 ## 6. The mutation check
 

@@ -152,7 +152,7 @@ costs are not re-measured here** — that requires a runner, and this work
 spent none — so `tests/test_ci_shard_coverage.py`'s two cost checks fail
 as expected: `test_the_recorded_costs_cover_every_test_file` (the new
 file has no measured cost) and `test_the_costs_belong_to_the_tree_they_were_measured_on`
-(whose anchor `a3093e3c` predates eight commits of `tests/`/`src/`
+(whose anchor `3e647939` predates eight commits of `tests/`/`src/`
 changes on this branch — it was already failing before this work began).
 Both are re-measured by `python .github/remeasure_shards.py <run-id>` on
 the next run, per the repository's rule.

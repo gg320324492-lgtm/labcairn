@@ -128,7 +128,7 @@ SECTION = re.compile(r"§\s*\d+(?:\.\d+)?")
 DECIMAL = re.compile(r"\d+\.\d+")
 
 #: A code span whose contents are not a revision. **A revision is read from
-#: the code span** — the records write ``at commit `2d968d2` `` — but a
+#: the code span** — the records write ``at commit `b2d0001` `` — but a
 #: version or an exit status is not a count either: ``pnpm@9.15.9`` and
 #: ``exited 0`` are literals a reader sees, not numbers the walk makes.
 #: So a code span that is not a revision is a span whose numbers are not
@@ -267,7 +267,7 @@ def strip_markup(text: str) -> str:
     and would hold the record to it.
 
     **A code span's contents are kept, and read separately.** The records
-    write a revision as ``at commit `2d968d2` ``, and that revision is the
+    write a revision as ``at commit `b2d0001` ``, and that revision is the
     claim's anchor — so it has to survive. What is *not* a count inside a
     code span is handled by :data:`CODE_SPAN`, not by deleting the span.
     """
@@ -382,7 +382,7 @@ def skipped_spans(sentence: str) -> list[tuple[int, int]]:
     the sentence fail for saying when it was measured.
 
     **A code span that is not a revision is not a count either.** ``pnpm@9.15.9``
-    and ``exited 0`` are literals; the revision in ``at commit `2d968d2` ``
+    and ``exited 0`` are literals; the revision in ``at commit `b2d0001` ``
     is the anchor, and it is read as one.
     """
     spans: list[tuple[int, int]] = []
@@ -428,7 +428,7 @@ def anchored_revision(sentence: str) -> str | None:
 
     **A claim that names a revision is a claim about that revision.** The
     acceptance record's earlier rows print the count the walk made at
-    ``2d968d2``, ``7e24e16f`` and ``20f8e517``, and those counts are not the
+    ``b2d0001``, ``4b0d4926`` and ``cc1a4bdc``, and those counts are not the
     count this tree makes — the walk body has grown since. So a claim with an
     anchor is held against the revision it names, and a claim without one is
     held against the run this file made.
@@ -447,7 +447,7 @@ def is_an_archived_claim(claim: dict[str, Any], ancestors: frozenset[str]) -> bo
 
     **The sentence's own revision decides it.** *"The reviewer mode makes 118
     checks"* is about today; *"the witness mode makes 115 checks, all held,
-    at commit ``2d968d2``"* is about the run at that commit. A record that
+    at commit ``b2d0001``"* is about the run at that commit. A record that
     names a revision in the same sentence as the count has said which run it
     is talking about, and that is the only thing that tells the two apart.
 
@@ -497,7 +497,7 @@ def a_revisions_walk_body(script: Path) -> int:
 
     **So it is read out of the source instead, and that has to be true
     rather than plausible.** It was checked against six runs on 2026-11-29:
-    the walk body at ``2d968d2``, ``7e24e16f``, ``20f8e517`` and ``92cc9202``
+    the walk body at ``b2d0001``, ``4b0d4926``, ``cc1a4bdc`` and ``783a2ed1``
     is 80 and the call-site count there is 81; the walk body at ``6b4a8c6``
     and at the tip is 83 and the call-site count is 84. **The call sites that
     sit inside a loop are counted once**, which is what the runs show: the
@@ -562,7 +562,7 @@ def a_revisions_skips_the_web_commands(script: Path) -> bool:
     **The tell is the script's own sentence.** It records a web command as
     not run with the reason that the web package's commands are the
     web-quality workflow's job — and its absence means the revision ran
-    them, which is what the runs at ``2d968d2`` and ``7e24e16f`` show.
+    them, which is what the runs at ``b2d0001`` and ``4b0d4926`` show.
     """
     source = script.read_text(encoding="utf-8")
     return "web package's commands are the web-quality workflow's job" in source
@@ -648,7 +648,7 @@ def the_tree_s_ancestors() -> frozenset[str]:
 
     **A claim that names one of these is a claim about that revision.** The
     acceptance record's earlier rows print the count the walk made at
-    ``2d968d2``, ``7e24e16f`` and ``20f8e517`` — counts that are not the count
+    ``b2d0001``, ``4b0d4926`` and ``cc1a4bdc`` — counts that are not the count
     this tree makes, because the walk body has grown since. Holding them
     against today's run would be holding them against the wrong number.
 
@@ -790,7 +790,7 @@ def test_the_count_the_witness_mode_makes_is_the_count_the_records_print(
 
     **A claim that names a revision is held against that revision.** The
     acceptance record's earlier rows print the count the walk made at
-    ``2d968d2``, ``7e24e16f`` and ``20f8e517``, and those counts are not the
+    ``b2d0001``, ``4b0d4926`` and ``cc1a4bdc``, and those counts are not the
     count this tree makes — the walk body has grown since. So they are held
     against the revision they name, and the revision's count is derived from
     that revision's own source.
@@ -830,7 +830,7 @@ def test_an_archived_count_is_the_count_its_own_revision_makes(
 
     **The acceptance record carries three rows from 2026-10-25**, and each of
     them prints a count the walk made then: 115, in the witness mode, at
-    ``2d968d2``, ``7e24e16f`` and ``20f8e517``. **Those counts are not the
+    ``b2d0001``, ``4b0d4926`` and ``cc1a4bdc``. **Those counts are not the
     count this tree makes** — the walk body has grown since — so they cannot
     be held against today's run, and they cannot simply be left alone
     either.

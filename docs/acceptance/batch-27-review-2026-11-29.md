@@ -3,8 +3,8 @@
 **Ticket:** the two cards of 2026-11-28 — give the pilot round a witness, and
 measure what the web workbench does with the gate's verdict.
 **Date:** 2026-11-29.
-**Tree:** the two windows' commits merged into the local `main` (`4236d86d`,
-`5a31d99f`).
+**Tree:** the two windows' commits merged into the local `main` (`c0983366`,
+`35ad6fb9`).
 **Status:** local evidence. The batch's shard costs are red until a runner
 re-measures them.
 **The checklist** is `docs/review-checklist-2026-11-14.md` (R1–R6); R7 is
@@ -12,12 +12,12 @@ this batch's own.
 
 ## What each window did
 
-- **The round's witness** (`5a31d99f`). The round's **four load-bearing
+- **The round's witness** (`35ad6fb9`). The round's **four load-bearing
   properties** now have a witness ✓ — `tests/test_pilot_round_witness.py` ✓,
   each property **mutation-checked red** ✓. The pilot's own workspace is
   **untouched** ✓ (revision `0034` ✓, 10,401 events ✓) and **no material was
   read** ✓.
-- **The workbench's read path** (`4236d86d`). Measured: **the workbench drops
+- **The workbench's read path** (`c0983366`). Measured: **the workbench drops
   the gate's verdict** ✓, and four witnesses in
   `web/src/app/reportVerdict.test.tsx` say so ✓. The gate record's frontend
   exception is **closed** ✓.

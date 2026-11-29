@@ -8,7 +8,7 @@ judgements themselves are not here, and §4 says what is missing before they
 can be.
 
 **Measured on the tree this landed in,** `docs/debt-closures`: the door in
-`c96928d`, the merged-tree run §3.4, and the record committed after both. The
+`21c1724`, the merged-tree run §3.4, and the record committed after both. The
 numbers below belong to that tree.
 
 ## 1. The hole, confirmed by execution rather than by reading
@@ -72,7 +72,7 @@ the wrong question.
 
 **This was measured by re-running it, not by reading the window's report.** The
 work was done in its own worktree, branched behind the version read; it was
-merged at `c96928d`, and the merged tree was then verified here.
+merged at `21c1724`, and the merged tree was then verified here.
 
 ### 3.1 The witnesses
 
@@ -124,7 +124,7 @@ not asserted by the code that adds it.
 
 `tests/test_followup_assessments.py`, `tests/test_guidance_rules.py`,
 `tests/test_application_layer.py`, `tests/test_feedback_events.py` together:
-**201 passed** (`c96928d`). The witness ledger over the merge: 3283 functions
+**201 passed** (`21c1724`). The witness ledger over the merge: 3283 functions
 before, 3291 after, **LOST — none**, the eight additions named.
 
 ## 4. What this piece does not do
@@ -160,7 +160,7 @@ only through `issue_key`**, which is why the hole had to close first.
 `web/src/RoundsPanel.test.tsx` as a witness of the workbench's closed limits.
 **No such file exists.** The real ones are `web/src/views/EventsView.test.tsx`
 and `web/src/app/workbench.test.tsx`, and the search that replaced the name is
-the same search that found three documents still asserting a limit `37591c7`
+the same search that found three documents still asserting a limit `3b858d6`
 had closed the day before — including this handoff's own `CURRENT.md`, dated
 2026-11-03. That correction landed separately; see [the release
 notes](../RELEASE-NOTES.md) §2.5 and §2.6 and [QUICKSTART

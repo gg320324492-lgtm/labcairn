@@ -11,7 +11,7 @@
 > | Filter `pull_request` with `paths-ignore` (C-1) | **Required status workflows must never be filtered.** A filtered required check leaves a PR permanently unable to merge. Only optional/push workflows may filter. | T06 |
 > | "explicit package list `["src/labcairn"]`, disable auto-discovery", `MANIFEST.in` if setuptools (C-2) | **Hatchling** with `[tool.hatch.build.targets.wheel] packages = ["src/labcairn"]` as a *recursive root*, **no `MANIFEST.in`**. Under setuptools the same literal silently drops all subpackages from the wheel while the build reports success — reproduced. | T02, T05 |
 > | Secret scan allowlists reference paths (C-4) | **No broad allowlist.** If reference source is ever force-added, it must still be scanned. | T04 |
-> | T01 performs the initial commit | The initial commit already exists (`623e3ca`). Do not repeat it. | T01 |
+> | T01 performs the initial commit | The initial commit already exists (`cee774d`). Do not repeat it. | T01 |
 > | Text-match `.gitignore` to assert exclusions (C-8) | Assert **behaviour** via `git check-ignore`, `git ls-files`, archive member lists and installed imports. | T05 |
 >
 > The "eight conflicts" list in §3 of this plan predates these rulings; where it disagrees, the amendment table above wins.

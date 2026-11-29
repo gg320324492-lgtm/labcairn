@@ -492,7 +492,7 @@ def test_material_that_cannot_be_addressed_is_unaddressable(seeded: Connection) 
     not existing.
 
     This is only implementable because LC-P1-08 made ``readability`` mean what
-    ``source.py`` says it means. Before ``98b5ea5`` a scan was recorded
+    ``source.py`` says it means. Before ``971cbec`` a scan was recorded
     ``READABLE``, whose meaning is "may be indexed and cited", so there was
     nothing honest for this branch to return.
     """

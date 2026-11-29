@@ -2,13 +2,13 @@
 
 **Work order:** LC-P1-11 — report assembly, export and artefact versioning.
 **Verdict:** **PASS WITH NOTES**.
-**Reviewed against:** the merged state of `main` at `2e485b0` (PR #81) — the
+**Reviewed against:** the merged state of `main` at `fc81b0a` (PR #81) — the
 report's document model, the four renderers, the artefact manifest, the
 revisions, the content checks, the document builder and the application
 layer's report operation.
 **And, at the gate's close, against the tree the gate's independent
-reviewers verified:** the four round-five fixes composed at `9a6319e`, at
-**`9381036af0104172f16fe94a6edd2e8cb6d9ae04`**.
+reviewers verified:** the four round-five fixes composed at `4516177`, at
+**`6ebb102a99717358e798d24721dfb0e2f87911c2`**.
 **Reviewer:** Claude, the same party that specified the work, dispatched the
 implementation and wrote the fixes. **This is not an independent review** — see
 "Reviewer independence" below, and the same caveat LC-P1-09's and LC-P1-10's
@@ -18,8 +18,8 @@ review**, which covered this work order; see "Reviewer independence" below.
 ## Verification actually run
 
 - **The whole suite on the gate's tree**, at the four round-five fixes
-  composed in `9a6319e` and verified by the gate's own reviewers at
-  **`9381036af0104172f16fe94a6edd2e8cb6d9ae04`**: **3289 passed, 3 skipped and 1 failed**, 29 min 32 s, of
+  composed in `4516177` and verified by the gate's own reviewers at
+  **`6ebb102a99717358e798d24721dfb0e2f87911c2`**: **3289 passed, 3 skipped and 1 failed**, 29 min 32 s, of
   **3293 collected** — **fourteen more than the previous round's 3279**, and
   the fourteen are the witnesses the gate's round-five fixes added; none was
   removed. **The one failure is not the tree's**: it is the `--basetemp`
@@ -40,7 +40,7 @@ review**, which covered this work order; see "Reviewer independence" below.
   Windows-drive assertion that is meaningless on POSIX — and **the tree
   that closes the gate is green**, where the tree the reviewers measured had
   one red that was the `--basetemp` trap and not the tree.
-- **The whole suite on the merged `main` at `2e485b0`:** 3050 passed, 3
+- **The whole suite on the merged `main` at `fc81b0a`:** 3050 passed, 3
   skipped, 610 s. The three skips are pre-existing and explain themselves: a
   POSIX permission-bit assertion that is meaningless on Windows, a provider
   credential this machine does not have, and a Windows-drive assertion that is
@@ -49,7 +49,7 @@ review**, which covered this work order; see "Reviewer independence" below.
   one above: `test_readme_commands_run` failed on a decode — a byte this
   machine's encoding could not read killed the reader thread and truncated the
   capture. That run reported *2720 passed, 1 failed*; the fix is on `main`
-  since `99c3d49` (PR #76), and the figure quoted here is a run that was
+  since `528e78b` (PR #76), and the figure quoted here is a run that was
   green, re-measured on the merged `main` rather than taken from a report.
 - **`ruff check`, `ruff format --check` (251 files already formatted), `mypy`
   (strict, 235 source files):** clean.
@@ -90,7 +90,7 @@ review**, which covered this work order; see "Reviewer independence" below.
   had been told about, had never been written down, so it was written for the
   re-check rather than the count being edited down to six.
 - **The status board's own consistency test** — 116 tests on `main` at
-  `2e485b0`, 117 with this review's own document added to the tree, since the
+  `fc81b0a`, 117 with this review's own document added to the tree, since the
   test checks every document under `docs/` — after every change to the board,
   the handoff file and the plan.
 
@@ -304,7 +304,7 @@ surfaces was unwatched.
 against the fixed code.** The gate's own record — the
 [gate review](G4-acceptance.md) — carries every round, every mutation count
 and every finding, and it names the commit this gate closed on:
-**`9381036af0104172f16fe94a6edd2e8cb6d9ae04`**. **The gate is closed, with the verdict PASS WITH NOTES**,
+**`6ebb102a99717358e798d24721dfb0e2f87911c2`**. **The gate is closed, with the verdict PASS WITH NOTES**,
 and this work order's row can be marked done on the strength of **that**
 review and not of this one — this record is the work order's own review, and
 it says so on its own face.

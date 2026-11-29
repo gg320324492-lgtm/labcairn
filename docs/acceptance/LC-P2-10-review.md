@@ -3,7 +3,7 @@
 **Record reviewed:** `docs/acceptance/LC-P2-10-acceptance.md` (the label set,
 the guide, the agreement machinery, the synthetic corpus, and the ten items'
 two readings plus the arbiter's resolution), as it stands in this branch.
-**The tree reviewed:** `e10359e`, the branch tip this review worked in.
+**The tree reviewed:** `3283d54`, the branch tip this review worked in.
 **Platform:** Windows 11 (10.0.26300) AMD64.
 **Interpreter:** the repository's virtualenv at `E:\LabCairn\.venv` (CPython
 3.12) with `PYTHONPATH` pointed at this worktree's `src/` — `import labcairn`
@@ -97,7 +97,7 @@ the data witness — **green**; M31 (data broken) against the rule witness —
    **Resolved 2026-11-02:** the record's M22 row now names
    `test_every_item_has_two_annotations_and_a_resolution` for the deleted-count
    form and the completion-check witness only for the `!= 1` form. Both forms
-   were re-applied on the tree at `c19a83d` before the correction landed
+   were re-applied on the tree at `0a6f392` before the correction landed
    (source files byte-identical): deleted count — completion-check witness
    green, two-annotation witness red; `!= 1` — both red.
 2. **(Note) Six of the thirty-four rows are layer-sensitive** (M9, M11, M20,

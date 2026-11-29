@@ -6,7 +6,7 @@ produced by the command named under it; none is carried from another record):
 | what | value |
 |---|---|
 | branch | `claude/awesome-nash-b42e44` (worktree `awesome-nash-b42e44`) |
-| base commit (local `main` at dispatch) | `a1174ae2ff91263ea593f2596743e5b650ff0976` |
+| base commit (local `main` at dispatch) | `75748d9a6778fa7122274f91df95470eb010c38c` |
 | commits this record describes | listed commit by commit in §1 |
 | Electron (installed, `shell/node_modules/electron/package.json`) | 45.2.3 |
 | Node running the rehearsals | v24.16.0 |
@@ -25,8 +25,8 @@ which are untouched).
 **Current pointer (2026-11-10, later batch).** §1–§8 above are the skeleton
 batch's own dated evidence and are left as written. A later batch on branch
 `claude/sweet-varahamihira-7d5899` measured its code at
-`6c0007e547711c0637edfaf518eaca70b33205c5` and was delivered at
-`6a53644eff8ed1b2edd6c0bb251a6c00689b1ef5`. The delivery commit is
+`202bceafde19f07fb4ffc6c9a3dd8792344acc11` and was delivered at
+`fef141ee4ca2d4434ba004e53adfdf1a63a3a38c`. The delivery commit is
 documentation-only; the measured tree is unchanged. The batch closed the
 T05 live-401 half, T06's three unwitnessed lifecycle arms, AC-7 and AC-8
 (static halves only), and added a dated measurement in §10. **The gaps that
@@ -63,15 +63,15 @@ rehearsal, and this record keeps them apart rather than borrowing the term.
 
 | commit | subject |
 |---|---|
-| `f5523ec0f96f381dd89b22d4db5b5a0d3dde0ba1` | the shell: `shell/` with the supervisor, window, preload, config, main |
-| `00582e36ce18082ef3da83c1cda0b3fa9e94e2be` | the drain witness and the closure rehearsal |
-| `7b6b7b18eebb6fd38ed67fcfd03b46a310590678` | the rehearsal picks its own debug port and cleans up after itself |
-| `d6dab39b97fb6c8a34a6747e8b6de2620e365cfa` | the baseline witnessed inside a real window; refusals printed |
-| `fe7bb122dfb965cc329bd3e4fbfc9e5a05975dea` | unused capacity fixtures deleted; diagnostic fixture paths fixed |
-| `6203aafb9b2745f21bf7bc058a10f6d59be9f565` | the dev-mode rehearsal against the real Vite arrangement; shared window reader |
-| `5651744` | the allow-list read back from the service in arm C |
-| `f387a55` | this record, and the CHANGELOG entry |
-| `0a2841f001d750ccc9932c2f8c31e43047b762fa` | the tree kept English: the socket error named by its code (§9) |
+| `e4b87100df7842adbf1b7f490e0e37640e969851` | the shell: `shell/` with the supervisor, window, preload, config, main |
+| `cd518a635b4638bcf28f833e89dae49b7ac0534f` | the drain witness and the closure rehearsal |
+| `5e165fa39fb3e89c35e5663bc6ab1bea42a19a77` | the rehearsal picks its own debug port and cleans up after itself |
+| `47b051d08633ae4ec577649255b5485b44980073` | the baseline witnessed inside a real window; refusals printed |
+| `5151026528100837e28017e62c5aa1c7d465094b` | unused capacity fixtures deleted; diagnostic fixture paths fixed |
+| `888b6fae2e579611113591b7eba5da832b98c3e2` | the dev-mode rehearsal against the real Vite arrangement; shared window reader |
+| `c3940a8` | the allow-list read back from the service in arm C |
+| `592000a` | this record, and the CHANGELOG entry |
+| `2de9e73b6ff2e93af833bf30540aed84f3488dfd` | the tree kept English: the socket error named by its code (§9) |
 
 The table lists the commits the **work** consists of. The commits that amend this
 record after it exists are not in it, and cannot be: a list of this record's own
@@ -163,7 +163,7 @@ docstring so the choice is not mistaken for an accident.
 
 ## 4. The drain witness (AC-3): three arms, one counter-mutation
 
-`node --test "shell/test/drain-witness.test.mjs"` at `5651744`, status read
+`node --test "shell/test/drain-witness.test.mjs"` at `c3940a8`, status read
 from the command (`STATUS=0`):
 
 ```
@@ -346,7 +346,7 @@ rehearsal runs `web/node_modules/vite/bin/vite.js` with `process.execPath`.
 
 ---
 
-## 7. Witness inventory at `5651744`
+## 7. Witness inventory at `c3940a8`
 
 | surface | count | what it watches |
 |---|---|---|
@@ -456,7 +456,7 @@ run at a time, and the status read from the command rather than a pipe:
 - **The Chinese-count witness caught a real defect of mine, and the fix is
   witnessed.** It named `shell/scripts/rehearse-loop.mjs`, where a comment quoted
   Windows' localised bind-refusal message in Chinese — against `CLAUDE.md`'s rule
-  that everything landing in the tree is English. Commit `0a2841f` names the
+  that everything landing in the tree is English. Commit `2de9e73` names the
   socket code (10048) in English instead, and that test **passes in the control
   run** (the control run was made after the fix, so the witness was watching the
   fixed tree).
@@ -490,8 +490,8 @@ pushes a branch.
 
 | what | value, printed live for this section |
 |---|---|
-| measured code head | `6c0007e547711c0637edfaf518eaca70b33205c5` |
-| delivered branch head | `6a53644eff8ed1b2edd6c0bb251a6c00689b1ef5` (documentation-only eighth commit) |
+| measured code head | `202bceafde19f07fb4ffc6c9a3dd8792344acc11` |
+| delivered branch head | `fef141ee4ca2d4434ba004e53adfdf1a63a3a38c` (documentation-only eighth commit) |
 | branch | `claude/sweet-varahamihira-7d5899` (worktree of the same name) |
 | Node running the witnesses | `v24.16.0` |
 | Electron | `45.2.3` (owner-approved 2026-11-10, unchanged) |
@@ -503,14 +503,14 @@ pushes a branch.
 
 | commit | subject |
 |---|---|
-| `58e71ea` | T05: the live 401 half-loop, in a real window and witnessed |
-| `423c6a5` | T06: the three unwitnessed lifecycle arms get witnesses |
-| `74a20f1` | fix the live-guard rehearsal's own grant pattern |
-| `38062a7` | AC-7 and AC-8: the dependency set and native surface, witnessed |
-| `09c5e9a` | the live probe's mutation had no witness on the code that makes it |
-| `6b21d03` | one Electron userData per shell run, so a stale lock cannot forge a failure |
-| `6c0007e` | the guard IPC decisions moved where a witness can run them |
-| `6a53644` | record the follow-up batch, and the gaps it still leaves open |
+| `e91b8e3` | T05: the live 401 half-loop, in a real window and witnessed |
+| `0ee31e0` | T06: the three unwitnessed lifecycle arms get witnesses |
+| `3ab84bf` | fix the live-guard rehearsal's own grant pattern |
+| `14a7fa6` | AC-7 and AC-8: the dependency set and native surface, witnessed |
+| `9a3a2be` | the live probe's mutation had no witness on the code that makes it |
+| `f7b2f26` | one Electron userData per shell run, so a stale lock cannot forge a failure |
+| `202bcea` | the guard IPC decisions moved where a witness can run them |
+| `fef141e` | record the follow-up batch, and the gaps it still leaves open |
 
 The first seven are the commits whose code and measurements this section
 describes; the eighth is this record's own documentation-only commit. Three
@@ -615,7 +615,7 @@ CONTROL-GREEN M13 a comment-only change leaves the witness green
 M2's first run reported **SURVIVED**. That was a real gap, not a flaky
 environment: the only thing watching the report-side origin check was an
 assertion that counted occurrences of `senderIsAllowed(` in `main.mjs`, which
-cannot be imported by a test. `6c0007e` moved both decisions into
+cannot be imported by a test. `202bcea` moved both decisions into
 `createGuardIpc` and replaced the count with four driven cases, and M2 now
 reddens with *"a frame that skipped the grant had its report believed"*.
 M1 reddens with a real `guard-request granted origin null` on the diagnostic
@@ -655,7 +655,7 @@ changed a number, and each is recorded so that a later run does not repeat it:
    the app's userData directory, which defaults to the app *name*, and each
    rehearsal force-kills its shell with `taskkill /T /F`, leaving a stale
    `SingletonLock`. A later shell then exited quietly and its witness reported
-   `the shell never printed loaded`. `6b21d03` gives every run its own
+   `the shell never printed loaded`. `f7b2f26` gives every run its own
    `--user-data-dir` under scratch, except the second-instance arm where a
    shared directory is the property under test.
 
@@ -794,7 +794,7 @@ not a change to the product's drain rule.
 ### 10.6 The CI failure of 2026-11-11: a dose that rested on a measurement
 
 The `shell-test (ubuntu-latest)` job failed on the first run of the
-declarations batch, at `15e3577c8224a127662d18530f8a15a21b703880`, with:
+declarations batch, at `4ed4d92dffc0f8860fed38b94c9b54982028f99c`, with:
 
 ```
 AssertionError: the dose request answered on the undrained arm, so the dose
@@ -803,14 +803,14 @@ did not fill the pipe and the drained arm measured nothing
 ```
 
 **The same job passed on the previous run of the same tree**, at
-`6b3211ae631c7c9548ca160615f88daa6da7d5dd`, and `shell/` had not changed
+`1e183b16437cf17a7638456b8d2350198eced7b5`, and `shell/` had not changed
 between them — so this was a property of the measurement, not of the code the
 batch touched. The two runs measured the ladder differently:
 
 | run | ladder | threshold | dose | undrained arm |
 |---|---|---|---|---|
-| `6b3211a` | `131072:fits 262144:stalls` | 262,144 | 270,336 | parked ✅ |
-| `15e3577` | `65536:fits 131072:stalls` | 131,072 | 139,264 | answered ❌ |
+| `1e183b1` | `131072:fits 262144:stalls` | 262,144 | 270,336 | parked ✅ |
+| `4ed4d92` | `65536:fits 131072:stalls` | 131,072 | 139,264 | answered ❌ |
 
 The threshold is a measurement taken with a deadline: a probe that has not
 reported within `PROBE_TIMEOUT_MS` is read as parked. On a loaded runner a

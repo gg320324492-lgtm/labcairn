@@ -12,7 +12,7 @@ R1–R7.
 says anything, over the records the document states as established.
 
 **A note on the order.** The gap was measured at the base revision: at
-`95161fa6d0905c48c7cf4c41a4eb8dc78725e4be`, `git grep -n evaluate_task` over `src/` returned two lines, both in
+`77093e495bb583275dd1b012c6fe097ce62070b3`, `git grep -n evaluate_task` over `src/` returned two lines, both in
 `src/labcairn/evidence/gate.py` — the export list and the definition. **No
 module in `src/` called it.** The gate's own docstring says it is *"the last
 thing that runs before a report says something"*, and nothing ran it. The
@@ -175,7 +175,7 @@ directory** — two runs that share one destroy each other's test tree.
 | `ruff check .` | **All checks passed** |
 | `ruff format --check .` | **584 files already formatted** |
 | `mypy --strict src conftest.py tests` | **no issues in 509 source files** |
-| `python scripts/witness_ledger.py 95161fa6d0905c48c7cf4c41a4eb8dc78725e4be HEAD` | **4345 → 4353** test functions, **LOST — none**; the eight added are this batch's four gate witnesses and four surface witnesses |
+| `python scripts/witness_ledger.py 77093e495bb583275dd1b012c6fe097ce62070b3 HEAD` | **4345 → 4353** test functions, **LOST — none**; the eight added are this batch's four gate witnesses and four surface witnesses |
 
 **The shard and manifest registrations are witnessed, not asserted.** The
 shard file is read by `tests/test_ci_shard_coverage.py` and the manifest by

@@ -5,12 +5,12 @@
 element's path is unique inside a part*, the claim the revision event's id
 rested on — and it is **not** a restatement of the double-read that
 `docs/acceptance/LC-P2-07-fidelity-baseline.md` §5.6 already records as fixed
-by `f4a7e94`. That §5.6 measured 239 events against 239 distinct addresses;
+by `3d596fe`. That §5.6 measured 239 events against 239 distinct addresses;
 this record re-confirms it and then deals with what §5.6 explicitly deferred:
 the identity itself, which assumed path-uniqueness as a fact about OOXML when
 it is only a fact about one reader's scan. A reader is code, and the id should
 not rest on the scan staying narrow. Every number here is re-measured against
-the tree this work lands on — `docs/debt-closures` at `0a8b6e6` plus the
+the tree this work lands on — `docs/debt-closures` at `e0ef89d` plus the
 commits that follow — not carried forward.
 
 ## 1. The two records that named this, and what changed since
@@ -23,16 +23,16 @@ an assumption — *the element's path is unique inside a part* — that is
 the same change; two *different* changes sharing a path would lose one
 silently.
 
-**The double-read itself is already fixed.** Commit `f4a7e94` ("the reader
+**The double-read itself is already fixed.** Commit `3d596fe` ("the reader
 reports one tracked change once, not twice") removed it: the outer
 paragraph's walk no longer crosses into a drawing's text box to report the
 box's revisions a second time. **Re-measured on this tree**, the file that
 produced the 243 — `corpus-1-mn-bubbles/versions-chinese/v04b-variant-2-copy-chinese-draft.docx`
 — now reads **239 events against 239 distinct element paths and zero
 duplicated paths**. The 243/239 symptom no longer reproduces here; it is a
-statement about the pre-`f4a7e94` reader.
+statement about the pre-`3d596fe` reader.
 
-**The identity defect is not.** What `f4a7e94` fixed was the *reader*
+**The identity defect is not.** What `3d596fe` fixed was the *reader*
 producing one element twice. The claim the id rests on is a separate thing,
 and it is still false as written.
 
@@ -196,7 +196,7 @@ dead code that violates the project's own rule that a claim stated and not
 watched is not held. So the collision is closed by construction (the occurrence)
 and witnessed by the outcome, and the drift guard stays named and reachable.
 
-*Anchored to:* `docs/debt-closures` @ `0a8b6e6` (the tree this was measured
+*Anchored to:* `docs/debt-closures` @ `e0ef89d` (the tree this was measured
 on after a clean fast-forward merge into the working branch). The 2164-row
 re-derivation was run read-only against
 `E:\labcairn-local\pilot-ws\labcairn.db`; the file counts against

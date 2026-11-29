@@ -123,12 +123,12 @@ The five notes in §5 and the "does not discharge" sentence in §3 are a
 record. Three of their surrounding facts have since changed:
 
 - PR #148 merged as
-  `0d654b2038051805eb0ab410783ea2fe90545506`, with all required checks
+  `001f571947d3eb0f30674329c51266986d1c11ec`, with all required checks
   green. The delivery branch was deleted locally and on the remote. The
   deferred-PR note no longer describes the current delivery state.
 - Batch 11's version-graph record, its approved real-store write and the
   three negative witnesses were merged into local `main` at
-  `c2cd25a2f817a7a28e37f3ed2b571af8e979961f`. The merge's witness ledger
+  `742e8f42c6ba086be406a5b72eddec6cf6d2a196`. The merge's witness ledger
   reported `LOST -- none`.
 - The owner chose MIT and confirmed an individual copyright holder and
   the year 2026. In the final closeout, the root `LICENSE` was added,

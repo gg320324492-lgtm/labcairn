@@ -3,7 +3,7 @@
 **Work orders reviewed:** LC-P2-06 (data governance, consent and access) and
 LC-P2-08 (the paper project and the version graph), as they stand in the
 merged tree.
-**The tree reviewed:** `ff93b1dc43a39d97bbb15ca37111397454d9d1e4`
+**The tree reviewed:** `b6ecd3c340522a7d13db9ea2c90cddb3a686f83a`
 (*Merge pull request #128 from gg320324492-lgtm/claude/p2-lc-p2-06*), which is
 also `main` at the time of the review.
 **Platform:** Windows 11 (10.0.26300) AMD64.
@@ -333,7 +333,7 @@ would be allowed, and the witness would go red.
 
 **I wrote none of the fixes.** Every finding above is a description of what is
 wrong and what would make it right; no defect was repaired, and the tree at
-`ff93b1d` is exactly as it was found. Nothing was committed and nothing was
+`b6ecd3c` is exactly as it was found. Nothing was committed and nothing was
 pushed; the only file this review added is this report.
 
 **What was changed temporarily, and restored.** Every mutation below was

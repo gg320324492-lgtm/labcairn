@@ -2,8 +2,8 @@
 
 **Ticket:** LC-P4-PILOT (the source removal's own witnesses)
 **Date:** 2026-11-26
-**Tree:** `32d42c4`, branch `claude/gracious-neumann-64dfef`, based on
-`main` @ `dde1f0e`. Windows 11 Pro (10.0.26300 x64, AMD64), Python
+**Tree:** `052fd51`, branch `claude/gracious-neumann-64dfef`, based on
+`main` @ `a92de6c`. Windows 11 Pro (10.0.26300 x64, AMD64), Python
 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no
 merge.

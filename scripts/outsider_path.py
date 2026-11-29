@@ -43,7 +43,7 @@ Two modes
     it. This is the mode an external reviewer runs, and it takes the length the
     whole suite takes. As one process on a Windows runner that length is
     measured at **10119.7 s** (``.github/ci-shards.json``, measured at
-    ``b56f9994``), and the command's timeout is 14400 s so the cost fits
+    ``468dc427``), and the command's timeout is 14400 s so the cost fits
     inside it. The number is re-measured with the costs; see the note on the
     whole-suite row of ``README_COMMANDS``.
 

@@ -8,7 +8,7 @@ recorded here because it is part of the decision's history.
 **Status:** accepted (2026-11-09, owner ratification); implementation is on `main` in the commits this ADR cites
 **Work order:** LC-P3-01 and LC-P3-02 (the Phase 3 G1 delivery batch, PR #153)
 **Date:** 2026-11-09
-**Drafted against:** local `main` at `571e4346a03374e166f3ab67d0067eb0e632dd52`
+**Drafted against:** local `main` at `62767185eca4e6c4c73f43c47d6f3cabf659221d`
 (`origin/main` equal; `git status --porcelain` 0 lines, printed separately)
 
 ## Live refs, re-printed at draft time
@@ -19,12 +19,12 @@ time. The proposed number is **ADR-0022**; the newest ADR in the tree is
 
 | Ref | Value |
 | --- | --- |
-| local `main` = `origin/main` | `571e4346a03374e166f3ab67d0067eb0e632dd52` (merge of PR #153, "Deliver the Phase 3 G1 batch") |
-| first CI repair commit | `0a8d4bc3da5677fe18e4620e8b4bbc4d5ae9d87e` — "the platform guards are asked through a call, and the winreg uses are scoped" |
-| second CI repair commit | `9dce56d316e3350ac16212fe6942bc88270701a4` — "the process-group flags helper refuses a platform without the constant" |
-| third CI repair commit | `fc6d65b64d5ff5a010d476725aca6b4660bccfa1` — "the non-Windows process-group flags stay zero" |
-| shard remeasure commit | `27763e9dcfccc2236f289c034f0da17f7dd47de1` — "the shard costs are re-measured from the batch's runner run" (run **42576918171**, measured at `fc6d65b…`, balance 1.000) |
-| cost anchor now recorded | `.github/ci-shards.json` `measured_at` = `fc6d65b64d5ff5a010d476725aca6b4660bccfa1` |
+| local `main` = `origin/main` | `62767185eca4e6c4c73f43c47d6f3cabf659221d` (merge of PR #153, "Deliver the Phase 3 G1 batch") |
+| first CI repair commit | `5f118f0524d499d4a3eb22269eeeaf6fc4fd5095` — "the platform guards are asked through a call, and the winreg uses are scoped" |
+| second CI repair commit | `c8d27c961e1ab26eb4a07b83b98f7763c9331d71` — "the process-group flags helper refuses a platform without the constant" |
+| third CI repair commit | `a0a5ab3b20d788802dc2d28700e6789eaf521173` — "the non-Windows process-group flags stay zero" |
+| shard remeasure commit | `88ea82c0253018af9ece560845de670c2aea4779` — "the shard costs are re-measured from the batch's runner run" (run **42576918171**, measured at `fc6d65b…`, balance 1.000) |
+| cost anchor now recorded | `.github/ci-shards.json` `measured_at` = `a0a5ab3b20d788802dc2d28700e6789eaf521173` |
 
 Evidence files inspected read-only at drafting time (paths and the specific
 helpers named in §Decision): `tests/workbench_serve_support.py`,
@@ -56,7 +56,7 @@ reads are reported as missing attributes. On the Windows checker the same
 code folds the other way, so the defects are invisible where the code was
 written and only appear where it is linted.
 
-The damage reached **three jobs at once** (commit `0a8d4bc`'s message): the
+The damage reached **three jobs at once** (commit `5f118f0`'s message): the
 `lint` job, and the two shards that carry the README-accuracy witness —
 because that witness does not merely mention the commands, it **runs them**
 (`tests/test_readme_accuracy.py` executes `uv run mypy` as one of the
@@ -72,18 +72,18 @@ Fixing it took **five runner rounds** before the batch could merge
 (PR #153, merge `571e4346…`), reconstructed from the commit chain and the
 delivery records:
 
-1. Round 1 red: the constant-fold errors above. → `0a8d4bc` routes the
+1. Round 1 red: the constant-fold errors above. → `5f118f0` routes the
    guards through helper calls and scopes the ignores.
 2. Round 2 red: the Linux runner now *reached* the flags helper at spawn
    time (the guard sits in the caller, exactly as intended) and hit a bare
-   `AttributeError` on the Windows-only constant. → `9dce56d` makes the
+   `AttributeError` on the Windows-only constant. → `c8d27c9` makes the
    helper refuse loudly.
 3. Round 3 red: the refusal **changed the runtime semantics** — the
    original spawn expression passed `creationflags=0` on every other
-   platform, and raising broke that. → `fc6d65b` restores "return 0".
+   platform, and raising broke that. → `a0a5ab3` restores "return 0".
 4. Round 4 red: the shard-cost witness, correctly, — the repairs had
    changed files under `src/` and `tests/`, so the costs no longer
-   described the tree. → `27763e9` re-measures from the batch's runner
+   described the tree. → `88ea82c` re-measures from the batch's runner
    run by the one command.
 5. Round 5 green: merge allowed.
 
@@ -145,7 +145,7 @@ stands on `main`:
    - `_windows_process_group_flags()`
      (`tests/workbench_serve_support.py:528`) **returns 0 on a platform
      without the constant** — the original spawn expression passed zero
-     there, and `fc6d65b` restored exactly that after `9dce56d` had
+     there, and `a0a5ab3` restored exactly that after `c8d27c9` had
      (over-)replaced it with a refusal. The helper's docstring records why:
      "the original spawn expression passed zero elsewhere, and the helper
      keeps that runtime answer".
@@ -185,7 +185,7 @@ out of a runner's log (`.github/remeasure_shards.py` header: "every number
 in the table comes from a runner, because **a development machine gives a
 different answer** — not only a different total, a different *order*").
 The batch's repair rounds demonstrate the sequence end to end: commit
-`27763e9` re-measured from run 42576918171, anchored the costs to
+`88ea82c` re-measured from run 42576918171, anchored the costs to
 `fc6d65b…`, and rebuilt both platforms' partitions at balance factor 1.000.
 
 ## Alternatives considered and rejected
@@ -211,7 +211,7 @@ The batch's repair rounds demonstrate the sequence end to end: commit
   and the errors would surface only as runtime failures on a runner that
   never runs them.
 
-- **Loud refusal where the original passed a value** (the `9dce56d`
+- **Loud refusal where the original passed a value** (the `c8d27c9`
   intermediate: `hasattr`-gate the constant and raise otherwise). Rejected
   by round 3's measurement: it reads as a hardening and is actually a
   semantic change — the original expression passed `creationflags=0` on
@@ -257,7 +257,7 @@ The batch's repair rounds demonstrate the sequence end to end: commit
 - **A value that can change is re-measured, not carried forward.** Witness
   today: `tests/test_ci_shard_coverage.py`, which fails when the recorded
   costs no longer describe the tree; the repair is the remeasure command
-  with a runner run id, demonstrated by commit `27763e9`.
+  with a runner run id, demonstrated by commit `88ea82c`.
 - **A future witness to add (this draft asks the owner for it, and adds
   nothing itself):** a small structural witness that fails when a
   `sys.platform`/`os.name` *comparison* appears as a module-level guard

@@ -2,8 +2,8 @@
 
 **Ticket:** LC-P4-PILOT (the pilot round's properties, given a witness)
 **Date:** 2026-11-29
-**Tree:** `10f65fea`, branch `claude/nifty-stonebraker-0cf884`, based on
-`main` @ `10f65fea`. Windows 11 Pro (10.0.26300 x64, AMD64), Python
+**Tree:** `e8f1f1f7`, branch `claude/nifty-stonebraker-0cf884`, based on
+`main` @ `e8f1f1f7`. Windows 11 Pro (10.0.26300 x64, AMD64), Python
 3.12.13 (the main checkout's `.venv`, run with `PYTHONPATH` pointed at this
 worktree's own `src/`).
 **Status:** local evidence only. No push, no pull request, no CI run, no
@@ -164,7 +164,7 @@ Per test, from the same run:
 | `test_the_witness_reads_no_material_and_names_no_external_path` | 0.01 |
 
 **That is an ordinary test's cost.** The tree's shard ledger
-(`.github/ci-shards.json`, measured at `b56f9994c1429fafcd37072c0ed8599c8aba474d`)
+(`.github/ci-shards.json`, measured at `468dc42705866fa2396c405b6dc1081723d8e7c3`)
 puts the closest siblings at **87 s** (`test_report_evidence_gate.py`) and
 **101 s** (`test_cli_report_gate_rendering.py`) on Windows, against a median
 of **9.15 s** over 247 files. The witness sits among the siblings it
@@ -270,7 +270,7 @@ registrations are the integrating session's:
 | `.github/ci-shards.json` | the file in **one** shard per platform, and a measured cost in `costs` | `tests/test_ci_shard_coverage.py` fails if a test file is in no shard or in two, or has no measured cost, and the costs are measured **on the runner** by `.github/remeasure_shards.py` |
 
 **What the tree says about the cost.** The shard ledger was measured at
-`b56f9994c1429fafcd37072c0ed8599c8aba474d`; the tree's own rule is that
+`468dc42705866fa2396c405b6dc1081723d8e7c3`; the tree's own rule is that
 **a value that can change is re-measured, not carried forward**, and a
 development machine gives a different answer — not only a different total
 but a different *order*. So this window's **66.47 s** is a local reading,
@@ -287,7 +287,7 @@ closest siblings at **60.09 s** and **71.92 s** against **86.98 s** and
 
 | number | value | how it was produced | measured against |
 |---|---|---|---|
-| tree | `10f65fea` | `git rev-parse HEAD` | this worktree |
+| tree | `e8f1f1f7` | `git rev-parse HEAD` | this worktree |
 | addresses | 268 | `sources addresses --source src-0ac499ea4d3a7d82 --json` on the copy | the copy of the pilot workspace |
 | longest address | 651 | the same payload, measured | the same copy |
 | the copy | 0.166 s | `sqlite3.Connection.backup` of the 92 MB store | the pilot workspace, read-only |

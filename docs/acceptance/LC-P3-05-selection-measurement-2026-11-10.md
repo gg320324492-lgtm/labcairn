@@ -18,9 +18,9 @@ what this record owes the owner is measurements, not a verdict dressed as one.
 
 | Ref | Value |
 | --- | --- |
-| the commit the measurements were taken against | `26f816b2ecaf03a3d62b914d685edd4f54e0356b` — "the real sample is picked from the corpus registry" (2026-11-09 23:49:12 +0800) |
-| local `main` | `26f816b2ecaf03a3d62b914d685edd4f54e0356b` (equal to the above) |
-| `origin/main` | `571e4346a03374e166f3ab67d0067eb0e632dd52` (merge of PR #153; **local `main` is ahead of it** — this record was written before the batch's push) |
+| the commit the measurements were taken against | `5bd0d0f2cdd8fa5bd7dbbfa733c7d68c70209b50` — "the real sample is picked from the corpus registry" (2026-11-09 23:49:12 +0800) |
+| local `main` | `5bd0d0f2cdd8fa5bd7dbbfa733c7d68c70209b50` (equal to the above) |
+| `origin/main` | `62767185eca4e6c4c73f43c47d6f3cabf659221d` (merge of PR #153; **local `main` is ahead of it** — this record was written before the batch's push) |
 | the window's branch | `claude/quizzical-chatterjee-602cfe` (a scratch ref, per the branch rule) |
 | working tree at anchor time | `git status --porcelain` 0 lines |
 | newest ADR in the tree at draft time | `ADR-0022-platform-conditional-code-keeps-one-reachable-body.md`; **`ADR-0023` re-checked as free** (`ls docs/adr/ADR-0023*` → none), as §3.4 requires |

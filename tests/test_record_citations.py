@@ -267,7 +267,7 @@ ABSENCES: Final[tuple[Absence, ...]] = (
 #: The absence ids, for the judge to consult without re-parsing the reasons.
 _ABSENT_IDS: Final[frozenset[str]] = frozenset(absence.sha for absence in ABSENCES)
 
-#: What the scan found on 2026-11-28 at ``9fff78d``: 196 documents and the
+#: What the scan found on 2026-11-28 at ``71b1249``: 196 documents and the
 #: token and commit counts below, rounded down. The floor is what a scan that
 #: stopped reading the tree would fall through; it is not a claim that these
 #: numbers cannot change.
