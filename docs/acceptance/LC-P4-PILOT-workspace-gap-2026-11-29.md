@@ -158,7 +158,7 @@ On a copy at `0034`:
 | the same copy after the migration | 0 | 10,401 | **10,402** | the abstention was recorded: `role_id` `trajectory`, `role_version` 1, `what_is_missing` "the chain holds no comment for this document" |
 
 The store's own DDL says why: the `events` table at `0034` declares the
-closed vocabulary as the 34 types it held then, and
+closed vocabulary as the 33 types it held then, and
 `role_abstention_recorded` is not among them. **The refusal is the schema
 working correctly** — the store refuses to record an event type it does not
 know.
@@ -471,6 +471,41 @@ mode (that is the owner's machine, and the witness measures a store it
 builds); the owner's decision; and the material's own contents — the
 witness holds only counts and digests, and the product reads the material,
 not the witness.
+
+### 7.1 What this gap costs the tree's own records
+
+**A later window answered the question this record left open.**
+`docs/acceptance/LC-P4-PILOT-older-store-and-the-records-2026-11-29.md`
+asks what the gap costs **the tree's records** rather than the store, and
+it measures:
+
+* **the gap is exactly one event type** — the two revisions' schemas
+  differ by `role_abstention_recorded` and by nothing else, and it is in
+  the three "must not" sets and in none of the three "must" sets;
+* **four of the tree's records cite it**, and they cite it for three
+  different reasons — the tree's own bookkeeping, a claim a reader
+  reproduces by opening a store, and the tree's own record of the pilot's
+  ledger;
+* **the product's own path fails on it**, and the failure is fatal rather
+  than degraded: the roles' abstentions are computed before the write, but
+  the write is not wrapped, so the caller gets an exception and no result;
+* **the sequence numbers the round's record cites belong to the round's
+  copy** — the pilot's own `seq 173` is `approval_requested`, so a reader
+  with the older store would look up `seq 173` and find a different event.
+
+**It corrected one number here.** §1.4 said that the `events` table at
+`0034` "declares the closed vocabulary as the 34 types it held then". **It
+declared 33** — measured three ways that agree, and confirmed by the two
+migrations' own `_ALL_TYPES`. The sentence is corrected, the conclusion did
+not move, and a witness in
+`tests/test_older_store_cannot_hold_the_abstention.py` holds the
+correction.
+
+**Its witness does not overlap this one.** This record's section in
+`tests/test_store_migrations.py` watches the **migration's mechanism** — the
+temporary file, the stray table, the retry. The later file watches the
+**gap's consequence** — what a store at `0034` cannot hold, what the
+product does with that, and what the tree's records say about it.
 
 ---
 
