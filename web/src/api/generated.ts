@@ -183,6 +183,13 @@ export type ClaimRecorded = {
   anchor_id: string
 }
 
+export type ClaimRelocated = {
+  record: EvidenceRecord
+  previous_status: VerificationStatus
+  source_id: string
+  bound_source_sha256: string
+}
+
 export type ClaimVerified = {
   record: EvidenceRecord
   check: CheckKind

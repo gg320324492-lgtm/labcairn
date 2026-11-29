@@ -1641,6 +1641,67 @@ def task_claim_attest(
         )
 
 
+@task_app.command("claim-relocate")
+def task_claim_relocate(
+    ctx: typer.Context,
+    evidence_id: Annotated[str, typer.Argument(help="The claim being made claimable again.")],
+    task: TaskOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Make a claim whose material moved claimable again.
+
+    This is the second half of the remedy the report's own refusal names:
+    *"Ingest the material again, then relocate the claims it carries, then
+    re-verify or re-attest them."* The first half is `labcairn sources
+    ingest`, which moves the ledger's row. This is the part that did not
+    exist — the ledger's state machine allowed a citable record to go back to
+    `extracted`, and no surface could perform the move, so a task whose
+    material moved could not produce a report again.
+
+    **It re-binds the claim to the material's current bytes** and returns the
+    record to `extracted` — the state `task claim-verify` and
+    `task claim-attest` both write from. The claim is then claimable again,
+    and the checks that judge the new bytes are run by those commands, against
+    the new bytes.
+
+    **It does not verify the claim.** The record comes back `extracted`:
+    located, copied out, and no more. Run `task claim-verify` or
+    `task claim-attest` to make it citable again.
+
+    **Ingest the material first.** The bytes this command binds to are the
+    ones the ledger holds, and the ledger only learns that a file moved when
+    it reads the file again.
+    """
+    from labcairn.application import relocate_claim
+    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.workspace import application_context, locate
+    from labcairn.core.ids import is_uuid7
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        if not is_uuid7(evidence_id):
+            _refuse(
+                CLI_REFUSAL_INVALID_ARGUMENTS,
+                f"{evidence_id!r} is not a claim id: claim ids are UUIDv7.",
+                as_json=as_json,
+            )
+        config = _require_workspace(location, as_json=as_json)
+        task_id = _select_task(config, task, as_json=as_json)
+        with application_context(location, config, task_id) as context:
+            relocated = relocate_claim(context, evidence_id)
+    if as_json:
+        emit_model(relocated)
+    else:
+        _console().print(
+            f"[bold]relocated[/bold] {relocated.record.evidence_id} — "
+            f"was {relocated.previous_status.value}, now "
+            f"{relocated.record.status.value}, bound to "
+            f"{relocated.bound_source_sha256[:12]}… of {relocated.source_id}. "
+            "Re-verify or re-attest it to make it citable again."
+        )
+
+
 @task_app.command("claim-verify")
 def task_claim_verify(
     ctx: typer.Context,

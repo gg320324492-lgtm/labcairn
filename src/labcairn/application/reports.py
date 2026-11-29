@@ -826,7 +826,7 @@ def _refuse_moved_material(
         "before it is written: a receipt that said 'current' over these bytes "
         "would be a claim about the ledger alone, and the report's claims rest on "
         "the source. Nothing was written. Ingest the material again, then "
-        "re-verify or re-attest the claims it carries.",
+        "relocate the claims it carries, then re-verify or re-attest them.",
     )
 
 
