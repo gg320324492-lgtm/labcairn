@@ -51,13 +51,13 @@ from typing import Any, Final
 
 import pytest
 import yaml
-from deadline_support import bounded_git, bounded_run
 from child_encoding import (
     CHILD_OUTPUT_ERRORS,
     GIT_OUTPUT_ENCODING,
     PYTHON_OUTPUT_ENCODING,
     python_child_environment,
 )
+from deadline_support import bounded_git, bounded_run
 from evaluation import manifest
 from workflow_job_names import MATRIX_NON_AXIS_KEYS, load_workflows, rendered_job_names
 

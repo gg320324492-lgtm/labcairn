@@ -48,11 +48,11 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from deadline_support import bounded_git, bounded_run
 from child_encoding import (
     CHILD_OUTPUT_ERRORS,
     PYTHON_OUTPUT_ENCODING,
 )
+from deadline_support import bounded_git, bounded_run
 
 #: The shipped measurement tool, driven the way this project's own tests
 #: drive it -- as a subprocess of the console script, not an import.
@@ -157,7 +157,8 @@ def _measured_totals(repo_root: Path) -> dict[str, int]:
         # with the arrow turned round. Measured on 2026-11-28 with the
         # project's own CPython 3.12: ``-I`` ignores both variables and
         # ``-X utf8`` is what makes the child write UTF-8.
-        [sys.executable, "-I", "-X", "utf8", str(SCRIPT), "--totals", "--root", str(repo_root)],        capture_output=True,
+        [sys.executable, "-I", "-X", "utf8", str(SCRIPT), "--totals", "--root", str(repo_root)],
+        capture_output=True,
         text=True,
         encoding=PYTHON_OUTPUT_ENCODING,
         errors=CHILD_OUTPUT_ERRORS,
@@ -180,7 +181,8 @@ def _run_script(root: Path, flag: str) -> dict[str, int]:
             flag,
             "--root",
             str(root),
-        ],        capture_output=True,
+        ],
+        capture_output=True,
         text=True,
         encoding=PYTHON_OUTPUT_ENCODING,
         errors=CHILD_OUTPUT_ERRORS,

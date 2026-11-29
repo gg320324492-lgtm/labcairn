@@ -261,10 +261,9 @@ def test_a_drifted_claim_is_made_claimable_again(env: StoreEnv, workspace_root: 
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
     verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
-    assert (
-        load_record(context.store.session.connection(), evidence_id).status
-        is VerificationStatus.VERIFIED_BY_RULE
-    )
+    record = load_record(context.store.session.connection(), evidence_id)
+    assert record is not None
+    assert record.status is VerificationStatus.VERIFIED_BY_RULE
 
     _move_the_material(workspace_root)
     _ingest(context)
@@ -399,10 +398,9 @@ def test_an_attested_claim_can_be_made_claimable_again(env: StoreEnv, workspace_
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
     attest_claim(context, evidence_id, user_id="local-user", note="I read it.", now=_MOMENT)
-    assert (
-        load_record(context.store.session.connection(), evidence_id).status
-        is VerificationStatus.USER_ATTESTED
-    )
+    record = load_record(context.store.session.connection(), evidence_id)
+    assert record is not None
+    assert record.status is VerificationStatus.USER_ATTESTED
 
     _move_the_material(workspace_root)
     _ingest(context)
