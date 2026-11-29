@@ -192,6 +192,52 @@ def test_task_claim_attest_refuses_an_id_that_is_not_an_evidence_id(
     assert "claim ids are UUIDv7" in refused.stderr
 
 
+def test_task_claim_relocate_refuses_an_id_that_is_not_a_claim_id(
+    workspace: Path, task_id: str
+) -> None:
+    """The command's own refusal, before it reaches the layer.
+
+    **The relocation refuses an id that is not a claim id** with the sentence
+    the claim doors write, and the layer never sees it — so no record moves
+    and nothing is written.
+    """
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "task",
+        "claim-relocate",
+        "not-an-id",
+    )
+
+    assert refused.returncode != 0, refused.stdout
+    assert "is not a claim id" in refused.stderr
+    assert "claim ids are UUIDv7" in refused.stderr
+
+
+def test_task_claim_verify_refuses_an_id_that_is_not_a_claim_id(
+    workspace: Path, task_id: str
+) -> None:
+    """The command's own refusal, before it reaches the layer.
+
+    **The verify door refuses an id that is not a claim id** with the same
+    sentence, and the layer never sees it — so no rule runs, no verdict is
+    written to the record's log, and the record does not move.
+    """
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "task",
+        "claim-verify",
+        "not-an-id",
+        "--check",
+        "c1",
+    )
+
+    assert refused.returncode != 0, refused.stdout
+    assert "is not a claim id" in refused.stderr
+    assert "claim ids are UUIDv7" in refused.stderr
+
+
 def test_task_proposal_confirm_refuses_an_id_that_is_not_a_proposal_id(
     workspace: Path, task_id: str
 ) -> None:
