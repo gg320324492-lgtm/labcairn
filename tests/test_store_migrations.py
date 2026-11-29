@@ -1124,8 +1124,16 @@ def test_a_store_at_the_previous_head_reaches_the_source_removal_event_after_the
 # file``, which names a *file* and not a *temporary directory* -- a poor
 # guide for whoever meets it. And the failure is not clean: it happens
 # **after** the migration has created its new table, so the store is left
-# holding a table the revision will not be able to create again. **A plain
-# retry does not work.**
+# holding a table the revision will not be able to create again.
+#
+# **The store is still openable.** The rule is in
+# ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: *a
+# store's file family is one unit, and the next connection opens the family
+# and recovers it* (R1). So the store this failure leaves is not a store
+# that needs a hand -- it is a store the **next connection** opens, finds
+# whole, and can write to. The witness below asks the next connection, and
+# it does not perform the recovery itself: *"a test that kills a writer
+# proves the recovery, it does not perform it"* (R4).
 #
 # The record ``docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md``
 # measures all of this on the pilot's own workspace, and names the
@@ -1311,8 +1319,17 @@ def test_the_migration_needs_a_writable_temporary_directory(tmp_path: Path) -> N
     which names a *file* and not a *temporary directory*. A reader who
     meets it on a large WAL-mode store has nothing to go on.
 
-    **Why two stores.** The first attempt leaves a stray table behind (P2),
-    so the store that succeeds has to be a **different** store -- otherwise
+    **Why this is a witness of the store's rule.** The rule is in
+    ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: the
+    store's **journal mode is a property of the store, set once when the
+    store is built** (R2). A rebuild of a WAL-mode store spills to a
+    temporary file where the same rebuild in the default mode does not, so
+    the mode is what makes the temporary path necessary -- and the store
+    here is in WAL mode for exactly that reason, because the rule gives the
+    store its mode when the store is built.
+
+    **Why two stores.** The first attempt leaves a stray table behind, so
+    the store that succeeds has to be a **different** store -- otherwise
     this test would be measuring the stray table rather than the temporary
     directory.
 
@@ -1338,20 +1355,35 @@ def test_the_migration_needs_a_writable_temporary_directory(tmp_path: Path) -> N
     assert with_temp.stdout.strip() == _GAP_REVISION, with_temp.stdout
 
 
-def test_a_failed_migration_leaves_the_store_needing_a_hand(tmp_path: Path) -> None:
-    """**P2 -- a failed migration is not recovered by running it again.**
+def test_a_failed_migration_leaves_a_store_the_next_connection_opens(
+    tmp_path: Path,
+) -> None:
+    """**P2 -- a failed migration leaves a store the next connection opens whole.**
 
     The revision's first statement creates the table it copies into. So a
-    store that already holds one -- left behind by a failed attempt --
-    **refuses the retry** with ``table events_new already exists``.
+    store that already holds one -- left behind by a failed attempt -- is a
+    store the *revision* will not touch again, and a plain retry is refused
+    with ``table events_new already exists``. **That refusal is about the
+    revision's first statement, not about the store.** The store itself is
+    sound: its integrity is ``ok`` and its events are intact.
 
-    **Why the property needs watching.** "Run it again" is what an operator
-    does, and it meets a *second* failure that looks like a different fault.
-    The store is not corrupted, so nothing warns them: its integrity is
-    ``ok`` and its events are intact.
+    **What the rule asks instead.** The rule is in
+    ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: *a
+    store's file family is one unit, and the next connection opens the
+    family and recovers it* (R1). So the question is put to the **next
+    connection** -- the product's own engine -- and the answer it must give
+    is: the store opens, every event it held is there, the schema is whole,
+    and the connection can write.
 
-    **Red by:** the failed attempt leaving the store clean (the retry then
-    succeeding), or the retry succeeding where it should be refused.
+    **Why the property needs watching.** A store the next connection cannot
+    open is a store nobody can use, and nothing warns them: its integrity is
+    ``ok``, so a check that only reads the integrity says the store is fine.
+    A witness that only asked "does the store open?" would pass for a store
+    that opened empty, so the row count is asserted against what the store
+    held before the failure.
+
+    **Red by:** the next connection failing to open the store, finding fewer
+    events than the store held, or being unable to write to it.
     """
     store = _gap_a_store_at_0034(tmp_path / "store")
 
@@ -1360,19 +1392,69 @@ def test_a_failed_migration_leaves_the_store_needing_a_hand(tmp_path: Path) -> N
 
     after_failure = _gap_stores_own_account(store)
     assert after_failure["has_events_new"], (
-        "the failed attempt left no stray table, so a plain retry would work "
-        "and the operator would not meet the second failure"
+        "the failed attempt left no stray table, so the store is not in the state this watches"
     )
     assert after_failure["events_new_rows"] == 0, after_failure["events_new_rows"]
     assert after_failure["revision"] == _GAP_PREVIOUS_REVISION, after_failure["revision"]
     assert after_failure["integrity"] == "ok", (
         "the store is not corrupted by the failure, which is exactly why "
-        "nothing warns the operator that it needs a hand"
+        "nothing warns the operator that it cannot be opened"
     )
 
+    # **The next connection reads the store the failure left.** The
+    # product's own engine, not a raw connection: the rule is about what the
+    # product does when it opens a store.
+    reader = create_db_engine(str(store), readonly=True)
+    try:
+        with reader.connect() as connection:
+            rows: int = connection.execute(text("SELECT count(*) FROM events")).scalar_one()
+    finally:
+        reader.dispose()
+    assert rows == _GAP_EVENT_COUNT, (
+        f"the next connection found {rows} events, not the {_GAP_EVENT_COUNT} "
+        "the store held before the failed migration"
+    )
+
+    # **And the revision will not enter the store again by itself.** The
+    # owner's instructions (§5.5 of the rehearsal record) rest on this: the
+    # retry is refused with *"table events_new already exists"*, which is a
+    # second failure that looks like a different fault. **It is a fact about
+    # the revision's first statement, not about the store** -- and the two
+    # facts are asserted here together, because the operator needs both.
     retried = _gap_run_the_migration(store, None)
     assert retried.returncode != 0, "the plain retry succeeded, so it is the answer after all"
     assert "already exists" in retried.stderr, retried.stderr[-2000:]
+
+    # **And the next connection can write to it.** A store the next
+    # connection can only read is not recovered.
+    writer = create_db_engine(str(store))
+    try:
+        with writer.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO events (seq, event_id, task_id, run_id, stage_id, "
+                    "operation_id, type, from_state, to_state, schema_version, "
+                    "occurred_at, document, payload) VALUES "
+                    "(:seq, :event_id, :task_id, NULL, NULL, NULL, :type, NULL, NULL, "
+                    "1, :occurred_at, '{}', '{}')"
+                ),
+                {
+                    "seq": 9000,
+                    "event_id": "event-written-by-the-next-connection",
+                    "task_id": "task-1",
+                    "type": "refusal_recorded",
+                    "occurred_at": "2026-01-01T00:00:00Z",
+                },
+            )
+    finally:
+        writer.dispose()
+
+    after_write = _gap_stores_own_account(store)
+    assert after_write["events"] == _GAP_EVENT_COUNT + 1, (
+        f"the next connection's write did not land: the store holds "
+        f"{after_write['events']} events, not {_GAP_EVENT_COUNT + 1}"
+    )
+    assert after_write["integrity"] == "ok", "the store the next connection wrote to is not sound"
 
 
 def test_the_migration_carries_every_event_across_and_adds_none(

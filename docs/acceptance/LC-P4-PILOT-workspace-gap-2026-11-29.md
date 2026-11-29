@@ -459,6 +459,15 @@ is verified, and only the mutated file is restored):
 | **M2** — the rebuild's copy statement copies no rows | `test_the_migration_needs_a_writable_temporary_directory`, `test_a_failed_migration_leaves_the_store_needing_a_hand`, `test_the_rows_survive_the_rebuild_unchanged` | `[] == [(1, 1, 'event-1', 'task-1', None, None, …), …]` — the rebuild emptied the table, so the store no longer spilled and no longer failed — **red** |
 | **M3** — the rebuild drops the table it created | `test_the_migration_needs_a_writable_temporary_directory`, `test_a_failed_migration_leaves_the_store_needing_a_hand`, `test_a_store_that_never_spilled_was_never_in_danger` | the store was left with `events_new` still there and the rename failed — **red** |
 
+**The names in this table were the names those measurements had.** One of
+them — `test_a_failed_migration_leaves_the_store_needing_a_hand` — was
+**renamed** on 2026-11-30, because the property it holds changed: it now
+reads `test_a_failed_migration_leaves_a_store_the_next_connection_opens`.
+The mutation it was measured against is the same one, and the run was the
+same run. The record of what was measured does not change because the
+witness was renamed; the witness ledger reports the rename as a rename
+rather than as a loss.
+
 **Each mutation is caught by the property it breaks, and the two properties
 that must hold together are held apart.** M2 and M3 both break the
 "fails without a temporary directory" property *in opposite directions* —

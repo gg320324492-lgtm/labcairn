@@ -620,16 +620,16 @@ def _doctor_report(
         WorkspaceFinding,
     )
     from labcairn.cli.workspace import load_policy
-    from labcairn.db.migrations import current_revision
 
     database_path = location.root / (config.database if config is not None else "labcairn.db")
     present = database_path.is_file()
-    revision = current_revision(database_path) if present else None
+    revision, problem = _the_stores_revision(database_path) if present else (None, None)
     database = DatabaseFinding(
         path=str(database_path),
         present=present,
         revision=revision,
         at_head=present and revision == _head_revision(),
+        problem=problem,
     )
 
     policy = load_policy(location)
@@ -720,6 +720,45 @@ def _head_revision() -> str:
         return head_revision()
     except MigrationsUnavailableError:
         return "none"
+
+
+def _the_stores_revision(database_path: Path) -> tuple[str | None, str | None]:
+    """The revision the store is stamped at, and why it could not be read.
+
+    **A store that cannot be opened is reported, not raised.** The rule is
+    in ``docs/acceptance/LC-P4-STORE-after-a-dead-writer-2026-11-29.md``: a
+    store a dead or failed writer left is **openable by the next
+    connection**, and a store that cannot be opened is **reported as such**
+    rather than left to fail obscurely.
+
+    So this returns ``(revision, problem)`` and never raises: ``problem`` is
+    the word that names the failure, and ``revision`` is ``None`` beside it.
+    The two words are the ones the finding carries, and they are distinct
+    because the two faults are distinct -- **a file that is not a database
+    is not a store that cannot be opened.**
+
+    Measured on 2026-11-30: before this, ``doctor`` on a store whose bytes
+    are not a database exited 1 with a raw SQLAlchemy traceback --
+    ``(sqlite3.DatabaseError) file is not a database`` -- and the operator
+    got a stack trace where the reading of the broken thing should have
+    been.
+    """
+    from sqlalchemy.exc import DatabaseError
+
+    from labcairn.db.migrations import current_revision
+
+    try:
+        return current_revision(database_path), None
+    except DatabaseError as error:
+        # **The words are SQLite's, and they are the fault's name.** SQLite
+        # says "file is not a database" for a file that is not one, and
+        # "database is locked" or "unable to open database file" for one it
+        # cannot open. The first is the store's shape and the second is the
+        # store's state, and the operator needs to be told which.
+        message = str(error).lower()
+        if "not a database" in message:
+            return None, "not a database"
+        return None, "unreadable"
 
 
 def _read_token(location: WorkspaceLocation) -> str | None:
