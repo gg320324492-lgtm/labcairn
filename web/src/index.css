@@ -213,6 +213,19 @@ body {
   border-color: var(--labcairn-warn);
 }
 
+/*
+ * A flag that says a gate passed.
+ *
+ * **The wording is muted, and that is deliberate.** The gate's verdict is a
+ * fact about the last report, not a celebration of it, and a flag in the
+ * warning colour would read as an objection. The gate's own "did not pass"
+ * carries the warning colour instead.
+ */
+.record__flag--passed {
+  color: var(--labcairn-fg);
+  border-color: var(--labcairn-fg);
+}
+
 .record__notice {
   margin: 0.2rem 0 0;
   font-size: 0.85rem;

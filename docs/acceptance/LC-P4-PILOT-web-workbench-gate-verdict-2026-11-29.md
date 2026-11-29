@@ -13,6 +13,18 @@ AMD64), Node v24.16.0, pnpm 9.15.9 (the web package's own pins).
 read path, extended the web package's double so that the double can carry the
 gate's verdict at all, and added one test file and one record.
 
+> **Amended 2026-11-29 — the workbench now draws the verdict, and the false
+> sentence is gone.** Everything below is the **measurement** and it still
+> stands: the workbench dropped the gate's verdict. But the screen that
+> followed from that measurement said something **false** — the Evidence
+> panel claimed the service exposed no evidence records — and *"do not ship a
+> screen that says something false"* outranks the design the measurement
+> described. So the workbench now **draws** the gate's verdict, and the panel
+> says only what is true. The witness that said the verdict was *not* on the
+> screen was **inverted**, because it guarded a design and the design moved.
+> The section *"The amendment — the verdict on the screen"* below records what
+> changed, what it said, what it says now, and the measurement behind it.
+
 ## The question this record answers
 
 The gate window measured what the evidence gate does with a record a rule
@@ -166,7 +178,6 @@ docstring:
 
 > *"The service exposes no evidence records, so this is the stage's standing
 > and nothing more."*
-> — `web/src/views/EvidenceView.tsx:45`, and the same claim at `:6-7`
 
 **That is false.** The service exposes the task's evidence records at
 `GET /records` (`src/labcairn/api/routes.py:636`), the workbench asks for them
@@ -180,6 +191,12 @@ This window does not change it: the sentence is on the screen, and what a
 panel should say about where the records are shown is a decision about the
 workbench rather than a measurement of it. **It is named here so that it is
 not lost**, and it is the one follow-up this record leaves.
+
+> **Closed the same day, by the amendment below.** The follow-up was taken up:
+> the panel now draws the gate's verdict and the false sentence is gone, with
+> a witness that holds it. The line the sentence was on has moved with the
+> edit, so this pointer names the claim and not a line — the words are quoted
+> above, and the file they were in is `web/src/views/EvidenceView.tsx`.
 
 ## The exception, closed
 
@@ -294,3 +311,194 @@ existing workbench files.
 
 **The shard costs do not need re-measuring.** This window added no file
 under `tests/`, so `tests/test_ci_shard_coverage.py` is not moved by it.
+
+---
+
+# The amendment — the verdict on the screen
+
+**Date:** 2026-11-29 (later the same day).
+**Tree:** this window's tree, branch `claude/bold-bouman-5c9e46`, worktree
+`.claude/worktrees/bold-bouman-5c9e46`. Windows 11 Pro (10.0.26300 x64,
+AMD64), Node v24.16.0, pnpm 9.15.9 (the web package's own pins), Python
+3.12.13 (the project's own `.venv`).
+**Status:** local evidence only. No push, no pull request, no CI run, no merge.
+**This window changed the workbench's behaviour.** It draws the gate's verdict
+now, and it stopped claiming what the tree had measured to be false.
+
+## Which way the screen went, and why
+
+**The screen draws the verdict.** The measurement above was correct — the
+workbench dropped the gate's verdict — and the brief allows either direction
+from that finding. Two things settled it.
+
+**First, the sentence on the screen was false, and the tree has to measure
+whether a sentence is true.** The Evidence panel said:
+
+> The status of the task&rsquo;s evidence work. The service exposes no evidence
+> records, so this is the stage&rsquo;s standing and nothing more.
+
+**That sentence was false.** `GET /records` serves the ledger's records
+(`src/labcairn/api/routes.py:636`), the workbench's own path list names it
+(`web/src/api/paths.ts:49`), and **the Proposals panel draws those records on
+the same screen** (`web/src/views/ProposalsView.tsx:221`). The panel that
+claimed the service exposed no evidence records was standing beside a panel
+that showed them. *"Do not ship a screen that says something false"* is the
+whole of the task, so the sentence had to go — and a sentence cannot simply be
+deleted and replaced with nothing, because the panel has to say something
+true.
+
+**Second, "the service exposes the verdict" would not have been a place to
+look.** The alternative direction — make the sentence true by pointing the
+reader at the verdict — was measured and does not stand: **the verdict is not
+re-readable.** `grep -rn "GateResult" src/` names it in
+`src/labcairn/application/reports.py` and `src/labcairn/evidence/gate.py` and
+nowhere else; no GET route returns a gate; no row in `src/labcairn/db/` holds
+one; no event carries one; and the report's own bytes do not print it
+(`src/labcairn/reports/` names no gate). **The verdict exists in exactly one
+place — the body of `POST /report`** — so a sentence saying "the service
+exposes the verdict" would send the reader to look for something that is not
+there, and the CLI/workbench asymmetry the measurement called *"the finding"*
+would survive. The only honest place for that answer is **beside the write
+that produced it**.
+
+**And the workbench's own shape already had it.** The Figure panel holds the
+answer to its own write (`drawn: FigureRun | null` in its `ActionState`, drawn
+at `web/src/views/FigureView.tsx:364-373`), and the rule that licenses it is
+the tree's own: *a value that can change is re-measured rather than carried
+forward* — and this value **cannot** be re-measured, so it is carried from the
+one answer that carried it, verbatim.
+
+## What the panel said, and what it says now
+
+| | The words |
+| --- | --- |
+| **the sentence it said** | *"The status of the task&rsquo;s evidence work. The service exposes no evidence records, so this is the stage&rsquo;s standing and nothing more."* |
+| **the sentence it says now** | *"The status of the task&rsquo;s evidence work: how far the declared workflow has got through its evidence stage, and what the runtime stages named evidence recorded."* |
+| **the docstring it carried** | *"They do not carry the evidence records themselves — the contract has no evidence route — so this view does not draw any."* |
+| **the docstring it carries now** | *"they answer about the ledger's records — `GET /records` serves them, and the Proposals panel draws them"* — and the panel draws the **task's** evidence work and the **gate's verdict**, saying which is which. |
+
+**The old sentence is a claim about the whole contract, and it was wrong about
+the whole contract.** The contract has an evidence route. What the Evidence
+panel does not draw is *the ledger's records* — the Proposals panel draws
+those — and the new sentence says what the panel does draw instead of saying
+what the service does not have.
+
+## What the panel draws now
+
+**The gate's verdict, over the records it judged and the records it did
+not** — the same statement the command line draws (`src/labcairn/cli/render.py:276-312`),
+in the same shape: the verdict, `judged`, `unjudged`, `findings`, and each
+finding with the record it is about and the gate's own reason.
+
+**Three states, and none of them is invented.** The page knows a verdict only
+when the service sent it, so the panel says three things and no more:
+
+| The state | What the panel says |
+| --- | --- |
+| the render was **accepted** | the verdict, and both of the gate's lists |
+| the render was **refused** | *"The last report render was refused, so the service&rsquo;s own sentence is the reason and no verdict was sent."* — a refused report judged nothing |
+| **no render yet** | *"No report has been rendered from this page yet, so there is no gate verdict to show."* |
+
+**And the verdict is forgotten when another task is selected.** The verdict
+belongs to the task that was rendered, and another task's gate is a different
+gate; a verdict left on the screen beside a task it did not judge would be a
+false screen of exactly the kind this task exists to remove.
+
+**What the panel still does not draw.** A record's own words. What travels is
+the id, so a reader can look the record up in the ledger — the same rule the
+command line follows.
+
+## The witnesses, and the mutations that checked them
+
+**The second witness was inverted, and it is the tree's own way of saying the
+design moved.** It read *"puts none of the verdict on the screen, though the
+service answered with one"* and it guarded the design this record measured.
+It now reads *"puts the gate's verdict on the screen, over the records it
+judged and the ones it did not"*, and it still says that the service really
+answered with a verdict — the double has to be able to lie, or the witness
+says nothing.
+
+**Four witnesses were added**, and every one of them was **mutation-checked**:
+each was broken on purpose, the break was reverted byte-for-byte, and the
+break reddened **exactly the witness that owns the property** and nothing
+else.
+
+| The mutation | The witness that went red |
+| --- | --- |
+| the workbench stops holding the verdict (`Workbench.tsx`: the success path sets `kind: 'none'`) | *puts the gate's verdict on the screen…*, *draws a verdict the service did not pass…*, *forgets the verdict when another task is selected* |
+| the panel stops drawing the verdict (`EvidenceView.tsx`: the judged branch draws nothing) | the same three |
+| the panel draws only the judged list (the `unjudged` row says `(none)`) | *puts the gate's verdict on the screen…* — and only that one, because the two lists are one statement and this is the witness that owns it |
+| the verdict survives a task switch (the selection path does not clear it) | *forgets the verdict when another task is selected* |
+| the panel's false sentence returns | *says nothing the tree has measured to be false* |
+| the refused state says the wrong thing | *shows no verdict beside the refusal…* |
+| the not-yet-rendered state says the wrong thing | *shows no verdict before a report has been rendered* |
+
+**The witnesses that did not move stayed green** through every one of those
+breaks: the ledger's view of a record, the gate's own refusal sentence, and
+the double's contract shape.
+
+**No test file was added.** `web/src/app/reportVerdict.test.tsx` was extended
+in place, so the shard costs do not move and the shard list does not change.
+**No file under `tests/` was touched**, so `tests/test_ci_shard_coverage.py`
+is not moved by this window, and `tests/evaluation/manifest.py` is not moved
+either — the manifest's partition is over the Python suite, and the web
+package's suite is run by its own workflow.
+
+## The files this amendment changed
+
+| The file | The change |
+| --- | --- |
+| `web/src/views/EvidenceView.tsx` | the panel takes the gate's verdict and draws it; the false sentence and the false docstring are gone; the three states are said in as many words |
+| `web/src/app/Workbench.tsx` | the report render's answer is held — the gate's verdict and the records it did not judge — and given to the Evidence panel; the page forgets it when another task is selected |
+| `web/src/app/reportVerdict.test.tsx` | the second witness inverted; four witnesses added; the file's own header rewritten to say what the design now is |
+| `web/src/index.css` | one class, `.record__flag--passed`, for a flag that says a gate passed — muted, because a verdict is a fact and not a celebration |
+
+**No file under `src/` was touched.** The API's shape was not changed, and
+the checked-in contract `web/src/api/generated.ts` was not touched either — so
+the tree's witness that holds the contract against the service's OpenAPI
+document is not moved by this window (`tests/test_api.py`, run and green).
+
+## The commands, and what they answered
+
+| The command | The answer |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | exit 0 |
+| `pnpm test` | **28 files, 273 tests, 0 failed** |
+| `pnpm typecheck` | exit 0 (`tsc -b --force`) |
+| `pnpm lint` | exit 0 (`eslint .`) |
+| `pnpm format:check` | exit 0 after one `prettier --write` on the two changed files |
+| `ruff check .` | **exit 0, "All checks passed!"** |
+| `ruff format --check .` | **exit 0, "600 files already formatted"** |
+| `mypy --strict` | **exit 1, 2 errors in 2 files** — see below |
+| `pytest tests/test_api.py` | **103 passed, 1 skipped** — the checked-in contract witness is green |
+
+**The two `mypy` errors are on this tree's base commit, and they are not this
+window's.** They were measured at the base by stashing this window's changes
+and running the command again: the same two errors in the same two files
+(`scripts/check_external_paths.py:743` and `tests/test_claim_relocation.py:211`),
+byte-identical. **This window changed no Python file**, so it moved none of
+them — and the record above already noted that the first is a Windows-only
+reading of `TextIO.reconfigure`, and the CI runs `mypy` on Ubuntu only.
+
+**The `ruff` readings differ from the earlier record's, and the difference is
+the tree's, not this window's.** The earlier measurement found `ruff check .`
+red with 13 errors and `ruff format --check .` red with 4 files; **on this
+tree both are clean**, measured with the same command and the same
+interpreter. **The measurement wins over the record**: those findings were
+fixed on this tree after that record was written, and the record's own rule —
+*"a record is not evidence"* — says the older reading is stale here. Nothing
+in this window's diff touches a Python file, so it moved neither reading.
+
+## What this window does not decide
+
+- **The verdict is still not re-readable.** It is in the body of `POST /report`
+  and nowhere else, so a reload shows the task and the artefacts but not the
+  verdict: the panel says *"No report has been rendered from this page yet"*.
+  **That is honest, and it is a limit**, and closing it would mean a route
+  that serves the gate's last verdict — a change under `src/`, which this
+  window did not make and the API's shape is not what was being changed.
+- **The forgery the writer window found is untouched**, and so is everything
+  else the gate record left open.
+- **The report's own bytes still print no verdict.** The panel draws the
+  verdict beside the report, not inside it, and the report's text is the
+  report's own voice.

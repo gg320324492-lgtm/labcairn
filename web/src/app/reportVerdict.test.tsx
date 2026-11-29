@@ -13,26 +13,36 @@
  * * The **ledger's** view of one record reaches the screen: the record's
  *   status (`verified_by_rule`) and the verification entries its own log
  *   holds (`c2`, `pass`). The Proposals panel draws both.
- * * The **gate's** view of a set of records reaches no screen. The one
- *   response that carries it — the body of the report render — reaches the
- *   client and is bound by nobody, so the verdict never becomes state and no
- *   component can draw it. **The workbench is a task view**: it draws the
- *   task, its plan, its stages, its sources and its artefacts, and the report
- *   it shows is the artefact and the artefact's own bytes.
+ * * The **gate's** view of a set of records reaches the screen as well. The
+ *   one response that carries it — the body of the report render — is held by
+ *   the page that asked, and the Evidence panel draws it: the verdict, the
+ *   records the gate judged, and the records it did not.
  * * A report the gate **refused** does reach the screen, as the service's own
  *   sentence: the refusal banner carries the gate's message, which names
  *   every objection and the record each one is about.
  *
- * **The second answer is a design, and it is watched as one.** The witness
- * that says the verdict is not on the screen fails if the workbench ever
- * begins to draw it — which is the tree's way of saying that the design
- * moved, and that this file's record must move with it.
+ * **The second answer was a design, and the design moved.** This file first
+ * measured that the workbench **dropped** the verdict — the body reached the
+ * client and was bound by nobody, so the verdict never became state and no
+ * component could draw it. The screen also claimed, in as many words, that
+ * the service exposed no evidence records, which was false: `GET /records`
+ * serves them and the Proposals panel draws them. **A screen that says
+ * something false is the defect**, so the panel now draws the verdict and no
+ * longer claims what is not true.
  *
- * **And the double has to be able to lie.** The witness that says a verdict
- * is absent is worth nothing if the service never sent one, so the fake
+ * **And the double has to be able to lie.** A witness that says a verdict is
+ * on the screen is worth nothing if the service never sent one, so the fake
  * answers a report render with a gate's verdict over records whose ids say
  * what they are, and the witness says that the answer carried one before it
- * says that the screen shows none of it.
+ * says that the screen shows it.
+ *
+ * **What the verdict is, and where it comes from.** The gate's verdict is in
+ * the body of the report render and **nowhere else** — no row holds it, no
+ * event carries it, and the report's own bytes do not print it. So no read can
+ * recover it, and the page that asked is the only place it can be shown. The
+ * witnesses below say so by watching three things: the verdict is on the
+ * screen after a render; it is gone when another task is selected; and a
+ * refused render shows the service's sentence and no verdict.
  */
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -42,6 +52,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
+import type { Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { FakeApi } from '../test/fakeApi'
 
@@ -151,22 +162,101 @@ describe("the ledger's view of one record", () => {
 })
 
 describe("the gate's view of a set of records", () => {
-  it('puts none of the verdict on the screen, though the service answered with one', async () => {
+  it("puts the gate's verdict on the screen, over the records it judged and the ones it did not", async () => {
     await renderTheWorkbench()
 
     await askForTheReport()
 
     // The service really answered with a verdict, over records whose ids say
-    // what they are. A witness that says "it is not on the screen" is worth
+    // what they are. A witness that says "it is on the screen" is worth
     // nothing if the answer never carried one.
     expect(fake.lastReportRendered?.evidence_gate.passed).toBe(true)
     expect(fake.lastReportRendered?.evidence_gate.considered).toEqual([JUDGED_ID])
     expect(fake.lastReportRendered?.unjudged_records).toEqual([UNJUDGED_ID])
 
-    // And the screen shows none of it: the workbench is a task view, and the
-    // report it draws is the artefact and the artefact's own bytes.
-    expect(screen.queryByText(new RegExp(JUDGED_ID))).toBeNull()
-    expect(screen.queryByText(new RegExp(UNJUDGED_ID))).toBeNull()
+    // And the screen shows all of it: the verdict itself, and **both** of
+    // the gate's lists. The two lists are one statement — the records the
+    // gate judged, and the records the report named and the gate did not —
+    // and a reader who saw only one of them could not tell what the other
+    // held.
+    const evidence = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')
+    expect(evidence).not.toBeNull()
+    const body = within(evidence as HTMLElement)
+    expect(body.getByText('passed')).toBeInTheDocument()
+    expect(body.getByText(JUDGED_ID)).toBeInTheDocument()
+    expect(body.getByText(UNJUDGED_ID)).toBeInTheDocument()
+  })
+
+  it('draws a verdict the service did not pass, with the objections it raised', async () => {
+    // The gate's other answer. A gate that refused the set refuses the report,
+    // so a verdict that did not pass is one the service sent anyway — and the
+    // screen must show it as it came, objections included.
+    fake.reportGate = {
+      passed: false,
+      findings: [
+        {
+          evidence_id: JUDGED_ID,
+          kind: 'drift',
+          reason: 'the re-run disagreed with the logged verdict.',
+        },
+      ],
+      considered: [JUDGED_ID],
+    }
+    await renderTheWorkbench()
+
+    await askForTheReport()
+
+    const evidence = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')
+    expect(evidence).not.toBeNull()
+    const body = within(evidence as HTMLElement)
+    expect(body.getByText('did not pass')).toBeInTheDocument()
+    expect(body.getByText('the re-run disagreed with the logged verdict.')).toBeInTheDocument()
+  })
+
+  it('shows no verdict before a report has been rendered', async () => {
+    await renderTheWorkbench()
+
+    // The page has not asked the service anything, so it has no verdict to
+    // show — and a panel that drew one would be drawing a verdict of its own.
+    const evidence = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')
+    expect(evidence).not.toBeNull()
+    const body = within(evidence as HTMLElement)
+    expect(body.getByText(/No report has been rendered from this page yet/)).toBeInTheDocument()
+    expect(body.queryByText(JUDGED_ID)).toBeNull()
+  })
+})
+
+describe('the verdict of a task that is not the one on the screen', () => {
+  /** The id of a second task in the store. */
+  const OTHER_TASK_ID = '0193f0a1-0000-7000-8000-000000000002'
+
+  it('forgets the verdict when another task is selected', async () => {
+    // The double holds a second task, so the page has somewhere else to go.
+    const other: Task = {
+      ...fake.state.task.task,
+      task_id: OTHER_TASK_ID,
+      title: 'The second task',
+      goal: {
+        objective: 'Check the second observation.',
+        success_criterion: 'An answer that names its records.',
+      },
+    }
+    fake.state.tasks = [...fake.state.tasks, other]
+    fake.taskStates.set(OTHER_TASK_ID, { ...fake.state.task, task: other })
+
+    await renderTheWorkbench()
+    await askForTheReport()
+
+    expect(await screen.findByText(JUDGED_ID)).toBeInTheDocument()
+
+    // Another task's gate is a different gate. A verdict left on the screen
+    // beside a task it did not judge is a false screen, and the page's own
+    // rule about showing the database rather than a memory of it forbids it.
+    fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText(JUDGED_ID)).toBeNull()
+    })
   })
 })
 
@@ -187,6 +277,45 @@ describe('a report the gate refused', () => {
     // a report it does not have.
     expect(fake.lastReportRendered).toBeNull()
     expect(fake.lastReportRefusal?.reason).toBe('report_evidence_refused')
+  })
+
+  it('shows no verdict beside the refusal, because a refused report judged nothing', async () => {
+    fake.refuseReport = true
+    fake.reportRefusal = GATE_REFUSAL
+    await renderTheWorkbench()
+
+    const button = await screen.findByRole('button', { name: 'Render the report' })
+    fireEvent.click(button)
+
+    // The service sent a refusal and no body, so the page has no verdict to
+    // draw. A panel that drew one would be drawing a gate's verdict that no
+    // gate gave.
+    const evidence = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')
+    expect(evidence).not.toBeNull()
+    const body = within(evidence as HTMLElement)
+    await waitFor(() => {
+      expect(body.getByText(/The last report render was refused/)).toBeInTheDocument()
+    })
+    expect(body.queryByText(JUDGED_ID)).toBeNull()
+    expect(body.queryByText(UNJUDGED_ID)).toBeNull()
+  })
+})
+
+describe("the panel's own sentence", () => {
+  it('says nothing the tree has measured to be false', async () => {
+    await renderTheWorkbench()
+
+    // The sentence the panel used to carry — *"The service exposes no
+    // evidence records"* — was false, and it was false in the way that
+    // matters: `GET /records` serves them, and the Proposals panel draws
+    // them on this same screen. A screen that says something false is the
+    // defect, so the sentence is watched rather than trusted.
+    expect(screen.queryByText(/The service exposes no evidence records/)).toBeNull()
+    expect(document.body.textContent).not.toContain('exposes no evidence records')
+
+    // And the records really are on the screen, so the claim would have been
+    // false rather than merely stale.
+    expect(await screen.findByText('record rec-rule')).toBeInTheDocument()
   })
 })
 

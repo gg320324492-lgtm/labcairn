@@ -1,12 +1,15 @@
 /**
  * The workbench: the task, drawn.
  *
- * **What state this holds.** Three things, and none of them is a decision
+ * **What state this holds.** Four things, and none of them is a decision
  * about the task: the API's last answer, the outcome of the last request the
- * page made, and whether a request is in flight. What is on the screen is
- * that answer, read again on every render — so what is on the screen is the
- * database's state, and a reload recovers that state rather than a copy of
- * it.
+ * page made, whether a request is in flight, and **the gate's verdict over
+ * the last report this page rendered**. What is on the screen is the
+ * database's state, read again on every render — so a reload recovers that
+ * state rather than a copy of it. The verdict is the exception, and the
+ * exception is the service's own answer to the write that produced it:
+ * **the gate's verdict is not persisted**, so no read can recover it, and the
+ * only honest place for it is beside the answer it came in.
  *
  * **What it changes.** Four things, and each is a write the service asks the
  * session token for: granting a pending approval, asking for the consent an
@@ -22,7 +25,10 @@
  * it does not draw the report's wording. The report says what it says; the
  * workbench shows the artefacts and their preview. It does not decide whether
  * a figure may be drawn either: the Figure panel asks, the Approval panel
- * answers, and the service's refusal is what the screen shows.
+ * answers, and the service's refusal is what the screen shows. **It does not
+ * decide what the gate concluded either** — it draws the gate's own verdict,
+ * over the records the gate judged and the records it did not, exactly as the
+ * service answered it.
  *
  * **And the panels that read for themselves read with it.** The mentor's
  * panels hold their own answers, because their questions carry parameters
@@ -50,6 +56,7 @@ import { ApprovalView } from '../views/ApprovalView'
 import { ArtefactsView } from '../views/ArtefactsView'
 import { EventsView } from '../views/EventsView'
 import { EvidenceView } from '../views/EvidenceView'
+import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
 import { GuidanceView } from '../views/GuidanceView'
 import { IssuesView } from '../views/IssuesView'
@@ -84,6 +91,7 @@ const IDLE: ActionState = { granting: false, rendering: false, selecting: false,
 export function Workbench(): JSX.Element {
   const { reads, readAgain, readCycle } = useWorkbench(api)
   const [action, setAction] = useState<ActionState>(IDLE)
+  const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
 
   const onGrant = useCallback(
     (approvalId: string) => {
@@ -107,18 +115,30 @@ export function Workbench(): JSX.Element {
   const onRenderReport = useCallback(() => {
     setAction({ ...IDLE, rendering: true })
     void api.post<ReportRendered>(REPORT_RENDER_PATH, reportRenderBody()).then(
-      () => {
+      (rendered) => {
         setAction(IDLE)
         // The artefact list is the answer, not this page's memory of the
         // receipt the POST returned: the revision the service wrote is a
         // record, and the screen shows records.
         readAgain()
+        // The gate's verdict is the one thing in that answer that no read can
+        // recover: it is in this body and nowhere else — no row holds it, no
+        // event carries it, and the report's own bytes do not print it. So
+        // the page keeps the service's answer, verbatim, and draws it.
+        setVerdict({
+          kind: 'judged',
+          gate: rendered.evidence_gate,
+          unjudged: rendered.unjudged_records ?? [],
+        })
       },
       (error: unknown) => {
         // A refused report writes nothing, so the only thing worth showing is
         // the service's own reason — including the common one, that this task
         // holds no record a report may carry.
         setAction({ ...IDLE, refusal: describeError(error).message })
+        // A refused render judged nothing, so there is no verdict to show and
+        // the panel says the refusal is the service's own sentence.
+        setVerdict({ kind: 'refused' })
       },
     )
   }, [readAgain])
@@ -129,6 +149,10 @@ export function Workbench(): JSX.Element {
       void api.post<Health>(API_PATHS.taskSelect, taskSelectBody(taskId)).then(
         () => {
           setAction(IDLE)
+          // The verdict belongs to the task that was rendered, and another
+          // task's gate would be a different gate: the page forgets it rather
+          // than showing it beside the task that was not judged.
+          setVerdict({ kind: 'none' })
           // Read everything again rather than marking the task selected here:
           // the service's answer is the binding, and the page's guess at it is
           // not. The event panel is keyed by the bound task, so this also
@@ -196,7 +220,7 @@ export function Workbench(): JSX.Element {
       <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
       <FigureView sources={reads.sources} onChanged={readAgain} />
       <SourcesView sources={reads.sources} />
-      <EvidenceView plan={reads.plan} steps={reads.steps} />
+      <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
       <ArtefactsView artifacts={reads.artifacts} />
       <VersionSelect artifacts={reads.artifacts} />
       <RevisionsView artifacts={reads.artifacts} />
