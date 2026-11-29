@@ -104,6 +104,18 @@ reach.
 Half the evidence machinery describes a state the product cannot reach. At
 the commit named above:
 
+> **This section is now half false, and the closing at the end of this record
+> says which half.** The verify door has since been wired, so the state is
+> reachable — and every item below was **measured** against a rule-verified
+> record. The measurements are in
+> **`docs/acceptance/LC-P4-PILOT-gate-on-rule-verified-record-2026-11-29.md`**,
+> and the short version is: **the three items this section called dead are
+> live**, the store's `advance` preconditions and `UPGRADING_CHECKS` are live
+> with them, the schema's CHECK is doing work, and the one item that is
+> **still only described** is the web workbench's own read path — the frontend
+> still meets the state in a test double. Read the list below as the state at
+> the commit named above, and the closing section as what is true after it.
+
 - **`CITABLE_STATUSES`** (`evidence/states.py:87`) holds
   `{verified_by_rule, user_attested}`. Only its `user_attested` half is
   reachable. The set is consumed by the store (`_require_supported_identifiers`
@@ -149,6 +161,11 @@ window's fix added `_the_source_still_supports`, which *is* live for
 
 ## What was not measured
 
+> **This list has been measured since it was written, and the items say who
+> closed them.** The items below carry their own closing notes, and the one
+> that had no closing note — **what the gate does with a record in the
+> state** — is closed by the section at the end of this record.
+
 - **Behaviour under a writer outside the product.** A SQL client or a
   future code path could insert a `verified_by_rule` row directly; the
   model, the store boundary and the schema each hold one of the three
@@ -165,6 +182,17 @@ window's fix added `_the_source_still_supports`, which *is* live for
   **a writer that lands a located row *and* a forged passing log entry
   produces a record the product reads, the store never saw, and the report's
   evidence gate accepts with no finding at all.**
+- **What the evidence gate does with a record in the state.** The gap
+  closed; what the gate does with a record once it is in the state was not
+  measured by the closing window, which measured the door.
+
+  **Closed by the gate window, and the answer is that the gate
+  re-verifies.** It re-runs the check the log records and compares, and a
+  disagreement is a `drift` finding that refuses the report. The three items
+  the gap made dead are live, and the measurement — including what is still
+  only described — is in
+  `docs/acceptance/LC-P4-PILOT-gate-on-rule-verified-record-2026-11-29.md`
+  and in the closing section at the end of this record.
 - **The analysis pipeline.** `labcairn.analysis` registers operators and
   renders charts, and its manifests bind a run's inputs and outputs — but it
   appends nothing to any evidence record's log. The option the owner may
@@ -1348,5 +1376,53 @@ that a red is measured and named rather than silenced, and because the fix
 is a **runner's** measurement — `python .github/remeasure_shards.py
 <run-id>` — which this window cannot make and this window was told not to
 start a CI run for. **No value in this record depends on that witness.**
+
+## The gap closed a second time — what the gate does with the state
+
+**The item this section closes.** The verify door's own section above says
+what was wired; it did not say **what the evidence machinery does with a
+record once it is in the state**. The item was: *"nothing has measured what
+the gate actually does with it"*, and the machinery-by-machinery section
+above named three things the gap made dead — the second half of
+`CITABLE_STATUSES`, the gate's **C2 and C3 re-verification**, and the middle
+member of `FINDING_STATUSES`.
+
+**The answer, and the record that holds the measurement.**
+`docs/acceptance/LC-P4-PILOT-gate-on-rule-verified-record-2026-11-29.md`.
+In short:
+
+- **The gate re-verifies; it does not take the logged verdict as it stands.**
+  It re-runs the check the log records and compares. A disagreement is a
+  finding in its own right — kind `drift`, naming the check, the verdict the
+  log records and the verdict the re-run reaches — and the gate refuses, and
+  cites nothing.
+- **The gate re-runs C1, C2 and C3 alike.** The reason this could not be
+  measured before is the reason it can be measured now: a product-written log
+  used to hold at most a C4 entry, and C4's only verdict is `not_checked`, so
+  there was nothing to re-run. The door puts a **C1, C2 or C3 pass** into a
+  log the gate will read.
+- **The three dead items are live.** A rule-verified record is judged by the
+  gate and is citable; a record verified by C2 or C3 is re-verified by that
+  same check, and a moved quotation or a moved number is a `drift` finding;
+  and a report **states** a rule-verified record as a finding, with its
+  status beside it — measured end to end through the CLI, so the state is
+  reachable in a report the product produced and not only in a test that
+  builds the record by hand.
+- **What is still only described:** the **web workbench's own read path**. The
+  frontend still meets the state in its test double, and nothing has measured
+  the workbench reading a rule-verified record.
+- **What this does not close:** the forgery the writer window found. A writer
+  outside the product that lands a located row and a forged passing log entry
+  still produces a record the gate accepts with no finding, for a forged
+  **C1** pass whose anchor resolves — the gate's re-verification is only as
+  strong as the checks it re-runs. The new record adds the other half of that
+  finding: a forged **C2 or C3** pass *is* caught, because re-running C2 or
+  C3 compares the quotation or the number against the source and finds them
+  wanting. That asymmetry was not stated in the writer window's account.
+
+**The witness.** `tests/test_evidence_rule_verified_gate.py` — seven tests,
+each a property the tree should hold, each **mutation-checked** (six
+mutations, six reds, the source restored byte-for-byte after each), and each
+red for its own property rather than for lint or an import error.
 
 
