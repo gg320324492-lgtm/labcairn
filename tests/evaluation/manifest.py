@@ -721,6 +721,12 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_deadlines.py": (REPOSITORY_CLASS, "repository-gate"),
     # The scope the tree holds itself to: the checker, and what it covers.
     "test_type_check_scope.py": ("e2e", "fresh-install"),
+    # The gate on a record a rule verified: it re-verifies, and a
+    # disagreement is a drift finding that refuses the report.
+    "test_evidence_rule_verified_gate.py": ("negative", "outdated-checkpoint"),
+    # The relocation that gives a drifted claim back its claimable state.
+    "test_claim_relocation.py": ("integration", "event-append"),
+    "test_claim_relocation_surfaces.py": ("e2e", "cli-task"),
     "test_child_encodings.py": ("unit", "typed-contracts"),
     "test_parallel_temp_isolation.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_readme_accuracy.py": (REPOSITORY_CLASS, "repository-gate"),
