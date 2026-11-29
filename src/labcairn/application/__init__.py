@@ -66,6 +66,7 @@ Operation                  Capability
 ``record_model_proposal``  ``source.inventory``
 ``attest_claim``           ``source.inventory``
 ``verify_claim``           — (the record's own log)
+``relocate_claim``         ``source.inventory``
 ``confirm_proposal``       ``source.inventory``
 ``claim_extraction_use``   ``model.request``
 ``extract_claim``          ``model.request``
@@ -247,6 +248,7 @@ from labcairn.application.context import ApplicationContext
 from labcairn.application.events import EventPage, read_events
 from labcairn.application.evidence import (
     ClaimRecorded,
+    ClaimRelocated,
     ClaimRequest,
     ClaimVerified,
     ProposalSettled,
@@ -257,6 +259,7 @@ from labcairn.application.evidence import (
     list_task_records,
     record_claim,
     record_model_proposal,
+    relocate_claim,
     verify_claim,
 )
 from labcairn.application.extraction import (
@@ -412,6 +415,7 @@ __all__ = [
     "CheckOutcome",
     "ClaimExtractionBackend",
     "ClaimRecorded",
+    "ClaimRelocated",
     "ClaimRequest",
     "ClaimVerified",
     "ConfirmationRecorded",
@@ -519,6 +523,7 @@ __all__ = [
     "record_response",
     "record_revision_events",
     "record_version",
+    "relocate_claim",
     "render_report",
     "request_approval",
     "request_outbound_resolution",

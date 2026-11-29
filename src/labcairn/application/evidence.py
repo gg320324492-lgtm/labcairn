@@ -114,6 +114,7 @@ from labcairn.evidence.cite_support import LocationResolution
 from labcairn.evidence.index import LabCairnIndex, load_anchor, locator_from_key
 from labcairn.evidence.record import EvidenceRecord
 from labcairn.evidence.states import (
+    CITABLE_STATUSES,
     CheckKind,
     EvidenceCreator,
     EvidenceKind,
@@ -129,6 +130,7 @@ from labcairn.evidence.store import (
     load_record,
     load_task_records,
     record_for_span,
+    relocate_record,
     supersede_record,
 )
 from labcairn.material.addressing import LocatorKeyError, render_locator_key
@@ -144,6 +146,7 @@ __all__ = [
     "PROPOSAL_VERDICTS",
     "ClaimAttested",
     "ClaimRecorded",
+    "ClaimRelocated",
     "ClaimRequest",
     "ClaimVerified",
     "ProposalSettled",
@@ -154,6 +157,7 @@ __all__ = [
     "list_task_records",
     "record_claim",
     "record_model_proposal",
+    "relocate_claim",
     "verify_claim",
 ]
 
@@ -414,6 +418,21 @@ class ClaimVerified(Result):
     check: CheckKind
 
 
+class ClaimRelocated(Result):
+    """The claim as it now stands, bound to the material's current bytes.
+
+    **The old status is on the result**, because the move is a step backwards
+    and a reader who saw only the new record would not know that a rule had
+    verified this claim before its material moved. ``previous_status`` is what
+    the record was, and the record's own log says why it is no longer that.
+    """
+
+    record: EvidenceRecord
+    previous_status: VerificationStatus
+    source_id: str
+    bound_source_sha256: str
+
+
 class ProposalSettled(Result):
     """A model's proposal, and the person's word about it.
 
@@ -619,6 +638,195 @@ def verify_claim(
         ) from error
     session.commit()
     return ClaimVerified(record=verified, check=check)
+
+
+def relocate_claim(
+    context: ApplicationContext,
+    evidence_id: str,
+    *,
+    now: datetime | None = None,
+) -> ClaimRelocated:
+    """Make a record whose material moved claimable again.
+
+    **This is the remedy the report's own refusal names.** When a report is
+    refused over a source that has moved, the refusal says: *"Ingest the
+    material again, then re-verify or re-attest the claims it carries."* The
+    first half works -- the ingestion moves the ledger's row -- and the second
+    half did not: ``verified_by_rule -> verified_by_rule`` and
+    ``user_attested -> user_attested`` are both refused, and the only state
+    either a rule's pass or a person's word can be written from is
+    ``extracted``, which nothing could reach
+    (``docs/acceptance/LC-P4-PILOT-round-replay-2026-11-28.md`` §6).
+
+    **What this operation does, in one transaction.** It re-binds the record's
+    anchors to the bytes the source holds **now**, moves the record back to
+    ``extracted`` -- the state the verify door and the attestation door both
+    write from -- and records in the log that the old binding was abandoned.
+    The claim is then claimable again: the caller re-verifies or re-attests it
+    through the doors that already exist, and those doors judge the **new**
+    bytes.
+
+    **Why the binding moves and not only the status.** A record names three
+    hashes: the source's current one, the anchor's ``bound_source_sha256``,
+    and the record's own ``source_content_hash``. C1 compares all three, and
+    the index reads the text at an address **under the hash the anchor was
+    bound to**. A record whose material was re-ingested therefore still cites
+    the old bytes: moving the status alone would leave a record that is
+    ``extracted`` and resolves nowhere, and the verify door would refuse it
+    with C1's own answer. So the operation moves the binding first and the
+    status follows.
+
+    **The material must have been ingested again.** The bytes this operation
+    binds to are the ones the ledger holds for the source, and the ledger holds
+    them only after an ingestion. A source whose row still carries the old
+    digest has not moved in the ledger's account, and there is nothing to
+    re-bind to -- the refusal says so and names the two digests.
+
+    **What it does not do.** It does not verify the claim and it does not
+    attest it: the record comes back as ``extracted``, which is a record that
+    is located and copied out and no more, and only the verify door and the
+    attestation door can make it citable again. It does not re-read the
+    material's quoted text either -- what is actually at the address is the
+    reader's question, and C2's to answer.
+
+    **The record must be this task's.** A record belongs to the task whose
+    material it cites, and a context bound to one task may not move another
+    task's record.
+
+    :raises ApplicationRefusedError: no such record; the record belongs to
+        another task; the record cites no address to re-bind; the material has
+        not been ingested again; the record was superseded; or the ledger
+        refused the move.
+    """
+    moment = now if now is not None else datetime.now(UTC)
+    session = context.store.session
+    connection = session.connection()
+    record = load_record(connection, evidence_id)
+    if record is None or record.task_id != str(context.task_id):
+        # One refusal for both: a record in another task is not a record this
+        # task's operator can see, and saying which of the two it is would let
+        # a context probe another task's ledger.
+        raise ApplicationRefusedError(
+            ApplicationRefusal.EVIDENCE_NOT_FOUND,
+            f"the ledger holds no record with the id {evidence_id!r} for this task.",
+        )
+    if not record.anchor_ids:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ADDRESS_NOT_FOUND,
+            f"the record {evidence_id!r} names no address, so there is nothing to "
+            "re-bind. A record that cites nothing was never located, and nothing "
+            "about its material moving can make it located.",
+        )
+    if record.status is VerificationStatus.EXTRACTED:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ARGUMENTS_INVALID,
+            f"the record {evidence_id!r} is already 'extracted', so it is already "
+            "claimable: re-verify it or attest it, which is what the doors for "
+            "those are for. A relocation of a record that is already claimable "
+            "would write a move that says nothing.",
+        )
+    if record.status not in CITABLE_STATUSES:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ARGUMENTS_INVALID,
+            f"the record {evidence_id!r} is {record.status.value!r}, and ADR-0004 "
+            "Contract 2 lets a change of mind go back through 'extracted' only "
+            "from the two citable states. A record in any other state is not "
+            "citable, so nothing about it needs repairing.",
+        )
+
+    anchor = load_anchor(connection, record.anchor_ids[0])
+    if anchor is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ADDRESS_NOT_FOUND,
+            f"the record {evidence_id!r} names the anchor {record.anchor_ids[0]!r}, "
+            "which the ledger does not hold, so there is nothing to re-bind.",
+        )
+    with store_refusals():
+        source = load_source(session, anchor.source_id)
+    if source is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.SOURCE_NOT_FOUND,
+            f"the ledger holds no source with the id {anchor.source_id!r}.",
+        )
+    _require_inventory(context, source)
+
+    previous = record.status
+    previous_hash = record.source_content_hash
+    bound_hash = anchor.bound_source_sha256
+    current_hash = source.content_sha256
+    anchor_is_current = bound_hash == current_hash
+    record_is_current = previous_hash == current_hash
+    if anchor_is_current and record_is_current:
+        # The ledger's row holds the bytes the record was written against, so
+        # nothing moved as far as the ledger knows. Either nothing moved at
+        # all, or the file moved and the ledger has not been told -- and the
+        # ledger only learns that a file moved when it reads the file again.
+        raise ApplicationRefusedError(
+            ApplicationRefusal.RELOCATION_NOT_DRIFTED,
+            f"the record {evidence_id!r} is not drifted: its anchor is bound to "
+            f"{bound_hash} and its own extracted hash is {previous_hash}, and the "
+            f"ledger's source row holds {current_hash}. Nothing has moved, so "
+            "there is nothing to re-bind. Ingest the material again first -- the "
+            "ledger only learns that a file moved when it reads the file again "
+            "-- and then relocate the claim. Nothing was written.",
+        )
+    if anchor_is_current != record_is_current:
+        # One of the two names the current bytes and the other does not, so
+        # the record and its anchor disagree about which bytes they were
+        # written against. A relocation would have to choose between them, and
+        # choosing would be the operation's own judgement about a fact the
+        # ledger already contradicts itself on.
+        raise ApplicationRefusedError(
+            ApplicationRefusal.RELOCATION_NOT_DRIFTED,
+            f"the record {evidence_id!r} is bound to {bound_hash} while the "
+            f"ledger's source row holds {current_hash}, but the record's own "
+            f"extracted hash is {previous_hash}: the record and the anchor "
+            "disagree about which bytes they were written against, and a "
+            "relocation would have to choose between them. Nothing was written.",
+        )
+
+    # The address has to answer in the bytes the record is about to be bound
+    # to. A material that was edited so the passage is gone has no claimable
+    # claim at that address, and a relocation that bound it anyway would leave
+    # a record that is 'extracted' and resolves nowhere -- a state Contract 2
+    # does not allow.
+    locator_key = render_locator_key(anchor.locator)
+    provisional = anchor.model_copy(
+        update={"bound_source_sha256": source.content_sha256, "created_at": moment}
+    )
+    located = LabCairnIndex(connection).locate(provisional)
+    if located is None or located.resolution is not LocationResolution.RESOLVED:
+        resolution = "unaddressable" if located is None else located.resolution.value
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ADDRESS_NOT_FOUND,
+            f"the ledger holds no text at {locator_key!r} in the bytes "
+            f"{source.source_id!r} currently holds: the address is {resolution}. "
+            "The material moved and the passage did not come with it, so there "
+            "is no claim to make claimable again at that address. Nothing was "
+            "written.",
+        )
+    excerpt_sha256 = _sha256(located.text or "")
+    try:
+        relocated = relocate_record(
+            connection,
+            evidence_id,
+            bound_source_sha256=source.content_sha256,
+            excerpt_sha256=excerpt_sha256,
+            relocated_at=moment,
+        )
+    except LedgerError as error:
+        session.rollback()
+        raise ApplicationRefusedError(
+            ApplicationRefusal.RELOCATION_REFUSED,
+            f"the ledger refused the relocation: {error}. Nothing was written.",
+        ) from error
+    session.commit()
+    return ClaimRelocated(
+        record=relocated,
+        previous_status=previous,
+        source_id=source.source_id,
+        bound_source_sha256=source.content_sha256,
+    )
 
 
 def confirm_proposal(

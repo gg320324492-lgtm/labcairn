@@ -65,7 +65,7 @@ from typing import Final
 from sqlalchemy import text as sql_text
 from sqlalchemy.engine import Connection
 
-from labcairn.evidence.catalog import is_registered_rule
+from labcairn.evidence.catalog import checker_id_for, is_registered_rule
 from labcairn.evidence.checks.c2 import quotation_match
 from labcairn.evidence.cite_support import LocationResolution, SourceIndex, Verdict
 from labcairn.evidence.identifiers import ResolutionState, load_identifier
@@ -89,7 +89,9 @@ __all__ = [
     "detect_conflicts",
     "load_record",
     "load_task_records",
+    "rebind_anchor",
     "record_for_span",
+    "relocate_record",
     "supersede_record",
 ]
 
@@ -626,6 +628,208 @@ def attest(
     return final
 
 
+def rebind_anchor(
+    connection: Connection,
+    anchor_id: str,
+    *,
+    bound_source_sha256: str,
+    excerpt_sha256: str | None,
+    bound_at: dt.datetime,
+) -> None:
+    """Bind the anchor *anchor_id* to new bytes, keeping its id and its address.
+
+    A record whose material moved is not re-anchored by writing a second anchor
+    row: the record cites *this* anchor id, and a row it does not cite would
+    leave every reader looking at the drifted one. The binding is the part of
+    the anchor that says *which bytes* the address was made against, so the
+    binding is what moves. The id is the address's identity in the ledger and
+    the locator is the address itself -- neither is changed by a re-ingest, and
+    neither is changed here.
+
+    **The log is not touched here.** A re-binding is not a verification: the
+    checks that judge the new bytes are run afterwards, by the doors that write
+    the citable statuses, and their verdicts -- whatever they are -- are the
+    audit rows that matter. :func:`relocate_record` is what says, in the
+    record's own log, that the old binding was abandoned.
+    """
+    updated = connection.execute(
+        sql_text(
+            "UPDATE source_anchors SET bound_source_sha256 = :sha, excerpt_sha256 = :excerpt,"
+            " created_at = :at WHERE anchor_id = :aid"
+        ),
+        {
+            "sha": bound_source_sha256,
+            "excerpt": excerpt_sha256,
+            "at": bound_at,
+            "aid": anchor_id,
+        },
+    )
+    if updated.rowcount == 0:
+        raise UnknownRecordError(f"no anchor with id {anchor_id!r}")
+
+
+def relocate_record(
+    connection: Connection,
+    evidence_id: str,
+    *,
+    bound_source_sha256: str,
+    excerpt_sha256: str | None,
+    relocated_at: dt.datetime,
+) -> EvidenceRecord:
+    """Move a record back to ``extracted``, bound to the bytes as they stand.
+
+    ADR-0004 I1 says a change of mind goes back through ``extracted``, and
+    Contract 2's table lists ``verified_by_rule -> extracted`` and
+    ``user_attested -> extracted`` for exactly that. **Those two transitions
+    are the ones the report's own remedy names and no surface could perform**
+    (``docs/acceptance/LC-P4-PILOT-round-replay-2026-11-28.md`` §6), and
+    this function is the store's writer for them.
+
+    **Why the record has to be re-bound, and not merely moved.** A record
+    names three hashes: the source's current one, the anchor's
+    ``bound_source_sha256``, and the record's own ``source_content_hash``. C1
+    compares all three, and ``locate_anchor`` reads the text at an address
+    **under the hash the anchor was bound to**. So a record whose material was
+    re-ingested still cites the old bytes: moving its status alone would
+    leave a record that is ``extracted`` and still resolves nowhere, and the
+    verify door would refuse it with C1's own answer. The binding is what
+    moves here, and the status follows it.
+
+    **This is not a silent refresh.** I4 invalidates a record whose source
+    hash stops matching; it does not say the record may be pointed at new
+    bytes without saying so. So the move is explicit, it happens only on a
+    record the caller names, and **the old verdicts stay in the log** -- they
+    are the history of what was true of the old bytes, and the gate compares
+    the new run against them. A gate that could not see them would have
+    nothing to say about whether the claim still holds.
+
+    **The old verdicts stop counting, and the log says so.** The preconditions
+    read the **latest** verdict of each check, not any of them, so a pass
+    earned against the old bytes cannot carry a record into a citable status
+    again. For that to be true the log has to say which verdict is the latest,
+    and it does: the move appends an entry for each check whose earlier
+    verdict it abandons.
+
+    **That entry says ``not_checked``, and the reason is that it is the
+    truth.** The check did not run against the new bytes, so it has no
+    conclusion about them; ``not_checked`` is the vocabulary's own word for
+    exactly that, and a failure would be a lie -- it would say the check ran
+    and rejected the material, which nobody knows. The lie would also be
+    expensive twice over: a ``fail`` on C3 would make the record *conflict*
+    with a sibling whose C3 passed (the store's conflict rule reads the
+    latest C3 verdict, and two records cannot both be right about a cell that
+    one of them never looked at), and a ``fail`` in any upgrading check would
+    open the door to ``extracted -> unsupported``, which is the state that
+    says the material does not support the claim. After a relocation the
+    material has not been judged at all, and the log says so.
+
+    **The record's own span is not re-read.** The text the record quotes is
+    the text it claims; a re-binding says the address is worth looking at
+    again, and what is actually there is the reader's question to answer
+    (C2's). This function moves the binding and the status, and nothing else.
+
+    :raises UnknownRecordError: no record with that id.
+    :raises LedgerError: the transition is not on Contract 2's table, or the
+        record names no anchor to re-bind.
+    """
+    record = load_record(connection, evidence_id)
+    if record is None:
+        raise UnknownRecordError(f"no record with id {evidence_id!r}")
+    _require_transition(record.status, VerificationStatus.EXTRACTED)
+    if not record.anchor_ids:
+        raise LedgerError(
+            f"the record {evidence_id!r} names no anchor, so there is nothing to "
+            "re-bind. A record that cites nothing is not extracted, and ADR-0004 "
+            "Contract 2 requires at least one anchor resolving under C1."
+        )
+    if record.superseded_by is not None:
+        raise LedgerError(
+            f"the record {evidence_id!r} was superseded by {record.superseded_by!r}. "
+            "A superseded record is kept as history and is not re-bound: the "
+            "record that replaced it is the one that carries the claim forward."
+        )
+    for anchor_id in record.anchor_ids:
+        rebind_anchor(
+            connection,
+            anchor_id,
+            bound_source_sha256=bound_source_sha256,
+            excerpt_sha256=excerpt_sha256,
+            bound_at=relocated_at,
+        )
+    append_verification(
+        connection,
+        evidence_id,
+        VerificationRecord(
+            check=CheckKind.C1,
+            checker_id=checker_id_for(CheckKind.C1),
+            outcome=CheckOutcome.NOT_CHECKED,
+            detail=(
+                f"the record was re-bound to the source's current bytes "
+                f"({bound_source_sha256}) and returned to 'extracted'. The verdict "
+                "it held before this move was earned against the bytes the source "
+                "no longer holds, and C1 has not run against the new bytes yet"
+            ),
+            checked_at=relocated_at,
+        ),
+    )
+    # Every other upgrading check the record has a verdict for is abandoned
+    # the same way. A C2 pass earned against the old bytes says nothing about
+    # the new ones, and a precondition that read the whole log would let it
+    # carry the record back into a citable status -- a record marked
+    # ``verified_by_rule`` on the strength of a verdict nobody made about the
+    # bytes it cites. **C4 is not among them**: it is a person's attestation,
+    # its only outcome is ``not_checked``, and what it asserted was the
+    # person's word rather than a rule's verdict. The status is what carries
+    # that, and the status has just moved away from ``user_attested``.
+    for check in sorted(
+        (
+            entry.check
+            for entry in record.verification_log
+            if entry.check in UPGRADING_CHECKS and entry.check is not CheckKind.C1
+        ),
+        key=lambda member: member.value,
+    ):
+        append_verification(
+            connection,
+            evidence_id,
+            VerificationRecord(
+                check=check,
+                checker_id=checker_id_for(check),
+                outcome=CheckOutcome.NOT_CHECKED,
+                detail=(
+                    f"the record was re-bound to the source's current bytes "
+                    f"({bound_source_sha256}) and returned to 'extracted'. This "
+                    f"check's earlier verdict was earned against the bytes the "
+                    "source no longer holds, and this check has not run against "
+                    "the new bytes yet"
+                ),
+                checked_at=relocated_at,
+                # A C2 entry has to declare how lenient its comparison was.
+                # This one is not a comparison at all -- it is the record of a
+                # verdict being abandoned -- so it declares the strictest
+                # profile there is, and the detail says what the entry is.
+                normalization_profile=(
+                    NormalizationProfile.EXACT if check is CheckKind.C2 else None
+                ),
+            ),
+        )
+    connection.execute(
+        sql_text(
+            "UPDATE evidence_records SET status = :status, source_content_hash = :sha"
+            " WHERE evidence_id = :eid"
+        ),
+        {
+            "status": VerificationStatus.EXTRACTED.value,
+            "sha": bound_source_sha256,
+            "eid": evidence_id,
+        },
+    )
+    final = load_record(connection, evidence_id)
+    if final is None:  # pragma: no cover
+        raise UnknownRecordError(f"no record with id {evidence_id!r}")
+    return final
+
+
 def detect_conflicts(connection: Connection, record: EvidenceRecord) -> tuple[str, ...]:
     """The other records that conflict with *record*, by ADR-0004 A5's rule.
 
@@ -684,6 +888,42 @@ def detect_conflicts(connection: Connection, record: EvidenceRecord) -> tuple[st
 # --------------------------------------------------------------------------- #
 
 
+def _latest_upgrading_verdicts(record: EvidenceRecord) -> tuple[VerificationRecord, ...]:
+    """The **most recent** verdict of each upgrading check, and only those.
+
+    A record's log is append-only, so it holds every verdict the record ever
+    earned -- including the ones earned against bytes the source no longer
+    holds. Which of them counts is the question, and the answer is the
+    **latest**: a check that passed yesterday and failed today has not passed,
+    and a precondition that read the whole log would read a pass that has been
+    contradicted since.
+
+    This matters because of :func:`relocate_record`. It re-binds a record to
+    new bytes and leaves the old verdicts in place -- they are the history of
+    what was true of the old bytes -- and it writes its own entry for each
+    check whose verdict it abandons. That entry is the most recent one for
+    that check, so the pass earned against the old bytes stops counting.
+    Reading "any pass" would let the verify door mark a record verified on a
+    check that has since failed, which is the defect the relocation was built
+    to end.
+
+    **The gate reads the same way** (see
+    :func:`labcairn.evidence.gate._logged_outcomes`), so the two cannot
+    disagree about which entry is the record's current verdict: a record that
+    was relocated and then re-verified is judged on its new verdict, and the
+    abandoned one does not make the two disagree.
+
+    One entry per check: the most recent verdict of C1, of C2 and of C3, each
+    kept only when it is a pass. A check with no entry at all is not a pass.
+    """
+    latest: dict[CheckKind, VerificationRecord] = {}
+    for entry in record.verification_log:
+        if entry.check not in UPGRADING_CHECKS:
+            continue
+        latest[entry.check] = entry
+    return tuple(entry for entry in latest.values() if entry.outcome is CheckOutcome.PASS)
+
+
 def _require_transition(current: VerificationStatus, target: VerificationStatus) -> None:
     allowed = ALLOWED_TRANSITIONS[current]
     if target not in allowed:
@@ -713,11 +953,7 @@ def _require_precondition(
         return
 
     if target is VerificationStatus.VERIFIED_BY_RULE:
-        passing = [
-            entry
-            for entry in record.verification_log
-            if entry.check in UPGRADING_CHECKS and entry.outcome is CheckOutcome.PASS
-        ]
+        passing = _latest_upgrading_verdicts(record)
         if not passing:
             raise LedgerError(
                 "Contract 2: extracted -> verified_by_rule requires a "

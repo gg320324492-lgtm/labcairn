@@ -510,6 +510,86 @@ operation.
   the writer window measured it, and what it found is the section below. The
   new door does not close that line, and does not pretend to.
 
+## The door beside this one: the relocation, and what it costs
+
+**This section is a later window's account**, written after the closing
+window wired the verify door. It records a door that stands **next to** this
+one, because the two are the same shape and the same question.
+
+**What the measurement found.** A later replay of the pilot round on the
+tree as it stands measured that **a task whose material moved could not
+produce a report again** (`docs/acceptance/LC-P4-PILOT-round-replay-2026-11-28.md`
+§6, and §6.1 for the closing). The report's own refusal names a remedy — the
+old wording was *"Ingest the material again, then re-verify or re-attest the
+claims it carries"* — and the round followed that sentence exactly on the
+pilot's own records: the ingest works, and **every step after it refuses**.
+`verified_by_rule → verified_by_rule` and `user_attested → user_attested` are
+both refused, and the only state a rule's pass or a person's word can be
+written from is `extracted`, which **nothing could reach**.
+
+**So the missing transitions were `verified_by_rule → extracted` and
+`user_attested → extracted`** — legal in ADR-0004 Contract 2's table, with
+no writer anywhere under `src/`. That is the same shape as this record's
+finding, one step further along the state machine: this record found the
+*only* writer of `verified_by_rule` had no caller; the round found the
+*only* way back out of `verified_by_rule` had no caller either.
+
+**What it cost, measured.**
+
+* **One application operation, one store writer, two surfaces.** The store
+  stays the only writer of `evidence_records.status`; the surfaces reach the
+  layer the way they reach `verify_claim`. The door is named
+  `task claim-relocate` and `POST /records/{id}/relocate`.
+* **One operation, not two.** The obvious reading is that the remedy needs
+  a step to re-bind the bytes and another to move the status. It does not:
+  a record names three hashes and `locate_anchor` reads the text **under the
+  hash the anchor was bound to**, so after a re-ingest the old anchor
+  resolves nowhere and the binding *has* to move with the status. One
+  operation.
+* **The old verdict must stop counting, and the log has to say so.** The log
+  is append-only, so the pass earned against the old bytes is still there;
+  the preconditions read the **latest** verdict of each check, and the
+  relocation writes its own entry for each check it abandons. **That entry
+  says `not_checked`, and the reason is that it is the truth**: the check
+  did not run against the new bytes, so it has no conclusion about them.
+  Writing `fail` there — the first implementation's choice — is a lie, and
+  it is expensive twice over: a `fail` on C3 would make the record
+  *conflict* with a sibling whose C3 passed, and a `fail` in any upgrading
+  check would open the door to `extracted → unsupported`.
+* **The remedy's wording changed**, from two steps to three: *"Ingest the
+  material again, then relocate the claims it carries, then re-verify or
+  re-attest them."* The two-step sentence was not wrong about the world; it
+  was incomplete about its own remedy.
+* **A shard re-measure and one CI run in the end-of-batch PR** — the same
+  cost this record's option A named, for the same reason: the numbers must
+  come from a runner.
+
+**What the owner is now choosing between.** The measurement closed the gap
+and did **not** settle the question, and the two answers are both real:
+
+* **Build the door** — what was done. A record whose material moved can be
+  made claimable again, and the report can then be written.
+* **Do not build it, and change the refusal's wording instead**: say plainly
+  that a record whose material moved is not repairable and must be recorded
+  again from scratch. This is a real answer, it is cheaper, and it was
+  available at the time the gap was measured. **The measurement does not
+  choose between them**, and the round's own finding is only about which
+  transitions had no writer — not about whether a door should exist.
+
+**One consequence the owner should weigh.** A record that was citable and is
+now `extracted` is not citable, so the report's gate refuses the task until
+the record is verified again: a task that moved its material needs **two**
+passes over its claims, not one. And the **attestation door is unchanged** —
+`user_attested → extracted` is legal and now has a writer, but the move does
+not re-attest, because a person's word is about bytes they read and the
+bytes have moved.
+
+**The witnesses.** `tests/test_claim_relocation.py` (the operation) and
+`tests/test_claim_relocation_surfaces.py` (the console command and the API
+route, and the report written afterwards through the console script). Both
+are mutation-checked: eight mutations of the worktree's own source, each
+turned the witness that owns its property red.
+
 ## The writer outside the product
 
 **This section closes the last open item of "What was not measured" above.**

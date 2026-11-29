@@ -93,6 +93,7 @@ from labcairn.application import (
     ArtifactView,
     ClaimExtractionBackend,
     ClaimRecorded,
+    ClaimRelocated,
     ClaimRequest,
     ClaimVerified,
     ExtractClaimRequest,
@@ -129,6 +130,7 @@ from labcairn.application import (
     read_steps,
     read_task_state,
     record_claim,
+    relocate_claim,
     render_report,
     request_approval,
     run_figure,
@@ -600,6 +602,35 @@ def post_record_verification(
     rule's pass — the caller names the check.
     """
     return verify_claim(context, evidence_id, check=body.check)
+
+
+@router.post(
+    "/records/{evidence_id}/relocate",
+    response_model=ClaimRelocated,
+    tags=["evidence"],
+)
+def post_record_relocation(
+    evidence_id: str,
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> ClaimRelocated:
+    """Make a claim whose material moved claimable again.
+
+    The layer's own operation and the layer's own result, so the record this
+    route moves is the record the CLI's ``task claim-relocate`` moves. It is
+    the second half of the remedy the report's own refusal names: *ingest the
+    material again, then relocate the claims it carries, then re-verify or
+    re-attest them*.
+
+    **The claim comes back ``extracted``**, which is a record that is located
+    and copied out and no more. The checks that judge the new bytes are run
+    by the verify route, and a person's word by the attestation route — this
+    route does not verify and does not attest.
+
+    **The material must have been ingested again first.** The bytes the
+    record is bound to are the ones the ledger holds, and the ledger only
+    learns that a file moved when it reads the file again.
+    """
+    return relocate_claim(context, evidence_id)
 
 
 @router.get("/records", response_model=list[EvidenceRecord], tags=["evidence"])
