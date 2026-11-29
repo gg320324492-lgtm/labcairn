@@ -730,6 +730,9 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # The round's load-bearing properties, watched over a copy of the
     # pilot's workspace.
     "test_pilot_round_witness.py": ("e2e", "fresh-install"),
+    # What a store at the pilot's revision cannot hold, and what each of the
+    # records that cite it is for.
+    "test_older_store_cannot_hold_the_abstention.py": ("integration", "migrations"),
     "test_child_encodings.py": ("unit", "typed-contracts"),
     "test_parallel_temp_isolation.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_readme_accuracy.py": (REPOSITORY_CLASS, "repository-gate"),

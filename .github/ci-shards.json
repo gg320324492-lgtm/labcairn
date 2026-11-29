@@ -262,6 +262,7 @@
         "tests/test_evidence_outside_writer.py",
         "tests/test_evidence_rule_verified_gate.py",
         "tests/test_evidence_verify_door.py",
+        "tests/test_older_store_cannot_hold_the_abstention.py",
         "tests/test_pilot_round_witness.py",
         "tests/test_type_check_scope.py"
       ]
@@ -309,6 +310,7 @@
         "tests/test_evidence_outside_writer.py",
         "tests/test_evidence_rule_verified_gate.py",
         "tests/test_evidence_verify_door.py",
+        "tests/test_older_store_cannot_hold_the_abstention.py",
         "tests/test_pilot_round_witness.py",
         "tests/test_type_check_scope.py"
       ],
@@ -679,6 +681,7 @@
       "test_model_request_path.py": 5.4,
       "test_model_suggestions.py": 10.76,
       "test_no_reference_leakage.py": 4.19,
+      "test_older_store_cannot_hold_the_abstention.py": 0.0,
       "test_ooxml_revisions.py": 0.1,
       "test_operation_states.py": 6.73,
       "test_outbound_consent_bridge.py": 5.81,
@@ -932,6 +935,7 @@
       "test_model_request_path.py": 37.38,
       "test_model_suggestions.py": 97.36,
       "test_no_reference_leakage.py": 6.1,
+      "test_older_store_cannot_hold_the_abstention.py": 0.0,
       "test_ooxml_revisions.py": 0.32,
       "test_operation_states.py": 46.63,
       "test_outbound_consent_bridge.py": 59.1,
