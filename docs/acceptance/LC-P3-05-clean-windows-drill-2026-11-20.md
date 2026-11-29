@@ -14,8 +14,8 @@ the command named under it; none carried from another record):
 | the account the drill ran as | `DESKTOP-BJJHSDF\pc` — **an administrator** (`[Security.Principal.WindowsPrincipal].IsInRole(Administrator)` → `True`). The drill did not use a separate account: see §6 |
 | FROM installer | `LabCairn Setup 0.0.0.exe`, 234,325,233 B, sha256 `9805be54821ae8af549bb7cd2e3c9924186550127005130004680e4ff5e155c4`, from `E:\labcairn-local\shell-o3-package\dist3\` (`sha256sum`, `stat`) |
 | TO installer (the trial) | `LabCairn Setup 0.0.1.exe`, 234,466,054 B, sha256 `79b7f0bd21b741243dfd59f86419ccacabd279a0c943b0ac55213c1654764ed3`, from `E:\labcairn-local\p308-trial-run\installer\` (`sha256sum`, `stat`) |
-| where the two packages came from | both **built on this machine, no transfer, no Mark-of-the-Web** — the SOP's note (`E:\labcairn-local\p307-nsis-arms\SOP.md` §0) names the trial package as the LC-P3-08 one, rebuilt 2026-11-16 from `main` `da433d5`; the 0.0.0 baseline was built 2026-11-14 and the drill's own checklist records its commit. **No package was rebuilt here**, so those provenance statements are cited, not re-measured |
-| the tree this record was written on | `43a2b87ad9c74bde8d9fe32e6a643cc4d3824eb1` (`git rev-parse HEAD`) |
+| where the two packages came from | both **built on this machine, no transfer, no Mark-of-the-Web** — the SOP's note (`E:\labcairn-local\p307-nsis-arms\SOP.md` §0) names the trial package as the LC-P3-08 one, rebuilt 2026-11-16 from `main` `c02f0ff`; the 0.0.0 baseline was built 2026-11-14 and the drill's own checklist records its commit. **No package was rebuilt here**, so those provenance statements are cited, not re-measured |
+| the tree this record was written on | `93368ecea8ce8a00959f966e2e1f3918011b03cc` (`git rev-parse HEAD`) |
 | the drill folder | `E:\labcairn-local\ac6-host-drill-20261120` — outside the repository; the evidence, the backup and the scripts live there |
 | the evidence runs | `evidence\run-20261120-003558` (the FROM package, all arms), `evidence\run-20261120-003907` (the cross-version upgrade), `evidence\run-20261120-004128` (the trial package, all arms), `evidence\run-20261120-004310` (the D17 launch half over the reinstalled trial tree), `evidence\run-20261120-005718` (the install arm again, with the corrected check of §3.2) — each with its own `RUN-SUMMARY.txt` |
 | the machine-wide diff | `machinewide-before.txt` and `machinewide-after.txt`, **483 lines each, `diff` reports no difference** (`diff` exit code 0) |
@@ -306,7 +306,7 @@ placed; Chromium discarded the rest of the document silently, so `#root`
 never existed and the workbench never mounted, while the idempotently
 rebuilt strip kept reading connected (root cause reproduced and read
 through CDP; see the `b9-root-cause-2026-11-21` hand-over note). The fix
-landed on `main` as commit `eeb2eb7`: the strip mounts on `body`
+landed on `main` as commit `3173955`: the strip mounts on `body`
 (`documentElement` remains only the `about:blank` fallback) and the first
 injection waits for `DOMContentLoaded`, and the rehearsal now asserts the
 page itself — `hasBody`, `hasDoctype`, `hasRoot` and `#root`'s child count.

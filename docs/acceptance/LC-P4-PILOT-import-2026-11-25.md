@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (pilot preparation, prerequisite material)
 **Date:** 2026-11-25 (the import run), recorded 2026-11-26.
-**Tree:** `5a4e4587d076f1e934df86ed6a00e6126981fcc0` (worktree
+**Tree:** `17139aab190a6f06be5a388abb85116b1e591e06` (worktree
 `pilot-import-request-0745db`), Windows 11 Pro (10.0.26300 x64, AMD64),
 Python 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no

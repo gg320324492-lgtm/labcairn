@@ -625,7 +625,7 @@ def apply_rules(content: str, rules: list[Redaction], path: str) -> str:
     the rule does not describe -- a later revision of the same document,
     which the tree kept -- and rewriting it would change content the tree
     never withdrew. **Measured on 2026-11-30 on ``main`` at
-    ``6fd6105b``:** without this guard the rewrite changed the tree at the
+    ``3fcaeaac``:** without this guard the rewrite changed the tree at the
     tip, and the tool refused; with it, the tree at the tip is identical
     and the withdrawn material is still gone.
     """
@@ -1075,7 +1075,7 @@ def object_kinds(repo: Path, tokens: list[str]) -> dict[str, str]:
     wrote, and every abbreviated citation is then judged to name nothing:
     the tool counts it unresolved and leaves it, so the citation still
     names a commit the rewrite moved. **Measured on 2026-11-30 on
-    ``main`` at ``6fd6105b``:** with the answer keyed by its full id the
+    ``main`` at ``3fcaeaac``:** with the answer keyed by its full id the
     tool re-pointed **454** citations and left **1632** unresolved, and
     the tree's own record-citations witness went red on the status
     board's abbreviations. The answer is read in the order the tokens

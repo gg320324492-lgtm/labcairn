@@ -5,7 +5,7 @@ record a rule verified, and give the surfaces a way to carry out the remedy
 the refusal names.
 **Date:** 2026-11-29.
 **Tree:** the two windows' commits merged into the local `main`
-(`1e6152af`, `3d814824`).
+(`2e1c8465`, `b4dfa64e`).
 **Status:** local evidence. The batch's shard costs are red until a runner
 re-measures them.
 **The checklist** is `docs/review-checklist-2026-11-14.md` (R1–R6); R7 is
@@ -13,7 +13,7 @@ this batch's own.
 
 ## What each window did
 
-- **The gate on a rule-verified record** (`1e6152af`). Measured: **the gate
+- **The gate on a rule-verified record** (`2e1c8465`). Measured: **the gate
   re-verifies** ✓, and a disagreement between the logged verdict and the
   re-verification is **one drift finding that refuses the report** ✓. Three
   items the unreachable-status record had listed as dead are **live** ✓ — the
@@ -21,7 +21,7 @@ this batch's own.
   ✓, the middle member of `FINDING_STATUSES` ✓ — with **one exception**: the
   web workbench's read path still only *describes* the behaviour ✓. Seven
   tests, mutation-checked ✓.
-- **The remedy the refusal names** (`3d814824`). The gap the pilot round
+- **The remedy the refusal names** (`b4dfa64e`). The gap the pilot round
   found is **closed** ✓: `task claim-relocate` and `POST /records/{id}/relocate`
   re-bind a drifted claim and return it to `extracted` ✓, so **a task whose
   material moved can produce a report again** ✓. Fourteen witnesses in two

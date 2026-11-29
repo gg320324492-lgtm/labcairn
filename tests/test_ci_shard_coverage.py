@@ -1090,7 +1090,7 @@ def test_the_evaluation_job_runs_the_offline_classes_on_a_schedule(
 
     **Why the trigger and the guards are watched.** The five classes cost
     1622.3 s on an Ubuntu runner at
-    ``46e2c21918286a723f9d07d5409d0e52e7551a85`` (the costs in
+    ``5ba171cedec2efca5bd1e47da3429080ddc6726b`` (the costs in
     ``.github/ci-shards.json``), so a pull-request job would add about
     twelve minutes to the wall clock on top of the ten shard jobs that
     already run the same files. A schedule that also ran ``lint`` and the
@@ -3044,7 +3044,7 @@ JOB_COUNT_CLAIMS: Final[dict[str, int]] = {
 #: it records; and the *mechanism* file is where the ruler itself lives, so its prose
 #: describes the shapes it reads rather than claiming today's figures.
 #:
-#: Measured 2026-11-13 at `ab0ba12`: the tree holds **11** files whose sentences the
+#: Measured 2026-11-13 at `08a3330`: the tree holds **11** files whose sentences the
 #: `_job_count_claims` ruler reads; the seven above are watched, and these rules remove
 #: the other four. `docs/changelog/phase-3.md` carries five claims, all inside dated
 #: entries — the *failed five shard jobs* of run `42733499009`, the *six shards* the
@@ -3552,13 +3552,13 @@ _MUTATIONS: Final[tuple[tuple[str, re.Pattern[str], str], ...]] = (
     ),
 )
 
-#: A dated job-count claim: `12` is the leg count of `d8f5788`'s six-shard matrix, and no
+#: A dated job-count claim: `12` is the leg count of `46d17b6`'s six-shard matrix, and no
 #: job in `python.yml` expands to 12 today. It is the control pair that shows the dated
 #: exemption is a rule about history rather than a value that happens to be legal: with its
 #: anchor kept, changing the figure must stay quiet; with the anchor stripped, the same
 #: figure must be reported.
 _DATED_CLAIM: Final[str] = "reported **12** shard jobs"
-_DATED_ANCHOR: Final[str] = "the six-shard matrix `d8f5788` (2026-10-24) tried"
+_DATED_ANCHOR: Final[str] = "the six-shard matrix `46d17b6` (2026-10-24) tried"
 
 
 def test_the_job_counts_the_records_print_are_the_figures_the_workflows_give(
@@ -3583,7 +3583,7 @@ def test_the_job_counts_the_records_print_are_the_figures_the_workflows_give(
 
     **A figure that is not today's is exempt only if it measured true where it says it did.**
     `the six-shard matrix d8f5788 (2026-10-24) tried reported 12 shard jobs` is checked
-    against `d8f5788`'s own YAML, which gives 12 shard legs — so the sentence keeps its
+    against `46d17b6`'s own YAML, which gives 12 shard legs — so the sentence keeps its
     wording, which is what the project's dated-snapshot rule requires. **Mentioning a date
     near a number exempts nothing.** The 2026-11-12 calibration over these three records is
     the reason: the genuinely dated claim's nearest anchor sits 28 characters from its figure
@@ -3786,11 +3786,11 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
     # Control: the dated claims are exempt because their anchors **produce their
     # figures**. Under the six-shard matrix the `12 shard jobs` figure is today's own
     # figure and is accepted without the anchor path; the claims that still exercise
-    # the path are the five-shard and eleven-job readings anchored at `6cdd89d`,
+    # the path are the five-shard and eleven-job readings anchored at `ffdaf47`,
     # whose YAML gives 5 shard axes and 11 pull-request jobs.
     _stale, _unresolvable, anchored_reports = _job_count_reports(repo_root, {relative: ci_text})
     assert any("5" in report and "6cdd89d" in report for report in anchored_reports), (
-        f"the five-shard claim was not exempted by measuring `6cdd89d`, which gives 5 "
+        f"the five-shard claim was not exempted by measuring `ffdaf47`, which gives 5 "
         f"shard axes: {anchored_reports}"
     )
 
@@ -3798,7 +3798,7 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
     # point of earning the exemption. Under the distance rule this window discarded, the
     # sentence `the six-shard matrix d8f5788 (2026-10-24) tried reported 13 shard jobs` was
     # exempt — a date and a revision sat near the number — and a wrong figure walked free.
-    # Under the measured rule, `d8f5788` gives 12 shard legs, so 13 is reported even with the
+    # Under the measured rule, `46d17b6` gives 12 shard legs, so 13 is reported even with the
     # anchor standing.
     moved_figure = ci_text.replace(_DATED_CLAIM, "reported **13** shard jobs", 1)
     assert moved_figure != ci_text
@@ -3807,7 +3807,7 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
     )
     assert any("13" in report and "shard" in report for report in anchored_stale), (
         f"a dated claim's figure was accepted because a revision was named near it: "
-        f"{anchored_stale}. `d8f5788`'s workflow gives 12 shard legs, so 13 is wrong there too "
+        f"{anchored_stale}. `46d17b6`'s workflow gives 12 shard legs, so 13 is wrong there too "
         "— an anchor is evidence, not a licence."
     )
 
@@ -3935,7 +3935,7 @@ def test_the_live_pointers_job_counts_are_watched_too(repo_root: Path) -> None:
             f"{stale + _unresolvable_dated}"
         )
         # The exemption path is exercised on CLAUDE.md's "six shards were
-        # tried" sentence, which names `d8f5788`. Its figure is six, and six
+        # tried" sentence, which names `46d17b6`. Its figure is six, and six
         # is also today's figure, so the sentence is read against the
         # **five-shard matrix held in memory** — the same in-memory mutation
         # the demonstration above uses — under which six is wrong unless the
@@ -4075,7 +4075,7 @@ def test_the_job_count_record_derivation_fails_when_the_ruler_stops_reading(
 #: rendered 2, 10, 11, 12 and 16 job names, and **13 has never been among them**. **No revision
 #: ever declared both a six-shard matrix and a `lint` job** — thirteen is what those two give
 #: together (12 shard legs, `lint`, `evaluation`); the six-shard matrix was rejected on
-#: 2026-10-25 at `5a4d8e9`, and `lint` was split out on 2026-11-02 at `e5472f8`. So the four
+#: 2026-10-25 at `df5ab7c`, and `lint` was split out on 2026-11-02 at `7afe176`. So the four
 #: *thirteen* sentences were never true of any tree: a different defect from a stale one, and
 #: the reason none of them owed a marker.
 _THIRTEEN_JOBS: Final[int] = 13

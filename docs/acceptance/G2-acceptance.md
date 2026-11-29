@@ -2,7 +2,7 @@
 **Line numbers.** The `file:line` pointers in this record name the lines as they stood on 2026-10-16; the tree has moved since. Follow the sentence, not the number.  
 **Gate:** G2 (Durable work)
 **Work orders:** LC-P1-05, LC-P1-06, LC-P1-07
-**Subject:** `main` @ `a361a7c` — 186 tracked files
+**Subject:** `main` @ `ebb360a` — 186 tracked files
 **Date:** 2026-10-16
 **Scope of this document:** the checklist the work orders specify, with the evidence for each line. The narrative record is [G2-evidence.md](G2-evidence.md).
 
@@ -54,7 +54,7 @@ The two skips are declared, not silent: one is the real-provider smoke needing a
 | Crash **after** commit, before UI receipt | **PASS** | `AT-3`: zero reconciliation — nothing enters `UNCERTAIN`, no reconciliation events, `replay()` raises with a zero call count, mtime and hash unchanged. `AT-3b`: a reconnecting client reads exactly the missed tail by `after_seq` |
 | No blind replay | **PASS** | Refused by `RecoveryCoordinator.assert_replayable` **and** by `SideEffectExecutor.replay` independently, while the outcome is unresolved |
 | Changed source invalidates downstream | **PASS** | The material is rewritten **and its mtime restored with `os.utime`**, so an implementation keyed on modification time cannot pass: `plan_resume` re-snapshots through `MaterialResolver.snapshot` (`test_resume_refuses_to_skip_a_stage_whose_material_moved`). Its sibling `invalidate_on_source_change` test does **not** prove this — that one is handed the previous hash by the caller and never touches the filesystem. Invalidation follows `derived_from` |
-| No reuse of an expired approval | **PASS** | All seven refusal reasons from ADR-0003 C4, each reached by real input. **Corrected 2026-10-29: the vocabulary is eight now.** `capability_unregistered` arrived on 2026-10-27 in `26ab4cb`, after this gate closed, and `tests/test_runtime_contracts.py::test_adr_c4_and_the_enum_are_one_vocabulary` keeps the ADR's list and `ApprovalRefusal` from drifting apart; seven was the true count at the commit this row measured. **Corrected 2026-10-28:** this row claimed "single use is a conditional `UPDATE` whose affected-row count is the guarantee" — true of `ApprovalStore.consume`, which is built and tested (`test_recovery_approvals.py`, where the store's own test docstring notes the guarantee currently rests on `BEGIN IMMEDIATE` serialising the read-before-write, with the predicate as defence in depth), **but `ApprovalStore` has no production caller.** The shipped consent path spends from the in-memory `ApprovalLedger` (`src/labcairn/application/context.py:74`, constructed at `src/labcairn/application/tasks.py:204` and `src/labcairn/cli/workspace.py:636`). So the durability this row asserts is a store the application does not yet use; the migration LC-P1-05 promised is coded, not wired. The seven refusal reasons still hold against the in-memory ledger, so the verdict stands — the *guarantee statement* did not. |
+| No reuse of an expired approval | **PASS** | All seven refusal reasons from ADR-0003 C4, each reached by real input. **Corrected 2026-10-29: the vocabulary is eight now.** `capability_unregistered` arrived on 2026-10-27 in `7f30006`, after this gate closed, and `tests/test_runtime_contracts.py::test_adr_c4_and_the_enum_are_one_vocabulary` keeps the ADR's list and `ApprovalRefusal` from drifting apart; seven was the true count at the commit this row measured. **Corrected 2026-10-28:** this row claimed "single use is a conditional `UPDATE` whose affected-row count is the guarantee" — true of `ApprovalStore.consume`, which is built and tested (`test_recovery_approvals.py`, where the store's own test docstring notes the guarantee currently rests on `BEGIN IMMEDIATE` serialising the read-before-write, with the predicate as defence in depth), **but `ApprovalStore` has no production caller.** The shipped consent path spends from the in-memory `ApprovalLedger` (`src/labcairn/application/context.py:74`, constructed at `src/labcairn/application/tasks.py:204` and `src/labcairn/cli/workspace.py:636`). So the durability this row asserts is a store the application does not yet use; the migration LC-P1-05 promised is coded, not wired. The seven refusal reasons still hold against the in-memory ledger, so the verdict stands — the *guarantee statement* did not. |
 
 **Design point worth naming.** `UNCERTAIN` is a state recovery *enters*, not one it assumes away. Probing is over bytes: absent and a matching SHA256 are decidable; a different hash, a directory, or an unreadable target are not. **Unreadable is deliberately CONFLICT, not REPLAY_SAFE** — it is not evidence that nothing landed, it is evidence that we cannot tell. CONFLICT falls back to `UNCERTAIN` rather than `FAILED`, because `FAILED` would read as retryable to a later round and this one needs a human.
 
@@ -97,7 +97,7 @@ Two agents built LC-P1-06 and LC-P1-07 without reading each other. Three seams r
 
 A reviewer who did not implement any of this ran this document against the code. **This is internal cross-validation by two agents, not an external independent audit**, and is not evidence of one.
 
-It worked from `a361a7c`, re-ran all four gates itself, and mutated code in a scratch copy rather than in the tree.
+It worked from `ebb360a`, re-ran all four gates itself, and mutated code in a scratch copy rather than in the tree.
 
 - **All 17 clauses CONFIRMED.** No clause's named test was found to pass vacuously, and no PASS row was contradicted by the code.
 - **All three disclosures above verified TRUE** — two of them by applying the mutation and re-running the suite.
@@ -112,7 +112,7 @@ Five were corrected in this document's branch: two misattributed citations (the 
 
 **G2: PASS WITH NOTES.**
 
-All six LC-P1-06 acceptance clauses, all five LC-P1-07 clauses and all six LC-P1-05 clauses have executable evidence at `a361a7c`, and both demonstrations run green. The notes are the three recorded limitations above (the concurrency assertion's true load-bearing element, the placeholder heuristics, the unreachable run cap) plus the open items below, none of which is a Phase 1 blocker.
+All six LC-P1-06 acceptance clauses, all five LC-P1-07 clauses and all six LC-P1-05 clauses have executable evidence at `ebb360a`, and both demonstrations run green. The notes are the three recorded limitations above (the concurrency assertion's true load-bearing element, the placeholder heuristics, the unreachable run cap) plus the open items below, none of which is a Phase 1 blocker.
 
 **Not proposed as closed silently:** the items below are carried, not deleted.
 

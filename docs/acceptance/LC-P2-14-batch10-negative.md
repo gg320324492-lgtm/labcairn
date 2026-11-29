@@ -14,7 +14,7 @@ synthetic bytes and neutral names built in existing test files. Counts and
 structural classes below are the recon's, not quotations from the material.
 
 **Measured:** 2026-11-05, Windows 11 (AMD64), Python 3.12, in a git worktree
-whose `main` was `32cf6e15af40b14da8605cc241efa4057ff40470`. `PYTHONPATH`
+whose `main` was `02aa7751fe92b644ef443b1b6f0541d17bfa1222`. `PYTHONPATH`
 pointed at this worktree's `src`. All pytest basetemps and all four temp
 variables (`TEMP`, `TMP`, `TMPDIR`, `MPLCONFIGDIR`) were outside the repository
 and distinct per run. No push, no pull request, no CI run, no product `src`

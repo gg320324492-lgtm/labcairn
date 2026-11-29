@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (pilot preparation, prerequisite material)
 **Date:** 2026-11-26 (the removal run), recorded 2026-11-26.
-**Tree:** `64f1bb7e4a15e8ca72180864ea1067cadc6ce340` (worktree
+**Tree:** `43a70dc2996f8cb5f2981de4e3b31f489fc7d3bc` (worktree
 `agitated-snyder-e39ca5`, branch `claude/agitated-snyder-e39ca5`), Windows 11
 Pro (10.0.26300 x64, AMD64), Python 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no
@@ -281,7 +281,7 @@ through `labcairn`, not through the store's tables alone.
 
 **The command was run from this worktree**, whose `uv run` built its own
 environment, so the code that ran is the code in the tree this record was
-written on (`64f1bb7`).
+written on (`43a70dc`).
 
 ## 9. What this run did not cover, and what looked wrong
 

@@ -1,7 +1,7 @@
 # LC-P2-07 — DOCX revision fidelity: the baseline measurement, and the reader
 **Line numbers.** The `file:line` pointers in this record name the lines as they stood on 2026-10-29; the tree has moved since. Follow the sentence, not the number.  
 **Date:** 2026-10-29 · **Re-measured:** 2026-11-01 · **Base commit:**
-`66dde87` · **Measured by:** the executor, on the development machine
+`4466a4b` · **Measured by:** the executor, on the development machine
 
 **Status of the work order:** **implemented and measured**, and **not independently reviewed**. The reader is measured
 against a synthetic corpus and over 897 real tracked changes (§5), and
@@ -575,7 +575,7 @@ that cannot be so timing-lucky before it is believed.
 reader's own source, so the fix moves the version the way it is designed
 to: **`d375f3a81242e9cbbd6075155d67f365` before, `38e0d9591c8e2a9a13c913b5f2b5f0f3`
 after** (measured on this machine; the after value is the hash of
-`src/labcairn/material/ooxml.py` at the fix's commit `f4a7e94`, and a
+`src/labcairn/material/ooxml.py` at the fix's commit `3d596fe`, and a
 later change to that file moves it again).
 
 **What that means for the pilot's chain.** The chain's rows are snapshots
@@ -677,12 +677,12 @@ cases merged in (counted by collecting the file, not carried).
 
 | | |
 |---|---|
-| Base commit | `66dde87` (first measurement); re-measured on 2026-11-01 on the development machine, against the corpus with `29-comment-spanning-two-paragraphs` added |
+| Base commit | `4466a4b` (first measurement); re-measured on 2026-11-01 on the development machine, against the corpus with `29-comment-spanning-two-paragraphs` added |
 | Corpus | `tests/docx_corpus.py`, `tests/docx_fixtures.py` |
 | Corpus test | `tests/test_docx_fixture_corpus.py` (103 cases; 100 measured here, 3 added with fixture `30-revision-in-drawing-textbox`) |
 | Measurement | `tests/evaluation_docx_fidelity.py` |
 | **The reader** | `src/labcairn/material/ooxml.py` |
-| **The reader's test** | `tests/test_ooxml_revisions.py` (32 cases at the merge of the parent branch — 24 measured here, 3 added with §5.6, 3 more with the row-marker work order of 2026-11-03 at `1f1529d`, 2 more from the identity work that landed on the parent branch; counted by collecting the file, never carried) |
+| **The reader's test** | `tests/test_ooxml_revisions.py` (32 cases at the merge of the parent branch — 24 measured here, 3 added with §5.6, 3 more with the row-marker work order of 2026-11-03 at `2c6acaa`, 2 more from the identity work that landed on the parent branch; counted by collecting the file, never carried) |
 | **The row marker, read at last** | `docs/acceptance/LC-P2-07-table-row-markers.md` — §5.6's unfixed defect, its before/after counts over 193 real files, and its four mutations |
 | **The migration** | `migrations/versions/0009_docx_locator.py` — **unchanged**: the anchor vocabulary is `'resolved' \| 'unknown'` and this change adds a *reason*, not a value |
 | pandoc | 3.10 (installed on the machine; GPL-2.0, used as a comparison only) |

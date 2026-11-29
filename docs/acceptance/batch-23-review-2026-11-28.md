@@ -4,8 +4,8 @@
 writer outside the product, and measure what the analysis pipeline would need
 to carry verification.
 **Date:** 2026-11-28.
-**Tree:** the two windows' commits merged into the local `main` (`4407bfb`,
-`20c00dd`).
+**Tree:** the two windows' commits merged into the local `main` (`9ef0fbe`,
+`810aae7`).
 **Status:** local evidence. The batch's shard costs are red until a runner
 re-measures them; the delivery this batch belongs to has read a runner.
 **The checklist** is `docs/review-checklist-2026-11-14.md` (R1–R6); R7 is
@@ -13,13 +13,13 @@ this batch's own.
 
 ## What each window did
 
-- **A writer outside the product** (`4407bfb`). A writer that does not go
+- **A writer outside the product** (`9ef0fbe`). A writer that does not go
   through the product — the shape a SQL client or a future code path has —
   was built and driven against each of the three refusals the record names:
   the model's, the store boundary's and the schema's. **All three held.**
   They do not, however, add up to a closed door, and the record says so
   rather than claiming one. Nothing under `src/` changed.
-- **The analysis pipeline's capacity** (`20c00dd`). The record had measured
+- **The analysis pipeline's capacity** (`810aae7`). The record had measured
   that the pipeline appends nothing to any evidence record's log and that
   the coupling it would need does not exist. This window measured the other
   half of that sentence: **the pipeline could not carry the ledger's rules

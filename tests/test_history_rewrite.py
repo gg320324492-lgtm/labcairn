@@ -550,7 +550,7 @@ def test_the_tool_re_points_an_abbreviated_citation(tmp_path: Path) -> None:
     abbreviated citation to name nothing, counts it unresolved and leaves
     it — and the document still names the commit the rewrite moved.
 
-    **Measured on 2026-11-30 on ``main`` at ``6fd6105b``:** with the
+    **Measured on 2026-11-30 on ``main`` at ``3fcaeaac``:** with the
     answer keyed by its full id the tool re-pointed **454** citations and
     left **1632** unresolved, and the tree's own record-citations witness
     went red on the status board's abbreviations.

@@ -110,7 +110,7 @@
   plus the T10 exit decision on 2026-11-23 — with the six P0 prerequisites in
   front of all three. The plan and its seven hand-over cards live outside the
   repository at `E:/labcairn-local/one-page-trial-day-20261118/`.
-- **The run's pack is the opaque one.** PR #201 landed as `50f7110`
+- **The run's pack is the opaque one.** PR #201 landed as `b7e8dab`
   (2026-11-18 01:55) and the pack regenerated from it is
   `E:/labcairn-local/rerun12-opaque-20261118/`. The 2026-11-17 pack's media
   pixel is transparent **and its own cards name its own artifacts' hashes**,
@@ -127,7 +127,7 @@
   Office 2019 reference rows), recorded in
   [`LC-P3-02-real-sample-2026-11-10.md`](../acceptance/LC-P3-02-real-sample-2026-11-10.md).
   This repository's own record has said so three times since 2026-11-17
-  (commit `5073542`); the trial card's stale `NOT RUN` was corrected outside
+  (commit `8dfbd0e`); the trial card's stale `NOT RUN` was corrected outside
   the repository with dated notes, and the cross-reference in
   [`LC-P3-08-evidence-mapping-design.md`](../plans/LC-P3-08-evidence-mapping-design.md)
   now carries a dated rider naming the measurement and the date it was read.
@@ -164,7 +164,7 @@
   [PR #186](https://github.com/gg320324492-lgtm/labcairn/pull/186)
   implemented it: the dependency is now `pydantic-ai-slim` (no `logfire`
   extra), `uv.lock` updated, NOTICE re-measured, release witnesses added,
-  CI green — merged into `main` as `8064fb7` on 2026-11-16 (UTC).
+  CI green — merged into `main` as `d6d125b` on 2026-11-16 (UTC).
   LC-P3-05's supply record §6 now carries the decided state alongside its
   superseded 2026-11-14 "Open, named" paragraph.
 
@@ -174,7 +174,7 @@
   (`E:\labcairn-local\p308-trial-run\t0-rehearsal\T0-REHEARSAL-SUMMARY-NEWPKG-2026-11-16.md`)
   re-ran all four arms on the rebuilt installer `LabCairn Setup 0.0.1.exe`
   (sha256 `79b7f0bd21b741243dfd59f86419ccacabd279a0c943b0ac55213c1654764ed3`,
-  234,466,054 B, built from `main` `da433d5` with the F-1 fix): install,
+  234,466,054 B, built from `main` `c02f0ff` with the F-1 fix): install,
   first launch with no manual supply, uninstall with workspace survival,
   reinstall, and launch after reinstall — **all PASS** (install carries
   one superseded legacy assertion). B7 (workbench renders in the window)
@@ -187,7 +187,7 @@
   (`frozen-smoke/RESULT-REBUILD-2026-11-16.md`): **PASS** (`.txt` ingest
   end-to-end, idempotent second `task create`, `doctor` exit 0, no
   `ExtractionVersionError`).
-- The previous package (`c1b1d79f…`, from `3523bc4`) is preserved under
+- The previous package (`c1b1d79f…`, from `2165a22`) is preserved under
   `installer/previous-3523bc4/` and is not the trial package. These
   entries were recorded 2026-11-17; the facts they carry were measured
   2026-11-16 and live outside the tree.
@@ -215,7 +215,7 @@
   `c1b1d79f…` installer identity — were written before the 2026-11-16
   re-measurement that found Word 2010 **absent** from the machine (the
   reference host is Office 2019, `16.0.17932.21140`, PR #184) and before the
-  new-package rebuild `79b7f0bd…` (from `main` `da433d5`) superseded the
+  new-package rebuild `79b7f0bd…` (from `main` `c02f0ff`) superseded the
   `c1b1d79f…` package. The current facts live in the 2026-11-17 section
   above and in `docs/handoff/CURRENT.md`; the historical wording below is
   kept as written.
@@ -223,14 +223,14 @@
 ### The reviewer is named, the dry run's F-1 is fixed and verified, and the trial's human-gate packs are ready (2026-11-16)
 
 - **[PR #179](https://github.com/gg320324492-lgtm/labcairn/pull/179)
-  merged** as `21bfcf8` — the owner designated `LabCairn` (originally designated Xiaoqi Zhushou; superseded **Read 2026-11-21 (owner's ruling): the reviewer designation is now `LabCairn`** — the project's own name replaces the personal designation everywhere the trial records name a reviewer.) as the
+  merged** as `8131eeb` — the owner designated `LabCairn` (originally designated Xiaoqi Zhushou; superseded **Read 2026-11-21 (owner's ruling): the reviewer designation is now `LabCairn`** — the project's own name replaces the personal designation everywhere the trial records name a reviewer.) as the
   real named reviewer (2026-11-16), replacing the test name
   `Trial-Reviewer`; the designation is recorded in the changelog, this
   handoff and both LC-P3-08 acceptance records
   (`docs/acceptance/LC-P3-08-reviewer-form-2026-11-14.md`,
   `docs/acceptance/LC-P3-08-trial-protocol-2026-11-14.md`).
 - **[PR #180](https://github.com/gg320324492-lgtm/labcairn/pull/180)
-  merged** as `da433d5` — the trial dry run's F-1 fix:
+  merged** as `c02f0ff` — the trial dry run's F-1 fix:
   `open_loop` now derives its source id through
   `_stable_source_id(root_id, resolved_key)`, the same derivation as the
   CLI's ingestion walk (`src/labcairn/application/revision_loop.py`),
@@ -272,7 +272,7 @@
 - **The `E:\labcairn-local` inventory was taken** —
   `inventory-2026-11-16.md`: ~21 GB, read-only, TRIAL / KEEP / CANDIDATE
   classes; the installer's provenance chain re-verified (sha256
-  `c1b1d79f…`, 234,553,498 B, built from `3523bc4`).
+  `c1b1d79f…`, 234,553,498 B, built from `2165a22`).
 - **The stale G4 stash was dropped with the owner's approval** —
   `41ee21e…` (`g4-records-draft-not-for-batch`, 2026-10-22), inventoried
   in `stash-inventory-2026-11-16.md`, classified superseded by `main`;
@@ -281,7 +281,7 @@
   `CLOSEOUT-EVIDENCE-PACK-2026-11-16.md`, `reports-crosscheck-2026-11-16.md`
   (no unbacked claims).
 - **The watcher guard suite was verified locally — GREEN** — six-shard
-  windows-latest partition, 193 files, 5,358 tests on the `da433d5` tree:
+  windows-latest partition, 193 files, 5,358 tests on the `c02f0ff` tree:
   5,357 passed, 28 declared environment skips, 1 transient re-run green;
   0 real failures. Report:
   `E:\labcairn-local\watcher-suite-verify-2026-11-16.md` (the evidence
@@ -290,7 +290,7 @@
 ### The M6 rewrite kill-window drill and the F-A5 tidy land; the trial's second batch reports and the third batch is dispatched (2026-11-15, evening)
 
 - **[PR #174](https://github.com/gg320324492-lgtm/labcairn/pull/174)
-  merged** as `ef0d3d0` — the P3 final audit's M6 finding (F-A1) is
+  merged** as `d17fe8f` — the P3 final audit's M6 finding (F-A1) is
   closed: `tests/test_drill_rewrite_interrupted.py` drills the kill
   windows of a **rewrite** in `TaskOutputArea.write`, where the
   destination already holds the previous publication. The contract is the
@@ -301,12 +301,12 @@
   elsewhere). The drill is registered in the evaluation manifest and the
   shard partition carries its measured costs.
 - **[PR #175](https://github.com/gg320324492-lgtm/labcairn/pull/175)
-  merged** as `7332b02` — F-A5: the version-grouping comment in
+  merged** as `ed69138` — F-A5: the version-grouping comment in
   `web/src/app/versions.ts` reworded in plain terms.
 - **The trial's second batch (four windows) reported** (all outside the
   tree, `E:\labcairn-local\p308-trial-run\`):
   - **Frozen smoke: PASS.** The trial installer (`LabCairn Setup
-    0.0.1.exe`, 234,553,498 B, sha256 `c1b1d79f…`, built from `3523bc4`)
+    0.0.1.exe`, 234,553,498 B, sha256 `c1b1d79f…`, built from `2165a22`)
     installs cleanly; the freeze carries `labcairn/material`; a `.txt`
     through init + task create mints version
     `22a5734f5cc0ddebd30627459fa301e2` on all four `source_texts` rows,
@@ -335,8 +335,8 @@
   `owner-list-refresh` kept the owner list at the 2026-11-15 version.
   `closeout-records` wrote this entry; it landed as
   **[PR #177](https://github.com/gg320324492-lgtm/labcairn/pull/177)**
-  (`cb047bf`) after **PR #176 was closed unmerged** — the record commit
-  `6359e02` is the same in both.
+  (`ba83ceb`) after **PR #176 was closed unmerged** — the record commit
+  `08f5b59` is the same in both.
 - **Two follow-up windows reported, outside the tree.** The closeout pack
   (`E:\labcairn-local\p3-closeout-pack\`) was refreshed to its final state
   (F-A1 and F-A5 closed, F1/F2 fixed, G4 trial materials complete). The
@@ -350,7 +350,7 @@
 ### The O3 supply decision lands; the closeout review's record findings are reconciled (2026-11-15)
 
 - **[PR #171](https://github.com/gg320324492-lgtm/labcairn/pull/171)
-  merged** as `eaab901` (final run green on all 22 checks; the delivery
+  merged** as `4ef4748` (final run green on all 22 checks; the delivery
   branch `delivery/o3-supply-and-record-reconcile` deleted on both sides;
   the witness ledger across the merge reads LOST none).
 - **The owner's O3 decision (made 2026-11-15: install-time supply +
@@ -363,19 +363,19 @@
   uninstaller no longer removes it — the install drill's D17 data-loss
   finding is closed at the source. The `%APPDATA%` expansion initially
   hardcoded `path.win32` and failed on a POSIX runner's APPDATA shape;
-  it now matches the value's own form (`1099f7d`). Shell 122/122,
+  it now matches the value's own form (`febc261`). Shell 122/122,
   `test_shell_ci` 19, coverage/consistency 520 green on the merged tree.
 - **The closeout review's two M-level findings are repaired in the
   records**: the placeholder-0.0 narrations (the drill record's §8, the
   known-limits record, the work-order board) carry supersession markers
-  naming the re-measurement runs (43650932786 at `6c95d19`, re-anchored
-  by run 43682754663 at `d9d380c`); the balance narrations now state
+  naming the re-measurement runs (43650932786 at `7790255`, re-anchored
+  by run 43682754663 at `27f62b9`); the balance narrations now state
   what the balance witness accepts — Windows 972.9 s × 6 at ratio 1.000,
   Ubuntu's shard 0 a single-file floor at 604.0 s against 306.7 s
   (max/min 1.969), the property being "no file can be moved to shorten
   the wait", not equality.
 - **The thirteen-jobs witness reads an unmerged working branch**
-  (`b712e3c`): a review branch cut from a head that already carries the
+  (`72fb731`): a review branch cut from a head that already carries the
   six-shards-plus-lint pairing carries it without being merged, which
   had turned the witness red on the reviewer's own tree. Ancestor-of-
   HEAD and merge-base-already-paired both pass; a pairing invented
@@ -390,26 +390,26 @@
 ### PR #170 fixes D-07-01 (2026-11-15)
 
 - **[PR #170](https://github.com/gg320324492-lgtm/labcairn/pull/170)
-  merged** as `8d79c26`: the frozen build's extraction version reads the
+  merged** as `1f9076a`: the frozen build's extraction version reads the
   adapter sources from the freeze's data directory (`sys._MEIPASS`)
   instead of the non-existent `_internal` paths, and the freeze carries
   `labcairn/material` as data. A freeze without the sources still
   refuses honestly. Eleven new witnesses in
   `tests/test_material_version.py`; the reuse matrix's `version.py`
   pointer re-anchored to line 121. Costs re-measured from run
-  43682754663 at `d9d380c` and carried by `1061683`.
+  43682754663 at `27f62b9` and carried by `86cf57a`.
 
 ### PR #168 merges the G4 twin windows, the review repairs, the test_cli split and the six-shard repartition (2026-11-15)
 
 - **PRs #161–#164's successors landed as one delivery pull request**:
   [#168](https://github.com/gg320324492-lgtm/labcairn/pull/168) merged at
-  2026-11-15T04:10:59Z as `56dc5af79f9ed7b8384142a2f8e71c231189a43f`, 22
+  2026-11-15T04:10:59Z as `6c1bc75dcbe8adb7d8b9ace233abe52300da152d`, 22
   commits, its final run green on all 22 checks. The delivery branch
   `delivery/g4-twin-windows-and-review-repairs-2026-11-14` is deleted locally
   and on the remote.
 - **What it carried:** the LC-P3-07 drill window (the diagnostics package,
   the five drill classes, the installed-build drill with defect D-07-01
-  filed — fixed on `main` 2026-11-15 by `5c1c454`; the operator manual and
+  filed — fixed on `main` 2026-11-15 by `2728a68`; the operator manual and
   the known-limits record); the LC-P3-08
   substitute-first trio (the trial protocol's section-7 registry, the
   evidence-mapping dry run, the reviewer form); the G2/G3 review repairs
@@ -422,11 +422,11 @@
   single-file floor at 604.0 s, `test_drill_interrupted_writes.py`, against
   306.7 s for shards 1–5, max/min 1.969 — the balance property is "no file
   can be moved to shorten the wait", not equal shards; measured at
-  `6c95d19`, re-anchored at `d9d380c`), plus the CI repair batch for the six
+  `7790255`, re-anchored at `27f62b9`), plus the CI repair batch for the six
   failure classes the
   batch surfaced (mypy's dual-platform view, the POSIX lock arms, the
   interrupted-write drill's publication-stage read).
-- **The witness ledger across the merge (`a7cde59` -> `56dc5af`) reports
+- **The witness ledger across the merge (`b9d9663` -> `6c1bc75`) reports
   LOST 89 / ADDED 123; all 89 LOST names re-appear among the ADDED** — the
   split's pure moves, zero witnesses truly lost; the 34 remaining ADDED are
   the batch's new witnesses.
@@ -443,12 +443,12 @@ The independent G2/G3 review window's four findings are fixed in the tree:
   the approval deliberately asked *after* the tamper so only the loop's own
   guard can refuse); two counter-mutation rows added to the LC-P3-03 record's
   §4 table, both verified red on the mutated module.
-- **F-C** — `LC-P3-06-real-half-2026-11-10.md` paired the `46e2c21` shard
-  reading (shard 4, 0.15/1.34 s) with `fc6d65b` as the place it was taken;
-  the sentence now names `46e2c21` and states what `fc6d65b` itself shows
+- **F-C** — `LC-P3-06-real-half-2026-11-10.md` paired the `5ba171c` shard
+  reading (shard 4, 0.15/1.34 s) with `a0a5ab3` as the place it was taken;
+  the sentence now names `5ba171c` and states what `a0a5ab3` itself shows
   (shard 2, 0.15/1.04 s).
 - **F-D** — the LC-P3-04 record now records the merge commit's own ledger
-  reading (`4855ea6 → 2dce121`: LOST 1, ADDED 52) and why: `4afb829` renamed
+  reading (`4855ea6 → 2dce121`: LOST 1, ADDED 52) and why: `c090c1e` renamed
   the events-panel witness; the property is intact under its new name.
 - **F-E** — no action (snapshot numbers are honestly anchored to their named
   trees); the gate's closing record re-measures per the standing rule.
@@ -469,23 +469,23 @@ container and [the archives index](../../CHANGELOG.md#archives).
   repair commit measured by `git log`: R1 — a witness must not depend on a
   build artifact the runner does not have (the packaging guards read real
   frozen/`shell/build` outputs and CI went red three runs; synthetic tree,
-  `6c176f994e8df3c56dafeea0381c9aff12d37e42`); R2 — no single-platform facts
+  `0adfc6f90a2942fb67b267319272d1eb12a8d3ea`); R2 — no single-platform facts
   hard-coded (`labcairn.exe` vs `labcairn` on Ubuntu;
-  `6e208225906744450968dc6c69c4319a910027b9`,
-  `7a44f569ceafb4c5c284c183e764f53b8f6ad1af`); R3 — a guard of a guard needs
+  `a33f4455820544d9e134bcefba4dc698851a4547`,
+  `e3d92b6dafe328dd7afff0c1f655d1fe61cfd4bf`); R3 — a guard of a guard needs
   its own witness and a skipped arm proves nothing
-  (`PYDANTIC_DISABLE_PLUGINS` injection, `8bf367a6a64712b9f092fe41e463636e120f261f`;
-  channel-skip connection as syntax, `f2479c410b6bc487715bcab5a6addb3f3e7234e5`);
+  (`PYDANTIC_DISABLE_PLUGINS` injection, `94ab5126ce9b9b9bb2f91fcf5fd7d06a4b2855f0`;
+  channel-skip connection as syntax, `d85fcfbce41543257051a596027c7cd8a64f1c3a`);
   R4 — external wording is quoted as an English paraphrase with provenance and
   a reading date, never the original Chinese (the D17 quotation that tripped
   the reference-exclusion and release-contents gates,
-  `22232e2e877c9ddd09c56b5b47f24e12c855cf9e`); R5 — a documented rule and its
+  `2526e6336ab315139f7f4f35f48761ed5875f480`); R5 — a documented rule and its
   implementation say the same thing in both directions, each with a witness
   (the `..`-climbing workspace escape,
-  `817a7e54c4890610de84b255f25c7d623f6d4d71`); R6 — a mutable number enters a
+  `1d007ff475747973915871da1c92a445464448c1`); R6 — a mutable number enters a
   record only after a fresh measurement anchored to its commit (the
-  2026-11-14 sweep, `a691fb699c5c11904bc265cc631ca1db14090e6a`, and the map's
-  file-count re-reading, `c51fb23bba4cbdfb8e795bc71347c176c0b49c25`). The
+  2026-11-14 sweep, `eebba64b8f7d80684ff1107c55d5b812f6c36b07`, and the map's
+  file-count re-reading, `510bdd593fae0fe31d7cea584aca536c8aaaad81`). The
   repository map names the checklist under `docs/`, and `CLAUDE.md` points a
   review window at it before a gate's review starts. The checklist is itself
   subject to R6: a new failure class joins it in the same delivery that
@@ -577,18 +577,18 @@ container and [the archives index](../../CHANGELOG.md#archives).
 ### The four delivery pull requests merge (2026-11-14)
 
 - **PRs #161–#164 merged into `main`; `origin/main` stands at
-  `6ba6fa82caffd8a9ba78ab9ae9b7ea1b45c1f1e3`.** #161 (`ef30823`) converted the
+  `3cbcbc306c83204d8dc947e046c7ec6e1abd62d4`.** #161 (`4e789b2`) converted the
   live documents' pointers to wording anchors and gave the job-count witness
-  its record list; #162 (`6186fff`) brought the pinned browser driver and the
+  its record list; #162 (`02bd0f7`) brought the pinned browser driver and the
   LGPL truth-arm archives into `python.yml`'s shard jobs, closed §17's
   version-selection gap at the wire and in jsdom (record
   [`LC-P3-01-version-select-2026-11-14.md`](../acceptance/LC-P3-01-version-select-2026-11-14.md)),
   and corrected the records a 2026-11-14 sweep measured as misleading; #163
-  (`7ccc5c0`) closed the shell's T08 input policy, T06 update path and T09 two
+  (`c6ae582`) closed the shell's T08 input policy, T06 update path and T09 two
   supply ways (record
   [`LC-P3-05-input-update-supply-2026-11-14.md`](../acceptance/LC-P3-05-input-update-supply-2026-11-14.md))
   and gave the installer's licence census its three-sided witness; #164
-  (`6ba6fa8`) recorded the real-browser witnesses' measured standing and fixed
+  (`3cbcbc3`) recorded the real-browser witnesses' measured standing and fixed
   the Windows leg's path.
 - **What this follow-up sweep measured and did.** The anchor-completeness
   witness passes (463 cases); every live document's declared anchor count
@@ -598,7 +598,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   environment-supply rows were still saying what the tree had stopped saying,
   so they were corrected to the landed state; `docs/handoff/CURRENT.md`,
   `docs/README.md`'s current-phase row and this archive gained the four merges.
-  The repository map gained the `6ba6fa8` file-count reading (870 tracked
+  The repository map gained the `3cbcbc3` file-count reading (870 tracked
   files). No historical dated record was rewritten; no push started a CI run.
 - **Still open, unchanged in kind.** The version panel's real-browser
   assertion is written in the version-select record's §5 and awaits the
@@ -612,7 +612,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 - **The defect.** `CLAUDE.md` and `CONTRIBUTING.md` both said "the suite is
   five shards per platform, so a push starts ten python jobs". That was the
   count before `lint` was a job of its own: `python.yml` had no `lint` job on
-  2026-10-31 (`4f8bb29`), and it has had one since 2026-11-02 (`e5472f8`), so
+  2026-10-31 (`e272793`), and it has had one since 2026-11-02 (`7afe176`), so
   a push starts **eleven** python jobs — the ten shard legs and `lint`. The
   project's own count already said so: `.github/CI.md` records "**Eleven,
   counted from the workflow:** ... and `lint` as the eleventh", and the comment
@@ -632,7 +632,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 ### NOTICE's scope is widened to the four surfaces a distribution carries (2026-11-12)
 
 > **The title first read "three surfaces".** `NOTICE` §0.1 says four, and said
-> four in the same commit that widened the scope (`df18d46`); the count in the
+> four in the same commit that widened the scope (`51ed4cd`); the count in the
 > title came from that commit's subject line rather than from `NOTICE`. The
 > title is corrected here because a table of contents that names the wrong
 > count misleads a reader who never opens the entry, and the bullet it heads
@@ -695,7 +695,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 
 ### The declaration batch is delivered, and the licence surface turns out wider than NOTICE said (2026-11-12)
 
-- **PR #157 merged as `720275afbc6eb51ed8fff53271f5217dc930de73`** — nine
+- **PR #157 merged as `5277438facc1c4a09c66aaad83bce31a71328450`** — nine
   commits: the CI declaration layer's six defects, the owner's two
   branch-protection decisions, and the drain witness's repair below. Twenty
   checks passed and the schedule-only `evaluation` job skipped by design;
@@ -761,7 +761,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 > (266). The bullet's three are the three outside the python closure, and
 > "NOTICE named one" counts within those three — the shell tree. `NOTICE` §0.1
 > read "Four surfaces carry third-party material" in the same commit that
-> widened the scope (`df18d46`), so the three here came from that commit's
+> widened the scope (`51ed4cd`), so the three here came from that commit's
 > subject line rather than from `NOTICE`. (2) *The MPL-2.0 keys.* The twelve
 > MPL-2.0 keys are the `lightningcss@1.33.0` family: the base package
 > `lightningcss@1.33.0` itself **plus eleven** platform variants, so "twelve
@@ -818,7 +818,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 
 - **The accumulated batch was delivered and merged.** 108 commits went up as
   `delivery/phase-3-batch-2026-11-11` and merged as
-  `777bb63192af4cb5aef51cd561d5031353d1f230` through
+  `dff48d12aa60365e78e042223961c55e37e473d1` through
   [PR #156](https://github.com/gg320324492-lgtm/labcairn/pull/156): 18
   checks passed, and the schedule-only `evaluation` job skipped by design.
   The delivery branch is deleted on both sides. The merge changed no
@@ -853,7 +853,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   electron-builder prints one line for a missing source and keeps going.
   Nothing in the build said the packaged window would not render.
 - **The first attempt at closing it was wrong, and another window's build
-  caught it.** The guard was committed as `806e3dd` with its check running
+  caught it.** The guard was committed as `422d209` with its check running
   at module load and no default export. electron-builder resolves
   `beforeBuild` with `resolveFunction`, which takes `m[name]` or
   `m.default || m`; with neither, the module object is called as if it were
@@ -902,7 +902,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 ### The three answers are carried out, and a cost anchor drifts (2026-11-11)
 
 - **The three dialog answers of the section below are now on the tree**, in
-  commit `27d7306f4ad220a9e7ef5620010659734ee371f8`: the six NOTICE hunks
+  commit `2d1e320b3c126e43d6528b08c754bcebb77465fd`: the six NOTICE hunks
   from `90d08c2` are applied, the three live pointers carry a dated
   measurement anchored to a printed SHA instead of a live ahead count, and
   the four reports' conclusions are in this archive. Measured on that tree:
@@ -918,7 +918,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   `ubuntu-latest` and **4478.4 s (about 74.6 min)** on `windows-latest`.
   `.github/CI.md`, `.github/workflows/python.yml` and
   `docs/plans/LC-P1-13-evaluation-ci.md` still printed the earlier anchor
-  `49e81f2` and the total that anchor gave — 1450.0 s, about 24 minutes —
+  `e3c6277` and the total that anchor gave — 1450.0 s, about 24 minutes —
   and the previous batch's record named this as one of the risks the owner
   chose to record rather than change.
 - **The owner ruled that the three comments are corrected and watched.** The
@@ -927,7 +927,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   commands are untouched. The `325.8 s` figures in `.github/CI.md`'s
   slow-file section and in `docs/handoff/CURRENT.md` are left as they are:
   that section is dated 2026-11-02 and says so, and the handoff paragraph
-  anchors its figures at `cf081e4`.
+  anchors its figures at `89715e4`.
 - **A witness now holds them.**
   `tests/test_ci_shard_coverage.py` gains
   `test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`,
@@ -942,7 +942,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 ### The NOTICE full surface lands, and four audits report (2026-11-11)
 
 - **The full shell dependency surface lands in `NOTICE`** (merge
-  `bf2f6f450c93104b34fac38d4f853880dca53872`): 268 packages from the T08
+  `ebf86bd7cc78e131c20db7f5217dbfb016ea5b98`): 268 packages from the T08
   lockfile are recorded as 13 runtime and 255 build-only packages, with
   licence identifiers and holder lines read from registry metadata and each
   package's own licence file. `shell/test/notice-licences.test.mjs` watches
@@ -978,7 +978,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   measures (833). The anchor is printed and the figure is right; the
   revision it names is reachable only from the old branch. The owner also chose to replace the live ahead count in the
   three live pointers with a dated measurement anchored to a printed SHA
-  (`3a62b9d4cfd440ab0f2b0c3c32c34fe2431511d9`, measured 99 commits ahead
+  (`eda6d329d08f4d459bcd0ae806451cd668313a02`, measured 99 commits ahead
   of `origin/main`), because a count that changes carries forward stale
   claims; a live count is re-measured at delivery instead. The third
   decision put these four reports' conclusions and the three decisions
@@ -1008,7 +1008,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   because stale local services hold the console script). The witness
   ledger reports `LOST -- none` and `ADDED -- 12`.
 - The live pointers were re-measured at
-  `04a896e7d0b2e3e52530a50bb6cdf48507c48a43`: that tree was 93 commits ahead
+  `525e5c6135d72716759a215ccd05ae7094ac568e`: that tree was 93 commits ahead
   and carried 831 tracked files with 195 Markdown files. The archived
   79 / 87 / 823 / 826 figures are earlier dated measurements; such counts are
   re-measured at each merge rather than carried as current totals.
@@ -1030,7 +1030,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   viable products**, tool lists and unsigned-executable boundaries. The
   report is outside the repository.
 - The phase archives themselves landed in the same batch (merge
-  `6251771`); the root `CHANGELOG.md` is now a 48-line container.
+  `3f5cf0f`); the root `CHANGELOG.md` is now a 48-line container.
 
 ### The changelog splits into phase archives (2026-11-11)
 
@@ -1042,7 +1042,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
   container, the archives index and the reading rule.
 - **The moved text is verbatim.** Measured by reconstruction: stripping the
   archives' added headers, undoing the link depth, and concatenating the
-  three bodies reproduces `git show 79ced582c880749a9988d16133aaccbd16b90bd1:CHANGELOG.md`
+  three bodies reproduces `git show a6611150115a809db0f497cda84a72cfb4110ded:CHANGELOG.md`
   lines 19–1366 — 84,630 bytes — byte for byte. The root file's own body is
   the only part that is new.
 - **A new dated section joins the archive of its phase**; an entry no phase
@@ -1061,13 +1061,13 @@ container and [the archives index](../../CHANGELOG.md#archives).
 ### The live pointers refresh, NOTICE lands, and the G4 path is drafted (2026-11-11)
 
 - **The three live pointers refresh to the 2026-11-11 state** (merge
-  `354f387`): `docs/ROADMAP.md`, `docs/handoff/CURRENT.md` and
+  `114eada`): `docs/ROADMAP.md`, `docs/handoff/CURRENT.md` and
   `docs/README.md` now carry the 79-commit accumulated batch, certifi
   `2026.10.23`, the G4 checklist's 31 `PENDING` rows, and the NOTICE npm
   draft. Targeted witnesses measured **575 passed**; the ledger reports
   `LOST -- none`.
 - **The desktop shell's npm dependency surface lands in `NOTICE`**
-  (merge `9101597`): 13 packages documented from registry metadata and
+  (merge `4706408`): 13 packages documented from registry metadata and
   each package's own licence file — 10 MIT, 2 ISC, 1 Apache-2.0.
 - Two further read-only windows reported outside the repository: a G4
   implementation path draft (all six installer tools absent from PATH,
@@ -1150,7 +1150,7 @@ conductor's later targeted run (548 passed); they are recorded as a
 transient machine condition, not a stable red item. Two historical
 workflow declarations remain owner decision items: `release.yml` prints
 the literal `matrix.os` in a job name instead of interpolating it, and
-three comments still cite `49e81f2` although `ci-shards.json` carries
+three comments still cite `e3c6277` although `ci-shards.json` carries
 `measured_at = 46e2c21918286a723f9d07d5409d0e52e7551a85`. The owner chose
 to record these risks without changing `.github/workflows/` in this
 batch. Stale shell rehearsal services still hold the compiled console
@@ -1296,7 +1296,7 @@ form value. Screenshots and material words do not enter the repository.
 - The four Electron shell follow-up commits already made at the time of the
   decision keep the
   `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` line injected
-  by the harness. The static audit of `main` at `1670e73` measured fifteen
+  by the harness. The static audit of `main` at `9efca2d` measured fifteen
   such commits there: eleven earlier Electron shell commits and four
   `LC-P3-07` design commits. Since that audit, the four shell follow-up
   commits and one `LC-P3-02` real-sample re-render commit entered the
@@ -1462,7 +1462,7 @@ form value. Screenshots and material words do not enter the repository.
 Four windows reviewed and merged into `main` by the conductor session, each
 on its own branch, one ledger run per merge (`LOST -- none` in all four):
 
-- **`LC-P3-03` — the project revision loop lands** (merge `4855ea6`).
+- **`LC-P3-03` — the project revision loop lands** (merge `0c5e99c`).
   `src/labcairn/application/revision_loop.py` carries the loop from import
   receipt through read-only original, independent copy and publication
   receipt to the recovery path; four refusal classes
@@ -1471,7 +1471,7 @@ on its own branch, one ledger run per merge (`LOST -- none` in all four):
   families were caught. 17 new witnesses registered in three places; the
   acceptance record is
   [`LC-P3-03-revision-loop-2026-11-10.md`](../acceptance/LC-P3-03-revision-loop-2026-11-10.md).
-- **`LC-P3-06` substitute-first half lands** (merge `7d5be74`).
+- **`LC-P3-06` substitute-first half lands** (merge `08d89ec`).
   `src/labcairn/providers/deidentify.py` (8-word n-gram pipeline, outbound
   CJK ceiling, named-secret scrub; three sample classes) and
   `src/labcairn/providers/bounded_run.py` (the refusal ladder harness,
@@ -1483,7 +1483,7 @@ on its own branch, one ledger run per merge (`LOST -- none` in all four):
   The real half was still waiting on `LC-P3-04` and the sample when this
   entry was written; it ran the same day and is recorded in the
   2026-11-10 G4 entry above.
-- **O6 — the event-stream stall is fixed** (merge `9cdb19a`). The mechanism
+- **O6 — the event-stream stall is fixed** (merge `0cba61e`). The mechanism
   is measured, no longer open: a refusal raised after the `200` and
   `text/event-stream` headers were sent became a traceback written into the
   service's own output, and a caller holding it in an undrained pipe
@@ -1495,7 +1495,7 @@ on its own branch, one ledger run per merge (`LOST -- none` in all four):
   The browser-gap row it replaced was re-measured, not deleted: the old
   witness asserted a contradiction that the fix removes, and the new one
   keeps the service-side half of the old assertion.
-- **`LC-P3-04` — the binding loop lands** (merge `2dce121`).
+- **`LC-P3-04` — the binding loop lands** (merge `7d7ece5`).
   `src/labcairn/papers/binding.py` carries the loop's five rings — opinion →
   locate → suggest → apply → dossier — with the model's suggestion and the
   human's judgement held as separate records and the unresolved-opinion
@@ -1519,7 +1519,7 @@ on its own branch, one ledger run per merge (`LOST -- none` in all four):
   carry scoped ignores, runtime semantics are preserved exactly. The five CI
   repair rounds it records were PR #153's own history.
 - `docs/plans/PHASE_3-work-orders.md` carries the ratified work orders for
-  `LC-P3-03` … `LC-P3-08` (§8–§14, drafted against main `571e4346` by an
+  `LC-P3-03` … `LC-P3-08` (§8–§14, drafted against main `62767185` by an
   independent session and issued on the owner's selection). `LC-P3-06` stays
   `BLOCKED` on the provider's seven fields; every ticket whose §14 decision is
   unanswered stays `NOT STARTED`. The trailing sections renumbered to §15–§17.
@@ -1735,7 +1735,7 @@ on its own branch, one ledger run per merge (`LOST -- none` in all four):
 
 ### Eleventh-commit audit follow-ups (2026-11-08)
 
-- The independent audit of `8aaea7b` found one live lag and two wording
+- The independent audit of `6035c88` found one live lag and two wording
   tails, all corrected here. `docs/UPSTREAM_REFERENCES.md` now says
   `Updated: 2026-11-08` and dates the 139-file walk in the sentence that
   carries it; `CONTRIBUTING.md` drops a redundant "each"; and the upstream

@@ -13,11 +13,11 @@ from that tree and name their own commits:
 | what | value |
 |---|---|
 | branch | `claude/distracted-hertz-0c6868` (worktree `distracted-hertz-0c6868`); §3.3's batch on `claude/gifted-lichterman-2953e1` |
-| base commit (local `main` at dispatch) | `45167933d422e424466e2e09bc91cbd759071d7f` (`git rev-parse HEAD`, printed) |
-| commits this record describes | `0acd146d30b1b4b563ea047adbd2b8063ca19993` (implementation), `7048b20` (floor registration) — full SHAs from `git rev-parse`, not extrapolated |
-| §3.3's commits (installer wiring) | `49a0d20f9cf3f9463745ba41967519bc26d41354` (extraResources + input guard + installation-relative cliPath), `6e6b376e01c5d7fec0aa4b07ff5a56f33289812a` (template names the exe file), `0a71e915456bd59709c6fdf7541f0333aa83dabc` (the plugin flag at the spawn path) — full SHAs from `git rev-parse` on `claude/gifted-lichterman-2953e1` |
+| base commit (local `main` at dispatch) | `1cb4b1cf6b74d9847da05e7369640a3b4576d6f7` (`git rev-parse HEAD`, printed) |
+| commits this record describes | `6704b8f006df519a8ccc462d7ad44aaea9ba21f3` (implementation), `8e2ce56` (floor registration) — full SHAs from `git rev-parse`, not extrapolated |
+| §3.3's commits (installer wiring) | `ca19dc10cfac1b4c5f378a48359635916c030832` (extraResources + input guard + installation-relative cliPath), `bb5b1d34464c71f5d6a2243e9f628fb2bbf8e362` (template names the exe file), `ac7390c5acee7448171f334089b3592ecf999fba` (the plugin flag at the spawn path) — full SHAs from `git rev-parse` on `claude/gifted-lichterman-2953e1` |
 | Node running the witnesses | v24.16.0 (`node --version`) |
-| shell Node cases | 106 declared, 105 pass, 1 fail — the fail is `installer-binaries.test.mjs`'s §6(b) state read, red on this worktree's base `4516793` and fixed on `main` by `72cf219` ("Read the replaceability state in both of its forms"); re-run on `E:\LabCairn` at `87c764f` → 9/9 pass |
+| shell Node cases | 106 declared, 105 pass, 1 fail — the fail is `installer-binaries.test.mjs`'s §6(b) state read, red on this worktree's base `1cb4b1c` and fixed on `main` by `ffefd3e` ("Read the replaceability state in both of its forms"); re-run on `E:\LabCairn` at `5706eb9` → 9/9 pass |
 | pytest witnesses touched | `tests/test_shell_ci.py` — 19 pass (floors registered for the three new files; import-reader scan clean); `tests/test_no_reference_leakage.py` unchanged, run alongside → 129 passed together |
 | installer build | `pnpm --dir shell run dist` exit **0**; `LabCairn Setup 0.0.0.exe` 124,568,971 B, sha256 `618f45b54fe108e1ed43b488ca76239db4aed954e9cf3802132fa1e5b2e6d470`; packaged `resources/` = `app.asar`, `app.asar.unpacked`, `elevate.exe`, `labcairn-shell.cmd`, `shell-env.template.json`, `web-dist` — the template ships, no live `shell-env.json` does |
 | run type | **locally measured, dev build + one packaging run**. No CI run was started, no pull request was opened, nothing was pushed (`CLAUDE.md`; `PHASE_3-work-orders.md` §3 rule 7) |
@@ -291,9 +291,9 @@ then.
 the shipped build drops the `logfire` extra from the dependency graph.
 Landed as [PR #186](https://github.com/gg320324492-lgtm/labcairn/pull/186)
 ("Remove the logfire extra and correct the review findings"), merged into
-`main` as `8064fb7` on 2026-11-16 (UTC): the dependency is now
+`main` as `d6d125b` on 2026-11-16 (UTC): the dependency is now
 `pydantic-ai-slim` (no `logfire` extra), `uv.lock` updated, NOTICE
-re-measured, release witnesses added, CI green at `8064fb7`. The
+re-measured, release witnesses added, CI green at `d6d125b`. The
 "Open, named" paragraph above is kept as the historical state of this
 record on 2026-11-14.
 
@@ -503,7 +503,7 @@ a build failure. **What this window added:**
 
 ## 5. Witnesses, counts, and what watches them
 
-The table below was measured at §3.1–§3.2's commit (`0acd146`); §3.3's
+The table below was measured at §3.1–§3.2's commit (`6704b8f`); §3.3's
 wiring batch re-measured the files it touched (2026-11-14, same machine and
 Node): `shell-env.test.mjs` 10 → **14** (the installation-relative `cliPath`
 forms), `config.test.mjs` 9 → **10** (the shipped template's shape resolving
@@ -512,7 +512,7 @@ against a scratch resources tree), `packaging-config.test.mjs` 15 → **17**
 its shape), and the full suite **114 pass / 0 fail** (run twice: before the
 record edits and after them). `tests/test_shell_ci.py` 19 pass with the
 floors re-anchored to this tree (`CASE_FLOORS_MEASURED_AT` =
-`49a0d20f9cf3f9463745ba41967519bc26d41354`, full SHA from `git rev-parse`);
+`ca19dc10cfac1b4c5f378a48359635916c030832`, full SHA from `git rev-parse`);
 `tests/test_no_reference_leakage.py` 110 pass, run alongside.
 
 | file | cases | status |
@@ -522,7 +522,7 @@ floors re-anchored to this tree (`CASE_FLOORS_MEASURED_AT` =
 | `shell/test/update-path.test.mjs` (new) | 6 | 6 pass; M3/M4 redden 1 each |
 | `shell/test/config.test.mjs` (5 → 9) | 9 | 9 pass; M2 reddens 3, M5 reddens 1 |
 | `shell/test/packaging-config.test.mjs` (14 → 15) | 15 | 15 pass |
-| full `node --test shell/test/*.test.mjs` | 106 | 105 pass, 1 fail — the known base-lag case (`installer-binaries` §6(b) state read), fixed on `main` by `72cf219`; 9/9 on `E:\LabCairn` at `87c764f` |
+| full `node --test shell/test/*.test.mjs` | 106 | 105 pass, 1 fail — the known base-lag case (`installer-binaries` §6(b) state read), fixed on `main` by `ffefd3e`; 9/9 on `E:\LabCairn` at `5706eb9` |
 | `tests/test_shell_ci.py` (floors re-anchored) | 19 | 19 pass |
 | `tests/test_no_reference_leakage.py` (untouched, run alongside) | — | 129 passed together with the shell CI file |
 
@@ -530,7 +530,7 @@ floors re-anchored to this tree (`CASE_FLOORS_MEASURED_AT` =
 files arrived, and `test_shell_ci.py`'s own witness refuses a file with no
 recorded floor; `SHELL_CASE_FLOORS` now carries `command-line: 6`,
 `shell-env: 9`, `update-path: 6`, and the two raised floors, with
-`CASE_FLOORS_MEASURED_AT` re-anchored to `0acd146d30b1b4b563ea047adbd2b8063ca19993`
+`CASE_FLOORS_MEASURED_AT` re-anchored to `6704b8f006df519a8ccc462d7ad44aaea9ba21f3`
 (full SHA from `git rev-parse`, printed). This is the project's rule — a
 value that can change is re-measured, not carried forward — applied to the
 counts the ledger cannot read. The floors are **floors with an anchor, not

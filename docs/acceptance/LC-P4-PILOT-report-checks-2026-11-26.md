@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (the pilot's report content checks)
 **Date:** 2026-11-26.
-**Tree:** `c3bde03b944eb3e9b50679fe1958eb2751ab5bab` (worktree
+**Tree:** `78114f8c952da73819a1d822f8e68adec329a16f` (worktree
 `priceless-neumann-e3dfa8`), Windows 11 Pro (10.0.26300 x64, AMD64),
 Python 3.12.13. The run was taken on that tree; the commit carrying this
 record changes no code under `src/`, `tests/` or `scripts/`.

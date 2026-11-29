@@ -2,9 +2,9 @@
 
 **Ticket:** LC-P4-PILOT (pilot preparation, the first round's §6 findings)
 **Date:** 2026-11-26 (the change and its witnesses), recorded 2026-11-26.
-**Tree:** `ddfee5ff262641d6647551de3621daf9bdbb5ebe`, branch
+**Tree:** `35da8a4fc719764944c3bbe9c58347997cd134eb`, branch
 `claude/task-stage-closure`, based on `main` @
-`e6822fc15daa5eb63379c1690bcabf22030d8769`. Windows 11 Pro (10.0.26300
+`c91fc1344e83f7dbaccd9fc879ebc24ea30e2333`. Windows 11 Pro (10.0.26300
 x64, AMD64), Python 3.12.10.
 **Status:** local evidence only. No push, no pull request, no CI run, no
 merge.
@@ -199,7 +199,7 @@ outside the repository; no two runs shared a base temp directory.
 | number | where it is used | how it was read |
 | --- | --- | --- |
 | `32` event types | §3.1, §3.3 | `python -c "from labcairn.runtime.event import EventType; print(len(EventType))"` → `32`; the membership check printed `True` for `refusal_recorded` |
-| `31` before | §3.1 | the value `tests/test_store_events.py` asserted at `e6822fc`; it is re-measured there as `32` |
+| `31` before | §3.1 | the value `tests/test_store_events.py` asserted at `c91fc13`; it is re-measured there as `32` |
 | `0033` / `0032` | §3.3 | `alembic.script.ScriptDirectory.from_config(...).get_heads()` → `['0033']`; 0032 is 0033's `down_revision` |
 | `8` files, `+1,291 / −28` | the change | `git show --stat --format="" ddfee5f` |
 | `4` witnesses in W1–W4 | §4 | `pytest tests/test_task_stage_closure.py -q` → `4 passed` |
@@ -261,8 +261,8 @@ not passed.
 
 ## 8. Where the evidence is
 
-- The commit: `ddfee5ff262641d6647551de3621daf9bdbb5ebe` on branch
-  `claude/task-stage-closure`, based on `e6822fc`. Its diff is the
+- The commit: `35da8a4fc719764944c3bbe9c58347997cd134eb` on branch
+  `claude/task-stage-closure`, based on `c91fc13`. Its diff is the
   evidence for every claim about the code.
 - The witnesses: `tests/test_task_stage_closure.py` (W1–W4) and the 0033
   witness in `tests/test_store_migrations.py` (W5).

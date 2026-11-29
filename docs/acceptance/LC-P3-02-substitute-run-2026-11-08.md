@@ -1,6 +1,6 @@
 # LC-P3-02 — substitute-set run record (2026-11-08)
 
-**Date:** 2026-11-08. **Head:** `bbed26cf0c0468c0bc625542bd94ac9f0bd948ad`.
+**Date:** 2026-11-08. **Head:** `c7d2f07e503483e2176ae9b486983a771d2c0f97`.
 **Type:** dated machine-side run record for `LC-P3-02` §5.7–§5.10.
 
 > **2026-11-17 correction.** The corpus's `text_box()` was repaired the same

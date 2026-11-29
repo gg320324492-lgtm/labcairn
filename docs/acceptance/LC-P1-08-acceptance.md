@@ -2,7 +2,7 @@
 
 **Work order:** LC-P1-08 (material inventory and source locators)
 **Gate:** G3
-**Subject:** `main` @ `de28b42`, with the findings below fixed on
+**Subject:** `main` @ `c35d9f6`, with the findings below fixed on
 `fix/lc-p1-08-acceptance-findings`
 **Date:** 2026-10-18
 **Verdict:** **PASS WITH NOTES**

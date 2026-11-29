@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-28 — make a store that a child left
 mid-write openable by the next connection.
 **Date:** 2026-11-29.
-**Tree:** the window's commit merged into the local `main` (`acd530f5`).
+**Tree:** the window's commit merged into the local `main` (`129a2879`).
 **Status:** local evidence.
 
 ## What the window did

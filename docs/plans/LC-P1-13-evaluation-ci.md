@@ -33,7 +33,7 @@ reporting a pass for a class it never ran.
 
 All three were run on this machine on 2026-11-03 from the worktree
 `E:\LabCairn\.claude\worktrees\quizzical-lewin-094bf1`, at revision
-`e13b967db605af173ca698428e4dd949042cd2ce`, with `TEMP`/`TMP`/`TMPDIR`
+`983aad6c27f15f2019f73998f9fd71b8f4486285`, with `TEMP`/`TMP`/`TMPDIR`
 pointed at a fresh directory under `E:\labcairn-local\tmp`. The report goes
 outside the repository.
 
@@ -123,7 +123,7 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `eaf3ae58e95fb11df6eb6d35b5f48e03ddc2fa4d`. Summed over the
+anchored at `f0187a5fe56eff60bdd8b69acb9dd9e5accffdba`. Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
@@ -200,7 +200,7 @@ while the shard jobs already run the same files.
   is **not a required check** and cannot be one: a scheduled job does not
   report on a pull request, so branch protection never sees it.
 - **What CI looks like.** `lint` and the ten shard jobs (the matrix of
-  2026-11-03, when this plan was written: 6cdd89d95ba20f6611fcfa2fc79ee37c35f2dc1c; it has been six shards
+  2026-11-03, when this plan was written: ffdaf47599793e23bf9cae6d10fd3fe9b773613c; it has been six shards
   since 2026-11-15) keep their pull-request behaviour unchanged; on the
   schedule event they are skipped and only `evaluation` runs. The report is uploaded as an artifact and its
   markdown is printed in the job log, so a failure leaves the blocker table
@@ -235,7 +235,7 @@ blocker table from existing only on one developer's machine.
   so the schedule run spends one job, not the thirteen a pull-request event
   spends (`lint` plus `python-quality`'s 2 platforms × 6 shards; this plan's
   first draft said *eleven* — five shards plus `lint`, the matrix as it
-  stood at 6cdd89d95ba20f6611fcfa2fc79ee37c35f2dc1c — and six was rejected
+  stood at ffdaf47599793e23bf9cae6d10fd3fe9b773613c — and six was rejected
   on 2026-10-25 on the costs of that tree; the matrix became six shards on
   2026-11-15);
 - a new job `evaluation`, `name: evaluation`, `runs-on: ubuntu-latest`, no

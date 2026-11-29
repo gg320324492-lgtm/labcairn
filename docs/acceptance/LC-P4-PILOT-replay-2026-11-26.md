@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (the replay, on the imported copy, against the tree that closes gaps 1 and 2)
 **Date:** 2026-11-27.
-**Tree:** `9d3d4a77d67b7865ccacdfc0066f6fe205cd2fba` (worktree
+**Tree:** `8b5f7077524930277d1b520b02f381b8de3ead08` (worktree
 `stoic-lichterman-987a04`), Windows 11 Pro (10.0.26300 x64, AMD64),
 Python 3.12.13.
 **Status:** local evidence only. No push, no pull request, no CI run, no
@@ -236,7 +236,7 @@ injected `fake`, not the pilot's real
 
 | number | value | command that produced it | measured against |
 |---|---|---|---|
-| tree | `9d3d4a77d67b7865ccacdfc0066f6fe205cd2fba` | `git rev-parse HEAD` | this worktree |
+| tree | `8b5f7077524930277d1b520b02f381b8de3ead08` | `git rev-parse HEAD` | this worktree |
 | before revision | `0032` | `SELECT version_num FROM alembic_version` (read-only) | pilot store, before |
 | after revision | `0034` | `upgrade_to_head` then `current_revision` | pilot store, after |
 | before events | `10,305` | `SELECT count(*) FROM events` (read-only) | pilot store, before |

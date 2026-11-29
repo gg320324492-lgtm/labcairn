@@ -231,13 +231,13 @@ an empty string as though it were the reviewer's surroundings.
    per-file seconds out of a run's `--durations=0` log and **divides the
    unaccounted residual among the files the run never saw, by test count**,
    saying so in its own output ("the 35 fast files share 31 s"). At
-   `3d1487e` the revision-distillation file therefore carries an
+   `945974f` the revision-distillation file therefore carries an
    apportioned 0.92 s (ubuntu) and 1.66 s (windows) against **14.9 s
    measured locally on Windows**.
 
    **That next run has happened, and it replaced them.** Run
-   `41566766491` (head `bb8f8f6`) measures the file at **7.16 s (ubuntu)
-   and 86.18 s (windows)**, committed at `69a3bd5`. **The apportionment was
+   `41566766491` (head `9097fd7`) measures the file at **7.16 s (ubuntu)
+   and 86.18 s (windows)**, committed at `2b7940b`. **The apportionment was
    low by about fifty-two times on Windows** — LC-P2-06 recorded nine times
    for its file, so the direction of that lesson held and its size did not.
    What is still apportioned in the table is the set the tool names in its
@@ -246,7 +246,7 @@ an empty string as though it were the reviewer's surroundings.
    them decides a shard's length.
 
    **And one number moved the other way.** `test_cli.py` got a cheaper test
-   in `f8dbbe8` — a five-minute fixture became a four-second one — and its
+   in `daaeec8` — a five-minute fixture became a four-second one — and its
    measured cost still rose, 330.81 → 380.28 s (ubuntu) and 765.32 → 824.96
    s (windows), because the same batch added a witness to that file. **A
    file that gets a cheaper test does not necessarily get cheaper.**
@@ -438,7 +438,7 @@ anywhere in `docs/`. **So the record was missing, and what was missing of it
 was a claim this tree contradicts.** Landing it as written would have carried
 an excuse forward for failures that are not here.
 
-**The whole suite at `69a3bd5`, this machine, 2026-11-03:**
+**The whole suite at `2b7940b`, this machine, 2026-11-03:**
 
 | | |
 |---|---|
@@ -447,7 +447,7 @@ an excuse forward for failures that are not here.
 | The named skips | POSIX permission bits, POSIX path semantics, the 8.3 short-name cases on a volume that has none, and the provider smoke that **refuses to run without the owner's authorisation to spend money** |
 
 **And the base-commit check, run under the same conditions.** The five
-witnesses the earlier record excused were run at `e13b967` — the commit this
+witnesses the earlier record excused were run at `983aad6` — the commit this
 branch starts from — in a separate worktree, with no `PYTHONPATH` injection
 (the injection is what makes a worktree run measure somebody else's code, and
 it also breaks the wheel test's clean venv): **18 passed, 0 failed**, 2m21s.

@@ -32,7 +32,7 @@ Reader B's to fill and are left to their owners.
 |---|---|
 | F-01 Review id | `LC-P3-08-review-2026-11-22-1` (shared with Reader A's form) |
 | F-02 Record read | `docs/acceptance/LC-P3-08-trial-record-2026-11-22.md` |
-| F-03 Commit read | `268d6793e5e5eb81fbb0539401a806d37aea139b` (the SHA the record prints; read via `git show 268d6793…:docs/acceptance/LC-P3-08-trial-record-2026-11-22.md`) |
+| F-03 Commit read | `15c7646fd485a56b7f80e16d3d84623677011021` (the SHA the record prints; read via `git show 268d6793…:docs/acceptance/LC-P3-08-trial-record-2026-11-22.md`) |
 | F-04 Trial protocol record | `docs/acceptance/LC-P3-08-trial-protocol-2026-11-14.md` |
 | F-05 Named human reviewer | *(not Reader B's field — Reader A's form carries it: LabCairn)* |
 | F-06 Human reader's independence | *(not Reader B's field — see Reader A's form)* |
@@ -50,7 +50,7 @@ Reader B's to fill and are left to their owners.
 | B-01 Session id and date | Reader B child session of parent `local_e29238d5-af12-4889-ae81-3c18e4518d19`, 2026-11-22 (this session's own app id is not printable in-context; the transcript plus the artifacts under `E:/labcairn-local/readerB-work/` identify it). |
 | B-02 Memory and entry boundary | Same statement as F-09 above: injected `CLAUDE.md` + task brief + sibling-notes pointer disclosed; outcome-bearing files withheld until recompute; the three pre-exposed threads (row-7 gap, root_kinds seam, disclosure sentence) each re-derived from repository text on disk. |
 | B-03 Literal disclosure | `independent agent session stood in for a human reader; no human being performed this reading` |
-| B-04 Commit actually read | `268d6793e5e5eb81fbb0539401a806d37aea139b`. Checkout HEAD at reading time is `450c85bd5cc52bca09352dab032769e5abd0559a`; the only commits after the record's own are `65d9571` (which writes the SHA-printing sentence into the record) and `450c85b` (which touches only `tests/test_no_reference_leakage.py`). The record file is byte-identical at `65d9571..HEAD` (`git diff` empty), and it was read at its own printed commit via `git show`. |
+| B-04 Commit actually read | `15c7646fd485a56b7f80e16d3d84623677011021`. Checkout HEAD at reading time is `dfa78af5af23f77205ad9722f5fead31384662a4`; the only commits after the record's own are `a8ffcc1` (which writes the SHA-printing sentence into the record) and `dfa78af` (which touches only `tests/test_no_reference_leakage.py`). The record file is byte-identical at `65d9571..HEAD` (`git diff` empty), and it was read at its own printed commit via `git show`. |
 | B-05 Evidence addresses opened | see the table below ("Per-row evidence addresses opened and recomputed"). |
 | B-06 Findings raised | C-B1…C-B11 in §3 below, each with its evidence address and class. |
 | B-07 Coverage limit | Confirmed: this session did not perform advisor use, student use, a real reopen, or the owner's decision. The trial ran 2026-11-21/22; this session started afterwards and has no participation in any trial act. |
@@ -164,7 +164,7 @@ Phase 2's `real_model_smoke = NOT RUN`.
 - **Commit:** `git rev-parse HEAD` → `450c85bd…`; record read at its printed
   `268d6793…` via `git show`; `git diff 65d9571..HEAD` on the record file is
   empty; the only post-record commits are the SHA-printing sentence
-  (`65d9571`) and a test-table registration (`450c85b`, touching only
+  (`a8ffcc1`) and a test-table registration (`dfa78af`, touching only
   `tests/test_no_reference_leakage.py`).
 - **Sample identity:** three DOCX digests + byte sizes re-measured
   (`sha256sum`, `stat -c%s`); all match the record and are members of

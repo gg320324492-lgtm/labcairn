@@ -4,7 +4,7 @@
 deadline, a reviewer mode that can finish, and a verify surface.
 **Date:** 2026-11-28.
 **Tree:** the three windows' commits merged into the local `main`
-(`339f204`, `5d54391`, `69302d2`, `19595eb`, `6e945fe`).
+(`fe52450`, `2e591c5`, `ab8f82d`, `edd5197`, `7c138f9`).
 **Status:** local evidence. One CI run has read the delivery this batch
 belongs to; the three windows' own commits have not been on a runner yet,
 and the shard costs they changed are red until one is.
@@ -13,7 +13,7 @@ this batch's own.
 
 ## What each window did
 
-- **A verify surface** (`339f204`). The application layer gains
+- **A verify surface** (`fe52450`). The application layer gains
   `verify_claim`, which calls `store.advance` with the check the caller
   names; `task claim-verify --check c1|c2|c3` and `POST /records/{id}/verify`
   are its surfaces. A pass moves the record to `verified_by_rule` and the
@@ -21,11 +21,11 @@ this batch's own.
   and refused with what the rule found, **and the status does not move**; C4
   is refused up front; another task's record is refused as not found. **The
   store is still the only writer.**
-- **A deadline for the drill tests' wait** (`5d54391`, `69302d2`). The
+- **A deadline for the drill tests' wait** (`2e591c5`, `ab8f82d`). The
   helper that reads a killed child's output now has a **120-second**
   deadline and the injector fires on the write it names, so a child that
   dies before its marker line is a failure with a reason instead of a hang.
-- **A reviewer mode that can finish** (`19595eb`, `6e945fe`). The
+- **A reviewer mode that can finish** (`edd5197`, `7c138f9`). The
   whole-suite command's timeout goes from 5400 s to **14400 s**, resting on
   the runner's own measurement — the shard table's per-file costs sum to
   **10119.7 s** on Windows — with 42% of margin. The clone tree's
@@ -46,7 +46,7 @@ web package's own README is updated with it ✓. The deadline is a bound, not
 a platform's number: the drill file's measured cost is **29.03 s** on this
 machine and **24.41 s** for its sibling, and the runner will give its own
 ✓. The 14400-second timeout rests on a measurement the shard file carries
-with its anchor (`b56f9994`) ✓ — the same anchor the tree's witness checks
+with its anchor (`468dc427`) ✓ — the same anchor the tree's witness checks
 ✓.
 
 ## R3. A guard of a guard needs its own witness, and a skipped arm proves nothing

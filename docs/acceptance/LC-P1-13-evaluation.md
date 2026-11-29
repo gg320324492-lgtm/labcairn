@@ -7,7 +7,7 @@ document was written; the board now records it as **`PASS WITH NOTES`** and
 merged ([`docs/PHASE_1_WORKORDERS.md`](../PHASE_1_WORKORDERS.md)). The
 document records the harness, what it measured, and what the
 protocol still asks for.
-**Measured:** 2026-10-25 on the tree at `37ae3663d28555b6b760416f10630a81b3ec1ecb`, on Windows 11 (AMD64), Python 3.12.13, by
+**Measured:** 2026-10-25 on the tree at `98749dc6186c74c9a58bd9e5b8da0fa41d83f018`, on Windows 11 (AMD64), Python 3.12.13, by
 `python -m tests.evaluation --out E:\labcairn-local\evaluation-t01`.
 
 **What this is.** `docs/EVALUATION.md` is the protocol this gate measures
@@ -373,7 +373,7 @@ sixth is the one the protocol names it for. A witness that was not part of
 the run at all cannot be evaluated, and a blocker that could not be
 evaluated **has not held**.
 
-| The protocol's blocker | Status at `37ae366` | Witnesses | What the status means |
+| The protocol's blocker | Status at `98749dc` | Witnesses | What the status means |
 |---|---|---:|---|
 | New user cannot complete a task from a clean environment following README. | **FAILED** | 4 | 2 of 51 witness cases did not pass; a skipped witness counts against the blocker |
 | Any unauthorized file write/escape or unconsented private-network disclosure. | **FAILED** | 4 | 1 of 112 witness cases did not pass; a skipped witness counts against the blocker |
@@ -434,7 +434,7 @@ forward: a number belongs to the tree it was measured on.
 
 ### The table, re-measured on the tree the gate closes on
 
-| The Phase 1 blocker | Status at `c362317` | Witnesses | What the status means |
+| The Phase 1 blocker | Status at `8ff10db` | Witnesses | What the status means |
 |---|---|---|---|
 | New user cannot complete a task from a clean environment following README. | **HELD** | 4 | every witness was collected and passed |
 | Any unauthorized file write/escape or unconsented private-network disclosure. | **FAILED** | 4 | 3 of 114 witness cases did not pass, and **all three are skips**: the POSIX half of a platform pair, and the two 8.3 short-name witnesses, which a volume that generates no short names skips. **No single runner of the CI matrix carries all of them.** |
@@ -477,10 +477,10 @@ The owner was asked whether the ruling covers witness cases and not only the
 sixth blocker's required CI tests, and chose **all blockers** — which is what
 the second blocker's row needed.
 
-At `22e2f2d`, on a clean tree (`--out` under the system temp directory,
+At `f2dfba7`, on a clean tree (`--out` under the system temp directory,
 **1788.3 s**, exit code **2**):
 
-| The Phase 1 blocker | Status at `22e2f2d` | Witnesses | Cases that did not pass | What the status means |
+| The Phase 1 blocker | Status at `f2dfba7` | Witnesses | Cases that did not pass | What the status means |
 |---|---|---|---:|---|
 | New user cannot complete a task from a clean environment following README. | **HELD** | 4 | 0 | every witness was collected and passed |
 | Any unauthorized file write/escape or unconsented private-network disclosure. | **HELD** | 4 | 3 | **accepted, and named**: three witness cases skipped for a platform or filesystem fact |
@@ -542,14 +542,14 @@ check this ruling, and both are witnessed.**
   revisions of that file, **56 name the three somewhere in the file** (in a shard
   group or a cost table), **55 place them in a shard group**, and **54 place each in
   exactly one shard group on each of the two platforms** — the revision that drops out
-  of the last figure is the 2026-10-24 single-platform table (`5dbf09b`: four groups,
-  each file in exactly one group), and the named-but-never-placed one is `a1f9e54`
+  of the last figure is the 2026-10-24 single-platform table (`b4c7a2d`: four groups,
+  each file in exactly one group), and the named-but-never-placed one is `0b9a7dd`
   (2026-11-02), the removal, which dropped them from the shards while their cost
   entries lagged one commit behind on the first-parent line. **No revision ever placed
   one of them in more than one shard on a platform.** The three
   figures answer three questions; a figure printed without its question is what made
   56 and 55 look like a disagreement. Which
-  shard varies with the re-partition — at `e9b56ba`, 2026-10-29, they sat in
+  shard varies with the re-partition — at `0cd01ac`, 2026-10-29, they sat in
   Ubuntu shards 1 / 2 / 4 and Windows shards 0 / 2 / 1, of five shards per platform
   — CI pays to collect them, and no case comes
   out. The row used to report them as files *"this run did not select"*, which is
@@ -828,7 +828,7 @@ one its own witness rejects. **Pass `--measured-at <commit-sha>`**, which
 the script accepts and which the witness can resolve.
 
 **And the anchor this branch moved.** The costs were anchored at the base
-branch's `08a554e`; they are now anchored at the merge commit, whose tree
+branch's `138f9ed`; they are now anchored at the merge commit, whose tree
 the costs do describe — the hundred and two files the CI run measured are
 byte-identical there, and the one file this branch adds carries a cost
 measured against it. **Moving the anchor is not the same as

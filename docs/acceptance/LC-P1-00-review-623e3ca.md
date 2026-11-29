@@ -2,7 +2,7 @@
 
 **Verdict:** PASS WITH NOTES — G0 closed; LC-P1-01 authorized.  
 **Reviewed:** 2026-10-15  
-**Subject commit:** [623e3ca31caba327d2f8b1af40ab67c35c7a61d3](https://github.com/gg320324492-lgtm/labcairn/commit/623e3ca31caba327d2f8b1af40ab67c35c7a61d3)
+**Subject commit:** [cee774d73957477eab8dc8c3377a9749acb04f46](https://github.com/gg320324492-lgtm/labcairn/commit/cee774d73957477eab8dc8c3377a9749acb04f46)
 
 ## Evidence and scope
 

@@ -6,7 +6,7 @@ measured **that** a store at `0034` cannot record an abstention, and it
 said what closing the gap would cost; **nothing said what that costs the
 tree's own records**).
 **Date:** 2026-11-29.
-**Tree:** `70312d05699fcc3f110e7dbedd4ed742148c2437`, the commit this work
+**Tree:** `512b4c7ae4d7d22a249739003c34c63a5c67323f`, the commit this work
 sits on; the change is the commit that carries this record. Branch
 `claude/confident-thompson-4a5ba3`, worktree
 `.claude/worktrees/confident-thompson-4a5ba3`. Windows 11 Pro (10.0.26300

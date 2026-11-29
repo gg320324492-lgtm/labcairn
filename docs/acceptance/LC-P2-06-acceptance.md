@@ -5,9 +5,9 @@
 **Task breakdown:** [`docs/plans/LC-P2-06-task-breakdown.md`](../plans/LC-P2-06-task-breakdown.md)
 **ADR:** [`ADR-0015`](../adr/ADR-0015-dataset-consent-and-access.md)
 **Status of the work order:** **implemented and measured**, and
-**independently reviewed** against the merged tree at `ff93b1d` — see §3.3
+**independently reviewed** against the merged tree at `b6ecd3c` — see §3.3
 and §6.
-**Measured:** 2026-10-29 on the tree at `d7de4fb`.
+**Measured:** 2026-10-29 on the tree at `135ed73`.
 
 **What this is.** The consent machinery for the mentor-trajectory line: a
 row is a permission somebody granted, and **the absence of a row is the
@@ -104,7 +104,7 @@ shipped.
 
 ### 3.3 The seven the independent review found
 
-**An independent review of the merged tree at `ff93b1d` read the property
+**An independent review of the merged tree at `b6ecd3c` read the property
 list against the tree and found seven things.** Four of them were properties
 the suite stated and did not watch; **two were dead vocabulary and an
 unwired order** — claims that were true of the code and true of nothing
@@ -264,7 +264,7 @@ six `pytestmark` lines to the files themselves.
 
 ## 5. The suite on this tree
 
-**Measured on `6c367c4`** — the tree the measurement was taken on, on
+**Measured on `048ffbe`** — the tree the measurement was taken on, on
 Windows 11 (AMD64), Python 3.12.13.
 
 ```
@@ -282,14 +282,14 @@ request replaces it, and its shard costs replace the apportioned one for
 the new test file in the same round.
 
 **And nothing that the number depends on has changed since.** The only
-commit after `6c367c4` changes the shard table, and **the number does not
+commit after `048ffbe` changes the shard table, and **the number does not
 depend on the shard table** — the partition decides which job runs which
 file, not what a file asserts.
 
 ## 6. The review, and what is still open
 
 - **The independent review has been carried out** against the merged tree
-  at `ff93b1d`, and it found **seven things**: four properties the suite
+  at `b6ecd3c`, and it found **seven things**: four properties the suite
   stated and did not watch, two claims that were true of the code and of
   nothing else, and one defect in the behaviour. **They are the seven of
   §3.3**, and the review's own document is

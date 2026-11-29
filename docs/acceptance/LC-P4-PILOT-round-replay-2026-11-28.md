@@ -5,7 +5,7 @@ the tree that has gained the evidence gate, the report's refusal over a moved
 source, the command line's drawing of the gate's verdict, the verify door,
 the abstention path, and the Chinese removed from the tree).
 **Date:** 2026-11-28.
-**Tree:** `19a7fc730a6886c189c11d8e0a92adde630578e6`, the commit this work
+**Tree:** `d98eac43212996a72f818c25f385ed33745776cd`, the commit this work
 sits on; the change is the commit that carries this record. Worktree
 `.claude/worktrees/youthful-mclaren-83fe78`, branch
 `claude/youthful-mclaren-83fe78`. Windows 11 Pro (10.0.26300 x64, AMD64),
@@ -587,7 +587,7 @@ under test is the clone's code, not this worktree's. Measured:
 
 | | |
 |---|---|
-| the clone's head | `19a7fc730a6886c189c11d8e0a92adde630578e6` — **this tree's commit**, and the script prints the commit it loaded the code from |
+| the clone's head | `d98eac43212996a72f818c25f385ed33745776cd` — **this tree's commit**, and the script prints the commit it loaded the code from |
 | the package the walk ran | `…/clone/src/labcairn/__init__.py` — the clone's own |
 | checks | **108 passed**, `failure: null`, exit 0 |
 | the README's commands | **11 run, 11 documented** — the extraction is compared in both directions, so a command the README shows that the walk does not run is a failure, and the reverse too |
@@ -639,7 +639,7 @@ from a clean clone at this commit** — which is the claim it makes.
 
 | number | value | command that produced it | measured against |
 |---|---|---|---|
-| tree | `19a7fc730a6886c189c11d8e0a92adde630578e6` | `git rev-parse HEAD` | this worktree |
+| tree | `d98eac43212996a72f818c25f385ed33745776cd` | `git rev-parse HEAD` | this worktree |
 | revision before | `0034` | `SELECT version_num FROM alembic_version` (read-only) | the round's copy, before |
 | revision after | `0035` | `upgrade_to_head` then `current_revision` | the round's copy, after |
 | events before / after the migration | 10,401 / 10,401 | `SELECT count(*) FROM events` | the round's copy |
@@ -654,7 +654,7 @@ from a clean clone at this commit** — which is the claim it makes.
 | the ledger's digest | `04cc31be…a6172d` | `sources inspect --json` | the round's copy |
 | the moved file's digest | `9129cfc9…63467` | sha256 of the file after the one-byte change | the round's copy |
 | the outsider path | 108 checks passed, `failure: null`, 145.6 s, 11 README commands run and 11 documented | `scripts/outsider_path.py --mode witness` | the clone, at this commit |
-| the clone's head | `19a7fc730a6886c189c11d8e0a92adde630578e6` | the script's own report | the clone |
+| the clone's head | `d98eac43212996a72f818c25f385ed33745776cd` | the script's own report | the clone |
 
 ## 11. The commands, and their real results
 

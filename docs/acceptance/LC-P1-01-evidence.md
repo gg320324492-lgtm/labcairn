@@ -2,7 +2,7 @@
 **Line numbers.** The `file:line` pointers in this record name the lines as they stood on 2026-10-15; the tree has moved since. Follow the sentence, not the number.  
 **Verdict requested:** `PASS` / `PASS WITH NOTES` / `BLOCKED` / `FAIL`  
 **Branch:** `feat/lc-p1-01-baseline` · **PR:** [#2](https://github.com/gg320324492-lgtm/labcairn/pull/2) — read the subject SHA from the PR itself  
-**Base:** `main` @ `b526749` · **Date:** 2026-10-15  
+**Base:** `main` @ `2a5ef54` · **Date:** 2026-10-15  
 **Scope:** LC-P1-01 as written in `docs/PHASE_1_WORKORDERS.md`, with the eight binding rulings in `docs/plans/LC-P1-01-approved-amendments.md`.
 
 **This is an engineering baseline, not a product.** There is no CLI, no server, no database and no research feature. The Phase 1 deliverable — a researcher running a real task — remains entirely unbuilt, as it should at G1's first work order.
@@ -56,7 +56,7 @@ Six distinct jobs, all green. **Correction to an earlier statement in this docum
 
 **Only `python-quality` is cross-platform.** It is the sole workflow with a matrix; `web-quality`, `reference-exclusion`, `secret-scan` and `lockfile-consistency` all run on `ubuntu-latest` only.
 
-**Each workflow is dispatched separately, so a single push produces one run per workflow, not one shared run.** The five workflows below therefore carry five distinct run ids; only the two `python-quality` legs share a run id, because they are two jobs of a single matrix run. Each link below points at the individual job page for HEAD `ce15692`.
+**Each workflow is dispatched separately, so a single push produces one run per workflow, not one shared run.** The five workflows below therefore carry five distinct run ids; only the two `python-quality` legs share a run id, because they are two jobs of a single matrix run. Each link below points at the individual job page for HEAD `6c23d2f`.
 
 | Job | Run |
 |---|---|
@@ -68,7 +68,7 @@ Six distinct jobs, all green. **Correction to an earlier statement in this docum
 | `secret-scan` | [secret-scan](https://github.com/gg320324492-lgtm/labcairn/actions/runs/38729992056/job/116405118937) |
 | `lockfile-consistency` | [lockfile-consistency](https://github.com/gg320324492-lgtm/labcairn/actions/runs/38729992018/job/116405118723) |
 
-**Build artifacts** produced by the `reference-exclusion` run for HEAD `ce15692`: `sdist` 354,565 B · `wheel` 27,243 B · `source-archive` 354,425 B.
+**Build artifacts** produced by the `reference-exclusion` run for HEAD `6c23d2f`: `sdist` 354,565 B · `wheel` 27,243 B · `source-archive` 354,425 B.
 
 Artifact sizes move on every commit, so they are recorded against the SHA that produced them rather than described as "current" — ~~`350,472 / 27,243 / 350,651`~~ was the previous commit's `reference-exclusion` run, not this one.
 
@@ -183,7 +183,7 @@ This is the exact failure C-8 and the exclusion checklist both predict will only
 These are declared, not assumed:
 
 - **gitleaks' non-zero exit on a real leak.** No canary was planted, because that needs a branch. The configuration and its parsing are verified; the failure path is not.
-- ~~The Linux gitleaks binary was never executed.~~ **RESOLVED since the first CI run.** `secret-scan` runs on `ubuntu-latest` and the log shows the Linux binary executing: `24 commits scanned, ~1.14 MB, no leaks found` on the `secret-scan` run for HEAD `ce15692`. (The previous commit's run scanned `23 commits, ~1.12 MB` — the scan covers the whole history, so these figures grow as the branch grows.) The SHA256 is still verified before execution. It remains true that the binary cannot run on the Windows developer machine.
+- ~~The Linux gitleaks binary was never executed.~~ **RESOLVED since the first CI run.** `secret-scan` runs on `ubuntu-latest` and the log shows the Linux binary executing: `24 commits scanned, ~1.14 MB, no leaks found` on the `secret-scan` run for HEAD `6c23d2f`. (The previous commit's run scanned `23 commits, ~1.12 MB` — the scan covers the whole history, so these figures grow as the branch grows.) The SHA256 is still verified before execution. It remains true that the binary cannot run on the Windows developer machine.
 - **Real browser rendering.** jsdom assertions are not a screenshot. Two distinct
   claims are often collapsed here, and they do not stand or fall together:
   - **The web quality gate on Ubuntu** — **verified.** `web-quality` runs on
@@ -339,7 +339,7 @@ package root, deleting exclude lists, injecting a blanket gitleaks allowlist, in
 gates fire.
 
 **Verified independently.** The project-lead review read the repository and the CI runs
-directly and returned CHANGES REQUESTED. At the commit it reviewed (`4658041`) it
+directly and returned CHANGES REQUESTED. At the commit it reviewed (`a17ab7b`) it
 independently confirmed 169 pytest on both platforms, 7 web tests, the artifact sizes and
 the absence of a `LICENSE` file — that count is what was true then, not a current figure.
 It found two blocking omissions and four stale documents the implementer had missed. Two
@@ -355,13 +355,13 @@ known holes, listed above.
 ## Verdict
 
 **PASS WITH NOTES**, issued by the project lead on the fourth independent review of the
-subject commit `c23ef775`
+subject commit `fc244be7`
 ([review comment](https://github.com/gg320324492-lgtm/labcairn/pull/2#issuecomment-6191612033)).
 It confirms all five earlier blocking groups resolved, re-verified 5 workflows / 6 distinct
 jobs green on GitHub Actions, and states **no further correction request for that reviewed
 SHA**. Notes carried forward are listed above and none is an acceptance blocker.
 
-The verdict is tied to `c23ef775`. The bookkeeping commit that records it in the status
+The verdict is tied to `fc244be7`. The bookkeeping commit that records it in the status
 board is a later SHA and changes only acceptance and status documentation; it carries no
 code change and is not itself a fresh technical review.
 

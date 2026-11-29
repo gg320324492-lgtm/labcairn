@@ -12,12 +12,12 @@ was merged into `main` here rather than in three pull requests:
 
 | Window | Branch | Commit | What it produced |
 |---|---|---|---|
-| source-2 | `claude/agitated-snyder-e39ca5` | `30034cd` | [`LC-P4-PILOT-source-removal-2026-11-26.md`](LC-P4-PILOT-source-removal-2026-11-26.md) — the pilot's stale source row taken back by `sources remove` |
-| session-5 | `claude/charming-wiles-ae095c` | `17c331c` | [`LC-P4-PILOT-first-round-2026-11-26.md`](LC-P4-PILOT-first-round-2026-11-26.md) — one whole round on the pilot copy |
-| provider-2 | `claude/wonderful-goldwasser-07dd51` | `4650ac3` | `spend_from_report` refuses a fallback estimate that would read as a measurement, and six witnesses for it |
+| source-2 | `claude/agitated-snyder-e39ca5` | `6a20056` | [`LC-P4-PILOT-source-removal-2026-11-26.md`](LC-P4-PILOT-source-removal-2026-11-26.md) — the pilot's stale source row taken back by `sources remove` |
+| session-5 | `claude/charming-wiles-ae095c` | `014908d` | [`LC-P4-PILOT-first-round-2026-11-26.md`](LC-P4-PILOT-first-round-2026-11-26.md) — one whole round on the pilot copy |
+| provider-2 | `claude/wonderful-goldwasser-07dd51` | `b11fc7f` | `spend_from_report` refuses a fallback estimate that would read as a measurement, and six witnesses for it |
 
-Two commits are not the windows' work but answer for them: `1edc528`
-rebuilds the external-path ledger, and `f060ede` says when the ledger was
+Two commits are not the windows' work but answer for them: `a933db0`
+rebuilds the external-path ledger, and `f47fd43` says when the ledger was
 last read.
 
 ## R1. No witness depends on a build artifact the runner does not have
@@ -156,8 +156,8 @@ story about a measurement.**
 
 | Finding | Where it went |
 |---|---|
-| The two records name two paths the ledger did not answer for | `1edc528` — the ledger was rebuilt; both are on the disk and are expected to be present |
-| The ledger's `read_at` and the reading's date had drifted apart | `f060ede` — the reading now says which is which |
+| The two records name two paths the ledger did not answer for | `a933db0` — the ledger was rebuilt; both are on the disk and are expected to be present |
+| The ledger's `read_at` and the reading's date had drifted apart | `f47fd43` — the reading now says which is which |
 | The shard file's new files carry `0.0` costs | owed to the next runner measurement (`.github/remeasure_shards.py`) |
 | The removal writes no event; the anchor path is untested | the next batch |
 | A refusal leaves no event; a stage stays `blocked` after its approval was consumed | the next batch |

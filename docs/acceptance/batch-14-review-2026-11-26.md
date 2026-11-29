@@ -11,11 +11,11 @@ R1–R7.
 
 | Piece | Commit | What it is |
 |---|---|---|
-| the window's work | `ddfee5f` | a refusal writes an event; an answered request closes the operation, the stage and the run; migration `0033`; six witnesses |
-| the window's record | `29bb400` | [`LC-P4-PILOT-task-stage-closure-2026-11-26.md`](LC-P4-PILOT-task-stage-closure-2026-11-26.md) |
-| the re-measurement | `f35c52b` | the shard costs read out of the seventh round's runner log, and the three documents that print costs |
-| the registration | `193f244` | the new test file in the manifest and in a shard |
-| this review's witness | `94ee182` | the floor the narration names, checked against the table |
+| the window's work | `35da8a4` | a refusal writes an event; an answered request closes the operation, the stage and the run; migration `0033`; six witnesses |
+| the window's record | `430eb2e` | [`LC-P4-PILOT-task-stage-closure-2026-11-26.md`](LC-P4-PILOT-task-stage-closure-2026-11-26.md) |
+| the re-measurement | `b2abc34` | the shard costs read out of the seventh round's runner log, and the three documents that print costs |
+| the registration | `5050e06` | the new test file in the manifest and in a shard |
+| this review's witness | `2148058` | the floor the narration names, checked against the table |
 
 ## R1. No witness depends on a build artifact the runner does not have
 
@@ -50,7 +50,7 @@ the cost figures the workflow's narration prints — and that check printed
 the cost of `tests/test_cli.py`, **the floor of an earlier tree**. The
 narration's own sentence about the floor named a different file and was
 never compared with the table. That gap was live for eleven days (see
-R6), and `94ee182` closes it: the file the sentence names must be the
+R6), and `2148058` closes it: the file the sentence names must be the
 heaviest the table records, the figure it prints must be that file's
 measured cost, and the Windows figures beside it must be the partition the
 table produces. **Two mutations were checked to turn it red** — naming the
@@ -87,7 +87,7 @@ event type reaches it after the upgrade, and a store downgraded to `0032`.
 were re-measured from the **seventh round's runner log**, read by
 `.github/remeasure_shards.py` — not from this machine, because a
 development machine gives a different answer and not only a different
-total but a different *order*. The anchor moved to `e6822fc`, the new
+total but a different *order*. The anchor moved to `c91fc13`, the new
 files carry measured costs instead of `0.0`, and the partition was rebuilt
 from them.
 
@@ -159,8 +159,8 @@ product's behaviour too, so it holds; but it has **not** been replayed on
 
 | Finding | Where it went |
 |---|---|
-| The floor the narration named was not the floor, for eleven days | `94ee182` — a witness that reads the sentence against the table |
-| The three documents printing costs carried the old figures | `f35c52b` — carried with the table they belong to |
-| The new test file was in no shard and in no manifest | `193f244` — registered, with its cost owed to the runner |
+| The floor the narration named was not the floor, for eleven days | `2148058` — a witness that reads the sentence against the table |
+| The three documents printing costs carried the old figures | `b2abc34` — carried with the table they belong to |
+| The new test file was in no shard and in no manifest | `5050e06` — registered, with its cost owed to the runner |
 | `src/labcairn/core/` has no task, stage or event service to change | the next batch's briefs name the real places: `runtime/event.py`, `application/records.py`, `application/roles_run.py` |
 | The checked-in TypeScript contract drifts with the Python OpenAPI | already watched by `tests/test_api.py`; the window regenerated it |

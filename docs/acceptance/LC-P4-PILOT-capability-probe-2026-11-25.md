@@ -2,7 +2,7 @@
 
 **Ticket:** LC-P4-PILOT (pilot preparation, prerequisite material)
 **Date:** 2026-11-25.
-**Tree:** `f52c7ae010781f7ec8010e7fd1baedc0faede33f`, Windows 11 Pro
+**Tree:** `0fb8e7ad9cc0f07f525eb514f6f0dbc37561fe8f`, Windows 11 Pro
 (10.0.26300 x64, AMD64), Python 3.12.13.
 **Status:** local evidence only. No push, no pull request, no CI run, no
 merge. This record claims no acceptance for the pilot's step 3 — that step

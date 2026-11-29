@@ -8,10 +8,10 @@ at the gate's end, from measured rows, by the gate. It claims no ticket status
 — neither PASS nor PASS WITH NOTES — and it dispatches nothing.
 
 **Anchors, printed live while this record was written.** The window's
-implementation commit is `15fb9382f17c2a0cde00c4a74bcebdabca1ba80b`; its parent
+implementation commit is `8445db63566a9d72ae885efc10d70d0e6fa5d18b`; its parent
 is the commit that issued the G1 work orders, local `main`
-`f24aad68b91938e7e93954726363a99785215fa4`; `origin/main` is
-`d38010e9b8cf270beb19c38d6979ea14284c318d`. This record, the browser witnesses'
+`95396e19e7aa9d46e602c6a17e402d7bdeb1d88d`; `origin/main` is
+`24eb3c99b12a3e20dfc84e33afdbd0c183483894`. This record, the browser witnesses'
 follow-up and the threat-model rows land in a later commit on the same branch,
 whose id is printed live at review — a record cannot cite the commit that first
 carries it.

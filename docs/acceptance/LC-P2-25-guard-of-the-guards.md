@@ -147,7 +147,7 @@ failure of this change.
 ## What this does not establish
 
 - **The qualifier whitewash was closed on 2026-11-03, in commit
-  `1d28aa325ba2195c9bdf604e9841fa51d0306e1f`.** `_QUALIFIER_RE` used to
+  `1df540128c61da9566f29f6d78db7fb3ba53db4f`.** `_QUALIFIER_RE` used to
   exempt a whole sentence that contained `target` / `intended` / `future` /
   `目标` / `拟` / `将(?:会|要)?`, so a planning word could launder a
   present-tense claim in the same sentence. The exemption is now
@@ -171,7 +171,7 @@ failure of this change.
   the Chinese adversative splits fails the capability witness.
 
   **The false-positive cost was measured before the change, at commit
-  `15faa4bd6e5fc145ac34549c1ae4a2b2aaa10305`, on the surfaces the guard
+  `5f3dd3c3e31d06e966f7f1235133bde0f90fc449`, on the surfaces the guard
   actually reads** (the README prose and every synthetic witness sentence):
   nine laundering probes the whole-sentence rule exempted are all reported by
   the clause-scope rule; nine honest planning sentences all stay clear; the
