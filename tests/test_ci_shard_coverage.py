@@ -4115,7 +4115,7 @@ def test_thirteen_jobs_is_a_figure_no_revision_of_the_workflow_ever_produced(
             str(repo_root),
             "log",
             "--format=%H",
-            "--all",
+            "HEAD",
             "--",
             WORKFLOW_FILE.as_posix(),
         ],

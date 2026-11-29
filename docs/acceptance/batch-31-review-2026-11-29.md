@@ -60,7 +60,7 @@ failure rather than assuming it ✓.
 
 ## What the integrating session found
 
-**One of the thirteen witnesses is red on this machine** ✓ —
+**One of the rehearsal's own witnesses is red on this machine** ✓ —
 `test_the_hand_that_recovers_the_failed_operation` ✓ — with
 `sqlite3.OperationalError: unable to open database file` ✓ on the `DROP TABLE`
 that repairs the failed operation ✓. The window's own run had it green ✓.
@@ -78,5 +78,5 @@ session has not changed the witness ✓.
 | Whether the operation can be undone | closed — it can, byte for byte |
 | The owner's operation | written in §5 of the record |
 | The earlier cost figure | corrected — the measured one is in the record, the projection is marked as one |
-| One of the thirteen witnesses | red here; the runner's verdict is the authority |
+| One of the rehearsal's own witnesses | red here; the runner's verdict is the authority |
 | The batch's shard costs | owed to a runner — red until the re-measurement |
