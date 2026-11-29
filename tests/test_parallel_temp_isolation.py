@@ -111,7 +111,8 @@ def _temp_dir_for_worker(
     # decode below. Pinning one half alone turns the failure around rather
     # than fixing it. See `tests/child_encoding.py`.
     env = python_child_environment(env)
-    proc = bounded_run(        [sys.executable, "-c", _PROBE],
+    proc = bounded_run(
+        [sys.executable, "-c", _PROBE],
         cwd=repo_root,
         env=env,
         capture_output=True,

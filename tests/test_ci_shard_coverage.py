@@ -2636,6 +2636,7 @@ def _run_remeasure(
         check=False,
     )
 
+
 def test_the_remeasurement_reads_the_numbers_out_of_the_logs(
     repo_root: Path, tmp_path: Path
 ) -> None:
