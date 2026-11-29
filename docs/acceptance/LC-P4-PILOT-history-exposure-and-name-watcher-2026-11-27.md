@@ -2,7 +2,10 @@
 
 **Ticket:** LC-P4-PILOT (the name watchers, measured; the published-history
 exposure, costed).
-**Date:** 2026-11-27.
+**Date:** 2026-11-27. **Re-measured on 2026-11-30** — the request to the
+host was rewritten against a fresh measurement of the host's state, and two
+numbers in this record were corrected; see
+`docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md`.
 **Tree:** `b425005568bed02236e5a327d9eef767cdbd7fdf` (worktree `sad-proskuriakova-79abb4`), Windows 11 Pro
 (10.0.26300 x64, AMD64), Python 3.12.13.
 **Status:** local evidence only. No push, no pull request, no CI run, no
@@ -107,6 +110,34 @@ document, and both are reachable from a public ref:
 | `e67269a` | 2026-11-01 | `docs/acceptance/second-corpus-absorption.md` | 3 | 20 | 60 | `f0f9cdb` |
 | `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` | 2026-11-27 | `docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md` | 5 | 26 | 78 | `80bc7e53a50cd88ca95f59e57664cf0ee4d1376a` |
 
+**A correction to this table, measured on 2026-11-30.** The second row's
+figures are the figures of the blob the rewrite **replaced**, not of the
+one the commit `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` holds. That commit
+was the id the 2026-11-28 rewrite **gave** the delivery line's commit, and it
+holds the clean document: the blob it now holds is
+`14e08b34c64764cfe0eb88a6a7fc1b4057d747b4`, with **0** Han runs. The
+name-bearing blob is `ecdfb94ce018e5c1fa2c7fc9b4348bd188b25cad`, and the
+commit that held it is `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` — the
+**old** id of the same commit, the one the rewrite replaced. The table
+therefore describes the exposure at `a399bfb1…` under the post-rewrite id,
+and the two facts about one exposure are not separated by it.
+
+**And the second row's last column names the wrong redaction.** The table
+says the delivery line's document was "redacted at the tip by `80bc7e5…`".
+Measured on 2026-11-30, **that commit did not touch that file**: it added
+`tests/test_pilot_records_carry_no_names.py` and changed nothing else, and
+the file carries the same blob `14e08b34…` on both sides of it. The clean
+document was never a redaction of that file — **it is the file as it was
+first written**, and the name-bearing blob reached `main` because the
+delivery line was **rewritten** on 2026-11-28, not because a later commit
+redacted it. The first row's column is right: `f0f9cdb` did redact the
+document it names (the blob changes from `0de14566…` to `a77c2b07…` across
+that commit).
+
+The measurement is in
+`docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md`
+§3.
+
 Fetching either file at its commit over
 `https://raw.githubusercontent.com/gg320324492-lgtm/labcairn/<sha>/<path>`,
 with no credential, answers **HTTP 200** with the runs in the body. The
@@ -131,6 +162,18 @@ Of the **220** public `refs/pull/*/head` refs, two carry `e67269a`
 (`#224`, `#225`) and one carries `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` (`#225`). The repository has
 **0** forks today. `e67269a` is in the default branch already; `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e`
 is not — it reaches `main` only when pull request #225 merges.
+
+**A correction to that count, measured on 2026-11-30.** The repository has
+**221** `refs/pull/*/head` refs and **2** `refs/pull/*/merge` refs now, and
+**89** of the pull refs carry `e67269a` — every pull request merged since
+2026-11-01, not two. The "two" above names the two pull requests this
+record was reasoning about; it reads as a count of all the refs that carry
+the commit, and it is not one. The rewrite's own measurement says the same
+thing: the record's "17 blobs in 4 files" is 13 runs in 2 files strictly and
+17 runs in 4 files widely, and the host's refs carry the same 17 wide runs in
+the same 4 files. The measurement is in
+`docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md`
+§4.
 
 ## What a rewrite would and would not do on a public host
 
@@ -270,6 +313,53 @@ it by its id** — `HTTP 200`, measured, and the body was not read.
 
 **The request to the host.**
 
+**This text was rewritten on 2026-11-30, against a measurement of the host
+as it stood that day.** The rewrite is in
+`docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md`
+§5, which says what was asked, of which host, and what the numbers were.
+The version below it is the earlier one of 2026-11-28, kept so the change is
+visible. **The 2026-11-30 text names `main`'s leak as well, and states what
+the request cannot do.**
+
+> Repository: https://github.com/gg320324492-lgtm/labcairn
+>
+> Two objects in this repository carry a person's name, and we are asking
+> for them to be removed from the repository's object store.
+>
+> **1.** The blob `ecdfb94ce018e5c1fa2c7fc9b4348bd188b25cad`, at the path
+> `docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md`, last held by the
+> commit `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` (2026-11-27). This
+> commit was rewritten out of the branch that became `main`, and the blob is
+> **no longer reachable from any ref** in the repository — measured
+> 2026-11-30, against all 229 of the repository's refs (3 branches, 221
+> `refs/pull/*/head`, 2 `refs/pull/*/merge`). The repository still serves
+> the blob by its id, so it is in the object store and in whatever the host
+> caches in front of it. Please remove it from the object store.
+>
+> **2.** The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
+> `docs/acceptance/second-corpus-absorption.md`, last held by the commit
+> `e67269a0e6726a0afcc10aac2efae1313a946106` (2026-11-01). This one is
+> **still reachable**: it is an ancestor of the default branch and of 89 of
+> the repository's pull-request refs, whose heads are points in the history
+> before a rewrite. We are preparing a rewrite of the default branch that
+> will take the name out of the branch's own history, but that rewrite does
+> not move those pull-request refs, so we are **not** asking you to remove
+> this object, because it is not yet unreachable and removing a reachable
+> object is not ours to ask for. We will come back for it once the
+> pull-request refs no longer reach it.
+>
+> **Note on ids.** A rewrite of the default branch re-hashes the commits
+> after the redaction point, so the two commits named above have new ids.
+> The ids in this request are the **old** ones — the commits that hold the
+> name-bearing blobs. The new ids name the rewritten commits, which hold
+> clean versions of the same documents, and there is nothing to remove
+> there.
+
+**The request of 2026-11-28, superseded.** It named one blob and one
+commit, and said the object "is no longer reachable from any ref" — measured
+on 2026-11-28, and still true for that object on 2026-11-30. It did not
+name `main`'s leak, and it did not say what a request can achieve:
+
 > Repository: https://github.com/gg320324492-lgtm/labcairn
 >
 > The blob `ecdfb94ce018e5c1fa2c7fc9b4348bd188b25cad`, in commit
@@ -281,6 +371,16 @@ it by its id** — `HTTP 200`, measured, and the body was not read.
 > repository still serves it by its id, so it is in the object store and in
 > whatever the host caches in front of it. Please remove it from the
 > repository's object store.
+
+**What the request cannot do**, in the words of the 2026-11-30
+measurement's §6: it does not remove cached copies — a CDN in front of the
+host, a fork, and any copy already cloned hold their own, and this
+repository has **0** forks today, which removes one of those and no other;
+the host's purge is **best-effort**, and it is the host's step, not ours; it
+does not remove `main`'s leak, because **89 pull refs reach it** and a
+rewrite of `main` does not move them; and it does not survive the rewrite
+unchanged, because the ids in it will need re-measuring once the push
+happens.
 
 **A limit worth naming — and the limit has a witness now.** The hashes the
 records cite are checked by the tree's own witness only for the status

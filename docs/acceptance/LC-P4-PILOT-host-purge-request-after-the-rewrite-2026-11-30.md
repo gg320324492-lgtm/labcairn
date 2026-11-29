@@ -1,0 +1,383 @@
+# LC-P4-PILOT — what the host serves after the rewrite, and the purge request that matches
+
+**Ticket:** LC-P4-PILOT (the request the owner sends to the host, re-measured
+against the host's state after the rewrite).
+**Date:** 2026-11-30.
+**Tree:** `d5ff1169ce6eee752e6b390d08da7c1a4c19f970`, the commit this work
+sits on; the change is the commit that carries this record. Branch
+`claude/gifted-sinoussi-ad4204`, worktree
+`.claude/worktrees/gifted-sinoussi-ad4204`. Windows 11 Pro (10.0.26300 x64,
+AMD64), Python 3.12.13 (the main checkout's `.venv`).
+**Status:** local evidence only. No push, no pull request, no CI run, no
+merge, and no history rewritten by this window.
+**Material:** no name is printed here, in this record, or in any commit it
+carries. Only ids, paths, counts and status codes.
+
+**Why this record names no id the rewrite produced.** The tree's own witness
+(`tests/test_record_citations.py`) reads every id a record carries and
+requires it to resolve to an object a clone of this repository can reach —
+`HEAD`, the remote branches and the tags. A rewrite's new ids are reachable
+from no such ref until the rewrite is pushed, so **a record that names them
+names commits the tree does not have**. The ids the rewrite produced are in
+the rewrite's own map, which is written outside the repository and never
+committed; §2 says what that map says without repeating its unreachable
+half. This is the same constraint the delivery-line rewrite's record met,
+and it is why §3 and §4 speak of the rewrite's effect in terms of what the
+tree holds.
+
+---
+
+## 0. The answer in one paragraph
+
+**The brief's premise does not hold: the rewrite has not landed on the host.**
+The rewrite exists as a local branch, it is measured, it is ready — and
+`origin/main` is still `6b8e09fd2c057d82a2869f66b4042c393542b1b0`, the tip it
+was before the rewrite began. **The host's refs are the pre-rewrite refs.**
+So there is no "state after the rewrite" on the host to measure yet, and the
+request's premise — that the rewrite "has just replaced" the commit id the
+request names — is **not true at the moment of writing**.
+
+**What the host serves, measured on 2026-11-30.** Both leaked objects are
+still served by their ids: the delivery line's blob answers **HTTP 200** and
+`main`'s blob answers **HTTP 200** through the host's own git-blob API. The
+delivery leak's *commit* is the one that is gone: it is reachable from **0 of
+the host's 229 refs**, and its blob from **0** of them — that part of the
+2026-11-28 measurement still holds.
+
+**And the finding that contradicts the brief.** The brief says the rewrite
+"moves the tips again — `main`'s history is being re-hashed" — so the
+request must "name the commit id the rewrite produced, so the host is asked
+about an object that exists in its store." **That reasoning is inverted.**
+The id the rewrite produced is the id of the **clean** object — the one with
+**no** name in it. A request that named it would ask the host to remove an
+object that carries nothing, and would leave the object that does carry the
+name in place. The request must name the **old**, name-bearing id: the one
+the rewrite replaced.
+
+**What the request must therefore ask for.** Two objects, not one — the
+record the request lives in names a single blob and the measurement finds a
+second leak that the 2026-11-28 record already described but never put in
+the request: `main`'s leak, and it is reachable from **95 of the host's 229
+refs** (§4). §5 is the request text; §6 is what it cannot promise.
+
+---
+
+## 1. How this was measured, and against what
+
+**The host's refs, fetched whole.** A bare clone at
+`E:/labcairn-local/tmp/host-measure-2026-11-29/host.git` fetched
+`refs/heads/*`, `refs/pull/*/head` and `refs/pull/*/merge`:
+
+```
+git init --bare host.git
+git -C host.git remote add origin https://github.com/gg320324492-lgtm/labcairn.git
+git -C host.git fetch origin '+refs/pull/*/head:refs/pull/*/head' \
+    '+refs/heads/*:refs/heads/*'
+git -C host.git fetch origin '+refs/pull/*/merge:refs/pull/*/merge'
+```
+
+**229 refs**: 3 branches, 221 `refs/pull/*/head`, 2 `refs/pull/*/merge`.
+`git ls-remote origin` counted **227** — the two `merge` refs are the
+difference, and a fetch that takes only `head` **misses them**. Every
+reachability number below is over all **229**.
+
+**The host's own API, as an independent check.** `gh api` against
+`repos/gg320324492-lgtm/labcairn` was used for the status codes and for a
+`compare` that does not depend on the local fetch at all. For the main leak's
+commit against the head of `refs/pull/135/head` (`53be48a`), the host
+answers **`ahead`, `ahead_by=8`, `behind_by=0`** — so that commit **is** an
+ancestor of the pull ref, confirmed by the host itself. The same comparison
+for the delivery line's clean commit against `53be48a` answers **`behind`** —
+not an ancestor. The two independent routes agree.
+
+**The tree's own rule, loaded rather than re-typed.** The name-shaped
+windows were counted with `tests/test_chinese_run_classes.py`'s
+`_SURNAMES`, `_TITLES` and `_HAN`, loaded from the tree (the strict rule is
+that file's `_name_shaped_runs`; the wide rule is the same rule applied to
+every three-character window inside a longer run, which is the sibling
+windows' `exposure_measure.py` definition). **The characters themselves were
+never printed** — only counts, run lengths and byte lengths.
+
+**Why the numbers can be trusted to match the record.** The wide/strict
+counts the tree's own rule produces over the host's refs are **17 wide runs
+in 4 files** and **13 strict runs in 2 files**, in the same four paths the
+record names (`docs/acceptance/second-corpus-absorption.md`,
+`docs/adr/ADR-0014-paper-revision-provenance.md`,
+`docs/plans/LC-P2-11-task-breakdown.md`, `tests/docx_corpus.py`). The
+record's "17 blobs in 4 files" conflates runs with blobs — **the wide count
+is 17 runs; the strict count is 13 runs** — and this measurement reproduces
+the same figures over the host's refs, which is the cross-check that the
+rule loaded here is the rule the record was written against.
+
+---
+
+## 2. What the rewrite produced, and that it has not landed
+
+**The rewrite is real, and it is measured.** Two independent windows re-ran
+it and agree. The rewrite is anchored on the old `main` tip
+`d5ff1169ce6eee752e6b390d08da7c1a4c19f970`, which it re-hashes from the
+redaction boundary `358feb0be3c2d09f2a6e80ae6d052435b9b1366a` forward: **1863
+commits re-hashed**, 6 not, and the tree at the tip unchanged. The mapping
+from old ids to new ids is in the rewrite's own map, written outside the
+repository and never committed — **this record does not repeat the new ids**,
+because a clone of this repository cannot resolve them (§ the note above).
+
+**What the map says about the two leaks, in the only form a record may
+carry it.** The map holds one entry per commit of the rewritten range, and
+the entries that matter here are these two, stated as *which old commit
+became which new commit* — and the new half is not named here for the reason
+above:
+
+| the old commit | what it held | what the rewrite made of it |
+|---|---|---|
+| `e67269a0e6726a0afcc10aac2efae1313a946106` | `main`'s leaked commit (a name in its blob) | re-hashed; the new commit holds the clean document |
+| `9c7eb191509aba1c5bd13ea0452b0433bb2f4c3e` | the delivery line's commit, clean since 2026-11-28 | re-hashed; the new commit holds the same clean document |
+
+**Neither the old nor the new id is on the host.** The host answers **404**
+for every id of the rewrite's own commits, and **404** from
+`raw.githubusercontent.com` for the rewritten commits of both leaks. The
+rewritten history exists locally and nowhere else.
+
+**So the host is still the pre-rewrite host.** `origin/main` is
+`6b8e09fd2c057d82a2869f66b4042c393542b1b0`; `origin/claude/delivery-phase5`
+is `159151977f05ac0303df43bc3e7777f932839077`; `origin/claude/batch-22-cards`
+is `6fd6105b1c925e1d7f72126723641dcf5c7a1427`. **Pull requests #225 and #226
+are OPEN** (`mergedAt: null` for both), and their heads are ancestors of the
+local `main` tip — the gate holds *in substance* and not *in form*, which the
+sibling windows recorded and this window confirms. The delivery line's
+content landed through the merge `339f2042cd17764f2da56ac41f579e43c52ef00d`.
+
+---
+
+## 3. What the host serves, measured on 2026-11-30
+
+**Status codes and ids. No body was read; no name appears.**
+
+| object | id | how it was asked | answer |
+|---|---|---|---|
+| delivery leak **blob** | `ecdfb94ce018e5c1fa2c7fc9b4348bd188b25cad` | `gh api …/git/blobs/<id>` | **200 — served**, size 14357 |
+| delivery leak **commit** | `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` | `gh api …/git/commits/<id>` | **200 — served** |
+| delivery leak, by raw path | `a399bfb1…` + `docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md` | `raw.githubusercontent.com` | **HTTP 200**, 14357 bytes |
+| `main` leak **blob** | https://github.com/gg320324492-lgtm/labcairn/blob/0de145661a5c63a21bd67a0e0f2b8be7b7f30805 | `gh api …/git/blobs/<id>` | **200 — served**, size 10419 |
+| `main` leak **commit** | `e67269a0e6726a0afcc10aac2efae1313a946106` | `raw.githubusercontent.com` + path | **HTTP 200**, 10419 bytes |
+| rewritten commits of both leaks | (not named — § the note above) | `raw.githubusercontent.com` | **404** — not on the host |
+
+**The two leaks, and what each carries** (counts only):
+
+| leak | the blob | Han runs | characters | UTF-8 bytes of those runs | name-shaped windows |
+|---|---|---|---|---|---|
+| delivery line | `ecdfb94c…` | **5** | **26** | **78** | 0 strict / 0 wide |
+| `main` | `0de14566…` | **3** | **20** | **60** | 0 strict / **1 wide** |
+
+The delivery blob's figures are the record's own — **5 runs, 26 characters,
+78 bytes** — so the measurement agrees with the record it is re-measuring.
+The `main` blob's are the record's too: **3 runs, 20 characters, 60 bytes**.
+
+**And the clean replacements**, which is what makes §5's reasoning turn out
+the way it does:
+
+| the object | the blob | Han runs |
+|---|---|---|
+| the delivery line, after the 2026-11-28 rewrite | https://github.com/gg320324492-lgtm/labcairn/blob/14e08b34c64764cfe0eb88a6a7fc1b4057d747b4 | **0** |
+| `main`, after the redaction `f0f9cdb` | https://github.com/gg320324492-lgtm/labcairn/blob/a77c2b0712e4db423689ddc000f66fe68223e7c0 | **0** |
+| `main`, at the current tip | https://github.com/gg320324492-lgtm/labcairn/blob/d1cd7f9b0c37e1a0c7f8cf322b19723d6ff9b706 | **0** |
+
+**So the name-bearing blob and the clean blob are different objects with
+different ids, and the clean one is the one the rewrite produces.** Naming
+the rewrite's id in a purge request would ask the host to remove an object
+with **no** Han run in it.
+
+---
+
+## 4. What the host's refs reach — the reason a purge can only go so far
+
+**Measured over all 229 refs.**
+
+| id | refs reaching it | pull refs | branches |
+|---|---|---|---|
+| `a399bfb1…` (delivery leak, old) | **0** | 0 | 0 |
+| `ecdfb94c…` (delivery leak blob) | **0** | 0 | 0 |
+| `9c7eb191…` (delivery, clean) | **8** | 4 | 2 |
+| `e67269a…` (**`main`'s leak**) | **95** | **89** | 3 |
+
+**The delivery leak is unreachable and therefore purgeable.** Its commit is
+in no branch and no pull ref, and its blob is in no ref. The host's own
+`git-blob` API still serves it by id, which is exactly the state a purge
+request exists for.
+
+**`main`'s leak is not unreachable, and no purge request can make it so.**
+`e67269a…` is an ancestor of `origin/main`, of both other branches, of
+**89 pull refs** (pull requests #135 through #226 — every one merged after
+2026-11-01) and of both `refs/pull/*/merge` refs. **89 of the 229 refs
+reach it.** The host removes *unreachable* objects; an object that 89 refs
+reach is not a candidate, and rewriting `main` does not change that,
+because those pull refs are **old merged pull requests** whose heads are
+points in the pre-rewrite history — a rewrite of `main` does not move them.
+
+**The 13 name-shaped blobs and what holds them.** Every one of the 13
+blobs with a name-shaped window is reachable from at least 60 pull refs. The
+sizes:
+
+| the blob | the path | wide runs | refs reaching it |
+|---|---|---|---|
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/694f3e48bececf03d1d927b44e869e866ebba7b4 | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 102 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8 | `tests/docx_corpus.py` | 2 | 102 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/77898f6e43c7cb276f496e67773a6907e704ddc2 | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 102 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/b8573bc813a4fc24177d632164fc8c625cf3a0af | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 102 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/ea6be7e6959e5448544bf85be9e6f75fde9e8436 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 98 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/62b485c2825eebd95dc1b3d1af8eef80046abf78 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 95 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/44de832729708da443cf550eb6216262395bc88e | `tests/docx_corpus.py` | 2 | 93 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/0de145661a5c63a21bd67a0e0f2b8be7b7f30805 | `docs/acceptance/second-corpus-absorption.md` | 1 | 93 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/f300f07ba644b1e8954fe80175f99362abf7eed2 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 89 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/4494f21b77a3f9832de327b45cfb17312153ffc7 | `tests/docx_corpus.py` | 2 | 84 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/664d45d38d068897b91d36476469e859fb2f9a72 | `tests/docx_corpus.py` | 2 | 84 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/3575eeef3345149686611430c754d5715798e78b | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 67 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/3b9d273f63a8e0b3c10381746c540a685154f96b | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 66 |
+
+(The counts here are over the 227-ref fetch; with the two `merge` refs
+included they are 95 and 93 for the two `main`-reachable rows — the two
+figures differ by exactly the two merge refs, and the record this extends
+predates them.)
+
+---
+
+## 5. The request, rewritten to match the measurement
+
+**What changed and why.** The 2026-11-28 request named the delivery leak's
+blob and its commit, and said the object "is no longer reachable from any
+ref" — measured, and still true (§4). It did not name `main`'s leak, and it
+said nothing about what a request can achieve. The text below:
+
+- **names the old, name-bearing ids**, because the rewrite's ids are the
+  clean objects (§3) — a request naming them would ask for the removal of
+  objects that carry nothing;
+- **states reachability per object**, because it differs: the delivery leak
+  is unreachable and purgeable, `main`'s leak is reached by 89 pull refs and
+  is not;
+- **does not claim the request will remove the exposure from `main`**, because
+  it cannot (§6).
+
+> Repository: https://github.com/gg320324492-lgtm/labcairn
+>
+> Two objects in this repository carry a person's name, and we are asking
+> for them to be removed from the repository's object store.
+>
+> **1.** The blob `ecdfb94ce018e5c1fa2c7fc9b4348bd188b25cad`, at the path
+> `docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md`, last held by the
+> commit `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` (2026-11-27). This
+> commit was rewritten out of the branch that became `main`, and the blob is
+> **no longer reachable from any ref** in the repository — measured
+> 2026-11-30, against all 229 of the repository's refs (3 branches, 221
+> `refs/pull/*/head`, 2 `refs/pull/*/merge`). The repository still serves
+> the blob by its id, so it is in the object store and in whatever the host
+> caches in front of it. Please remove it from the object store.
+>
+> **2.** The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
+> `docs/acceptance/second-corpus-absorption.md`, last held by the commit
+> `e67269a0e6726a0afcc10aac2efae1313a946106` (2026-11-01). This one is
+> **still reachable**: it is an ancestor of the default branch and of 89 of
+> the repository's pull-request refs, whose heads are points in the history
+> before a rewrite. We are preparing a rewrite of the default branch that
+> will take the name out of the branch's own history, but that rewrite does
+> not move those pull-request refs, so we are **not** asking you to remove
+> this object, because it is not yet unreachable and removing a reachable
+> object is not ours to ask for. We will come back for it once the
+> pull-request refs no longer reach it.
+>
+> **Note on ids.** A rewrite of the default branch re-hashes the commits
+> after the redaction point, so the two commits named above will have new
+> ids. The ids in this request are the **old** ones — the commits that hold
+> the name-bearing blobs. The new ids name the rewritten commits, which hold
+> clean versions of the same documents, and there is nothing to remove
+> there.
+
+---
+
+## 6. What the request cannot promise
+
+**It cannot remove cached copies.** The host's object store is not the
+internet's copy of the object: a CDN in front of the host, a fork, and any
+copy already cloned hold their own. This repository has **0 forks** today
+(`gh api … --jq .forks_count`), which removes one of those, and no other
+copy is under our control.
+
+**It cannot promise the purge happens.** The host's removal of unreachable
+objects is best-effort and it is the host's step, not ours. The request
+above is a request, not a receipt.
+
+**It cannot remove `main`'s leak.** 89 pull refs reach it (§4) and a rewrite
+of `main` does not move them: they are old merged pull requests whose heads
+are points in the pre-rewrite history. **Until those refs are gone or
+rewritten too, the leak's commit is reachable and is not a purge candidate**
+— and that is why item 2 of the request asks for nothing, rather than asking
+for something the host cannot do.
+
+**It cannot promise the request survives the rewrite.** When the rewrite
+lands, `origin/main` will be a new tip, the branch tips move, and **89 of
+the 229 refs will still reach the old history**. The ids in §5 are correct
+for the state measured on 2026-11-30 and will need re-measuring after the
+push — a value that can change is re-measured, not carried forward.
+
+**It cannot restore what a clone already holds.** A clone taken before the
+rewrite keeps the old objects; the rewrite does not reach it.
+
+---
+
+## 7. What was measured when — and the record this corrects
+
+**Every number in this record describes the host as it stood on 2026-11-30**,
+measured against `origin/main` = `6b8e09fd2c057d82a2869f66b4042c393542b1b0`,
+`origin/claude/delivery-phase5` = `159151977f05ac0303df43bc3e7777f932839077`,
+`origin/claude/batch-22-cards` = `6fd6105b1c925e1d7f72126723641dcf5c7a1427`,
+and 229 fetched refs. **The host's `claude/batch-22-cards` moved during this
+window's measurement** (it was `d5ff1169…` at the first read and
+`6fd6105b…` at the last), so the numbers here are the ones read from the
+later fetch, and they are the ones the request quotes.
+
+**The correction to the record this extends.**
+`docs/acceptance/LC-P4-PILOT-history-exposure-and-name-watcher-2026-11-27.md`
+says, of the 220 `refs/pull/*/head` refs, that "two carry `e67269a` (`#224`,
+`#225`) and one carries `9c7eb191…` (`#225`)". Measured on 2026-11-30 there
+are **221** `refs/pull/*/head` refs and **2** `refs/pull/*/merge` refs, and
+**89** of the pull refs carry `e67269a` — every pull request merged since
+2026-11-01, not two. **The record's "two" was a statement about the two
+pull requests it was reasoning about, and it reads as a count of all the
+refs that carry the commit.** The two figures are not the same thing, and
+the request must not repeat the smaller one.
+
+**A second drift, in the record's own table.** The record's row for the
+delivery line reads "`9c7eb191…` — 5 Han runs, 26 characters, 78 bytes,
+redacted at the tip by `80bc7e5…`". **Those are the figures of the blob the
+rewrite replaced**, not of the blob the commit `9c7eb191…` now holds — which
+is the clean document, with **0** Han runs. `9c7eb191…` was the id the
+rewrite *gave* that commit on 2026-11-28, and it already holds the clean
+document. The record's table therefore describes the exposure at the old id
+under the post-rewrite id — the two facts about one exposure that the record
+does not separate.
+
+**And a third: the same row names the wrong redaction.** The commit
+`80bc7e53a50cd88ca95f59e57664cf0ee4d1376a` **did not touch that file**.
+Measured: it added `tests/test_pilot_records_carry_no_names.py` and changed
+nothing else, and the file carries the same blob on both sides of it. The
+clean document was never a redaction of that file — **it is the document as
+it was first written**, and the name-bearing blob reached the branch because
+the delivery line was **rewritten** on 2026-11-28, not because a later
+commit redacted it. The other row's column is right: the redaction
+`f0f9cdb613582243e84eb9bbb2d6dae6dd241412` did change the document it
+names — the blob goes from `0de14566…` to `a77c2b07…` across that commit.
+
+**This does not change what the request asks for.** The delivery leak's blob
+is `ecdfb94c…` whatever brought it there, and it is unreachable from every
+ref and still served by its id — which is what §5 asks about.
+
+---
+
+## 8. What this record does not decide
+
+It does not push the rewrite, and it does not file the request — that needs
+the owner's own account. It does not decide whether to close and reopen pull
+requests #225 and #226 against the rewritten `main`, which the sibling
+windows recorded as the owner's step. It does not decide what happens to the
+89 pull refs that reach `main`'s leak; it measures that they reach it.
+
+**It changes no product behaviour.** No file under `src/` was touched.
