@@ -247,7 +247,6 @@ def test_the_type_checker_is_clean_over_its_scope(repo_root: Path) -> None:
         errors="replace",
         timeout=120.0,
         check=False,
-        timeout=900,
     )
     assert result.returncode == 0, (
         "the type checker is not clean over the scope it is configured with:\n"
