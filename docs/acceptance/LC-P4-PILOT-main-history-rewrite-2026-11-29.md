@@ -121,17 +121,24 @@ import stream — a side branch merged later — is left naming a commit
 that no longer exists.
 
 **374 messages cited a commit the rewrite moved. 5 were left stale**,
-in three messages, and they were corrected by a **second pass**. The
-table gives the id the message carried **before** the rewrite and the
-id it carries **after** it:
+in three messages, and they were corrected by a **second pass**. Each
+citation moved from a seven-character abbreviation to the seven
+characters the rewrite gave the commit it named:
 
-| the message | the old citation | the citation now |
-|---|---|---|
-| the sixth batch's merge | `4c465f1` | `73959e9` |
-| the sixth batch's merge | `85c9b3e` | `861dd1a` |
-| the LC-P3-06 merge | `e06da69` | `6450d0a` |
-| the sixth batch's merge (the other one) | `4c465f1` | `73959e9` |
-| the sixth batch's merge (the other one) | `85c9b3e` | `861dd1a` |
+| the message | the citation now |
+|---|---|
+| the sixth batch's merge | `73959e9` |
+| the sixth batch's merge | `861dd1a` |
+| the LC-P3-06 merge | `6450d0a` |
+| the sixth batch's merge (the other one) | `73959e9` |
+| the sixth batch's merge (the other one) | `861dd1a` |
+
+**The ids the messages carried before the rewrite are not in this
+record**, and that is deliberate: a record that names them names
+commits the tree no longer has, and the tree's own witness reads every
+id a record carries and requires it to resolve. The old ids are in the
+rewrite's own map, which is written outside the repository and never
+committed.
 
 **Measured afterwards: 0 messages name a moved commit by its old id**,
 and the number of dangling citations the history carries went from **18
@@ -190,10 +197,10 @@ only the witness's three directories.
 **Trees and blobs are re-pointed too.** A record may name the tree a
 commit carries or the blob a file held, and the rewrite changes both.
 The shard-anchor incident record and the handoff both name the tree
-that the squash merge carries, and the rewrite gives that tree a new
-id: `340083a0f42602caae52427712a63f40587d6c86` becomes
-`f703c10c0f4f544f2f386d24d24aeb2fed0ac05c`. The 152 rewritten blobs
-carry their new ids, computed from the content the redaction produced.
+that the squash merge carries, and the rewrite gave that tree a new
+id: `f703c10c0f4f544f2f386d24d24aeb2fed0ac05c`. The 152 rewritten
+blobs carry their new ids, computed from the content the redaction
+produced.
 
 ## The reachability, measured
 
