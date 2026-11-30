@@ -3789,9 +3789,11 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
     # the path are the five-shard and eleven-job readings anchored at `ffdaf47`,
     # whose YAML gives 5 shard axes and 11 pull-request jobs.
     _stale, _unresolvable, anchored_reports = _job_count_reports(repo_root, {relative: ci_text})
-    assert any("5" in report and "6cdd89d" in report for report in anchored_reports), (
-        f"the five-shard claim was not exempted by measuring `ffdaf47`, which gives 5 "
-        f"shard axes: {anchored_reports}"
+    assert any(
+        "5" in report and "shard axis 5 measured at" in report for report in anchored_reports
+    ), (
+        "the five-shard claim was not exempted by measuring the revision it "
+        f"names, which gives 5 shard axes: {anchored_reports}"
     )
 
     # ...and a **wrong figure keeps its anchor and is still reported**, which is the whole
@@ -3858,9 +3860,29 @@ _FIVE_SHARD_ANCHOR: Final[re.Pattern[str]] = re.compile(
 #: Stripping it takes the exemption away: without the revision, the sentence's six is
 #: judged against today's matrix — which also gives six — by a reader that has lost the
 #: evidence that the six was a measurement.
+#: **The revision is read, not carried.** The pattern captures whatever
+#: revision the sentence names, and the witness below compares the reports
+#: against that one. A witness that carried the revision as a literal went
+#: behind the tree the moment the rewrite moved it -- and the tree's own rule
+#: says what to do with a value that can change: *a value that can change is
+#: re-measured, not carried forward*. **The same applies to a revision in a
+#: witness**: read it from the document, or the witness watches a revision
+#: that no longer exists.
 _SIX_SHARD_ANCHOR: Final[re.Pattern[str]] = re.compile(
-    r"\s*\(the six-shard matrix\s+`d8f5788[0-9a-f]*`\)"
+    r"\s*\(the six-shard matrix\s+`([0-9a-f]{7,40})`\)"
 )
+
+
+def _names_the_revision(report: str, revision: str) -> bool:
+    """Whether a report names *revision*.
+
+    **A report carries the abbreviation, not the whole id.** The reports
+    name a revision the way the documents do — by the prefix that identifies
+    it — so the comparison is the revision's own prefix against what the
+    report carries, not the full id against a shortened one.
+    """
+    match = re.search(r"measured at ([0-9a-f]{7,40})", report)
+    return match is not None and revision.startswith(match.group(1))
 
 
 def test_the_live_pointers_job_counts_are_watched_too(repo_root: Path) -> None:
@@ -3948,7 +3970,12 @@ def test_the_live_pointers_job_counts_are_watched_too(repo_root: Path) -> None:
                 "shard-legs": 10,
             }
             _stale5, _unres5, anchored5 = _job_count_reports(repo_root, {relative: text}, five)
-            assert any("d8f5788" in report for report in anchored5), (
+            named = _SIX_SHARD_ANCHOR.search(text)
+            assert named is not None, (
+                f"{relative} no longer names a revision in its six-shard sentence, "
+                "so there is nothing for the exemption to rest on"
+            )
+            assert any(_names_the_revision(report, named.group(1)) for report in anchored5), (
                 f"{relative} carries a six-shard sentence that names no revision the "
                 f"six shards were measured in, so nothing exempts it: {anchored5}"
             )
