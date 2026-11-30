@@ -1,6 +1,6 @@
 {
   "schema": "labcairn-external-path-ledger/v1",
-  "read_at": "2026-11-30",
+  "read_at": "2026-12-01",
   "root": "E:/labcairn-local",
   "what_this_is": "Every path under E:/labcairn-local that a tracked file names, and what each one is expected to be: present, renamed (with the path that replaced it), or absent. Each entry also says, on its presence axis, whether the disk is a witness for it at all: a by-disk path is judged by the disk, while a path the project's own conventions create is judged by the ledger, so following CLAUDE.md cannot turn the tree red. The rule it encodes: a rename is not a defect, a bare pointer to the old name is. The half that needs the packs runs on a development machine; the half that only needs the tree runs in CI.",
   "apparatus": [
@@ -2272,6 +2272,7 @@
       "note": "the directory scripts/check_purge_chain.py writes the sendable request text into; the check phase makes it, so the disk is not a witness for it",
       "announcements": [],
       "sites": [
+        "docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md",
         "scripts/check_purge_chain.py"
       ]
     },

@@ -789,13 +789,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # resolved, and an id that names a commit which does not hold the blob
     # is reported with the id that does. The request's ids are the tree's
     # own, and a request naming a stale id is wrong rather than old.
-    "test_purge_request_check.py": (REPOSITORY_CLASS, "repository-gate"),
     # The purge confirmed after it goes out: the host is asked about each
     # object the pre-send check vouches for, by id and through the raw
     # path, and 404 is the only answer that means gone. The evidence is the
     # host's and not the tree's -- a rewritten tree proves nothing about a
     # host that still serves the objects -- and the body is never read.
-    "test_purge_confirmation.py": (REPOSITORY_CLASS, "repository-gate"),
     # The chain that walks both halves from one entry point: the check, the
     # text that should be sent (written outside the tree with its digest),
     # and the confirmation after the owner sends it. Sending is the owner's

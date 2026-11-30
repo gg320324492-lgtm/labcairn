@@ -58,9 +58,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
-import subprocess
 import sys
 from typing import Any, Final
+
+from deadline_support import bounded_git
 
 REPO_ROOT: Final = pathlib.Path(__file__).resolve().parents[1]
 
@@ -86,7 +87,8 @@ REGISTRY_PATH: Final = REPO_ROOT / "tests" / "size_binary_registry.json"
 
 
 def registry() -> dict[str, Any]:
-    return json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    document: dict[str, Any] = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    return document
 
 
 def test_the_registry_says_why_every_allowed_file_is_allowed() -> None:
@@ -200,14 +202,14 @@ def test_the_scanner_finds_the_shapes_it_was_asked_to_find() -> None:
 
     with tempfile.TemporaryDirectory() as directory:
         scratch = pathlib.Path(directory)
-        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        bounded_git(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
         # A PNG wearing a text extension: the bytes say image, the name
         # says notes, and only the third route catches it.
         (scratch / "notes.txt").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 512)
         # An oversized file that is not declared: above the ceiling the
         # registry states, so the finding is about size and not shape.
         (scratch / "dump.bin").write_bytes(b"\x00" * (1048576 + 1))
-        subprocess.run(
+        bounded_git(
             ["git", "-C", str(scratch), "add", "notes.txt", "dump.bin"],
             check=True,
             capture_output=True,
@@ -236,9 +238,9 @@ def test_a_binary_wearing_a_text_extension_is_still_binary() -> None:
 
     with tempfile.TemporaryDirectory() as directory:
         scratch = pathlib.Path(directory)
-        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        bounded_git(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
         (scratch / "innocent.txt").write_bytes(b"\x89PNG\r\n\x1a\nrest")
-        subprocess.run(
+        bounded_git(
             ["git", "-C", str(scratch), "add", "innocent.txt"],
             check=True,
             capture_output=True,
@@ -264,10 +266,10 @@ def test_the_scanner_reads_git_s_index_rather_than_the_working_tree() -> None:
 
     with tempfile.TemporaryDirectory() as directory:
         scratch = pathlib.Path(directory)
-        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        bounded_git(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
         # Tracked and clean.
         (scratch / "tracked.txt").write_text("hello\n", encoding="utf-8")
-        subprocess.run(
+        bounded_git(
             ["git", "-C", str(scratch), "add", "tracked.txt"],
             check=True,
             capture_output=True,
