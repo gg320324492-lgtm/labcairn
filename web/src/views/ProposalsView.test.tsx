@@ -229,6 +229,34 @@ describe('settling a proposal', () => {
     ).toBe('rec-person-1')
   })
 
+  it('shows the service’s refusal when the proposal was settled meanwhile', async () => {
+    // The race the service guards: the panel drew an open proposal, and
+    // between the draw and the click another person settled it. The service
+    // answers `proposal_already_settled`, and the panel must show that
+    // sentence rather than draw a person's record nobody wrote.
+    anUnsettledProposal()
+    render(<ProposalsView cycle={0} />)
+
+    fireEvent.change(await screen.findByLabelText('Your name'), {
+      target: { value: 'alice' },
+    })
+    const block = await proposalBlock('rec-model')
+    // The store settled it after the panel drew the button.
+    fake.state.records = fake.state.records.map((record) =>
+      record.evidence_id === 'rec-model' ? { ...record, superseded_by: 'rec-person-2' } : record,
+    )
+    fireEvent.click(within(block).getByRole('button', { name: 'Confirm as-is' }))
+
+    expect(
+      await screen.findByText(
+        /the proposal "rec-model" was already settled by "rec-person-2"\. A proposal is settled once\./,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('the person’s verdict')).toBeNull()
+    // Nothing was recorded: the person's record does not appear.
+    expect(fake.proposalSettlements).toBe(0)
+  })
+
   it('refuses a dispute with no note before sending, and sends one with it', async () => {
     anUnsettledProposal()
     render(<ProposalsView cycle={0} />)
