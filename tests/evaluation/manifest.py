@@ -817,7 +817,7 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # LC-P3-08's strip stage: the tree-walking removal of the advisor's
     # tracked revisions and comment markers, written after the trial's
     # regex strip produced malformed OOXML Word 2019 refused (the trial
-    # record's named defect, fixed at ce1f2f0). It checks the repository's
+    # record's named defect, fixed at 353dcb2). It checks the repository's
     # own editing module, so it files under the repository's own gates.
     "test_editing_strip.py": (REPOSITORY_CLASS, "repository-gate"),
     # LC-P3-02's twelve-row closeout: the tool that turns a finished rerun
