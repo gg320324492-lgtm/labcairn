@@ -377,10 +377,17 @@ forward* — is exactly this, and the witness that catches it
 - `test_readme_accuracy.py::test_the_readme_documents_only_commands_that_exist`
   — a consequence of the same run: the README's commands are read against a
   project whose `pyproject.toml` was mid-merge.
+- **the two `test_pilot_runbook.py` failures in the second run** — both died
+  with exit code **`0xC000012D`** (`STATUS_DLL_NOT_FOUND`, a Windows loader
+  failure) on a subprocess spawned from the **shared**
+  `E:\LabCairn\.venv`, while `tests/test_readme_accuracy.py` was running
+  `uv sync` and `uv run` in the same suite and rebuilding the environment
+  underneath it. The test **passes 3 times out of 3** standalone
+  (measured), and the whole file passes (41 passed).
 
-**So the machine's own state accounted for 6 of the 19**, and the tree
-accounted for **13**: nine of class 1, two of class 2, one of class 3, one
-of class 4.
+**So the machine's own state accounted for 6 of the 19** in the first run
+(and for the two that appeared in the second), and the tree accounted for
+**13**: nine of class 1, two of class 2, one of class 3, one of class 4.
 
 **And that is a finding about how the suite is run, not only about this
 tree.** A single `PYTHONPATH` cannot serve this suite: two witnesses need
@@ -389,7 +396,102 @@ test) and two need it unset (the wheel witness, which installs into a clean
 venv, and the outsider walk, which must load the *clone's* code). The
 suite's own CI sets neither, and **CI is green on both** — so the two
 `PYTHONPATH`-sensitive witnesses never see the conflict locally, and a
-local whole-suite run that sets it will always be red on them.
+local whole-suite run that sets it will always be red on them. Add to that
+the **shared venv** (`uv sync` rebuilding `E:\LabCairn\.venv` under a
+running suite) and the **remote refs** (see the third finding), and the
+suite has **three** environment couplings, none of which a runner shows.
+
+## The third finding: two witnesses answer "what does this tree have?" differently
+
+**A later whole-suite run produced a different verdict from the same tree,
+and the reason is that the tree's two witnesses do not ask the same
+question.**
+
+The run reported **17 failed, 6834 passed** where the earlier run on the
+same branch reported **19 failed, 6832 passed**. The two `test_record_citations.py`
+failures **went green** and two `test_pilot_runbook.py` failures appeared.
+Neither difference is the tree changing — the tree did not change between
+the runs. The difference is **which refs exist**.
+
+### The two rules, side by side
+
+| witness | what counts as "this repository has it" |
+| --- | --- |
+| `tests/test_record_citations.py` | `HEAD` **plus every remote branch and every tag** — `git rev-list --objects HEAD $(for-each-ref refs/remotes refs/tags)` |
+| `tests/test_ci_shard_coverage.py` | **`HEAD` alone** — `git merge-base --is-ancestor <rev> HEAD` |
+
+**Measured on this tree, right now:**
+
+```
+reachable from HEAD alone      : 15136
+reachable from HEAD+remotes    : 25472
+difference (remotes only)      : 10336
+```
+
+**Ten thousand three hundred and thirty-six objects are reachable only
+through a remote ref.** The rewritten lineage — the one `ce6cc382`
+re-pointed the records at — is exactly such an object: on this branch it
+is **not** an ancestor of `HEAD`; it is reachable only through
+`origin/claude/batch-22-cards`.
+
+So the two witnesses gave opposite verdicts about the same tree:
+
+```
+tests/test_record_citations.py          → green (the ids are on a remote ref)
+tests/test_ci_shard_coverage.py         → red   (the ids are not on HEAD)
+```
+
+**And that is not a contradiction to be resolved by picking one.** Each
+witness's rule is right for its own question, and the tree's own
+documentation says so:
+
+- The citation witness's docstring: *"**`HEAD`, the remote branches and the
+  tags.** Local branches other than the one checked out are not included:
+  a window's unpushed branch is not a place a clone can look."* — **It
+  answers "what will a clone of this repository have?"**
+- The shard witness's docstring: *"The commit the costs were measured at
+  must be an ancestor of HEAD... **The anchor is a pointer into the
+  history**, and a merge can move the work it points at."* — **It answers
+  "is this anchor a revision of the tree as it stands?"**
+
+**The gap between them is the finding.** A record's anchor that names a
+revision a *clone* will have, but that is **not** in the tree as it
+stands, is a claim the citation witness accepts and the shard witness
+refuses — and **the tree can be green on one and red on the other for the
+same bytes**. The witness ledger's rule is the one that applies: *a value
+that can change is re-measured, not carried forward.* An anchor that means
+different things to two of the tree's own witnesses is a value whose
+meaning has changed.
+
+**On `main` the two agree**, because the rewritten lineage was merged into
+`main`'s own history (`405f6019`, `01796c96`): `46d17b6` **is** an
+ancestor of `main`'s `HEAD`. The divergence exists only on a branch that
+carries the re-pointed records without the history they point at — which
+is, precisely, the shape this batch's merge had.
+
+### The two `test_pilot_runbook.py` failures
+
+**Not a tree defect — the machine.** Both failed with exit code
+**`0xC000012D`** (`STATUS_DLL_NOT_FOUND`), a Windows loader failure, on a
+subprocess spawned from the **shared** `E:\LabCairn\.venv`:
+
+```
+AssertionError: the collector refused:
+assert 3221225773 == 0
+```
+
+`tests/test_readme_accuracy.py` runs `uv sync` and `uv run ...` during the
+same suite, and `uv` rebuilds the environment it finds. The witness that
+builds a clean venv for the wheel and the witness that must load the
+*clone's* code are the two that a shared `PYTHONPATH` breaks; this third
+one is broken by a **shared venv being rebuilt underneath it**. The test
+**passes 3 times out of 3** standalone (measured), and the whole file
+passes (41 passed).
+
+**So the whole suite has three environment couplings, not one**: the
+`PYTHONPATH`, the shared venv, and the **remote refs**. CI sets none of
+them and is green, so none of the three is visible on a runner — and a
+local whole-suite run will always be red on some of them.
 
 ## The other claims, tested
 
@@ -420,10 +522,15 @@ stands.
   errors are not the batch's — but **the claim "the tree is clean under
   `mypy --strict`" was not confirmed on this machine**, and a reviewer with
   the dependencies synced would have to confirm it.
-- **The whole-suite run** — **it did finish**, and it is the measurement the
-  whole review rests on: **19 failed, 6832 passed, 39 skipped**, in 4820 s.
-  Six of the nineteen are this machine's state and thirteen are the tree's;
-  the classification is above.
+- **The whole-suite run** — **it did finish, twice.** Run 1: **19 failed,
+  6832 passed, 39 skipped**, 4820 s. Run 2, on the same tree after the
+  integrating session's pushes: **17 failed, 6834 passed, 39 skipped**,
+  4390 s. **The tree did not change between them**, and the difference is
+  the third finding: the two citation failures went green because the
+  rewritten lineage had become reachable through a **remote ref**, and two
+  `test_pilot_runbook.py` failures appeared because the **shared venv** was
+  rebuilt underneath the suite. Six of run 1's failures are this machine's
+  state and thirteen are the tree's.
 - **The shard costs.** `.github/ci-shards.json` carries `measured_at`
   `f0187a5f`, which is not an ancestor of `HEAD` — so the costs are anchored
   at a revision the tree does not have, and no re-measurement can be run
@@ -447,6 +554,7 @@ stands.
 | **The merge left the documents pointing into a dropped history** — 1206 citations, 550 of them reachable only from the rewritten lineage | **closed on `main`** — the integrating session merged the rewritten lineage (`405f6019`, `01796c96`), which is the first of the three ways out named here, and the citations witness is green |
 | **`measured_at` names a revision that is not an ancestor of `HEAD`** | **closed on `main`** — with the rewritten lineage merged, `f0187a5f` is reachable again |
 | **The witness's literal and the document's id disagree** | **the witness's own file** — and the fix is *not* to re-point the literal to the rewritten id, which would break at the next rewrite. Read the revision from the document. **Still red on `main`** |
+| **The two witnesses ask "what does this tree have?" differently** — `HEAD` + remotes + tags, against `HEAD` alone. 10336 objects are reachable only through a remote ref, so the tree can be green on one witness and red on the other for the same bytes | **the tree's own question** — it needs one answer, and the tree's rule (*a value that can change is re-measured*) says an anchor whose meaning differs between two of the tree's own witnesses has changed meaning. **On `main` the two agree**, because the rewritten lineage is in `main`'s own history |
 | **`_COMMIT_FLOOR` of 400 is unreachable while the records cite a dropped lineage** | **closed on `main`** — the citations witness is green, so the floor holds again |
 | **The record's §6 reading of 18 dangling citations** | **the record** — it was taken before the merge and describes the rewritten branch, not the merged tree |
 | **An anchor carried forward across a change to the file it points at** (`THREAT-MODEL.md:870` says `pyproject.toml:401`; the marker is at 417) | **closed on `main`** |
@@ -462,7 +570,8 @@ Read from the command's own exit status, never from a pipe.
 
 | command | result |
 | --- | --- |
-| **the whole suite** (`pytest -q`) | **exit 1** — **19 failed**, 6832 passed, 39 skipped, 4820 s |
+| **the whole suite, run 1** (`pytest -q`) | **exit 1** — **19 failed**, 6832 passed, 39 skipped, 4820 s |
+| **the whole suite, run 2** (`pytest -q`, same tree, after the integrating session's pushes) | **exit 1** — **17 failed**, 6834 passed, 39 skipped, 4390 s — the two citation failures went green and two `test_pilot_runbook.py` failures appeared; **the tree did not change between the runs** |
 | `ruff check .` | **exit 0** — *All checks passed!* |
 | `ruff format --check .` | **exit 0** — *607 files already formatted* |
 | `mypy --strict` | **exit 1** — 23 errors, all missing-stub (`pydantic_ai`, `openpyxl`), in files the batch did not change; see above |
@@ -559,3 +668,9 @@ that survives.
 them produced a tree whose own records cite a history the tree does not
 have — which is the one class of defect a per-window review cannot find,
 and which the tree's own witnesses found and are still finding.**
+
+**And the tree's own witnesses do not agree with each other about what
+"this tree has" means** — one reads `HEAD` and the remote branches, the
+other reads `HEAD` alone, and 10336 objects are reachable only through a
+remote ref. That is the second class of defect a per-window review cannot
+find, and it is why two whole-suite runs on the same tree disagreed.
