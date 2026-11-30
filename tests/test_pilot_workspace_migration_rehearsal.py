@@ -1052,6 +1052,60 @@ def test_a_store_that_cannot_be_opened_is_reported_as_such(tmp_path: Path) -> No
     )
 
 
+def test_a_corrupted_store_is_reported_as_unreadable(tmp_path: Path) -> None:
+    """**A store that is a database and cannot be opened is reported
+    ``unreadable``, not reported as a store that is not one.**
+
+    ``problem`` carries two words, and this is the second. ``not a
+    database`` is the store's *shape* -- a file that is not one -- and it is
+    the witness above. ``unreadable`` is the store's *state* -- a database
+    that cannot be opened, as a torn write or a kill mid-checkpoint leaves
+    it -- and it is this one. A word that is stated in the finding but
+    watched by no witness is a property that is not held, so the second
+    half of the doctor's report gets its own witness.
+
+    **The construct has to be a real store, damaged -- not a directory.** A
+    directory named for the store is not this case: ``doctor``'s ``present``
+    is ``is_file()``, so a directory is reported *absent* (``problem`` is
+    ``None``) and the word is never computed. A file whose SQLite header is
+    intact but whose body is gone is: ``is_file()`` is true, the store is a
+    database, and it will not open -- SQLite says ``database disk image is
+    malformed``, which is not the shape word, so the fault's name is the
+    state one.
+
+    **Red by:** the two words being collapsed to one (the two faults would
+    then be reported with the same word, and the operator would be told a
+    database that cannot be opened is *not a database*), or the unreadable
+    case being left unreported (the word comes back ``None`` and the finding
+    reads as a store that was read).
+    """
+    from labcairn.cli.commands import app
+
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    whole = db.read_bytes()
+    assert len(whole) > 4096, (
+        "the store is a single page, so the truncation below would not damage it, "
+        "and the witness would prove nothing"
+    )
+    # A real store, cut to its first page: still a file, still a database by
+    # its header, but it will not open.
+    db.write_bytes(whole[:4096])
+
+    finding = _doctor_database_finding(app, tmp_path, db)
+
+    assert finding["present"] is True, "the store is on the disk, and it is not reported as there"
+    assert finding["problem"] == "unreadable", (
+        f"the damaged store is reported with {finding['problem']!r} rather than the "
+        "word that says a database that cannot be opened"
+    )
+    assert finding["revision"] is None, (
+        "the store that cannot be opened is reported at a revision, which it does not have"
+    )
+    assert finding["at_head"] is False, (
+        "the store that cannot be opened is reported at head, which it cannot be"
+    )
+
+
 def test_the_cli_has_no_command_that_migrates_an_existing_workspace(
     tmp_path: Path,
 ) -> None:

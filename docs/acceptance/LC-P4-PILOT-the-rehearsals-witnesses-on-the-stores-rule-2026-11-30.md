@@ -33,6 +33,14 @@ property they now hold is the one the project wants**: a store a dead or
 failed writer left is **openable by the next connection**, and a store that
 cannot be opened is **reported as such** rather than left to fail obscurely.
 
+**A second word, and its second witness.** The doctor's `problem` carries
+two words: `not a database` for a file that is not one — the store's *shape*
+— and `unreadable` for a database that cannot be opened — the store's
+*state*, as a torn write or a kill mid-checkpoint leaves it. The first is
+the witness about the store that cannot be opened; the second is a new
+witness added later, because a word that is stated in the finding and
+watched by no witness is a property that is not held.
+
 ---
 
 ## 1. The rule, and the old rule it replaced
@@ -65,7 +73,8 @@ mutation turns it red, and §4's run is the measurement.
 | `test_the_next_connection_recovers_the_failed_operation` | the next connection opens the store, sees every event, **and can write to it** — the write is what proves the family was opened whole rather than as a part of itself | the write not landing, or the store not being sound afterwards |
 | `test_the_operation_fails_without_a_writable_temporary_path` | the operation fails with no writable temporary path — **and the store under test is in `wal` mode**, which is what makes the temporary path necessary at all (R2) | the migration succeeding with no writable temporary path, or the store under test not being in `wal` mode |
 | `test_the_store_size_decides_whether_the_operation_fails` | a store small enough that the rebuild never spills succeeds; one large enough to spill fails — **for a store in the mode the rule gives it** | the small store failing, or the large store succeeding |
-| `test_a_store_that_cannot_be_opened_is_reported_as_such` **(new)** | **`doctor` reports a store it cannot open**: the diagnostic *runs*, and the finding names the fault | the doctor raising instead of reporting, or the finding carrying no problem word |
+| `test_a_store_that_cannot_be_opened_is_reported_as_such` **(new)** | **`doctor` reports a store it cannot open**: the diagnostic *runs*, and the finding names the fault — here the store is a file that is not a database, so the word is `not a database`, the store's *shape* | the doctor raising instead of reporting, or the finding carrying no problem word |
+| `test_a_corrupted_store_is_reported_as_unreadable` **(new)** | the other word of ``problem``: a store that *is* a database and cannot be opened — a real store cut to its first page, its header intact and its body gone — is reported `unreadable`, the store's *state*. The construct has to be a damaged store, not a directory: a directory is reported *absent* (`present` is `is_file()`), and the word is never computed | the two words being collapsed to one (a database that cannot be opened reported as *not a database*), or the unreadable case reporting no problem word |
 
 ### 2.2 `tests/test_store_migrations.py`
 
@@ -154,6 +163,17 @@ The prose says the same thing, because the prose is generated from the
 findings. **Two words, and they are distinct, because the two faults are
 distinct**: `not a database` is the store's *shape* (a file that is not one),
 and `unreadable` is the store's *state* (a database that cannot be opened).
+The second, measured on 2026-11-30 on a store whose header is intact but
+whose body is gone:
+
+```json
+{"database": {"path": "...\\labcairn.db", "present": true, "revision": null,
+              "at_head": false, "problem": "unreadable"}}
+```
+
+**The two witnesses watch the two words apart**, each by the construct that
+produces its word: a file of foreign bytes for `not a database`, and a real
+store cut to its first page for `unreadable` (§2.1's two "(new)" rows).
 
 ### 3.3 The files
 
@@ -179,13 +199,17 @@ measurement started from).
 | **M3** — the rebuild drops the table it copies from | `test_a_failed_operation_leaves_a_stray_table_the_next_connection_can_open`, `test_the_next_connection_recovers_the_failed_operation`, `test_a_failed_migration_leaves_a_store_the_next_connection_opens` | `sqlite3.OperationalError: no such table: events` — **red** |
 | **M4** — the doctor raises instead of reporting | `test_a_store_that_cannot_be_opened_is_reported_as_such` | `sqlalchemy.exc.DatabaseError: (sqlite3.DatabaseError) file is not a database` — **red** |
 | **M5** — every connection is opened read-only, so the next connection cannot write | `test_the_next_connection_recovers_the_failed_operation`, `test_a_failed_migration_leaves_a_store_the_next_connection_opens` | the write not landing — **red** |
+| **M6** — the two ``problem`` words are collapsed to one (``unreadable`` is returned where the store is a database that cannot be opened) | `test_a_corrupted_store_is_reported_as_unreadable` | *"the damaged store is reported with 'not a database' rather than the word that says a database that cannot be opened"* — **red** |
 
 **M1 and M3 are the tree's own** — M1 is the mutation the store record §1.5
 names (`disk I/O error` at `PRAGMA journal_mode=WAL`), and M2 and M3 are the
 gap record's (§ the mutation table in
-`docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md`). **M4 and M5 are
-new here**, and they are the two that only this record's witnesses can catch:
-M4 breaks the *reporting* half, and M5 breaks the *writable* half.
+`docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md`). **M4, M5 and M6
+are new here**, and they are the three that only this record's witnesses can
+catch: M4 breaks the *reporting* half, M5 breaks the *writable* half, and
+M6 breaks the *second word* — it collapses the two `problem` words to one, so
+a database that cannot be opened would be reported `not a database` instead of
+`unreadable`, and the witness added for that word is what goes red.
 
 **A mutation that did not work, and why it is worth recording.** The first
 attempt at M5 turned the query_only pragma off — and **the witnesses stayed
@@ -238,6 +262,37 @@ is only worth re-measuring if the change could unbalance the partition, and
 **the files this change touches cost less than that slack**. So the
 partition is still good enough to balance by and no CI run is spent. **The
 costs were not re-measured**, and the reason is in the witness's own terms.
+
+### 5.3 The follow-on unreadable witness, measured at the delivery tip
+
+The table in §5 is the measurement of the commit that first carried this
+record. The delivery branch moved on under it, and so did this record: a
+second window on the same card measured that the doctor's `problem` carries
+two words and only one of them was watched, and deferred the fix to this
+window, because the doctor's files and this record are this card's. The
+witness `test_a_corrupted_store_is_reported_as_unreadable` and its mutation
+M6 landed as the commit that carries this section. **The construct the
+deferred suggestion named had to be corrected, not followed**: a *directory*
+named for the store is not the unreadable case — `doctor`'s `present` is
+`is_file()`, so a directory is reported *absent* and the word is never
+computed; the case that reaches it is a real store cut to its first page.
+
+| command | result |
+|---|---|
+| `pytest tests/test_pilot_workspace_migration_rehearsal.py` (with the new witness) | **15 passed in 26.06 s** |
+| **M6** — collapse the two `problem` words to one | `test_a_corrupted_store_is_reported_as_unreadable` **red** — *"reported with 'not a database' rather than the word that says a database that cannot be opened"*; the source restored byte-exactly (sha256-checked) |
+| `pytest tests/test_pilot_records_carry_no_names.py tests/test_status_consistency.py tests/test_ci_shard_coverage.py tests/test_outsider_claim_count.py` (the record/citation guards) | **1169 passed in 138.25 s** |
+| `ruff check .` / `ruff format --check .` / `mypy --strict .` | **All checks passed! / 608 files already formatted / no issues found in 609 source files** |
+
+**One measurement the table does not carry, and why.** A local run of
+`tests/test_no_reference_leakage.py::test_wheel_installs_clean_and_imports`
+came back red when `PYTHONPATH` pointed at this worktree's `src/` — the
+clean-room venv the test builds resolved `labcairn` to the *worktree's*
+editable source rather than to the wheel it installs, so the assertion
+"the wheel installs clean" proved nothing. **Without `PYTHONPATH` the test
+passes** (1 passed in 8.79 s), and CI does not set it. The red was a
+measurement of the wrong thing, and it is recorded here so the next reader
+who sees the red does not read it as a leak.
 
 ---
 
