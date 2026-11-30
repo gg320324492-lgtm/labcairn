@@ -96,6 +96,9 @@ paths, and the record names no content.
 
 ```
 copy "E:\labcairn-local\pilot-ws\labcairn.db" "E:\labcairn-local\pilot-ws\labcairn.db.backup.before-0035-20261130"
+REM The backup above does not exist yet: it is what the first command
+REM makes. It is named here so the step that creates it and the step
+REM that restores it cannot be confused with each other.
 ```
 
 **It passes when the copy exists and is the same size as the store.**
