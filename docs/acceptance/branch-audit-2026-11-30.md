@@ -1,0 +1,210 @@
+# The branch audit — the branches the November batch left behind, and what happened to each
+
+**Date:** 2026-11-30
+**Tree audited:** `f473e46c` (`claude/batch-22-cards`, the head of pull request
+#226) — the tree the November batch's sixteen windows were merged into, and
+the tree the pull request carries.
+**Rule applied:** [`CLAUDE.md`](../../CLAUDE.md), *Branches and checkouts*:
+**one long-lived branch, `main`.** A branch exists only while the work it
+carries is unpublished, and it is deleted — locally and on the remote — as
+soon as that work has landed. *A branch that outlives its work is a second
+place to look for the same code, and a promise nothing keeps.*
+**Checklist:** [`docs/review-checklist-2026-11-14.md`](../review-checklist-2026-11-14.md),
+R6 — a mutable number enters a record only after a fresh measurement,
+anchored to that measurement.
+
+**Where this record lives.** It is written on the branch that carried out
+the audit, one commit ahead of `main`'s tip (`1f7d8930`). It has not been
+merged into the delivery branch: the delivery branch is checked out in the
+repository's own checkout, and the audit would not edit that checkout to
+put a record in it. Merging this record into `main` or into
+`claude/batch-22-cards` is the owner's call.
+
+## What was found
+
+**Forty-three local branches** were found — forty-two when the audit began,
+and a forty-third, `claude/publish-rehearsal-record`, that a live session
+created while the audit was running. Of them, `main` and the delivery branch
+`claude/batch-22-cards` are the two the repository expects to have,
+**thirty-six are stale**, and seven survive.
+**Four remote refs** besides `origin/HEAD`: `origin/main`,
+`origin/claude/batch-22-cards`, `origin/claude/delivery-phase5` and
+`origin/claude/elated-maxwell-fe7d90`. **Seven worktrees**: the checkout at
+`E:/LabCairn` and six under `.claude/worktrees/` and `E:/labcairn-local/`.
+
+The batch's work has landed. The branches are the accounting of it.
+
+## How a branch was judged stale
+
+**Ancestry does not answer the question, and this record says why.** Of the
+forty-two branches the audit began with, **ten are ancestors of the tree's
+head** — eleven once the live session's forty-third branch is counted, and
+nine of them among the branches deleted below. The rest arrived by *another
+path*: the same change reached the tree through a merge, as a rebase, or as a
+different commit that carries the same content. `git merge-base
+--is-ancestor` therefore reports *no* for a branch whose work is in the
+tree, and the report would be a lie if it were the only reading.
+
+> The brief this audit answered said twelve branches were ancestors of the
+> pull request's head. **The measurement says ten**, and the record is
+> corrected to the measurement: a record is not evidence. The count is
+> reproducible with
+> `git for-each-ref --format='%(refname:short)' refs/heads/` and
+> `git merge-base --is-ancestor <branch> claude/batch-22-cards`.
+
+Three readings were used, in this order:
+
+1. **Patch identity.** `git cherry` compares commits by patch-id, so it
+   finds a change that arrived under a different commit, a different parent,
+   or a different committer date. A branch whose every commit has a twin in
+   the tree carries nothing the tree lacks.
+2. **A three-way merge, file by file.** For every commit that patch-id did
+   *not* settle, the branch's version of each file it touched was merged
+   against the tree's version with the merge-base's version as the common
+   ancestor. A merge result equal to the tree's version means **the tree
+   already carries the change**; a result equal to the branch's means **the
+   tree never took it**; a conflict was read by hand.
+3. **A reading of the diff.** Where a merge conflicted — because the tree
+   had moved on and edited the same lines — the diff was read. A difference
+   that is only a rewritten commit hash, or a change the tree has since made
+   in a later direction, is a difference the tree has already accounted for.
+
+**A branch was deleted only when all three readings said its work was in the
+tree.** Five branches had a commit with no patch-id twin in the tree; three
+of them were read by hand and deleted (§ *Branches deleted*), and two are
+kept and say what they wait for (§ *Branches kept*). **Nothing was deleted
+on suspicion.**
+
+## Branches kept
+
+Seven branches survive, and each of them is named here with what it carries
+and what it waits for.
+
+| Branch | Tip | What it carries | What it waits for |
+|---|---|---|---|
+| `main` | `1f7d8930` | The published history's rewrite, verified locally before it is pushed. | The owner's push. Not touched by this audit. |
+| `claude/batch-22-cards` | `f473e46c` | The batch itself — the tree this record was measured against. | Pull request #226; the owner's merge. |
+| `claude/confident-stonebraker-148b10` | `4b81a940` | **The outsider's path, re-measured on 2026-11-30 at `da58d514`.** Reviewer mode: 118 checks in 4580.5 s, of which the suite in the clone is 4510.8 s. Witness mode: 108 checks in 101.5 s. Both figures are written into `docs/QUICKSTART.md`, `docs/acceptance/LC-P1-14-outsider-path.md` and `docs/acceptance/LC-P1-14-outsider-path-count-2026-11-29.md`, and the record keeps the 2026-11-29 measurement beside the new one. | **A merge into the delivery branch — the owner's call.** The tree still prints the 2026-11-29 figures (6619.3 s and 119.1 s), and the tree's count record still says *"the record of one measurement, made on 2026-11-29"*. The branch is the only place the 2026-11-30 measurement exists. Its worktree is gone; the branch is the last copy. |
+| `claude/admiring-raman-d197fa` | `8169f17f` | **The CI shard costs, re-measured on a runner**, and the record that answers whether six shards is still the shape: `docs/acceptance/ci-shard-costs-remeasured-2026-11-30.md`. That file is **not in the tree**. | **A live session's branch**, and the owner's merge. The tree's own head re-measured the same costs on a *later* tree (`92d25692`, 2542.0 s on Ubuntu) and so carries different figures — a measurement anchored to a different commit is a different number, and the branch's record of *why six* is not in the tree either. |
+| `claude/strange-bun-30add6` | `1f7d8930` | Nothing of its own: it is `main`'s tip. | **A live session's branch.** |
+| `claude/publish-rehearsal-record` | `f473e46c` | Nothing of its own: it is the tree's own tip. | **A live session's branch**, checked out in the session's worktree. |
+| `claude/hopeful-panini-3654a8` | `1f7d8930` | Nothing of its own: it is `main`'s tip, and this record. | **This session's branch.** |
+
+**A branch with a live session on it was not judged at all.** The two
+sessions running against this repository during the audit — one verifying
+the rewritten history before it is published, one asking whether six shards
+is still the right shape — hold `claude/strange-bun-30add6` and
+`claude/admiring-raman-d197fa`. Their worktrees and branches were left
+exactly as they were found.
+
+## Branches deleted
+
+**Thirty-six local branches** were deleted. Every one of them was read
+first, and the tip is named below so the work is recoverable from the
+record even after the ref is gone. **The tree already carries every change
+each of them made.**
+
+| Branch | Tip | What it carried | Where the tree has it |
+|---|---|---|---|
+| `backup-before-rebase-b6326bdb` | `b6326bdb` | The history-exposure standing check, *before* the rebase. | `62723477`, and later: the tree's `tests/test_history_exposure.py` re-measures at `da58d514` and records that the anchor moved from `9fc17eda`; the backup holds only the pre-rebase anchor. Superseded, not lost. |
+| `claude/admiring-raman-d197fa-pre-reset` | `1f7d8930` | Nothing of its own — it is `main`'s tip, kept as a marker. | `main`'s own tip. Its 1478 commits that the tree lacks all have patch-id twins in the tree. |
+| `claude/blissful-cohen-66d4ee` | `450af8c8` | What a store a dead writer left is, and a witness for it. | `acd530f5`, `129a2879` |
+| `claude/bold-bouman-5c9e46` | `2f45e83e` | The gate's verdict drawn on the workbench's screen. | `f88f6b7e`, `1cba3c6a` |
+| `claude/charming-hofstadter-c1c782` | `e8e7129b` | That the shard witness is red on a commit, and why that is the point. | `09d67189`, `69302d2a` |
+| `claude/competent-shannon-4b7813` | `62723477` | The history-exposure standing check, after the rebase. | An ancestor of the tree's head. |
+| `claude/confident-thompson-4a5ba3` | `144086de` | What a store at `0034` cannot hold. | `526c79b9`, `f0a9c002` |
+| `claude/cool-stonebraker-d9225f` | `c0b617e5` | The re-run of the history rewrite, and what the push would do. | An ancestor of the tree's head. |
+| `claude/determined-cray-1358b8` | `a5d063a9` | What removing the verify door would cost. | `da63d670`, `d670c251` |
+| `claude/distracted-feynman-6fc75a` | `bfe734ad` | A deadline for every wait in the tree, and a witness that fails without it. | `6939f723`, `4610c560` |
+| `claude/dreamy-volhard-b138db` | `0a16acd7` | The mutation's summary line, corrected to the one that was measured. | `94324ad3` |
+| `claude/eager-jackson-b9fd48` | `d4ba073f` | A way for the surfaces to carry out the remedy a refusal names. | `9c5e5acf`, `3d814824` |
+| `claude/ecstatic-shirley-ebf1f9` | `52a326e3` | What the web workbench does with the evidence gate's verdict. | `4d0072fe`, `4236d86d` |
+| `claude/elastic-nightingale-1007ca` | `f40c422e` | The reviewer mode's measured counts and seconds, written into the records. | `fd2712f5`, `c625de76` |
+| `claude/elated-maxwell-fe7d90` | `504a653a` | Reading the history's blobs in batches, and refusing a read that misses one. | `b0aac83e` — the same change, under another commit. |
+| `claude/frosty-agnesi-9a394b` | `4c71d3ed` | Naming only what the tree holds, so a record's claim cannot outrun it. | An ancestor of the tree's head. |
+| `claude/funny-engelbart-5956ed` | `61f27b10` | A witness for the walk's claim count, so the records cannot drift from it. | `c3410ef7`, `b36d4a36` |
+| `claude/gifted-sinoussi-ad4204` | `3637810f` | Re-measuring what the host serves, and rewriting the purge request to match. | `64206214`, `2d617bc6` |
+| `claude/goofy-cartwright-9d5f4d` | `abf1ab5f` | The history rewrite as a script in the tree, and a witness for it. | `888595da`, `c6a8c030` |
+| `claude/hopeful-vaughan-46c69f` | `74d5aafd` | What the gate does with a record a rule verified. | `99458dd7`, `1e6152af` |
+| `claude/infallible-leavitt-c9d173` | `665fbe2f` | The whole batch reviewed at once. | `665fbe2f`, `c25d73ad` — both already in the tree. |
+| `claude/lucid-neumann-7fcfbc` | `30d4b3a9` | Naming the encoding every text pipe decodes, and saying which one it is. | `c6cc562c`, `5c449d1a`. **The tree is ahead of it:** `tests/child_encoding.py` in the tree carries `UNPINNED_OUTPUT_ENCODING` and `unpinned_child_environment`, which the branch does not, and the tree's scripts use the `deadline_support` helpers the branch lacks. The differences that remain are the tree's later work. |
+| `claude/magical-mendel-5fe11c` | `93cb4bbe` | The gap between the pilot's workspace and the tree, and what closing it costs. | `d469b1c0`, `0ea13369` |
+| `claude/mystifying-heisenberg-655120` | `0728718c` | The pilot round replayed on the moved material. | `eb68ea5a`, `71fc7aa5` |
+| `claude/nifty-stonebraker-0cf884` | `af68d3d9` | A witness for the pilot round. | `f72206d5`, `5a31d99f` |
+| `claude/peaceful-burnell-6527ca` | `be13104c` | A doubled blank line under a new §2.4 heading, dropped. | An ancestor of the tree's head. |
+| `claude/reverent-chaplygin-bfa1e7` | `9fc17eda` | The records carried across the store's own code, re-pointed. | `11247b57` — and `9fc17eda` itself is in the tree. |
+| `claude/silly-dhawan-afc499` | `2a23ee4d` | The tool run on the real history, and what it cost. | `12837f23`, and `2a23ee4d` itself is in the tree. |
+| `claude/silly-kapitsa-6c1f76` | `ad4fa3a1` | The second word of the doctor's finding, watched. | An ancestor of the tree's head. |
+| `claude/stoic-swirles-ae2142` | `2b7543ff` | What the pipeline would need to carry verification, and the price of option B. | `d49572d1`, `20c00dd5`. **The differences are only rewritten commit hashes** — `7bcfe539` became `2c2981da`, `339f2042` became `fe52450c` — because the published history was rewritten. The prose and every figure are the tree's. |
+| `claude/sweet-bartik-62c2b6` | `57c5863f` | The pilot workspace's migration rehearsed, and the owner's operation written. | `9a241a14`, `9b414508` |
+| `claude/trusting-jepsen-3bf2dc` | `590ab925` | The tree's own tools held to the checker it holds the package to. | `ffaea21c`, `be1e5c1b` |
+| `claude/wonderful-meitner-27820a` | `d2ac235b` | A presence axis for the external-path ledger. | `f4175728`, `ee9c1b1f` |
+| `claude/wonderful-wing-4cce83` | `7faffbbb` | The verify door, wired, so a rule's pass can make a claim citable. | `f0773267`, `339f2042` |
+| `claude/youthful-mclaren-83fe78` | `0937cecf` | The pilot round replayed on the tree as it stands. | `2d0b1937`, `8032ce87` |
+| `claude/zealous-noyce-54abd1` | `16debdad` | A writer driven outside the product, against the tree's own rules. | `7cd1c379`, `4407bfb8` |
+
+**Three of these were read by hand before they were deleted, because a
+three-way merge conflicted.** `backup-before-rebase-b6326bdb`,
+`claude/lucid-neumann-7fcfbc` and `claude/stoic-swirles-ae2142` all touch
+files the tree has since edited, so their diffs were read rather than
+merged: one holds only the pre-rebase anchor where the tree has re-measured,
+one has been overtaken by the tree's later work, and the third differs only
+in a rewritten commit hash.
+
+## Worktrees
+
+**Three worktrees were removed**, each after it was confirmed clean (no
+modified, staged or untracked files) and each after the branch it held was
+judged stale:
+
+| Worktree | Head | Why it went |
+|---|---|---|
+| `.claude/worktrees/peaceful-burnell-6527ca` | detached at `be13104c` | An ancestor of the tree's head; nothing of its own. |
+| `E:/labcairn-local/tmp/wt-delivery` | detached at `da58d514` | An ancestor of the tree's head; nothing of its own. |
+| `E:/labcairn-local/verify-door` | `claude/wonderful-wing-4cce83` | The branch's work is in the tree; the worktree was signed to a branch that no longer carries anything. |
+
+**Four worktrees were kept**: the checkout at `E:/LabCairn` (the delivery
+branch), and the three that live sessions are using —
+`.claude/worktrees/admiring-raman-d197fa` (on
+`claude/admiring-raman-d197fa`), `.claude/worktrees/hopeful-panini-3654a8`
+(on `claude/hopeful-panini-3654a8`, this audit's own worktree) and
+`.claude/worktrees/strange-bun-30add6` (on `claude/publish-rehearsal-record`).
+
+## Remote branches
+
+**Two remote branches were deleted**, because their work is in the tree:
+
+| Remote ref | Head | Why it went |
+|---|---|---|
+| `origin/claude/delivery-phase5` | `15915197` | An ancestor of the tree's head. |
+| `origin/claude/elated-maxwell-fe7d90` | `504a653a` | The same change the tree carries at `b0aac83e`. |
+
+**Two remote refs were kept**: `origin/main`, and
+`origin/claude/batch-22-cards` — the head of pull request #226.
+
+## Found, and left alone
+
+**Seven directories under `.claude/worktrees/` are not registered
+worktrees.** Six of them (`angry-gould-0c9892`, `determined-mayer-ac3f06`,
+`elegant-dhawan-f90470`, `priceless-neumann-e3dfa8`,
+`relaxed-ardinghelli-e553d2`, `youthful-villani-266836`) are empty; the
+seventh, `upbeat-villani-9c12d4`, holds a full checkout with a virtualenv
+(457 MB) and **no `.git` pointer**, so git cannot say what it holds. Its
+files match no commit in the repository — 965 of 1054 match `origin/main`
+and the rest differ — so it may hold edits that were never committed.
+**Nothing was deleted there**: a directory whose contents cannot be placed
+in any commit is not this audit's to remove. They hold no branch, so the
+repository's branches are unaffected by their remaining.
+
+## What was not done
+
+**`main` was not touched.** It was not pushed, rebased or deleted, and the
+rewritten history it carries is left exactly as it was found.
+
+**Nothing was pushed and no pull request was opened.** The two remote
+deletions above are the only changes made outside this machine, and they
+remove refs whose work is already in the tree.
+
+**No branch was deleted on suspicion.** Every deletion above names the
+commit the tree carries instead, and the two branches whose content the
+tree does *not* carry are kept and say what they wait for.
