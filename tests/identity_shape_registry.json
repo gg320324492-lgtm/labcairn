@@ -1,7 +1,7 @@
 {
   "schema": "labcairn-identity-shape-registry/v1",
   "read_at": "2026-12-01",
-  "what_this_is": "The Latin-script personal-name shapes the tree is allowed to carry, each with the category that allows it and the exact files it is allowed in. The scanner in scripts/identity_scan.py reports every pair whose two words are never written in lower case anywhere in the tree; this registry says which of those pairs are legitimate where they are, and nothing else is. An entry with a name but no reason is not an exclusion, it is a hole in the watch, and tests/test_tree_carries_no_identity_shapes.py says so.",
+  "what_this_is": "The identity shapes the tree is allowed to carry, each with the category that allows it and the exact files it is allowed in. The scanner in scripts/identity_scan.py reports every Latin-script pair whose two words are never written in lower case anywhere in the tree, and every other identity shape it finds; this registry says which of those are legitimate where they are, and nothing else is. An entry with a value but no reason is not an exclusion, it is a hole in the watch, and tests/test_tree_carries_no_identity_shapes.py says so. Two tables, because two kinds of thing are allowed here: 'allowed' holds a personal-name shape, and 'allowed_shapes' holds a value of another shape -- a number a test builds on purpose, say -- that the tree may carry in the files that build it.",
   "shapes": [
     "cn-id",
     "cn-mobile",
@@ -17,7 +17,8 @@
     "published-paper attribution": "The three real-paper fixtures are CC BY 4.0, and that licence requires the title, the authors and the source to be named. The authors of a published paper are named in the paper itself.",
     "font and package name": "A font family, a package name or a technical term of art that happens to be two capitalised words. It names a thing, not a person.",
     "the copyright holder": "The root LICENSE carries the copyright line the owner confirmed on 2026-11-06, and tests/test_readme_accuracy.py asserts that exact line. It is a legal attribution the grant depends on, and it names the person who owns the work rather than a participant in the trial.",
-    "the owner's own review designation": "The trial records name a reviewer. The owner's ruling of 2026-11-21 replaced that personal designation with the project's own name, and the personal name is kept only as the historical record of what it replaced. Removing it would falsify the history the records exist to preserve. THIS ENTRY IS CONTESTED and is listed in docs/acceptance/LC-P4-PILOT-tree-wide-identity-shapes-2026-12-01.md as needing the owner's own ruling: the repository is public, and the tree's rule is that a label carrying a person's name is material."
+    "the owner's own review designation": "The trial records name a reviewer. The owner's ruling of 2026-11-21 replaced that personal designation with the project's own name, and the personal name is kept only as the historical record of what it replaced. Removing it would falsify the history the records exist to preserve. THIS ENTRY IS CONTESTED and is listed in docs/acceptance/LC-P4-PILOT-tree-wide-identity-shapes-2026-12-01.md as needing the owner's own ruling: the repository is public, and the tree's rule is that a label carrying a person's name is material.",
+    "a test's own fixture": "A value a test builds on purpose, in the file that builds it, so that the witness can check both sides of its own rule: the shape in a quoted span is not a finding, and the same shape stated in prose is. The value is the premise of that check, so it has to be written down; it is a premise, not a person."
   },
   "allowed": {
     "Alexander Roshal": {
@@ -263,6 +264,17 @@
       "reason": "The pdfminer.six author's copyright line, quoted from the dependency's own LICENSE in the ADR's dependency table.",
       "paths": [
         "docs/adr/ADR-0008-pdf-ingestion-library.md"
+      ]
+    }
+  },
+  "allowed_shapes": {
+    "cn-mobile:13901234567": {
+      "shape": "cn-mobile",
+      "value": "13901234567",
+      "category": "a test's own fixture",
+      "reason": "The premise of tests/test_next_batch_quoted_material.py. That file checks both sides of the code-span rule: the phone shape inside a quoted span is not a finding, and the same shape stated in prose is. The number is the shape the check is about, written down so the check can be about it -- it is a premise, not a person, and it is the tree's own fixture.",
+      "paths": [
+        "tests/test_next_batch_quoted_material.py"
       ]
     }
   }

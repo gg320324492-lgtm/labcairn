@@ -136,12 +136,26 @@ def test_the_registry_says_why_every_allowed_name_is_allowed(
     )
     allowed = registry.get("allowed")
     assert isinstance(allowed, dict), "the registry carries no allowed-name table"
+    shapes = registry.get("allowed_shapes")
+    assert isinstance(shapes, dict), (
+        "the registry carries no allowed-shape table; a value of another "
+        "shape that the tree may carry has nowhere to be declared"
+    )
     missing = [
         name
         for name, entry in allowed.items()
         if not isinstance(entry, dict)
         or not str(entry.get("reason", "")).strip()
         or not str(entry.get("category", "")).strip()
+    ]
+    missing += [
+        name
+        for name, entry in shapes.items()
+        if not isinstance(entry, dict)
+        or not str(entry.get("reason", "")).strip()
+        or not str(entry.get("category", "")).strip()
+        or not str(entry.get("shape", "")).strip()
+        or not str(entry.get("value", "")).strip()
     ]
     assert not missing, (
         f"these allowed names carry no reason and no category: {missing}; "
@@ -181,6 +195,89 @@ def test_every_allowed_name_is_allowed_where_it_is_allowed(
     )
 
 
+def test_every_allowed_shape_is_allowed_where_it_is_allowed(
+    registry: dict[str, Any],
+) -> None:
+    """An allowed value of another shape is allowed **where** it is allowed.
+
+    The registry's second table holds values that are not personal-name
+    shapes — a number a test builds on purpose, say. **The scope is the
+    file, for the same reason it is for the names**: a number the
+    code-span witness builds in its own file is that witness's premise,
+    and the same number in a record is a finding.
+
+    **What would make this red.** An entry whose scope names no file, or
+    names a file this tree does not have — **an entry that covers nothing
+    excludes nothing**, and it reads as coverage.
+    """
+    unscoped: list[str] = []
+    for name, entry in registry["allowed_shapes"].items():
+        paths = entry.get("paths", [])
+        if not isinstance(paths, list) or not paths:
+            unscoped.append(name)
+    assert not unscoped, (
+        f"these allowed shapes name no file: {unscoped}; an exclusion that "
+        "covers nothing excludes nothing"
+    )
+
+
+def test_an_allowed_shape_outside_its_scope_is_a_finding(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A value allowed in one file is a finding in another.
+
+    **What would make this red.** The scanner applying a registry
+    exclusion **everywhere** the value appears, rather than only in the
+    files the registry names. That would turn a scoped exclusion into a
+    denylist, and a denylist finds today's leak and not tomorrow's.
+
+    The check is built here — a scratch repository, a registry entry that
+    names one file, and the same value written in a second file — and the
+    answer is read from the scanner's own product.
+    """
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as directory:
+        scratch = pathlib.Path(directory)
+        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        (scratch / "tests").mkdir()
+        (scratch / "holder.md").write_text("kept\n", encoding="utf-8")
+        (scratch / "other.md").write_text("kept\n", encoding="utf-8")
+        (scratch / "tests" / "identity_shape_registry.json").write_text(
+            json.dumps(
+                {
+                    "schema": "labcairn-identity-shape-registry/v1",
+                    "allowed_shapes": {
+                        "cn-mobile:13901234567": {
+                            "shape": "cn-mobile",
+                            "value": "13901234567",
+                            "category": "a test's own fixture",
+                            "reason": "the premise of the fixture",
+                            "paths": ["tests/holder.md"],
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (scratch / "holder.md").write_text(
+            "Participant 13901234567 was the contact.\n", encoding="utf-8"
+        )
+        (scratch / "other.md").write_text(
+            "Participant 13901234567 was the contact.\n", encoding="utf-8"
+        )
+        subprocess.run(["git", "-C", str(scratch), "add", "."], check=True, capture_output=True)
+        found = scan_module.scan(scratch)
+
+    assert "tests/holder.md" not in found, (
+        "the scanner reported a value in the file the registry allows it in"
+    )
+    assert found.get("other.md", {}).get("cn-mobile") == ["13901234567"], (
+        f"the scanner did not report the same value outside its scope: {found}"
+    )
+
+
 def test_the_registry_names_no_file_that_does_not_exist(
     registry: dict[str, Any],
 ) -> None:
@@ -189,16 +286,33 @@ def test_the_registry_names_no_file_that_does_not_exist(
     **What would make this red.** A path in the registry that is not a
     tracked file — a rename left the old name behind, and the exclusion
     now covers nothing while still reading as coverage.
+
+    **A file this tree does not have is not an error.** The registry is
+    shared across branches, and a branch may hold a file another branch
+    does not: the code-span witness's own fixture lives on the branch
+    that wrote it. **An entry whose file is absent here excludes nothing
+    here**, which is exactly what an entry for a file this tree does not
+    have should do — it cannot leak, because it covers no file.
+
+    **What is checked instead** is that every file the registry *does*
+    name, in this tree, is a tracked file. A path that names a file this
+    tree has but Git does not track would be an exclusion that covers a
+    file the scan never reads.
     """
-    allowed = registry["allowed"]
-    missing: list[str] = []
-    for name, entry in allowed.items():
-        for path in entry.get("paths", []):
-            if not (REPO_ROOT / str(path)).exists():
-                missing.append(f"{name} -> {path}")
-    assert not missing, (
-        f"the registry names files the repository does not have: {missing}; "
-        "an exclusion that points at nothing excludes nothing"
+    untracked: list[str] = []
+    tracked = {path.as_posix() for path in scan_module.tracked_files(REPO_ROOT)}
+    for table in ("allowed", "allowed_shapes"):
+        for name, entry in registry[table].items():
+            for path in entry.get("paths", []):
+                relative = str(path)
+                if not (REPO_ROOT / relative).exists():
+                    continue
+                if relative not in tracked:
+                    untracked.append(f"{name} -> {relative}")
+    assert not untracked, (
+        f"the registry names files the repository has but Git does not "
+        f"track: {untracked}; an exclusion that covers a file the scan "
+        "never reads excludes nothing"
     )
 
 

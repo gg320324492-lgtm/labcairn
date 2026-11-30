@@ -58,6 +58,11 @@ from typing import Final
 
 REPO_ROOT: Final = pathlib.Path(__file__).resolve().parent.parent
 
+#: The tree's own registry of the identity shapes it is allowed to carry.
+#: The name is used so the path is said once, and so the tool beside the
+#: tree and the witness that reads it name the same file.
+REGISTRY_NAME: Final = "identity_shape_registry.json"
+
 #: The suffixes whose contents are read. A file that is not text is not
 #: scanned, and saying which suffixes are scanned is part of the claim.
 TEXT_SUFFIXES: Final[frozenset[str]] = frozenset(
@@ -300,6 +305,29 @@ NON_PERSON_WINDOWS_ACCOUNTS: Final[frozenset[str]] = frozenset(
     }
 )
 
+#: **The watch's own apparatus** — the scanner, the registry it reads, the
+#: witness that holds the tree to it, and the record that says what it
+#: measures.
+#:
+#: **These files are the list, not a claim.** The registry names every
+#: name the tree is allowed to carry, and a list that named its entries in
+#: prose would be unreadable; the witness builds the shapes it looks for,
+#: so it has to hold one; the record discusses the names the scan found,
+#: because a record that does not say what it found says nothing. **A
+#: finding in one of these four files is the watch seeing its own
+#: apparatus**, and a watch that cannot tell its own list from the tree's
+#: content is a watch that would have to be taught to ignore itself.
+#:
+#: **The exclusion is by path, not by name.** The names stay in the
+#: registry, and the registry stays scoped: an allowed name is still a
+#: finding everywhere except the files that are *about* it.
+WATCH_APPARATUS_PATHS: Final[tuple[str, ...]] = (
+    "scripts/identity_scan.py",
+    "tests/identity_shape_registry.json",
+    "tests/test_tree_carries_no_identity_shapes.py",
+    "docs/acceptance/LC-P4-PILOT-tree-wide-identity-shapes-2026-12-01.md",
+)
+
 
 def tracked_files(root: pathlib.Path = REPO_ROOT) -> list[pathlib.Path]:
     """The tracked files, read from Git's own index rather than a glob.
@@ -410,6 +438,35 @@ def _record(found: dict[str, list[str]], shape: str, value: str) -> None:
         found[shape].append(value)
 
 
+def load_allowed_shapes(root: pathlib.Path = REPO_ROOT) -> dict[tuple[str, str], frozenset[str]]:
+    """The non-name identity shapes the registry allows, and where.
+
+    The registry has two tables: ``allowed`` holds the Latin-name pairs,
+    and ``allowed_shapes`` holds a value of another shape — a number a
+    test builds on purpose, say. **This function reads the second one**,
+    and maps ``(shape, value)`` to the files the value is allowed in.
+
+    A registry that is absent or unreadable yields no exclusions, and the
+    scan then reports the value as a finding. **A watch that silently
+    stopped applying its own exclusions would be worse than one that
+    found too much**, so the failure is visible rather than quiet.
+    """
+    path = root / "tests" / REGISTRY_NAME
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    allowed: dict[tuple[str, str], frozenset[str]] = {}
+    for entry in document.get("allowed_shapes", {}).values():
+        shape = entry.get("shape")
+        value = entry.get("value")
+        paths = entry.get("paths", [])
+        if not isinstance(shape, str) or not isinstance(value, str):
+            continue
+        allowed[(shape, value)] = frozenset(str(item) for item in paths)
+    return allowed
+
+
 def scan(root: pathlib.Path = REPO_ROOT) -> dict[str, dict[str, list[str]]]:
     """Every identity shape the tree's own content carries.
 
@@ -429,10 +486,25 @@ def scan(root: pathlib.Path = REPO_ROOT) -> dict[str, dict[str, list[str]]]:
             continue
 
     capitalised_only = _capitalised_only_tokens(scannable)
+    allowed_shapes = load_allowed_shapes(root)
+
+    def permitted(shape: str, value: str, path: str) -> bool:
+        """Whether the registry allows this value in this file.
+
+        A value the registry allows **in the files that build it** is
+        allowed there and nowhere else: the scope is the file, so the
+        same value in another file is a finding.
+        """
+        scope = allowed_shapes.get((shape, value))
+        return scope is not None and path in scope
 
     findings: dict[str, dict[str, list[str]]] = {}
     for name, text in scannable.items():
         found: dict[str, list[str]] = {}
+
+        # The watch's own apparatus is not a claim about the tree.
+        if name in WATCH_APPARATUS_PATHS:
+            continue
 
         third_party = _is_third_party_attribution(name)
         # A code span is quoted material, so it is not searched; the prose
@@ -462,29 +534,48 @@ def scan(root: pathlib.Path = REPO_ROOT) -> dict[str, dict[str, list[str]]]:
                 continue
             if third_party:
                 continue
+            if permitted("email", address, name):
+                continue
             _record(found, "email", address)
 
         for match in CN_MOBILE.finditer(masked):
-            _record(found, "cn-mobile", match.group(0))
+            value = match.group(0)
+            if permitted("cn-mobile", value, name):
+                continue
+            _record(found, "cn-mobile", value)
 
         for pattern in (CN_ID_18, CN_ID_15):
             for match in pattern.finditer(masked):
-                _record(found, "cn-id", match.group(0))
+                value = match.group(0)
+                if permitted("cn-id", value, name):
+                    continue
+                _record(found, "cn-id", value)
 
         for match in ORCID.finditer(unquoted):
-            _record(found, "orcid", match.group(0))
+            value = match.group(0)
+            if permitted("orcid", value, name):
+                continue
+            _record(found, "orcid", value)
 
         for match in GRANT_NO.finditer(unquoted):
-            _record(found, "grant-no", match.group(0))
+            value = match.group(0)
+            if permitted("grant-no", value, name):
+                continue
+            _record(found, "grant-no", value)
 
         for match in LONG_NO.finditer(unquoted):
-            _record(found, "long-no", match.group(0))
+            value = match.group(0)
+            if permitted("long-no", value, name):
+                continue
+            _record(found, "long-no", value)
 
         for match in WINDOWS_ACCOUNT.finditer(unquoted):
             account = match.group(1)
             if account.upper() in {a.upper() for a in NON_PERSON_WINDOWS_ACCOUNTS}:
                 continue
             if third_party:
+                continue
+            if permitted("windows-account", account, name):
                 continue
             _record(found, "windows-account", account)
 
