@@ -94,9 +94,7 @@ def _registration_keys() -> list[str]:
     for node in ast.walk(tree):
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
-        targets = (
-            node.targets if isinstance(node, ast.Assign) else [node.target]
-        )
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         for target in targets:
             if not (isinstance(target, ast.Name) and target.id == "FILE_ASSIGNMENTS"):
                 continue
