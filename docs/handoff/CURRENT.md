@@ -1,6 +1,51 @@
 # LabCairn — Current handoff
 
 
+## 2026-11-29 (`main`'s own history: the name taken out of the published history)
+
+- **The last big piece of the leak is rewritten.** `main`'s own history no
+  longer holds a name-shaped run: **13 runs in 2 files, strict — and 17 in 4
+  files, wide — measured 0 after the rewrite**, by the tree's own rule
+  (`tests/test_chinese_run_classes.py`'s `_name_shaped_runs`, loaded rather
+  than re-typed).
+- **The tree's own redaction is what was applied**, as rules: the tree
+  withdrew this material in **31 redaction commits across 31 paths**, and
+  each one's diff became a rule applied to every history blob of that path.
+  **152 blobs across 25 paths** were rewritten. The discriminator that keeps
+  this from being a guess is the registry: a hunk that removes a run is a
+  redaction iff every run it removes is **unregistered** — removing
+  registered runs is the project rewording its own Chinese.
+- **The merges are kept** (395 before, 395 after), the messages, the authors
+  and the dates are preserved, and the tree at the tip is **identical**.
+- **5 commit messages cited a commit the rewrite moved and could not be
+  translated** — `git filter-repo` translates a message *before* the commit it
+  cites is imported, so a citation pointing forward in the stream is left
+  behind. They were corrected by a second pass, **run to a fixpoint**: a
+  message pass re-hashes the commits it changes, so the id it writes is
+  itself moved by that pass. The history's dangling message citations went
+  from **18 to 2**, and the rewrite **introduced none**.
+- **1578 citations in 209 files were re-pointed** at the new ids, each
+  abbreviation keeping its width — and **on top** of the rewritten history,
+  not inside it, because editing a document changes the id of the commit
+  holding it. The delivery line's own 72 re-points are one commit for the
+  same reason.
+- **The tree's own witnesses all pass on the rewritten tree** — the citation
+  witness 17, the status consistency 645, the shard coverage 48, the
+  first-release record 13, the Chinese-run classes 10 — and all five passed
+  at the tip the rewrite is anchored on too.
+- **What it cannot reach**, said plainly: the host's object store and the
+  caches in front of it (**the purge request is the owner's**), the **22
+  local branches** — each of which holds all 152 blobs — and the remote
+  branches that descend from the old `main`. **The rewrite moves the tips;
+  the purge removes what is left.**
+- **What is still the owner's:** the **force-push** (the protection has to be
+  relaxed, and the push is theirs), **closing and reopening #225** — its
+  head names a commit the rewrite moves — **deleting the branches that hold
+  the material**, and the **host-side purge request**, whose text for this
+  half is in
+  `docs/acceptance/LC-P4-PILOT-main-history-rewrite-2026-11-29.md`.
+
+
 ## 2026-11-28 (three more cards, and the round on real material) — deadlines, encodings, and a remedy nobody can carry out
 
 - **Three windows' work is merged**, and the review of it is
