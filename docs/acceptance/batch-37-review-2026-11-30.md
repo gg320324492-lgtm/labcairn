@@ -110,15 +110,36 @@ The exemptions' witness reads the history the tree has; the rewrite's arms
 **rebuild** a history and judge what came out ✓. Neither builds the state
 it reports ✓.
 
-## What is still the owner's
+## The shard costs, re-measured
 
-**The shard costs** ✓ — the anchor names a commit the rewrite moved, and
-the fix is a measurement on a runner: `python .github/remeasure_shards.py
-<run-id>` ✓, then the shard file and the documents that print the six
-shards are rewritten with the new figures ✓.
+**The anchor named a commit the rewrite moved**, so the costs had no
+revision to be compared against. They were re-measured on a runner — the
+per-file seconds come out of a CI run's log, where pytest's `--durations=0`
+puts them — by `python .github/remeasure_shards.py <run-id>` ✓, at
+`7e2e60b6d689234863c2342650eb8f72d43e96d0` ✓.
+
+**The figures the documents print are now the ones the table sums to** ✓:
+Ubuntu **2529.3 s** over the five offline classes ✓ and Windows
+**8288.8 s** ✓, six shards on each platform, balance factor **1.000** ✓.
+The heaviest file is `tests/test_application_layer.py` at 100.8 s on
+Ubuntu ✓, and the shard file, `.github/CI.md`, the workflow's own
+narration and `docs/plans/LC-P1-13-evaluation-ci.md` all carry the same
+anchor and the same figures ✓ — a witness reads the figures back out of
+the table and fails when they drift ✓.
+
+**Two figures moved a long way, and the measurement says why.** The Windows
+total was 879.5 s and is now 8288.8 s ✓ — the earlier figure had been
+carried forward across a partition that no longer described the tree ✓,
+and this one is the sum of what the runner actually spent ✓. The Ubuntu
+total moved from 2494.8 s to 2529.3 s ✓.
+
+## What is still the owner's
 
 **The push** ✓ — this window's commits are on `claude/batch-22-cards` ✓,
 and the delivery pull request runs on that branch ✓.
+
+**The owner's own decisions** ✓ — the rewritten history's publication, the
+host-side purge request, and the pilot workspace's migration ✓.
 
 ## Where each finding went
 
@@ -128,4 +149,5 @@ and the delivery pull request runs on that branch ✓.
 | The licence texts lost their upstream bytes to the rewrite | closed — the rewrite reads bytes and writes back only what it changed |
 | The records of the licence texts did not match the files | closed — the files are restored to their upstream bytes, and the records match again |
 | The rewrite's arms did not cover the bytes it changed | closed — two arms, each red under the defect |
-| The shard file's anchor names a commit the rewrite moved | owed to a runner — red until the re-measurement |
+| The shard file's anchor names a commit the rewrite moved | closed — the costs were re-measured on a runner, and the anchor names the revision they were measured at |
+| The documents printed figures the table no longer sums to | closed — the figures and the anchor are carried into all four places that print them |
