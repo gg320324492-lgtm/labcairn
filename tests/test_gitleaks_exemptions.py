@@ -177,14 +177,27 @@ def test_every_copy_of_the_exempted_commit_is_named() -> None:
 
 
 def test_no_exemption_names_a_commit_that_does_not_hold_the_fragment() -> None:
-    """The exemptions name the fragment's commits and nothing else."""
+    """The exemptions name the fragment's commits and nothing else.
+
+    **A commit this clone does not have is not a finding.** The scan's
+    exemptions name commits in the tree's history, and a **clone** holds a
+    part of that history: a pull request's merge ref holds the base and the
+    branch, not every branch the repository has. So a named commit that is
+    not in this clone is not an exemption for nothing -- it is an
+    exemption for a commit the scan would only meet on a ref this clone
+    does not have. The scan ignores an exemption that names nothing it
+    sees, and so does this witness.
+
+    **What it does hold.** A named commit that **is** here and does **not**
+    hold the fragment is an exemption nobody could audit, and it is the
+    shape an exemption grows into when it is left to rot: it suppresses a
+    finding without the thing it was written for.
+    """
     holding = _holding_blobs()
     without: list[str] = []
-    unknown: list[str] = []
     for commit in sorted(_named_commits()):
         blob = _blob_of(commit)
         if blob is None:
-            unknown.append(commit)
             continue
         if blob not in holding:
             without.append(commit)
@@ -193,8 +206,3 @@ def test_no_exemption_names_a_commit_that_does_not_hold_the_fragment() -> None:
         f"fragment: {without}. An exemption for a commit that does not hold "
         f"it is an exemption nobody could audit."
     )
-    if unknown and not _history_is_shallow():
-        raise AssertionError(
-            f"these commits are named by the scan's exemptions but are not in "
-            f"this history at all: {', '.join(unknown)}."
-        )

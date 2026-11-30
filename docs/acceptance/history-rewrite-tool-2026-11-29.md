@@ -281,7 +281,7 @@ because it touches the lockfile.
 
 ## 6. What the witness holds, and what the mutations showed
 
-`tests/test_history_rewrite.py` holds twelve arms. Each was checked by a
+`tests/test_history_rewrite.py` holds seventeen arms. Each was checked by a
 mutation applied to the tool, and each mutation's result is recorded here
 because **a witness that has not been mutation-checked is a claim**.
 
@@ -293,12 +293,37 @@ because **a witness that has not been mutation-checked is a claim**.
 | the message is corrected | the pass's fixes are emptied | **red** |
 | an unresolvable citation is left alone | an unresolvable token is given the first moved id | **red** |
 | a blob citation is left alone | the blob and tree case is skipped | **red** |
+| a file nobody mentioned comes back byte for byte | the documents are read through a text pipe and every document is written back | **red** — the licence text the history held with 37 bytes came back with 34 |
+| the re-point changes the id and nothing else | the same | **red** — the document's line breaks went with it |
 | the tree's rule must be loaded | the rule module is not executed | **red** |
 | the tree's registry must be read | the registry path is wrong | **red** |
 | the missing filter-repo is refused | the check is skipped | **red** |
 | no name is printed | the tool prints the name | **red** |
 | the batch read answers every object | the reader's answer is keyed by what came back rather than by what was asked for | **red** — the answer no longer held the objects that were asked for |
 | a missed object is refused | **the count of what was answered against what was asked is removed** | **red** — *"the batch read answered fewer objects than it was asked for and did not refuse; a tool that is fast because it reads less is not a tool that is fast"* |
+
+**Two of these arms found a defect in the tool on 2026-11-30, and the
+defect was in the bytes rather than in the names.** The delivery pull
+request's shell checks were red: the tree keeps its licence texts byte for
+byte as their upstream sources published them, and the rewrite had
+normalised their line endings — so the upstream hashes the tree records
+stopped matching the files, and the record said one thing while the file
+said another.
+
+The cause was two things. The re-point read every document through a
+**text pipe**, and a text pipe applies universal newlines, so a document
+the history held with CRLF arrived with LF; and it wrote **every**
+document back, changed or not, so the normalised bytes went into the
+history in a commit called `Re-point the citations`. **Measured on a
+fixture:** the licence text the history held with 37 bytes came back with
+34, and the commit that did it was named.
+
+The fix is that the documents are read as **bytes** and decoded, so the
+line breaks survive, and that only a document the re-point **changed** is
+written back — a document with no citation to move is not part of that
+commit. The commit stages the documents it re-points rather than the
+worktree, because the worktree is a checkout and a checkout is not the
+history.
 
 **The last mutation is the one that gives the batch read its meaning.**
 The batch read made the derivation **8.9 times faster** (190.2 s →
