@@ -330,6 +330,98 @@ merged reading has to happen**, and this is what makes it happen.
 
 ---
 
+### R7 — A number about the tree is measured in an environment the tree declares
+
+**What it is.** A whole-suite count is a measurement **of an environment
+measuring a tree**, and the environment has to be the one the tree declares
+before the count means anything. Three things have to be true at once:
+
+1. **the interpreter's own environment** — the shared venv at
+   `E:\LabCairn\.venv` carries a `.pth` pointing at the **main checkout's**
+   `src`, so in a worktree it resolves `labcairn` to the wrong tree, and
+   `tests/test_scaffolding.py::test_core_resolves_inside_the_source_tree`
+   fails in **every** worktree for that reason and no other;
+2. **the dependency closure** — the NOTICE census closes against **the
+   installed closure** (159 rows), and `git filter-repo` is a **declared dev
+   dependency** whose absence makes the ten rewrite arms *skip*, so the
+   witness that watches the skip goes red;
+3. **the type markers** — `mypy --strict` reads `py.typed`, and a package
+   installed **without** its marker is invisible to the checker, so the tree
+   reads as untyped when it is not.
+
+**The correct way to build it.** `uv sync` from the lockfile, into the
+worktree's own environment:
+
+```
+uv venv --python 3.12 E:/labcairn-local/tmp/venv-wt
+cd <worktree>
+UV_PROJECT_ENVIRONMENT=E:/labcairn-local/tmp/venv-wt uv sync --all-extras --group dev
+```
+
+**Not `uv pip install`.** A hand-built environment omits the dev group and
+the rest of the lockfile, and the omissions are **silent**: the suite runs,
+and the missing things show up as *failures in the tree* that are not the
+tree's.
+
+**And not `PYTHONPATH`.** Setting `PYTHONPATH=<worktree>/src` makes the
+editable install **shadow the clean venv** the wheel witness builds, and
+**22 tests go red together** — in `tests/test_outsider_path.py`,
+`tests/test_no_reference_leakage.py` and `tests/test_evaluation_harness.py`.
+**CI does not set `PYTHONPATH`**, so a run that sets it measures something
+the runner never does.
+
+**Which failure it prevents.** The batch's class 5, and a specific instance
+of it. **Measured 2026-11-30**, on a tree whose content was identical to
+`main`'s: a whole-suite run reported **4 failed, 6928 passed, 50 skipped**,
+and **all four were the environment**:
+
+| the failure | what it actually was |
+|---|---|
+| `test_history_rewrite.py::test_the_rewrite_arms_are_not_skipped` | `git-filter-repo` is a **declared dev dependency** and was not installed, so the ten rewrite arms **skipped** and the watcher of the skip failed |
+| `test_release_workflow.py::test_notice_licence_census_closes_against_the_installed_closure` | the census closes against the **installed closure** — 159 rows, and the environment answered 82 |
+| `test_release_workflow.py::test_notice_bundled_licence_files_state_the_clauses_named_for_them` | the same, for the bundled-licence claims |
+| `test_type_check_scope.py::test_the_type_checker_is_clean_over_its_scope` | **42 packages were installed without their `py.typed` marker**, so `mypy --strict` reported *"module is installed, but missing library stubs or py.typed marker"* |
+
+**All four reproduce on a tree the change does not touch** — measured on
+`cebeaea0` and on `fc7b2273` — which is what shows they are the machine's
+questions and not the tree's.
+
+**The sharper half, and the one to remember.** The type-check failure was
+**repaired by hand** first: the missing markers were copied out of the uv
+cache. That made the witness **green** — and it **broke the suite**,
+because copying created **26 directories holding nothing but a `py.typed`**,
+and those directories **shadowed** the real packages. `logfire` most
+visibly: `ImportError: cannot import name 'Logfire' from 'logfire'`, and
+**seven test modules died at collection** — `Interrupted: 7 errors during
+collection`.
+
+**A repair that makes a failure go away without explaining it is not a
+repair.** The rebuild — delete the environment, let `uv sync` make it
+again — put **118** `py.typed` markers in place, **exactly the count the
+shared venv carries**, and it says why.
+
+**Where it happened.** This batch's own whole-suite runs, on 2026-11-30.
+
+**What the reviewer asks.** *"Which environment produced this number, and
+does it satisfy the tree's own declared dependencies?"* And, of any repair:
+*"why is this failure gone?"* — a witness that goes green for a reason
+nobody can name has been turned off, and the tree's own rule says so: *the
+witness must fail for the property.*
+
+**The witness.** `tests/test_next_batch_measurement_environment.py` — it
+holds the **environment's own declarations** to the environment: that every
+installed distribution's `RECORD` entries exist on disk (which is what
+`py.typed` is), and that the environment the tree declares is the one the
+tree's own witnesses assume.
+
+**Rule, not suggestion.** Unlike R5, this one **is** reproducible on the
+reviewing machine, because the tree's declarations — `uv.lock`,
+`pyproject.toml`, the installed `RECORD` files — are all in the tree. A
+window that measures in an environment the tree does not declare can be
+**held to it**.
+
+---
+
 ## What a window does, in order
 
 1. **Take one file-ownership slice.** The plan's file-ownership map is the
@@ -388,6 +480,7 @@ step and not a thing the window does at the end of its own work.
 | `tests/test_next_batch_anchor_staleness.py` | R3 | a witness carries an anchor as a literal instead of reading it from its document |
 | `tests/test_next_batch_quoted_material.py` | R4 | an identifier-shape scan searches a code span, or stops searching the prose around one |
 | `tests/test_next_batch_runner_only_failures.py` | R5 (suggestion) | a machine-coupling witness's environment requirement is no longer legible |
+| `tests/test_next_batch_measurement_environment.py` | R7 | an installed distribution lists a file it did not install, a declared dev dependency is missing or unlocked, the workflow drops the dev group, or the environment resolves another tree |
 
 **Each of these is a mutation-checked witness**: the property it watches is
 broken on purpose, the test is confirmed red, and the change is undone. A
@@ -402,6 +495,26 @@ witness red.** The four mutations, and what each one broke:
 | R3 | a witness's `MEASURED_AT` changed to the tree's **live** shard anchor | `test_no_witness_carries_a_live_anchor_as_a_literal` |
 | R4 | the span removal removed from an identifier scan | `test_every_identifier_scan_treats_a_code_span_as_quoted` |
 | R5 | a coupled witness swapped for one that does not name its variable | `test_every_coupled_witness_says_what_it_needs` |
+
+**R7's four mutations, measured on 2026-11-30, and each of them broke the
+environment rather than the witness's own source** — which is the point of
+this rule: the property is about the environment, so the mutation is
+against the environment.
+
+| rule | the mutation | the witness that went red |
+|---|---|---|
+| R7 | `rich/py.typed` **removed from the installed environment** | `test_every_file_an_installed_distribution_lists_is_on_disk` — *"rich 15.0.0 lists rich/py.typed, and it is not on disk"* |
+| R7 | the workflow's `uv sync --frozen` changed to **`--no-dev`** | `test_the_workflow_installs_the_dev_group` |
+| R7 | `git-filter-repo` **renamed out of `uv.lock`** | `test_the_lockfile_carries_the_dev_dependencies_the_tree_declares` |
+| R7 | the witness run in the **shared venv**, whose `.pth` points at the main checkout | `test_the_environment_is_not_the_main_checkout` — *"labcairn resolved to `E:\LabCairn\src\labcairn\__init__.py`, which is outside this checkout's"* |
+
+**A note on how the first mutation was tried and rejected.** The first
+attempt mutated the **witness's own source** — making the on-disk check
+always report nothing — and the witness **stayed green**. That is not a
+witness failing to be mutation-checked; it is the mutation being wrong. A
+rule about the environment has to be broken **in the environment**, or the
+test is not testing the rule. The tree's own rule says it: *the witness
+must fail for the property.*
 
 Each mutation was applied, the witness was run, the file was restored, and
 the tree's own content was confirmed unchanged afterwards.
@@ -436,11 +549,29 @@ The four candidate sentences, in the order they would read:
    can change is re-measured, not carried forward.*
 4. **"A code span is quoted material; the prose around it is still searched."**
    — R4.
+5. **"A whole-suite count is measured in an environment the tree declares:
+   the lockfile's closure, the dev group, and the tree the interpreter
+   resolves."** — R7.
 
 **What is deliberately not proposed.** R5 and R6 stay out of `CLAUDE.md` as
 rules. R5 is advice the tree cannot enforce and R6 is a way of working that
 belongs to the owner and the integrator. `CLAUDE.md` should hold what the
 tree can hold a window to.
+
+**R7's proposal is a proposal like the others.** The sentence above is
+**proposed, not placed**: whether it goes into `CLAUDE.md` is the owner's
+position, and this window's job is to have written it well enough that
+putting it in is easy. `CLAUDE.md` was not modified.
+
+**The recipe, in case it is wanted.** R7 carries the commands that build
+the environment the tree declares, because a rule that says "measure it
+right" without saying how is advice:
+
+```
+uv venv --python 3.12 E:/labcairn-local/tmp/venv-wt
+cd <worktree>
+UV_PROJECT_ENVIRONMENT=E:/labcairn-local/tmp/venv-wt uv sync --all-extras --group dev
+```
 
 ---
 
@@ -460,6 +591,8 @@ and where they were taken.
 | 26 of the 34 distinct 40-hex literals in `tests/` are not ancestors of HEAD — but 14 are **blobs**, 1 a **tree**, 2 are **not objects at all**, and 9 are **commits that are declared absences** (`ABSENCES`, 11 entries, all unreachable, all with a stated reason) | this session's measurement, on `fc7b2273`; this is why a rule of the shape *"no hex literal in `tests/` may name a commit the tree lacks"* is red on arrival |
 | the code-span rule was applied in **1 of the 3** files that run the phone-number pattern, and **is now applied in all 3** | this session's measurement, before the repair: `test_pilot_records_carry_no_names.py` had `CODE_SPAN` (line 87, applied at line 166); `test_pilot_decisions.py` and `test_pilot_runbook.py` had **zero** occurrences. The repair added the constant and the removal to both, and `tests/test_next_batch_quoted_material.py` now holds all three in place |
 | the shard anchor on the tree this document was written on is `92d25692…`, which **is** an ancestor of its own HEAD; on `main` at `1f7d8930` the anchor is `f0187a5f…`, which is **not** | this session's measurement |
+| on a tree whose content was identical to `main`'s, a whole-suite run reported **4 failed, 6928 passed, 50 skipped** — and **all four were the environment**: `git-filter-repo` absent so the ten rewrite arms **skipped**; the NOTICE census closing against **82 of 159** installed packages; and **42 packages installed without their `py.typed` marker**, so `mypy --strict` reported *"module is installed, but missing library stubs or py.typed marker"*. **All four reproduce on a tree the change does not touch** (`cebeaea0` and `fc7b2273`) | this session's measurement, on 2026-11-30. After `uv sync --all-extras --group dev` into a worktree-local environment, the same tree carries **118** `py.typed` markers — **exactly the count the shared venv carries** |
+| the hand-repair of those markers **broke the suite**: copying them out of the uv cache created **26 directories holding nothing but a `py.typed`**, which **shadowed** the real packages — `ImportError: cannot import name 'Logfire' from 'logfire'` — and **seven test modules died at collection** (`Interrupted: 7 errors during collection`) | this session's measurement, on 2026-11-30. Deleting the environment and letting `uv sync` rebuild it is what fixed it |
 
 **Where the tree stands when this document was written.** The tree this was
 written on is the batch's **repaired integration line** (`f473e46c`), not
