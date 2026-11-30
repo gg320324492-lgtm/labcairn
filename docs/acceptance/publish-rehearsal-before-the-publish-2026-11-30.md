@@ -15,6 +15,13 @@ This document measures what would be published, so that the publish is a
 **It prints no name.** Every figure below is a count, a path, a commit id or
 an object id. The characters stay where they are.
 
+**How to run it again.** The procedure this record describes is now a
+command in the tree: `scripts/verify_publish.py`. **§10 says how the
+record's method became the tool, and what the tool does that this
+document did by hand.** The measurements below are the record's own and
+are not re-measured here; the tool reproduces them, and §10 says which
+figures it reproduces.
+
 ---
 
 ## 0. The answer in one paragraph
@@ -626,13 +633,127 @@ same thing the record says.
   not been taken.
 - **It does not push anything.** No force-push, no branch deletion, no pull
   request, no CI run. The publish is the owner's.
+- **It does not claim the tool in §10 makes the publish safe.** The tool
+  **measures** the tree a publish would install; it does not approve it,
+  and a green report from it is a measurement, not a decision. **The
+  publish is still the owner's.**
 
 ---
 
 ## 10. How to reproduce this
 
-Everything is under `E:/labcairn-local/tmp/verify-publish/`, **outside the
-repository**, on the E drive and not inside any git repository of its own.
+### 10.1 The procedure is now a command in the tree
+
+**The rehearsal's method lived in one window's context and in scripts
+outside the repository**, so a reader of this tree could not run it, read
+it or check it — and the next publish would have to be improvised again.
+So the procedure is now `scripts/verify_publish.py`, and this section says
+what it does and how it was made.
+
+```
+python scripts/verify_publish.py --candidate <revision>
+```
+
+**It answers the four questions this record answers by hand**, and it
+answers each one of *the tree that would be published* rather than of the
+working repository:
+
+| the question | the record's section | what the tool does |
+|---|---|---|
+| what would be published | §1, §3 | builds an independent checkout **outside** the repository — its own `.git`, its own object store, no alternates — and says how it was built |
+| does the published set carry the name | §2 | measures it with the tree's own rule, **loaded** through `scripts/rewrite_history.py`'s `load_rule`, over every reachable object and every surface |
+| does every cited revision exist in the tree that would be published | §4 | asks the tree's **own** judge — `tests/test_record_citations.py`, loaded from the candidate's copy — against the tree the publish leaves behind |
+| what does the publish replace, and how is it undone | §7 | measures the boundary, the commits that move, the tip's tree, and the refs whose existence is the undo's window |
+
+**The four sets are measured apart**, because the rehearsal's central
+finding is that they differ: the tree published today, the tree that would
+be published after the push, the tree that would be published after the
+branch deletions, and the candidate's own history. **The push and the
+deletion have to happen together** — §2.2 measures it, and the tool reports
+each row so the difference cannot be hidden inside one number.
+
+**It publishes nothing.** No push, no branch deletion, no purge request.
+A publish is a force-push to a protected branch, and that is the owner's.
+
+### 10.2 What the tool reproduces, and where it was measured
+
+The figures this record prints are the record's own. The tool reproduces
+them, and the reproduction was measured — at the tree named below, on this
+machine, with the project's own interpreter.
+
+**The tree the reproduction was measured at:** `a30ea3a2` — the commit
+that put the tool and its witness in the tree, on `claude/batch-22-cards`.
+The measurement was taken against `8b22ec14` as the candidate and
+`6b8e09fd` as the published tip, the same pair §1 and §2 measure.
+
+| figure | this record | the tool |
+|---|---|---|
+| the rewritten tip's own history | **0 / 0** (§2.1) | **0 / 0** |
+| the tree published today | **13 / 17** (§2.2) | **13 / 17** |
+| the tree after the push alone | **13 / 17** (§2.2) | **13 / 17** |
+| the tree after the branch deletions | **0 / 0** (§2.2) | **0 / 0** |
+| dangling citations in the tree the publish leaves behind | **1142** (§4.2) | **1142** |
+| dangling citations after the push alone | **0** (§4.1) | **0** |
+| the boundary the rewrite re-hashes from | `358feb0b`, 6 deep (§7.1) | `358feb0b`, 6 deep |
+| the commits after the boundary, which change their ids | **1863** — *the tool's figure*, from the boundary §7.1 names | **1863** |
+| the old tip | `6b8e09fd` (§7.2) | `6b8e09fd` |
+
+**The two dangling-citation figures are the ones that matter most**,
+because they are the review's question and the one a publish turns into a
+broken build on somebody else's machine. **1142** is the count in the tree
+the publish leaves behind — the clean line's own records cite revisions
+that live only on the name-bearing line, and **nothing that survives the
+deletions has them**. **0** is the count after the push alone, because the
+branch that still holds the old line resolves them. **The difference
+between the two numbers is exactly what the branch deletions remove**, and
+a measurement that reported only one of them would hide it.
+
+**The tool's own verdicts on that pair**, which is what a reader of a
+publish rehearsal wants: the candidate's own history carries no name
+(**0 / 0**), the tree after the push alone does (**13 / 17**), the tree
+after the deletions does not (**0 / 0**), and **every revision the records
+cite exists in the tree that would be published** — **false**, with 1142
+dangling citations.
+
+### 10.3 The witness
+
+`tests/test_verify_publish.py` is the tool's witness. It builds a fixture
+repository with the same shape as this one — an old published line that
+carries the name, a branch that descends from it, a candidate's line that
+carries none and cites the old line's commit — and holds the tool to the
+properties above. **Each arm has a mutation that makes it red**, and the
+mutation is what shows the arm has teeth.
+
+**The mutations, and what each one turned red.** Measured on this
+machine, at the tree named in §10.2, with the project's own interpreter:
+
+| the mutation | what it broke | the arm that caught it |
+|---|---|---|
+| the checkout keeps the clone's refs | the published set holds a ref a reader's clone would not | the refs arm |
+| the citation question is asked of the push-only set | a revision only a doomed branch reaches reads as present | the dangling-citation arm |
+| the doomed branches are not worked out | the tool cannot tell which branches the deletions remove | the exposure arm, the citation arm |
+| the exposure is measured over one ref, not the published set | the published set's exposure is the candidate's | the citation arm |
+| the rule is not loaded from the candidate | the measurement stops, and the tool says so rather than guessing | every arm |
+| the undo command is unconditional | a second force-push would overwrite a publish that happened in the meantime | the undo arm |
+| the tool prints the name it measured | the material goes back into the tree's own records | the no-name arm |
+| a workspace inside the repository is accepted | the run depends on the tree it measures and leaves it dirty | the refusal arm |
+
+**One arm was rewritten because its first mutation did not turn it red.**
+The refs arm originally looked only at ``refs/remotes/``, so a checkout
+that kept the clone's *local* branch was green — and the local branch is
+the one that survives the deletion of the remote-tracking refs. The arm
+now checks **every** ref, and asserts that the fixture really has a
+branch the published set does not name, so the arm cannot be vacuous.
+**A mutation that does not turn the arm red is a finding about the arm,
+not about the tool.**
+
+### 10.4 What this rehearsal left behind, outside the repository
+
+The rehearsal's own working files are under
+`E:/labcairn-local/tmp/verify-publish/`, **outside the repository**, on the
+E drive and not inside any git repository of its own. **They are not
+needed to reproduce the measurement** — the tool is — and they are not
+part of the tree.
 
 | what | where |
 |---|---|
@@ -649,5 +770,6 @@ repository**, on the E drive and not inside any git repository of its own.
 | the witnesses, per candidate | `run_witnesses.sh` |
 | the raw pytest output | `witness-results/` |
 
-The measurements are **not** reproducible from a document alone — they are
-reproducible by running the commands, against the revisions named here.
+**The measurements above are reproducible by running the command**, against
+the revisions named here — not by reading this document.
+

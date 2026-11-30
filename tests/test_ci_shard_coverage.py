@@ -2499,8 +2499,14 @@ def _this_repo_root() -> Path:
 # is captured before and after as well, so the test is provably unable to
 # write the artefact it guards.
 
-#: The two scripts a re-measurement is made of.
-REMEASURE_SCRIPTS: Final[tuple[str, ...]] = ("remeasure_shards.py", "make_ci_shards.py")
+#: The scripts a re-measurement is made of. The drift checker travels with
+#: them: the re-measurement runs it after the write, so a copy of the
+#: re-measurement without it is a copy that stops halfway.
+REMEASURE_SCRIPTS: Final[tuple[str, ...]] = (
+    "remeasure_shards.py",
+    "make_ci_shards.py",
+    "shard_drift.py",
+)
 
 #: The tree's shared deadline helper, which the tools above wait through.
 #:
