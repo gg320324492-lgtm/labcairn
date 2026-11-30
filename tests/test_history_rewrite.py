@@ -312,6 +312,8 @@ REWRITE_ARMS: Final = (
     "test_the_tool_prints_no_name",
     "test_the_tool_leaves_a_later_revision_of_a_document_alone",
     "test_the_tool_re_points_an_abbreviated_citation",
+    "test_the_tool_leaves_a_file_it_never_touched_byte_for_byte",
+    "test_the_tool_re_points_a_document_without_touching_its_other_bytes",
 )
 
 #: The arms that run **without** ``git filter-repo``: the two refusals
@@ -461,6 +463,156 @@ def test_the_tool_leaves_a_later_revision_of_a_document_alone(tmp_path: Path) ->
     # tree's own rule measures is zero.
     assert "exposure strict       1 runs in 1 files -> 0 runs in 0 files" in finished.stdout, (
         f"the tool did not measure the exposure as zero:\n{finished.stdout}"
+    )
+
+
+#: A file the history holds byte for byte, the way the tree holds its
+#: licence texts: copied from an upstream source and never rewritten.
+VERBATIM: Final = "licenses/verbatim.txt"
+
+#: An id, in a document's bytes.
+_ID_BYTES: Final = re.compile(rb"[0-9a-f]{7,40}")
+
+
+def _write_bytes(repo: Path, rel: str, data: bytes) -> None:
+    """Write bytes into the fixture, creating its directory."""
+    path = repo / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def _without_ids(data: bytes) -> bytes:
+    """The bytes with every id taken out of them."""
+    return _ID_BYTES.sub(b"", data)
+
+
+def _build_verbatim_fixture(repo: Path) -> dict[str, str]:
+    """A fixture whose history holds a file copied byte for byte.
+
+    **The case.** The tree keeps its licence texts exactly as their
+    upstream sources publish them, and a document that cites a commit may
+    itself be written with CRLF. The re-point reads every document the
+    tree holds, replaces the ids in it, and writes the documents back on
+    top of the rewritten history -- and a re-point that reads its documents
+    through a text pipe loses the line breaks on the way, and writes back
+    files whose bytes it never meant to change.
+
+    **What the fixture holds.** A document that cites the leaking commit
+    and ends its lines with CRLF; a line-ending rule that keeps the
+    licence texts as their upstream sources published them; and a licence
+    text copied byte for byte, which no rule and no citation ever touches.
+    """
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "fixture@example.invalid")
+    _git(repo, "config", "user.name", "The Fixture")
+    _git(repo, "config", "core.autocrlf", "false")
+
+    # The leak, and the document that cites it -- written with CRLF, and
+    # committed before the line-ending rule exists, so the history holds
+    # its line breaks.
+    _write(repo, DOC, f"# ADR-0001\n\nThe advisor is {NAME}.\n\nThe review was thorough.\n")
+    leaked = _commit(repo, "Record the advisor")
+    _write_bytes(repo, CITING, f"The advisor record is `{leaked}`.\r\n".encode())
+    _commit(repo, "Cite the advisor record")
+
+    # The withdrawal: the tree takes the name back out, so the commit that
+    # carried it moves -- and the citation in the document has to move with
+    # it.
+    _write(repo, DOC, "# ADR-0001\n\nThe advisor is redacted.\n\nThe review was thorough.\n")
+    _commit(repo, "The record names no advisor")
+
+    # The line-ending rule, and the file it protects.
+    _write_bytes(repo, ".gitattributes", b"* text=auto eol=lf\nlicenses/*.txt -text\n")
+    _commit(repo, "Declare the line endings")
+    payload = b"First line of the licence.\r\nSecond line of the licence.\r\n"
+    _write_bytes(repo, VERBATIM, payload)
+    _commit(repo, "Copy a licence text byte for byte")
+
+    return {"leaked": leaked, "verbatim": payload.decode("utf-8")}
+
+
+@needs_filter_repo
+def test_the_tool_leaves_a_file_it_never_touched_byte_for_byte(tmp_path: Path) -> None:
+    """A file the re-point never mentions comes back byte for byte.
+
+    **The case.** The re-point reads every document the tree holds and
+    writes them back on top of the rewritten history. A file no citation
+    ever mentions is not part of that commit -- and writing it back would
+    put a copy of it into the history whose bytes differ from the ones it
+    had, because the read went through a text pipe and the line breaks
+    came back normalised.
+
+    **What the tool must do.** Rewrite the history, re-point the documents
+    that carry a citation, and leave every other file exactly as the
+    history held it. **This is not a detail.** The tree's licence texts are
+    copied byte for byte from their upstream sources, and the tree records
+    their upstream hashes; a rewrite that normalised them would make the
+    record a lie, and the licence a copy of a copy.
+
+    **The measurement is the bytes.** The file is read out of the rewritten
+    mirror and compared with the bytes the fixture committed.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    _build_verbatim_fixture(source)
+    work = tmp_path / "work"
+
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, (
+        f"the tool did not complete:\n{finished.stdout}\n{finished.stderr}"
+    )
+
+    before = _git_bytes(source, "show", f"main:{VERBATIM}")
+    after = _git_bytes(_mirror(work), "show", f"main:{VERBATIM}")
+    assert after == before, (
+        f"the rewrite changed a file it never touched: {before!r} -> {after!r}. "
+        f"The re-point writes back the documents it re-points, and a document "
+        f"it did not re-point is not part of that commit."
+    )
+
+
+@needs_filter_repo
+def test_the_tool_re_points_a_document_without_touching_its_other_bytes(
+    tmp_path: Path,
+) -> None:
+    """The re-point changes the id in a document and nothing else.
+
+    **The case.** The document is written with CRLF, so a re-point that
+    reads it through a text pipe gets a document whose line breaks are
+    LF, and writes that back. The id in it moves -- which is the re-point's
+    job -- and the line breaks move with it, which is not.
+
+    **What the tool must do.** Change the id, and leave the rest of the
+    document's bytes exactly as they were. The measurement is the document
+    with the ids taken out: it has to be the same document before and
+    after, and the line breaks have to be the same line breaks.
+    """
+    source = tmp_path / "fixture"
+    source.mkdir()
+    facts = _build_verbatim_fixture(source)
+    work = tmp_path / "work"
+
+    finished = _run_tool(source, work)
+    assert finished.returncode == 0, (
+        f"the tool did not complete:\n{finished.stdout}\n{finished.stderr}"
+    )
+
+    before = _git_bytes(source, "show", f"main:{CITING}")
+    after = _git_bytes(_mirror(work), "show", f"main:{CITING}")
+    assert b"\r\n" in before, (
+        "the fixture's citing document does not hold CRLF, so this arm would be measuring nothing"
+    )
+    assert after.count(b"\r\n") == before.count(b"\r\n"), (
+        "the re-point changed the document's line breaks: "
+        f"{before.count(bytes([13, 10]))} became {after.count(bytes([13, 10]))}"
+    )
+    assert _without_ids(after) == _without_ids(before), (
+        "the re-point changed more of the document than the id it re-points: "
+        f"{_without_ids(before)!r} -> {_without_ids(after)!r}"
+    )
+    assert facts["leaked"] not in after.decode("utf-8"), (
+        "the re-point did not re-point the citation at all, so this arm "
+        "measured a document that was never rewritten"
     )
 
 
