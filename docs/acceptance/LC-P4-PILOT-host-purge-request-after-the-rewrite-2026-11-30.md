@@ -323,7 +323,78 @@ rewrite keeps the old objects; the rewrite does not reach it.
 
 ---
 
-## 7. What was measured when — and the record this corrects
+## 7. The chain: check, send, confirm — one entry point
+
+**Before this record's tools were joined, the two halves were two commands
+and two readings.** ``scripts/check_purge_request.py`` checked the request;
+``scripts/check_purge_confirmation.py`` confirmed it -- and the owner stood
+in the middle deciding which text to send and what to look for
+afterwards. The two halves were separated by exactly the one action that
+is the owner's: sending. **``scripts/check_purge_chain.py`` joins them.**
+
+**The chain is one entry point, walked twice.** The first walk (the
+default) is the pre-send half: it re-runs the pre-send check over every
+record the request lives in, prints the report the checker itself
+produces, and then prints **the text that should be sent** -- the
+request's own text with the items the check refuses taken out of it, and
+with the ids the check corrects replaced. That text is also written to a
+file under ``E:/labcairn-local/purge-send/`` -- outside the repository,
+as this project's conventions require -- with its sha256 printed beside
+it. **The owner sends that file, not a retyped copy of it**: the digest
+is the digest of the checked bytes, so a copy that was re-wrapped or
+hand-edited is a different file and says so on contact.
+
+**What the sendable text is.** Not a description of the request: the
+request itself, edited in exactly the ways the check forces:
+
+* an item the check refuses is removed whole -- its lines, from its
+  opening line to the next item's -- because an item the check refuses
+  is an object the request must not name. Measured on 2026-11-30, one
+  of the two named objects is refused: the blob `0de14566…` is still
+  held by four refs and the commit `0160ed57…` never held the blob it
+  asks about, so item 2 is taken out rather than re-pointed;
+* the ids the check corrects are replaced, as the checker's own
+  ``--emit-request`` already does;
+* when an item is taken out, the request's own opening sentence is
+  rewritten to what remains -- a request that opens "Two objects carry a
+  person's name" and then asks for one lies in its first sentence, and
+  the host reads the first sentence. Only that sentence is touched; the
+  record's own sentences stay the record's own sentences.
+
+**Who sends.** The chain sends nothing and asks the host for nothing in
+its first half. **Sending is the owner's action, and only the owner's**:
+the chain produces the bytes, the owner transmits them, and the chain
+cannot do that step for anybody.
+
+**The second walk** (``--confirm``) is taken after the owner has sent the
+file: the same entry point, re-run, walks the confirmation half. It
+re-runs the pre-send check first -- because confirming a request that
+cannot be sent is confirming nothing -- and then asks the host about
+every object the sendable text names, by id and through the raw path.
+**404 is the only answer that means gone; 200 means still served;
+anything else is refused, not guessed.** The evidence is the host's and
+only the host's: the tree saying it holds nothing proves nothing about a
+host that still serves the objects -- measured on 2026-11-30, both leaked
+objects answered HTTP 200 through the host's own git-blob API while the
+local tree had already rewritten them out of its own history. The exit
+code is 0 when every ask came back 404, 1 when at least one did not,
+and 2 when either half refused.
+
+**The chain's witness.** ``tests/test_purge_chain.py`` carries the
+arms: the sendable text takes the refused item out and rewrites the
+opening count; the text is written outside the repository with a
+digest that matches it; the check half asks no host; the confirm half
+confirms only what went out; a 200 exits 1; a 500 is refused; a request
+nothing can be sent from vouches for nothing. Each arm has a mutation
+that makes it fail, and the mutations were run: a chain that drops
+nothing, one that never rewrites the count, one that writes no file, one
+that asks the host in the check half, one that confirms refused objects,
+one that accepts a 200 as gone, one that accepts anything, and one that
+confirms an empty request -- every one of them turns an arm red.
+
+---
+
+## 8. What was measured when — and the record this corrects
 
 **Every number in this record describes the host as it stood on 2026-11-30**,
 measured against `origin/main` = `a0b4bbe68ed987950bed8fcca2ce40e3112fea9e`,
@@ -372,7 +443,7 @@ ref and still served by its id — which is what §5 asks about.
 
 ---
 
-## 8. What this record does not decide
+## 9. What this record does not decide
 
 It does not push the rewrite, and it does not file the request — that needs
 the owner's own account. It does not decide whether to close and reopen pull

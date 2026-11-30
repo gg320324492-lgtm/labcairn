@@ -2264,6 +2264,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/purge-send",
+      "expectation": "absent",
+      "kind": "created",
+      "presence": "by-construction",
+      "replacement": null,
+      "note": "the directory scripts/check_purge_chain.py writes the sendable request text into; the check phase makes it, so the disk is not a witness for it",
+      "announcements": [],
+      "sites": [
+        "scripts/check_purge_chain.py"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/readerB-work",
       "expectation": "present",
       "kind": "material",

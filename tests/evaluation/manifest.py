@@ -785,6 +785,22 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_older_store_cannot_hold_the_abstention.py": ("integration", "migrations"),
     # The rewrite as a tool, and the walk's claim count watched.
     "test_history_rewrite.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The purge request checked before it goes out: every id it names is
+    # resolved, and an id that names a commit which does not hold the blob
+    # is reported with the id that does. The request's ids are the tree's
+    # own, and a request naming a stale id is wrong rather than old.
+    "test_purge_request_check.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The purge confirmed after it goes out: the host is asked about each
+    # object the pre-send check vouches for, by id and through the raw
+    # path, and 404 is the only answer that means gone. The evidence is the
+    # host's and not the tree's -- a rewritten tree proves nothing about a
+    # host that still serves the objects -- and the body is never read.
+    "test_purge_confirmation.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The chain that walks both halves from one entry point: the check, the
+    # text that should be sent (written outside the tree with its digest),
+    # and the confirmation after the owner sends it. Sending is the owner's
+    # action; the chain produces the bytes and cannot do that step.
+    "test_purge_chain.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_outsider_claim_count.py": ("e2e", "cli-task"),
     # The secret scan's exemptions, and every copy of the commit they name.
     "test_gitleaks_exemptions.py": (REPOSITORY_CLASS, "repository-gate"),

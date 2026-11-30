@@ -93,8 +93,7 @@
         "tests/test_runtime_contracts.py",
         "tests/test_docx_edit_refusal.py",
         "tests/test_pilot_material_registration.py",
-        "tests/test_review_dossier.py",
-        "tests/test_tree_carries_no_oversized_or_undeclared_binaries.py"
+        "tests/test_review_dossier.py"
       ],
       [
         "tests/test_cli_workspace_refusals.py",
@@ -281,8 +280,10 @@
         "tests/test_real_provider_smoke.py",
         "tests/test_cite_c1.py",
         "tests/test_quickstart_commands.py",
+        "tests/test_purge_chain.py",
         "tests/test_purge_confirmation.py",
-        "tests/test_tree_carries_no_identity_shapes.py"
+        "tests/test_tree_carries_no_identity_shapes.py",
+        "tests/test_tree_carries_no_oversized_or_undeclared_binaries.py"
       ]
     ],
     "windows-latest": [
@@ -329,6 +330,7 @@
         "tests/test_material_adapters.py",
         "tests/test_skill_contracts.py",
         "tests/test_security_approval.py",
+        "tests/test_purge_chain.py",
         "tests/test_purge_confirmation.py",
         "tests/test_tree_carries_no_identity_shapes.py",
         "tests/test_tree_carries_no_oversized_or_undeclared_binaries.py"
@@ -758,6 +760,7 @@
       "test_provider_redaction.py": 2.67,
       "test_provider_smoke_names.py": 0.16,
       "test_public_fixtures.py": 0.09,
+      "test_purge_chain.py": 0.0,
       "test_purge_confirmation.py": 0.0,
       "test_purge_request_check.py": 1.35,
       "test_quality_checks.py": 8.91,
@@ -829,6 +832,7 @@
       "test_trajectory_api.py": 7.74,
       "test_trajectory_index.py": 7.04,
       "test_tree_carries_no_identity_shapes.py": 0.0,
+      "test_tree_carries_no_oversized_or_undeclared_binaries.py": 0.0,
       "test_type_check_scope.py": 0.8,
       "test_verify_publish.py": 2.34,
       "test_version_alignment.py": 0.73,
@@ -840,8 +844,7 @@
       "test_workbench_real_browser.py": 0.58,
       "test_workbench_serve_helper.py": 15.83,
       "test_workspace_boundaries.py": 0.02,
-      "test_workspace_path_length.py": 0.47,
-      "test_tree_carries_no_oversized_or_undeclared_binaries.py": 0.0
+      "test_workspace_path_length.py": 0.47
     },
     "windows-latest": {
       "test_access_grant_schema.py": 3.42,
@@ -1030,6 +1033,7 @@
       "test_provider_redaction.py": 2.8,
       "test_provider_smoke_names.py": 0.36,
       "test_public_fixtures.py": 0.17,
+      "test_purge_chain.py": 0.0,
       "test_purge_confirmation.py": 0.0,
       "test_purge_request_check.py": 18.8,
       "test_quality_checks.py": 44.05,
@@ -1101,6 +1105,7 @@
       "test_trajectory_api.py": 51.21,
       "test_trajectory_index.py": 76.29,
       "test_tree_carries_no_identity_shapes.py": 0.0,
+      "test_tree_carries_no_oversized_or_undeclared_binaries.py": 0.0,
       "test_type_check_scope.py": 59.12,
       "test_verify_publish.py": 42.81,
       "test_version_alignment.py": 1.7,
@@ -1112,8 +1117,7 @@
       "test_workbench_real_browser.py": 1.34,
       "test_workbench_serve_helper.py": 57.11,
       "test_workspace_boundaries.py": 1.31,
-      "test_workspace_path_length.py": 0.01,
-      "test_tree_carries_no_oversized_or_undeclared_binaries.py": 0.0
+      "test_workspace_path_length.py": 0.01
     }
   },
   "previous": {
