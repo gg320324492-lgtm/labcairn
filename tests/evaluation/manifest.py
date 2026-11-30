@@ -720,6 +720,12 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # must be a revision the tree has, and the rewrite that re-pointed
     # seventy-two of them had no witness that could notice a wrong digit.
     "test_record_citations.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The request the owner sends to the host, checked against the tree it
+    # is sent from: every id it names is resolved, and an id that names a
+    # commit which does not hold the blob is reported with the id that
+    # does. The request's ids are the tree's own, and a request naming a
+    # stale id is wrong rather than old.
+    "test_purge_request_check.py": (REPOSITORY_CLASS, "repository-gate"),
     # The tree's own discipline: every wait has a deadline, and every child's
     # output says which encoding it is decoded with.
     "test_deadlines.py": (REPOSITORY_CLASS, "repository-gate"),
