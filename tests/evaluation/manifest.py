@@ -745,7 +745,6 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # commit which does not hold the blob is reported with the id that
     # does. The request's ids are the tree's own, and a request naming a
     # stale id is wrong rather than old.
-    "test_purge_request_check.py": (REPOSITORY_CLASS, "repository-gate"),
     # The tree's own discipline: every wait has a deadline, and every child's
     # output says which encoding it is decoded with.
     "test_deadlines.py": (REPOSITORY_CLASS, "repository-gate"),

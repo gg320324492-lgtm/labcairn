@@ -238,7 +238,9 @@ class _ScriptedHost:
     @property
     def origin(self) -> str:
         """The address this service answers on."""
-        host, port = self._server.server_address[0], self._server.server_address[1]
+        address = self._server.server_address
+        host = address[0].decode() if isinstance(address[0], bytes) else address[0]
+        port = address[1]
         return f"http://{host}:{port}"
 
     def stop(self) -> None:
