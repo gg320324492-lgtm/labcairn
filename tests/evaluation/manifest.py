@@ -745,6 +745,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # The published history's exposure, measured with the tree's own rule
     # and held to the figure that was measured.
     "test_history_exposure.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The publish that would install a rewritten history, measured before it
+    # happens: the tree that would be published, built outside the repository;
+    # the exposure, with the tree's own rule; the revisions the records cite,
+    # and whether they exist in the tree the publish leaves behind.
+    "test_verify_publish.py": (REPOSITORY_CLASS, "repository-gate"),
     # What a store a dead writer left is, and what the next connection may assume.
     "test_store_crash_recovery.py": ("integration", "migrations"),
     # The rehearsal of the pilot workspace's migration, and the owner's operation.
