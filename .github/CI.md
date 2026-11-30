@@ -417,9 +417,9 @@ carry the same sentence and are corrected with it.
 
 **Why not on pull requests.** The harness runs the same test files the
 twelve shard jobs already run. Its cost on an Ubuntu runner over the five
-offline classes is 2494.8 s (about 42 minutes) — the
+offline classes is 2529.3 s (about 42 minutes) — the
 runner-measured per-file costs in `.github/ci-shards.json`, anchored at
-`f0187a5fe56eff60bdd8b69acb9dd9e5accffdba`. On a pull request it would add
+`7e2e60b6d689234863c2342650eb8f72d43e96d0`. On a pull request it would add
 about forty minutes to the wall clock and become the new bottleneck.
 A schedule produces the report without touching that clock.
 
