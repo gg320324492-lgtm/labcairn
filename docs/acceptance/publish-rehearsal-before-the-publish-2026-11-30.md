@@ -681,22 +681,39 @@ The figures this record prints are the record's own. The tool reproduces
 them, and the reproduction was measured — at the tree named below, on this
 machine, with the project's own interpreter.
 
-**The tree the reproduction was measured at:** `fc7b2273` — the head of
-`claude/batch-22-cards` at the time of the reproduction.
+**The tree the reproduction was measured at:** `9a005bbd` — the commit
+that put the tool and its witness in the tree, on `claude/batch-22-cards`.
+The measurement was taken against `8b22ec14` as the candidate and
+`6b8e09fd` as the published tip, the same pair §1 and §2 measure.
 
 | figure | this record | the tool |
 |---|---|---|
 | the rewritten tip's own history | **0 / 0** (§2.1) | **0 / 0** |
 | the tree published today | **13 / 17** (§2.2) | **13 / 17** |
+| the tree after the push alone | **13 / 17** (§2.2) | **13 / 17** |
 | the tree after the branch deletions | **0 / 0** (§2.2) | **0 / 0** |
-| dangling citations on the bare tip | **1142** (§4.2) | **1142** |
+| dangling citations in the tree the publish leaves behind | **1142** (§4.2) | **1142** |
+| dangling citations after the push alone | **0** (§4.1) | **0** |
 | the boundary the rewrite re-hashes from | `358feb0b`, 6 deep (§7.1) | `358feb0b`, 6 deep |
+| the commits after the boundary, which change their ids | **1863** — *the tool's figure*, from the boundary §7.1 names | **1863** |
+| the old tip | `6b8e09fd` (§7.2) | `6b8e09fd` |
 
-**The dangling-citation figure is the one that matters most**, because it
-is the review's question and the one a publish turns into a broken build
-on somebody else's machine: the clean line's own records cite revisions
-that live only on the name-bearing line, and **the tree that would be
-published after the deletions does not have them**.
+**The two dangling-citation figures are the ones that matter most**,
+because they are the review's question and the one a publish turns into a
+broken build on somebody else's machine. **1142** is the count in the tree
+the publish leaves behind — the clean line's own records cite revisions
+that live only on the name-bearing line, and **nothing that survives the
+deletions has them**. **0** is the count after the push alone, because the
+branch that still holds the old line resolves them. **The difference
+between the two numbers is exactly what the branch deletions remove**, and
+a measurement that reported only one of them would hide it.
+
+**The tool's own verdicts on that pair**, which is what a reader of a
+publish rehearsal wants: the candidate's own history carries no name
+(**0 / 0**), the tree after the push alone does (**13 / 17**), the tree
+after the deletions does not (**0 / 0**), and **every revision the records
+cite exists in the tree that would be published** — **false**, with 1142
+dangling citations.
 
 ### 10.3 The witness
 
