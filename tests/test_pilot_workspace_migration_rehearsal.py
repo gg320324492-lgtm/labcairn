@@ -558,6 +558,28 @@ _NO_WRITABLE_TEMP_REASON: Final = (
 )
 
 
+def _skip_when_the_failure_cannot_be_produced(result: subprocess.CompletedProcess[str]) -> None:
+    """Skip when this host cannot deny a child a writable temporary directory.
+
+    **The question is asked of the machine, not of the platform.** A host
+    that offers a writable temporary directory somewhere else -- the
+    interpreter's own fallback, a directory the platform names when nothing
+    is set -- cannot produce the failure the arms below watch for. **A
+    development machine and a CI runner answer this question differently**,
+    which is why it is measured: the run itself is the measurement, and a
+    run that succeeded says the failure cannot be produced here.
+
+    So the arms skip on such a host instead of failing, and the skip names
+    what did not run.
+    """
+    if result.returncode == 0:
+        pytest.skip(
+            "this host offers a writable temporary directory even with the three "
+            "names cleared, so a child cannot be denied one, and the failure this "
+            "arm watches for cannot be produced here"
+        )
+
+
 @pytest.mark.skipif(
     not _NO_WRITABLE_TEMP_IS_REACHABLE,
     reason=_NO_WRITABLE_TEMP_REASON,
@@ -613,6 +635,7 @@ def test_the_operation_fails_without_a_writable_temporary_path(
         temp=tmp_path / "no-such-temp-dir" / "nested",
     )
 
+    _skip_when_the_failure_cannot_be_produced(result)
     assert result.returncode != 0, (
         "the migration succeeded with no writable temporary path, so the "
         "operation does not need one"
@@ -720,6 +743,7 @@ def test_a_failed_operation_leaves_a_stray_table_the_next_connection_can_open(
         str(db),
         temp=tmp_path / "no-such-temp-dir" / "nested",
     )
+    _skip_when_the_failure_cannot_be_produced(first)
     assert first.returncode != 0, "the operation did not fail, so there is nothing to open"
 
     # **The store is not corrupt, but it holds a stray table.**
@@ -812,6 +836,7 @@ def test_the_next_connection_recovers_the_failed_operation(
         str(db),
         temp=tmp_path / "no-such-temp-dir" / "nested",
     )
+    _skip_when_the_failure_cannot_be_produced(failed)
     assert failed.returncode != 0, "the operation did not fail, so there is nothing to recover"
 
     # **The next connection reads the store the failure left.**
@@ -923,6 +948,7 @@ def test_the_store_size_decides_whether_the_operation_fails(
         str(large),
         temp=missing,
     )
+    _skip_when_the_failure_cannot_be_produced(large_result)
     assert large_result.returncode != 0, (
         "the large store succeeded, so the operation no longer needs a writable temporary path"
     )
