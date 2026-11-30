@@ -96,7 +96,6 @@ renamed.
 
 ### 2.4 What did **not** change, and why that matters
 
-
 **The claim that a plain retry is refused is still asserted, in both files.**
 The rehearsal record's §5.5 tells the owner *"do not simply run it again"*,
 and that instruction rests on the retry failing with *"table events_new
