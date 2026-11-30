@@ -96,7 +96,7 @@ evidence per run. The verdicts below are quoted from the four
 | **no live `shell-env.json` ships (template only)** | PASS |
 | web-dist carries the bundle (4 files), uninstaller present | PASS |
 | as-installed launch refuses (exit 1) and the refusal names `LABCAIRN_SHELL_CLI` | PASS |
-| **the materialized `shell-env.json` workspace resolves to the `%APPDATA%` workspace this arm drives** | **FAIL** — *file said: `LabCairn-workspace`; arm uses: `C:\Users\pc\AppData\Roaming\@labcairn\workspace`* |
+| **the materialized `shell-env.json` workspace resolves to the `%APPDATA%` workspace this arm drives** | **FAIL** — *file said: `LabCairn-workspace`; arm uses: `C:\Users\<account>\AppData\Roaming\@labcairn\workspace`* |
 | workspace init + task create (exit 0, current_task bound) | PASS |
 | **launch reaches the service origin line** | **FAIL** — the child said `{"reason":"workspace_not_initialised","message":"…\LabCairn-workspace is not a LabCairn workspace: there is no …\.labcairn\workspace.json…"}` |
 | upgradeSame (reinstall over the live install), uninstall (install tree gone, HKCU row gone, **userData retained**), reinstall (tree identical) | PASS |

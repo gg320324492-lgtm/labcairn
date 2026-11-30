@@ -517,7 +517,7 @@ renderer makes. **The test is a lock, not a repair.**
 
 The reviewer of Scope A wrote **no fix** into the repository, which is what
 makes the review independent, and it left its mutation scripts and probes
-outside it, at `C:\Users\pc\AppData\Local\Temp\g4rev\`, so that whoever
+outside it, at `C:\Users\<account>\AppData\Local\Temp\g4rev\`, so that whoever
 fixed the findings could re-run the exact things that produced the report.
 
 **Its property table was clean: fifty mutations for A1–A21, fifty caught,
@@ -745,7 +745,7 @@ in all four places.
 
 **Reviewed at `8f3d9ef`** by a reviewer that wrote **no fix** into this
 repository. Its mutation scripts and probes were left outside it, at
-`C:\Users\pc\labcairn-g4\g4rev-probes\`, so that whoever fixed the
+`C:\Users\<account>\labcairn-g4\g4rev-probes\`, so that whoever fixed the
 findings could re-run the exact things that produced the report.
 
 **Its property table was clean: fifty mutations for A1–A21, fifty caught,

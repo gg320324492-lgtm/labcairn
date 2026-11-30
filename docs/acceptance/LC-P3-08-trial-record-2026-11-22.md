@@ -189,7 +189,7 @@ path + digest.
 - Supply note, adjudicated 2026-11-22: T0 arm A's observation stands —
   the 0.0.2 install materialized a live `resources/shell-env.json` at
   install time (confirmed in the install tree
-  `C:\Users\pc\AppData\Local\Programs\LabCairn\resources\` on
+  `C:\Users\<account>\AppData\Local\Programs\LabCairn\resources\` on
   2026-11-22). The first-launch supply gap recorded by the LC-P3-05
   drill belonged to the 0.0.0 package and is **closed for 0.0.2**; the
   limits list carries the correction, not the gap.

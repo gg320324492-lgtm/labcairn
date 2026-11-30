@@ -15,7 +15,7 @@ record.
 | installer drilled | `E:\labcairn-local\shell-o3-package\dist3\LabCairn Setup 0.0.0.exe`, 234,325,233 B, sha256 `9805be54821ae8af549bb7cd2e3c9924186550127005130004680e4ff5e155c4` (`Get-FileHash -Algorithm SHA256`, printed; matches the value recorded in `LC-P3-05-input-update-supply-2026-11-14.md` §3.3) |
 | Node | v24.16.0 (`node --version`) |
 | install mode | NSIS `/S`, per-user (`perMachine: false`), no UAC prompt, installer exit **0** |
-| install directory | `C:\Users\pc\AppData\Local\Programs\LabCairn` (read from the HKCU uninstall entry's `UninstallString` and from the directory itself) |
+| install directory | `C:\Users\<account>\AppData\Local\Programs\LabCairn` (read from the HKCU uninstall entry's `UninstallString` and from the directory itself) |
 | registry uninstall entry | `HKCU\...\Uninstall\{guid}`: `DisplayName: LabCairn 0.0.0`, `DisplayVersion: 0.0.0` (read live, printed) |
 | installed `resources/` | `app.asar` (1,926,082 B), `app.asar.unpacked/`, `backend/labcairn/` (`labcairn.exe` 45,344,524 B, `_internal/`, `migrations/`), `elevate.exe` (107,520 B), `labcairn-shell.cmd` (1,174 B), `shell-env.template.json` (86 B), `web-dist/` — counted with `ls -la` and `du -sb`, tree captured to `installed-tree.txt` (4,077 entries) |
 | live `shell-env.json` in the installed package | **absent** — the installer ships the template only, exactly as the build record says (`ls resources/shell-env.json` → ENOENT, printed) |
@@ -28,7 +28,7 @@ The 2026-11-14 acceptance record for T09's supply work
 (`LC-P3-05-input-update-supply-2026-11-14.md`) ended with the packaging
 drill run against the **unpacked** tree (`win-unpacked`). This record
 closes the next gap: the **installed** experience — the NSIS installer run
-for real, the shell started from `C:\Users\pc\AppData\Local\Programs\LabCairn`,
+for real, the shell started from `C:\Users\<account>\AppData\Local\Programs\LabCairn`,
 the frozen backend reached through the installation-relative supply, the
 uninstaller run, and the same installer run again over the cleaned path.
 The owner authorized this machine-local install/uninstall drill through the
@@ -47,7 +47,7 @@ re-write of the checklist's verdicts.
 ## 2. Install (D-rows D01–D03 territory)
 
 `LabCairn Setup 0.0.0.exe /S` exited **0** with no UAC prompt. The product
-installed per-user to `C:\Users\pc\AppData\Local\Programs\LabCairn`
+installed per-user to `C:\Users\<account>\AppData\Local\Programs\LabCairn`
 (`oneClick: false` + `/S` = silent default-location install; `perMachine:
 false` in `shell/electron-builder.yml` — the config's own witness,
 `shell/test/packaging-config.test.mjs`, asserts that setting). The HKCU
@@ -62,7 +62,7 @@ build"), and the installer honours that. The consequence is measured in §3.
 ## 3. Launch (D-rows D10, D11) — the headline finding
 
 **The installed package does not start as-installed.** Running
-`C:\Users\pc\AppData\Local\Programs\LabCairn\LabCairn.exe` with a clean
+`C:\Users\<account>\AppData\Local\Programs\LabCairn\LabCairn.exe` with a clean
 environment exits **1 in ~1.1 s** with the refusal
 
 ```
@@ -97,9 +97,9 @@ its first launch. Both supply ways were then drilled on the installed
 package:
 
 - **Way 1 (environment), via the shipped launcher template's values.**
-  `LABCAIRN_SHELL_CLI=C:\Users\pc\AppData\Local\Programs\LabCairn\resources\backend\labcairn\labcairn.exe`
+  `LABCAIRN_SHELL_CLI=C:\Users\<account>\AppData\Local\Programs\LabCairn\resources\backend\labcairn\labcairn.exe`
   and
-  `LABCAIRN_SHELL_WORKSPACE=C:\Users\pc\AppData\Local\Programs\LabCairn\LabCairn-workspace`
+  `LABCAIRN_SHELL_WORKSPACE=C:\Users\<account>\AppData\Local\Programs\LabCairn\LabCairn-workspace`
   set, `LabCairn.exe` launched: `ServiceStarting` in the drained log
   (`LABCAIRN_SHELL_LOG` pointed at the drill folder) after **2.3 s**, and
   the supervisor's readiness (start line **and** `GET /health` 200) held.

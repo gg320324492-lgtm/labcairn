@@ -508,9 +508,9 @@ The probe, on this machine, against the product's own path layer
 (`labcairn.security.paths.canonicalize`):
 
 ```
-long  : C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test
-short : C:\Users\pc\AppData\Local\Temp\A-VERY~1
-root  : C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test
+long  : C:\Users\<account>\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test
+short : C:\Users\<account>\AppData\Local\Temp\A-VERY~1
+root  : C:\Users\<account>\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test
 declared with the SHORT spelling: REFUSED (outside_every_root)
 declared with the LONG spelling: accepted, key = outputs/summary.md
 ```
@@ -526,8 +526,8 @@ run again with a work root **given in the short form**, and it held:
 
 | | |
 |---|---|
-| The work root as given | `C:\Users\pc\AppData\Local\Temp\A-VERY~1\outsider-t03` |
-| The work root the walk used | `C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test\outsider-t03` |
+| The work root as given | `C:\Users\<account>\AppData\Local\Temp\A-VERY~1\outsider-t03` |
+| The work root the walk used | `C:\Users\<account>\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test\outsider-t03` |
 | The result | the **witness mode** makes **115 checks**, all held, in 215.5 s, at commit `b2d0001` — re-measured on 2026-11-29 at the same commit, and the same 115 (see [the count record](LC-P1-14-outsider-path-count-2026-11-29.md)) |
 
 **What is the script's and what is the product's.** The workaround is the

@@ -280,7 +280,8 @@
         "tests/test_real_provider_smoke.py",
         "tests/test_cite_c1.py",
         "tests/test_quickstart_commands.py",
-        "tests/test_purge_confirmation.py"
+        "tests/test_purge_confirmation.py",
+        "tests/test_tree_carries_no_identity_shapes.py"
       ]
     ],
     "windows-latest": [
@@ -327,7 +328,8 @@
         "tests/test_material_adapters.py",
         "tests/test_skill_contracts.py",
         "tests/test_security_approval.py",
-        "tests/test_purge_confirmation.py"
+        "tests/test_purge_confirmation.py",
+        "tests/test_tree_carries_no_identity_shapes.py"
       ],
       [
         "tests/test_api.py",
@@ -824,6 +826,7 @@
       "test_threat_model.py": 3.45,
       "test_trajectory_api.py": 7.74,
       "test_trajectory_index.py": 7.04,
+      "test_tree_carries_no_identity_shapes.py": 0.0,
       "test_type_check_scope.py": 0.8,
       "test_verify_publish.py": 2.34,
       "test_version_alignment.py": 0.73,
@@ -1094,6 +1097,7 @@
       "test_threat_model.py": 7.78,
       "test_trajectory_api.py": 51.21,
       "test_trajectory_index.py": 76.29,
+      "test_tree_carries_no_identity_shapes.py": 0.0,
       "test_type_check_scope.py": 59.12,
       "test_verify_publish.py": 42.81,
       "test_version_alignment.py": 1.7,
