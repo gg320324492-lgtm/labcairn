@@ -255,6 +255,25 @@ ABSENCES: Final[tuple[Absence, ...]] = (
         ),
     ),
     Absence(
+        sha="1f7d8930ce8bcc4bdd484938c0ad647d454ece22",
+        why=(
+            "The tip local main named on 2026-11-30, the second rewrite run's "
+            "line. It lives only on local branches -- no remote branch, tag or "
+            "published ref reaches it -- so a clone of the repository cannot "
+            "look at it. The publish rehearsal names it only to say what it "
+            "measured there."
+        ),
+    ),
+    Absence(
+        sha="b1781de897986b311db1b0d8ec5db237eefbf261",
+        why=(
+            "The re-hashed counterpart of the old main tip, on the same local "
+            "line as 1f7d8930. It carries the old main's tree byte for byte, "
+            "which is why the publish rehearsal measures it. No published ref "
+            "reaches it, so no clone can look at it."
+        ),
+    ),
+    Absence(
         sha="40609d659fc434556fbd8f88ddd8bc4c3e04f3d4",
         why=(
             "The delivery line's tip before the rewrite. The record names it "

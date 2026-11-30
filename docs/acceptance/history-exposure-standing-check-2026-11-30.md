@@ -79,7 +79,7 @@ in 2 files and 4 wide runs in 3 files** — the host's published tip is
 `6b8e09fd`, and the rewrite has not landed there. The name is not merely in
 old revisions: it is in the tree the host is serving right now.
 
-The local tips are clean in this worktree (`HEAD` = `28e047e0`, and the
+The local tips are clean in this worktree (`HEAD` = `62723477`, and the
 tip tree measures **0 / 0**) because the rewrite landed *here*. The rewrite
 landed on **local branches**, and the branch the host serves was not one of
 them.
