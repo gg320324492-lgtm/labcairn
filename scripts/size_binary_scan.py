@@ -52,9 +52,16 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
-import subprocess
 import sys
+
+#: The repository\'s shared test helpers, for the deadline this
+#: script\'s waits carry.
+import sys as _sys
 from typing import Any, Final
+
+_sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tests"))
+
+from deadline_support import bounded_git
 
 REPO_ROOT: Final = pathlib.Path(__file__).resolve().parent.parent
 
@@ -149,7 +156,7 @@ def tracked_files(root: pathlib.Path = REPO_ROOT) -> list[pathlib.Path]:
     editor's scratch files and the build products the tree is careful
     not to commit. The index is what the repository *is*.
     """
-    completed = subprocess.run(
+    completed = bounded_git(
         ["git", "ls-files", "-z"],
         cwd=root,
         capture_output=True,
@@ -203,7 +210,7 @@ def load_registry(root: pathlib.Path = REPO_ROOT) -> dict[str, Any]:
     assert document.get("schema") == "labcairn-size-binary-registry/v1", (
         "the registry's schema is not the one the scanner reads"
     )
-    return document
+    return dict(document)
 
 
 def scan(root: pathlib.Path = REPO_ROOT) -> dict[str, dict[str, Any]]:

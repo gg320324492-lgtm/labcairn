@@ -255,7 +255,8 @@ class _ScriptedHost:
     @property
     def origin(self) -> str:
         address = self._server.server_address
-        return f"http://{address[0]}:{address[1]}"
+        host = address[0].decode() if isinstance(address[0], bytes) else address[0]
+        return f"http://{host}:{address[1]}"
 
     def stop(self) -> None:
         """Stop answering."""
