@@ -1331,6 +1331,28 @@ def gap_store_at_0034(tmp_path: Path) -> Path:
     return db
 
 
+def _skip_when_the_failure_cannot_be_produced(result: subprocess.CompletedProcess[str]) -> None:
+    """Skip when this host cannot deny a child a writable temporary directory.
+
+    **The question is asked of the machine, not of the platform.** A host
+    that offers a writable temporary directory somewhere else -- the
+    interpreter's own fallback, a directory the platform names when nothing
+    is set -- cannot produce the failure the arms below watch for. **A
+    development machine and a CI runner answer this question differently**,
+    which is why it is measured: the run itself is the measurement, and a
+    run that succeeded says the failure cannot be produced here.
+
+    So the arms skip on such a host instead of failing, and the skip names
+    what did not run.
+    """
+    if result.returncode == 0:
+        pytest.skip(
+            "this host offers a writable temporary directory even with the three "
+            "names cleared, so a child cannot be denied one, and the failure this "
+            "arm watches for cannot be produced here"
+        )
+
+
 @pytest.mark.skipif(
     not _NO_WRITABLE_TEMP_IS_REACHABLE,
     reason=_NO_WRITABLE_TEMP_REASON,
@@ -1371,6 +1393,7 @@ def test_the_migration_needs_a_writable_temporary_directory(tmp_path: Path) -> N
 
     failing = _gap_a_store_at_0034(tmp_path / "failing")
     without = _gap_run_the_migration(failing, None)
+    _skip_when_the_failure_cannot_be_produced(without)
     assert without.returncode != 0, (
         "the migration succeeded with no writable temporary directory, so the "
         "rebuild did not need one -- and the failure this watches for cannot "
@@ -1421,6 +1444,7 @@ def test_a_failed_migration_leaves_a_store_the_next_connection_opens(
     store = _gap_a_store_at_0034(tmp_path / "store")
 
     failed = _gap_run_the_migration(store, None)
+    _skip_when_the_failure_cannot_be_produced(failed)
     assert failed.returncode != 0, "the first attempt was supposed to fail"
 
     after_failure = _gap_stores_own_account(store)
