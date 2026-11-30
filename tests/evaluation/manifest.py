@@ -745,6 +745,18 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # repository's own files against a registry that says why each of the
     # names the tree is allowed to carry is allowed.
     "test_tree_carries_no_identity_shapes.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The other half of the same rule, in the other surface: no tracked file
+    # is above the size ceiling the registry states, and no tracked file is
+    # binary without being declared there. The identity watch above holds the
+    # text half — a name, an email, a phone number — and nothing held the size
+    # and binary half, which is where a sample, a screenshot, an archive or
+    # a database would enter. Its clause is the repository gates, because it
+    # watches the repository's own files against a registry that says why each
+    # of the binaries the tree is allowed to carry is allowed.
+    "test_tree_carries_no_oversized_or_undeclared_binaries.py": (
+        REPOSITORY_CLASS,
+        "repository-gate",
+    ),
     # The revisions the records cite: a hash the tree's own documents name
     # must be a revision the tree has, and the rewrite that re-pointed
     # seventy-two of them had no witness that could notice a wrong digit.

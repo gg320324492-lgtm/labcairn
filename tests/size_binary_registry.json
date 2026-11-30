@@ -1,0 +1,36 @@
+{
+  "schema": "labcairn-size-binary-registry/v1",
+  "read_at": "2026-12-01",
+  "what_this_is": "The binaries the tree is allowed to carry, each with the category that allows it and the reason. The scanner in scripts/size_binary_scan.py reports every tracked file above the size ceiling and every tracked file that is binary without being declared here; this registry says which of those are legitimate where they are, and nothing else is. An entry with a reason is an exclusion, and an entry without one is a hole in the watch, which tests/test_tree_carries_no_oversized_or_undeclared_binaries.py says so. The ceiling is the general limit for a file that is not declared: it sits above every file the tree carries today, so a file above it is a new large file and not a re-measurement of the fixtures.",
+  "size_ceiling_bytes": 1048576,
+  "categories": {
+    "licence-mandated fixture": "A file whose licence requires the file itself to be carried. CC BY 4.0 requires attribution, and for a binary fixture the attribution is the file's presence, its manifest and its hash; a description of a column cannot serve as the negative fixture a segmenter is judged against.",
+    "machine-generated lockfile": "A lockfile a tool regenerates from its manifest, so its bytes are a function of the manifests it locks and it carries no material of its own. Its size is bounded by the dependency graph it records."
+  },
+  "allowed": [
+    {
+      "path": "tests/fixtures/papers/arx-2610.10596.pdf",
+      "category": "licence-mandated fixture",
+      "size_bytes": 267479,
+      "reason": "One of the three real-paper fixtures, CC BY 4.0, retrieved 2026-10-17 and verified per paper from the arXiv abstract page. Single-column, so it is a negative fixture for the segmenter. tests/fixtures/papers/MANIFEST.md carries the attribution CC BY 4.0 requires."
+    },
+    {
+      "path": "tests/fixtures/papers/arx-2610.12393.pdf",
+      "category": "licence-mandated fixture",
+      "size_bytes": 720429,
+      "reason": "One of the three real-paper fixtures, CC BY 4.0, retrieved 2026-10-17 and verified per paper from the arXiv abstract page. Single-column, so it is a negative fixture for the segmenter. tests/fixtures/papers/MANIFEST.md carries the attribution CC BY 4.0 requires."
+    },
+    {
+      "path": "uv.lock",
+      "category": "machine-generated lockfile",
+      "size_bytes": 305436,
+      "reason": "The uv lockfile, regenerated from pyproject.toml by uv itself. It is a record of the resolved dependency graph, not material: its bytes follow from the manifests it locks, and its size is bounded by that graph."
+    },
+    {
+      "path": "tests/fixtures/papers/arx-2610.09396.pdf",
+      "category": "licence-mandated fixture",
+      "size_bytes": 1685086,
+      "reason": "One of the three real-paper fixtures, CC BY 4.0, retrieved 2026-10-17 and verified per paper from the arXiv abstract page. Single-column, so it is a negative fixture for the segmenter. tests/fixtures/papers/MANIFEST.md carries the attribution CC BY 4.0 requires."
+    }
+  ]
+}
