@@ -196,6 +196,15 @@ class Absence(NamedTuple):
 #: has. Every entry says why. Nothing else is listed here.
 ABSENCES: Final[tuple[Absence, ...]] = (
     Absence(
+        sha="28e047e0471ff2e8803012518e342de6c6802b87",
+        why=(
+            "The id of a commit before the history rewrite re-hashed it. "
+            "The rewrite moved it, so this id is in no branch's history; "
+            "the record that names it does so to show what moved, and a "
+            "record that names a revision the tree lacks says so here."
+        ),
+    ),
+    Absence(
         sha="25bad72383706e941e9ec22846f802033f6dea02",
         why=(
             "G4's branch commit, the state its acceptance record measured. The "
