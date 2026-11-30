@@ -1156,3 +1156,326 @@ def test_the_cli_has_no_command_that_migrates_an_existing_workspace(
     assert accepted.exit_code == 0, (
         "init refused an empty directory, so the refusal is not about the workspace"
     )
+
+
+# --------------------------------------------------------------------------- #
+# The execution checklist (docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md)
+# --------------------------------------------------------------------------- #
+
+
+def _checklist_code(repo_root: Path) -> str:
+    """The command of the checklist's section 3, extracted verbatim.
+
+    The record writes the command as one shell line: an interpreter, ``-c``,
+    and the code between the quotes. This returns that code, character for
+    character, so what runs is what the record says an owner runs.
+
+    **Red by:** the record's command changing shape so it can no longer be
+    extracted (the fence or the quotes moving), which is the record's own
+    contract breaking.
+    """
+    record = (
+        repo_root / "docs" / "acceptance" / ("LC-P4-PILOT-the-execution-checklist-2026-11-30.md")
+    )
+    text = record.read_text(encoding="utf-8")
+    start = text.index("## 3. After")
+    end = text.index("It reads:")
+    raw = text[start:end].splitlines()
+    first = next(i for i, line in enumerate(raw) if line.startswith('"E:'))
+    last = next(i for i, line in enumerate(raw) if line.rstrip() == '"')
+    prefix = '"E:\\LabCairn\\.venv\\Scripts\\python.exe" -c "'
+    assert raw[first].startswith(prefix), (
+        "the record's command no longer names the tree's interpreter"
+    )
+    return raw[first][len(prefix) :] + "\n".join(raw[first + 1 : last])
+
+
+def _run_checklist_command(
+    code: str,
+    store: Path,
+    expected_events: int,
+    repo_root: Path,
+    temp: Path,
+) -> subprocess.CompletedProcess[str]:
+    """Run the checklist's command against *store*, as the record writes it.
+
+    The command is passed as argv -- interpreter, ``-c``, code -- so no shell
+    sits between the command and the process: a shell is where a command
+    with quotes in it stops being the command that was written.
+    """
+    source = (repo_root / "src").resolve()
+    existing = os.environ.get("PYTHONPATH", "")
+    environment = python_child_environment()
+    environment["PYTHONPATH"] = f"{source}{os.pathsep}{existing}" if existing else str(source)
+    environment["LABCAIRN_STORE"] = str(store)
+    environment["LABCAIRN_EXPECTED_EVENTS"] = str(expected_events)
+    environment["TEMP"] = str(temp)
+    environment["TMP"] = str(temp)
+    environment["TMPDIR"] = str(temp)
+    #: **The temporary directory exists before the command runs.** The
+    #: record's section 2.1 makes the same demand of the owner's shell, and
+    #: a child whose ``TEMP`` names a directory that is not there starts
+    #: with a warning on stderr that is not the command's fault -- which
+    #: would fail this section's strictest assertion for a reason that has
+    #: nothing to do with the stray table.
+    temp.mkdir(parents=True, exist_ok=True)
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        encoding=PYTHON_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        timeout=300,
+        env=environment,
+        cwd=str(repo_root),
+    )
+
+
+def _copy_of(db: Path, target: Path) -> Path:
+    """A byte copy of *db*, so a mutation does not reach the original."""
+    target.write_bytes(db.read_bytes())
+    return target
+
+
+def test_the_checklist_command_judges_a_migrated_store(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**The command of section 3 passes on a store the operation landed on.**
+
+    The checklist's every step was verified to be able to fail on a copy
+    (the record's section 5); this is the row that says the command also
+    passes when nothing is broken. **A check that fails on a sound store
+    is not a check** -- it is an alarm with nothing behind it.
+
+    **Red by:** the command failing on a store that is at head, whole, and
+    carrying its events -- i.e. any step of section 3 asserting more than
+    the operation delivers.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 64)
+    db_migrations.upgrade_to_head(db)
+
+    result = _run_checklist_command(
+        _checklist_code(repo_root), db, 40, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 0, (
+        f"the checklist command failed a sound store:\n{result.stdout}\n{result.stderr}"
+    )
+    assert "DONE:" in result.stdout, "the command exited 0 without saying the operation landed"
+
+
+def test_the_checklist_command_fails_an_unmigrated_store(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**An unmigrated store is judged, and the judgement names the revision.**
+
+    The checklist's section 1.1 says the before-reading is ``0034`` and
+    ``at_head`` false; this is the after-command failing that same store,
+    which is what an owner gets if the operation never ran -- or ran and
+    did not land.
+
+    **Red by:** the command passing a store at 0034 (a check that cannot
+    see the gap it exists to close), or failing it for a reason other than
+    the revision.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 64)
+
+    result = _run_checklist_command(
+        _checklist_code(repo_root), db, 40, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 1, "the command passed a store that was never migrated"
+    assert "revision is" in result.stdout, (
+        f"the failure does not name the revision:\n{result.stdout}"
+    )
+    assert "events declares no role_abstention_recorded" in result.stdout, (
+        "the failure does not name the one thing the gap was about"
+    )
+
+
+def test_the_checklist_command_fails_a_store_an_event_leaves_behind(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**A store that lost an event is judged on the count, and nothing else.**
+
+    The rehearsal record measured the operation as changing no event; this
+    is the after-command catching the one mutation that would mean the
+    operation rewrote the log. **Each row of the record's section 5 is a
+    mutation of one property**, and this is the row that keeps the count
+    honest: a command that failed on the revision too would be red for
+    the wrong reason.
+
+    **Red by:** the command not failing at all on a store with one event
+    missing (the count is not watched), or failing it for a reason other
+    than the count.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 64)
+    db_migrations.upgrade_to_head(db)
+    _copy_of(db, tmp_path / "lost.db")
+
+    connection = sqlite3.connect(tmp_path / "lost.db")
+    try:
+        connection.execute("DELETE FROM events WHERE seq = 1")
+        connection.commit()
+    finally:
+        connection.close()
+
+    result = _run_checklist_command(
+        _checklist_code(repo_root), tmp_path / "lost.db", 40, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 1, "the command passed a store that lost an event"
+    assert "events is 39, not 40" in result.stdout, (
+        f"the failure does not name the count:\n{result.stdout}"
+    )
+    assert "revision is" not in result.stdout, (
+        "the count failure arrives with the revision failure, so the mutation is not one property"
+    )
+
+
+def test_the_checklist_command_fails_a_store_the_failed_operation_left(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**The leftovers of a failed attempt are judged, and the operation can be retried.**
+
+    The record's section 4.1 says a failed attempt leaves a stray
+    ``events_new`` and that the retry refuses -- so the after-command run
+    against that state must fail on the revision (the store is at 0034)
+    and must not crash on the stray table, because the repair in section
+    4.1 is a statement an owner can run by hand.
+
+    **Red by:** the command passing the leftovers (the repair would then
+    have nothing to repair), or crashing on the stray table (the repair
+    would be unreachable from the failure's own reading).
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 64)
+    db_migrations.upgrade_to_head(db)
+    _copy_of(db, tmp_path / "stray.db")
+    command.downgrade(db_migrations.alembic_config(tmp_path / "stray.db"), PREVIOUS_REVISION)
+
+    connection = sqlite3.connect(tmp_path / "stray.db")
+    try:
+        connection.execute("CREATE TABLE events_new (id INTEGER)")
+        connection.commit()
+    finally:
+        connection.close()
+
+    result = _run_checklist_command(
+        _checklist_code(repo_root), tmp_path / "stray.db", 40, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 1, "the command passed the leftovers of a failed attempt"
+    assert "revision is 0034, not 0035" in result.stdout, (
+        f"the failure does not name the revision:\n{result.stdout}"
+    )
+    assert result.stderr == "", (
+        "the command crashed on the stray table, so the repair in the record's "
+        "section 4.1 is not reachable from the failure's own reading"
+    )
+
+
+def test_the_checklist_command_reports_a_store_that_will_not_open(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**A store that cannot be opened is reported, not thrown.**
+
+    The store's rule R1 says a store that cannot be opened is reported as
+    such; the checklist's section 3 carries that as the command's own
+    failure line. This truncates a copy of the store -- the one way to
+    make a file that is not a store -- and the command must exit 1 saying
+    so, because an owner whose store will not open needs the reading more
+    than the verdict.
+
+    **Red by:** the command passing a broken store, or throwing a
+    traceback instead of the failure line (the report the rule asks for is
+    the exit code and the named fault, not a stack).
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 64)
+    db_migrations.upgrade_to_head(db)
+    broken = tmp_path / "broken.db"
+    broken.write_bytes(db.read_bytes()[: len(db.read_bytes()) // 2])
+
+    result = _run_checklist_command(
+        _checklist_code(repo_root), broken, 40, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 1, "the command passed a store that will not open"
+    assert "cannot open or read the store" in result.stdout, (
+        f"the failure does not report the store:\n{result.stdout}"
+    )
+    assert "Traceback" not in result.stderr, (
+        "the command threw, so the store's rule R1 is not carried here"
+    )
+
+
+def test_the_checklist_command_takes_the_expected_count_from_the_environment(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**The expected event count is a fact about one workspace, not the command.**
+
+    The record's section 3 defaults it to the pilot's own 10,401; this
+    passes the copy's own count through the environment, which is the
+    mechanism that makes the default a fact about one workspace. A
+    witness that hardcoded a count would only ever watch the pilot's.
+
+    **Red by:** the command ignoring the environment (its count is then
+    hardcoded), or failing a store that carries exactly the count it was
+    told to expect.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 64)
+    db_migrations.upgrade_to_head(db)
+
+    result = _run_checklist_command(
+        _checklist_code(repo_root), db, 40, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 0, (
+        f"the command failed a store carrying the count it was told to expect:\n"
+        f"{result.stdout}\n{result.stderr}"
+    )
+
+    wrong = _copy_of(db, tmp_path / "wrong-count.db")
+    result = _run_checklist_command(
+        _checklist_code(repo_root), wrong, 41, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 1, "the command passed a store carrying the wrong count"
+    assert "events is 40, not 41" in result.stdout, (
+        f"the failure does not name the count it was told to expect:\n{result.stdout}"
+    )
+
+
+def test_the_checklist_command_fails_a_downgraded_store(
+    tmp_path: Path,
+    repo_root: Path,
+) -> None:
+    """**A store put back to 0034 is judged the same as one never migrated.**
+
+    The record's section 4.1 offers the downgrade as the undo; this is the
+    after-command run against a store an owner put back, which must fail
+    on the revision alone -- the undo is complete (the rehearsal record's
+    section 3 measured that), so nothing else about the store moved.
+
+    **Red by:** the command passing a downgraded store (the undo would
+    then leave a store the checklist calls done), or failing it for a
+    reason other than the revision.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
+    _seed_events(db, 40, 64)
+    db_migrations.upgrade_to_head(db)
+    _copy_of(db, tmp_path / "downgraded.db")
+    command.downgrade(db_migrations.alembic_config(tmp_path / "downgraded.db"), PREVIOUS_REVISION)
+    assert db_migrations.current_revision(tmp_path / "downgraded.db") == PREVIOUS_REVISION
+
+    result = _run_checklist_command(
+        _checklist_code(repo_root), tmp_path / "downgraded.db", 40, repo_root, tmp_path / "temp"
+    )
+    assert result.returncode == 1, "the command passed a store that was downgraded"
+    assert "revision is 0034, not 0035" in result.stdout, (
+        f"the failure does not name the revision:\n{result.stdout}"
+    )
