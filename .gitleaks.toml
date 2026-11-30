@@ -119,16 +119,41 @@ regexes = [
 # would take a new SHA, and the records cite the commits they measured.
 #
 # So this is the exemption the file above describes: a `commit`-scoped entry
-# that suppresses **one** known false positive, in **one** commit, and
-# names the rule it applies to. It is scoped to the commit rather than to
-# the string, because the string is gone from the tree and an exemption
-# that outlived it would be an exemption nobody could audit.
+# that suppresses **one** known false positive, in the commit that added the
+# witness, and names the rule it applies to. It is scoped to the commit
+# rather than to the string, because the string is gone from the tree and an
+# exemption that outlived it would be an exemption nobody could audit.
+#
+# **One commit, several SHAs.** The commit that added the witness is in this
+# history more than once. The tree's own history was rewritten, and the
+# rewritten line and the original line were both merged into the branch that
+# carries the work -- a merge keeps both -- and `main` carries a merge of
+# its own. So one commit is reachable here under four SHAs, each with the
+# same content, and the scan walks the history of each ref: a commit that
+# arrives only as a merge's side parent is not read the way a commit on the
+# line is, so which copies the scan reports depends on the refs it walks.
+# The 2026-11-30 run named one copy and the scan reported another, so the
+# run was red.
+#
+# Every copy is named here, and `tests/test_gitleaks_exemptions.py` is what
+# says when a copy that is not named appears: an unnamed copy is a red build.
+#
+# The cost of naming commits instead of the string is that a rewrite of the
+# history mints a new SHA for the copy the rewrite touches, and this file
+# has to be rewritten with it. That is the price worth paying: an exemption
+# shaped like the string would have survived every rewrite, and would also
+# have hidden the next commit that reintroduced the string for real.
 #
 # The string is a URL fragment in a test, it names no real host, and it
 # authenticates nothing.
 [[allowlists]]
-description = "One credential-shaped URL fragment in the threat model's witness, in the commit that added it"
-commits = ["2a881dbd64a3b5e1b4e960dbcbf8311c62666e4b"]
+description = "One credential-shaped URL fragment in the threat model's witness, in every copy of the commit that added it"
+commits = [
+  "2a881dbd64a3b5e1b4e960dbcbf8311c62666e4b",
+  "8ddd8b0fde264bf579fde5e1d4c3d9878c2322c9",
+  "dd49bae858749ac3ec6838cd7322a0c0a32ce261",
+  "df8c18dfc3d141e3fcd680a556cd3678e98be9b8",
+]
 # No [[allowlists]] / [allowlist] block is present, on purpose. See the
 # "WHY THERE IS NO REFERENCE-PATH ALLOWLIST HERE" section above. T06, when
 # authoring .github/workflows/security.yml, must not add one either; the

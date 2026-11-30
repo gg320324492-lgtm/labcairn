@@ -1288,9 +1288,16 @@ def repoint_documents(
     all_tokens: set[str] = set()
     for rel in text_files:
         try:
-            body = git(source, "show", f"{ref}:{rel}")
+            raw = git_bytes(source, "show", f"{ref}:{rel}")
         except subprocess.CalledProcessError:
             continue
+        # **The bytes are decoded, not translated.** `subprocess` in text mode
+        # applies universal newlines, so a document the history holds with
+        # CRLF would arrive with LF -- and writing it back would change the
+        # bytes of a file the re-point never touched. The licence texts are
+        # copied byte for byte from their upstream sources, and a re-point
+        # that renormalised them would be a change nobody asked for.
+        body = raw.decode("utf-8", errors="replace")
         documents.append((rel, body))
         all_tokens.update(token for token, _, _, _ in citation_tokens(body))
 
@@ -1298,7 +1305,13 @@ def repoint_documents(
     sit_on_prefixes = {sit_on[:width] for width in range(7, len(sit_on) + 1)} if sit_on else set()
     for rel, body in documents:
         new_body, counts = _repoint_text(body, index, moved, kinds, sit_on_prefixes)
-        result.files[rel] = new_body
+        # **Only a document the re-point changed is written back.** A
+        # document with no citation to move is not part of this commit, and
+        # writing it back would put a byte-identical copy of it into the
+        # history -- which is how a licence text once lost its upstream
+        # bytes to a commit that was about something else entirely.
+        if new_body != body:
+            result.files[rel] = new_body
         result.re_pointed += counts[0]
         result.unchanged += counts[1]
         result.unresolved += counts[2]
@@ -1623,6 +1636,17 @@ def _write_repointed(mirror: Path, work: Path, ref: str, files: dict[str, str]) 
     file, which is not what a re-point does. The newline is therefore
     suppressed and the blob's bytes are what land.
 
+    **Only the re-pointed documents are staged.** The worktree is a
+    **checkout**, and a checkout is not the history: ``.gitattributes`` says
+    ``* text=auto eol=lf``, so every text file the history still holds with
+    CRLF -- the licence texts the tree keeps byte for byte, and the older
+    blobs written before the rule existed -- comes out of the checkout with
+    LF. Staging the worktree with ``git add --all`` would then write those
+    normalised bytes back into the history, and the re-point commit would
+    change fourteen blobs it never meant to touch. The commit is about the
+    documents it re-points, so it stages **those documents** and leaves
+    every other blob alone.
+
     **A commit that changes nothing is not made.** Some documents were
     re-pointed and some were not; if none of them changed, there is
     nothing to commit, and ``git commit`` refuses an empty commit. The
@@ -1638,18 +1662,21 @@ def _write_repointed(mirror: Path, work: Path, ref: str, files: dict[str, str]) 
         timeout=REWRITE_TIMEOUT_SECONDS,
     )
     try:
+        written: list[str] = []
         for rel, text in sorted(files.items()):
             path = checkout / rel
             if not path.parent.exists():
                 continue
             with path.open("w", encoding="utf-8", newline="") as handle:
                 handle.write(text)
-        bounded_git(
-            ["git", "-C", str(checkout), "add", "--all"],
-            capture_output=True,
-            check=True,
-            timeout=GIT_TIMEOUT_SECONDS,
-        )
+            written.append(rel)
+        if written:
+            bounded_git(
+                ["git", "-C", str(checkout), "add", "--", *written],
+                capture_output=True,
+                check=True,
+                timeout=GIT_TIMEOUT_SECONDS,
+            )
         staged = git(checkout, "diff", "--cached", "--name-only").splitlines()
         if not staged:
             return git(mirror, "rev-parse", ref).strip()
