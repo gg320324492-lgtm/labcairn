@@ -3768,6 +3768,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/verify-publish",
+      "expectation": "absent",
+      "kind": "created",
+      "presence": "by-construction",
+      "replacement": null,
+      "note": "the working root the publish rehearsal builds its checkouts in; the tool creates it, so the disk is not the judge of it",
+      "announcements": [],
+      "sites": [
+        "scripts/verify_publish.py"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/version-sweep-2026-11-15.md",
       "expectation": "present",
       "kind": "material",
