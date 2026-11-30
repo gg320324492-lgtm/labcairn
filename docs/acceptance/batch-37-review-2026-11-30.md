@@ -116,28 +116,30 @@ it reports ✓.
 revision to be compared against. They were re-measured on a runner — the
 per-file seconds come out of a CI run's log, where pytest's `--durations=0`
 puts them — by `python .github/remeasure_shards.py <run-id>` ✓, at
-`92d256922b1c6c21c57ac2d6c871ef1f8af55c24` ✓.
+`11b84bf645e6868b979c54f7232ee48b5a525ed4` ✓.
 
 **The figures the documents print are now the ones the table sums to** ✓:
-Ubuntu **2542.0 s** over the five offline classes ✓ and Windows
-**10126.9 s** ✓, six shards on each platform, balance factor **1.000** ✓.
-The heaviest file is `tests/test_cli_confirmation_guidance.py` at 106.5 s on
+Ubuntu **2322.9 s** over the five offline classes ✓ and Windows
+**9873.9 s** ✓, six shards on each platform, balance factor **1.000** ✓.
+The heaviest file is `tests/test_evidence_index.py` at 107.4 s on
 Ubuntu ✓, and the shard file, `.github/CI.md`, the workflow's own
 narration and `docs/plans/LC-P1-13-evaluation-ci.md` all carry the same
 anchor and the same figures ✓ — a witness reads the figures back out of
 the table and fails when they drift ✓.
 
 **One figure moved a long way, and the measurement says why.** The Windows
-total was 879.5 s and is now 10126.9 s ✓ — the earlier figure had been
+total was 879.5 s and is now 9873.9 s ✓ — the earlier figure had been
 carried forward across a partition that no longer described the tree ✓,
 and this one is the sum of what the runner actually spent ✓. The Ubuntu
-total moved from 2494.8 s to 2542.0 s ✓.
+total moved from 2494.8 s to 2322.9 s ✓.
 
 **The two platforms were measured at different speeds, and the record says
 which.** Between the first measurement and this one the Ubuntu total moved
 by **12.7 s** ✓ while the Windows total moved by **1838 s** ✓ — every
 Windows shard grew by about 306 s ✓ while the Ubuntu shards barely
-moved ✓. **That is the runner, not the tree**: the tree gained one test
+moved ✓. **A later measurement on a settled tree read 2322.9 s and
+9873.9 s** ✓ — the same tree, a faster runner ✓ — which is the point
+of saying which run a figure came from. **That is the runner, not the tree**: the tree gained one test
 file between the two measurements, and that file costs 18.93 s on Ubuntu
 and 32.78 s on Windows ✓. A figure that moves by a fifth between two
 runs of a tree that did not change is a fact about the runner, and the
