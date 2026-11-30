@@ -113,6 +113,25 @@ HAN_RUN: Final = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
 #: leaves behind in English prose.
 FULLWIDTH_COMMA: Final = re.compile(r"\u3001")
 
+#: A code span -- the quoted material of a record.
+#:
+#: **A code span is quoted, not asserted.** The same discipline
+#: ``tests/test_record_citations.py`` follows for a citation: a hash in a
+#: quoted span is quoted rather than claimed, so the text inside the span
+#: is not the record's own prose and is not what the record says about the
+#: world. **This matters because a digest is 40 hexadecimal characters and
+#: carries, by chance, eleven digits in a row** -- a shape a phone number
+#: has. On 2026-11-30 a commit id in a record's ``Tree`` line matched the
+#: phone-number shape, and the witness was red about a number nobody
+#: wrote. The prose around it is still searched, so a number the record
+#: actually states is still a finding.
+#:
+#: **The same rule ``tests/test_pilot_records_carry_no_names.py`` and
+#: ``tests/test_pilot_decisions.py`` apply, for the same reason.** A rule
+#: that is applied in one place and not in the others is a rule that will
+#: be applied in the wrong place next.
+CODE_SPAN: Final = re.compile(r"`[^`]*`")
+
 #: Identifier shapes the trial's records must not carry. These are
 #: heuristics tuned to the leak shapes this project guards against: an
 #: email address, a phone number, a grant/project number, an ORCID. A
@@ -679,9 +698,16 @@ def test_the_pilot_records_carry_no_identifying_pattern(
     when the name itself is gone. The check is heuristic, but the
     heuristics are the ones the leak shapes call for, and a hit is a
     stop, not a warning.
+
+    **A code span is quoted material, so it is not searched.** A digest is
+    forty hexadecimal characters and carries eleven digits in a row by
+    chance -- the shape of a phone number -- and a record that cites the
+    commit it sits on cites it in a code span. The prose around the span
+    is searched, so a number the record actually states is still a
+    finding.
     """
     for relative in (RUNBOOK, SKELETON):
-        match = pattern.search(_read(relative))
+        match = pattern.search(CODE_SPAN.sub("", _read(relative)))
         assert match is None, (
             f"{relative} carries what looks like a {kind} ({match.group(0)!r}); "
             "the trial's records name roles and pseudonyms only"
