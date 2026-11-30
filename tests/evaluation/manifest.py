@@ -792,6 +792,17 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_next_batch_merge_review.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_quoted_material.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_runner_only_failures.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The measurement environment: a whole-suite count is a measurement of
+    # an environment measuring a tree, so the environment has to be the one
+    # the tree declares — the dependency closure, the dev group, the type
+    # markers, and the tree the interpreter resolves. Its clause is the
+    # repository gates, because what it watches is the repository's own
+    # declarations (`uv.lock`, `pyproject.toml`, the workflow) and the
+    # installed environment's own `RECORD` files.
+    "test_next_batch_measurement_environment.py": (
+        REPOSITORY_CLASS,
+        "repository-gate",
+    ),
     # Phase 4 (P4-PILOT §9.4). The completed feedback form's walk into the
     # system's issue record: the dry run previews what would be written,
     # the form's two closed vocabularies map onto the record's, and
