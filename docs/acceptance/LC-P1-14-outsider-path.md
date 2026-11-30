@@ -27,15 +27,30 @@ quoted; the run's own command lines, exit codes and seconds are in §4.
 | The script | `scripts/outsider_path.py` |
 | The witness | `tests/test_outsider_path.py` |
 | The mode | **`reviewer`** — every command the README shows, as the README writes it (§4) |
-| The work root | `E:\labcairn-local\outsider-reviewer-2026-11-28-d` — outside the repository, and outside every other repository |
-| The clone | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\clone` |
-| The workspace | `E:\labcairn-local\outsider-reviewer-2026-11-28-d\workspace` — **outside** the clone and outside the checkout |
+| The work root | `E:\labcairn-local\outsider-reviewer-2026-11-30` — outside the repository, and outside every other repository |
+| The clone | `E:\labcairn-local\outsider-reviewer-2026-11-30\clone` |
+| The workspace | `E:\labcairn-local\outsider-reviewer-2026-11-30\workspace` — **outside** the clone and outside the checkout |
 | The machine | Windows 11 Pro 10.0.26300, `uv 0.11.21`, Node v24.16.0, pnpm 9.15.9, host Python 3.10.11, the clone's Python 3.12.10 |
-| The commit cloned | `6b4a8c6` — the head the run's own report names. The merge that brought this window's work in re-pointed this row at `7c138f9`; the two commits carry the same `scripts/outsider_path.py`, `README.md` and `README.zh-CN.md` byte for byte, so the count this record prints is the same at either. **The report's own head is the one that counts**, and it says `6b4a8c6`. |
-| The run | the **reviewer mode** makes **118 checks**, all held, in **6619.3 s** — of which the whole suite in the clone is 6515.4 s (§4) |
+| The commit cloned | `da58d514` — the head the run's own report names, and the head of the tree the run was made from. |
+| The run | the **reviewer mode** makes **118 checks**, all held, in **4580.5 s** — of which the whole suite in the clone is 4510.8 s (§4) |
 
-**The run above is the record of the repair.** Two earlier 2026-11-28
-attempts produced no result, and each ceiling is measured:
+**The run above is the re-measurement of 2026-11-30.** The earlier run it
+replaces was made on 2026-11-28 at `6b4a8c6`, and the **reviewer mode** made
+**118 checks** in **6619.3 s** there. **The count did not move and the seconds
+did**, which is what the tree says it should: the walk body has the same
+**84** `recorder.check` call sites at `6b4a8c6` and at `da58d514`, and
+`README.md` and `README.zh-CN.md` are byte-identical across the two, so the
+walk makes the same number of claims at either commit. What changed between
+them is inside the script — a `TypedDict` for the recomputation, a boolean
+`attempted`, `uuid.UUID(...)` for the operation ids, the UTF-8 decode of the
+child's log, a guard on the reduced command's argv, and an `isinstance`
+guard on the pnpm declaration — none of which adds or drops a claim. **So
+the count is the same number the earlier run measured, and it is carried
+forward because it was re-measured and came back the same**, and the seconds
+are the new ones.
+
+**The 2026-11-28 run was itself the record of a repair.** Two earlier
+2026-11-28 attempts produced no result, and each ceiling is measured:
 
 1. **The first attempt was killed on a reading that was a pre-existing
    flake** in `tests/test_drill_rewrite_interrupted.py` (its `_wait_for`
@@ -75,8 +90,9 @@ attempts produced no result, and each ceiling is measured:
 **What the tree's witness runs meanwhile.** The witness mode reduces the
 whole-suite command to a collection, and `tests/test_outsider_path.py` runs
 it on every CI run. The **witness mode** makes **108 checks**, all held, in
-**119.1 s**, measured 2026-11-29 — it does not run the whole suite or the web
-package's commands, so it makes fewer than the reviewer mode does.
+**101.5 s**, measured 2026-11-30 at commit `da58d514` — it does not run the
+whole suite or the web package's commands, so it makes fewer than the reviewer
+mode does.
 
 **And the two counts are not two versions of one number.** The count is made
 of four parts — the clone's own facts, two claims for each README command that
@@ -110,14 +126,18 @@ command it applies to, so a witness run can never be read as a full-suite run.
 it is not. A run inside the checkout proves that the checkout works, which is
 not the claim.
 
-**A note on the seconds.** The run in §1 had the machine to itself — the
-walk's rule that a whole-suite run gets the machine alone was kept — so they
-are the machine's own measurement, not an upper bound taken under load. The
-counts (the **reviewer mode** makes **118 checks**, eleven commands, three
-sources, six files per revision) are the facts; the seconds are what this
-machine gave, and a quieter runner will give less. The shard file's costs
-were measured the other way, under load, which is the safe direction: a file
-that looks dearer than it is makes its shard look dearer than it is.
+**A note on the seconds.** The run in §1 was **made under load**: other
+sessions were running on the same machine, and the CPU sat at **40-57%**
+through the run, so **the seconds are an upper bound taken under load** and
+not the machine's own measurement. The 2026-11-28 run this one replaces *had*
+the machine to itself and measured 6619.3 s, so **this run came in faster
+with the machine busier** — which is a fact about the two runs, not a
+contradiction, and the number recorded is the one this run made. The counts
+(the **reviewer mode** makes **118 checks**, eleven commands, three sources,
+six files per revision) are the facts; the seconds are what this machine gave
+under load, and a quieter machine will give less. The shard file's costs were
+measured the other way, under load, which is the safe direction: a file that
+looks dearer than it is makes its shard look dearer than it is.
 
 ---
 
@@ -218,26 +238,26 @@ does not show is a failure too. The table is fail-closed.
 
 | The README's command | Exit | Seconds |
 |---|---|---|
-| `uv sync` | 0 | 7.6 |
-| `uv run pytest` | 0 | **6515.4** |
+| `uv sync` | 0 | 6.3 |
+| `uv run pytest` | 0 | **4510.8** |
 | `uv run ruff check .` | 0 | 0.1 |
 | `uv run ruff format --check .` | 0 | 0.1 |
-| `uv run mypy` | 0 | 3.0 |
-| `uv run labcairn --help` | 0 | 0.8 |
-| `pnpm install --frozen-lockfile` | 0 | 2.2 |
-| `pnpm test` | 0 | 12.8 |
-| `pnpm typecheck` | 0 | 3.9 |
-| `pnpm lint` | 0 | 12.8 |
-| `pnpm format:check` | 0 | 2.3 |
+| `uv run mypy` | 0 | 1.3 |
+| `uv run labcairn --help` | 0 | 0.6 |
+| `pnpm install --frozen-lockfile` | 0 | 3.4 |
+| `pnpm test` | 0 | 11.1 |
+| `pnpm typecheck` | 0 | 2.3 |
+| `pnpm lint` | 0 | 9.6 |
+| `pnpm format:check` | 0 | 1.5 |
 
-The suite's own summary, from the run: **6455 passed, 39 skipped, 1259
-warnings in 6503.22 s**. (The pytest process's 6515.4 s includes the
+The suite's own summary, from the run: **6886 passed, 39 skipped, 1356
+warnings in 4500.44 s**. (The pytest process's 4510.8 s includes the
 collection and the session teardown the summary line does not.)
 
 **Two modes, and two reductions.** The `reviewer` mode is the one a person
 runs, and the table above is it: **every command the README shows, as the
-README writes it, including the whole suite in the clone** (6515.4 s of the
-6619.3 s the run took).
+README writes it, including the whole suite in the clone** (4510.8 s of the
+4580.5 s the run took).
 
 The `witness` mode is the one a test runs, twelve times over in the CI's
 shards, and it reduces two of them — and **each reduction is recorded in the
