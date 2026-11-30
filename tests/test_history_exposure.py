@@ -1,0 +1,796 @@
+r"""The published history's exposure, measured and held.
+
+**The gap this closes.** ``tests/test_chinese_run_classes.py`` watches the
+tree's *current* files: every Han run in the working tree is classified, and
+a run that is exactly a surname plus a title is refused. That watch is blind
+to the history, because a blob that was withdrawn is still in the history. A
+name that sat in ``main`` for a week and was then redacted is gone from the
+tree and still in the published history -- and the tree's own witnesses are
+green, because the tree no longer holds it.
+
+The tool that takes a name out of a history is ``scripts/rewrite_history.py``.
+It already measures the exposure of a history, with the tree's own rule. What
+it did not have was a **standing check**: a witness that measures the real
+history on the ordinary suite and fails when the measurement moves. The
+tool's own witness (``tests/test_history_rewrite.py``) runs against a
+**fixture**, so it proves the tool works and says nothing about this
+repository. A check that only ever measures a fixture is a check that cannot
+find a name in the real history, because the real history is the one nobody
+looked at.
+
+**What this measures.** Every object reachable from this repository's
+**published** refs -- ``HEAD``, every ``refs/remotes/*`` and every tag -- is
+read, and the tree's own name-shape rule is applied to every one of them.
+The rule is **loaded** from ``tests/test_chinese_run_classes.py`` rather
+than copied, so the number is the tree's number and not a copy's. A copy
+would drift, and a drifted copy would report 0 on a history that still holds
+the name.
+
+**Four surfaces, because the rule is a shape and a shape can hide.** A blob's
+bytes, a commit's message, a commit's author and committer identity line,
+and the tree objects are four different places the same characters can sit.
+All four are measured, and each is pinned separately.
+
+**What this prints.** Counts, paths and object ids. **Never a run's
+characters** -- not in the output, not in a failure message, not in the
+record. A witness that printed the material it was watching would put the
+name back into the tree it removed it from. The tree's own rule module makes
+the same point about itself: it builds its Chinese from code points at run
+time, so that the file which watches the names spends none of the budget it
+protects.
+
+**Read-only.** This file reads a repository and writes nothing: no branch is
+created, no object is written, no working tree is touched. The rewrite itself
+is the tool's job, and the tool is never asked to rewrite anything here.
+
+**The baseline is a pin, and the pin is on both sides.** The exposure of the
+published history is **not** zero today -- it is
+:data:`PUBLISHED_STRICT_RUNS` strict runs and :data:`PUBLISHED_WIDE_RUNS` wide
+runs, and the reason is in the tree's history-rewrite records: the rewrite
+has been built on local branches and **has not landed on the host**. A
+witness that demanded zero would be red on arrival, and a witness that is red
+on arrival is a witness nobody reads. So the check is the tree's own shape
+for this situation -- the **budget pin** (``tests/test_chinese_totals_pin.py``,
+``tests/test_no_reference_leakage.py``): the measured exposure is pinned to
+the figure measured on a named commit, **compared in both directions**.
+Growth means a name came back. Shrinkage means the rewrite landed, or a
+figure was carried forward instead of re-measured -- and the pin is
+re-measured and re-pinned then, deliberately, by a commit that says so.
+
+**A pin that could be satisfied by measuring less is not a pin.** So this
+file also holds the properties that make the number mean something:
+
+* **The census must be complete.** Every object the refs name must be read,
+  and the number of objects read must equal the number of objects named. A
+  measurement that silently dropped the objects it could not read would
+  report a smaller exposure, and a smaller exposure is the direction that
+  looks like progress.
+* **The measurement must be about the whole history, not the tip.** The
+  published tip's tree is **clean**; the exposure is entirely in older
+  revisions. A check that measured only the tip would report 0 today and
+  would be wrong.
+* **A truncated checkout must not look green.** A shallow clone cannot
+  answer the question. The tree's own answer to that is a **floor**
+  (``tests/test_record_citations.py``): the measurement is held to a count
+  below which it cannot have read the history, so a checkout that holds
+  less than the whole history goes **red** rather than skipping.
+
+**What it costs.** The measurement reads every published object once. Measured
+on 2026-11-30 on this machine, over the published ref set, that is **3.1 s to
+11.2 s** across three runs -- a ``cat-file --batch`` over 25516 objects. That
+is affordable for the ordinary suite: the shard it would join is measured in
+minutes, and the rewrite it guards is minutes of work whose cost would be
+paid again on every leak that slipped past. The measurement is cheap; the leak
+is not.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import types
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Final
+
+import pytest
+from child_encoding import CHILD_OUTPUT_ERRORS, GIT_OUTPUT_ENCODING
+from deadline_support import COMMAND_TIMEOUT_SECONDS, GIT_TIMEOUT_SECONDS, bounded_git
+
+#: The repository root, read from this file's own location.
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
+
+#: The tool that owns the rule and the measurement. This file **reads** the
+#: tool's rule and measures with it; it never calls the tool's rewrite.
+TOOL: Final[Path] = REPO_ROOT / "scripts" / "rewrite_history.py"
+
+#: The tree's own name-shape rule, loaded rather than re-typed.
+RULE_MODULE_NAME: Final[str] = "test_chinese_run_classes.py"
+
+
+# --------------------------------------------------------------------------
+# The pin: what was measured, and where
+# --------------------------------------------------------------------------
+
+#: The commit the pinned figures were measured at. A figure about one commit
+#: does not carry to another unless the bytes it depends on did not change,
+#: so the pin names the revision it belongs to.
+#:
+#: **The anchor moved once.** The figures were first measured at
+#: ``9fc17eda0a9e7dea7f3630f5113f1d05c0249ece``, and re-measured at
+#: ``da58d514cff2e91e20d38f0bdef2011092fa3fe3`` -- the head this branch was
+#: rebased onto. **The exposure did not move with it**: 13 strict runs, 17
+#: wide runs, and the same thirteen blob ids with the same paths and the same
+#: counts. The object and commit counts moved (25505 to 25516 objects, 5672
+#: to 5673 commits), because the head carries commits the base did not. A
+#: figure that did not move is a figure that did not depend on what changed.
+MEASURED_AT: Final[str] = "da58d514cff2e91e20d38f0bdef2011092fa3fe3"
+
+#: The strict exposure of the published refs: runs that are *exactly* the
+#: name shape (one surname plus one two-character title).
+PUBLISHED_STRICT_RUNS: Final[int] = 13
+
+#: The wide exposure of the published refs: a name-shaped window *inside* a
+#: longer run. The two must not be confused, and the tree's own record's
+#: figure was a wide one.
+PUBLISHED_WIDE_RUNS: Final[int] = 17
+
+#: The blobs that carry the exposure, and what each one carries. **The
+#: characters are not here and must not be**: this table names ids, paths
+#: and counts, and the characters stay in the history where they are.
+#:
+#: Keyed by the blob's full object id; the value is the path it was filed
+#: under and the two counts. The ids are what a rewrite moves, so they are
+#: what a reader needs to check that the rewrite did what it claimed.
+PUBLISHED_EXPOSURE_BLOBS: Final[dict[str, tuple[str, int, int]]] = {
+    "0de145661a5c63a21bd67a0e0f2b8be7b7f30805": (
+        "docs/acceptance/second-corpus-absorption.md",
+        0,
+        1,
+    ),
+    "3575eeef3345149686611430c754d5715798e78b": (
+        "docs/adr/ADR-0014-paper-revision-provenance.md",
+        1,
+        1,
+    ),
+    "3b9d273f63a8e0b3c10381746c540a685154f96b": (
+        "docs/adr/ADR-0014-paper-revision-provenance.md",
+        1,
+        1,
+    ),
+    "4494f21b77a3f9832de327b45cfb17312153ffc7": ("tests/docx_corpus.py", 2, 2),
+    "44de832729708da443cf550eb6216262395bc88e": ("tests/docx_corpus.py", 2, 2),
+    "62b485c2825eebd95dc1b3d1af8eef80046abf78": (
+        "docs/plans/LC-P2-11-task-breakdown.md",
+        0,
+        1,
+    ),
+    "664d45d38d068897b91d36476469e859fb2f9a72": ("tests/docx_corpus.py", 2, 2),
+    "694f3e48bececf03d1d927b44e869e866ebba7b4": (
+        "docs/adr/ADR-0014-paper-revision-provenance.md",
+        1,
+        1,
+    ),
+    "77898f6e43c7cb276f496e67773a6907e704ddc2": (
+        "docs/adr/ADR-0014-paper-revision-provenance.md",
+        1,
+        1,
+    ),
+    "ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8": ("tests/docx_corpus.py", 2, 2),
+    "b8573bc813a4fc24177d632164fc8c625cf3a0af": (
+        "docs/adr/ADR-0014-paper-revision-provenance.md",
+        1,
+        1,
+    ),
+    "ea6be7e6959e5448544bf85be9e6f75fde9e8436": (
+        "docs/plans/LC-P2-11-task-breakdown.md",
+        0,
+        1,
+    ),
+    "f300f07ba644b1e8954fe80175f99362abf7eed2": (
+        "docs/plans/LC-P2-11-task-breakdown.md",
+        0,
+        1,
+    ),
+}
+
+#: The exposure each surface carries, pinned. A surface that moved would be a
+#: place the rule stopped reaching, and the check says so rather than
+#: relying on the total to catch it.
+PUBLISHED_STRICT_IN_MESSAGES: Final[int] = 0
+PUBLISHED_WIDE_IN_MESSAGES: Final[int] = 0
+PUBLISHED_STRICT_IN_IDENTITIES: Final[int] = 0
+PUBLISHED_WIDE_IN_IDENTITIES: Final[int] = 0
+PUBLISHED_STRICT_IN_TREES: Final[int] = 0
+PUBLISHED_WIDE_IN_TREES: Final[int] = 0
+PUBLISHED_STRICT_IN_PATHS: Final[int] = 0
+PUBLISHED_WIDE_IN_PATHS: Final[int] = 0
+
+#: The floor on how many **commits** the published history must hold.
+#:
+#: **A truncated checkout must not look green.** A depth-1 clone holds one
+#: commit, and the exposure of a depth-1 clone is a *smaller* number -- which
+#: is the direction that looks like progress. So the census is held to a
+#: count below which it cannot have read the history, and a checkout that
+#: holds less goes **red** rather than skipping.
+#:
+#: The floor is on **commits** and not on objects, because a rewrite changes
+#: the object count and does not change the commit count: the rewrite
+#: re-hashes every commit and keeps all of them. Measured on 2026-11-30:
+#: the published ref set holds **5673** distinct commits (the union over
+#: HEAD, the remote-tracking refs and the tags), the rewritten lineage holds
+#: **1872**, and a depth-1 clone holds **1**. The floor sits below the
+#: rewritten lineage, so it survives the rewrite landing.
+#:
+#: This is the tree's own instrument: ``tests/test_record_citations.py``
+#: holds a floor on the commits it read, for the same reason.
+COMMIT_FLOOR: Final[int] = 1500
+
+
+# --------------------------------------------------------------------------
+# Reading the tree's own rule
+# --------------------------------------------------------------------------
+
+
+def _load_rule_module() -> types.ModuleType:
+    """Load the tree's own name-shape rule module.
+
+    **The rule is loaded, never re-typed.** A copy would drift, and a
+    drifted copy would report 0 on a history that still holds the name --
+    which is the failure this whole file exists to prevent.
+
+    The module is a pytest file, so loading it needs the same stub the
+    rewrite tool uses: a module named ``pytest`` whose ``mark`` and ``skip``
+    do nothing. The stub is installed **only if** pytest is not already
+    imported, so this file never displaces the real pytest.
+    """
+    if "pytest" not in sys.modules:
+        stub = types.ModuleType("pytest")
+        stub_attributes: dict[str, Any] = {
+            "mark": types.SimpleNamespace(parametrize=lambda *a, **k: lambda f: f),
+            "skip": lambda *a, **k: None,
+            "fail": lambda *a, **k: None,
+            "raises": None,
+        }
+        for name, value in stub_attributes.items():
+            vars(stub)[name] = value
+        sys.modules["pytest"] = stub
+    path = REPO_ROOT / "tests" / RULE_MODULE_NAME
+    spec = importlib.util.spec_from_file_location("_rule_under_test", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_tool() -> types.ModuleType:
+    """Load the tree's own rewrite tool, **without running a rewrite**.
+
+    The tool holds the tree's own ``NameShapeRule`` -- the strict and wide
+    shapes, and the code that applies them. Loading the module runs its
+    imports and its definitions; the rewrite is a function that is never
+    called from here, so nothing is written.
+
+    **Importing the tool is also the cross-check.** Its
+    ``measure_exposure`` is the tree's own measurement of the same thing
+    this file measures, so the two are compared on the same ref. If this
+    file's rule were a copy, the numbers would differ as soon as the rule
+    moved.
+    """
+    spec = importlib.util.spec_from_file_location("_tool_under_test", TOOL)
+    assert spec is not None and spec.loader is not None
+    tool = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = tool
+    spec.loader.exec_module(tool)
+    return tool
+
+
+#: The tree's own rule, loaded once for the whole run.
+#:
+#: **The module is loaded, not re-typed**, and it is loaded from this
+#: tree -- so the shape the measurement applies is the tree's shape and the
+#: history being measured may be a fixture without its own rule.
+_RULE_CACHE: Final[list[Any]] = []
+
+
+def _rule() -> Any:
+    """The tree's own name-shape rule, loaded once."""
+    if not _RULE_CACHE:
+        tool = _load_tool()
+        _RULE_CACHE.append(tool.load_rule(REPO_ROOT))
+    return _RULE_CACHE[0]
+
+
+# --------------------------------------------------------------------------
+# Reading the repository
+# --------------------------------------------------------------------------
+
+
+def _git(repo: Path, *args: str) -> str:
+    """The output of a git command in *repo*, as text."""
+    completed = bounded_git(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        encoding=GIT_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        timeout=GIT_TIMEOUT_SECONDS,
+        check=True,
+    )
+    return completed.stdout
+
+
+def _published_refs(repo: Path) -> tuple[str, ...]:
+    """The refs this repository publishes.
+
+    **HEAD, every remote-tracking ref, and every tag.** Those are the refs
+    a clone can reach without asking for a name: the branch a reader
+    clones, the branches the host serves, and the tags. A local branch that
+    is not published is the work of a session, not the published history,
+    and it is not measured here -- **except** that HEAD is, because HEAD is
+    what a reader of this checkout is looking at.
+    """
+    names = ["HEAD"]
+    listing = _git(
+        repo,
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/remotes",
+        "refs/tags",
+    )
+    names.extend(line.strip() for line in listing.splitlines() if line.strip())
+    return tuple(dict.fromkeys(names))
+
+
+@dataclass(frozen=True, slots=True)
+class Census:
+    """What the published history was measured to carry.
+
+    **Counts and ids only.** No field of this class holds a run's
+    characters, so a reader of a failure message cannot be shown the
+    material the check exists to keep out.
+    """
+
+    strict_in_blobs: int = 0
+    wide_in_blobs: int = 0
+    strict_in_messages: int = 0
+    wide_in_messages: int = 0
+    strict_in_identities: int = 0
+    wide_in_identities: int = 0
+    strict_in_trees: int = 0
+    wide_in_trees: int = 0
+    strict_in_paths: int = 0
+    wide_in_paths: int = 0
+    #: The blobs that carry the exposure, by id, with their path and counts.
+    blobs: dict[str, tuple[str, int, int]] = field(default_factory=dict)
+    #: The objects the refs named, and the objects the census read.
+    objects_named: int = 0
+    objects_read: int = 0
+    #: The commits the census read. **The floor is on this number**, because
+    #: a rewrite re-hashes every commit and keeps all of them, so the commit
+    #: count survives a rewrite and the object count does not.
+    commits_read: int = 0
+    #: The objects the census could not read. **Not zero is a failure.**
+    objects_missing: int = 0
+    #: The refs that were measured.
+    refs: tuple[str, ...] = ()
+
+
+def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> Census:
+    """Read every object the refs name and measure the four surfaces.
+
+    **The census is complete or it is a failure.** ``git rev-list
+    --objects`` names every object reachable from the refs; the census
+    reads each one and counts how many it read. A blob that could not be
+    read would drop out of the exposure and make the number smaller, and a
+    smaller number is the direction that looks like progress -- so the
+    count is reported and compared, not assumed.
+
+    **The rule is the tree's and the history is the repository's.** They
+    are separate arguments, because the rule always comes from *this* tree
+    and the history being measured may be a fixture. A rule read from the
+    measured repository would be the history's own rule, and a history
+    that carried no rule at all could not be measured with the tree's.
+    """
+    oids: list[str] = []
+    paths: dict[str, str] = {}
+    for ref in refs:
+        listing = _git(repo, "rev-list", "--objects", ref)
+        for line in listing.splitlines():
+            parts = line.split(" ", 1)
+            if not parts:
+                continue
+            oids.append(parts[0])
+            if len(parts) == 2 and parts[1]:
+                paths.setdefault(parts[0], parts[1])
+    unique = sorted(set(oids))
+
+    payload = ("\n".join(unique) + "\n").encode("utf-8")
+    completed = bounded_git(
+        ["git", "-C", str(repo), "cat-file", "--batch"],
+        input=payload,
+        capture_output=True,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+        check=True,
+    )
+    data = completed.stdout
+
+    blobs: dict[str, tuple[str, int, int]] = {}
+    strict_messages = 0
+    wide_messages = 0
+    strict_identities = 0
+    wide_identities = 0
+    strict_trees = 0
+    wide_trees = 0
+    missing = 0
+    read = 0
+    commits_read = 0
+    position = 0
+    for _ in unique:
+        newline = data.index(b"\n", position)
+        header = data[position:newline].decode("utf-8", errors="replace").split()
+        position = newline + 1
+        if len(header) < 3:
+            missing += 1
+            continue
+        oid, kind, size = header[0], header[1], int(header[2])
+        body = data[position : position + size]
+        position += size + 1
+        read += 1
+        text = body.decode("utf-8", errors="replace")
+        if kind == "blob":
+            strict = len(rule.strict_runs(text))
+            wide = len(rule.wide_runs(text))
+            if strict or wide:
+                blobs[oid] = (paths.get(oid, "?"), strict, wide)
+        elif kind == "commit":
+            commits_read += 1
+            header_text, _, message = text.partition("\n\n")
+            identity = "\n".join(
+                line
+                for line in header_text.splitlines()
+                if line.startswith(("author ", "committer "))
+            )
+            strict_messages += len(rule.strict_runs(message))
+            wide_messages += len(rule.wide_runs(message))
+            strict_identities += len(rule.strict_runs(identity))
+            wide_identities += len(rule.wide_runs(identity))
+        elif kind == "tree":
+            strict_trees += len(rule.strict_runs(text))
+            wide_trees += len(rule.wide_runs(text))
+
+    # **The path is a surface too.** A file's *name* is part of the
+    # published history, and a name can sit in one.
+    strict_paths = 0
+    wide_paths = 0
+    for path in paths.values():
+        strict_paths += len(rule.strict_runs(path))
+        wide_paths += len(rule.wide_runs(path))
+
+    return Census(
+        strict_in_blobs=sum(value[1] for value in blobs.values()),
+        wide_in_blobs=sum(value[2] for value in blobs.values()),
+        strict_in_messages=strict_messages,
+        wide_in_messages=wide_messages,
+        strict_in_identities=strict_identities,
+        wide_in_identities=wide_identities,
+        strict_in_trees=strict_trees,
+        wide_in_trees=wide_trees,
+        strict_in_paths=strict_paths,
+        wide_in_paths=wide_paths,
+        blobs=blobs,
+        objects_named=len(unique),
+        objects_read=read,
+        commits_read=commits_read,
+        objects_missing=missing,
+        refs=refs,
+    )
+
+
+# --------------------------------------------------------------------------
+# The witness
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def census() -> Census:
+    """The published history's exposure, **measured once for the whole file**.
+
+    **One measurement, many arms.** The tree's own idiom is the same shape
+    (``tests/test_record_citations.py`` reads the repository once, for every
+    document): the census reads every published object once, and the arms
+    assert against the one reading. Measuring five times would cost five
+    times as much and would not make the check any stronger -- and a file
+    that costs a minute is a file the shards cannot afford.
+    """
+    return _census(_rule(), REPO_ROOT, _published_refs(REPO_ROOT))
+
+
+def test_the_published_history_carries_no_more_exposure_than_was_measured(
+    census: Census,
+) -> None:
+    """The property: the published history's exposure is the figure that was measured.
+
+    **Both directions.** Growth means a name came back into the published
+    history. Shrinkage means the rewrite landed -- or that a figure was
+    carried forward instead of re-measured. The tree's own rule is that *a
+    value that can change is re-measured, not carried forward*, so the
+    assertion is an equality and not a ``<=``.
+    """
+
+    assert census.objects_missing == 0, (
+        f"{census.objects_missing} of {census.objects_named} published objects "
+        "could not be read, so the exposure measured below is missing the "
+        "objects that could not be read"
+    )
+    assert census.objects_read == census.objects_named, (
+        f"the census read {census.objects_read} of {census.objects_named} "
+        "published objects, so the measurement does not cover the history"
+    )
+    assert census.commits_read >= COMMIT_FLOOR, (
+        f"the census read {census.commits_read} published commits, below the "
+        f"measured floor of {COMMIT_FLOOR}. This checkout does not hold the "
+        "whole published history -- a depth-1 clone does not -- and a "
+        "measurement of part of a history reports less than the whole, which "
+        "is the direction that looks like progress"
+    )
+    assert census.strict_in_blobs == PUBLISHED_STRICT_RUNS, _exposure_moved(census, "strict")
+    assert census.wide_in_blobs == PUBLISHED_WIDE_RUNS, _exposure_moved(census, "wide")
+
+
+def _exposure_moved(census: Census, shape: str) -> str:
+    """The message a failure about the exposure carries.
+
+    **This is a function, not a literal in the assertion**, because the
+    no-name arm checks *this* text: a message that a failure would really
+    print is the thing that could carry a name, and a message written
+    somewhere else is not what a reader ever sees.
+
+    The message carries **counts and ids only**.
+    """
+    pinned = PUBLISHED_STRICT_RUNS if shape == "strict" else PUBLISHED_WIDE_RUNS
+    measured = census.strict_in_blobs if shape == "strict" else census.wide_in_blobs
+    return (
+        f"the published history's {shape} exposure moved from "
+        f"{pinned} runs to {measured} runs. A name came back, or the rewrite "
+        "landed and the pin was not re-measured: the blobs that carry it are "
+        f"{sorted(census.blobs)}. The counts are the measurement; the "
+        "characters stay in the history"
+    )
+
+
+def test_the_exposure_is_in_the_blobs_the_pin_names(census: Census) -> None:
+    """The property: the exposure is in the blobs the pin names, and nowhere else.
+
+    **The total alone is not enough.** A total can stay the same while the
+    set of blobs carrying it changes -- one blob loses its exposure and
+    another gains it, and the number does not move. So the *set* is pinned
+    too: which blobs carry it, how much each carries, and where each was
+    filed.
+    """
+
+    measured = dict(census.blobs)
+    pinned = dict(PUBLISHED_EXPOSURE_BLOBS)
+    changed = sorted(oid for oid in set(measured) & set(pinned) if measured[oid] != pinned[oid])
+    assert measured == pinned, (
+        "the set of published blobs carrying the exposure moved. A blob that "
+        "was not in the pin now carries exposure, a pinned blob no longer "
+        "does, or one of them carries a different amount: "
+        f"added={sorted(set(measured) - set(pinned))} "
+        f"removed={sorted(set(pinned) - set(measured))} "
+        f"changed={changed}"
+    )
+
+
+def test_the_exposure_is_not_hidden_in_the_other_surfaces(census: Census) -> None:
+    """The property: the rule reaches the messages, the identities and the trees too.
+
+    **A shape can hide.** The same characters can sit in a commit's
+    message, in its author or committer identity line, or in a tree object,
+    and a check that read only the blobs would report a clean history while
+    the name sat in the commit metadata. So each surface is measured
+    separately and each is pinned.
+
+    They are **0** today, and the pin is what keeps them 0: a surface that
+    moved from 0 to something is a leak in a place the blob measurement
+    cannot see.
+    """
+
+    assert census.strict_in_messages == PUBLISHED_STRICT_IN_MESSAGES, (
+        "the published history's commit messages now carry "
+        f"{census.strict_in_messages} strict name-shaped runs, and the pin "
+        f"says {PUBLISHED_STRICT_IN_MESSAGES}"
+    )
+    assert census.wide_in_messages == PUBLISHED_WIDE_IN_MESSAGES, (
+        "the published history's commit messages now carry "
+        f"{census.wide_in_messages} wide name-shaped runs, and the pin says "
+        f"{PUBLISHED_WIDE_IN_MESSAGES}"
+    )
+    assert census.strict_in_identities == PUBLISHED_STRICT_IN_IDENTITIES, (
+        "the published history's author and committer identity lines now "
+        f"carry {census.strict_in_identities} strict name-shaped runs, and "
+        f"the pin says {PUBLISHED_STRICT_IN_IDENTITIES}"
+    )
+    assert census.wide_in_identities == PUBLISHED_WIDE_IN_IDENTITIES, (
+        "the published history's author and committer identity lines now "
+        f"carry {census.wide_in_identities} wide name-shaped runs, and the "
+        f"pin says {PUBLISHED_WIDE_IN_IDENTITIES}"
+    )
+    assert census.strict_in_trees == PUBLISHED_STRICT_IN_TREES, (
+        "the published history's tree objects now carry "
+        f"{census.strict_in_trees} strict name-shaped runs, and the pin says "
+        f"{PUBLISHED_STRICT_IN_TREES}"
+    )
+    assert census.wide_in_trees == PUBLISHED_WIDE_IN_TREES, (
+        "the published history's tree objects now carry "
+        f"{census.wide_in_trees} wide name-shaped runs, and the pin says "
+        f"{PUBLISHED_WIDE_IN_TREES}"
+    )
+    assert census.strict_in_paths == PUBLISHED_STRICT_IN_PATHS, (
+        "the published history's file paths now carry "
+        f"{census.strict_in_paths} strict name-shaped runs, and the pin says "
+        f"{PUBLISHED_STRICT_IN_PATHS}"
+    )
+    assert census.wide_in_paths == PUBLISHED_WIDE_IN_PATHS, (
+        "the published history's file paths now carry "
+        f"{census.wide_in_paths} wide name-shaped runs, and the pin says "
+        f"{PUBLISHED_WIDE_IN_PATHS}"
+    )
+
+
+def test_the_measurement_covers_the_whole_history_and_not_only_its_tip(
+    census: Census,
+) -> None:
+    """The property: the measurement is about the history, not the tip.
+
+    **The tip is clean and the history is not.** The published tip's tree
+    measures **0** -- every file in it has been rewritten -- and the
+    exposure is entirely in older revisions. A check that measured the tip
+    would report 0 today and would be wrong.
+
+    So the tip's own tree is measured separately and the two must differ:
+    if they were the same, the measurement would be reading the tip and not
+    the history.
+    """
+    tip = _census(_rule(), REPO_ROOT, ("HEAD^{tree}",))
+    assert tip.strict_in_blobs == 0, (
+        "the tip tree now carries "
+        f"{tip.strict_in_blobs} strict name-shaped runs; the tip is supposed "
+        "to be clean, and the tree's own run registry holds the tip"
+    )
+    assert census.strict_in_blobs > tip.strict_in_blobs, (
+        "the history's exposure and the tip tree's exposure are the same "
+        f"({census.strict_in_blobs} runs), so the measurement may be reading "
+        "the tip rather than the history"
+    )
+
+
+def test_the_measurement_agrees_with_the_trees_own_tool() -> None:
+    """The property: this file and the tree's own tool measure the same thing.
+
+    **The tool is the tree's own measurement** of the same thing, with the
+    same rule, loaded from the same module. So the two are compared on the
+    same ref: if this file's rule were a copy, or if this file measured a
+    different set of objects, the numbers would differ.
+
+    **The tool's own measurement reads the ref it was given**, so the
+    comparison is on one ref -- ``HEAD`` -- and this file's census is run
+    over that same ref rather than over the published set. The published
+    set contains ``HEAD``, so the two are comparable.
+    """
+    tool = _load_tool()
+    rule = _rule()
+    tool_exposure = tool.measure_exposure(REPO_ROOT, "HEAD", rule)
+    census = _census(rule, REPO_ROOT, ("HEAD",))
+    assert census.strict_in_blobs == tool_exposure.strict_runs, (
+        "this file and the tree's own tool measured the same ref's strict "
+        f"exposure differently: {census.strict_in_blobs} against "
+        f"{tool_exposure.strict_runs}. The rule has drifted, or the two are "
+        "measuring different things"
+    )
+    assert census.wide_in_blobs == tool_exposure.wide_runs, (
+        "this file and the tree's own tool measured the same ref's wide "
+        f"exposure differently: {census.wide_in_blobs} against "
+        f"{tool_exposure.wide_runs}. The rule has drifted, or the two are "
+        "measuring different things"
+    )
+
+
+def test_the_witness_prints_no_name() -> None:
+    """The property: no name is printed, in the output or in a failure.
+
+    A witness that printed the material it was watching would put the name
+    back into the tree it removed it from -- and the tree's rule module
+    makes the same point about itself, building its Chinese from code
+    points so that the file which watches the names spends none of the
+    budget it protects.
+
+    The check is made by **measurement, not by reading the source**: a
+    fixture history is built that holds a name, the census is run against
+    it, and the messages this file would really print for that fixture are
+    searched for the name's characters. A name that never appears in the
+    output cannot be printed by it.
+
+    **The messages are the ones the assertions carry**, because a message
+    written somewhere else is not what a reader ever sees. So the arm
+    builds them with the same function the failing assertion calls, and
+    checks those.
+
+    **The fixture is outside the repository**, and the name is written into
+    it at run time -- so this file spends none of the budget it protects.
+    """
+    rule = _rule()
+    surname = rule.surnames[0]
+    title = rule.titles[0]
+    name = surname + title
+    assert len(rule.strict_runs(f"text {name} text")) == 1, (
+        "the fixture's name does not have the shape the rule catches, so the "
+        "arm would not prove anything"
+    )
+
+    fixture = _fixture_history(name)
+    try:
+        measured = _census(rule, fixture, ("HEAD",))
+        # The messages this file would print for the fixture: the ones the
+        # failing assertions carry, built by the same function.
+        printed = "\n".join(
+            (
+                _exposure_moved(measured, "strict"),
+                _exposure_moved(measured, "wide"),
+                f"strict={measured.strict_in_blobs} wide={measured.wide_in_blobs} "
+                f"blobs={sorted(measured.blobs)}",
+            )
+        )
+    finally:
+        _remove_tree(fixture)
+
+    assert measured.strict_in_blobs == 1, (
+        "the fixture's history did not measure as holding one name, so the "
+        "arm is not measuring what it claims"
+    )
+    assert name not in printed, (
+        "the witness printed a name; a check that prints the material it "
+        "watches puts that material back into the tree"
+    )
+
+
+# --------------------------------------------------------------------------
+# The fixture: a history that holds a name
+# --------------------------------------------------------------------------
+
+
+def _git_in(repo: Path, *args: str) -> None:
+    """Run git in *repo*, and fail loudly if it fails."""
+    bounded_git(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        timeout=GIT_TIMEOUT_SECONDS,
+        check=True,
+    )
+
+
+def _fixture_history(name: str) -> Path:
+    """A scratch repository whose history holds *name*.
+
+    **Built at run time, outside the repository.** The fixture is a
+    directory under the system temp, and the name is written into it by
+    the caller -- so this file spends none of the budget it protects.
+    """
+    import tempfile
+
+    root = Path(tempfile.mkdtemp(prefix="labcairn-exposure-"))
+    _git_in(root, "init", "--quiet")
+    _git_in(root, "config", "user.email", "scratch@example.invalid")
+    _git_in(root, "config", "user.name", "scratch")
+    _git_in(root, "config", "commit.gpgsign", "false")
+    (root / "notes.md").write_text(f"a note naming {name}\n", encoding="utf-8")
+    _git_in(root, "add", "notes.md")
+    _git_in(root, "commit", "--quiet", "-m", f"a commit whose message names {name}")
+    return root
+
+
+def _remove_tree(root: Path) -> None:
+    """Remove a scratch tree, and do not fail if it is already gone."""
+    import shutil
+
+    shutil.rmtree(root, ignore_errors=True)

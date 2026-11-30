@@ -738,6 +738,9 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_outsider_claim_count.py": ("e2e", "cli-task"),
     # The secret scan's exemptions, and every copy of the commit they name.
     "test_gitleaks_exemptions.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The published history's exposure, measured with the tree's own rule
+    # and held to the figure that was measured.
+    "test_history_exposure.py": (REPOSITORY_CLASS, "repository-gate"),
     # What a store a dead writer left is, and what the next connection may assume.
     "test_store_crash_recovery.py": ("integration", "migrations"),
     # The rehearsal of the pilot workspace's migration, and the owner's operation.
