@@ -2074,6 +2074,7 @@
         "docs/acceptance/LC-P4-PILOT-source-removal-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-source-removal-event-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-task-stage-closure-2026-11-26.md",
+        "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md",
         "docs/acceptance/batch-14-review-2026-11-26.md",
         "tests/test_pilot_round_witness.py"
       ]
@@ -2133,6 +2134,7 @@
         "docs/acceptance/LC-P4-PILOT-real-request-2026-11-25.md",
         "docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-report-checks-2026-11-26.md",
+        "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md",
         "docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md"
       ]
     },
@@ -2146,6 +2148,20 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-migration-rehearsal-2026-11-29.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-ws/labcairn.db.backup.before-0035-20261130",
+      "expectation": "absent",
+      "kind": "created",
+      "presence": "by-construction",
+      "replacement": null,
+      "note": "the backup the execution checklist's first command makes; it is named so the step that creates it and the step that restores it cannot be confused, and it is not on disk until that step runs",
+      "announcements": [
+        "does not exist yet"
+      ],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md"
       ]
     },
     {
@@ -2206,6 +2222,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P2-11-check-binding.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-ws/materials",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md"
       ]
     },
     {
@@ -2855,6 +2883,7 @@
         "docs/acceptance/LC-P4-PILOT-round-witness-2026-11-29.md",
         "docs/acceptance/LC-P4-PILOT-source-removal-event-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-task-stage-closure-2026-11-26.md",
+        "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md",
         "docs/acceptance/LC-P4-PILOT-the-rehearsals-witnesses-on-the-stores-rule-2026-11-30.md",
         "docs/acceptance/LC-P4-PILOT-verified-by-rule-unreachable-2026-11-28.md",
         "docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md",
