@@ -7,7 +7,7 @@ one window, and the reviewer who will read the result.
 windows, one merge, one pull request), read at once rather than window by
 window. That reading is `docs/acceptance/whole-batch-review-2026-11-30.md`
 (commit `665fbe2f`).
-**Checklist it sits beside:** `docs/review-checklist-2026-11-14.md` (R1–R7).
+**Checklist it sits beside:** `docs/review-checklist-2026-11-14.md` (R1–R8).
 
 **What this document is.** A set of rules the next batch works by, each with
 the failure it prevents, the instance of it in the batch that is being
@@ -422,6 +422,69 @@ window that measures in an environment the tree does not declare can be
 
 ---
 
+### R8 — A witness is tested by the tree it will live in, before it is committed
+
+**What it is.** A window's local verification is a measurement of a tree,
+and the witness it is about has to be **in that tree** for the measurement to
+cover it. So the question a window asks before reporting green is not *"did
+the suite pass?"* but *"would the suite have gone red on **this** witness, in
+the tree **as committed**?"* A verification that runs before the witness is
+committed measured a tree that does not hold the witness — and a green run
+over a tree like that is not evidence about the witness.
+
+**Which failure it prevents.** The three 2026-12-01 windows, whose local
+verifications were green and whose witness each missed it:
+
+1. **The identity-shape scanner reads Git's index** (`scripts/identity_scan.py`
+   reads `git ls-files`), so before its window committed, the scanner, its
+   registry, its witness and the record of the hits were *not in the index* —
+   the scanner could not see them, and every mutation check and suite
+   comparison the window ran measured a tree that did not yet hold the
+   witness. After the commit the scanner saw its own registry and its own
+   record, and judged them leakers.
+2. **A new test and a subprocess call in the scanner had no deadline** —
+   caught by the tree's own `tests/test_deadlines.py`, after the window's
+   local run.
+3. **One witness was registered twice in `tests/evaluation/manifest.py`** —
+   caught by `ruff`, after the window's local run.
+
+**One shape, three instances:** the verification ran, and it did not cover
+*the witness that will go red*. Each of the three passed its own local run
+because the witness was not yet in the tree that run measured.
+
+**Where it happened.** The 2026-12-01 batch — three windows, three separate
+deliveries, each correct, each green locally, each missing its own witness.
+
+**What the reviewer asks.** About a new witness: *"is it **in the index** yet
+— did you run the verification **after** committing it? Does it have a
+**deadline** on every wait? Is it registered in the manifest **exactly
+once**?"* — and, about any green local run: *"which tree did that run
+measure, and does it hold the witness?"*
+
+**The witness.** `tests/test_next_batch_local_verification_covers_the_red_witness.py`
+— two halves, both tree-state properties the tree can hold a window to:
+that every witness in the tree is registered in the manifest **exactly
+once** (read from the parse, because a dict that names a key twice
+evaluates quietly and the evaluated table is the thing that hides the
+failure), and that every subprocess wait in the watched directories carries
+a deadline. Both halves are mutation-checked: the duplicate registration
+and the unbounded wait each turn the witness red.
+
+**What this rule cannot do.** Two things, stated plainly. It cannot make a
+window run verification at all — a window that never runs it is invisible
+to every test in the tree, and no test can see a window that did nothing.
+And it cannot judge that the verification which ran was aimed at the right
+tree: the *index* question — "is the witness in the index yet?" — is a
+reviewer's question, because no test can see a tree that has not been
+committed. The witness holds the two halves that *are* tree-state; the
+rest is the reviewer's.
+
+**Rule, not suggestion.** The two halves are tree-state properties, so a
+witness can hold them — and the three 2026-12-01 instances are each of them
+caught by one of the two halves.
+
+---
+
 ## What a window does, in order
 
 1. **Take one file-ownership slice.** The plan's file-ownership map is the
@@ -445,10 +508,16 @@ window that measures in an environment the tree does not declare can be
    record cites must resolve in the tree the record lands in. The check is
    `tests/test_next_batch_merge_review.py`, and it asks the **clone's**
    question: *can a clone of this repository reach it?*
-5. **Run the suite**, and **read the status from the command** — `cmd | tail`
+5. **Commit first, then run the suite** — R8. The verification is a
+   measurement of a tree, and the witness has to be **in that tree** for the
+   measurement to cover it. A run before the commit measured a tree that did
+   not hold the witness, and its green is not evidence about the witness. The
+   three 2026-12-01 windows each ran green over a tree that did not yet hold
+   their witness; the commit is the step that puts the witness in.
+6. **Run the suite**, and **read the status from the command** — `cmd | tail`
    returns tail's exit code, and a pipeline hides the status of the command
    that mattered.
-6. **Do not push, and do not open a pull request.** The merge is the
+7. **Do not push, and do not open a pull request.** The merge is the
    integrator's work. Measure locally and say so: the local run is the
    evidence until a runner says otherwise.
 
@@ -481,6 +550,7 @@ step and not a thing the window does at the end of its own work.
 | `tests/test_next_batch_quoted_material.py` | R4 | an identifier-shape scan searches a code span, or stops searching the prose around one |
 | `tests/test_next_batch_runner_only_failures.py` | R5 (suggestion) | a machine-coupling witness's environment requirement is no longer legible |
 | `tests/test_next_batch_measurement_environment.py` | R7 | an installed distribution lists a file it did not install, a declared dev dependency is missing or unlocked, the workflow drops the dev group, or the environment resolves another tree |
+| `tests/test_next_batch_local_verification_covers_the_red_witness.py` | R8 | a witness is registered twice in the manifest, or a subprocess wait in the watched tree carries no deadline |
 
 **Each of these is a mutation-checked witness**: the property it watches is
 broken on purpose, the test is confirmed red, and the change is undone. A
@@ -507,6 +577,15 @@ against the environment.
 | R7 | the workflow's `uv sync --frozen` changed to **`--no-dev`** | `test_the_workflow_installs_the_dev_group` |
 | R7 | `git-filter-repo` **renamed out of `uv.lock`** | `test_the_lockfile_carries_the_dev_dependencies_the_tree_declares` |
 | R7 | the witness run in the **shared venv**, whose `.pth` points at the main checkout | `test_the_environment_is_not_the_main_checkout` — *"labcairn resolved to `E:\LabCairn\src\labcairn\__init__.py`, which is outside this checkout's"* |
+
+**R8's two mutations, measured on 2026-12-01, and each of them broke the
+tree rather than the witness's own source** — which is the point of this
+rule: the property is about the tree, so the mutation is against the tree.
+
+| rule | the mutation | the witness that went red |
+|---|---|---|
+| R8 | a witness's registration **duplicated** in `FILE_ASSIGNMENTS` | `test_every_witness_is_registered_exactly_once` — the parse keeps both keys, so the duplicate is visible where the evaluated table hides it |
+| R8 | an **unbounded** `subprocess.run` added to the watched tree | `test_every_witness_wait_is_bounded` — the same shape the 2026-12-01 window's new test had |
 
 **A note on how the first mutation was tried and rejected.** The first
 attempt mutated the **witness's own source** — making the on-disk check
@@ -536,7 +615,7 @@ enforce it:
 **These are proposals.** The owner decides what goes into `CLAUDE.md`; this
 section exists so that the decision is easy, not so that it is pre-made.
 
-The four candidate sentences, in the order they would read:
+The six candidate sentences, in the order they would read:
 
 1. **"A batch is reviewed as a merged tree, not window by window."** — R1.
    The per-window reviews still happen; the merged reading is the one that
@@ -552,6 +631,14 @@ The four candidate sentences, in the order they would read:
 5. **"A whole-suite count is measured in an environment the tree declares:
    the lockfile's closure, the dev group, and the tree the interpreter
    resolves."** — R7.
+6. **"A witness is tested by the tree it will live in, before it is
+   committed: run the verification after committing, and the witness is
+   registered once with a deadline on every wait."** — R8. This one
+   restates, for a window's local verification, the rule `CLAUDE.md`
+   already states for measurements: *a value that can change is
+   re-measured, not carried forward* — and it adds the half `CLAUDE.md`
+   cannot hold, because no test can see a tree that has not been
+   committed.
 
 **What is deliberately not proposed.** R5 and R6 stay out of `CLAUDE.md` as
 rules. R5 is advice the tree cannot enforce and R6 is a way of working that
