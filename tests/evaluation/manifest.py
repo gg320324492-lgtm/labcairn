@@ -775,6 +775,23 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # because it watches the repository's own documents.
     "test_pilot_decisions.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_pilot_records_carry_no_names.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The next parallel batch's working agreement
+    # (docs/plans/next-batch-working-agreement-2026-11-30.md), and the
+    # witnesses that hold it. The merge review: every anchor the records
+    # name resolves in this tree, and no merge carried a record whose
+    # anchor that merge dropped. The anchor staleness: a witness reads the
+    # revision from the document that records it rather than carrying it as
+    # a literal. The quoted material: a code span is quoted material, and
+    # the prose around it is still searched — in every place that runs an
+    # identifier-shape scan. The runner-only failures: the tree names the
+    # environment each machine-coupled witness needs, so a failure in one
+    # of them reads as the machine's state rather than the tree's.
+    # Their clause is the repository gates, because they watch the
+    # repository's own documents and the repository's own witnesses.
+    "test_next_batch_anchor_staleness.py": (REPOSITORY_CLASS, "repository-gate"),
+    "test_next_batch_merge_review.py": (REPOSITORY_CLASS, "repository-gate"),
+    "test_next_batch_quoted_material.py": (REPOSITORY_CLASS, "repository-gate"),
+    "test_next_batch_runner_only_failures.py": (REPOSITORY_CLASS, "repository-gate"),
     # Phase 4 (P4-PILOT §9.4). The completed feedback form's walk into the
     # system's issue record: the dry run previews what would be written,
     # the form's two closed vocabularies map onto the record's, and
