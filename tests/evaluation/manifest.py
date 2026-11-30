@@ -718,6 +718,18 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_baseline_document.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_docx_fixture_corpus.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_no_reference_leakage.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The purge request confirmed after it goes out: the host is asked for
+    # each object the pre-send check vouches for, by id and through the raw
+    # path, and 404 is the only answer that means gone. The evidence is the
+    # host's and not the tree's -- a rewritten tree proves nothing about a
+    # host that still serves the objects -- and the body is never read.
+    "test_purge_confirmation.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The request the owner sends to the host, checked against the tree it
+    # is sent from: every id it names is resolved, and an id that names a
+    # commit which does not hold the blob is reported with the id that does.
+    # The request's ids are the tree's own, and a request naming a stale id
+    # is wrong rather than old.
+    "test_purge_request_check.py": (REPOSITORY_CLASS, "repository-gate"),
     # The tree's whole Han load, pinned beside the longest-run budget: a name
     # of any length moves the number the longest run cannot see.
     "test_chinese_totals_pin.py": (REPOSITORY_CLASS, "repository-gate"),
