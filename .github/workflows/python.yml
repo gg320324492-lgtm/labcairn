@@ -455,6 +455,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        # Full history, because this job reports on the **published** one.
+        # The exposure witness measures what the published history holds, and
+        # it holds that the history it reads is the whole of it -- a floor of
+        # fifteen hundred commits, which a depth-1 checkout cannot meet. A
+        # depth-1 checkout would make that witness red for a reason that is
+        # not about the tree, so the job reads the history it reports on.
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v7
         with:
