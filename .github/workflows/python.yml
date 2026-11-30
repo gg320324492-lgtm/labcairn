@@ -203,16 +203,16 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`), the floor moved with it, and six shards
-        # balance on Windows (1381.5 s × 6, ratio 1.000); on Ubuntu the floor
-        # is shard 0 alone — the single file `test_application_layer.py`
-        # at 100.8 s against 320.8 s for the others
+        # balance on Windows (1687.8 s × 6, ratio 1.000); on Ubuntu the floor
+        # is shard 0 alone — the single file `test_cli_confirmation_guidance.py`
+        # at 106.5 s against 317.2 s for the others
         # (max/min 1.000) — so the
         # balance property is "no file can be moved to shorten the wait",
         # not "the shards are equal".
         #
         # The split files' costs in the table are runner measurements
-        # anchored at 7e2e60b6d689234863c2342650eb8f72d43e96d0 (the remains of
-        # `test_cli.py` cost 2.72 seconds on Windows and 1.28 on
+        # anchored at 92d256922b1c6c21c57ac2d6c871ef1f8af55c24 (the remains of
+        # `test_cli.py` cost 2.55 seconds on Windows and 1.07 on
         # Ubuntu), re-measured by this workflow's own run;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
@@ -432,7 +432,7 @@ jobs:
   # the Phase 1 blocker table with its denominators. It is not on
   # `pull_request` because a full offline run costs about 65 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at 7e2e60b6d689234863c2342650eb8f72d43e96d0, sum to 2529.3 s over the
+  # at 92d256922b1c6c21c57ac2d6c871ef1f8af55c24, sum to 2542.0 s over the
   # five offline classes), and the twelve shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.
