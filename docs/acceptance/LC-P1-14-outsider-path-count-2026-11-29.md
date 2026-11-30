@@ -5,9 +5,12 @@ how many claims the outsider's path makes. **Before this record, no test read
 either number.** The records carried the figure and nothing held it to the
 walk, so a claim added to the walk left both records stale and green.
 
-**This document is the record of one measurement**, made on 2026-11-29 on
-Windows 11 Pro 10.0.26300. Every number below came out of a report a run
-wrote; none of them is carried forward from an earlier record.
+**This document is the record of the measurement**, re-made on 2026-11-30 on
+Windows 11 Pro 10.0.26300, at commit `da58d514`. Every number below came out
+of a report a run wrote; none of them is carried forward from an earlier
+record. The first measurement, made on 2026-11-29, is kept here beside it
+because the count it measured is the count this one measured too, and that is
+a fact worth having.
 
 ---
 
@@ -19,8 +22,8 @@ has two modes and they do not make the same number:
 
 | The mode | What it runs | What it costs |
 |---|---|---|
-| **`reviewer`** | every command the README shows, as the README writes it, **including the whole suite and the five web-package commands** | **6619.3 s** — 6515.4 s of it the whole suite in the clone, run as one process |
-| **`witness`** | the whole-suite command reduced to a collection, and **no web-package command at all** | **119.1 s** — a clone, an install, a collection and the walk |
+| **`reviewer`** | every command the README shows, as the README writes it, **including the whole suite and the five web-package commands** | **4580.5 s** — 4510.8 s of it the whole suite in the clone, run as one process |
+| **`witness`** | the whole-suite command reduced to a collection, and **no web-package command at all** | **101.5 s** — a clone, an install, a collection and the walk |
 
 **A check that compares the wrong mode is worse than no check**, so every
 count below names its mode, and a count printed beside the wrong mode's name
@@ -35,14 +38,32 @@ its last line, `N checks passed.`
 
 ## 2. The two counts, measured
 
-| The run | The mode | The checks the run makes | The seconds |
-|---|---|---|---|
-| the reviewer run of 2026-11-28 | **`reviewer`** | **118 checks** | 6619.25 |
-| the witness run of 2026-11-29 | **`witness`** | **108 checks** | 119.141 |
+| The run | The mode | The commit | The checks the run makes | The seconds |
+|---|---|---|---|---|
+| the reviewer run of 2026-11-30 | **`reviewer`** | `da58d514` | **118 checks** | 4580.5 |
+| the witness run of 2026-11-30 | **`witness`** | `da58d514` | **108 checks** | 101.516 |
+| the reviewer run of 2026-11-28 | **`reviewer`** | `6b4a8c6` | **118 checks** | 6619.25 |
+| the witness run of 2026-11-29 | **`witness`** | `a0ec5b62` | **108 checks** | 119.141 |
 
-**Both were read out of the runs' own reports.** The reviewer run's report is
-the one the acceptance record quotes; the witness run's report is the one this
-window's own witness writes on every run.
+**All of them were read out of the runs' own reports.** The 2026-11-30 rows
+are the two runs of this measurement, both made at `da58d514`, and both
+reports are on disk:
+
+| The report | |
+|---|---|
+| the reviewer run's | `E:\labcairn-local\outsider-reviewer-2026-11-30\outsider-path-report.json` |
+| the witness run's | `E:\labcairn-local\outsider-witness-2026-11-30\outsider-path-report.json` |
+
+**The count is the same across the two commits, and the seconds are not.**
+The walk body has the same **84** `recorder.check` call sites at `6b4a8c6`
+and at `da58d514`, and the README is byte-identical across them, so the walk
+makes the same number of claims at either. **The seconds moved** — 6619.25 s
+to 4580.5 s for the reviewer mode, and 119.141 s to 101.516 s for the
+witness mode — and **the 2026-11-30 reviewer run was made under load**
+(other sessions were on the machine, and the CPU sat at 40-57%), so its
+seconds are an upper bound taken under load rather than the machine's own
+measurement. The 2026-11-28 run, which had the machine to itself, is the one
+that was a quiet machine's reading.
 
 ---
 
@@ -89,8 +110,8 @@ twelve clone facts, so the only difference is the sweep, which is arithmetic.
 
 | The mode | The run | The seconds | What it is |
 |---|---|---|---|
-| `reviewer` | 2026-11-28, this machine | **6619.3 s** | **hours** — the same, plus the whole suite and the five web commands |
-| `witness` | 2026-11-29, this machine | **119.1 s** | **minutes** — a clone, an install, a collection and the walk |
+| `reviewer` | 2026-11-30, this machine, at `da58d514` | **4580.5 s** | **over an hour** — the same, plus the whole suite and the five web commands |
+| `witness` | 2026-11-30, this machine, at `da58d514` | **101.5 s** | **minutes** — a clone, an install, a collection and the walk |
 
 **So the witness mode is the one that can be watched in the ordinary suite.**
 `tests/test_outsider_path.py` already runs the walk in witness mode on every
@@ -98,8 +119,9 @@ CI run, so watching the count that run makes costs the suite **one run it
 already pays** — no extra work at all.
 
 **The reviewer mode's count cannot be re-measured by the ordinary suite at
-all**: 6619.3 s is over an hour and a half, and the whole suite in the clone
-is 6515.4 s of it. So the reviewer mode's count is watched two other ways:
+all**: 4580.5 s is over three quarters of an hour, and the whole suite in the
+clone is 4510.8 s of it. So the reviewer mode's count is watched two other
+ways:
 
 1. **against the reviewer's own report**, which is a file on this machine, and
 2. **against the mode's own arithmetic** — the same four parts, with the
