@@ -692,6 +692,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_refusal_witnesses.py": ("negative", "insufficient-evidence"),
     "test_smoke_path.py": ("e2e", "fresh-install"),
     "test_ci_shard_coverage.py": (REPOSITORY_CLASS, "repository-gate"),
+    # Whether a re-measurement that moved because the runner moved is said,
+    # rather than carried into the documents as though the tree had moved:
+    # the shard costs' drift against the round the table remembers.
+    "test_shard_cost_drift.py": (REPOSITORY_CLASS, "repository-gate"),
     # Whether CI runs the shell's Node witnesses, which `norecursedirs` puts
     # outside pytest's sight and the witness ledger outside its count.
     "test_shell_ci.py": (REPOSITORY_CLASS, "repository-gate"),

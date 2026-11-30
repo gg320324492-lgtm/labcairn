@@ -425,6 +425,12 @@ def main() -> int:
                     for platform in PLATFORMS
                     if platform in all_costs
                 },
+                # The previous round, carried through unchanged for the same
+                # reason: a rebalance is not a re-measurement, so the round
+                # the drift check compares this one against is not this
+                # script's to touch. A script that dropped it would leave the
+                # next re-measurement with nothing to say.
+                "previous": document.get("previous"),
             },
             indent=2,
         )

@@ -270,10 +270,69 @@ def main() -> int:
             return 1
 
     document: dict[str, Any] = json.loads(SHARD_FILE.read_text(encoding="utf-8"))
+
+    # **The round this table is about to replace is kept, not overwritten.** A
+    # re-measurement that moved 22% because the runner of that week was slow is
+    # a fact about the machine; keeping the old costs lets the drift check say
+    # so before the new numbers are carried forward as though the tree had
+    # moved. The previous round's own anchor travels with it, so the fact can
+    # name when the movement happened.
+    previous_costs = document.get("costs", {})
+    previous_anchor = document.get("measured_at")
+    if previous_costs and previous_anchor:
+        document["previous"] = {
+            "measured_at": previous_anchor,
+            "costs": previous_costs,
+        }
+
     document["measured_at"] = measured_at
     document["costs"] = costs
     SHARD_FILE.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     print(f"the costs are written, measured at {measured_at}")
+
+    # **The drift check runs after the write, against the pair the write just
+    # made.** The changed set is the tree's own answer — the files under
+    # ``src/`` and ``tests/`` that moved between the two rounds' commits — so
+    # the share the tree accounts for is measured, not guessed. The checker
+    # itself is a module beside this one, and this command is where its print
+    # belongs: the re-measurement is the moment the fact has to be said.
+    if previous_anchor:
+        import shard_drift
+
+        changed: list[str] = []
+        proc = bounded_run(
+            [
+                "git",
+                "-C",
+                str(REPO_ROOT),
+                "diff",
+                "--name-only",
+                f"{previous_anchor}..{measured_at}",
+                "--",
+                "src/",
+                "tests/",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if proc.returncode == 0:
+            changed = [
+                line.split("/")[-1]
+                for line in proc.stdout.splitlines()
+                if line.startswith(("src/", "tests/"))
+            ]
+        for sentence in shard_drift.report(
+            shard_drift.compare(
+                document.get("previous", {}).get("costs", {}),
+                costs,
+                shard_drift.PLATFORMS,
+                changed,
+            )
+        ):
+            print(sentence)
 
     bounded_run([sys.executable, str(REPO_ROOT / ".github" / "make_ci_shards.py")], check=True)
     return 0
