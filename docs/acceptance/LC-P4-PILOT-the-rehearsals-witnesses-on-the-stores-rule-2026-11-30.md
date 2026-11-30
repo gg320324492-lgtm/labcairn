@@ -74,7 +74,28 @@ mutation turns it red, and §4's run is the measurement.
 | `test_a_failed_migration_leaves_a_store_the_next_connection_opens` | a failed migration leaves a **sound** store with a stray table; the **next connection opens it**, finds all 400 events, and **can write to it** | the next connection failing to open the store, finding fewer events, or being unable to write |
 | `test_the_migration_needs_a_writable_temporary_directory` | the rebuild needs a writable temporary directory — **because the store's mode, set once at build time (R2), is what makes it spill** | the failure not happening, or the success not happening |
 
-### 2.3 What did **not** change, and why that matters
+### 2.3 The pairing the ledger printed, and the one it got wrong
+
+The witness ledger prints, for each lost name, the new name it paired it with
+in the same file, and it says plainly that **the tool does not decide a rename
+happened**. **Two of its three pairings are the real ones:**
+
+| the lost name | the ledger's pairing | the pairing that is real |
+|---|---|---|
+| `test_a_failed_operation_leaves_a_stray_table_a_plain_retry_cannot_recover` | `test_a_failed_operation_leaves_a_stray_table_the_next_connection_can_open` | **the same** — the same property, re-pointed at the next connection |
+| `test_a_failed_migration_leaves_the_store_needing_a_hand` | `test_a_failed_migration_leaves_a_store_the_next_connection_opens` | **the same** — the same property, re-pointed at the next connection |
+| `test_the_hand_that_recovers_the_failed_operation` | `test_a_store_that_cannot_be_opened_is_reported_as_such` | **`test_the_next_connection_recovers_the_failed_operation`** — the hand-witness's place was taken by the witness that *replaces* the hand, and the ledger paired it with the *new* witness instead, because it pairs by order within a file |
+
+**This is worth naming, because it is the tool's own caveat in action.** The
+ledger pairs mechanically and prints the pairing so a reader can judge it; the
+third row above is the case where the reader has to. **The witness that
+replaced the hand is the one that opens the store and writes to it** — §2.1's
+`test_the_next_connection_recovers_the_failed_operation` — and the new
+witness about the reporting half is a *different* property, added rather than
+renamed.
+
+### 2.4 What did **not** change, and why that matters
+
 
 **The claim that a plain retry is refused is still asserted, in both files.**
 The rehearsal record's §5.5 tells the owner *"do not simply run it again"*,
@@ -194,7 +215,7 @@ command's exit status was read from the command itself, never from a pipe.**
 | `ruff check .` | **All checks passed!** |
 | `ruff format --check .` | **607 files already formatted** |
 | `mypy --strict .` | **Success: no issues found in 608 source files** |
-| `python scripts/witness_ledger.py origin/claude/batch-22-cards HEAD` | **LOST -- none.** Three witnesses **renamed**, and the tool says so: *"a witness renamed because the property it holds changed"* |
+| `python scripts/witness_ledger.py 9fc17eda 2b83cbc0` | **exit 1 — "LOST -- 3 test function(s)", and three ADDED.** The tool pairs the lost names with new ones in the same file and prints the pairing; §2.1 and §2.2 are the reading of that pairing. **The second pairing is the tool's, not mine**: it paired `test_the_hand_that_recovers_the_failed_operation` with `test_a_store_that_cannot_be_opened_is_reported_as_such`, but the witness that took over the hand-witness's place is `test_the_next_connection_recovers_the_failed_operation`. The tool pairs by order within a file and leaves the reader to judge it — *"the tool does not decide a rename happened"*. **Read the new witness before taking the rename for a covering.** |
 
 ### 5.1 The trap the store record names, and how it was avoided
 
@@ -264,8 +285,12 @@ those measurements used.
 **What would be wrong** is a record that names a witness as if it were
 current, in a table of live witnesses. The gap record's mutation table is
 such a table — it says *these tests went red* — and **the names in it no
-longer exist**. That table is the one place where a reader following the
-name would find nothing, and it is corrected in §7.
+longer exist**. **That table is corrected in the gap record itself**: a note
+under it names the witness this change renamed
+(`test_a_failed_migration_leaves_the_store_needing_a_hand` →
+`test_a_failed_migration_leaves_a_store_the_next_connection_opens`) and says
+the measurement does not change, because the measurement was about a
+property and the property was re-pointed, not dropped.
 
 ---
 
