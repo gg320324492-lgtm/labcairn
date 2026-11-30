@@ -736,6 +736,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # The rewrite as a tool, and the walk's claim count watched.
     "test_history_rewrite.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_outsider_claim_count.py": ("e2e", "cli-task"),
+    # The secret scan's exemptions, and every copy of the commit they name.
+    "test_gitleaks_exemptions.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The published history's exposure, measured with the tree's own rule
+    # and held to the figure that was measured.
+    "test_history_exposure.py": (REPOSITORY_CLASS, "repository-gate"),
     # What a store a dead writer left is, and what the next connection may assume.
     "test_store_crash_recovery.py": ("integration", "migrations"),
     # The rehearsal of the pilot workspace's migration, and the owner's operation.
@@ -815,7 +820,7 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # LC-P3-08's strip stage: the tree-walking removal of the advisor's
     # tracked revisions and comment markers, written after the trial's
     # regex strip produced malformed OOXML Word 2019 refused (the trial
-    # record's named defect, fixed at ce1f2f0). It checks the repository's
+    # record's named defect, fixed at 353dcb2). It checks the repository's
     # own editing module, so it files under the repository's own gates.
     "test_editing_strip.py": (REPOSITORY_CLASS, "repository-gate"),
     # LC-P3-02's twelve-row closeout: the tool that turns a finished rerun
