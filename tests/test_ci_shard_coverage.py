@@ -3790,8 +3790,7 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
     # whose YAML gives 5 shard axes and 11 pull-request jobs.
     _stale, _unresolvable, anchored_reports = _job_count_reports(repo_root, {relative: ci_text})
     assert any(
-        "5" in report and "shard axis 5 measured at" in report
-        for report in anchored_reports
+        "5" in report and "shard axis 5 measured at" in report for report in anchored_reports
     ), (
         "the five-shard claim was not exempted by measuring the revision it "
         f"names, which gives 5 shard axes: {anchored_reports}"
@@ -3885,6 +3884,7 @@ def _names_the_revision(report: str, revision: str) -> bool:
     match = re.search(r"measured at ([0-9a-f]{7,40})", report)
     return match is not None and revision.startswith(match.group(1))
 
+
 def test_the_live_pointers_job_counts_are_watched_too(repo_root: Path) -> None:
     """The live pointers' job counts are held to the workflow, and their dated sentences to
     the revision they name.
@@ -3975,9 +3975,7 @@ def test_the_live_pointers_job_counts_are_watched_too(repo_root: Path) -> None:
                 f"{relative} no longer names a revision in its six-shard sentence, "
                 "so there is nothing for the exemption to rest on"
             )
-            assert any(
-                _names_the_revision(report, named.group(1)) for report in anchored5
-            ), (
+            assert any(_names_the_revision(report, named.group(1)) for report in anchored5), (
                 f"{relative} carries a six-shard sentence that names no revision the "
                 f"six shards were measured in, so nothing exempts it: {anchored5}"
             )
