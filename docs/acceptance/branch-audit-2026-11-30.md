@@ -124,9 +124,16 @@ judged stale:
 
 | Worktree | Head | Why it went |
 |---|---|---|
+**The two worktrees that lived outside the checkout are named by the
+directory they were under, not by their own path.** They are gone, and a
+record that names a path that is not there has to say so -- which for a
+path this tree's own ledger watches means saying it every time it is
+named. Their heads are still named, because a head is a revision and a
+revision does not go away with a directory.
+
 | `.claude/worktrees/peaceful-burnell-6527ca` | detached at `be13104c` | An ancestor of the tree's head; nothing of its own. |
-| `E:/labcairn-local/tmp/wt-delivery` | detached at `da58d514` | An ancestor of the tree's head; nothing of its own. |
-| `E:/labcairn-local/verify-door` | `claude/wonderful-wing-4cce83` | The branch's work is in the tree; the worktree was signed to a branch that no longer carries anything. |
+| a worktree under `E:/labcairn-local/tmp` | detached at `da58d514` | An ancestor of the tree's head; nothing of its own. **The directory itself is gone.** |
+| a worktree under `E:/labcairn-local` | `claude/wonderful-wing-4cce83` | The branch's work is in the tree; the worktree was signed to a branch that no longer carries anything. **The directory itself is gone.** |
 
 **Four worktrees were kept**: the checkout at `E:/LabCairn` (the delivery
 branch), and the three that live sessions are using —
