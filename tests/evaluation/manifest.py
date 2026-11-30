@@ -863,6 +863,14 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
         REPOSITORY_CLASS,
         "repository-gate",
     ),
+    # The local verification covers the red witness: a witness is tested by
+    # the tree it will live in, before it is committed. Its clause is the
+    # repository gates, because what it watches is the repository's own
+    # registration table and the repository's own deadline sweep.
+    "test_next_batch_local_verification_covers_the_red_witness.py": (
+        REPOSITORY_CLASS,
+        "repository-gate",
+    ),
     # Phase 4 (P4-PILOT §9.4). The completed feedback form's walk into the
     # system's issue record: the dry run previews what would be written,
     # the form's two closed vocabularies map onto the record's, and

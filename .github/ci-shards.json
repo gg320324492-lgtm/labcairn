@@ -93,7 +93,8 @@
         "tests/test_runtime_contracts.py",
         "tests/test_docx_edit_refusal.py",
         "tests/test_pilot_material_registration.py",
-        "tests/test_review_dossier.py"
+        "tests/test_review_dossier.py",
+        "tests/test_next_batch_local_verification_covers_the_red_witness.py"
       ],
       [
         "tests/test_cli_workspace_refusals.py",
@@ -520,7 +521,8 @@
         "tests/test_pixel_comparison.py",
         "tests/test_provider_adapter.py",
         "tests/test_capability_namespaces.py",
-        "tests/test_analysis_selection.py"
+        "tests/test_analysis_selection.py",
+        "tests/test_next_batch_local_verification_covers_the_red_witness.py"
       ],
       [
         "tests/test_analysis_report_checks.py",
@@ -844,7 +846,8 @@
       "test_workbench_real_browser.py": 0.58,
       "test_workbench_serve_helper.py": 15.83,
       "test_workspace_boundaries.py": 0.02,
-      "test_workspace_path_length.py": 0.47
+      "test_workspace_path_length.py": 0.47,
+      "test_next_batch_local_verification_covers_the_red_witness.py": 0.0
     },
     "windows-latest": {
       "test_access_grant_schema.py": 3.42,
@@ -1117,7 +1120,8 @@
       "test_workbench_real_browser.py": 1.34,
       "test_workbench_serve_helper.py": 57.11,
       "test_workspace_boundaries.py": 1.31,
-      "test_workspace_path_length.py": 0.01
+      "test_workspace_path_length.py": 0.01,
+      "test_next_batch_local_verification_covers_the_red_witness.py": 0.0
     }
   },
   "previous": {
