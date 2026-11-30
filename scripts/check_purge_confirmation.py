@@ -130,7 +130,15 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     then reads as neither gone nor served.
     """
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+    def redirect_request(
+        self,
+        req: Any,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> None:
         return None
 
 
@@ -167,10 +175,10 @@ class Ask:
     def id(self) -> str:
         """The id this ask is about, for the report's one column."""
         if self.route.startswith("/git/blobs/"):
-            return self.item["blob"]
+            return str(self.item["blob"])
         if self.route.startswith("/git/commits/"):
-            return self.item["commit"]
-        return self.item["commit"]
+            return str(self.item["commit"])
+        return str(self.item["commit"])
 
     @property
     def gone(self) -> bool:
@@ -251,7 +259,7 @@ def ask_host(origin: str, route: str) -> int:
     request = urllib.request.Request(url, method="GET")
     try:
         with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as response:
-            return response.status
+            return int(response.status)
     except urllib.error.HTTPError as error:
         # **An HTTP error *is* an answer.** A 404 is the answer the whole
         # tool exists to hear, and it arrives here rather than as a
@@ -262,7 +270,7 @@ def ask_host(origin: str, route: str) -> int:
         # opener follows one, and a host that redirects a purged object to
         # a still-served copy would answer 200 through the redirect. The
         # opener does not follow, so the 3xx is the answer.
-        reason = error.reason
+        reason: object = error.reason
         if isinstance(reason, int):
             raise RefusalError(
                 f"the host at {origin} answered {reason} for {route}, which "
