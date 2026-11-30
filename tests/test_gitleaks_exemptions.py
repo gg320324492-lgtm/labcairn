@@ -40,6 +40,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from deadline_support import bounded_git
+
 REPO_ROOT: Path = Path(__file__).resolve().parents[1]
 CONFIG: Path = REPO_ROOT / ".gitleaks.toml"
 WITNESS_FILE: str = "tests/test_threat_model.py"
@@ -54,15 +56,20 @@ FRAGMENT: str = f"{_KEYWORD}={_VALUE}1234"
 
 
 def _git(*arguments: str) -> subprocess.CompletedProcess[str]:
-    """Run a git command in the repository and return its result."""
-    return subprocess.run(
+    """Run a git command in the repository and return its result.
+
+    **The wait is bounded.** A git command that never answers would hang the
+    witness, and a hung witness is a run that never finishes, so the call
+    goes through the tree's own bounded helper rather than through
+    ``subprocess`` directly.
+    """
+    return bounded_git(
         ["git", *arguments],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
-        check=False,
     )
 
 
