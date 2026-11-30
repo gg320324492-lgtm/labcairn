@@ -269,6 +269,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_application_evidence.py": ("integration", "dataset-locators"),
     "test_application_ingestion.py": ("integration", "dataset-locators"),
     "test_application_layer.py": ("integration", "approvals"),
+    # The library surface's refusal words (2026-12-01): the application
+    # layer's exported operations, each refusal witnessed by the product's
+    # own sentence rather than the reason code alone. Negative, because the
+    # property is that a reworded refusal turns red.
+    "test_application_refusal_words.py": ("negative", "state-transitions"),
     "test_cli.py": ("e2e", "cli-task"),
     # The test_cli.py split (2026-11-15): the monolith is one file no more —
     # its sections are their own files, and the support module carries the rig.

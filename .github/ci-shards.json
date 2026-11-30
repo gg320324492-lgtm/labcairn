@@ -93,8 +93,7 @@
         "tests/test_runtime_contracts.py",
         "tests/test_docx_edit_refusal.py",
         "tests/test_pilot_material_registration.py",
-        "tests/test_review_dossier.py",
-        "tests/test_next_batch_local_verification_covers_the_red_witness.py"
+        "tests/test_review_dossier.py"
       ],
       [
         "tests/test_cli_workspace_refusals.py",
@@ -281,6 +280,8 @@
         "tests/test_real_provider_smoke.py",
         "tests/test_cite_c1.py",
         "tests/test_quickstart_commands.py",
+        "tests/test_application_refusal_words.py",
+        "tests/test_next_batch_local_verification_covers_the_red_witness.py",
         "tests/test_purge_chain.py",
         "tests/test_purge_confirmation.py",
         "tests/test_tree_carries_no_identity_shapes.py",
@@ -331,6 +332,8 @@
         "tests/test_material_adapters.py",
         "tests/test_skill_contracts.py",
         "tests/test_security_approval.py",
+        "tests/test_application_refusal_words.py",
+        "tests/test_next_batch_local_verification_covers_the_red_witness.py",
         "tests/test_purge_chain.py",
         "tests/test_purge_confirmation.py",
         "tests/test_tree_carries_no_identity_shapes.py",
@@ -521,8 +524,7 @@
         "tests/test_pixel_comparison.py",
         "tests/test_provider_adapter.py",
         "tests/test_capability_namespaces.py",
-        "tests/test_analysis_selection.py",
-        "tests/test_next_batch_local_verification_covers_the_red_witness.py"
+        "tests/test_analysis_selection.py"
       ],
       [
         "tests/test_analysis_report_checks.py",
@@ -603,6 +605,7 @@
       "test_application_evidence.py": 9.46,
       "test_application_ingestion.py": 11.46,
       "test_application_layer.py": 79.66,
+      "test_application_refusal_words.py": 0.0,
       "test_apply_cancel_recover.py": 4.89,
       "test_approval_binding.py": 2.93,
       "test_approval_crash_matrix.py": 1.83,
@@ -725,6 +728,7 @@
       "test_model_request_path.py": 5.0,
       "test_model_suggestions.py": 8.74,
       "test_next_batch_anchor_staleness.py": 0.11,
+      "test_next_batch_local_verification_covers_the_red_witness.py": 0.0,
       "test_next_batch_measurement_environment.py": 3.65,
       "test_next_batch_merge_review.py": 1.95,
       "test_next_batch_quoted_material.py": 0.21,
@@ -846,8 +850,7 @@
       "test_workbench_real_browser.py": 0.58,
       "test_workbench_serve_helper.py": 15.83,
       "test_workspace_boundaries.py": 0.02,
-      "test_workspace_path_length.py": 0.47,
-      "test_next_batch_local_verification_covers_the_red_witness.py": 0.0
+      "test_workspace_path_length.py": 0.47
     },
     "windows-latest": {
       "test_access_grant_schema.py": 3.42,
@@ -877,6 +880,7 @@
       "test_application_evidence.py": 82.65,
       "test_application_ingestion.py": 94.75,
       "test_application_layer.py": 733.23,
+      "test_application_refusal_words.py": 0.0,
       "test_apply_cancel_recover.py": 42.1,
       "test_approval_binding.py": 27.92,
       "test_approval_crash_matrix.py": 14.07,
@@ -999,6 +1003,7 @@
       "test_model_request_path.py": 65.31,
       "test_model_suggestions.py": 58.13,
       "test_next_batch_anchor_staleness.py": 0.27,
+      "test_next_batch_local_verification_covers_the_red_witness.py": 0.0,
       "test_next_batch_measurement_environment.py": 8.59,
       "test_next_batch_merge_review.py": 14.47,
       "test_next_batch_quoted_material.py": 0.49,
@@ -1120,8 +1125,7 @@
       "test_workbench_real_browser.py": 1.34,
       "test_workbench_serve_helper.py": 57.11,
       "test_workspace_boundaries.py": 1.31,
-      "test_workspace_path_length.py": 0.01,
-      "test_next_batch_local_verification_covers_the_red_witness.py": 0.0
+      "test_workspace_path_length.py": 0.01
     }
   },
   "previous": {
