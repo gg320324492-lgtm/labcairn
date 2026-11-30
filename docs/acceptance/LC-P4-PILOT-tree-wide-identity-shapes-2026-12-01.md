@@ -117,6 +117,15 @@ and each carries its reason in the scanner's `EXCLUSIONS` and in
 
 **Excluded by kind of value:**
 
+- **The watch's own apparatus** — the scanner, the registry it reads, the
+  witness that holds the tree to it, and this record. **These files are
+  the list, not a claim.** The registry names every name the tree is
+  allowed to carry; the witness builds the shapes it looks for, so it has
+  to hold one; the record discusses the names the scan found, because a
+  record that does not say what it found says nothing. **The exclusion is
+  by path, not by name** — the names stay in the registry, and the
+  registry stays scoped, so an allowed name is still a finding everywhere
+  except the files that are *about* it.
 - **Third-party attribution** — the upstream author in `NOTICE`, in a
   bundled licence file, in an upstream project's own terms, and in an
   ADR's dependency table. Removing it breaks the licence the grant depends
@@ -282,7 +291,7 @@ Git's index, masks digests, floats and Markdown code spans, applies the
 eight shapes, and prints its findings as JSON. It exits non-zero when it
 finds one.
 
-**`tests/test_tree_carries_no_identity_shapes.py`** — the witness. Fifteen
+**`tests/test_tree_carries_no_identity_shapes.py`** — the witness. Seventeen
 tests:
 
 | Test | What it holds |
@@ -302,14 +311,22 @@ tests:
 | `test_a_code_span_is_quoted_material_and_the_prose_around_it_is_not` | a quoted span is not searched; the prose around it is |
 | `test_a_code_span_is_not_a_code_span_in_a_source_file` | the quoting rule is scoped to Markdown |
 | `test_the_scan_does_not_see_a_file_the_repository_does_not_hold` | an untracked file is not in the tree |
+| `test_every_allowed_shape_is_allowed_where_it_is_allowed` | an allowed value of another shape names the file it is allowed in |
+| `test_an_allowed_shape_outside_its_scope_is_a_finding` | the scope is a scope: the same value in another file is a finding |
 
-**`tests/identity_shape_registry.json`** — the 30 Latin-name pairs the scan
-reports, each with a category, a reason, and the exact files it is allowed
-in — **and two more that the scan no longer reports** (`Liangjian Duan`,
-`Yanlin Otani`, the published paper's authors, whose names appear only
-inside a quoted author string). The registry is also the tree's list of
-what it is allowed to carry, so a name allowed only because of *where* it
-is written is still a name, and it stays on the list.
+**`tests/identity_shape_registry.json`** — two tables. `allowed` holds the
+30 Latin-name pairs the scan reports, each with a category, a reason, and
+the exact files it is allowed in — **and two more that the scan no longer
+reports** (`Liangjian Duan`, `Yanlin Otani`, the published paper's
+authors, whose names appear only inside a quoted author string). The
+registry is also the tree's list of what it is allowed to carry, so a name
+allowed only because of *where* it is written is still a name, and it
+stays on the list.
+
+**`allowed_shapes` holds a value of another shape** — a number a test
+builds on purpose, say — with the same reason, the same category, and the
+same **file-scoped** exclusion. One entry today: the code-span witness's
+own premise (§4b).
 
 ### The mutation check
 
@@ -339,7 +356,58 @@ untracked at the time, and every mutation came back green. **The check is
 only meaningful against a tracked file**, and the seven mutations were
 re-run against `docs/acceptance/LC-P1-01-evidence.md`, which Git tracks.
 
-## 4b. What the suite said, before and after
+## 4b. The watch could not see its own list — and it took a merge to find out
+
+**This is the sharpest thing in this card, and it was found by someone
+else.** The commit went into the tree, and on the branch that merged it
+**two of the watch's own tests went red** — the watch reporting its own
+apparatus as a leak.
+
+**Why it happened.** The scan reads **Git's index**. Before this card's
+files were committed, they were not in the index, so **the scan never read
+them** — and every check run before the commit was measuring a tree that
+did not yet contain the watch. The registry lists every name the tree is
+allowed to carry; the witness builds the shapes it looks for; the record
+discusses the names the scan found. **The moment those three files became
+tracked, the watch saw them and called them leaks.**
+
+**This is a hole in how the work was checked, and the fix was in the
+check.** The mutation check had the same shape of blind spot: it applied
+its mutations to a file the scan reads, and it was right to — but the
+whole pre-commit verification was measuring a tree without the watch in
+it. **A witness that has not yet been committed has not yet been tested
+against the tree it will live in.**
+
+**The fix is an exclusion by path**, and the reason it is stated in the
+scanner rather than in the registry: **these files are the list, not a
+claim.** The exclusion is by path, so the names stay in the registry and
+the registry stays scoped — an allowed name is still a finding everywhere
+except the files that are *about* it. Listing the thirty names as
+"allowed in the registry file" would have said the opposite: that each of
+them may appear anywhere in the tree.
+
+**Two mechanisms, and both are watched.** A mutation that empties the
+apparatus exclusion turns the witness red on
+`test_the_tree_carries_no_identity_shape`; a mutation that makes the
+registry's scope apply everywhere turns it red on
+`test_an_allowed_shape_outside_its_scope_is_a_finding`. Both were run.
+
+**And the second red was a file this tree does not have.**
+`tests/test_next_batch_quoted_material.py` — the code-span witness's own
+file, on the branch that wrote it — carries `13901234567` as **the
+premise of its own check**: the shape inside a quoted span is not a
+finding, and the same shape stated in prose is. It is a premise, not a
+person, and it has to be written down for the check to be about it.
+
+**So the registry grew a second table.** `allowed` holds the
+personal-name shapes; **`allowed_shapes` holds a value of another shape**,
+with the same reason, the same category, and the same **file-scoped**
+exclusion — a number the code-span witness builds in its own file is that
+witness's premise, and the same number in a record is a finding. That was
+measured, not assumed: the same number written in a second file is
+reported.
+
+## 4c. What the suite said, before and after
 
 **The rule the tree works by: judge a red by asking what made it red.** The
 honest way to answer that here is to run the same suite on the same tree
@@ -383,7 +451,7 @@ the branch's history, not because of this work.** They are:
   same four were measured red with this card's nine edited records backed
   out**, so they are not this card's doing.
 
-## 4c. A rule this card brought back, and why it was missing here
+## 4d. A rule this card brought back, and why it was missing here
 
 **The pilot-records witness was red on this tree before this card started** —
 about a phone number nobody wrote. A commit id in a record's `Tree` line is
@@ -480,10 +548,15 @@ than asserted. The prose around each span is still searched.
 - `.github/ci-shards.json` — the new witness added to a shard, with its
   cost recorded as **0.0** pending a runner's measurement.
 - `tests/test_pilot_records_carry_no_names.py` — **the code-span rule,
-  carried over from `5187fe53`** (§4c). The witness was red on this tree
+  carried over from `5187fe53`** (§4d). The witness was red on this tree
   before this card started, about a phone number nobody wrote; the rule
   that answers it existed and was merged on another branch, and this card
   brought it here.
+- `scripts/identity_scan.py`, `tests/identity_shape_registry.json` and
+  this witness — **the watch's own apparatus, excluded by path** (§4b).
+  The registry grew a second table, `allowed_shapes`, so that a value of
+  another shape — the code-span witness's own premise — has a place to be
+  declared with its reason and its scope.
 
 **Not changed, deliberately:**
 
