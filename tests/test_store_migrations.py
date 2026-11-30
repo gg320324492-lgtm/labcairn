@@ -1168,6 +1168,10 @@ _GAP_ENVIRONMENT_WITHOUT_TEMP: dict[str, str] = {
     "SYSTEMROOT": os.environ.get("SYSTEMROOT", "C:/Windows"),
     "PYTHONIOENCODING": "utf-8",
     "PYTHONUTF8": "1",
+    # The unix name for the same thing. **A unix child still finds /tmp when
+    # this is unset**, which is why the arms that watch for the failure say
+    # on a unix host that it could not be produced there.
+    "TMPDIR": "",
 }
 
 #: The deadline every child process carries, in seconds.
@@ -1181,6 +1185,27 @@ from labcairn.db.migrations import upgrade_to_head, current_revision
 upgrade_to_head(sys.argv[1])
 print(current_revision(sys.argv[1]))
 """
+
+#: **Whether a child process can be denied a writable temporary directory.**
+#:
+#: On Windows the temporary directory is named by ``TEMP`` and ``TMP``, and a
+#: child that has neither finds none -- so the failure these arms watch for
+#: can be produced. On a unix host the name is ``TMPDIR``, and when that is
+#: not set either the interpreter falls back to ``/tmp``, which is writable:
+#: **a unix child cannot be denied a writable temporary directory.** The
+#: arms that watch for that failure therefore say so on a unix host rather
+#: than pass by accident, and what they did not check is named in the
+#: reason.
+_NO_WRITABLE_TEMP_IS_REACHABLE: Final = sys.platform == "win32"
+
+#: The reason the arms below carry on a host where the failure cannot be
+#: produced. **It names what did not run**, because a skip that hides the
+#: gap is the gap.
+_NO_WRITABLE_TEMP_REASON: Final = (
+    "a unix host always offers a writable temporary directory (/tmp), so a "
+    "child cannot be denied one, and the failure this arm watches for cannot "
+    "be produced here"
+)
 
 
 def _gap_child_environment(temp: Path | None) -> dict[str, str]:
@@ -1306,6 +1331,10 @@ def gap_store_at_0034(tmp_path: Path) -> Path:
     return db
 
 
+@pytest.mark.skipif(
+    not _NO_WRITABLE_TEMP_IS_REACHABLE,
+    reason=_NO_WRITABLE_TEMP_REASON,
+)
 def test_the_migration_needs_a_writable_temporary_directory(tmp_path: Path) -> None:
     """**P1 -- the rebuild needs somewhere writable to put its temporary file.**
 
@@ -1355,6 +1384,10 @@ def test_the_migration_needs_a_writable_temporary_directory(tmp_path: Path) -> N
     assert with_temp.stdout.strip() == _GAP_REVISION, with_temp.stdout
 
 
+@pytest.mark.skipif(
+    not _NO_WRITABLE_TEMP_IS_REACHABLE,
+    reason=_NO_WRITABLE_TEMP_REASON,
+)
 def test_a_failed_migration_leaves_a_store_the_next_connection_opens(
     tmp_path: Path,
 ) -> None:

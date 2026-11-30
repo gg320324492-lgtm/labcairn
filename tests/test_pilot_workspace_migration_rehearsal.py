@@ -536,7 +536,32 @@ def _load_records(root: Path) -> dict[str, str]:
 # The failure mode
 # --------------------------------------------------------------------------- #
 
+#: **Whether a child process can be denied a writable temporary directory.**
+#:
+#: On Windows the temporary directory is named by ``TEMP`` and ``TMP``, and a
+#: child that has neither finds none -- so the failure these arms watch for
+#: can be produced. On a unix host the name is ``TMPDIR``, and when that is
+#: not set either the interpreter falls back to ``/tmp``, which is writable:
+#: **a unix child cannot be denied a writable temporary directory.** The
+#: arms that watch for that failure therefore say so on a unix host rather
+#: than pass by accident, and what they did not check is named in the
+#: reason.
+_NO_WRITABLE_TEMP_IS_REACHABLE: Final = sys.platform == "win32"
 
+#: The reason the arms below carry on a host where the failure cannot be
+#: produced. **It names what did not run**, because a skip that hides the
+#: gap is the gap.
+_NO_WRITABLE_TEMP_REASON: Final = (
+    "a unix host always offers a writable temporary directory (/tmp), so a "
+    "child cannot be denied one, and the failure this arm watches for cannot "
+    "be produced here"
+)
+
+
+@pytest.mark.skipif(
+    not _NO_WRITABLE_TEMP_IS_REACHABLE,
+    reason=_NO_WRITABLE_TEMP_REASON,
+)
 def test_the_operation_fails_without_a_writable_temporary_path(
     tmp_path: Path,
     repo_root: Path,
@@ -655,6 +680,10 @@ def _run_child(
     )
 
 
+@pytest.mark.skipif(
+    not _NO_WRITABLE_TEMP_IS_REACHABLE,
+    reason=_NO_WRITABLE_TEMP_REASON,
+)
 def test_a_failed_operation_leaves_a_stray_table_the_next_connection_can_open(
     tmp_path: Path,
     repo_root: Path,
@@ -745,6 +774,10 @@ def test_a_failed_operation_leaves_a_stray_table_the_next_connection_can_open(
     )
 
 
+@pytest.mark.skipif(
+    not _NO_WRITABLE_TEMP_IS_REACHABLE,
+    reason=_NO_WRITABLE_TEMP_REASON,
+)
 def test_the_next_connection_recovers_the_failed_operation(
     tmp_path: Path,
     repo_root: Path,
@@ -835,6 +868,10 @@ def test_the_next_connection_recovers_the_failed_operation(
     assert integrity == "ok", "the store the next connection wrote to is not sound"
 
 
+@pytest.mark.skipif(
+    not _NO_WRITABLE_TEMP_IS_REACHABLE,
+    reason=_NO_WRITABLE_TEMP_REASON,
+)
 def test_the_store_size_decides_whether_the_operation_fails(
     tmp_path: Path,
     repo_root: Path,
