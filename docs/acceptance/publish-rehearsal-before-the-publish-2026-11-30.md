@@ -681,7 +681,7 @@ The figures this record prints are the record's own. The tool reproduces
 them, and the reproduction was measured — at the tree named below, on this
 machine, with the project's own interpreter.
 
-**The tree the reproduction was measured at:** `9a005bbd` — the commit
+**The tree the reproduction was measured at:** `a30ea3a2` — the commit
 that put the tool and its witness in the tree, on `claude/batch-22-cards`.
 The measurement was taken against `8b22ec14` as the candidate and
 `6b8e09fd` as the published tip, the same pair §1 and §2 measure.
