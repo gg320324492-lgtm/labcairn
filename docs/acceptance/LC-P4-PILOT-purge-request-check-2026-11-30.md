@@ -63,6 +63,50 @@ the alternative record and holds only the correct item — so the arm stayed
 green even when no replacement had been made at all; it now finds its own
 block by the record name in the header.
 
+## After the owner sends it: how the purge is confirmed
+
+**Sending is the owner's action, and confirming is the tool's.** Once the
+request has gone out, the question is whether the host really removed the
+objects -- and the evidence is the host's and only the host's. The tree
+saying it holds nothing proves nothing about a host that still serves the
+objects by their ids: measured on 2026-11-30, both leaked objects answered
+HTTP 200 through the host's own git-blob API while the local tree had
+already rewritten them out of its own history.
+
+`scripts/check_purge_confirmation.py` is that half. It **re-runs this
+checker** (loaded as a module, not a second copy of it) to establish which
+objects the request vouches for, then **asks the host for each of them** --
+the blob by its id, the commit by its id, and the raw path at that commit,
+the three ways the 2026-11-30 measurement asked. **404 is the only answer
+that means gone.** A 200 says still served; anything else -- a 500, a 302,
+a refused connection -- is *not evidence of either*, and the tool refuses
+rather than guessing. The exit code is 0 when every ask came back 404, 1
+when at least one came back 200, and 2 when the tool refused.
+
+**The body is never read.** The bytes that come back are the material the
+rewrite exists to keep out of this tree, so the connection is closed with
+the status in hand and nothing is decoded or written. A witness
+(`tests/test_purge_confirmation.py`) runs the tool against a service on
+localhost whose answers the witness writes down, and records whether the
+service's 4 MiB body could be written at all -- a client that read the
+body lets every write through.
+
+**The one command after the send**, with the corrected request's ids:
+
+```
+python scripts/check_purge_confirmation.py
+```
+
+It reads the same records this check reads, so there is no second request
+text to keep in step with the first. A local run against the real host
+measures the host; a run against a local service measures the tool.
+
+**The chain, end to end.** Check the request (`check_purge_request.py`,
+exit 0) -> the owner sends it -> confirm (`check_purge_confirmation.py`,
+exit 0). A confirmation of a request the checker refuses is a confirmation
+of nothing, so the confirmation runs the check first and refuses before it
+asks the host about anything.
+
 ## The environment, and what it is not
 
 Two failures were the machine, not the tree, and both are recorded rather
