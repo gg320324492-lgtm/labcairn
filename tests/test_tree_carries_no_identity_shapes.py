@@ -67,6 +67,7 @@ import sys
 from typing import Any, Final, cast
 
 import pytest
+from deadline_support import bounded_git
 
 REPO_ROOT: Final = pathlib.Path(__file__).resolve().parents[1]
 
@@ -235,12 +236,11 @@ def test_an_allowed_shape_outside_its_scope_is_a_finding(
     names one file, and the same value written in a second file — and the
     answer is read from the scanner's own product.
     """
-    import subprocess
     import tempfile
 
     with tempfile.TemporaryDirectory() as directory:
         scratch = pathlib.Path(directory)
-        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        bounded_git(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
         (scratch / "tests").mkdir()
         (scratch / "holder.md").write_text("kept\n", encoding="utf-8")
         (scratch / "other.md").write_text("kept\n", encoding="utf-8")
@@ -267,7 +267,7 @@ def test_an_allowed_shape_outside_its_scope_is_a_finding(
         (scratch / "other.md").write_text(
             "Participant 13901234567 was the contact.\n", encoding="utf-8"
         )
-        subprocess.run(["git", "-C", str(scratch), "add", "."], check=True, capture_output=True)
+        bounded_git(["git", "-C", str(scratch), "add", "."], check=True, capture_output=True)
         found = scan_module.scan(scratch)
 
     assert "tests/holder.md" not in found, (
@@ -405,12 +405,9 @@ def test_the_scanner_reports_a_shape_it_was_asked_to_find() -> None:
         (scratch / "leak.md").write_text("The owner is Mr. Jingtian Qiao.\n", encoding="utf-8")
         # Git's index is what the scanner reads, so the scratch tree has
         # to have one. A file that is not tracked is not in the tree.
-        import subprocess
 
-        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
-        subprocess.run(
-            ["git", "-C", str(scratch), "add", "leak.md"], check=True, capture_output=True
-        )
+        bounded_git(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        bounded_git(["git", "-C", str(scratch), "add", "leak.md"], check=True, capture_output=True)
         found = scan_module.scan(scratch)
 
     assert found, (
@@ -482,12 +479,11 @@ def test_the_scan_does_not_see_a_file_the_repository_does_not_hold() -> None:
     file: the first attempt put the shapes in this card's own record,
     which was untracked at the time, and every mutation came back green.
     """
-    import subprocess
     import tempfile
 
     with tempfile.TemporaryDirectory() as directory:
         scratch = pathlib.Path(directory)
-        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        bounded_git(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
         (scratch / "untracked.md").write_text("The owner is Mr. Jingtian Qiao.\n", encoding="utf-8")
         found = scan_module.scan(scratch)
     assert not found, (
@@ -632,15 +628,14 @@ def test_the_scanner_reads_git_s_index_rather_than_the_working_tree() -> None:
     The check is built here: a scratch repository with one tracked file
     and one untracked file, and the scanner's own answer is read.
     """
-    import subprocess
     import tempfile
 
     with tempfile.TemporaryDirectory() as directory:
         scratch = pathlib.Path(directory)
-        subprocess.run(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
+        bounded_git(["git", "init", "--quiet", str(scratch)], check=True, capture_output=True)
         (scratch / "tracked.md").write_text("kept\n", encoding="utf-8")
         (scratch / "scratch.md").write_text("The owner is Mr. Jingtian Qiao.\n", encoding="utf-8")
-        subprocess.run(
+        bounded_git(
             ["git", "-C", str(scratch), "add", "tracked.md"], check=True, capture_output=True
         )
         found = scan_module.scan(scratch)
