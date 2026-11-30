@@ -1,0 +1,269 @@
+{
+  "schema": "labcairn-identity-shape-registry/v1",
+  "read_at": "2026-12-01",
+  "what_this_is": "The Latin-script personal-name shapes the tree is allowed to carry, each with the category that allows it and the exact files it is allowed in. The scanner in scripts/identity_scan.py reports every pair whose two words are never written in lower case anywhere in the tree; this registry says which of those pairs are legitimate where they are, and nothing else is. An entry with a name but no reason is not an exclusion, it is a hole in the watch, and tests/test_tree_carries_no_identity_shapes.py says so.",
+  "shapes": [
+    "cn-id",
+    "cn-mobile",
+    "email",
+    "grant-no",
+    "latin-name",
+    "long-no",
+    "orcid",
+    "windows-account"
+  ],
+  "categories": {
+    "third-party attribution": "A copyright line in NOTICE, in a bundled licence file, in an upstream project's own terms, or in an ADR's dependency table names the upstream author of the code. Removing it breaks the licence the grant depends on, and the name is public in the upstream project's own repository. It identifies the author of a dependency, not a participant in this project.",
+    "published-paper attribution": "The three real-paper fixtures are CC BY 4.0, and that licence requires the title, the authors and the source to be named. The authors of a published paper are named in the paper itself.",
+    "font and package name": "A font family, a package name or a technical term of art that happens to be two capitalised words. It names a thing, not a person.",
+    "the copyright holder": "The root LICENSE carries the copyright line the owner confirmed on 2026-11-06, and tests/test_readme_accuracy.py asserts that exact line. It is a legal attribution the grant depends on, and it names the person who owns the work rather than a participant in the trial.",
+    "the owner's own review designation": "The trial records name a reviewer. The owner's ruling of 2026-11-21 replaced that personal designation with the project's own name, and the personal name is kept only as the historical record of what it replaced. Removing it would falsify the history the records exist to preserve. THIS ENTRY IS CONTESTED and is listed in docs/acceptance/LC-P4-PILOT-tree-wide-identity-shapes-2026-12-01.md as needing the owner's own ruling: the repository is public, and the tree's rule is that a label carrying a person's name is material."
+  },
+  "allowed": {
+    "Alexander Roshal": {
+      "category": "third-party attribution",
+      "reason": "The 7-Zip licence's own copyright line, quoted verbatim in the licence file the tree bundles.",
+      "paths": [
+        "shell/licenses/7ZIP-LICENSE.txt"
+      ]
+    },
+    "American Mathematical": {
+      "category": "font and package name",
+      "reason": "The American Mathematical Society's imprint line inside a bundled font's licence notice; it names an organisation, not a person.",
+      "paths": [
+        "NOTICE",
+        "docs/acceptance/LC-P1-14-release-contents.md"
+      ]
+    },
+    "Ben Noordhuis": {
+      "category": "third-party attribution",
+      "reason": "The author's copyright line in the bundled node_modules terms NOTICE.",
+      "paths": [
+        "NOTICE"
+      ]
+    },
+    "Bitstream Vera": {
+      "category": "font and package name",
+      "reason": "The Bitstream Vera font family named in the font licence audit and the bundled font notices; it names a typeface.",
+      "paths": [
+        "docs/acceptance/LC-P1-14-font-licence-audit.md",
+        "docs/acceptance/LC-P1-14-release-contents.md",
+        "docs/adr/ADR-0012-chart-rendering-library.md",
+        "docs/adr/ADR-0013-report-export-libraries.md",
+        "docs/plans/LC-P1-10-task-breakdown.md",
+        "pyproject.toml"
+      ]
+    },
+    "Cascadia Mono": {
+      "category": "font and package name",
+      "reason": "A monospace font family named in the report's own CSS font stack.",
+      "paths": [
+        "src/labcairn/reports/render/html.py"
+      ]
+    },
+    "Creative Commons": {
+      "category": "font and package name",
+      "reason": "The licence organisation named in the release workflow and in a dependency's licence line; it names an organisation.",
+      "paths": [
+        ".github/workflows/release.yml",
+        "docs/adr/ADR-0008-pdf-ingestion-library.md"
+      ]
+    },
+    "Dmitry Shkarin": {
+      "category": "third-party attribution",
+      "reason": "The NSIS author's copyright line in the bundled NSIS licence file.",
+      "paths": [
+        "shell/licenses/NSIS7Z-LICENSE.txt"
+      ]
+    },
+    "Donald Stufft": {
+      "category": "third-party attribution",
+      "reason": "The author's copyright line in the bundled node_modules terms NOTICE.",
+      "paths": [
+        "NOTICE"
+      ]
+    },
+    "Ethan Arrowood": {
+      "category": "third-party attribution",
+      "reason": "The undici package author's copyright line in the bundled node_modules terms NOTICE and in the shell's own terms test.",
+      "paths": [
+        "NOTICE",
+        "shell/test/shell-tree-terms.test.mjs"
+      ]
+    },
+    "Facebook Inc": {
+      "category": "third-party attribution",
+      "reason": "The copyright holder line in the bundled 7-Zip licence file.",
+      "paths": [
+        "shell/licenses/7ZIP-LICENSE.txt"
+      ]
+    },
+    "Hsiaoming Yang": {
+      "category": "third-party attribution",
+      "reason": "The mistune author's copyright line, quoted from the dependency's own LICENSE in the ADR's dependency table.",
+      "paths": [
+        "docs/adr/ADR-0013-report-export-libraries.md"
+      ]
+    },
+    "Igor Pavlov": {
+      "category": "third-party attribution",
+      "reason": "The zlib author's copyright line in the bundled licence files and in the bundled node_modules terms NOTICE.",
+      "paths": [
+        "NOTICE",
+        "shell/licenses/7ZIP-LICENSE.txt",
+        "shell/licenses/NSIS7Z-LICENSE.txt",
+        "shell/test/installer-binaries.test.mjs"
+      ]
+    },
+    "Josh Junon": {
+      "category": "third-party attribution",
+      "reason": "The express package author's copyright line in the bundled node_modules terms NOTICE.",
+      "paths": [
+        "NOTICE"
+      ]
+    },
+    "Kolmogorov Complexity": {
+      "category": "font and package name",
+      "reason": "A named information-theoretic concept that is the title of a paper in the retrieval fixture's ground truth.",
+      "paths": [
+        "tests/fixtures/retrieval/ground_truth.json"
+      ]
+    },
+    "Liangjian Duan": {
+      "category": "published-paper attribution",
+      "reason": "The author list of the published arXiv paper the fixture is, required by the CC BY 4.0 licence the fixture is redistributed under. The name appears in the record's quoted author string, so the scan does not report it at all; the entry is kept because the registry is also the tree's list of what it is allowed to carry, and a name allowed only because of where it is written is still a name.",
+      "paths": [
+        "tests/fixtures/papers/MANIFEST.md"
+      ]
+    },
+    "Matteo Collina": {
+      "category": "third-party attribution",
+      "reason": "The author's copyright line in the bundled node_modules terms NOTICE.",
+      "paths": [
+        "NOTICE"
+      ]
+    },
+    "Mersenne Twister": {
+      "category": "font and package name",
+      "reason": "The name of the pseudo-random number generator the charting ADR discusses.",
+      "paths": [
+        "docs/adr/ADR-0012-chart-rendering-library.md"
+      ]
+    },
+    "Michal Kosmulski": {
+      "category": "third-party attribution",
+      "reason": "The author's copyright line in the bundled node_modules terms NOTICE and in the release-contents record that quotes it.",
+      "paths": [
+        "NOTICE",
+        "docs/acceptance/LC-P1-14-release-contents.md"
+      ]
+    },
+    "Moe Ghoul": {
+      "category": "third-party attribution",
+      "reason": "The author's copyright line in the bundled LGPL licence file.",
+      "paths": [
+        "shell/licenses/LGPL-2.1.txt"
+      ]
+    },
+    "Nimbus Roman": {
+      "category": "font and package name",
+      "reason": "The URW++ font family named in the bundled font notices and in the release-contents record that quotes them.",
+      "paths": [
+        "NOTICE",
+        "docs/acceptance/LC-P1-14-release-contents.md"
+      ]
+    },
+    "Nullsoft Scriptable": {
+      "category": "third-party attribution",
+      "reason": "The NSIS project's own name at the head of its bundled licence file.",
+      "paths": [
+        "shell/licenses/STDOUTILS-LGPL-CLARIFICATION.txt"
+      ]
+    },
+    "Pub Companies": {
+      "category": "font and package name",
+      "reason": "The 'Public Companies' phrase inside a bundled font's licence notice; it names a category, not a person.",
+      "paths": [
+        "NOTICE",
+        "docs/acceptance/LC-P1-14-release-contents.md"
+      ]
+    },
+    "Shay Hill": {
+      "category": "third-party attribution",
+      "reason": "The docx2python package author's name in the upstream study record.",
+      "paths": [
+        "docs/research/upstream-study/docx2python.md"
+      ]
+    },
+    "Sindre Sorhus": {
+      "category": "third-party attribution",
+      "reason": "The author's copyright line in the bundled node_modules terms NOTICE.",
+      "paths": [
+        "NOTICE"
+      ]
+    },
+    "Steve Canny": {
+      "category": "third-party attribution",
+      "reason": "The python-docx author's copyright line, quoted from the dependency's own LICENSE in the ADR's dependency table and in pyproject.toml's dependency note.",
+      "paths": [
+        "docs/adr/ADR-0013-report-export-libraries.md",
+        "pyproject.toml"
+      ]
+    },
+    "Taneli Hukkinen": {
+      "category": "third-party attribution",
+      "reason": "The mdformat author's copyright line, quoted from the dependency's own LICENSE in the ADR's dependency table.",
+      "paths": [
+        "docs/adr/ADR-0013-report-export-libraries.md"
+      ]
+    },
+    "Vladimir Volovich": {
+      "category": "third-party attribution",
+      "reason": "The font author's copyright line in the bundled font notices and in the release-contents record that quotes it.",
+      "paths": [
+        "NOTICE",
+        "docs/acceptance/LC-P1-14-release-contents.md"
+      ]
+    },
+    "Wei Dai": {
+      "category": "third-party attribution",
+      "reason": "The NSIS author's copyright line in the bundled NSIS licence file.",
+      "paths": [
+        "shell/licenses/NSIS7Z-LICENSE.txt"
+      ]
+    },
+    "Xiaoqi Zhushou": {
+      "category": "the owner's own review designation",
+      "reason": "The trial records name a reviewer; the owner's ruling of 2026-11-21 replaced the personal designation with the project's own name and kept the personal name only as the historical record of what it replaced. CONTESTED: this repository is public, the tree's rule is that a label carrying a person's name is material, and this name is therefore an exposure that the owner has been asked to rule on in docs/acceptance/LC-P4-PILOT-tree-wide-identity-shapes-2026-12-01.md. It is listed here so the watch is honest about what it lets through, not because the exposure is settled.",
+      "paths": [
+        "docs/README.md",
+        "docs/acceptance/LC-P3-08-review-2026-11-22-1.md",
+        "docs/acceptance/LC-P3-08-reviewer-form-2026-11-14.md",
+        "docs/acceptance/LC-P3-08-trial-protocol-2026-11-14.md",
+        "docs/changelog/phase-3.md",
+        "docs/handoff/CURRENT.md"
+      ]
+    },
+    "Yanlin Otani": {
+      "category": "published-paper attribution",
+      "reason": "The author list of the published arXiv paper the fixture is, required by the CC BY 4.0 licence the fixture is redistributed under. The name appears in the record's quoted author string, so the scan does not report it at all; the entry is kept because the registry is also the tree's list of what it is allowed to carry, and a name allowed only because of where it is written is still a name.",
+      "paths": [
+        "tests/fixtures/papers/MANIFEST.md"
+      ]
+    },
+    "Yann Collet": {
+      "category": "third-party attribution",
+      "reason": "The zstd author's copyright line in the bundled 7-Zip licence file.",
+      "paths": [
+        "shell/licenses/7ZIP-LICENSE.txt"
+      ]
+    },
+    "Yusuke Shinyama": {
+      "category": "third-party attribution",
+      "reason": "The pdfminer.six author's copyright line, quoted from the dependency's own LICENSE in the ADR's dependency table.",
+      "paths": [
+        "docs/adr/ADR-0008-pdf-ingestion-library.md"
+      ]
+    }
+  }
+}

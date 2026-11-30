@@ -565,7 +565,7 @@ under the root"*), and the skip was never removed.
 
 **I measured it, with a control.** `C:` on this machine generates 8.3 short
 names; `E:` does not. I made a directory whose short spelling is
-`C:\Users\pc\AppData\Local\Temp\G5-A-V~1` and pointed the demonstration's
+`C:\Users\<account>\AppData\Local\Temp\G5-A-V~1` and pointed the demonstration's
 `TEMP`/`TMP` at it, so the defect's trigger is really present.
 
 | | Result |

@@ -736,6 +736,15 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # Every Han run in the tree, registered by digest, length and class: what
     # the Chinese *is*, and not only how much of it there is.
     "test_chinese_run_classes.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The other half of the desensitisation rule: no tracked file carries a
+    # Latin-script personal name, an email address, a phone number, a
+    # national id number, an ORCID, a grant number or a Windows account name
+    # in a path. The three watches above hold the rule for Han runs, and
+    # nothing held it for the shapes a name takes in the records' own
+    # language. Its clause is the repository gates, because it watches the
+    # repository's own files against a registry that says why each of the
+    # names the tree is allowed to carry is allowed.
+    "test_tree_carries_no_identity_shapes.py": (REPOSITORY_CLASS, "repository-gate"),
     # The revisions the records cite: a hash the tree's own documents name
     # must be a revision the tree has, and the rewrite that re-pointed
     # seventy-two of them had no witness that could notice a wrong digit.

@@ -312,7 +312,7 @@ demonstration on Windows:
 | Measurement | Result |
 |---|---|
 | `git merge-base --is-ancestor 6220a08 HEAD` (`ff59b62` = *"A new file under a short-spelled root is under the root"*) | **it is an ancestor of `1255ddf`** |
-| the product's own path layer, a **new** file declared with the **short** spelling under a short-spelled root, on a volume that has 8.3 names (`C:\Users\pc\AppData\Local\Temp` → `A-VERY~1`) | **accepted**, key `outputs/summary.md` — the defect's shape is REFUSED no more |
+| the product's own path layer, a **new** file declared with the **short** spelling under a short-spelled root, on a volume that has 8.3 names (`C:\Users\<account>\AppData\Local\Temp` → `A-VERY~1`) | **accepted**, key `outputs/summary.md` — the defect's shape is REFUSED no more |
 | the same probe on the `E:` volume | NOT MEASURED — that volume generates no 8.3 short names, which is why the repository's own tests skip there |
 | **the skip removed** (`KNOWN_DEFECT_ON_WINDOWS` emptied) and `tests/test_earlier_exit_demos.py` run | **6 passed** — G1's, G2's and G2-uncertain demonstrations all hold on Windows at this commit |
 
@@ -670,7 +670,7 @@ was re-measured. The two reds reported above are the clean ones.
   suite that runs it. **NOT MEASURED** for the web half of LC-P1-14 clause 4.
 - **The 8.3 short-name property on this volume.** The `E:` volume generates no
   8.3 short names, so `tests/test_security_paths.py`'s two 8.3 witnesses skip
-  here. I measured the property directly against `C:\Users\pc\AppData\Local\Temp`,
+  here. I measured the property directly against `C:\Users\<account>\AppData\Local\Temp`,
   which does have them, and against the product's own `canonicalize`.
 - **The documents, the NOTICE, the release contents, the review dossier and
   the font licence audit (T06–T08).** These are outside the clauses this
@@ -898,9 +898,9 @@ which is why the repository's own tests skip there).
 
 | | the pre-fix `paths.py` (6220a08^) | the current `paths.py` at `5cd349c` |
 |---|---|---|
-| long spelling | `C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test` | the same |
-| short spelling | `C:\Users\pc\AppData\Local\Temp\A-VERY~1` | the same |
-| **NEW file, short spelling** | **REFUSED** — `outside_every_root: C:\Users\pc\AppData\Local\Temp\A-VERY~1\outputs\summary.md is not under root 'root-1' (C:\Users\pc\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test)` | **accepted**, key `outputs/summary.md` |
+| long spelling | `C:\Users\<account>\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test` | the same |
+| short spelling | `C:\Users\<account>\AppData\Local\Temp\A-VERY~1` | the same |
+| **NEW file, short spelling** | **REFUSED** — `outside_every_root: C:\Users\<account>\AppData\Local\Temp\A-VERY~1\outputs\summary.md is not under root 'root-1' (C:\Users\<account>\AppData\Local\Temp\a-very-long-directory-name-for-the-short-name-test)` | **accepted**, key `outputs/summary.md` |
 | existing file, short spelling | REFUSED | accepted, key `existing.md` |
 
 **The defect was real, and it is gone.** And the skip that waited for it is

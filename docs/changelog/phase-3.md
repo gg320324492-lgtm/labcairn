@@ -496,7 +496,7 @@ container and [the archives index](../../CHANGELOG.md#archives).
 - **Install → launch → uninstall → reinstall, measured on the real NSIS
   install.** The `dist3` installer (sha256 `9805be54…55c4`, hash re-verified
   before the drill) installed silently per-user to
-  `C:\Users\pc\AppData\Local\Programs\LabCairn` with the frozen backend,
+  `C:\Users\<account>\AppData\Local\Programs\LabCairn` with the frozen backend,
   web bundle and both supply templates in `resources/` — and **did not
   start as-installed**: with no supply named, the shell refuses in ~1.1 s
   with the designed `LABCAIRN_SHELL_CLI` refusal, because the installer
