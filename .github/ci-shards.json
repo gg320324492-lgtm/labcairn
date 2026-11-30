@@ -44,7 +44,8 @@
         "tests/test_analysis_grouped.py",
         "tests/test_docx_edit_refusal.py",
         "tests/test_cli_support.py",
-        "tests/test_evidence_retrieval.py"
+        "tests/test_evidence_retrieval.py",
+        "tests/test_api_refusal_words.py"
       ],
       [
         "tests/test_outsider_claim_count.py",
@@ -324,7 +325,8 @@
         "tests/test_provider_capabilities.py",
         "tests/test_security_listing_canonical.py",
         "tests/test_material_version.py",
-        "tests/test_analysis_report_build.py"
+        "tests/test_analysis_report_build.py",
+        "tests/test_api_refusal_words.py"
       ],
       [
         "tests/test_api.py",
@@ -829,7 +831,8 @@
       "test_workbench_real_browser.py": 0.66,
       "test_workbench_serve_helper.py": 16.65,
       "test_workspace_boundaries.py": 0.01,
-      "test_workspace_path_length.py": 0.54
+      "test_workspace_path_length.py": 0.54,
+      "test_api_refusal_words.py": 0.0
     },
     "windows-latest": {
       "test_access_grant_schema.py": 4.82,
@@ -1097,7 +1100,8 @@
       "test_workbench_real_browser.py": 1.07,
       "test_workbench_serve_helper.py": 56.49,
       "test_workspace_boundaries.py": 1.08,
-      "test_workspace_path_length.py": 0.87
+      "test_workspace_path_length.py": 0.87,
+      "test_api_refusal_words.py": 0.0
     }
   },
   "previous": {
