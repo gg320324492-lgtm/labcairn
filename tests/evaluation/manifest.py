@@ -141,6 +141,7 @@ CLAUSES: Final[dict[str, str]] = {
         "simulated crash between file change and operation confirmation"
     ),
     "untrusted-instructions": "untrusted document instructions",
+    "refusal-wording": "a refusal's own words are quoted by a witness",
     # The end-to-end class.
     "fresh-install": "fresh install",
     "cli-task": "CLI task",
@@ -293,6 +294,13 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_cli_report_gate_rendering.py": ("e2e", "cli-task"),
     "test_cli_path_refused_catch.py": ("negative", "path-traversal"),
     "test_cli_refusal_enumeration.py": ("negative", "missing-material"),
+    # The API's refusals watched on the words the product writes, the way
+    # the CLI's enumeration watches the CLI's. The witnesses that reach the
+    # API's routes quote the reason a caller branches on and not the
+    # sentence a person reads, so a message that changed its words while its
+    # reason did not would pass every one of them. Negative, because the
+    # property is that the refusal says what it says.
+    "test_api_refusal_words.py": ("negative", "refusal-wording"),
     "test_cli_serve_bind_refusal.py": ("negative", "path-traversal"),
     "test_cli_workspace_refusals.py": ("negative", "path-traversal"),
     "test_developer_launch.py": ("integration", "fresh-install"),
