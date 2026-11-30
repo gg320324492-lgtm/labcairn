@@ -273,6 +273,22 @@ describe('the ingests it offers', () => {
       await ingestWith(fields.label, fields.button)
 
       expect(await screen.findByText(/The service refused this ingest:/)).toBeInTheDocument()
+      // The service's own sentence, not the panel's summary of it: which
+      // refusal it was is the fact a reader acts on.
+      if (fields.label === 'Ingest a slide deck') {
+        expect(
+          screen.getByText(
+            /the deck at the named resource key could not be read as a PowerPoint container\./,
+          ),
+        ).toBeInTheDocument()
+        expect(screen.getByText(/Nothing was indexed\./)).toBeInTheDocument()
+      } else {
+        expect(
+          screen.getByText(
+            /the policy denied reading the meeting container at the named resource key\./,
+          ),
+        ).toBeInTheDocument()
+      }
       // The panel said refused, not done: a refusal drawn as a count would
       // be a success nobody sent.
       expect(screen.queryByText(fields.done)).toBeNull()

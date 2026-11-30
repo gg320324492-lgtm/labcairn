@@ -195,7 +195,39 @@ describe('the delivery centre', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/The service refused that/)
+    // The service's own sentence, not the centre's summary of it: that no
+    // review decision stands is the fact a reader acts on. (The reason code
+    // is not drawn here — see the record: the quality panel draws it, this
+    // banner does not, and the difference is watched where it is.)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /no review decision stands for this round\./,
+    )
     expect(screen.queryByText(/bound by dossier/)).toBeNull()
+  })
+
+  it('falls back to the fixture when the preview is declined, and says so', async () => {
+    previewStatus = 403
+    previewAnswer = {
+      reason: 'arguments_invalid',
+      message: 'no review decision stands for this round.',
+    }
+    render(<DeliveryCenterView />)
+
+    // The preview's refusal is swallowed by the fallback (see the record:
+    // `readPreview` catches and returns the fixture), so what is watched
+    // here is what the centre does with a refusal it did not show: it draws
+    // the sample counts, and the note says the service did not answer — a
+    // centre that claimed live data beside a refusal would be a lie about
+    // the only measure it had.
+    expect(await screen.findByText(/Fixture data/)).toBeInTheDocument()
+    expect(screen.queryByText(/Live data/)).toBeNull()
+    // The counts are the sample fixture's, drawn as the service would draw
+    // them, and the numbers are split across the strong elements the counts
+    // are labelled in.
+    const preview = screen.getByRole('region', { name: 'Apply preview' })
+    expect(preview).toHaveTextContent('3 applied')
+    expect(preview.getAttribute('data-applied')).toBe('3')
+    expect(screen.getByText(/Affected paragraphs: ¶2, ¶4, ¶7/)).toBeInTheDocument()
   })
 
   it('shows the cancel button only while the apply is running, and it asks the route', async () => {

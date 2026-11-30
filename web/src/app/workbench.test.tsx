@@ -77,6 +77,45 @@ describe('the views', () => {
     expect(screen.getAllByText('retrieve').length).toBeGreaterThan(0)
   })
 
+  it('says the service did not answer, in the service’s words, and still draws the rest', async () => {
+    // The health read is the one every other read is compared against: it
+    // failed, and the page does not blank — the panels that could be drawn
+    // are drawn, and the banner carries the service's own sentence rather
+    // than a generic "offline".
+    const realFetch = fake.fetch
+    vi.stubGlobal(
+      'fetch',
+      async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url = (
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+        ).replace(/^\/api/, '')
+        if (url === '/health') {
+          return new Response(
+            JSON.stringify({
+              reason: 'service_unavailable',
+              message: 'the service is not answering on this port.',
+            }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return realFetch(input, init)
+      },
+    )
+    render(<App />)
+
+    expect(
+      await screen.findByText(
+        'The local service did not answer: the service is not answering on this port.',
+      ),
+    ).toBeInTheDocument()
+    // The rest of the page is the service's answer where it has one.
+    expect(
+      await screen.findByRole('heading', {
+        name: 'What the sediment record says about the winter',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('reads the event stream, and says how it is connected', async () => {
     render(<App />)
 
