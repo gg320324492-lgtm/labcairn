@@ -498,7 +498,7 @@ def a_revisions_walk_body(script: Path) -> int:
     **So it is read out of the source instead, and that has to be true
     rather than plausible.** It was checked against six runs on 2026-11-29:
     the walk body at ``b2d0001``, ``4b0d4926``, ``cc1a4bdc`` and ``783a2ed1``
-    is 80 and the call-site count there is 81; the walk body at ``6b4a8c6``
+    is 80 and the call-site count there is 81; the walk body at ``7c138f9``
     and at the tip is 83 and the call-site count is 84. **The call sites that
     sit inside a loop are counted once**, which is what the runs show: the
     loops the walk body has run a fixed number of times by the time it

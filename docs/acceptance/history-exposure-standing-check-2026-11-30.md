@@ -171,7 +171,7 @@ not.**
 
 The cost table in `.github/ci-shards.json` carries this file at **0.0**
 pending a runner's measurement, the same as the tool's witness was carried
-when it was registered (`393937e2`). The integrating session re-measures it.
+when it was registered (`bdba9369`). The integrating session re-measures it.
 
 ## 5. A check that skips must not look green
 
@@ -283,7 +283,7 @@ are outside this check:**
   be worked around.
 
 **What the pin is anchored to.** Every figure in this record was measured at
-`da58d514cff2e91e20d38f0bdef2011092fa3fe3`. A claim about one commit does not
+`56c7aa9899fd28e651ac2f1b6c74a2628528d49a`. A claim about one commit does not
 carry to another unless the bytes it depends on did not change.
 
 **The anchor moved once, and the re-measurement is the point.** The figures were

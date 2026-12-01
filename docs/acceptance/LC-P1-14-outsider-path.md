@@ -35,10 +35,10 @@ quoted; the run's own command lines, exit codes and seconds are in §4.
 | The run | the **reviewer mode** makes **118 checks**, all held, in **4580.5 s** — of which the whole suite in the clone is 4510.8 s (§4) |
 
 **The run above is the re-measurement of 2026-11-30.** The earlier run it
-replaces was made on 2026-11-28 at `6b4a8c6`, and the **reviewer mode** made
+replaces was made on 2026-11-28 at `7c138f9`, and the **reviewer mode** made
 **118 checks** in **6619.3 s** there. **The count did not move and the seconds
 did**, which is what the tree says it should: the walk body has the same
-**84** `recorder.check` call sites at `6b4a8c6` and at `da58d514`, and
+**84** `recorder.check` call sites at `7c138f9` and at `da58d514`, and
 `README.md` and `README.zh-CN.md` are byte-identical across the two, so the
 walk makes the same number of claims at either commit. What changed between
 them is inside the script — a `TypedDict` for the recomputation, a boolean

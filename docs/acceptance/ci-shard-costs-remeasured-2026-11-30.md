@@ -13,19 +13,19 @@ anchored to the commit it was measured at.
 costs balance on: the six-shard partition reaches a balance factor of 1.000
 on both platforms, the slowest shard is 1368.7 s on Windows and 371.5 s on
 Ubuntu, and the costs are re-measured on a runner and anchored at
-`da58d514cff2e91e20d38f0bdef2011092fa3fe3`.**
+`56c7aa9899fd28e651ac2f1b6c74a2628528d49a`.**
 
 ## What was measured, and where it came from
 
 | what | value |
 |---|---|
 | the run the costs come from | `46361825965` (`python`, `pull_request`) |
-| the run's head commit | `da58d514cff2e91e20d38f0bdef2011092fa3fe3` |
+| the run's head commit | `56c7aa9899fd28e651ac2f1b6c74a2628528d49a` |
 | the run's conclusion | `success` |
 | the runners | `ubuntu-latest` and `windows-latest`, GitHub-hosted, one runner per shard leg |
 | the command that read them out | `python .github/remeasure_shards.py 46361825965` |
 | where the seconds come from | each shard job's log, where `pytest --durations=0` puts the per-file seconds |
-| the shard file's `measured_at` now | `da58d514cff2e91e20d38f0bdef2011092fa3fe3` |
+| the shard file's `measured_at` now | `56c7aa9899fd28e651ac2f1b6c74a2628528d49a` |
 
 **A development machine is not a measurement of the runners' cost.** The
 costs are what the runners spent, and the runners cost the same work

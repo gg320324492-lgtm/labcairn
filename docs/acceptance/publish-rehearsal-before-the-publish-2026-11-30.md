@@ -30,7 +30,7 @@ figures it reproduces.
 name — but none of them is the tip the records name, and none of them is
 green on the tree's own witnesses.**
 
-- The **rewritten tip `8b22ec14`** and the two commits on top of it measure
+- The **rewritten tip `ccbadeca`** and the two commits on top of it measure
   **0 strict / 0 wide** over their whole history, by the tree's own rule.
 - The **PR #226 head `1e0b4b1a`** and the **local `main` tip
   `1f7d8930ce8bcc4bdd484938c0ad647d454ece22`**
@@ -60,7 +60,7 @@ Measured with `git rev-list --count`, `git rev-list --max-parents=0` and
 | candidate | commits | roots | what it is |
 |---|---|---|---|
 | `a0b4bbe6` | 1739 | 1 | `origin/main` today — the published history |
-| `8b22ec14` | 1869 | 1 | the rewritten tip — *"Carry the re-measured costs into the documents that print them"* |
+| `ccbadeca` | 1869 | 1 | the rewritten tip — *"Carry the re-measured costs into the documents that print them"* |
 | `985d58a7` | 1884 | 1 | the rewritten tip **+ the re-pointed citations** |
 | `ddcbaf5d` | 1885 | 1 | … **+ the record** |
 | `1e0b4b1a` | 5674 | **2** | the PR #226 head |
@@ -103,7 +103,7 @@ b1781de897986b311db1b0d8ec5db237eefbf261^{tree} = 1d9e411cc1c200276be50f056ee4f3
 ```
 
 so it still holds the name-bearing blobs. The local tip is a **different
-rewrite run** from `8b22ec14`, not the same history: the two diverge at
+rewrite run** from `ccbadeca`, not the same history: the two diverge at
 `4450b699`, which is itself a re-hashed commit.
 
 Its merge commits say *"Merge the branch's own history, so the push needs no
@@ -115,17 +115,17 @@ rehearsal's, and the name-bearing line is still underneath it.
 | | root | lineage |
 |---|---|---|
 | run 1 (`bd93f5ef` → `985d58a7` → `ddcbaf5d`) | `cee774d7` | the **delivery** line |
-| run 2 (`8b22ec14` → `5a3e04b3` → `c0b617e5`) | `cee774d7` | the **published-main** line |
+| run 2 (`ccbadeca` → `5a3e04b3` → `56c7aa98`) | `cee774d7` | the **published-main** line |
 
 The two roots differ by **one line of one file** — `README.md`, 1 insertion,
 1 deletion: the rewrite's own redaction at the root. The record
 `LC-P4-PILOT-main-history-rewrite-rerun-2026-11-29.md` §0 says the two runs
 *"produced a history byte-identical to the rehearsal's"*, and names the tip
-`8b22ec14` as *"the same commit the rehearsal produced"*. **That is not
+`ccbadeca` as *"the same commit the rehearsal produced"*. **That is not
 what the trees say:** the two tips have different trees
 (`a777b776^{tree}` against `8b22ec14^{tree}`), and the rehearsal's tip
 `bd93f5ef` is
-**not** an ancestor of `8b22ec14`. The record's §6 names `8b22ec14` as the
+**not** an ancestor of `ccbadeca`. The record's §6 names `ccbadeca` as the
 id the push would install, so **the two runs did not agree**, and the
 figure is stale by the tree's own rule.
 
@@ -150,7 +150,7 @@ committer identity lines** and **tree objects**.
 | candidate | strict | wide | where |
 |---|---|---|---|
 | `a0b4bbe6` — `origin/main` today | **13** | **17** | 2 files strict, 4 files wide |
-| `8b22ec14` — the rewritten tip | **0** | **0** | — |
+| `ccbadeca` — the rewritten tip | **0** | **0** | — |
 | `985d58a7` — + re-pointed citations | **0** | **0** | — |
 | `ddcbaf5d` — + the record | **0** | **0** | — |
 | `1e0b4b1a` — the PR #226 head | **13** | **17** | 2 files strict, 4 files wide |
@@ -173,8 +173,8 @@ measurement is over the whole published ref set.
 | published set | strict | wide |
 |---|---|---|
 | **today**: `main` = `a0b4bbe6`, + the 3 other branches | **13** | **17** |
-| `main` = `8b22ec14`, the other branches untouched | **13** | **17** |
-| `main` = `8b22ec14`, **the other branches deleted** | **0** | **0** |
+| `main` = `ccbadeca`, the other branches untouched | **13** | **17** |
+| `main` = `ccbadeca`, **the other branches deleted** | **0** | **0** |
 | `main` = `1e0b4b1a`, the other branches untouched | **13** | **17** |
 | `main` = `1e0b4b1a`, **the other branches deleted** | **13** | **17** |
 | `main` = `1f7d8930ce8bcc4bdd484938c0ad647d454ece22`, the other branches untouched | **13** | **17** |
@@ -215,7 +215,7 @@ The interpreter is the project's own: `E:/LabCairn/.venv/Scripts/python.exe`
 | candidate | `test_record_citations` | `test_ci_shard_coverage` | `test_chinese_run_classes` | `test_status_consistency` | `test_history_exposure` | `test_history_rewrite` |
 |---|---|---|---|---|---|---|
 | `a0b4bbe6` (published today) | — | **48 pass** | — | **555 pass** | — | — |
-| `8b22ec14` (rewritten tip) | **2 fail**, 15 pass | **1 fail**, 47 pass | **10 pass** | **2 fail**, 643 pass | not present | not present |
+| `ccbadeca` (rewritten tip) | **2 fail**, 15 pass | **1 fail**, 47 pass | **10 pass** | **2 fail**, 643 pass | not present | not present |
 | `985d58a7` (+ re-point) | **1 fail**, 16 pass | **2 fail**, 46 pass | **10 pass** | **661 pass** | not present | **12 pass** |
 | `ddcbaf5d` (+ record) | **1 fail**, 16 pass | **2 fail**, 46 pass | **10 pass** | **663 pass** | not present | **12 pass** |
 | `1e0b4b1a` (PR head) | **1 fail**, 16 pass | **48 pass** | **10 pass** | **679 pass** | **6 pass** | **17 pass** |
@@ -226,8 +226,8 @@ The interpreter is the project's own: `E:/LabCairn/.venv/Scripts/python.exe`
 | published set | `test_record_citations` | `test_ci_shard_coverage` |
 |---|---|---|
 | today: `main` = `a0b4bbe6` + 3 branches | — | **48 pass** |
-| `main` = `8b22ec14` + 3 branches | **17 pass** | **2 fail**, 46 pass |
-| `main` = `8b22ec14`, branches deleted | **2 fail**, 15 pass | **11 fail**, 37 pass |
+| `main` = `ccbadeca` + 3 branches | **17 pass** | **2 fail**, 46 pass |
+| `main` = `ccbadeca`, branches deleted | **2 fail**, 15 pass | **11 fail**, 37 pass |
 | `main` = `985d58a7` + 3 branches | **17 pass** | **2 fail**, 46 pass |
 | `main` = `ddcbaf5d` + 3 branches | **17 pass** | **2 fail**, 46 pass |
 | `main` = `1e0b4b1a` + 3 branches | **17 pass** | **48 pass** |
@@ -266,7 +266,7 @@ exist the two agree:
 
 | published set | citations | shards | agree? |
 |---|---|---|---|
-| `main` = `8b22ec14` + 3 branches | 17 pass | 2 fail (the anchor, not the refs) | **yes** |
+| `main` = `ccbadeca` + 3 branches | 17 pass | 2 fail (the anchor, not the refs) | **yes** |
 | `main` = `1e0b4b1a` + 3 branches | 17 pass | 48 pass | **yes** |
 | `main` = `1e0b4b1a`, branches deleted | 17 pass | 48 pass | **yes** |
 
@@ -283,14 +283,14 @@ live only on the **name-bearing** line:
 
 | id | cited by | reachable from the clean line? | from the PR head? |
 |---|---|---|---|
-| `8b22ec14` | `docs/acceptance/batch-34-review-2026-11-29.md:14` | **no** | yes |
-| `c0b617e5` | `docs/acceptance/batch-34-review-2026-11-29.md:6` | **no** | yes |
-| `4c71d3ed` | `docs/acceptance/batch-32-review-2026-11-29.md:6` | **no** | yes |
+| `ccbadeca` | `docs/acceptance/batch-34-review-2026-11-29.md:14` | **no** | yes |
+| `56c7aa98` | `docs/acceptance/batch-34-review-2026-11-29.md:6` | **no** | yes |
+| `56c7aa98` | `docs/acceptance/batch-32-review-2026-11-29.md:6` | **no** | yes |
 | `a0b4bbe6` | `docs/acceptance/history-rewrite-tool-on-the-real-history-2026-11-30.md:203` | **no** | yes |
-| `6b4a8c6` | `docs/acceptance/LC-P1-14-outsider-path.md:34` | **no** | yes |
+| `7c138f9` | `docs/acceptance/LC-P1-14-outsider-path.md:34` | **no** | yes |
 
 That is why the citation witness is **red** on the bare clean line: **1142**
-dangling citations on `8b22ec14` alone, **24** on `985d58a7`, **25** on
+dangling citations on `ccbadeca` alone, **24** on `985d58a7`, **25** on
 `ddcbaf5d`, and **1219** on local `main`. The re-pointing commit
 (`985d58a7`, *"Re-point the citations"*) is what fixes most of them — 209
 files, 1458 insertions, 1458 deletions — and the 24 that remain are the
@@ -352,7 +352,7 @@ longer exists has to be rewritten, not re-pinned.
 
 As §4.2 sets out: the clean line's own records cite the other line's
 revisions, so on a checkout that has only `main` the citation witness is
-red — **1142** dangling citations on the bare `8b22ec14`.
+red — **1142** dangling citations on the bare `ccbadeca`.
 
 ### 5.3 And the shard witness is red on every candidate but the PR head
 
@@ -362,8 +362,8 @@ every rewritten-line candidate**:
 | published set | shards | the failure |
 |---|---|---|
 | `main` = `1e0b4b1a` (+ branches, or without) | **48 pass** | — |
-| `main` = `8b22ec14` + 3 branches | 2 fail | the shard file's `measured_at` (`f0187a5f`) *is in the checkout* but HEAD did not grow out of it |
-| `main` = `8b22ec14`, branches deleted | **11 fail** | — |
+| `main` = `ccbadeca` + 3 branches | 2 fail | the shard file's `measured_at` (`f0187a5f`) *is in the checkout* but HEAD did not grow out of it |
+| `main` = `ccbadeca`, branches deleted | **11 fail** | — |
 | `main` = `985d58a7`, `ddcbaf5d` | 2 fail | *"CLAUDE.md carries a six-shard sentence that names no revision the six shards were measured in"* |
 
 The shard file's costs were measured at `f0187a5f` and
@@ -387,7 +387,7 @@ histories (`git rev-list`):
 | | commits |
 |---|---|
 | the **old published main** (`a0b4bbe6`) | 1739 |
-| the **rewritten line** (`8b22ec14`) | 1869 |
+| the **rewritten line** (`ccbadeca`) | 1869 |
 | **in neither** — the batch's actual new work | **187** |
 | in both | 6 |
 
@@ -683,7 +683,7 @@ machine, with the project's own interpreter.
 
 **The tree the reproduction was measured at:** `91d2d29c` — the commit
 that put the tool and its witness in the tree, on `claude/batch-22-cards`.
-The measurement was taken against `8b22ec14` as the candidate and
+The measurement was taken against `ccbadeca` as the candidate and
 `a0b4bbe6` as the published tip, the same pair §1 and §2 measure.
 
 | figure | this record | the tool |
@@ -761,7 +761,7 @@ part of the tree.
 | the mirrors of the host *after* each publish | `mirrors/after/` |
 | the independent checkouts, one branch, no remotes | `checkouts/` |
 | the bare mirrors of each published set | `published-sets2/` |
-| the merged rehearsal (`8b22ec14` + the PR head) | `merge-rehearsal/` |
+| the merged rehearsal (`ccbadeca` + the PR head) | `merge-rehearsal/` |
 | the cherry-pick rehearsal (clean line + 187) | `cherry-rehearsal/` |
 | the exposure measurement (the rule is **loaded**) | `measure_exposure.py` |
 | the candidate matrix | `candidate_matrix.py` |

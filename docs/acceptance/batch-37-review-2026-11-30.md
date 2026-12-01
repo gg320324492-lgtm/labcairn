@@ -20,7 +20,7 @@ was not the one it looked like.
   arrives only as a merge's side parent is not read the way a commit on the
   line is, so **which** copy the scan reports depends on the refs it walks.
   The run named one copy and the scan reported another ✓. **Measured:** the
-  scan over every ref, before the fix, reported `2a881dbd` and `df8c18df`;
+  scan over every ref, before the fix, reported `2a881dbd` and `2a881dbd`;
   after three of the four were named it reported the one that was still
   unnamed; after all four were named it reported nothing ✓.
 - **`shell-test`, both legs** was red because the **rewrite** changed the

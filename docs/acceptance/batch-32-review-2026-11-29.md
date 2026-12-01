@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-28 — take the name out of the published
 history of `main`.
 **Date:** 2026-11-29.
-**Branch:** `claude/frosty-agnesi-9a394b`, tip **`4c71d3ed`** — the rewritten
+**Branch:** `claude/frosty-agnesi-9a394b`, tip **`56c7aa98`** — the rewritten
 history plus a re-pointing commit.
 **Status:** measured on the branch. **The push to `main` is the owner's**: it
 is a force-push to a protected branch, and the protection is theirs to relax.

@@ -49,7 +49,7 @@ recommendation is mine; nothing here is decided.
   tip.
 - **Cost.** Risk is measured: publishing either carrying tip (the PR head
   or local `main`) publishes the name — both measure **13 / 17** by the
-  tree's own rule; the clean tip `8b22ec14` measures **0 / 0**. Publishing
+  tree's own rule; the clean tip `ccbadeca` measures **0 / 0**. Publishing
   the clean tip turns two of the tree's own witnesses red until they are
   re-anchored. Owner time is one force-push plus the pre-checks; **no basis
   for a minutes figure**.

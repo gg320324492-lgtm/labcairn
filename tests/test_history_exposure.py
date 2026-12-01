@@ -118,13 +118,13 @@ RULE_MODULE_NAME: Final[str] = "test_chinese_run_classes.py"
 #:
 #: **The anchor moved once.** The figures were first measured at
 #: ``85f7af115f23492adf2b931caafa7115ecee8c34``, and re-measured at
-#: ``da58d514cff2e91e20d38f0bdef2011092fa3fe3`` -- the head this branch was
+#: ``56c7aa9899fd28e651ac2f1b6c74a2628528d49a`` -- the head this branch was
 #: rebased onto. **The exposure did not move with it**: 13 strict runs, 17
 #: wide runs, and the same thirteen blob ids with the same paths and the same
 #: counts. The object and commit counts moved (25505 to 25516 objects, 5672
 #: to 5673 commits), because the head carries commits the base did not. A
 #: figure that did not move is a figure that did not depend on what changed.
-MEASURED_AT: Final[str] = "da58d514cff2e91e20d38f0bdef2011092fa3fe3"
+MEASURED_AT: Final[str] = "56c7aa9899fd28e651ac2f1b6c74a2628528d49a"
 
 #: The strict exposure of the published refs: runs that are *exactly* the
 #: name shape (one surname plus one two-character title).

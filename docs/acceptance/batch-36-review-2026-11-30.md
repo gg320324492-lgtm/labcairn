@@ -2,7 +2,7 @@
 
 **Ticket:** the card of 2026-11-28 — carry the records across the new code.
 **Date:** 2026-11-30.
-**Tree:** the window's commit `85f7af11`, pushed on `claude/batch-22-cards`.
+**Tree:** the window's commit `a361de83`, pushed on `claude/batch-22-cards`.
 **Status:** local evidence.
 
 ## What the window did

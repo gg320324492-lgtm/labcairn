@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-28 — re-run the history rewrite on `main`
 once the pull requests have landed.
 **Date:** 2026-11-29.
-**Branch:** `claude/cool-stonebraker-d9225f`, tip **`c0b617e5`**.
+**Branch:** `claude/cool-stonebraker-d9225f`, tip **`56c7aa98`**.
 **Status:** measured on the branch. **Nothing was pushed** ✓ — the push is the
 owner's ✓.
 
@@ -11,7 +11,7 @@ owner's ✓.
 
 The rewrite was **re-run from scratch** against `main` at `ccbadeca` ✓ — the
 `main` that carries the delivery ✓ and this batch ✓ — and produced a tip
-**byte-identical to the rehearsal's** ✓ (`8b22ec14` ✓). That is the measure
+**byte-identical to the rehearsal's** ✓ (`ccbadeca` ✓). That is the measure
 that matters: **the procedure is reproducible** ✓, not a one-off ✓.
 
 - **Both exposure measures are 0** ✓ — strict ✓ and wide ✓ — with the tree's

@@ -42,7 +42,7 @@ its last line, `N checks passed.`
 |---|---|---|---|---|
 | the reviewer run of 2026-11-30 | **`reviewer`** | `da58d514` | **118 checks** | 4580.5 |
 | the witness run of 2026-11-30 | **`witness`** | `da58d514` | **108 checks** | 101.516 |
-| the reviewer run of 2026-11-28 | **`reviewer`** | `6b4a8c6` | **118 checks** | 6619.25 |
+| the reviewer run of 2026-11-28 | **`reviewer`** | `7c138f9` | **118 checks** | 6619.25 |
 | the witness run of 2026-11-29 | **`witness`** | `8bf8fb18` | **108 checks** | 119.141 |
 
 **All of them were read out of the runs' own reports.** The 2026-11-30 rows
@@ -55,7 +55,7 @@ reports are on disk:
 | the witness run's | `E:\labcairn-local\outsider-witness-2026-11-30\outsider-path-report.json` |
 
 **The count is the same across the two commits, and the seconds are not.**
-The walk body has the same **84** `recorder.check` call sites at `6b4a8c6`
+The walk body has the same **84** `recorder.check` call sites at `7c138f9`
 and at `da58d514`, and the README is byte-identical across them, so the walk
 makes the same number of claims at either. **The seconds moved** — 6619.25 s
 to 4580.5 s for the reviewer mode, and 119.141 s to 101.516 s for the
@@ -222,7 +222,7 @@ row nobody will read again — and **the derivation costs nothing**.
 | `4b0d4926` | 81 | 80 |
 | `cc1a4bdc` | 81 | 80 |
 | `783a2ed1` | 81 | 80 |
-| `6b4a8c6` | 84 | 83 |
+| `7c138f9` | 84 | 83 |
 | the tip of the tree | 84 | 83 |
 
 **And the witness was mutation-checked in both directions.** Adding one
