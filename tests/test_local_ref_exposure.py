@@ -427,8 +427,5 @@ def test_the_pin_names_the_blobs_that_carry_the_exposure(
     grew = measured - pinned
     assert not grew, (
         "these storage-ref blobs carry exposure the pin does not name:\n  "
-        + "\n  ".join(
-            f"{oid} {storage_census.blobs[oid][0]}"
-            for oid in sorted(grew)
-        )
+        + "\n  ".join(f"{oid} {storage_census.blobs[oid][0]}" for oid in sorted(grew))
     )

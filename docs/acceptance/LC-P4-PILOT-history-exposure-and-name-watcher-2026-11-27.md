@@ -313,13 +313,15 @@ it by its id** — `HTTP 200`, measured, and the body was not read.
 
 **The request to the host.**
 
-**This text was rewritten on 2026-11-30, against a measurement of the host
-as it stood that day.** The rewrite is in
+**This text was rewritten on 2026-11-30 and re-measured on 2026-12-01,
+against a measurement of the host as it stood that day.** The rewrite is in
 `docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md`
 §5, which says what was asked, of which host, and what the numbers were.
 The version below it is the earlier one of 2026-11-28, kept so the change is
-visible. **The 2026-11-30 text names `main`'s leak as well, and states what
-the request cannot do.**
+visible. **The current text names `main`'s leak as well, states what the
+request cannot do, and asks for the pull-request refs that still reach that
+leak** — because the rewrite landed on 2026-12-01 and the pull refs are now
+the only thing reaching it.
 
 > Repository: https://github.com/gg320324492-lgtm/labcairn
 >
