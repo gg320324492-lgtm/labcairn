@@ -124,28 +124,25 @@ recommendation is mine; nothing here is decided.
 
 ## 5. The name in eleven places
 
-- **What it is.** A real person's name, `Xiaoqi Zhushou`, in 11 occurrences
-  across 6 files (`docs/README.md` 3, `docs/acceptance/LC-P3-08-review-2026-11-22-1.md`
+- **What it was.** A real person's name, in 11 occurrences across 6 files
+  (`docs/README.md` 3, `docs/acceptance/LC-P3-08-review-2026-11-22-1.md`
   1, `docs/acceptance/LC-P3-08-reviewer-form-2026-11-14.md` 1,
   `docs/acceptance/LC-P3-08-trial-protocol-2026-11-14.md` 1,
   `docs/changelog/phase-3.md` 2, `docs/handoff/CURRENT.md` 3) — every
   occurrence the same historical sentence.
-- **Owner decides.** Keep it as the historical record (the ruling of
-  2026-11-21 stands), or replace it with a neutral descriptor in all 11
-  places.
-- **Cost.** Measured: keep is zero edits; replace is an 11-line
-  substitution that preserves the history's shape. The exposure is real
-  and measured: the repository is public and the name sits in the tip,
-  served over plain HTTPS — and it was outside every watch in the tree
-  until this batch's watch found it.
-- **Done when.** A ruling, written into the registry entry's contention —
-  the watch already reports it either way; if replaced, the substitution
-  lands and the new wording is what the tip serves.
-- **Blocks.** Nothing technical; the exposure stays as accepted-or-not
-  until the ruling.
+- **Owner decided.** **2026-12-01: replace it with a neutral descriptor
+  in all 11 places.** The history's shape is kept — the sentence still
+  says a personal designation was replaced — and the name itself is gone.
+- **Cost.** Measured: an 11-line substitution that preserves the
+  history's shape. The exposure was real and measured: the repository is
+  public and the name sat in the tip, served over plain HTTPS — and it
+  was outside every watch in the tree until this batch's watch found it.
+- **Done when.** The substitution lands and the new wording is what the
+  tip serves; the watch finds no such shape and the registry no longer
+  lists it.
+- **Blocks.** Nothing.
 - **Record.** `docs/acceptance/LC-P4-PILOT-tree-wide-identity-shapes-2026-12-01.md`
-  §3 pile 3 (the two options, at lines 276–283), §4 (the watch and its
-  registry).
+  §3 pile 3 (the two options), §4 (the watch and its registry).
 - **My recommendation.** **I have no basis for this one.** It is a ruling
   about a real person in a public repository, and the person-affecting
   half is the owner's alone. What I can say is mechanical: if the owner

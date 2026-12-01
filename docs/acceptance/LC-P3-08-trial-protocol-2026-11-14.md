@@ -384,7 +384,7 @@ re-measurement** (T0), not the existence of an installable build.
 
 **Registry status note (added 2026-11-16, status update only — row 4
 resolved 2026-11-16).** The owner designated `LabCairn` (originally
-designated Xiaoqi Zhushou; superseded **Read 2026-11-21 (owner's ruling):
+designated by name; superseded **Read 2026-11-21 (owner's ruling):
 the reviewer designation is now `LabCairn`** — the project's own name
 replaces the personal designation everywhere the trial records name a
 reviewer.) as the
