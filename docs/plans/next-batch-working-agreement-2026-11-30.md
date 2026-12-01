@@ -485,6 +485,60 @@ caught by one of the two halves.
 
 ---
 
+### R9 — A wholesale overwrite of a file is checked against what it undid
+
+**What it is.** An operation that takes a file **whole** — a cherry-pick, a
+squash, a rebase, a bulk move — can put a file back to a blob that file's own
+lineage had already superseded. When it does, the operation must be checked
+against what it undid: **the blob it overwrites must be named, and the fix
+the tree already had must be the one it came back from.** A commit that
+reverts a fix on purpose says so in its subject; the danger is the one that
+does not, because its own tools report success.
+
+**Which failure it prevents.** The 2026-12-01 publish. The pick that put the
+rewrite tool in the tree (`749c2244`) carried the tool's and its test file's
+**earlier drafts**, and reverted both fixes the tree already had — reading
+blobs as bytes, and reading the history in batches. The reverted tool then
+rewrote two third-party licence files' line endings, and the published `main`
+went red on the shell witnesses, on lint and on six shards. The publish
+verified the exposure and the citations — both true — and verified neither
+the tree's own witnesses nor a CI run.
+
+**Where it happened.** The 2026-12-01 history publish, and the record is
+`docs/acceptance/the-published-history-carried-three-defects-2026-12-01.md`.
+Nothing in R1–R8 saw it: the pick was one commit, its files were correct
+window by window, and the merge was not the unit that broke — the *operation*
+was. §6 of that record says the tree's last sentence: it does not lack rules;
+it lacks a run of the rules against what is about to be published.
+
+**What the reviewer asks.** *"Which operation overwrote this file whole, and
+which fix did it put back?"* — and, of any cherry-pick, squash or rebase that
+touches more than one machinery file: *"did the blob each file came back from
+have the fixes the tree already had?"* A pick that carries an old draft of a
+tool and its test together is the incident's exact shape.
+
+**The witness.** `tests/test_next_batch_wholesale_overwrite.py` — one
+`git log --raw` walk over HEAD's first-parent line, keeping each path's
+ordered blob list; a commit clobbers a path when it gives that path a blob
+the path's own history already carried and then moved away from. Every
+clobber inside the machinery scope (scripts, tests, src, the CI's own files,
+shell) must be in the declared set, and every declaration must be one the
+walk actually finds. Four arms: A proves the detector sees the incident's own
+shape in a throwaway repository; B that every machinery clobber is declared;
+C that no declaration is invented; D that the scope is load-bearing — drop
+`scripts/` and the incident's own clobber leaves the watched set, red.
+
+**Why the scope is machinery and not the whole tree.** A record whose prose
+came back to an older draft is a document problem; a tool that came back to
+an older draft is the incident. Declaring the records' prose would put every
+re-pointing pass in the set and let the declarations rot.
+
+**Rule, not suggestion.** The walk is a measurement of the tree's own
+history, so a window can be held to it — and the incident's own pick is in
+the declared set with the reason it undid two fixes.
+
+---
+
 ## What a window does, in order
 
 1. **Take one file-ownership slice.** The plan's file-ownership map is the
@@ -551,6 +605,7 @@ step and not a thing the window does at the end of its own work.
 | `tests/test_next_batch_runner_only_failures.py` | R5 (suggestion) | a machine-coupling witness's environment requirement is no longer legible |
 | `tests/test_next_batch_measurement_environment.py` | R7 | an installed distribution lists a file it did not install, a declared dev dependency is missing or unlocked, the workflow drops the dev group, or the environment resolves another tree |
 | `tests/test_next_batch_local_verification_covers_the_red_witness.py` | R8 | a witness is registered twice in the manifest, or a subprocess wait in the watched tree carries no deadline |
+| `tests/test_next_batch_wholesale_overwrite.py` | R9 | a machinery file is overwritten whole by a blob its own line had already superseded and no declaration says so; or a declaration names a clobber the walk does not find; or the machinery scope is shrunk so the incident's own clobber leaves the watched set |
 
 **Each of these is a mutation-checked witness**: the property it watches is
 broken on purpose, the test is confirmed red, and the change is undone. A
@@ -587,6 +642,18 @@ rule: the property is about the tree, so the mutation is against the tree.
 | R8 | a witness's registration **duplicated** in `FILE_ASSIGNMENTS` | `test_every_witness_is_registered_exactly_once` — the parse keeps both keys, so the duplicate is visible where the evaluated table hides it |
 | R8 | an **unbounded** `subprocess.run` added to the watched tree | `test_every_witness_wait_is_bounded` — the same shape the 2026-12-01 window's new test had |
 
+**R9's four mutations, measured on 2026-12-02 against HEAD, and each of them
+broke the tree's history rather than the witness's own source** — which is the
+point of this rule: the property is about the operation that overwrites, so
+the mutation is against what that operation leaves behind.
+
+| rule | the mutation | the witness that went red |
+|---|---|---|
+| R9 | the incident's own declaration **removed** from `DECLARED_OVERWRITES` | `test_every_overwrite_the_tree_made_is_declared` — *"749c22441b3a scripts/rewrite_history.py gives b1151bc4ca25 where the line carried 711fe89def08"* |
+| R9 | one declaration's blob **changed** to a blob the walk does not find | `test_every_declaration_matches_the_clobber_it_declares` |
+| R9 | `scripts/` **dropped** from the machinery scope | `test_the_scope_is_the_machinery_and_not_the_whole_tree` — and arm B with it, because the incident's own clobber then leaves the watched set |
+| R9 | the walk's clobber condition **disabled** (`if False:`) | all four arms, including `test_the_walk_sees_the_incidents_own_shape` — a detector that reports nothing is not a detector |
+
 **A note on how the first mutation was tried and rejected.** The first
 attempt mutated the **witness's own source** — making the on-disk check
 always report nothing — and the witness **stayed green**. That is not a
@@ -615,7 +682,7 @@ enforce it:
 **These are proposals.** The owner decides what goes into `CLAUDE.md`; this
 section exists so that the decision is easy, not so that it is pre-made.
 
-The six candidate sentences, in the order they would read:
+The seven candidate sentences, in the order they would read:
 
 1. **"A batch is reviewed as a merged tree, not window by window."** — R1.
    The per-window reviews still happen; the merged reading is the one that
@@ -639,6 +706,15 @@ The six candidate sentences, in the order they would read:
    re-measured, not carried forward* — and it adds the half `CLAUDE.md`
    cannot hold, because no test can see a tree that has not been
    committed.
+7. **"An operation that takes a file whole — a cherry-pick, a squash, a
+   rebase, a bulk move — is checked against what it undid: the blob it
+   overwrites must be named, and the fix the tree already had must be the one
+   it came back from."** — R9. This one is new on 2026-12-02, and it is the
+   sentence the 2026-12-01 incident argues for: R8 says a witness is tested by
+   the tree it will live in, and nothing in R1–R8 says that an operation
+   which overwrites a file whole must be checked. The tree's own record ends
+   with the sentence this one is made of: the tree does not lack rules; it
+   lacks a run of the rules against what is about to be published.
 
 **What is deliberately not proposed.** R5 and R6 stay out of `CLAUDE.md` as
 rules. R5 is advice the tree cannot enforce and R6 is a way of working that
@@ -680,6 +756,7 @@ and where they were taken.
 | the shard anchor on the tree this document was written on is `92d25692…`, which **is** an ancestor of its own HEAD; on `main` at `1f7d8930` the anchor is `f0187a5f…`, which is **not** | this session's measurement |
 | on a tree whose content was identical to `main`'s, a whole-suite run reported **4 failed, 6928 passed, 50 skipped** — and **all four were the environment**: `git-filter-repo` absent so the ten rewrite arms **skipped**; the NOTICE census closing against **82 of 159** installed packages; and **42 packages installed without their `py.typed` marker**, so `mypy --strict` reported *"module is installed, but missing library stubs or py.typed marker"*. **All four reproduce on a tree the change does not touch** (`e0edfbff` and `bb5687db`) | this session's measurement, on 2026-11-30. After `uv sync --all-extras --group dev` into a worktree-local environment, the same tree carries **118** `py.typed` markers — **exactly the count the shared venv carries** |
 | the hand-repair of those markers **broke the suite**: copying them out of the uv cache created **26 directories holding nothing but a `py.typed`**, which **shadowed** the real packages — `ImportError: cannot import name 'Logfire' from 'logfire'` — and **seven test modules died at collection** (`Interrupted: 7 errors during collection`) | this session's measurement, on 2026-11-30. Deleting the environment and letting `uv sync` rebuild it is what fixed it |
+| on HEAD at `8735b01c`, the first-parent line carries **18 machinery clobbers over 7 commits** — the incident's own pick `749c2244` among them, giving `scripts/rewrite_history.py` blob `b1151bc4` where its line carried `711fe89d`; the other six are the repairs and the re-pointing passes, each declared with what it undid | this session's measurement on 2026-12-02, one `git log --raw` pass; the witness re-measures it on every run |
 
 **Where the tree stands when this document was written.** The tree this was
 written on is the batch's **repaired integration line** (`1e0b4b1a`), not
