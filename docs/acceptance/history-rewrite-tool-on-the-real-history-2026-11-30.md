@@ -118,6 +118,18 @@ against `main` at d5ff1169 and recorded in
 `claude/cool-stonebraker-d9225f`. The right column is the tool, measured
 on 2026-11-30 against the tip this window's branch carried.
 
+**Both columns were measured on a tip that is not the published one.** The
+rewrite has since been published, and the later work was moved onto the
+rewritten lineage after these figures were read. **A figure about one
+commit does not carry to another** unless the bytes it depends on did not
+change, and the tip changed. The record written on 2026-12-01 —
+`LC-P4-PILOT-main-history-rewrite-rerun-2026-11-29.md`, which replaced the
+one the left column was measured into — states where these figures came
+from, that **the line published was run 1, the delivery line**, and that
+the left column **cannot be re-measured**: the branch that carried the
+improvisation was deleted when its work landed, and a figure that cannot be
+reproduced is a figure that cannot be checked.
+
 | | the improvisation | the tool |
 |---|---|---|
 | **commits in → out** | 1869 → 1869 | **1883 → 1883** |
@@ -205,6 +217,17 @@ is **143 commits** ahead of it. Two pull requests are open: **#225**
 (head `claude/delivery-phase5`) and **#226** (head `claude/batch-22-cards`).
 Both heads are ancestors of the local `main`, so the delivery is in the tree
 in substance and not in form.
+
+**What the push needs, which this record did not say.** The branch is
+protected and it **requires status checks**, and GitHub applies that
+requirement to a force-push as well: the seventeen checks must be present
+**on the commit being pushed**. A rewritten tip has never run CI — the
+workflow's push trigger runs on `main` only, and a `pull_request` run
+reports against the merge commit, not the head — so the check-run and the
+push each wait for the other. **The remedy is to drop the required checks
+while the push happens and restore them after**; the tip that was pushed
+was measured on a runner before the push, by the tree's own command
+(`scripts/verify_publish.py`), and its five verdicts were PASS.
 
 **What the push would be.** A **force-push of this branch to `main`**,
 replacing the 1883 commits of the rewritten history with the 143-commit

@@ -5,15 +5,27 @@
 2026-12-01, plus the records named below. Where a record and a live read
 disagree, the live read is quoted and the record is not silently extended.
 
+**Items 1 and 2 have since been done.** PR #226 merged as `14ae61d0`, and
+the rewritten history was published to `main` as `f64811da` — and the
+publish carried **three defects** that made the published `main` red. The
+repair is on the branch that carries this page, and the incident record
+`docs/acceptance/the-published-history-carried-three-defects-2026-12-01.md`
+says what went red, why, and what would have caught it. **The items below
+are read as they were measured on 2026-12-01; where an item is done, the
+update says so.**
+
 One page each: **what it is**, **what the owner decides**, **cost**,
 **done when**, **what it blocks**, and **where the record is**. The
 recommendation is mine; nothing here is decided.
 
 ---
 
-## 1. Merge PR #226
+## 1. Merge PR #226 — **DONE**
 
-- **What it is.** The merge that lands this batch's records, rules and
+- **Done.** PR #226 merged as `14ae61d0c0115f4b35a533847d7d137b40adb103`
+  on 2026-12-01, after the run went green. The branch it was carried on,
+  `claude/batch-22-cards`, was deleted locally and on the remote.
+- **What it was.** The merge that lands this batch's records, rules and
   witnesses on `main` — the seam the next batch's proposal calls the direct
   continuation.
 - **Owner decides.** Whether to merge it now that it is green.
@@ -41,9 +53,19 @@ recommendation is mine; nothing here is decided.
   tree's own rule, and the next batch's only mechanism for catching this
   batch's defect class sits on the branch.
 
-## 2. Publish the rewritten history to `main`
+## 2. Publish the rewritten history to `main` — **DONE, and it carried defects**
 
-- **What it is.** The force-push of the clean rewritten tip — the only
+- **Done.** The rewritten history was published: `origin/main` is
+  `f64811da6a5d48fe66453fed2eda86cbfbd95da0`, and the host serves **one**
+  branch. The push was a force-push, authorised by the owner, and the
+  branch protection was opened for it and restored immediately after
+  (`allow_force_pushes` back to `false`, all seventeen required checks back
+  in place).
+- **It was red.** The published `main` failed the shell witnesses, the
+  lint, and six shards — **and the publish verified the exposure and the
+  citations and verified neither the tree's own witnesses nor a CI run.** The
+  repair is on the branch that carries this page.
+- **What it was.** The force-push of the clean rewritten tip — the only
   candidate tip that carries no name.
 - **Owner decides.** Whether to force-push a protected `main`, and which
   tip.
