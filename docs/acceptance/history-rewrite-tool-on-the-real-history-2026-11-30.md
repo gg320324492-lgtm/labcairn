@@ -118,6 +118,18 @@ against `main` at d5ff1169 and recorded in
 `claude/cool-stonebraker-d9225f`. The right column is the tool, measured
 on 2026-11-30 against the tip this window's branch carried.
 
+**Both columns were measured on a tip that is not the published one.** The
+rewrite has since been published, and the later work was moved onto the
+rewritten lineage after these figures were read. **A figure about one
+commit does not carry to another** unless the bytes it depends on did not
+change, and the tip changed. The record written on 2026-12-01 —
+`LC-P4-PILOT-main-history-rewrite-rerun-2026-11-29.md`, which replaced the
+one the left column was measured into — states where these figures came
+from, that **the line published was run 1, the delivery line**, and that
+the left column **cannot be re-measured**: the branch that carried the
+improvisation was deleted when its work landed, and a figure that cannot be
+reproduced is a figure that cannot be checked.
+
 | | the improvisation | the tool |
 |---|---|---|
 | **commits in → out** | 1869 → 1869 | **1883 → 1883** |

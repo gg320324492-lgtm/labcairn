@@ -116,7 +116,7 @@ RULE_MODULE_NAME: Final[str] = "test_chinese_run_classes.py"
 #: does not carry to another unless the bytes it depends on did not change,
 #: so the pin names the revision it belongs to.
 #:
-#: **The anchor moved once.** The figures were first measured at
+#: **The anchor moved twice.** The figures were first measured at
 #: ``85f7af115f23492adf2b931caafa7115ecee8c34``, and re-measured at
 #: ``56c7aa9899fd28e651ac2f1b6c74a2628528d49a`` -- the head this branch was
 #: rebased onto. **The exposure did not move with it**: 13 strict runs, 17
@@ -124,16 +124,27 @@ RULE_MODULE_NAME: Final[str] = "test_chinese_run_classes.py"
 #: counts. The object and commit counts moved (25505 to 25516 objects, 5672
 #: to 5673 commits), because the head carries commits the base did not. A
 #: figure that did not move is a figure that did not depend on what changed.
-MEASURED_AT: Final[str] = "56c7aa9899fd28e651ac2f1b6c74a2628528d49a"
+#:
+#: **Then the rewrite landed, and the figures moved to zero.** The rewrite
+#: was measured on 2026-12-01 at
+#: ``f64811da6a5d48fe66453fed2eda86cbfbd95da0`` -- the commit the host's
+#: ``main`` holds. **Every surface now reads zero**: 0 strict and 0 wide runs
+#: in the blobs, the commit messages, the author and committer identities,
+#: the tree objects and the paths, and the blob table is empty. The object
+#: and commit counts moved too (25909 objects and 5717 commits before, 15710
+#: objects and 1965 commits after), because the rewrite re-hashed the
+#: history and the later work was moved onto the rewritten lineage. **The
+#: exposure moved with the rewrite**, which is what the rewrite was for.
+MEASURED_AT: Final[str] = "f64811da6a5d48fe66453fed2eda86cbfbd95da0"
 
 #: The strict exposure of the published refs: runs that are *exactly* the
 #: name shape (one surname plus one two-character title).
-PUBLISHED_STRICT_RUNS: Final[int] = 13
+PUBLISHED_STRICT_RUNS: Final[int] = 0
 
 #: The wide exposure of the published refs: a name-shaped window *inside* a
 #: longer run. The two must not be confused, and the tree's own record's
 #: figure was a wide one.
-PUBLISHED_WIDE_RUNS: Final[int] = 17
+PUBLISHED_WIDE_RUNS: Final[int] = 0
 
 #: The blobs that carry the exposure, and what each one carries. **The
 #: characters are not here and must not be**: this table names ids, paths
@@ -142,57 +153,15 @@ PUBLISHED_WIDE_RUNS: Final[int] = 17
 #: Keyed by the blob's full object id; the value is the path it was filed
 #: under and the two counts. The ids are what a rewrite moves, so they are
 #: what a reader needs to check that the rewrite did what it claimed.
-PUBLISHED_EXPOSURE_BLOBS: Final[dict[str, tuple[str, int, int]]] = {
-    "0de145661a5c63a21bd67a0e0f2b8be7b7f30805": (
-        "docs/acceptance/second-corpus-absorption.md",
-        0,
-        1,
-    ),
-    "3575eeef3345149686611430c754d5715798e78b": (
-        "docs/adr/ADR-0014-paper-revision-provenance.md",
-        1,
-        1,
-    ),
-    "3b9d273f63a8e0b3c10381746c540a685154f96b": (
-        "docs/adr/ADR-0014-paper-revision-provenance.md",
-        1,
-        1,
-    ),
-    "4494f21b77a3f9832de327b45cfb17312153ffc7": ("tests/docx_corpus.py", 2, 2),
-    "44de832729708da443cf550eb6216262395bc88e": ("tests/docx_corpus.py", 2, 2),
-    "62b485c2825eebd95dc1b3d1af8eef80046abf78": (
-        "docs/plans/LC-P2-11-task-breakdown.md",
-        0,
-        1,
-    ),
-    "664d45d38d068897b91d36476469e859fb2f9a72": ("tests/docx_corpus.py", 2, 2),
-    "694f3e48bececf03d1d927b44e869e866ebba7b4": (
-        "docs/adr/ADR-0014-paper-revision-provenance.md",
-        1,
-        1,
-    ),
-    "77898f6e43c7cb276f496e67773a6907e704ddc2": (
-        "docs/adr/ADR-0014-paper-revision-provenance.md",
-        1,
-        1,
-    ),
-    "ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8": ("tests/docx_corpus.py", 2, 2),
-    "b8573bc813a4fc24177d632164fc8c625cf3a0af": (
-        "docs/adr/ADR-0014-paper-revision-provenance.md",
-        1,
-        1,
-    ),
-    "ea6be7e6959e5448544bf85be9e6f75fde9e8436": (
-        "docs/plans/LC-P2-11-task-breakdown.md",
-        0,
-        1,
-    ),
-    "f300f07ba644b1e8954fe80175f99362abf7eed2": (
-        "docs/plans/LC-P2-11-task-breakdown.md",
-        0,
-        1,
-    ),
-}
+#:
+#: **The table is empty.** The rewrite took the exposure out of the
+#: published history, and the pin was re-measured rather than carried
+#: forward: a blob that was not in the pin now carries exposure is a
+#: finding, and a pinned blob that no longer does is a change the pin must
+#: record. The thirteen blob ids the pin named before the rewrite are in
+#: ``tests/test_record_citations.py``'s ``ABSENCES`` table, where the
+#: reason each is gone is stated.
+PUBLISHED_EXPOSURE_BLOBS: Final[dict[str, tuple[str, int, int]]] = {}
 
 #: The exposure each surface carries, pinned. A surface that moved would be a
 #: place the rule stopped reaching, and the check says so rather than
@@ -643,14 +612,24 @@ def test_the_measurement_covers_the_whole_history_and_not_only_its_tip(
 ) -> None:
     """The property: the measurement is about the history, not the tip.
 
-    **The tip is clean and the history is not.** The published tip's tree
-    measures **0** -- every file in it has been rewritten -- and the
-    exposure is entirely in older revisions. A check that measured the tip
-    would report 0 today and would be wrong.
+    **The tip is a tree; the history is every object the refs reach.** A
+    check that measured only the tip would report the tip's exposure and
+    call it the history's -- and the tip is the cleanest thing there is,
+    because every file in it has been rewritten.
 
-    So the tip's own tree is measured separately and the two must differ:
-    if they were the same, the measurement would be reading the tip and not
-    the history.
+    **The two readings differ, and that is the point.** The tip's tree is
+    measured separately, and the history's measurement must reach strictly
+    more objects than the tip's: if it reached the same number, it would be
+    reading the tip.
+
+    **Both readings are zero now, and the comparison still works.** The
+    rewrite took the exposure out of the published history, so the two
+    exposures no longer differ and a witness that compared them would be
+    red on a history that is clean. **The comparison that still holds is
+    the one about coverage**: the history's measurement reads every object
+    the refs reach, and it reads **commits**, which the tip's tree has
+    none of. A measurement that read only the tip would read zero commits,
+    and this one reads every commit the history has.
     """
     tip = _census(_rule(), REPO_ROOT, ("HEAD^{tree}",))
     assert tip.strict_in_blobs == 0, (
@@ -658,10 +637,15 @@ def test_the_measurement_covers_the_whole_history_and_not_only_its_tip(
         f"{tip.strict_in_blobs} strict name-shaped runs; the tip is supposed "
         "to be clean, and the tree's own run registry holds the tip"
     )
-    assert census.strict_in_blobs > tip.strict_in_blobs, (
-        "the history's exposure and the tip tree's exposure are the same "
-        f"({census.strict_in_blobs} runs), so the measurement may be reading "
-        "the tip rather than the history"
+    assert census.objects_read > tip.objects_read, (
+        "the history's measurement read "
+        f"{census.objects_read} objects and the tip's read {tip.objects_read}: "
+        "the history's measurement may be reading the tip rather than the "
+        "history"
+    )
+    assert census.commits_read > 0, (
+        "the history's measurement read no commits at all, so it is reading "
+        "trees and blobs and not the history"
     )
 
 

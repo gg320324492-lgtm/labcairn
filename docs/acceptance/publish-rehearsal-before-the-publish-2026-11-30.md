@@ -118,16 +118,26 @@ rehearsal's, and the name-bearing line is still underneath it.
 | run 2 (`ccbadeca` → `5a3e04b3` → `56c7aa98`) | `cee774d7` | the **published-main** line |
 
 The two roots differ by **one line of one file** — `README.md`, 1 insertion,
-1 deletion: the rewrite's own redaction at the root. The record
-`LC-P4-PILOT-main-history-rewrite-rerun-2026-11-29.md` §0 says the two runs
-*"produced a history byte-identical to the rehearsal's"*, and names the tip
-`ccbadeca` as *"the same commit the rehearsal produced"*. **That is not
+1 deletion: the rewrite's own redaction at the root. The record of the
+first rewrite run
+`LC-P4-PILOT-main-history-rewrite-rerun-2026-11-29.md` §0 says the two
+runs *"produced a history byte-identical to the rehearsal's"*, and names the
+tip `ccbadeca` as *"the same commit the rehearsal produced"*. **That is not
 what the trees say:** the two tips have different trees
 (`a777b776^{tree}` against `8b22ec14^{tree}`), and the rehearsal's tip
 `bd93f5ef` is
 **not** an ancestor of `ccbadeca`. The record's §6 names `ccbadeca` as the
 id the push would install, so **the two runs did not agree**, and the
 figure is stale by the tree's own rule.
+
+**What that record says today.** The rewrite has been published, and the
+record of the first run is **not in the published tree**: it described a
+rewrite that had been run but not pushed, and the rewrite has now been
+pushed. The record that replaced it —
+`LC-P4-PILOT-main-history-rewrite-rerun-2026-11-29.md`, written on
+2026-12-01 — states where this table's figures came from, and that **the
+line published was run 1, the delivery line**, whose commits
+`bd93f5ef` → `985d58a7` → `ddcbaf5d` are ancestors of the published tip.
 
 ---
 

@@ -194,510 +194,302 @@ class Absence(NamedTuple):
 
 #: The hashes this repository's records cite that it deliberately no longer
 #: has. Every entry says why. Nothing else is listed here.
+#: A commit on a branch the November batch deleted.
+COMMIT_ON_A_DELETED_BRANCH: Final[str] = (
+    "A commit on a branch the November batch deleted. The branch is "
+    "gone, so this id is in no branch's history in the published "
+    "tree; the record that names it does so to describe that "
+    "branch."
+)
+
+#: The ids this reason covers.
+_ABSENT_COMMIT_ON_A_DELETED_BRANCH: Final[tuple[str, ...]] = (
+    "09d671898fd11a0efb5e49ac50f8080c63ba314d",
+    "11b84bf645e6868b979c54f7232ee48b5a525ed4",
+    "1cba3c6a1e6fb1b172e5a16cf12e1a06888ef04c",
+    "1e6152af1689e5ad08a1ece8c5bac3bc3d3695db",
+    "3d814824fbda6f2c73485855e78a22e3f2a44aff",
+    "4236d86de1251a7d022b3c841cf6a49a5d2a84e3",
+    "4610c56065907be646316a74fcf630c4664552a1",
+    "49217e6f5536997a0f62657c258baf5b08d5a0ed",
+    "4c71d3ed462c76e1080f41aa6d765a36fff10856",
+    "4d0072fe99b1729837dabedcabaef97df9668d4b",
+    "526c79b94398df81da088c2fa3551790356edbe6",
+    "5c449d1adb434098694df2fcb65787fe9fc26e6f",
+    "6272347734461061e9af0757b07dbb406fcfcae0",
+    "642062140d19f2806ca8d5fb37732f17e9a1fbc7",
+    "665fbe2fe7abdfdf7f9c7f324723196debe396ee",
+    "69302d2acae64c82e42f2498303a7451947653aa",
+    "6939f72370666a32d7ec04a7002ea3601a1f8cd1",
+    "888595dad85d9070924f47cd6fb919a4e19ad7a1",
+    "8b22ec1427f68d796322468e1ac9f51ae026feed",
+    "8ddd8b0fde264bf579fde5e1d4c3d9878c2322c9",
+    "92d256922b1c6c21c57ac2d6c871ef1f8af55c24",
+    "94324ad3009aa71225d1b5362089dd1184af65e8",
+    "99458dd795dddff4edc86faf07eeb761ca4a2a18",
+    "9c5e5acf60afc69042228d6603aed635186d72f3",
+    "9fc17eda0a9e7dea7f3630f5113f1d05c0249ece",
+    "acd530f5a3c7bcc7ae45b6a4d80c7d7006da86f3",
+    "b0aac83e9c5a3f0330fa42841d9360ec3e4853f3",
+    "c0b617e5b439eb2f738d53a5d5616a4eff006486",
+    "c25d73ad83a4dad428d85df10d5fa651c0288f18",
+    "c3410ef7553fad17d2bbf098c901c2b6ec48f2e9",
+    "c625de76ce71623eab403978ddb2078c00fff408",
+    "c6cc562c12bc790b93cfa7d5ed0e1bb8255b9aa0",
+    "d670c2510e513e1e03a467222d3555cb8c384de1",
+    "da58d514cff2e91e20d38f0bdef2011092fa3fe3",
+    "da63d67093dd401cc8f53040149ffe9ab19cf55b",
+    "df8c18dfc3d141e3fcd680a556cd3678e98be9b8",
+    "f0a9c0029c3287db97290151d4edbf252c95f7fa",
+    "f473e46cee5fcf51e4b02a240f22f415bf5af8ec",
+    "f88f6b7e036a13ca1b448d9a511c461d572df1bc",
+    "fd2712f590f1c93c13623f061f4c1c964deaf21f",
+)
+
+#: A blob on a path whose branch the November batch deleted.
+BLOB_ON_A_DELETED_PATH: Final[str] = (
+    "A blob on a path whose branch the November batch deleted. The "
+    "branch is gone, so the blob is in no branch's history; the "
+    "record that names it does so to describe that branch."
+)
+
+#: The ids this reason covers.
+_ABSENT_BLOB_ON_A_DELETED_PATH: Final[tuple[str, ...]] = (
+    "0de145661a5c63a21bd67a0e0f2b8be7b7f30805",
+    "3575eeef3345149686611430c754d5715798e78b",
+    "3b9d273f63a8e0b3c10381746c540a685154f96b",
+    "4494f21b77a3f9832de327b45cfb17312153ffc7",
+    "44de832729708da443cf550eb6216262395bc88e",
+    "62b485c2825eebd95dc1b3d1af8eef80046abf78",
+    "664d45d38d068897b91d36476469e859fb2f9a72",
+    "694f3e48bececf03d1d927b44e869e866ebba7b4",
+    "77898f6e43c7cb276f496e67773a6907e704ddc2",
+    "ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8",
+    "b8573bc813a4fc24177d632164fc8c625cf3a0af",
+    "ea6be7e6959e5448544bf85be9e6f75fde9e8436",
+    "f300f07ba644b1e8954fe80175f99362abf7eed2",
+)
+
+#: A commit on a branch the November batch deleted.
+COMMIT_ON_A_DELETED_BRANCH_BEFORE: Final[str] = (
+    "A commit on a branch the November batch deleted. The branch is "
+    "gone, so this id is in no branch's history; the record that "
+    "names it does so to describe that branch."
+)
+
+#: The ids this reason covers.
+_ABSENT_COMMIT_ON_A_DELETED_BRANCH_BEFORE: Final[tuple[str, ...]] = (
+    "01796c96f08279784b77d88e1249ab023571d567",
+    "14ae61d0c0115f4b35a533847d7d137b40adb103",
+    "31e6b40fb066b59fae892d8e1697d0e53e45d29e",
+    "405f6019bc7950b14fdcd896f3d241b0c2e34a8b",
+    "4450b699d62e1f84b0a2f639bc3221c3a07f0449",
+    "5a3e04b3be18b72b619b666cab9ae5fd73ef1245",
+    "7adbc4e1a9743f21bf9f7eb7e9d4c77d9f95d60b",
+    "ab20f1b7a17e7f47c1dc52d54521e220ea39de34",
+)
+
+#: The tree of a commit on a branch the November batch deleted.
+TREE_OF_A_DELETED_COMMIT: Final[str] = (
+    "The tree of a commit on a branch the November batch deleted. "
+    "The branch is gone, so the tree is in no branch's history; the "
+    "record that names it does so to describe that branch."
+)
+
+#: The ids this reason covers.
+_ABSENT_TREE_OF_A_DELETED_COMMIT: Final[tuple[str, ...]] = (
+    "0e7f7430f74e16edbb37fff87edf864603d5751f",
+    "2d5032bf78c936ebba7a04c969ad865e07582a84",
+    "340083a0f42602caae52427712a63f40587d6c86",
+    "9fb664dd7be29d462bc1463510972ca5d1307657",
+)
+
+#: A tree on a branch the November batch deleted.
+TREE_ON_A_DELETED_BRANCH: Final[str] = (
+    "A tree on a branch the November batch deleted. The branch is "
+    "gone, so this id is in no branch's history in the published "
+    "tree; the record that names it does so to describe that "
+    "branch."
+)
+
+#: The ids this reason covers.
+_ABSENT_TREE_ON_A_DELETED_BRANCH: Final[tuple[str, ...]] = (
+    "043548c2fd0a310891eaf8c777ec6429bbf7556f",
+)
+
+#: G4's branch commit, the state its acceptance record measured.
+REASON_5: Final[str] = (
+    "G4's branch commit, the state its acceptance record measured. "
+    "The work landed by squash as d65254d, whose tree is this "
+    "commit's, so this id is in no branch's history and the branch "
+    "was deleted."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_5: Final[tuple[str, ...]] = ("25bad72383706e941e9ec22846f802033f6dea02",)
+
+#: PR #195's branch commit, the head the shard costs were measured on.
+REASON_6: Final[str] = (
+    "PR #195's branch commit, the head the shard costs were "
+    "measured on. The pull request landed by squash as b2e3661 and "
+    "the branch was deleted; the record itself says this id is in "
+    "no history main has."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_6: Final[tuple[str, ...]] = ("d74ac7aa98069d647c4bbdfd3299280d12d24954",)
+
+#: The blob that carried a person's name in the delivery line.
+REASON_7: Final[str] = (
+    "The blob that carried a person's name in the delivery line. "
+    "The line was rewritten to replace that document, so no branch "
+    "or tag of the published repository reaches it; it remains in a "
+    "local object store until the host-side purge the record "
+    "requests."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_7: Final[tuple[str, ...]] = ("ecdfb94ce018e5c1fa2c7fc9b4348bd188b25cad",)
+
+#: The delivery line's tip before the rewrite.
+REASON_8: Final[str] = (
+    "The delivery line's tip before the rewrite. The record names "
+    "it only to say what became fbffd9a1: the tip was re-hashed "
+    "when the leaked commit was replaced, so no branch carries this "
+    "id."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_8: Final[tuple[str, ...]] = ("40609d659fc434556fbd8f88ddd8bc4c3e04f3d4",)
+
+#: The head of PR #194's run, which failed the same way one hour later.
+REASON_9: Final[str] = (
+    "The head of PR #194's run, which failed the same way one hour "
+    "later. It is a merge of main into that branch; the branch is "
+    "gone and the commit is in no branch's history."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_9: Final[tuple[str, ...]] = ("0582cc533a8a52fe8df0e5399c703bf053427925",)
+
+#: The id of a commit before the history rewrite re-hashed it.
+REASON_10: Final[str] = (
+    "The id of a commit before the history rewrite re-hashed it. "
+    "The rewrite moved it, so this id is in no branch's history; "
+    "the record that names it does so to show what moved, and a "
+    "record that names a revision the tree lacks says so here."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_10: Final[tuple[str, ...]] = ("28e047e0471ff2e8803012518e342de6c6802b87",)
+
+#: The leaked commit before the delivery line was rewritten.
+REASON_11: Final[str] = (
+    "The leaked commit before the delivery line was rewritten. The "
+    "record names it only to say what became 9c7eb19: the rewrite "
+    "moved it out of the branch's history, and the record asks the "
+    "host to purge it. The new id is the one the line carries."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_11: Final[tuple[str, ...]] = ("a399bfb1331786bba5db4ecb9f49f064ee4a0a8e",)
+
+#: The merge commit on PR #195's branch that the re-anchor run measured.
+REASON_12: Final[str] = (
+    "The merge commit on PR #195's branch that the re-anchor run "
+    "measured. The branch was squash-merged and deleted, so this "
+    "commit is in no branch's history."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_12: Final[tuple[str, ...]] = ("e16d82d3ce49d6859ff4c34b18e1880dc7ae417d",)
+
+#: The re-hashed counterpart of the old main tip, on the same local line as 1f7d8930.
+REASON_13: Final[str] = (
+    "The re-hashed counterpart of the old main tip, on the same "
+    "local line as 1f7d8930. It carries the old main's tree byte "
+    "for byte, which is why the publish rehearsal measures it. No "
+    "published ref reaches it, so no clone can look at it."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_13: Final[tuple[str, ...]] = ("b1781de897986b311db1b0d8ec5db237eefbf261",)
+
+#: The tip local main named on 2026-11-30, the second rewrite run's line.
+REASON_14: Final[str] = (
+    "The tip local main named on 2026-11-30, the second rewrite "
+    "run's line. It lives only on local branches -- no remote "
+    "branch, tag or published ref reaches it -- so a clone of the "
+    "repository cannot look at it. The publish rehearsal names it "
+    "only to say what it measured there."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_14: Final[tuple[str, ...]] = ("1f7d8930ce8bcc4bdd484938c0ad647d454ece22",)
+
+#: The tree that d74ac7a carries, named beside it in the record.
+REASON_15: Final[str] = (
+    "The tree that d74ac7a carries, named beside it in the record. "
+    "It is unreachable with its commit: the branch was "
+    "squash-merged and deleted, and no remaining commit carries "
+    "this tree."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_15: Final[tuple[str, ...]] = ("ec260b551655eac6dfc023eb93befa853084d608",)
+
+#: The second root the history the rewrite replaced carried.
+REASON_16: Final[str] = (
+    "The second root of the history the rewrite replaced: the "
+    "delivery line's own redaction of the root, which carried one "
+    "commit. Joining the two lineages is what made the published "
+    "history one tree, and the lineage it named is no longer "
+    "reachable from any branch, remote or tag."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_16: Final[tuple[str, ...]] = ("623e3ca31caba327d2f8b1af40ab67c35c7a61d3",)
+
+#: The commit the improvisation's run was measured against.
+REASON_17: Final[str] = (
+    "The commit the first rewrite run was measured against, before "
+    "the later work was moved onto the rewritten lineage. It is an "
+    "object the tree still holds, but no branch, remote or tag "
+    "reaches it: the branch that carried that run was deleted when "
+    "its work landed, and the record that named the commit names "
+    "it to say what was measured there."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_17: Final[tuple[str, ...]] = ("d5ff1169ce6eee752e6b390d08da7c1a4c19f970",)
+
+
+def _absent(reason: str, *shas: str) -> tuple[Absence, ...]:
+    """The absences one reason covers."""
+    return tuple(Absence(sha=sha, why=reason) for sha in shas)
+
+
+#: Every id this repository's records cite that it deliberately no
+#: longer has, each under the reason it is gone.
 ABSENCES: Final[tuple[Absence, ...]] = (
-    Absence(
-        sha="043548c2fd0a310891eaf8c777ec6429bbf7556f",
-        why=(
-            "A tree on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="09d671898fd11a0efb5e49ac50f8080c63ba314d",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="11b84bf645e6868b979c54f7232ee48b5a525ed4",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="1cba3c6a1e6fb1b172e5a16cf12e1a06888ef04c",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="1e6152af1689e5ad08a1ece8c5bac3bc3d3695db",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="3d814824fbda6f2c73485855e78a22e3f2a44aff",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="4236d86de1251a7d022b3c841cf6a49a5d2a84e3",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="4610c56065907be646316a74fcf630c4664552a1",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="49217e6f5536997a0f62657c258baf5b08d5a0ed",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="4c71d3ed462c76e1080f41aa6d765a36fff10856",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="4d0072fe99b1729837dabedcabaef97df9668d4b",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="526c79b94398df81da088c2fa3551790356edbe6",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="5c449d1adb434098694df2fcb65787fe9fc26e6f",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="6272347734461061e9af0757b07dbb406fcfcae0",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="642062140d19f2806ca8d5fb37732f17e9a1fbc7",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="665fbe2fe7abdfdf7f9c7f324723196debe396ee",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="69302d2acae64c82e42f2498303a7451947653aa",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="6939f72370666a32d7ec04a7002ea3601a1f8cd1",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="85f7af115f23492adf2b931caafa7115ecee8c34",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="888595dad85d9070924f47cd6fb919a4e19ad7a1",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="8b22ec1427f68d796322468e1ac9f51ae026feed",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="8ddd8b0fde264bf579fde5e1d4c3d9878c2322c9",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="92d256922b1c6c21c57ac2d6c871ef1f8af55c24",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="94324ad3009aa71225d1b5362089dd1184af65e8",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="99458dd795dddff4edc86faf07eeb761ca4a2a18",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="9c5e5acf60afc69042228d6603aed635186d72f3",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="9fc17eda0a9e7dea7f3630f5113f1d05c0249ece",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="acd530f5a3c7bcc7ae45b6a4d80c7d7006da86f3",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="b0aac83e9c5a3f0330fa42841d9360ec3e4853f3",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="c0b617e5b439eb2f738d53a5d5616a4eff006486",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="c25d73ad83a4dad428d85df10d5fa651c0288f18",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="c3410ef7553fad17d2bbf098c901c2b6ec48f2e9",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="c625de76ce71623eab403978ddb2078c00fff408",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="c6cc562c12bc790b93cfa7d5ed0e1bb8255b9aa0",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="d670c2510e513e1e03a467222d3555cb8c384de1",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="da58d514cff2e91e20d38f0bdef2011092fa3fe3",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="da63d67093dd401cc8f53040149ffe9ab19cf55b",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="df8c18dfc3d141e3fcd680a556cd3678e98be9b8",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="f0a9c0029c3287db97290151d4edbf252c95f7fa",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="f473e46cee5fcf51e4b02a240f22f415bf5af8ec",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="f88f6b7e036a13ca1b448d9a511c461d572df1bc",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="fd2712f590f1c93c13623f061f4c1c964deaf21f",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history in the published tree; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="01796c96f08279784b77d88e1249ab023571d567",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="0de145661a5c63a21bd67a0e0f2b8be7b7f30805",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="0e7f7430f74e16edbb37fff87edf864603d5751f",
-        why=(
-            "The tree of a commit on a branch the November batch deleted. The branch is gone, so the tree is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="14ae61d0c0115f4b35a533847d7d137b40adb103",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="2d5032bf78c936ebba7a04c969ad865e07582a84",
-        why=(
-            "The tree of a commit on a branch the November batch deleted. The branch is gone, so the tree is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="31e6b40fb066b59fae892d8e1697d0e53e45d29e",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="340083a0f42602caae52427712a63f40587d6c86",
-        why=(
-            "The tree of a commit on a branch the November batch deleted. The branch is gone, so the tree is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="3575eeef3345149686611430c754d5715798e78b",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="3b9d273f63a8e0b3c10381746c540a685154f96b",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="405f6019bc7950b14fdcd896f3d241b0c2e34a8b",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="4450b699d62e1f84b0a2f639bc3221c3a07f0449",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="4494f21b77a3f9832de327b45cfb17312153ffc7",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="4494f21b77a3f9832de327b45cfb17312153ffc7",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="44de832729708da443cf550eb6216262395bc88e",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="5a3e04b3be18b72b619b666cab9ae5fd73ef1245",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="62b485c2825eebd95dc1b3d1af8eef80046abf78",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="664d45d38d068897b91d36476469e859fb2f9a72",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="694f3e48bececf03d1d927b44e869e866ebba7b4",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="77898f6e43c7cb276f496e67773a6907e704ddc2",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="7adbc4e1a9743f21bf9f7eb7e9d4c77d9f95d60b",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="9fb664dd7be29d462bc1463510972ca5d1307657",
-        why=(
-            "The tree of a commit on a branch the November batch deleted. The branch is gone, so the tree is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="ab20f1b7a17e7f47c1dc52d54521e220ea39de34",
-        why=(
-            "A commit on a branch the November batch deleted. The branch is gone, so this id is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="b8573bc813a4fc24177d632164fc8c625cf3a0af",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="ea6be7e6959e5448544bf85be9e6f75fde9e8436",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="f300f07ba644b1e8954fe80175f99362abf7eed2",
-        why=(
-            "A blob on a path whose branch the November batch deleted. The branch is gone, so the blob is in no branch's history; the record that names it does so to describe that branch."
-        ),
-    ),
-    Absence(
-        sha="28e047e0471ff2e8803012518e342de6c6802b87",
-        why=(
-            "The id of a commit before the history rewrite re-hashed it. "
-            "The rewrite moved it, so this id is in no branch's history; "
-            "the record that names it does so to show what moved, and a "
-            "record that names a revision the tree lacks says so here."
-        ),
-    ),
-    Absence(
-        sha="25bad72383706e941e9ec22846f802033f6dea02",
-        why=(
-            "G4's branch commit, the state its acceptance record measured. The "
-            "work landed by squash as d65254d, whose tree is this commit's, so "
-            "this id is in no branch's history and the branch was deleted."
-        ),
-    ),
-    Absence(
-        sha="d74ac7aa98069d647c4bbdfd3299280d12d24954",
-        why=(
-            "PR #195's branch commit, the head the shard costs were measured "
-            "on. The pull request landed by squash as b2e3661 and the branch "
-            "was deleted; the record itself says this id is in no history main "
-            "has."
-        ),
-    ),
-    Absence(
-        sha="e16d82d3ce49d6859ff4c34b18e1880dc7ae417d",
-        why=(
-            "The merge commit on PR #195's branch that the re-anchor run "
-            "measured. The branch was squash-merged and deleted, so this "
-            "commit is in no branch's history."
-        ),
-    ),
-    Absence(
-        sha="0582cc533a8a52fe8df0e5399c703bf053427925",
-        why=(
-            "The head of PR #194's run, which failed the same way one hour "
-            "later. It is a merge of main into that branch; the branch is gone "
-            "and the commit is in no branch's history."
-        ),
-    ),
-    Absence(
-        sha="ec260b551655eac6dfc023eb93befa853084d608",
-        why=(
-            "The tree that d74ac7a carries, named beside it in the record. It "
-            "is unreachable with its commit: the branch was squash-merged and "
-            "deleted, and no remaining commit carries this tree."
-        ),
-    ),
-    Absence(
-        sha="ecdfb94ce018e5c1fa2c7fc9b4348bd188b25cad",
-        why=(
-            "The blob that carried a person's name in the delivery line. The "
-            "line was rewritten to replace that document, so no branch or tag "
-            "of the published repository reaches it; it remains in a local "
-            "object store until the host-side purge the record requests."
-        ),
-    ),
-    Absence(
-        sha="a399bfb1331786bba5db4ecb9f49f064ee4a0a8e",
-        why=(
-            "The leaked commit before the delivery line was rewritten. The "
-            "record names it only to say what became 9c7eb19: the rewrite moved "
-            "it out of the branch's history, and the record asks the host to "
-            "purge it. The new id is the one the line carries."
-        ),
-    ),
-    Absence(
-        sha="1f7d8930ce8bcc4bdd484938c0ad647d454ece22",
-        why=(
-            "The tip local main named on 2026-11-30, the second rewrite run's "
-            "line. It lives only on local branches -- no remote branch, tag or "
-            "published ref reaches it -- so a clone of the repository cannot "
-            "look at it. The publish rehearsal names it only to say what it "
-            "measured there."
-        ),
-    ),
-    Absence(
-        sha="b1781de897986b311db1b0d8ec5db237eefbf261",
-        why=(
-            "The re-hashed counterpart of the old main tip, on the same local "
-            "line as 1f7d8930. It carries the old main's tree byte for byte, "
-            "which is why the publish rehearsal measures it. No published ref "
-            "reaches it, so no clone can look at it."
-        ),
-    ),
-    Absence(
-        sha="40609d659fc434556fbd8f88ddd8bc4c3e04f3d4",
-        why=(
-            "The delivery line's tip before the rewrite. The record names it "
-            "only to say what became fbffd9a1: the tip was re-hashed when the "
-            "leaked commit was replaced, so no branch carries this id."
-        ),
-    ),
+    *_absent(COMMIT_ON_A_DELETED_BRANCH, *_ABSENT_COMMIT_ON_A_DELETED_BRANCH),
+    *_absent(BLOB_ON_A_DELETED_PATH, *_ABSENT_BLOB_ON_A_DELETED_PATH),
+    *_absent(COMMIT_ON_A_DELETED_BRANCH_BEFORE, *_ABSENT_COMMIT_ON_A_DELETED_BRANCH_BEFORE),
+    *_absent(TREE_OF_A_DELETED_COMMIT, *_ABSENT_TREE_OF_A_DELETED_COMMIT),
+    *_absent(TREE_ON_A_DELETED_BRANCH, *_ABSENT_TREE_ON_A_DELETED_BRANCH),
+    *_absent(REASON_5, *_ABSENT_REASON_5),
+    *_absent(REASON_6, *_ABSENT_REASON_6),
+    *_absent(REASON_7, *_ABSENT_REASON_7),
+    *_absent(REASON_8, *_ABSENT_REASON_8),
+    *_absent(REASON_9, *_ABSENT_REASON_9),
+    *_absent(REASON_10, *_ABSENT_REASON_10),
+    *_absent(REASON_11, *_ABSENT_REASON_11),
+    *_absent(REASON_12, *_ABSENT_REASON_12),
+    *_absent(REASON_13, *_ABSENT_REASON_13),
+    *_absent(REASON_14, *_ABSENT_REASON_14),
+    *_absent(REASON_15, *_ABSENT_REASON_15),
+    *_absent(REASON_16, *_ABSENT_REASON_16),
+    *_absent(REASON_17, *_ABSENT_REASON_17),
 )
 
 #: The absence ids, for the judge to consult without re-parsing the reasons.
