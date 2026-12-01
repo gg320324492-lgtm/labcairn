@@ -49,6 +49,30 @@ published* rather than of the working repository.
    tree changes, and the old tip that makes the force-push reversible --
    with the refs whose existence is the undo's window.
 
+5. **Does the tree that would be published agree with itself?** This is the
+   question the publish of 2026-12-01 did not ask, and the omission cost
+   the published ``main`` its green. The incident record is
+   ``docs/acceptance/the-published-history-carried-three-defects-2026-12-01.md``:
+   the publish verified the exposure and the citations -- and both were
+   true -- and it verified neither the tree's own witnesses nor a CI run, so
+   a red history was published. The tree was not missing a rule; it was
+   missing a step.
+
+   So the tree's own witnesses are run **against the tree that would be
+   published**, in **the environment that tree declares**, and the ones that
+   went red are named. The subset is declared in the tree being published
+   and each entry says which defect it covers; the reasoning is in
+   ``scripts/publish_witness_run.py``. **The tree's own lint is a step of
+   its own** -- no witness runs ruff, and the ``ABSENCES`` table went red
+   on it -- and so is **the tree's own witness ledger** across the rewrite,
+   which names the witnesses a cherry-pick took away.
+
+   **A tree that could not be measured is not a red one.** If the declared
+   environment cannot be built, the report says the run was not made, and
+   the verdict is about that -- a report claiming "red" over a measurement
+   that was never taken would be the green report nobody questions, with
+   the arrow turned round.
+
 **What it prints.** Counts, paths, commit ids and object ids. **Never a
 run's characters.** The tool measures the exposure in order to keep the
 material out of the tree; printing it would put it back.
@@ -77,9 +101,15 @@ from pathlib import Path
 from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from child_encoding import CHILD_OUTPUT_ERRORS, GIT_OUTPUT_ENCODING, PYTHON_OUTPUT_ENCODING
 from deadline_support import GIT_TIMEOUT_SECONDS, bounded_git
+
+#: The tree's own witnesses, run against the tree that would be published.
+#: **Loaded rather than re-implemented**, like the rule and the citation
+#: judge: the subset, the environment and the reasons are the tree's.
+from publish_witness_run import WitnessRun, run_witnesses, witness_subset
 
 #: The repository this script lives in.
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
@@ -320,12 +350,15 @@ def build_checkout(
                 git(checkout, "update-ref", "-d", existing)
 
     for ref, commit in refs.items():
+        _fetch_object(checkout, repo, commit)
         git(checkout, "update-ref", ref, commit)
     if tags:
         for line in git(repo, "for-each-ref", "--format=%(refname)", "refs/tags").splitlines():
             tag = line.strip()
             if tag:
-                git(checkout, "update-ref", tag, git(repo, "rev-parse", tag).strip())
+                revision = git(repo, "rev-parse", tag).strip()
+                _fetch_object(checkout, repo, revision)
+                git(checkout, "update-ref", tag, revision)
 
     head = refs.get("refs/heads/main") or next(iter(refs.values()))
     checked_out = bounded_git(
@@ -788,6 +821,7 @@ class Report:
     dangling_after_push: list[DanglingCitation] = field(default_factory=list)
     doomed_branches: tuple[str, ...] = ()
     replacement: Replacement | None = None
+    witnesses: WitnessRun | None = None
     verdicts: list[tuple[str, bool, str]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
@@ -810,6 +844,7 @@ class Report:
             "dangling_citations_after_push": [item.as_dict() for item in self.dangling_after_push],
             "doomed_branches": list(self.doomed_branches),
             "replacement": self.replacement.as_dict() if self.replacement else None,
+            "witnesses": self.witnesses.as_dict() if self.witnesses else None,
             "verdicts": [
                 {"name": name, "passed": passed, "detail": detail}
                 for name, passed, detail in self.verdicts
@@ -827,6 +862,7 @@ def judge(
     published_exposure: Exposure,
     alone_exposure: Exposure,
     dangling: list[DanglingCitation],
+    witnesses: WitnessRun | None = None,
 ) -> list[tuple[str, bool, str]]:
     """The verdicts, each one a property with a number behind it.
 
@@ -838,6 +874,13 @@ def judge(
     the number after the push and hide the fact that the push alone does
     not move it. So there is one verdict for each, and a reader can see
     which of the two is the reason a publish is not yet good.
+
+    **The tree's own witnesses are judged too, and the verdict is about the
+    run rather than only about the reds.** A tree that could not be
+    measured is **not** a green tree and **not** a red one: the verdict
+    says the run was not made, and it fails, because a publish that was
+    not measured is a publish that is not yet good. The two are told apart
+    in the detail, so a reader knows which one they are looking at.
     """
     verdicts: list[tuple[str, bool, str]] = []
     verdicts.append(
@@ -877,7 +920,65 @@ def judge(
             f"{_unread(candidate_exposure, published_exposure, alone_exposure)} object(s) unread",
         )
     )
+    verdicts.append(_judge_witnesses(witnesses))
     return verdicts
+
+
+def _judge_witnesses(witnesses: WitnessRun | None) -> tuple[str, bool, str]:
+    """The verdict on the tree's own witnesses, over the tree that would be published.
+
+    **Three things can happen, and they are told apart.**
+
+    * **The run was not made.** The declared environment could not be
+      built, or the tree holds no lockfile to build it from. Then the
+      verdict fails and says so: a publish that was not measured is a
+      publish that is not yet good, and the failure is the *measurement*,
+      not the tree.
+    * **The run was made and something went red.** Then the verdict fails
+      and names the count.
+    * **The run was made and nothing went red.** Then the verdict passes.
+
+    **A witness the tree does not hold counts against the run.** The subset
+    is declared in the tree being published, and a file it names that the
+    tree does not have is a subset that cannot cover what it claims to
+    cover -- so it is a finding, not a shrug.
+    """
+    if witnesses is None:
+        return (
+            "the tree's own witnesses pass on the tree that would be published",
+            False,
+            "the witnesses were not run, so the tree was not measured",
+        )
+    if not witnesses.environment_built:
+        return (
+            "the tree's own witnesses pass on the tree that would be published",
+            False,
+            f"the witnesses were not run: {witnesses.environment_note}",
+        )
+    red = len(witnesses.red)
+    missing = len(witnesses.missing)
+    lint = witnesses.lint_findings
+    lost = witnesses.ledger_lost
+    failures: list[str] = []
+    if red:
+        failures.append(f"{red} witness file(s) red")
+    if missing:
+        failures.append(f"{missing} witness file(s) the tree does not hold")
+    if lint:
+        failures.append(f"{lint} lint finding(s)")
+    if lost:
+        failures.append(f"{lost} witness function(s) lost by the rewrite")
+    if failures:
+        return (
+            "the tree's own witnesses pass on the tree that would be published",
+            False,
+            ", ".join(failures),
+        )
+    return (
+        "the tree's own witnesses pass on the tree that would be published",
+        True,
+        f"{len(witnesses.ran)} witness file(s) run, none red",
+    )
 
 
 def render(report: Report) -> str:
@@ -1046,6 +1147,8 @@ def render(report: Report) -> str:
         )
         lines.append("")
 
+    _render_witnesses(lines, report)
+
     lines.append("## The verdicts")
     lines.append("")
     for name, passed, detail in report.verdicts:
@@ -1056,6 +1159,67 @@ def render(report: Report) -> str:
         "publish would install; it publishes nothing."
     )
     return "\n".join(lines)
+
+
+def _render_witnesses(lines: list[str], report: Report) -> None:
+    """The tree's own witnesses, run against the tree that would be published.
+
+    **The environment is named, because where the run happened is part of
+    what the measurement is.** A run in a different environment is a
+    different measurement, and a reader who cannot see which environment
+    was used cannot tell whether the numbers are comparable.
+
+    **A witness's own failure message is not printed.** The report names
+    the witness and says it failed; the assertion's text can carry the
+    material the exposure witness exists to keep out of the tree.
+    """
+    witnesses = report.witnesses
+    lines.append("## The tree's own witnesses")
+    lines.append("")
+    if witnesses is None:
+        lines.append(
+            "They were not run, so the tree that would be published was not "
+            "measured by the tree's own witnesses."
+        )
+        lines.append("")
+        return
+    if not witnesses.environment_built:
+        lines.append(
+            f"**They were not run.** {witnesses.environment_note}. "
+            "A tree that could not be measured is not a green one, and not a "
+            "red one: the publish is not measured."
+        )
+        lines.append("")
+        return
+
+    lines.append(f"The environment: `{witnesses.environment}`")
+    lines.append(f"How it was built: {witnesses.environment_note}")
+    lines.append(f"The interpreter: `{witnesses.interpreter}`")
+    lines.append("")
+    lines.append(
+        f"**{len(witnesses.ran)}** witness file(s) run, "
+        f"**{len(witnesses.red)}** red, "
+        f"**{len(witnesses.missing)}** the tree does not hold."
+    )
+    lines.append("")
+    for finding in witnesses.red:
+        lines.append(f"- `{finding.file}` — {finding.witness}")
+    for missing in witnesses.missing:
+        lines.append(
+            f"- `{missing}` — **the tree does not hold it**, so the subset "
+            "cannot cover what it claims to cover"
+        )
+    lines.append("")
+    if witnesses.lint_command:
+        lines.append(f"The lint (`{witnesses.lint_command}`):")
+        if witnesses.lint_findings:
+            lines.append(f"**{witnesses.lint_summary}**.")
+        else:
+            lines.append("clean.")
+        lines.append("")
+    if witnesses.ledger_summary:
+        lines.append(f"The witness ledger across the rewrite: {witnesses.ledger_summary}.")
+        lines.append("")
 
 
 # ---------------------------------------------------------------------------
@@ -1161,6 +1325,53 @@ def host_branches(repo: Path) -> dict[str, str]:
     return branches
 
 
+def _fetch_object(checkout: Path, repo: Path, revision: str) -> None:
+    """Make sure the checkout's object store holds *revision*.
+
+    **Why this is needed.** The clone is made with ``--no-local``, so it
+    gets its own object store and copies only the objects the clone's refs
+    reach. A remote-tracking ref in the working repository can be **stale**:
+    it names a branch the host has since deleted, and the object it names
+    is in the working repository but in no branch the clone fetched. Writing
+    that ref into the checkout then fails -- *"cannot update ref ... with
+    nonexistent object"* -- and the whole measurement stops.
+
+    **Measured on 2026-12-02.** The working repository carried
+    ``refs/remotes/origin/publish/note`` for a branch the host no longer
+    served, and the tool could not build any checkout at all.
+
+    **The fetch is of one object, from the repository being measured.** It
+    does not bring the working repository's refs into the checkout -- the
+    checkout's refs are still the ones this function was told to give it --
+    and it does not create an alternate: the object store is still its own.
+    """
+    present = bounded_git(
+        ["git", "-C", str(checkout), "cat-file", "-e", f"{revision}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        encoding=GIT_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        check=False,
+    )
+    if present.returncode == 0:
+        return
+    fetched = bounded_git(
+        ["git", "-C", str(checkout), "fetch", "--no-tags", str(repo), revision],
+        capture_output=True,
+        text=True,
+        encoding=GIT_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        check=False,
+        timeout=CHECKOUT_TIMEOUT_SECONDS,
+    )
+    if fetched.returncode != 0:
+        raise RefusalError(
+            f"the revision {revision} could not be brought into the checkout "
+            f"({fetched.stderr.strip()}); the tree that would be published "
+            "could not be built, so the publish is not measured"
+        )
+
+
 def doomed_branches(repo: Path, old_tip: str, branches: dict[str, str]) -> tuple[str, ...]:
     """The branches that descend from the old ``main``, and so would be deleted.
 
@@ -1224,6 +1435,23 @@ def main(argv: list[str] | None = None) -> int:
         "--json",
         action="store_true",
         help="print the report as JSON instead of as text",
+    )
+    parser.add_argument(
+        "--no-witnesses",
+        action="store_true",
+        help=(
+            "do not run the tree's own witnesses against the tree that would "
+            "be published. The verdict about them then says the run was not "
+            "made, and the publish is not measured"
+        ),
+    )
+    parser.add_argument(
+        "--witness-before",
+        default=None,
+        help=(
+            "the revision the tree's own witness ledger compares against, so "
+            "the witnesses the rewrite lost are named"
+        ),
     )
     parser.add_argument(
         "--keep",
@@ -1316,6 +1544,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"refusing: {error}", file=sys.stderr)
         return 2
 
+    # **The tree's own witnesses, run against the tree that would be
+    # published.** This is the step the publish of 2026-12-01 did not take,
+    # and the omission cost the published ``main`` its green. The subset is
+    # read from the candidate's own copy, the environment is the one the
+    # candidate declares, and the ones that went red are named.
+    #
+    # **The run is outside the repository.** The environment, the temporary
+    # directory and the base temp directory are built under the work
+    # directory, which the caller has already been refused if it is inside
+    # the checkout.
+    witnesses: WitnessRun | None = None
+    if not args.no_witnesses:
+        witnesses = run_witnesses(
+            candidate.path,
+            work / "witnesses",
+            subset=witness_subset(candidate.path),
+            before=args.witness_before,
+            source=repo,
+        )
+
     report = Report(
         measured_at=candidate.tip,
         repo=str(repo),
@@ -1331,7 +1579,14 @@ def main(argv: list[str] | None = None) -> int:
         dangling_after_push=dangling_after_push,
         doomed_branches=doomed,
         replacement=replacement,
-        verdicts=judge(candidate_exposure, after_exposure, alone_exposure, dangling),
+        witnesses=witnesses,
+        verdicts=judge(
+            candidate_exposure,
+            after_exposure,
+            alone_exposure,
+            dangling,
+            witnesses,
+        ),
     )
 
     if args.json:

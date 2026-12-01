@@ -850,13 +850,16 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the prose around it is still searched — in every place that runs an
     # identifier-shape scan. The runner-only failures: the tree names the
     # environment each machine-coupled witness needs, so a failure in one
-    # of them reads as the machine's state rather than the tree's.
+    # of them reads as the machine's state rather than the tree's. The
+    # wholesale overwrite: an operation that takes a machinery file whole
+    # is checked against what it undid — the blob it overwrites is named.
     # Their clause is the repository gates, because they watch the
     # repository's own documents and the repository's own witnesses.
     "test_next_batch_anchor_staleness.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_merge_review.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_quoted_material.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_runner_only_failures.py": (REPOSITORY_CLASS, "repository-gate"),
+    "test_next_batch_wholesale_overwrite.py": (REPOSITORY_CLASS, "repository-gate"),
     # The measurement environment: a whole-suite count is a measurement of
     # an environment measuring a tree, so the environment has to be the one
     # the tree declares — the dependency closure, the dev group, the type

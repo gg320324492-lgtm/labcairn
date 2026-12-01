@@ -30,6 +30,9 @@ not of this repository's own history:
 * the citation question is asked of the tree the publish **leaves
   behind**, and a revision only a doomed branch reaches is reported;
 * the report names **what the publish replaces** and **how it is undone**;
+* the tree's own witnesses are run **against the tree that would be
+  published**, in the environment that tree declares, and the ones that went
+  red are named -- the step the 2026-12-01 publish did not take;
 * the tool prints **no name**, and no run's characters anywhere in its
   output.
 
@@ -47,6 +50,7 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
+import pytest
 from child_encoding import (
     CHILD_OUTPUT_ERRORS,
     GIT_OUTPUT_ENCODING,
@@ -57,6 +61,12 @@ from deadline_support import COMMAND_TIMEOUT_SECONDS, bounded_git, bounded_run
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TOOL = REPO_ROOT / "scripts" / "verify_publish.py"
+
+#: The mechanism that runs the tree's own witnesses against the tree that
+#: would be published. It is a separate file because it is a separate
+#: job: the verifier measures, and this asks the tree whether it agrees
+#: with itself.
+WITNESS_TOOL = REPO_ROOT / "scripts" / "publish_witness_run.py"
 
 #: The name-shaped run the fixture leaks: one surname and one title,
 #: **built from code points** so this file does not carry the Chinese it
@@ -213,6 +223,157 @@ def _build_fixture(root: Path) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# The fixture for the tree's own witnesses
+# ---------------------------------------------------------------------------
+
+
+#: A witness file for the fixture tree. **It is a real pytest file**, so
+#: the mechanism runs it the way it runs the tree's own: with pytest, in
+#: the tree, with the tree as the working directory.
+FIXTURE_WITNESS: Final[str] = """
+import pytest
+
+
+def test_the_fixture_tree_is_itself_consistent() -> None:
+    assert 2 + 2 == 4
+
+
+def test_the_fixture_tree_reads_its_own_file() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    assert (root / "MARKER.txt").is_file(), "the fixture tree does not hold its own marker"
+"""
+
+#: The same witness, with the assertion broken. **This is what the tree
+#: would have published on 2026-12-01**: a tree whose own witness is red,
+#: and nothing about the tree says so until the witness is run.
+BROKEN_FIXTURE_WITNESS: Final[str] = """
+import pytest
+
+
+def test_the_fixture_tree_is_itself_consistent() -> None:
+    assert 2 + 2 == 5
+
+
+def test_the_fixture_tree_reads_its_own_file() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    assert (root / "MARKER.txt").is_file(), "the fixture tree does not hold its own marker"
+"""
+
+
+def _build_witness_fixture(root: Path, broken: bool = False) -> dict[str, str]:
+    """A repository that carries its own witness, and its own marker.
+
+    **The fixture is what the tree that would be published looks like to
+    the mechanism.** It has a ``tests/`` directory holding a witness file,
+    a ``pyproject.toml`` declaring a dependency, and a ``uv.lock`` -- so
+    the environment the tree declares can be built from it -- and the
+    witness is green unless *broken* is true.
+
+    **The witness resolves the tree from its own location**, exactly as the
+    tree's own witnesses do: ``Path(__file__).resolve().parents[1]``. So a
+    witness run against this tree measures *this* tree, and one run against
+    another tree measures that one.
+    """
+    source = root
+    source.mkdir(parents=True, exist_ok=True)
+    _git(source, "init", "--initial-branch=main")
+    _git(source, "config", "user.email", "fixture@example.invalid")
+    _git(source, "config", "user.name", "The Fixture")
+
+    _write(source, "MARKER.txt", "the fixture tree's own marker\n")
+    _write(source, "pyproject.toml", FIXTURE_PYPROJECT)
+    _write(source, "fixture/__init__.py", "")
+    _write(
+        source,
+        "tests/test_fixture_witness.py",
+        BROKEN_FIXTURE_WITNESS if broken else FIXTURE_WITNESS,
+    )
+    _write(source, "scripts/publish_witness_run.py", FIXTURE_SUBSET_MODULE)
+    _write(source, "uv.lock", _fixture_lock(source))
+    base = _commit(source, "The fixture tree's base commit")
+    return {"main": base, "base": base}
+
+
+def _fixture_lock(source: Path) -> str:
+    """The fixture's lockfile, **written by uv**.
+
+    **It is written by the same tool that would read it.** A hand-written
+    lockfile drifts from the manifest it locks -- the moment the manifest
+    names a dependency the lockfile does not have, ``uv sync --frozen``
+    refuses and the fixture cannot be measured at all, for a reason that
+    has nothing to do with the property under test.
+
+    So the lockfile is produced by ``uv lock`` against the fixture's own
+    manifest. It is written into the fixture and then committed with the
+    rest, so the tree the mechanism measures carries it.
+    """
+    locked = bounded_run(
+        ["uv", "lock", "--offline", "--project", str(source)],
+        capture_output=True,
+        text=True,
+        encoding=PYTHON_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+    )
+    if locked.returncode != 0:
+        pytest.fail(
+            "the fixture's lockfile could not be written "
+            f"({locked.stderr.strip() or locked.stdout.strip()}); the fixture "
+            "declares no environment to build, so the mechanism cannot be "
+            "measured"
+        )
+    return (source / "uv.lock").read_text(encoding="utf-8")
+
+
+#: The fixture's manifest. It declares **no runtime dependency**, so the
+#: environment the tree declares is built from the lockfile without
+#: reaching the network -- which is what keeps the witness cheap.
+#:
+#: **The package is a plain directory, not a ``src`` layout.** The fixture
+#: has no source to ship, and an editable install of a project whose
+#: package cannot be built is a build failure -- so the manifest names a
+#: directory that exists and says the build has nothing to do.
+#:
+#: **pytest is a declared dev dependency**, exactly as it is in this
+#: tree: a witness is run by pytest, so a tree that declares no pytest has
+#: no way to run its own witnesses, and the environment the tree declares
+#: would have no pytest in it.
+FIXTURE_PYPROJECT: Final[str] = """[project]
+name = "fixture-witness"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8.3,<9"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["fixture"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+"""
+
+#: The candidate's own copy of the mechanism's table. **It names one
+#: witness file**, and it is the file the fixture carries -- so the subset
+#: the mechanism runs is the candidate's own choice.
+FIXTURE_SUBSET_MODULE: Final[str] = '''"""The fixture's own copy of the publish witness table."""
+
+WITNESS_SUBSET: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "tests/test_fixture_witness.py",
+        "the fixture tree's own witness, which is the one this fixture is for",
+    ),
+)
+'''
+
+
+# ---------------------------------------------------------------------------
 # Running the tool
 # ---------------------------------------------------------------------------
 
@@ -262,6 +423,16 @@ def _run_tool(
 def _load_tool() -> Any:
     """Load the tool's module, so its own functions can be driven directly."""
     spec = importlib.util.spec_from_file_location("_verify_publish_under_test", TOOL)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_witness_module() -> Any:
+    """Load the mechanism's module, so its own functions can be driven directly."""
+    spec = importlib.util.spec_from_file_location("_publish_witness_run_under_test", WITNESS_TOOL)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -593,4 +764,314 @@ def test_the_tool_measures_the_published_set_and_not_one_branch(
     assert published.objects_read >= main_only.objects_read, (
         "the published set measured fewer objects than main alone: the "
         "other branch was not measured"
+    )
+
+
+# ---------------------------------------------------------------------------
+# The tree's own witnesses, run against the tree that would be published
+# ---------------------------------------------------------------------------
+#
+# **Why these arms exist.** The publish of 2026-12-01 turned the published
+# ``main`` red -- the shell witnesses, the lint, and all six shards -- and
+# the publish verified the exposure and the citations and verified neither
+# the tree's own witnesses nor a CI run. The incident record is
+# ``docs/acceptance/the-published-history-carried-three-defects-2026-12-01.md``,
+# and its §5 says what would have caught it: *the tree's own witnesses, run
+# against the tree that would be published*.
+#
+# **So the tree now runs them, and this file is the witness that it does.**
+# The arms below are about the *mechanism*, not about this repository's own
+# history: they are driven against a fixture tree, so they cost seconds and
+# they do not make the suite depend on the tree it measures.
+#
+# **The arms have teeth.** Each property has a mutation that makes it red,
+# and the mutation is what shows the arm is not a green report nobody
+# questions. The mutations are listed beside the arms.
+
+
+def test_the_tool_runs_the_trees_own_witnesses_against_the_candidate(
+    tmp_path: Path,
+) -> None:
+    """The tree's own witnesses are run against the tree that would be published.
+
+    **This is the step the 2026-12-01 publish did not take.** The publish
+    measured the exposure and the citations of the tree it was about to
+    publish, and it never asked that tree whether it agreed with itself --
+    and the published ``main`` was red on the shell witnesses, on the lint
+    and on six shards.
+
+    **The fixture tree carries its own witness, and the witness is red.** So
+    a mechanism that ran the tree's own witnesses would find it, and a
+    mechanism that did not would report a tree that is ready to publish.
+
+    **The witness is run against the *candidate*, not against this
+    repository.** The candidate is the tree that would be published, so the
+    measurement is a property of the candidate and not of the working tree.
+
+    **The mutation.** Making the mechanism run the subset of *this* tree
+    instead of the candidate's makes this arm red: the fixture's own
+    witness would not be run at all.
+    """
+    fixture = tmp_path / "fixture"
+    _build_witness_fixture(fixture, broken=True)
+    module = _load_witness_module()
+
+    run = module.run_witnesses(
+        fixture,
+        tmp_path / "work",
+        subset=module.witness_subset(fixture),
+    )
+
+    assert run.environment_built, (
+        f"the tree's declared environment was not built: {run.environment_note}"
+    )
+    assert run.red, (
+        "the candidate tree's own witness is red and the mechanism reported "
+        "no red witness: the tree was not asked whether it agrees with itself"
+    )
+    assert any("test_fixture_witness.py" in finding.file for finding in run.red), (
+        f"the red witness is not the one the fixture carries: {run.red}"
+    )
+    # **The report names the witness, not its message.** A witness's failure
+    # message can carry the material the exposure witness exists to keep
+    # out of the tree.
+    assert "assert" not in run.red[0].witness.lower(), (
+        f"the finding carries the witness's own assertion text: {run.red[0].witness!r}"
+    )
+
+
+def test_the_tool_reports_a_green_tree_as_green(tmp_path: Path) -> None:
+    """A tree whose own witnesses pass is reported as passing.
+
+    **The arm is the other half of the one above.** A mechanism that
+    reported "red" over every tree would be a mechanism nobody would run,
+    and a green report has to be green for a reason.
+
+    **The same fixture, with the witness green.** So the difference between
+    the two runs is the witness and nothing else.
+
+    **The mutation.** Making the mechanism report a red finding for every
+    file it runs makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    _build_witness_fixture(fixture, broken=False)
+    module = _load_witness_module()
+
+    run = module.run_witnesses(
+        fixture,
+        tmp_path / "work",
+        subset=module.witness_subset(fixture),
+    )
+
+    assert run.environment_built, run.environment_note
+    assert not run.red, (
+        f"the fixture tree's own witness is green and the mechanism reported it red: {run.red}"
+    )
+    assert run.ran, "the mechanism ran no witness at all"
+
+
+def test_the_mechanism_runs_the_subset_the_candidate_declares(tmp_path: Path) -> None:
+    """The subset is the candidate's own, not this tree's.
+
+    **A subset chosen here would answer a question about this tree.** The
+    tree that would be published is a different tree, and it is the one
+    whose defects matter -- so the table is read from the candidate.
+
+    **The fixture declares one witness file**, and it is the file the
+    fixture carries. So the mechanism runs it, and not this repository's
+    subset.
+
+    **The mutation.** Making the mechanism read this tree's table instead of
+    the candidate's makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    _build_witness_fixture(fixture, broken=True)
+    module = _load_witness_module()
+
+    subset = module.witness_subset(fixture)
+
+    assert subset == (
+        (
+            "tests/test_fixture_witness.py",
+            "the fixture tree's own witness, which is the one this fixture is for",
+        ),
+    ), f"the subset is not the candidate's own: {subset}"
+    assert module.witness_subset(REPO_ROOT) == module.WITNESS_SUBSET, (
+        "this repository's own subset is not the one the module declares"
+    )
+
+
+def test_a_witness_the_tree_does_not_hold_is_a_finding_not_a_shrug(
+    tmp_path: Path,
+) -> None:
+    """A subset naming a file the tree does not have is reported.
+
+    **A file in no subset is a witness that never runs**, and a subset that
+    names a file the tree does not have cannot cover what it claims to
+    cover. So the missing file is a finding, and the run is not green.
+
+    **The mutation.** Making the mechanism skip a file it cannot find
+    quietly makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    _build_witness_fixture(fixture, broken=False)
+    module = _load_witness_module()
+
+    run = module.run_witnesses(
+        fixture,
+        tmp_path / "work",
+        subset=(("tests/test_a_file_the_tree_does_not_hold.py", "a file that is not there"),),
+    )
+
+    assert run.missing == ["tests/test_a_file_the_tree_does_not_hold.py"], (
+        f"the missing witness file was not reported: {run.missing}"
+    )
+    assert run.returncode != 0, "the mechanism reported a green run over a subset it could not run"
+
+
+def test_a_tree_that_could_not_be_measured_is_neither_green_nor_red(
+    tmp_path: Path,
+) -> None:
+    """A tree whose environment cannot be built is not measured, and says so.
+
+    **A report that said "red" over a measurement that was never taken
+    would be the green report nobody questions, with the arrow turned
+    round.** So the run is refused, the note says why, and the verdict is
+    about the *measurement* rather than about the tree.
+
+    **The tree has no lockfile**, so it declares no environment to build --
+    which is a refusal, not a failure of the tree.
+
+    **The mutation.** Making the mechanism report a red finding over a
+    refused run makes this arm red, and the verdict arm below with it.
+    """
+    fixture = tmp_path / "fixture"
+    _build_witness_fixture(fixture, broken=False)
+    (fixture / "uv.lock").unlink()
+    module = _load_witness_module()
+
+    run = module.run_witnesses(
+        fixture,
+        tmp_path / "work",
+        subset=module.witness_subset(fixture),
+    )
+
+    assert not run.environment_built, "the environment was built for a tree that declares none"
+    assert "uv.lock" in run.environment_note, run.environment_note
+    assert run.returncode == 2, f"a refused measurement is not a red one: {run.returncode}"
+
+
+def test_the_verdict_names_the_red_witnesses_and_the_lint(
+    tmp_path: Path,
+) -> None:
+    """The verdict says which witnesses were red, and how many lint findings.
+
+    **A verdict that says "something was wrong" is not a measurement.** The
+    publish of 2026-12-01 had two of the three defects in the tree's own
+    witnesses and the third on the lint, and a reader has to be able to see
+    which was which -- because the fix for one is not the fix for another.
+
+    **The mutation.** Making the verdict pass over a run with red witnesses
+    makes this arm red.
+    """
+    tool = _load_tool()
+    module = _load_witness_module()
+
+    run = module.WitnessRun(
+        environment_built=True,
+        environment="E:/somewhere/venv",
+        interpreter="E:/somewhere/venv/bin/python",
+        red=[
+            module.WitnessFinding(
+                witness="FAILED tests/test_record_citations.py::test_no_absence_is_declared_twice",
+                file="tests/test_record_citations.py",
+            )
+        ],
+        lint_findings=68,
+        ledger_lost=5,
+    )
+
+    _name, passed, detail = tool._judge_witnesses(run)
+
+    assert not passed, "a tree with red witnesses and 68 lint findings passed"
+    assert "1 witness file(s) red" in detail, detail
+    assert "68 lint finding(s)" in detail, detail
+    assert "5 witness function(s) lost" in detail, detail
+
+    # And a green run passes, with a detail that says what was run.
+    green = module.WitnessRun(
+        environment_built=True,
+        environment="E:/somewhere/venv",
+        interpreter="E:/somewhere/venv/bin/python",
+        ran=["tests/test_record_citations.py"],
+    )
+    _name, passed, detail = tool._judge_witnesses(green)
+    assert passed, f"a green run did not pass: {detail}"
+    assert "1 witness file(s) run" in detail, detail
+
+
+def test_a_run_that_was_not_made_fails_the_verdict(
+    tmp_path: Path,
+) -> None:
+    """The verdict fails when the run was not made.
+
+    **A publish that was not measured is a publish that is not yet good.**
+    The verdict says the run was not made -- rather than passing on a tree
+    nobody asked -- and the detail tells a reader which of the two they are
+    looking at.
+
+    **The mutation.** Making the verdict pass when the run was not made
+    makes this arm red, and it is the failure the 2026-12-01 publish would
+    have made: nothing was run, and nothing said so.
+    """
+    tool = _load_tool()
+    module = _load_witness_module()
+
+    _name, passed, detail = tool._judge_witnesses(None)
+    assert not passed, "a tree nobody measured passed the witness verdict"
+    assert "not run" in detail, detail
+
+    refused = module.WitnessRun(
+        environment_built=False,
+        environment_note="uv is not on PATH, so the tree's declared environment could not be built",
+    )
+    _name, passed, detail = tool._judge_witnesses(refused)
+    assert not passed, "a tree whose environment could not be built passed the verdict"
+    assert "uv is not on PATH" in detail, detail
+
+
+def test_the_mechanism_leaves_nothing_in_the_tree_it_measures(
+    tmp_path: Path,
+) -> None:
+    """The environment, the temporary files and the base temp are all outside.
+
+    **A workspace inside the checkout makes the run depend on the tree it
+    measures and leaves the tree dirty.** The tree's own rule says the
+    temporary directory is outside the repository, and the mechanism builds
+    the environment there too -- so the candidate's tree is exactly as it
+    was before the run.
+
+    **The check is the tree's own status**, read with git, so it is the
+    tree's own answer rather than a scan for stray files.
+
+    **The mutation.** Building the environment inside the tree it measures
+    makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    _build_witness_fixture(fixture, broken=False)
+    module = _load_witness_module()
+
+    before = _git(fixture, "status", "--porcelain").strip()
+
+    module.run_witnesses(
+        fixture,
+        tmp_path / "work",
+        subset=module.witness_subset(fixture),
+    )
+
+    after = _git(fixture, "status", "--porcelain").strip()
+    assert after == before, f"the mechanism changed the tree it measured:\n{before}\n---\n{after}"
+    assert not (fixture / ".venv").exists(), "the environment was built inside the tree it measures"
+    assert not (fixture / ".pytest_cache").exists(), (
+        "the run left a pytest cache inside the tree it measures"
     )
