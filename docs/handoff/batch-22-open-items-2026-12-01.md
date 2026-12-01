@@ -72,6 +72,11 @@ recommendation is mine; nothing here is decided.
 
 - **What it is.** The request the owner sends to GitHub to remove the
   leaked objects the host still serves by id.
+- **Owner decided.** **2026-12-01: send it.** The chain has checked it and
+  written the two files to send, outside the repository, with their
+  digests — `docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md`
+  §2. **Not sent yet**: sending it is the owner's, and the chain's
+  `--confirm` is how the answer is read afterwards.
 - **Owner decides.** Whether to send it — and the record corrects its own
   premise: the request must name the **old, name-bearing** ids, not the
   rewrite's new clean ones.
@@ -100,6 +105,11 @@ recommendation is mine; nothing here is decided.
 
 - **What it is.** The migration of the pilot's own store to revision
   0035, run by the owner on the pilot's workspace.
+- **Owner decided.** **2026-12-01: run.** It ran, and it landed — the
+  store is at `0035`, at head, 10401 events, journal `wal`, integrity
+  `ok`, and the checklist's judging command exits 0. The backup was made
+  before the operation and is byte for byte the store.
+  `docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md` §1.
 - **Owner decides.** When to run it — the checklist is written; the
   operation is not scheduled.
 - **Cost.** The rehearsal measured that no object is added or removed
