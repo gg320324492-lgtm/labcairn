@@ -180,23 +180,15 @@ def _absences() -> dict[str, str]:
 
     **Read from the file that declares them**, so that declaring an absence
     needs no edit here and a removed one leaves nothing behind.
+
+    **The declaration is imported, not parsed.** The tree's own table names
+    each reason once and lists the ids under it, so a reader that matched
+    the *text* of the table would find nothing — the shape it matched was
+    one entry per id, and that shape is gone. The declaration itself is the
+    authority: this file already imports it, and a table that stops
+    declaring an absence takes the absence with it.
     """
-    source = (REPO / ABSENCE_FILE).read_text(encoding="utf-8")
-    match = re.search(
-        r"^_?ABSENCES\s*(?::[^=]+)?=\s*\((.*?)\n\)",
-        source,
-        re.M | re.S,
-    )
-    assert match is not None, (
-        f"{ABSENCE_FILE} declares no ABSENCES tuple, so the tree has no one "
-        "place that says which revisions are deliberately gone, and this "
-        "witness cannot tell a deliberate absence from a broken anchor"
-    )
-    absences: dict[str, str] = {}
-    for entry in re.finditer(
-        r"Absence\(\s*sha=\"([0-9a-f]{40})\",\s*why=\((.*?)\),?\s*\)", match.group(1), re.S
-    ):
-        absences[entry.group(1)] = " ".join(entry.group(2).split())
+    absences = {absence.sha: absence.why for absence in citations.ABSENCES}
     assert absences, (
         f"{ABSENCE_FILE} declares no absence, so the parsing of it found "
         "nothing; a witness that reads an empty list would pass on every "

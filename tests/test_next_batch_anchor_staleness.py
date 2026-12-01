@@ -134,9 +134,16 @@ def _declared_absences() -> set[str]:
     **Read from the file that declares them.** A revision in this list is
     gone **on purpose**, so a witness may name it and it is not a carried
     anchor.
+
+    **The declaration is imported, not parsed.** The tree's own table names
+    each reason once and lists the ids under it, so a reader that matched
+    the *text* of the table would find nothing — the shape it matched was
+    one entry per id, and that shape is gone. The declaration itself is the
+    authority.
     """
-    source = (REPO / ABSENCE_FILE).read_text(encoding="utf-8")
-    return set(re.findall(r"Absence\(\s*sha=\"([0-9a-f]{40})\"", source))
+    import test_record_citations as citations
+
+    return {absence.sha for absence in citations.ABSENCES}
 
 
 def _sources() -> list[Path]:
