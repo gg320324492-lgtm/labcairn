@@ -776,6 +776,17 @@ body {
   margin-bottom: 0.6rem;
 }
 
+/*
+ * A refused preview is drawn as a refusal, not as a measurement.
+ *
+ * The border is the warning colour rather than the rule colour, so the
+ * panel that answers "here is what the round would do" is not drawn the
+ * same way as the panel that answers "the service declined to measure it".
+ */
+.delivery__preview--refused {
+  border-color: var(--labcairn-warn);
+}
+
 .delivery__preview-counts {
   margin: 0 0 0.3rem;
   font-size: 0.95rem;

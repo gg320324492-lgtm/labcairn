@@ -25,6 +25,14 @@
  * them; a note that hid itself would be a fixture that lied about being the
  * service.
  *
+ * **And a refusal is drawn, not filed under the fixture.** The service's
+ * refusal is an answer about the round — no decision stands for it, the
+ * round was cancelled — and the centre says so, with the refusal's own
+ * reason code beside its message, which is how the workbench draws a
+ * refusal everywhere else. A preview that fell back on a refusal would draw
+ * the sample's counts beside a note saying the service had not answered,
+ * where the truth was that it had answered and declined.
+ *
  * **The round is the service's, and the note says which round it is.** The
  * centre asks `GET /review/rounds` for the round it addresses, so the
  * pilot paper's round is the one the centre measures — and a reader is
@@ -43,6 +51,7 @@ import type {
   RoundQualityReport,
 } from '../api/generated'
 import { describeError } from '../api/client'
+import type { ApiError } from '../api/client'
 import {
   applyReview,
   cancelApplyReview,
@@ -66,6 +75,27 @@ interface ApplyOutcome {
   /** How many suggestions the apply carried. */
   readonly appliedCount: number
 }
+
+/**
+ * What the preview read, as the centre draws it.
+ *
+ * **The refusal is a state of its own, not a missing answer.** The preview
+ * has three honest outcomes — the service measured the round, the service
+ * refused to measure it, or the service was not there at all — and the third
+ * is the only one that leaves the sample fixture standing. Keeping them
+ * apart here is what lets the refusal be drawn as a refusal, and the counts
+ * be drawn only when the service really counted.
+ */
+type PreviewState =
+  /** The service measured the round, or the sample stands in for it. */
+  | {
+      readonly kind: 'measured'
+      readonly preview: ReviewPreview
+      /** Whether the service measured it, rather than the sample standing in. */
+      readonly fromService: boolean
+    }
+  /** The service refused to measure the round, and said why. */
+  | { readonly kind: 'refused'; readonly refusal: ApiError }
 
 /**
  * What one check's verdict is, as the panel draws it.
@@ -174,6 +204,25 @@ function kindLabel(kind: string): string {
   return DELIVERABLE_LABELS[kind] ?? kind
 }
 
+/**
+ * What the centre says about the service's refusal.
+ *
+ * **The code is drawn beside the message, because the code is what a reader
+ * branches on.** The service's refusal carries two fields — a
+ * machine-readable reason and a message for a person — and the workbench
+ * draws both everywhere else it draws a refusal: the guidance rules, the
+ * issues, and this centre's own quality panel. The apply banner was the
+ * one place that kept only the message, so a reader who had to tell
+ * "nothing stands for this round" from "the round was cancelled" could not
+ * do it from the banner.
+ *
+ * **The shape is the tree's: `reason — message`.** Not a new vocabulary for
+ * one surface, but the spelling the other refusals already use.
+ */
+function refusalText(refusal: ApiError): string {
+  return refusal.reason === null ? refusal.message : `${refusal.reason} — ${refusal.message}`
+}
+
 /** One deliverable's row: its kind, its name, its size, and its download. */
 function DeliverableRow({
   deliverable,
@@ -207,8 +256,34 @@ function DeliverableRow({
   )
 }
 
-/** The preview, read as counts and changes: what the round would do. */
-function PreviewBlock({ preview }: { readonly preview: ReviewPreview }): JSX.Element {
+/**
+ * The preview, read as counts and changes: what the round would do.
+ *
+ * **A refused preview draws the refusal and no counts.** The service's own
+ * preview refuses a round nobody reviewed — its own guard, mirrored from the
+ * apply, so that a preview cannot say "nothing will change, you are clear to
+ * apply" about a round the apply would refuse. When the centre answered
+ * such a refusal with the sample fixture's counts, it drew a measurement the
+ * service never made about a round the service never cleared. So the
+ * refusal is drawn where the counts would be, in the refusal's own
+ * vocabulary, and the counts are not drawn beside it.
+ */
+function PreviewBlock({ state }: { readonly state: PreviewState }): JSX.Element {
+  if (state.kind === 'refused') {
+    return (
+      <div
+        className="delivery__preview delivery__preview--refused"
+        role="region"
+        aria-label="Apply preview"
+        data-refused="true"
+      >
+        <p className="panel__error" role="alert">
+          The service refused the preview: {refusalText(state.refusal)}
+        </p>
+      </div>
+    )
+  }
+  const preview = state.preview
   return (
     <div
       className="delivery__preview"
@@ -259,18 +334,46 @@ function PreviewBlock({ preview }: { readonly preview: ReviewPreview }): JSX.Ele
   )
 }
 
-/** The note that says whose answer the centre is drawing. */
+/**
+ * The note that says whose answer the centre is drawing.
+ *
+ * **A refusal is its own case, not a fixture.** The note's job is to tell a
+ * reader whether the numbers on the screen are the workspace's or the
+ * sample's. When the service *refused*, the centre is drawing neither — it
+ * is drawing the service's refusal — and saying "Fixture data" there would
+ * be a note that answers a question nobody asked and hides the one that
+ * was. So the refusal is named, and the sample is named only for the
+ * panels the service has not answered.
+ */
 function DataSourceNote({
   previewFromService,
   deliverablesFromService,
+  previewRefused,
   round,
   roundFromService,
 }: {
   readonly previewFromService: boolean
   readonly deliverablesFromService: boolean
+  readonly previewRefused: boolean
   readonly round: ApplyRound
   readonly roundFromService: boolean
 }): JSX.Element {
+  if (previewRefused) {
+    return (
+      <p className="panel__note delivery__fixture-note" role="note">
+        The service refused the preview for the round{' '}
+        <code>
+          {round.projectId} / {round.inputVersionId}
+        </code>
+        , so this centre draws no measurement for it. The panels the service did not answer are
+        drawn from the sample fixture (
+        <code>
+          {FIXTURE_APPLY_ROUND.projectId} / {FIXTURE_APPLY_ROUND.inputVersionId}
+        </code>
+        ), and exports clicked there save fixture bytes.
+      </p>
+    )
+  }
   if (previewFromService && deliverablesFromService) {
     return (
       <p className="panel__note delivery__fixture-note" role="note">
@@ -311,8 +414,11 @@ function DataSourceNote({
 
 /** What the centre is showing, and what it can do. */
 export function DeliveryCenterView(): JSX.Element {
-  const [preview, setPreview] = useState<ReviewPreview>(fixturePreview)
-  const [previewFromService, setPreviewFromService] = useState<boolean | null>(null)
+  const [preview, setPreview] = useState<PreviewState>({
+    kind: 'measured',
+    preview: fixturePreview,
+    fromService: false,
+  })
   const [export_, setExport] = useState<DeliverablesExportWire | null>(null)
   const [exportFromService, setExportFromService] = useState<boolean | null>(null)
   const [previewLoading, setPreviewLoading] = useState(true)
@@ -324,7 +430,7 @@ export function DeliveryCenterView(): JSX.Element {
   const [cancelledRound, setCancelledRound] = useState(false)
   const [cancelNotice, setCancelNotice] = useState<string | null>(null)
   const [downloadingKind, setDownloadingKind] = useState<string | null>(null)
-  const [refusal, setRefusal] = useState<string | null>(null)
+  const [refusal, setRefusal] = useState<ApiError | null>(null)
   const [outcome, setOutcome] = useState<ApplyOutcome | null>(null)
   const [quality, setQuality] = useState<
     | { readonly kind: 'idle' }
@@ -351,11 +457,19 @@ export function DeliveryCenterView(): JSX.Element {
       setRoundFromService(roundRead.fromService)
       void readPreview(roundRead.round)
         .then((read) => {
-          setPreview(read.data)
-          setPreviewFromService(read.fromService)
+          setPreview({ kind: 'measured', preview: read.data, fromService: read.fromService })
         })
         .catch((error: unknown) => {
-          setRefusal(error instanceof Error ? error.message : String(error))
+          // **The preview's refusal is the service's answer, and it is drawn
+          // in the preview's own place rather than under the fixture.** The
+          // preview used to fall back to the sample whatever the service
+          // said, so the centre drew the sample's counts beside a note
+          // saying the service did not answer — where the truth was that the
+          // service answered and declined. The service's own preview refuses
+          // a round nobody reviewed, so this is the answer it gives; the
+          // reason code is drawn with the message, like every other refusal
+          // the workbench draws.
+          setPreview({ kind: 'refused', refusal: describeError(error) })
         })
         .finally(() => {
           setPreviewLoading(false)
@@ -367,7 +481,7 @@ export function DeliveryCenterView(): JSX.Element {
             setExportFromService(read.fromService)
           })
           .catch((error: unknown) => {
-            setRefusal(error instanceof Error ? error.message : String(error))
+            setRefusal(describeError(error))
           })
         // The round's manifest is the authority the six checks read. The
         // quality report is asked by the same dossier the deliverables are —
@@ -434,7 +548,11 @@ export function DeliveryCenterView(): JSX.Element {
           setCancelledRound(true)
           setRefusal(null)
         } else {
-          setRefusal(described.message)
+          // **The reason code is drawn with the message.** The service's
+          // refusal carries two fields, and the banner used to keep only the
+          // one a person reads — so a reader who had to tell "nothing stands
+          // for this round" from any other refusal could not, from here.
+          setRefusal(described)
         }
       })
       .finally(() => {
@@ -472,7 +590,7 @@ export function DeliveryCenterView(): JSX.Element {
         const described = describeError(error)
         setCancelNotice(null)
         setCancelAsked(false)
-        setRefusal(described.message)
+        setRefusal(described)
       })
       .finally(() => {
         setCancelPending(false)
@@ -484,11 +602,15 @@ export function DeliveryCenterView(): JSX.Element {
     try {
       downloadDeliverable(deliverable)
     } catch (error: unknown) {
-      setRefusal(
-        `could not decode ${deliverable.relative_path}: ${
+      // **A decode failure is the browser's, not the service's.** There is no
+      // reason code to draw — the service answered with bytes and this side
+      // could not read them — so the banner carries the message alone.
+      setRefusal({
+        reason: null,
+        message: `could not decode ${deliverable.relative_path}: ${
           error instanceof Error ? error.message : String(error)
         }`,
-      )
+      })
     } finally {
       setDownloadingKind(null)
     }
@@ -501,14 +623,15 @@ export function DeliveryCenterView(): JSX.Element {
     <section className="panel delivery" aria-label="Delivery centre">
       <h2 className="panel__title">Delivery centre</h2>
       <DataSourceNote
-        previewFromService={previewFromService === true}
+        previewFromService={preview.kind === 'measured' && preview.fromService}
         deliverablesFromService={exportFromService === true}
+        previewRefused={preview.kind === 'refused'}
         round={round}
         roundFromService={roundFromService === true}
       />
       {refusal !== null ? (
         <p className="delivery__refusal" role="alert">
-          The service refused that: {refusal}
+          The service refused that: {refusalText(refusal)}
         </p>
       ) : null}
       {cancelledRound ? (
@@ -526,7 +649,7 @@ export function DeliveryCenterView(): JSX.Element {
             Measuring the round…
           </p>
         ) : (
-          <PreviewBlock preview={preview} />
+          <PreviewBlock state={preview} />
         )}
         <div className="delivery__apply-row">
           <button
