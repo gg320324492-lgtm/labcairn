@@ -89,7 +89,7 @@ the push, and none of them is carried forward from an earlier reading.
 | **roots** | **1** |
 | **files at the tip** | **1183** |
 | **objects in the published history** | **15710** |
-| **commits the exposure measurement read** | **1966** |
+| **commits the exposure measurement read** | **1965** |
 | **strict exposure, every surface** | **0** |
 | **wide exposure, every surface** | **0** |
 

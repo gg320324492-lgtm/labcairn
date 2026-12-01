@@ -74,7 +74,7 @@ history one tree rather than two.
 **The rule is the tree's own**, loaded from
 `tests/test_chinese_run_classes.py` rather than re-typed, and applied by
 `tests/test_history_exposure.py`. The measurement read **15710 objects and
-1966 commits** — the whole published history, not its tip.
+1965 commits** — the whole published history, not its tip.
 
 | surface | strict | wide |
 |---|---|---|
