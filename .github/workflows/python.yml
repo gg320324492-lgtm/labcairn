@@ -203,9 +203,9 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`), the floor moved with it, and six shards
-        # balance on Windows (1645.7 s × 6, ratio 1.000); on Ubuntu the floor
+        # balance on Windows (1645.9 s × 6, ratio 1.000); on Ubuntu the floor
         # is shard 0 alone — the single file `test_evidence_index.py`
-        # at 107.4 s against 279.8 s for the others
+        # at 107.4 s against 280.0 s for the others
         # (max/min 1.000) — so the
         # balance property is "no file can be moved to shorten the wait",
         # not "the shards are equal".
