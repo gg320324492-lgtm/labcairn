@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-30 — turn the purge request into something
 that can be checked.
 **Date:** 2026-11-30.
-**Tree:** `c8a80151` on `claude/batch-22-cards`.
+**Tree:** `dc68749f` on `claude/batch-22-cards`.
 **Status:** local evidence. **The request is not ready to send as it stands** —
 see the verdict below.
 

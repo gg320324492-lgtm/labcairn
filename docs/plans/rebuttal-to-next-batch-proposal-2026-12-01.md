@@ -1,7 +1,7 @@
 # The case against `next-batch-proposal-2026-11-30.md` — a rebuttal, not a counter-proposal
 
 **Written:** 2026-12-01. **Tree:** this worktree; `main` at `1f7d8930`, branch
-`claude/batch-22-cards` at `85c08b32` (PR #226's head as of this reading).
+`claude/batch-22-cards` at `9d1a41d1` (PR #226's head as of this reading).
 **What this is.** The proposal under rebuttal is
 `docs/plans/next-batch-proposal-2026-11-30.md` (written 2026-11-30, its §6
 measured at `1f7d8930`). This document takes the side of *not choosing it*,
@@ -27,9 +27,9 @@ this reading, `claude/batch-22-cards` gained at least these commits (read with
 
 | commit | what it did | why it matters here |
 |---|---|---|
-| `7d35da04` | **Re-measure the shard costs on the settled tree, and carry them** | the proposal's cost figures for Options A and B are built on the *earlier* re-measurement (`da58d514`); this one supersedes it |
-| `d2bca81d` | Index the batch's seven open items on one page | the open-items page the proposal's Option A cost does not carry |
-| `b53e20d6`, `85c08b32`, `a5067416`, `c86a62ee` | watch the tree for oversized files and undeclared binaries; give the new watches a bound; join the purge's two halves into one chain | three new witnesses ride the branch and merge with A |
+| `01b9f374` | **Re-measure the shard costs on the settled tree, and carry them** | the proposal's cost figures for Options A and B are built on the *earlier* re-measurement (`da58d514`); this one supersedes it |
+| `54560f24` | Index the batch's seven open items on one page | the open-items page the proposal's Option A cost does not carry |
+| `5c39e39e`, `9d1a41d1`, `67b945fe`, `50d8bbc9` | watch the tree for oversized files and undeclared binaries; give the new watches a bound; join the purge's two halves into one chain | three new witnesses ride the branch and merge with A |
 
 **Measured this session:** the branch tip's `.github/ci-shards.json` now reads
 `measured_at: 11b84bf6` (an ancestor of the branch tip, so it passes its own
@@ -47,12 +47,12 @@ re-measured, not carried forward*) says may not be carried into a decision.
 |---|---|---|---|
 | 1 | the batch's records and the five `test_next_batch_*` witnesses are absent from `main` | **holds** | `git ls-tree main tests/` names none of the five; `git show main:docs/acceptance/whole-batch-review-2026-11-30.md` and `…next-batch-working-agreement…` are *path does not exist* |
 | 2 | `claude/batch-22-cards` is not an ancestor of `main` | **holds** | `git merge-base --is-ancestor` → NO; merge-base `4450b699`; `main` is still at `1f7d8930` with no commits after it |
-| 3 | PR #226 is open and unmerged | **holds** | `gh pr view 226` → `OPEN`, `mergeable: MERGEABLE`, `mergeStateStatus: BLOCKED`, head `85c08b32` |
+| 3 | PR #226 is open and unmerged | **holds** | `gh pr view 226` → `OPEN`, `mergeable: MERGEABLE`, `mergeStateStatus: BLOCKED`, head `9d1a41d1` |
 | 4 | `main`'s shard costs anchor at `f0187a5f…` | **holds** | read out of `main`'s `.github/ci-shards.json` |
 | 5 | that anchor fails the ancestor rule | **holds** | `git merge-base --is-ancestor f0187a5f… main` → NO |
-| 6 | the class-2 literals are still in `main`'s shard witness | **holds** | `main`'s `tests/test_ci_shard_coverage.py` still carries `d8f5788` (lines 3585, 3799, 3862, 3951) and `6cdd89d` (line 3792) |
-| 7 | `405f6019`, `01796c96`, `ad8be7f3` are not ancestors of `main` | **holds** | `git merge-base --is-ancestor` per commit → NO each; all three are ancestors of the branch |
-| 8 | the runner's re-measured costs are Windows **8211.8 s**, Ubuntu **2228.7 s** | **measured wrong (overtaken)** | the branch's own later record (`batch-37-review-2026-11-30.md`, §The shard costs) gives **9873.9 s / 2322.9 s** at anchor `11b84bf6`; the proposal quotes the `da58d514` reading |
+| 6 | the class-2 literals are still in `main`'s shard witness | **holds** | `main`'s `tests/test_ci_shard_coverage.py` still carries `46d17b6` (lines 3585, 3799, 3862, 3951) and `ffdaf47` (line 3792) |
+| 7 | `405f6019`, `01796c96`, `f7a7396d` are not ancestors of `main` | **holds** | `git merge-base --is-ancestor` per commit → NO each; all three are ancestors of the branch |
+| 8 | the runner's re-measured costs are Windows **8211.8 s**, Ubuntu **2228.7 s** | **measured wrong (overtaken)** | the branch's own later record (`batch-37-review-2026-11-30.md`, §The shard costs) gives **9873.9 s / 2322.9 s** at anchor `803825c8`; the proposal quotes the `da58d514` reading |
 | 9 | the carried Windows total (879.5 s) understates the runner's by **9.3×** | **measured wrong (overtaken)** | 879.5 s is what `main`'s table sums to (measured this session), but the runner's figure it is compared against is now 9873.9 s, and 9873.9 / 879.5 = **11.2**, not 9.3. The 9.3 was the ratio to the superseded 8211.8 s |
 | 10 | Option A's wall clock is "on the order of 30–40 minutes" from Windows slowest shard **1368.7 s** | **only sounds reasonable** | the slowest-shard figure comes from the superseded partition; the new one balances at 1.000 over six shards of 9873.9 s, i.e. about 1646 s = 27 min per shard — the order of magnitude survives, the number does not, and the proposal offers no basis for today's figure (its own §5 concedes this for the run) |
 | 11 | the batch's ledger over its delivery range: **no lost witness, 4289 → 4410 test functions** | **cannot be traced** | attributed to `batch-21-review-2026-11-28.md`, which contains neither figure; the 4289 → 4410 pair appears in `docs/handoff/CURRENT.md`. The whole-batch review's own ledger run over the delivery range reports **4289 → 4550 with 1 lost, reported as a rename** (`scripts/witness_ledger.py 6b8e09fd HEAD`, re-run this session: exit 1, 1 lost as rename, 385 added, 4289 → 4673 against the branch tip). "No lost witness" is not what the ledger the review ran says |
@@ -76,8 +76,8 @@ they carry the name (`docs/handoff/batch-22-open-items-2026-12-01.md` §2,
 from `docs/acceptance/publish-rehearsal-before-the-publish-2026-11-30.md` §0).
 
 **Measured this session:** the five name-bearing commits listed in that
-rehearsal (`45e76a2f`, `1825d0f5`, `b533341b`, `ee4ef4a6`, `b1d73a30`) are all
-ancestors of the current PR head `85c08b32`. A merge of PR #226 into `main`
+rehearsal (`d8e5134b`, `cbe6e8d8`, `bc6f20a1`, `6d9b7211`, `c161a941`) are all
+ancestors of the current PR head `9d1a41d1`. A merge of PR #226 into `main`
 brings them into `main`'s history — and `main` is the published history.
 
 The proposal's Option A says the merge "is not paperwork hanging off the
@@ -92,7 +92,7 @@ owner's decision; the proposal's four options have no such variant.
 The proposal describes B as the smallest piece: make the shard witness read
 the revision from the documents rather than carry it as a literal, and
 re-point the anchor. **Measured this session:** the branch tip's
-`tests/test_ci_shard_coverage.py` no longer carries `6cdd89d` or `d8f5788` as
+`tests/test_ci_shard_coverage.py` no longer carries `ffdaf47` or `46d17b6` as
 asserted literals — the literal the proposal says is "one line" to change is
 already changed on the branch, and the branch's anchor is already a revision
 the branch tip grew out of. B as described is therefore not an independent
@@ -119,15 +119,15 @@ was re-measured on 2026-12-01:
 
 | reason | still true? | what this session found |
 |---|---|---|
-| 1. PR #226 is open and carries exactly what `main` lacks | **yes** | open, head `85c08b32`, and §2's absences (records, agreement, five witnesses) are all re-confirmed on `main` |
+| 1. PR #226 is open and carries exactly what `main` lacks | **yes** | open, head `9d1a41d1`, and §2's absences (records, agreement, five witnesses) are all re-confirmed on `main` |
 | 2. `main`'s shard costs are carried across a partition that no longer describes the tree | **yes, with a new number** | the anchor still fails the ancestor rule, and the carried 879.5 s still is not a measurement of this tree — but the ratio is now **11.2×** against the runner's 9873.9 s, not the 9.3× the proposal prints |
 | 3. the R1/R2 merge-review witness is the only mechanism that caught this defect class, and it is not on `main` | **yes** | none of the five `test_next_batch_*.py` is in `main`'s `tests/` |
-| 4. the review's "Where the batch stands now" makes claims about `main` this session's measurement does not confirm | **yes, and stronger** | the review's table says the citation defect was **closed on `main`** by the integrating session merging `405f6019`/`01796c96` — and this session measures **neither commit is an ancestor of `main`**. `main` does carry its own re-pointing commits (`17e9e4c7` and neighbours), so the *repair* may live on `main` under different commits; the review's *citation* of its own repairs is stale either way, which is the R1 situation the proposal itself names |
+| 4. the review's "Where the batch stands now" makes claims about `main` this session's measurement does not confirm | **yes, and stronger** | the review's table says the citation defect was **closed on `main`** by the integrating session merging `405f6019`/`01796c96` — and this session measures **neither commit is an ancestor of `main`**. `main` does carry its own re-pointing commits (`db661da5` and neighbours), so the *repair* may live on `main` under different commits; the review's *citation* of its own repairs is stale either way, which is the R1 situation the proposal itself names |
 
 **Do the three things this batch merged since the proposal change the seam?
 Measured: no — they strengthen it.** The tree-size/binary watch
-(`b53e20d6`, `85c08b32`), the purge chain (`c86a62ee`) and the open-items
-page (`d2bca81d`) all ride the branch and land with A; none of them is on
+(`5c39e39e`, `9d1a41d1`), the purge chain (`50d8bbc9`) and the open-items
+page (`54560f24`) all ride the branch and land with A; none of them is on
 `main`, so each one is another reason the branch's contents belong on the
 tree they govern. The open-items page even recommends A ("merge once the run
 is green") while measuring the name cost §3.1 above — the two documents of
@@ -190,7 +190,7 @@ argument whole:
 
 All git and `gh` readings above were taken this session (2026-12-01) from
 this worktree against `main` at `1f7d8930` and `claude/batch-22-cards` at
-`85c08b32`: `git ls-tree`, `git show <rev>:<path>`, `git merge-base
+`9d1a41d1`: `git ls-tree`, `git show <rev>:<path>`, `git merge-base
 --is-ancestor` (per commit where the claim names commits), `git log` with
 `--grep`, `gh pr view 226 --json …`, and one run of
 `scripts/witness_ledger.py 6b8e09fd claude/batch-22-cards` (exit 1; 1 lost

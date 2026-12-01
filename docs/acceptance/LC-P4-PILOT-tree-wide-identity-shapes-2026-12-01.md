@@ -461,7 +461,7 @@ forty hexadecimal characters, and `3fd469ac97c15746056629aff60e2a74ac59a59d`
 carries eleven digits in a row by chance: the shape of a mobile number.
 
 **The rule that answers it already existed and was already merged — on
-another branch.** Commit `5187fe53` ("Bound the wait in the exemptions
+another branch.** Commit `1f9a8901` ("Bound the wait in the exemptions
 witness, and hold the quoted spans out of the name witness") adds
 **"a code span is quoted material, so it is not searched"** to
 `tests/test_pilot_records_carry_no_names.py`: the same discipline
@@ -550,7 +550,7 @@ than asserted. The prose around each span is still searched.
 - `.github/ci-shards.json` — the new witness added to a shard, with its
   cost recorded as **0.0** pending a runner's measurement.
 - `tests/test_pilot_records_carry_no_names.py` — **the code-span rule,
-  carried over from `5187fe53`** (§4d). The witness was red on this tree
+  carried over from `1f9a8901`** (§4d). The witness was red on this tree
   before this card started, about a phone number nobody wrote; the rule
   that answers it existed and was merged on another branch, and this card
   brought it here.

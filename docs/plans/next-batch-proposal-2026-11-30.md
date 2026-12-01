@@ -59,7 +59,7 @@ Three things, each measured:
 2. **The two class-2 witnesses are still red on `main`.** The review measured
    `tests/test_ci_shard_coverage.py` at **3 failed** on the merged tree, of
    which two are class 2 — the witness's own literals still naming
-   pre-rewrite ids (`6cdd89d`, `d8f5788`) while the documents name the
+   pre-rewrite ids (`ffdaf47`, `46d17b6`) while the documents name the
    rewritten ones. Measured this session: those literals are still in
    `main`'s copy of the file (lines 3792, 3585, 3799 and neighbours). The
    documents on `main` are right; the witness is behind, exactly as the
@@ -97,7 +97,7 @@ measured reasons:**
    available again by construction.
 4. **The review's own "Where the batch stands now" section makes claims about
    `main` that this session's measurement does not confirm.** It names
-   `405f6019`, `01796c96` and `ad8be7f3` as `main`'s repairs. Measured on
+   `405f6019`, `01796c96` and `f7a7396d` as `main`'s repairs. Measured on
    `main` at `1f7d8930`: **none of the three is an ancestor of `main`**
    (`git merge-base --is-ancestor`, run per commit). Either the section is
    stale, or the repair lives on `main` under different commits — and the
@@ -244,7 +244,7 @@ that is stated and not watched is not held*.
 | PR #226 is open, unmerged | `gh pr view 226 --json state,mergeCommit` → `OPEN`, merge commit none | this session |
 | `main`'s shard costs anchor at `f0187a5f…` | read out of `.github/ci-shards.json` | this session |
 | the class-2 literals are still in `main`'s shard witness | `git show main:tests/test_ci_shard_coverage.py` lines 3792, 3585, 3799 | this session |
-| `405f6019`, `01796c96`, `ad8be7f3` are not ancestors of `main` | `git merge-base --is-ancestor` per commit → NO each | this session, `main` at `1f7d8930` |
+| `405f6019`, `01796c96`, `f7a7396d` are not ancestors of `main` | `git merge-base --is-ancestor` per commit → NO each | this session, `main` at `1f7d8930` |
 | the runner's re-measured costs: Windows **8211.8 s**, Ubuntu **2228.7 s**, balance **1.000**, six shards still the shape; heaviest file `tests/test_application_layer.py` at 102.6 s / 455.1 s | run `46361825965`'s log, anchor `da58d514` | `docs/acceptance/ci-shard-costs-remeasured-2026-11-30.md` (on the branch) |
 | the carried Windows total (879.5 s) understates the runner's by the ratio above | the two figures, same table | same record |
 | the batch's merged tree held 1206 dangling citations / 555 distinct, and 575 unreachable anchors | the whole-batch review's table | `docs/acceptance/whole-batch-review-2026-11-30.md` (on the branch) |

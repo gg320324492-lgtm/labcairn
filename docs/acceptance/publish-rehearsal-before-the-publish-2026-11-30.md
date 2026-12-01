@@ -4,7 +4,7 @@
 **Window:** `strange-bun-30add6` (branch `claude/publish-rehearsal-record`).
 **Nothing pushed. No force-push. No pull request opened. No CI run.**
 
-**The tree the measurements were made at:** `f473e46c` — the head of
+**The tree the measurements were made at:** `1e0b4b1a` — the head of
 `origin/claude/batch-22-cards` (PR #226), which is also this branch's base.
 
 **What this document is.** The rewritten history has not been published.
@@ -32,7 +32,7 @@ green on the tree's own witnesses.**
 
 - The **rewritten tip `8b22ec14`** and the two commits on top of it measure
   **0 strict / 0 wide** over their whole history, by the tree's own rule.
-- The **PR #226 head `f473e46c`** and the **local `main` tip
+- The **PR #226 head `1e0b4b1a`** and the **local `main` tip
   `1f7d8930ce8bcc4bdd484938c0ad647d454ece22`**
   both measure **13 / 17** — they carry the name.
 - **Publishing either of the two carrying tips would publish the name.**
@@ -55,20 +55,20 @@ tree's own witnesses are green: 779 passed.**
 ## 1. The candidates, and where each one came from
 
 Measured with `git rev-list --count`, `git rev-list --max-parents=0` and
-`git merge-base --is-ancestor`, against the tree at `f473e46c`.
+`git merge-base --is-ancestor`, against the tree at `1e0b4b1a`.
 
 | candidate | commits | roots | what it is |
 |---|---|---|---|
-| `6b8e09fd` | 1739 | 1 | `origin/main` today — the published history |
+| `a0b4bbe6` | 1739 | 1 | `origin/main` today — the published history |
 | `8b22ec14` | 1869 | 1 | the rewritten tip — *"Carry the re-measured costs into the documents that print them"* |
-| `7b00ad44` | 1884 | 1 | the rewritten tip **+ the re-pointed citations** |
-| `2a23ee4d` | 1885 | 1 | … **+ the record** |
-| `f473e46c` | 5674 | **2** | the PR #226 head |
+| `985d58a7` | 1884 | 1 | the rewritten tip **+ the re-pointed citations** |
+| `ddcbaf5d` | 1885 | 1 | … **+ the record** |
+| `1e0b4b1a` | 5674 | **2** | the PR #226 head |
 | `1f7d8930ce8bcc4bdd484938c0ad647d454ece22` | 1896 | 1 | the tip local `main` names in `E:/LabCairn` |
 
 ### 1.1 Why the PR head carries the name
 
-**`f473e46c` has two roots**: `623e3ca3` and `cee774d7`. The second root
+**`1e0b4b1a` has two roots**: `cee774d7` and `cee774d7`. The second root
 is the **pre-rewrite line**, merged in by `01796c96` (*"Merge the line that
 carries the re-pointed records, so the revisions they cite are reachable"*).
 
@@ -81,14 +81,14 @@ the rewritten line:
 
 | commit | in the PR head | in the rewritten tip |
 |---|---|---|
-| `45e76a2f` *Classify every Chinese run in the tree…* | yes | **no** |
-| `1825d0f5` *the record's corpus counts are the thirty-fixture corpus…* | yes | **no** |
-| `b533341b` *the corpus carries the drawing-text-box shape…* | yes | **no** |
-| `ee4ef4a6` *a comment whose range spans two paragraphs has no address…* | yes | **no** |
-| `b1d73a30` *Phase 2, Gate 0: what exists to build on…* | yes | **no** |
+| `d8e5134b` *Classify every Chinese run in the tree…* | yes | **no** |
+| `cbe6e8d8` *the record's corpus counts are the thirty-fixture corpus…* | yes | **no** |
+| `bc6f20a1` *the corpus carries the drawing-text-box shape…* | yes | **no** |
+| `6d9b7211` *a comment whose range spans two paragraphs has no address…* | yes | **no** |
+| `c161a941` *Phase 2, Gate 0: what exists to build on…* | yes | **no** |
 
 **This is the same defect the whole-batch review found in the batch's merge
-(`820f569a`), reproduced by the tree's own next merge.** A merge of PR #226
+(`897a0517`), reproduced by the tree's own next merge.** A merge of PR #226
 would put the name back into `main`'s published history.
 
 ### 1.2 And local `main` is not the publish target either
@@ -114,8 +114,8 @@ rehearsal's, and the name-bearing line is still underneath it.
 
 | | root | lineage |
 |---|---|---|
-| run 1 (`a777b776` → `7b00ad44` → `2a23ee4d`) | `cee774d7` | the **delivery** line |
-| run 2 (`8b22ec14` → `5a3e04b3` → `c0b617e5`) | `623e3ca3` | the **published-main** line |
+| run 1 (`bd93f5ef` → `985d58a7` → `ddcbaf5d`) | `cee774d7` | the **delivery** line |
+| run 2 (`8b22ec14` → `5a3e04b3` → `c0b617e5`) | `cee774d7` | the **published-main** line |
 
 The two roots differ by **one line of one file** — `README.md`, 1 insertion,
 1 deletion: the rewrite's own redaction at the root. The record
@@ -124,7 +124,7 @@ The two roots differ by **one line of one file** — `README.md`, 1 insertion,
 `8b22ec14` as *"the same commit the rehearsal produced"*. **That is not
 what the trees say:** the two tips have different trees
 (`a777b776^{tree}` against `8b22ec14^{tree}`), and the rehearsal's tip
-`a777b776` is
+`bd93f5ef` is
 **not** an ancestor of `8b22ec14`. The record's §6 names `8b22ec14` as the
 id the push would install, so **the two runs did not agree**, and the
 figure is stale by the tree's own rule.
@@ -149,11 +149,11 @@ committer identity lines** and **tree objects**.
 
 | candidate | strict | wide | where |
 |---|---|---|---|
-| `6b8e09fd` — `origin/main` today | **13** | **17** | 2 files strict, 4 files wide |
+| `a0b4bbe6` — `origin/main` today | **13** | **17** | 2 files strict, 4 files wide |
 | `8b22ec14` — the rewritten tip | **0** | **0** | — |
-| `7b00ad44` — + re-pointed citations | **0** | **0** | — |
-| `2a23ee4d` — + the record | **0** | **0** | — |
-| `f473e46c` — the PR #226 head | **13** | **17** | 2 files strict, 4 files wide |
+| `985d58a7` — + re-pointed citations | **0** | **0** | — |
+| `ddcbaf5d` — + the record | **0** | **0** | — |
+| `1e0b4b1a` — the PR #226 head | **13** | **17** | 2 files strict, 4 files wide |
 | `1f7d8930ce8bcc4bdd484938c0ad647d454ece22` — local `main` | **13** | **17** | 2 files strict, 4 files wide |
 
 The strict files are `docs/adr/ADR-0014-paper-revision-provenance.md` and
@@ -172,11 +172,11 @@ measurement is over the whole published ref set.
 
 | published set | strict | wide |
 |---|---|---|
-| **today**: `main` = `6b8e09fd`, + the 3 other branches | **13** | **17** |
+| **today**: `main` = `a0b4bbe6`, + the 3 other branches | **13** | **17** |
 | `main` = `8b22ec14`, the other branches untouched | **13** | **17** |
 | `main` = `8b22ec14`, **the other branches deleted** | **0** | **0** |
-| `main` = `f473e46c`, the other branches untouched | **13** | **17** |
-| `main` = `f473e46c`, **the other branches deleted** | **13** | **17** |
+| `main` = `1e0b4b1a`, the other branches untouched | **13** | **17** |
+| `main` = `1e0b4b1a`, **the other branches deleted** | **13** | **17** |
 | `main` = `1f7d8930ce8bcc4bdd484938c0ad647d454ece22`, the other branches untouched | **13** | **17** |
 
 **Three things follow, and all three are load-bearing.**
@@ -214,24 +214,24 @@ The interpreter is the project's own: `E:/LabCairn/.venv/Scripts/python.exe`
 
 | candidate | `test_record_citations` | `test_ci_shard_coverage` | `test_chinese_run_classes` | `test_status_consistency` | `test_history_exposure` | `test_history_rewrite` |
 |---|---|---|---|---|---|---|
-| `6b8e09fd` (published today) | — | **48 pass** | — | **555 pass** | — | — |
+| `a0b4bbe6` (published today) | — | **48 pass** | — | **555 pass** | — | — |
 | `8b22ec14` (rewritten tip) | **2 fail**, 15 pass | **1 fail**, 47 pass | **10 pass** | **2 fail**, 643 pass | not present | not present |
-| `7b00ad44` (+ re-point) | **1 fail**, 16 pass | **2 fail**, 46 pass | **10 pass** | **661 pass** | not present | **12 pass** |
-| `2a23ee4d` (+ record) | **1 fail**, 16 pass | **2 fail**, 46 pass | **10 pass** | **663 pass** | not present | **12 pass** |
-| `f473e46c` (PR head) | **1 fail**, 16 pass | **48 pass** | **10 pass** | **679 pass** | **6 pass** | **17 pass** |
+| `985d58a7` (+ re-point) | **1 fail**, 16 pass | **2 fail**, 46 pass | **10 pass** | **661 pass** | not present | **12 pass** |
+| `ddcbaf5d` (+ record) | **1 fail**, 16 pass | **2 fail**, 46 pass | **10 pass** | **663 pass** | not present | **12 pass** |
+| `1e0b4b1a` (PR head) | **1 fail**, 16 pass | **48 pass** | **10 pass** | **679 pass** | **6 pass** | **17 pass** |
 | `1f7d8930ce8bcc4bdd484938c0ad647d454ece22` (local `main`) | **2 fail**, 15 pass | **3 fail**, 45 pass | **10 pass** | **4 fail**, 665 pass | not present | **15 pass** |
 
 ### 3.2 The same candidates as a published set — branches included
 
 | published set | `test_record_citations` | `test_ci_shard_coverage` |
 |---|---|---|
-| today: `main` = `6b8e09fd` + 3 branches | — | **48 pass** |
+| today: `main` = `a0b4bbe6` + 3 branches | — | **48 pass** |
 | `main` = `8b22ec14` + 3 branches | **17 pass** | **2 fail**, 46 pass |
 | `main` = `8b22ec14`, branches deleted | **2 fail**, 15 pass | **11 fail**, 37 pass |
-| `main` = `7b00ad44` + 3 branches | **17 pass** | **2 fail**, 46 pass |
-| `main` = `2a23ee4d` + 3 branches | **17 pass** | **2 fail**, 46 pass |
-| `main` = `f473e46c` + 3 branches | **17 pass** | **48 pass** |
-| `main` = `f473e46c`, branches deleted | **17 pass** | **48 pass** |
+| `main` = `985d58a7` + 3 branches | **17 pass** | **2 fail**, 46 pass |
+| `main` = `ddcbaf5d` + 3 branches | **17 pass** | **2 fail**, 46 pass |
+| `main` = `1e0b4b1a` + 3 branches | **17 pass** | **48 pass** |
+| `main` = `1e0b4b1a`, branches deleted | **17 pass** | **48 pass** |
 
 **The citation witness is green on the published set and red on the bare
 tip.** That is the review's conflict, and it is now explained: the witness
@@ -267,8 +267,8 @@ exist the two agree:
 | published set | citations | shards | agree? |
 |---|---|---|---|
 | `main` = `8b22ec14` + 3 branches | 17 pass | 2 fail (the anchor, not the refs) | **yes** |
-| `main` = `f473e46c` + 3 branches | 17 pass | 48 pass | **yes** |
-| `main` = `f473e46c`, branches deleted | 17 pass | 48 pass | **yes** |
+| `main` = `1e0b4b1a` + 3 branches | 17 pass | 48 pass | **yes** |
+| `main` = `1e0b4b1a`, branches deleted | 17 pass | 48 pass | **yes** |
 
 **So the question has one answer, and it is the clone's.** The conflict was
 an artefact of asking it of the session's own workspace. A revision that is
@@ -286,13 +286,13 @@ live only on the **name-bearing** line:
 | `8b22ec14` | `docs/acceptance/batch-34-review-2026-11-29.md:14` | **no** | yes |
 | `c0b617e5` | `docs/acceptance/batch-34-review-2026-11-29.md:6` | **no** | yes |
 | `4c71d3ed` | `docs/acceptance/batch-32-review-2026-11-29.md:6` | **no** | yes |
-| `6b8e09fd` | `docs/acceptance/history-rewrite-tool-on-the-real-history-2026-11-30.md:203` | **no** | yes |
+| `a0b4bbe6` | `docs/acceptance/history-rewrite-tool-on-the-real-history-2026-11-30.md:203` | **no** | yes |
 | `6b4a8c6` | `docs/acceptance/LC-P1-14-outsider-path.md:34` | **no** | yes |
 
 That is why the citation witness is **red** on the bare clean line: **1142**
-dangling citations on `8b22ec14` alone, **24** on `7b00ad44`, **25** on
-`2a23ee4d`, and **1219** on local `main`. The re-pointing commit
-(`7b00ad44`, *"Re-point the citations"*) is what fixes most of them — 209
+dangling citations on `8b22ec14` alone, **24** on `985d58a7`, **25** on
+`ddcbaf5d`, and **1219** on local `main`. The re-pointing commit
+(`985d58a7`, *"Re-point the citations"*) is what fixes most of them — 209
 files, 1458 insertions, 1458 deletions — and the 24 that remain are the
 citations *to the rewrite itself*, which point at the line the rewrite
 replaced.
@@ -361,13 +361,13 @@ every rewritten-line candidate**:
 
 | published set | shards | the failure |
 |---|---|---|
-| `main` = `f473e46c` (+ branches, or without) | **48 pass** | — |
-| `main` = `8b22ec14` + 3 branches | 2 fail | the shard file's `measured_at` (`eaf3ae58`) *is in the checkout* but HEAD did not grow out of it |
+| `main` = `1e0b4b1a` (+ branches, or without) | **48 pass** | — |
+| `main` = `8b22ec14` + 3 branches | 2 fail | the shard file's `measured_at` (`f0187a5f`) *is in the checkout* but HEAD did not grow out of it |
 | `main` = `8b22ec14`, branches deleted | **11 fail** | — |
-| `main` = `7b00ad44`, `2a23ee4d` | 2 fail | *"CLAUDE.md carries a six-shard sentence that names no revision the six shards were measured in"* |
+| `main` = `985d58a7`, `ddcbaf5d` | 2 fail | *"CLAUDE.md carries a six-shard sentence that names no revision the six shards were measured in"* |
 
-The shard file's costs were measured at `eaf3ae58` and
-`7e2e60b6` — commits on the **delivery line**, not on the rewritten
+The shard file's costs were measured at `f0187a5f` and
+`c1cac060` — commits on the **delivery line**, not on the rewritten
 published-main line. **The rewrite moved the anchor, and the anchor has to
 be re-measured**, which is the tree's own rule and is the owner's checklist
 step 6.
@@ -386,7 +386,7 @@ histories (`git rev-list`):
 
 | | commits |
 |---|---|
-| the **old published main** (`6b8e09fd`) | 1739 |
+| the **old published main** (`a0b4bbe6`) | 1739 |
 | the **rewritten line** (`8b22ec14`) | 1869 |
 | **in neither** — the batch's actual new work | **187** |
 | in both | 6 |
@@ -396,7 +396,7 @@ witness, the whole-batch review, the shard re-measurement.
 
 ### 6.2 Replaying them onto the clean line — measured, and it does not work cleanly
 
-The 187 were replayed onto the clean tip `2a23ee4d` with `git cherry-pick`,
+The 187 were replayed onto the clean tip `ddcbaf5d` with `git cherry-pick`,
 in order:
 
 | | |
@@ -468,12 +468,12 @@ measurements say.
 
 | on `main` | before | after |
 |---|---|---|
-| the tip | `6b8e09fd` (1739 commits) | the publish candidate |
+| the tip | `a0b4bbe6` (1739 commits) | the publish candidate |
 | the commits | 1739 | the candidate's count |
-| the history's shape | one root (`623e3ca3`), 382 merges | one root, the rewritten merge count |
+| the history's shape | one root (`cee774d7`), 382 merges | one root, the rewritten merge count |
 
 **The commits that move.** A rewrite re-hashes every commit after the
-redaction boundary. The boundary is `358feb0b` — 6 commits deep, and the
+redaction boundary. The boundary is `2a144377` — 6 commits deep, and the
 merge-base of `origin/main` and the rewritten tip. Everything after it gets
 a new id; the 6 commits at and before it keep theirs.
 
@@ -483,7 +483,7 @@ the *content* of the published tree is the same; only the history's ids move.
 
 ### 7.2 How it is undone
 
-**The old `main` tip is `6b8e09fd2c057d82a2869f66b4042c393542b1b0`, and it
+**The old `main` tip is `a0b4bbe68ed987950bed8fcca2ce40e3112fea9e`, and it
 is recoverable.** It stays reachable after the publish from:
 
 - the **three other branches** — `claude/batch-22-cards`,
@@ -507,7 +507,7 @@ and the purge are done.** The order is not a preference: *the delete and the
 purge are what make the force-push irreversible.*
 
 **A local record of the old tip is worth keeping before the publish**, and
-this document names it: `6b8e09fd2c057d82a2869f66b4042c393542b1b0`.
+this document names it: `a0b4bbe68ed987950bed8fcca2ce40e3112fea9e`.
 
 ### 7.3 What the publish cannot reach
 
@@ -544,7 +544,7 @@ batch merge, arrived at by the tree's own next rewrite.
 
 **The fix is the tree's own rule**: *"a value that can change is re-measured,
 not carried forward."* The id was re-pointed to the one the tree carries,
-`62723477`. The claim survives the re-point, and that was checked rather than
+`dfc6aafb`. The claim survives the re-point, and that was checked rather than
 assumed: **the two commits have the same tip tree**, byte for byte —
 
 ```
@@ -597,7 +597,7 @@ own five citations of it:
 
 ### 8.2 The tree's own witnesses, after this record
 
-Run at `f473e46c` **with this record and the two fixes in the tree**, on
+Run at `1e0b4b1a` **with this record and the two fixes in the tree**, on
 Python **3.12.13** (`E:/LabCairn/.venv/Scripts/python.exe`), with a
 `--basetemp` outside the repository:
 
@@ -681,10 +681,10 @@ The figures this record prints are the record's own. The tool reproduces
 them, and the reproduction was measured — at the tree named below, on this
 machine, with the project's own interpreter.
 
-**The tree the reproduction was measured at:** `a30ea3a2` — the commit
+**The tree the reproduction was measured at:** `91d2d29c` — the commit
 that put the tool and its witness in the tree, on `claude/batch-22-cards`.
 The measurement was taken against `8b22ec14` as the candidate and
-`6b8e09fd` as the published tip, the same pair §1 and §2 measure.
+`a0b4bbe6` as the published tip, the same pair §1 and §2 measure.
 
 | figure | this record | the tool |
 |---|---|---|
@@ -694,9 +694,9 @@ The measurement was taken against `8b22ec14` as the candidate and
 | the tree after the branch deletions | **0 / 0** (§2.2) | **0 / 0** |
 | dangling citations in the tree the publish leaves behind | **1142** (§4.2) | **1142** |
 | dangling citations after the push alone | **0** (§4.1) | **0** |
-| the boundary the rewrite re-hashes from | `358feb0b`, 6 deep (§7.1) | `358feb0b`, 6 deep |
+| the boundary the rewrite re-hashes from | `2a144377`, 6 deep (§7.1) | `2a144377`, 6 deep |
 | the commits after the boundary, which change their ids | **1863** — *the tool's figure*, from the boundary §7.1 names | **1863** |
-| the old tip | `6b8e09fd` (§7.2) | `6b8e09fd` |
+| the old tip | `a0b4bbe6` (§7.2) | `a0b4bbe6` |
 
 **The two dangling-citation figures are the ones that matter most**,
 because they are the review's question and the one a publish turns into a

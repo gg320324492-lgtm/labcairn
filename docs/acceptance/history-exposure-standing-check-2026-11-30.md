@@ -76,10 +76,10 @@ The rewritten branches measure **0** over their whole history, so the
 rewrite does remove the exposure. But the host's `main` still measures
 **13 / 17** over its history, and its **tip tree still carries 3 strict runs
 in 2 files and 4 wide runs in 3 files** — the host's published tip is
-`6b8e09fd`, and the rewrite has not landed there. The name is not merely in
+`a0b4bbe6`, and the rewrite has not landed there. The name is not merely in
 old revisions: it is in the tree the host is serving right now.
 
-The local tips are clean in this worktree (`HEAD` = `62723477`, and the
+The local tips are clean in this worktree (`HEAD` = `dfc6aafb`, and the
 tip tree measures **0 / 0**) because the rewrite landed *here*. The rewrite
 landed on **local branches**, and the branch the host serves was not one of
 them.
@@ -171,7 +171,7 @@ not.**
 
 The cost table in `.github/ci-shards.json` carries this file at **0.0**
 pending a runner's measurement, the same as the tool's witness was carried
-when it was registered (`f3fd42f4`). The integrating session re-measures it.
+when it was registered (`393937e2`). The integrating session re-measures it.
 
 ## 5. A check that skips must not look green
 
@@ -277,7 +277,7 @@ are outside this check:**
   not move them, and this checkout does not fetch them, so the check cannot
   see what they hold. The exposure they carry is **not measured here**.
 * **The host's own published tip.** The check measures the refs *this*
-  checkout has. `origin/main` here is `6b8e09fd`, and its tip tree still
+  checkout has. `origin/main` here is `a0b4bbe6`, and its tip tree still
   carries 3 strict runs in 2 files. When the rewrite lands and the refs are
   re-fetched, the pin will move — and the move is the point, not a failure to
   be worked around.
@@ -287,7 +287,7 @@ are outside this check:**
 carry to another unless the bytes it depends on did not change.
 
 **The anchor moved once, and the re-measurement is the point.** The figures were
-first measured at `9fc17eda0a9e7dea7f3630f5113f1d05c0249ece` and were
+first measured at `85f7af115f23492adf2b931caafa7115ecee8c34` and were
 re-measured at the head this branch was rebased onto. **The exposure did not
 move with it**: 13 strict runs, 17 wide runs, and the same thirteen blob ids
 with the same paths and the same counts. The object and commit counts moved

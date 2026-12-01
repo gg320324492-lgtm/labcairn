@@ -43,7 +43,7 @@ its last line, `N checks passed.`
 | the reviewer run of 2026-11-30 | **`reviewer`** | `da58d514` | **118 checks** | 4580.5 |
 | the witness run of 2026-11-30 | **`witness`** | `da58d514` | **108 checks** | 101.516 |
 | the reviewer run of 2026-11-28 | **`reviewer`** | `6b4a8c6` | **118 checks** | 6619.25 |
-| the witness run of 2026-11-29 | **`witness`** | `a0ec5b62` | **108 checks** | 119.141 |
+| the witness run of 2026-11-29 | **`witness`** | `8bf8fb18` | **108 checks** | 119.141 |
 
 **All of them were read out of the runs' own reports.** The 2026-11-30 rows
 are the two runs of this measurement, both made at `da58d514`, and both

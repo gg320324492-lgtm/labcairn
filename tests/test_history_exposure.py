@@ -117,7 +117,7 @@ RULE_MODULE_NAME: Final[str] = "test_chinese_run_classes.py"
 #: so the pin names the revision it belongs to.
 #:
 #: **The anchor moved once.** The figures were first measured at
-#: ``9fc17eda0a9e7dea7f3630f5113f1d05c0249ece``, and re-measured at
+#: ``85f7af115f23492adf2b931caafa7115ecee8c34``, and re-measured at
 #: ``da58d514cff2e91e20d38f0bdef2011092fa3fe3`` -- the head this branch was
 #: rebased onto. **The exposure did not move with it**: 13 strict runs, 17
 #: wide runs, and the same thirteen blob ids with the same paths and the same

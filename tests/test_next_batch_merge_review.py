@@ -12,11 +12,11 @@ This file asks that question of every anchor the records name, and it asks it
 **Why it is a separate file, and why it is here at all.** The batch of
 2026-11-28 → 2026-11-30 ran sixteen parallel windows. Each window's work was
 reviewed on its own and each review passed. The batch's final merge
-(`820f569a`) then produced a tree whose records named **1206 revisions the
+(`897a0517`) then produced a tree whose records named **1206 revisions the
 tree did not have**, over 555 distinct ids, while the tree had been green
-before the merge and red after it. The merge's two parents were `731d2acb`
-(which carried the history rewrite's re-pointing commit `ce6cc382`) and
-`2b83cbc0` (which did not): the merge carried the **re-pointed records** and
+before the merge and red after it. The merge's two parents were `c4b05f3e`
+(which carried the history rewrite's re-pointing commit `f912fe50`) and
+`ec9308ee` (which did not): the merge carried the **re-pointed records** and
 dropped the **rewritten lineage** they point at.
 
 **No window held that tree.** It is the tree the merge *made*, and it is the
@@ -25,7 +25,7 @@ reading has to be of the merged tree and not of any one window's files, and
 why this witness measures the merged tree rather than any one window's files.
 
 The reading it stands for is `docs/acceptance/whole-batch-review-2026-11-30.md`
-(commit `665fbe2f`).
+(commit `955af3f1`).
 
 **The question this file asks, precisely.** *Does a clone of this repository
 carry the revision the record names?* That is the **clone's** question, and
@@ -93,12 +93,12 @@ ABSENCE_FILE: Final[Path] = Path("tests") / "test_record_citations.py"
 
 #: How many anchors the records are known to name. A floor, not a claim: it
 #: is what a scan that stopped reading the tree would fall through. Measured
-#: on 2026-11-30 at ``fc7b2273``: 191 distinct full-width tokens, of which
+#: on 2026-11-30 at ``bb5687db``: 191 distinct full-width tokens, of which
 #: 186 resolved.
 _TOKEN_FLOOR: Final[int] = 150
 
 #: How many documents the records are known to live in. Measured on
-#: 2026-11-30 at ``fc7b2273``: 243.
+#: 2026-11-30 at ``bb5687db``: 243.
 _DOCUMENT_FLOOR: Final[int] = 190
 
 #: The shape a git object id takes.
@@ -249,7 +249,7 @@ def test_every_anchor_the_records_name_is_one_this_tree_has() -> None:
 
     **What would make this red.** A record that names a revision this
     repository does not have — the sentence names a place a reader cannot go.
-    On the batch's merged tree ``820f569a`` that was **1206 anchors over 555
+    On the batch's merged tree ``897a0517`` that was **1206 anchors over 555
     distinct ids**, while the tree had been green before that merge and red
     after it.
 
@@ -414,7 +414,7 @@ def test_no_merge_carried_a_record_whose_anchor_it_dropped() -> None:
 
     **What would make this red.** A merge whose result names a revision the
     merge itself made unreachable. That is the batch's defect exactly: the
-    merge `820f569a` carried the **re-pointed records** and dropped the
+    merge `897a0517` carried the **re-pointed records** and dropped the
     **rewritten lineage** they point at, and the tree it made held **1206**
     anchors naming revisions it did not have.
 

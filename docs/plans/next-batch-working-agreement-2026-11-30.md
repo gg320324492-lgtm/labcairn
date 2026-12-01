@@ -6,7 +6,7 @@ one window, and the reviewer who will read the result.
 **Derived from:** the batch of 2026-11-28 → 2026-11-30 (sixteen parallel
 windows, one merge, one pull request), read at once rather than window by
 window. That reading is `docs/acceptance/whole-batch-review-2026-11-30.md`
-(commit `665fbe2f`).
+(commit `955af3f1`).
 **Checklist it sits beside:** `docs/review-checklist-2026-11-14.md` (R1–R8).
 
 **What this document is.** A set of rules the next batch works by, each with
@@ -27,14 +27,14 @@ once merged*.
 
 ### 1. The defect was in the merge, and no window held it
 
-**Measured.** The batch's final merge `820f569a` has two parents:
-`731d2acb` (the branch side, carrying the history rewrite's re-pointing
-commit `ce6cc382`) and `2b83cbc0` (the delivery side, which does not). The
+**Measured.** The batch's final merge `897a0517` has two parents:
+`c4b05f3e` (the branch side, carrying the history rewrite's re-pointing
+commit `f912fe50`) and `ec9308ee` (the delivery side, which does not). The
 merge carried the **re-pointed records** and dropped the **rewritten
 lineage** they point at. So the tree held documents whose citations named a
 history it did not have.
 
-| | merged tree `820f569a` | delivery side `2b83cbc0` | base `6b8e09fd` |
+| | merged tree `897a0517` | delivery side `ec9308ee` | base `a0b4bbe6` |
 |---|---|---|---|
 | citations naming a thing the tree lacks | **1206** (555 distinct) | **6** | the witness did not exist yet |
 | distinct unreachable anchors in the records | **575** (1286 citations) | — | **9** (33) |
@@ -383,7 +383,7 @@ and **all four were the environment**:
 | `test_type_check_scope.py::test_the_type_checker_is_clean_over_its_scope` | **42 packages were installed without their `py.typed` marker**, so `mypy --strict` reported *"module is installed, but missing library stubs or py.typed marker"* |
 
 **All four reproduce on a tree the change does not touch** — measured on
-`cebeaea0` and on `fc7b2273` — which is what shows they are the machine's
+`e0edfbff` and on `bb5687db` — which is what shows they are the machine's
 questions and not the tree's.
 
 **The sharper half, and the one to remember.** The type-check failure was
@@ -556,7 +556,7 @@ step and not a thing the window does at the end of its own work.
 broken on purpose, the test is confirmed red, and the change is undone. A
 witness that cannot be made red is not a witness of that property.
 
-**Measured on 2026-11-30 at `fc7b2273`: 4 of 4 mutations turned their
+**Measured on 2026-11-30 at `bb5687db`: 4 of 4 mutations turned their
 witness red.** The four mutations, and what each one broke:
 
 | rule | the mutation | the witness that went red |
@@ -669,24 +669,24 @@ and where they were taken.
 
 | claim | measured |
 |---|---|
-| 1206 dangling citations over 555 distinct ids, on the merged tree `820f569a`; 6 on the delivery side `2b83cbc0`; 9 distinct unreachable anchors at the base `6b8e09fd` | the batch review's own measurement, `docs/acceptance/whole-batch-review-2026-11-30.md` |
+| 1206 dangling citations over 555 distinct ids, on the merged tree `897a0517`; 6 on the delivery side `ec9308ee`; 9 distinct unreachable anchors at the base `a0b4bbe6` | the batch review's own measurement, `docs/acceptance/whole-batch-review-2026-11-30.md` |
 | the whole suite on the batch's tree: **19 failed, 6832 passed, 39 skipped**, 4820 s; and on the same tree a later run: **17 failed, 6834 passed**, 4390 s | the same document, two runs |
 | 15136 objects reachable from `HEAD` alone, 25472 from `HEAD` + remotes, **10336 only through a remote ref** | the same document, on the batch's tree |
-| on the tree this document was written on (`fc7b2273`, with this document in it): **679** cited commit tokens, of which **165** are full-width; the seam between the two questions is **0**; **3** are neither ancestors of HEAD nor clone-reachable, and all **3** are **short** tokens whose full ids the tree **declares gone** — so the tree's own citation witness is **green** | this session's measurement, `E:\LabCairn\.claude\worktrees\jovial-lumiere-1af10e` at `fc7b2273`. **The 679 counts distinct commit tokens the tree's scanner sees**; the tree's documents cite **191** distinct full-width ids in total, of which **165** are commits, **17** are blobs, **5** are trees and **4** are not objects in this tree at all |
-| on the tree **before** the sibling branch's repair (`794adca1`): the same measurement, and the tree's own citation witness was **red** on a revision the rewrite had re-hashed out from under the record | this session's measurement, on `794adca1`; the repair is `claude/verify-publish-tool` |
+| on the tree this document was written on (`bb5687db`, with this document in it): **679** cited commit tokens, of which **165** are full-width; the seam between the two questions is **0**; **3** are neither ancestors of HEAD nor clone-reachable, and all **3** are **short** tokens whose full ids the tree **declares gone** — so the tree's own citation witness is **green** | this session's measurement, `E:\LabCairn\.claude\worktrees\jovial-lumiere-1af10e` at `bb5687db`. **The 679 counts distinct commit tokens the tree's scanner sees**; the tree's documents cite **191** distinct full-width ids in total, of which **165** are commits, **17** are blobs, **5** are trees and **4** are not objects in this tree at all |
+| on the tree **before** the sibling branch's repair (`0da594c9`): the same measurement, and the tree's own citation witness was **red** on a revision the rewrite had re-hashed out from under the record | this session's measurement, on `0da594c9`; the repair is `claude/verify-publish-tool` |
 | on `main` at `1f7d8930`: **0 of 177** distinct full-width citation tokens are ancestors of HEAD, **165** are reachable from `HEAD` + the remote refs, and **148** are reachable **only** through a remote ref | this session's measurement, on `main` at `1f7d8930`, using the tree's own scanner (`_contexts` and `_line_citations`) over the watched document directories |
-| 26 of the 34 distinct 40-hex literals in `tests/` are not ancestors of HEAD — but 14 are **blobs**, 1 a **tree**, 2 are **not objects at all**, and 9 are **commits that are declared absences** (`ABSENCES`, 11 entries, all unreachable, all with a stated reason) | this session's measurement, on `fc7b2273`; this is why a rule of the shape *"no hex literal in `tests/` may name a commit the tree lacks"* is red on arrival |
+| 26 of the 34 distinct 40-hex literals in `tests/` are not ancestors of HEAD — but 14 are **blobs**, 1 a **tree**, 2 are **not objects at all**, and 9 are **commits that are declared absences** (`ABSENCES`, 11 entries, all unreachable, all with a stated reason) | this session's measurement, on `bb5687db`; this is why a rule of the shape *"no hex literal in `tests/` may name a commit the tree lacks"* is red on arrival |
 | the code-span rule was applied in **1 of the 3** files that run the phone-number pattern, and **is now applied in all 3** | this session's measurement, before the repair: `test_pilot_records_carry_no_names.py` had `CODE_SPAN` (line 87, applied at line 166); `test_pilot_decisions.py` and `test_pilot_runbook.py` had **zero** occurrences. The repair added the constant and the removal to both, and `tests/test_next_batch_quoted_material.py` now holds all three in place |
 | the shard anchor on the tree this document was written on is `92d25692…`, which **is** an ancestor of its own HEAD; on `main` at `1f7d8930` the anchor is `f0187a5f…`, which is **not** | this session's measurement |
-| on a tree whose content was identical to `main`'s, a whole-suite run reported **4 failed, 6928 passed, 50 skipped** — and **all four were the environment**: `git-filter-repo` absent so the ten rewrite arms **skipped**; the NOTICE census closing against **82 of 159** installed packages; and **42 packages installed without their `py.typed` marker**, so `mypy --strict` reported *"module is installed, but missing library stubs or py.typed marker"*. **All four reproduce on a tree the change does not touch** (`cebeaea0` and `fc7b2273`) | this session's measurement, on 2026-11-30. After `uv sync --all-extras --group dev` into a worktree-local environment, the same tree carries **118** `py.typed` markers — **exactly the count the shared venv carries** |
+| on a tree whose content was identical to `main`'s, a whole-suite run reported **4 failed, 6928 passed, 50 skipped** — and **all four were the environment**: `git-filter-repo` absent so the ten rewrite arms **skipped**; the NOTICE census closing against **82 of 159** installed packages; and **42 packages installed without their `py.typed` marker**, so `mypy --strict` reported *"module is installed, but missing library stubs or py.typed marker"*. **All four reproduce on a tree the change does not touch** (`e0edfbff` and `bb5687db`) | this session's measurement, on 2026-11-30. After `uv sync --all-extras --group dev` into a worktree-local environment, the same tree carries **118** `py.typed` markers — **exactly the count the shared venv carries** |
 | the hand-repair of those markers **broke the suite**: copying them out of the uv cache created **26 directories holding nothing but a `py.typed`**, which **shadowed** the real packages — `ImportError: cannot import name 'Logfire' from 'logfire'` — and **seven test modules died at collection** (`Interrupted: 7 errors during collection`) | this session's measurement, on 2026-11-30. Deleting the environment and letting `uv sync` rebuild it is what fixed it |
 
 **Where the tree stands when this document was written.** The tree this was
-written on is the batch's **repaired integration line** (`f473e46c`), not
-`main`. `main` at `1f7d8930` holds the merged tree `820f569a`'s content and
+written on is the batch's **repaired integration line** (`1e0b4b1a`), not
+`main`. `main` at `1f7d8930` holds the merged tree `897a0517`'s content and
 is **red** — `tests/test_ci_shard_coverage.py` fails three of its checks on
 `main`, and its shard anchor names a revision `main` does not have. The
-repair (`405f6019`, `01796c96`, `665fbe2f`) is on the batch branch.
+repair (`405f6019`, `01796c96`, `955af3f1`) is on the batch branch.
 
 **One instance of the rule this document is about was live on this tree, and
 it is named here rather than left for a reader to find.** The record
@@ -704,7 +704,7 @@ already declares the revision gone, with the reason — *"the rewrite moved it,
 so this id is in no branch's history"* — which is the tree's own rule for
 this case: **a record that names a revision the tree lacks says so in one
 place, with a reason.** On the tree this document was written on
-(`fc7b2273`) that declaration has landed, the tree's own witness is green
+(`bb5687db`) that declaration has landed, the tree's own witness is green
 again, and the measurement above records the state before it.
 
 **This was R1 and R2's own failure, in a record written by a window whose work

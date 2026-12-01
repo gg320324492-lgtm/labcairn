@@ -211,7 +211,7 @@ jobs:
         # not "the shards are equal".
         #
         # The split files' costs in the table are runner measurements
-        # anchored at 11b84bf645e6868b979c54f7232ee48b5a525ed4 (the remains of
+        # anchored at 803825c83addc078e293247bd2829b5f33a6977e (the remains of
         # `test_cli.py` cost 2.62 seconds on Windows and 1.01 on
         # Ubuntu), re-measured by this workflow's own run;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
@@ -432,7 +432,7 @@ jobs:
   # the Phase 1 blocker table with its denominators. It is not on
   # `pull_request` because a full offline run costs about 65 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at 11b84bf645e6868b979c54f7232ee48b5a525ed4, sum to 2322.9 s over the
+  # at 803825c83addc078e293247bd2829b5f33a6977e, sum to 2322.9 s over the
   # five offline classes), and the twelve shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.

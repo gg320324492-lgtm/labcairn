@@ -29,7 +29,7 @@ literal and not for the disagreement.
 **What counts as an anchor here, and what does not.** Not every hex string
 in ``tests/`` is an anchor, and a rule of the shape *"no 40-hex literal in
 ``tests/`` may name a commit the tree lacks"* is **red on arrival**. Measured
-on 2026-11-30 at ``fc7b2273``, the tree's own ``tests/`` holds **34**
+on 2026-11-30 at ``bb5687db``, the tree's own ``tests/`` holds **34**
 distinct 40-hex literals, and they break down as:
 
 * **8** are **ancestors of HEAD** — they are history the tree grew out of;

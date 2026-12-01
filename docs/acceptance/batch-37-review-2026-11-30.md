@@ -20,7 +20,7 @@ was not the one it looked like.
   arrives only as a merge's side parent is not read the way a commit on the
   line is, so **which** copy the scan reports depends on the refs it walks.
   The run named one copy and the scan reported another ✓. **Measured:** the
-  scan over every ref, before the fix, reported `8ddd8b0f` and `df8c18df`;
+  scan over every ref, before the fix, reported `2a881dbd` and `df8c18df`;
   after three of the four were named it reported the one that was still
   unnamed; after all four were named it reported nothing ✓.
 - **`shell-test`, both legs** was red because the **rewrite** changed the
@@ -116,7 +116,7 @@ it reports ✓.
 revision to be compared against. They were re-measured on a runner — the
 per-file seconds come out of a CI run's log, where pytest's `--durations=0`
 puts them — by `python .github/remeasure_shards.py <run-id>` ✓, at
-`11b84bf645e6868b979c54f7232ee48b5a525ed4` ✓.
+`803825c83addc078e293247bd2829b5f33a6977e` ✓.
 
 **The figures the documents print are now the ones the table sums to** ✓:
 Ubuntu **2322.9 s** over the five offline classes ✓ and Windows

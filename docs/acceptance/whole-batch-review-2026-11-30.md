@@ -4,7 +4,7 @@
 finished on 2026-11-30 — sixteen windows, one review, one pull request.
 
 **Date:** 2026-11-30.
-**Tree:** `820f569a` (`claude/infallible-leavitt-c9d173`, and
+**Tree:** `897a0517` (`claude/infallible-leavitt-c9d173`, and
 `origin/claude/batch-22-cards`).
 **Status:** local evidence. **The tree was red**, and the redness was this
 batch's own. **It has since been merged into `main`, and `main` has since
@@ -36,9 +36,9 @@ The answer is: **most of them are, and one class is not.**
 **The batch's final merge took the tree's citations — and two of the tree's
 own witnesses — and left them pointing into a history the merge dropped.**
 
-The merge is `820f569a`, whose two parents are `731d2acb` (this branch) and
-`2b83cbc0` (the delivery branch). The branch side carries the history
-rewrite's re-pointing commit, `ce6cc382` (*Re-point the citations*, authored
+The merge is `897a0517`, whose two parents are `c4b05f3e` (this branch) and
+`ec9308ee` (the delivery branch). The branch side carries the history
+rewrite's re-pointing commit, `f912fe50` (*Re-point the citations*, authored
 by `LabCairn rewrite`). The delivery side does not.
 
 **The rewrite re-points citations into the rewritten history.** It is a
@@ -49,9 +49,9 @@ own rule says a citation must name a revision the tree has. The tool's
 writes the new one.
 
 **But the rewritten history was not what the merge kept.** The rewritten
-lineage lives on `claude/silly-dhawan-afc499` (tip `2a23ee4d`), and the
-merge `820f569a` did not carry it — it merged the *unrewritten* delivery
-branch `2b83cbc0` instead. So the tree now carries **the re-pointing
+lineage lives on `claude/silly-dhawan-afc499` (tip `ddcbaf5d`), and the
+merge `897a0517` did not carry it — it merged the *unrewritten* delivery
+branch `ec9308ee` instead. So the tree now carries **the re-pointing
 commit's documents without the rewritten history they point at.**
 
 ### What that costs, measured
@@ -61,16 +61,16 @@ commit's documents without the rewritten history they point at.**
 | citations naming something the tree does not have | **1206**, over **555** distinct ids |
 | of those, ids reachable **only** from the rewritten-and-dropped lineage | **550** |
 | ids reachable from neither lineage | 5 |
-| the same witness on the delivery side of the merge (`2b83cbc0`) | **6** citations |
+| the same witness on the delivery side of the merge (`ec9308ee`) | **6** citations |
 | so the merge multiplied the dangling citations by | **201×** |
 | witnesses red on the merged tree | **3** in `tests/test_ci_shard_coverage.py`, **2** in `tests/test_record_citations.py` |
-| the same witnesses on the delivery side (`2b83cbc0`) | **green** (65 passed, 1 failed — the 6-citation one) |
+| the same witnesses on the delivery side (`ec9308ee`) | **green** (65 passed, 1 failed — the 6-citation one) |
 
 **The tree was green before the merge and is red after it**, and the base
-commit `6b8e09fd` — the tree the batch grew from — is green on the shard
+commit `a0b4bbe6` — the tree the batch grew from — is green on the shard
 witness (`47 passed`, 1 failed on a different check), and
 `tests/test_record_citations.py` did not exist there yet, having been added
-by this batch at `94bf9b67`.
+by this batch at `66a4b27c`.
 
 ### The same measurement over the whole of the records
 
@@ -84,9 +84,9 @@ question asked wider:
 
 | tree | witness's own count | broad scan: distinct / total |
 | --- | --- | --- |
-| the base commit `6b8e09fd` | the witness did not exist yet | **9** / 33 |
-| the delivery side of the merge `2b83cbc0` | **6** citations | — |
-| **the merged tree `820f569a`** | **1206** citations, 555 distinct | **575** / **1286** |
+| the base commit `a0b4bbe6` | the witness did not exist yet | **9** / 33 |
+| the delivery side of the merge `ec9308ee` | **6** citations | — |
+| **the merged tree `897a0517`** | **1206** citations, 555 distinct | **575** / **1286** |
 
 So the merge did not merely move the tree's records; it moved **575
 anchors** out of reach, of which **550** are reachable from the rewritten
@@ -108,14 +108,14 @@ All three are the same shape, and all three are the re-pointing's.
    ancestor of `HEAD`**. The witness's rule is exactly that: *"the anchor is
    a pointer into the history, and a merge can move the work it points at"*.
    The anchor was moved, by the merge, and the witness says so.
-   The delivery side's `measured_at` names `eaf3ae58e95fb11df6eb6d35b5f48e03ddc2fa4d`,
+   The delivery side's `measured_at` names `f0187a5fe56eff60bdd8b69acb9dd9e5accffdba`,
    which **is** an ancestor of `HEAD`. The merge took the branch side's value.
 
 2. **`test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix`**
-   — `.github/CI.md` named the five-shard matrix `6cdd89d`, and the
-   witness's own source named it `6cdd89d` too. The rewrite gave that
+   — `.github/CI.md` named the five-shard matrix `ffdaf47`, and the
+   witness's own source named it `ffdaf47` too. The rewrite gave that
    commit a new id — `ffdaf47` — and the re-pointing commit rewrote the
-   **document** (`6cdd89d` → `ffdaf47`, visible in `ce6cc382`'s own diff
+   **document** (`ffdaf47` → `ffdaf47`, visible in `f912fe50`'s own diff
    of `.github/CI.md`) but **not the seven-character literal inside the
    witness's source file**, because a short id in a string literal is not
    one of the tool's three citation shapes. The witness's own record says
@@ -123,13 +123,13 @@ All three are the same shape, and all three are the re-pointing's.
    witness.
 
 3. **`test_the_live_pointers_job_counts_are_watched_too`** — the same shape
-   on `CLAUDE.md`: its six-shard sentence named `d8f5788`, and the rewrite
+   on `CLAUDE.md`: its six-shard sentence named `46d17b6`, and the rewrite
    gave that commit the new id `46d17b6`. The re-pointing commit rewrote
-   the **document** (`d8f5788` → `46d17b6`, visible in `ce6cc382`'s own
+   the **document** (`46d17b6` → `46d17b6`, visible in `f912fe50`'s own
    diff of `CLAUDE.md`) but the **exemption path** in the witness still
    expects the revision to be readable from the tree. `46d17b6` is a
    **rewritten** commit, reachable from `claude/silly-dhawan-afc499` and
-   from no other ref; the pre-rewrite `d8f5788` **is** still in `HEAD`.
+   from no other ref; the pre-rewrite `46d17b6` **is** still in `HEAD`.
    So the record now names a revision no clone of this repository has, and
    the exemption that a dated claim earns by *producing its figure* can no
    longer be earned.
@@ -195,14 +195,14 @@ old literal; each was correct alone; the merge made them disagree.
 **This one needs no merge to happen.** It is visible only when the batch is
 read as a whole, because the two halves are in different windows.
 
-- `tests/test_pilot_records_carry_no_names.py` landed at `80bc7e53`
+- `tests/test_pilot_records_carry_no_names.py` landed at `6635c274`
   (2026-11-27). It watches every `docs/acceptance/LC-P4-PILOT-*.md` and
   every `docs/acceptance/batch-*-review-*.md` for the shapes a real name or
   affiliation leaves behind — an email address, a **phone number**, a grant
   number, an ORCID. Its phone pattern is
   `(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)`.
 - `docs/acceptance/LC-P4-PILOT-gate-on-rule-verified-record-2026-11-29.md`
-  landed **later**, at `1e6152af`, and its `**Tree:**` line names the commit
+  landed **later**, at `2e1c8465`, and its `**Tree:**` line names the commit
   it sits on — a full forty-character commit id.
 
 **That id contains eleven consecutive digits** that match the witness's
@@ -310,7 +310,7 @@ the five-shard claim was not exempted by measuring `ffdaf47`, which gives
 ```
 
 The witness's own source still names the **pre-rewrite** ids
-(`6cdd89d` at line 3792, `d8f5788` at lines 3862 and 3951), while the
+(`ffdaf47` at line 3792, `46d17b6` at lines 3862 and 3951), while the
 documents now name the **rewritten** ones (`ffdaf47`, `46d17b6`). **The
 documents are right and the witness is behind** — and the tree's own record
 already said the structural fix: *"for the witness to read the revision
@@ -329,15 +329,15 @@ and its own demonstration.
 
 This one is not the merge's, and it is a **different defect in the same
 family**: `pyproject.toml` grew by 88 lines during the batch, and the
-anchor was re-pointed once (to 401, at `42201e55`) and then the file grew
+anchor was re-pointed once (to 401, at `7e2bad3d`) and then the file grew
 again. The trace:
 
 | commit | marker at | `THREAT-MODEL.md` says |
 | --- | --- | --- |
-| `be1e5c1b` | 390 | 331 |
-| `42201e55` | 401 | 331 |
-| `1d6ff019` | 417 | **401** |
-| `ce6cc382` | 417 | **401** |
+| `5cfbaf3e` | 390 | 331 |
+| `7e2bad3d` | 401 | 331 |
+| `08e551e8` | 417 | **401** |
+| `f912fe50` | 417 | **401** |
 
 **The anchor was carried forward across a change to the file it points
 at.** R6's rule — *a value that can change is re-measured, not carried
@@ -347,7 +347,7 @@ forward* — is exactly this, and the witness that catches it
 **And this one is a batch-introduced failure with a clean measurement:**
 `tests/test_status_consistency.py` and
 `tests/test_first_release_record.py` are **568 passed** at the base commit
-`6b8e09fd` and **6 failed** on this branch, run standalone.
+`a0b4bbe6` and **6 failed** on this branch, run standalone.
 
 ### Class 4 — a witness too wide, catching a commit id as a phone number
 
@@ -429,7 +429,7 @@ difference (remotes only)      : 10336
 ```
 
 **Ten thousand three hundred and thirty-six objects are reachable only
-through a remote ref.** The rewritten lineage — the one `ce6cc382`
+through a remote ref.** The rewritten lineage — the one `f912fe50`
 re-pointed the records at — is exactly such an object: on this branch it
 is **not** an ancestor of `HEAD`; it is reachable only through
 `origin/claude/batch-22-cards`.
@@ -536,7 +536,7 @@ stands.
   at a revision the tree does not have, and no re-measurement can be run
   until that is fixed. **The shard costs are owed to a runner** and cannot
   be re-anchored until the anchor is a revision the tree has. (On `main`
-  at `ad8be7f3` the rewritten lineage has been merged and `f0187a5f` is
+  at `f7a7396d` the rewritten lineage has been merged and `f0187a5f` is
   reachable again, so the re-measurement can run.)
 - **Whether the 550 dangling ids are *only* the merge's doing.** They are:
   of the **555** distinct ids the witness names, **550** are reachable from
@@ -558,7 +558,7 @@ stands.
 | **`_COMMIT_FLOOR` of 400 is unreachable while the records cite a dropped lineage** | **closed on `main`** — the citations witness is green, so the floor holds again |
 | **The record's §6 reading of 18 dangling citations** | **the record** — it was taken before the merge and describes the rewritten branch, not the merged tree |
 | **An anchor carried forward across a change to the file it points at** (`THREAT-MODEL.md:870` says `pyproject.toml:401`; the marker is at 417) | **closed on `main`** |
-| **A later window's record's `**Tree:**` id trips an earlier window's phone-number pattern** | **closed on `main`** (`5187fe53`) — the pattern now holds the quoted spans out |
+| **A later window's record's `**Tree:**` id trips an earlier window's phone-number pattern** | **closed on `main`** (`1f9a8901`) — the pattern now holds the quoted spans out |
 | **The report path's refusal contract** | already closed — batch-20's review; confirmed again here |
 | **The one lost witness** | already closed — it is a rename, and the new witness watches the property the new claim states |
 | **The shard costs** | owed to a runner — `measured_at` now names a reachable revision, so `python .github/remeasure_shards.py <run-id>` can run |
@@ -577,9 +577,9 @@ Read from the command's own exit status, never from a pipe.
 | `mypy --strict` | **exit 1** — 23 errors, all missing-stub (`pydantic_ai`, `openpyxl`), in files the batch did not change; see above |
 | `pytest tests/test_ci_shard_coverage.py` | **exit 1** — **3 failed**, 45 passed |
 | `pytest tests/test_record_citations.py` | **exit 1** — **2 failed**, 15 passed |
-| `pytest tests/test_ci_shard_coverage.py` **at the base commit** `6b8e09fd` | **exit 1** — 1 failed (*a different one*), 47 passed; the three failures above **pass at base** |
-| `pytest tests/test_record_citations.py tests/test_ci_shard_coverage.py` **at the delivery side** `2b83cbc0` | **exit 1** — 1 failed (the 6-citation one), **64 passed**; the three shard failures **do not fire** |
-| `pytest tests/test_status_consistency.py tests/test_first_release_record.py` **at the base commit** `6b8e09fd` | **exit 0** — **568 passed** |
+| `pytest tests/test_ci_shard_coverage.py` **at the base commit** `a0b4bbe6` | **exit 1** — 1 failed (*a different one*), 47 passed; the three failures above **pass at base** |
+| `pytest tests/test_record_citations.py tests/test_ci_shard_coverage.py` **at the delivery side** `ec9308ee` | **exit 1** — 1 failed (the 6-citation one), **64 passed**; the three shard failures **do not fire** |
+| `pytest tests/test_status_consistency.py tests/test_first_release_record.py` **at the base commit** `a0b4bbe6` | **exit 0** — **568 passed** |
 | `pytest tests/test_status_consistency.py tests/test_first_release_record.py` **on this branch** | **exit 1** — 6 failed, 715 passed |
 | `pytest tests/test_report_evidence_gate.py tests/test_dangling_source_read_faces.py tests/test_attest_source_presence.py` | **exit 0** — 13 passed |
 | `pytest tests/test_readme_accuracy.py` | **exit 0** — 31 passed |
@@ -591,9 +591,9 @@ Read from the command's own exit status, never from a pipe.
 | `pytest tests/test_outsider_path.py` **with `PYTHONPATH` unset** | **exit 0** — **17 passed** |
 | `pytest tests/test_no_reference_leakage.py` | **exit 1** — 1 failed, 110 passed — **the failure is this review's own `PYTHONPATH`**, not a tree defect: the witness builds a clean venv and installs the wheel into it, and the editable install shadows the wheel. With `PYTHONPATH` unset: **exit 0 — 1 passed** |
 | `python scripts/witness_ledger.py 6b8e09fd HEAD` | **exit 1** — 1 lost, reported as a rename; 262 added; 4289 → 4550 test functions |
-| `pytest tests/test_ci_shard_coverage.py tests/test_record_citations.py` **on `main` at `ad8be7f3`** | **exit 1** — 2 failed (the two class-2 ones), 63 passed |
-| `pytest tests/test_status_consistency.py tests/test_first_release_record.py tests/test_record_citations.py` **on `main` at `ad8be7f3`** | **exit 0** — **705 passed** |
-| `pytest tests/test_pilot_records_carry_no_names.py` **on `main` at `ad8be7f3`** | **exit 0** — **434 passed** |
+| `pytest tests/test_ci_shard_coverage.py tests/test_record_citations.py` **on `main` at `f7a7396d`** | **exit 1** — 2 failed (the two class-2 ones), 63 passed |
+| `pytest tests/test_status_consistency.py tests/test_first_release_record.py tests/test_record_citations.py` **on `main` at `f7a7396d`** | **exit 0** — **705 passed** |
+| `pytest tests/test_pilot_records_carry_no_names.py` **on `main` at `f7a7396d`** | **exit 0** — **434 passed** |
 
 **One correction to the tree's own practice, recorded here so it is not
 rediscovered:** `PYTHONPATH` must name **this checkout's** `src`, not the
@@ -614,7 +614,7 @@ the whole suite therefore needs two environments**, and a single
 
 ## Where the batch stands now
 
-**This review was written against `820f569a`. The integrating session has
+**This review was written against `897a0517`. The integrating session has
 since merged it into `main` and repaired the tree.** The measurements
 above are the ones that were true of the branch as this review found it;
 this section says what is true of `main` now, so a reader does not chase a
@@ -628,9 +628,9 @@ out this review named**, and it is the one that keeps the rewrite: the
 records' ids now name revisions the tree has, so the re-pointing is
 correct rather than undone.
 
-Measured on `main` at `ad8be7f3`:
+Measured on `main` at `f7a7396d`:
 
-| witness | on `820f569a` (this branch) | on `main` at `ad8be7f3` |
+| witness | on `897a0517` (this branch) | on `main` at `f7a7396d` |
 | --- | --- | --- |
 | `tests/test_record_citations.py` | 2 failed | **705 passed** (with `test_status_consistency.py` and `test_first_release_record.py`) |
 | `tests/test_ci_shard_coverage.py` | 3 failed | **2 failed** |
@@ -653,8 +653,8 @@ FAILED tests/test_ci_shard_coverage.py::test_the_live_pointers_job_counts_are_wa
 fix is the one the tree's own record already named: *read the revision from
 the document rather than carrying it as a literal.* The documents are right
 now — `CLAUDE.md` names `46d17b6`, which **is** reachable from `main` — and
-the witness's source still names the pre-rewrite ids (`d8f5788` at lines
-3862 and 3951, `6cdd89d` at line 3792).
+the witness's source still names the pre-rewrite ids (`46d17b6` at lines
+3862 and 3951, `ffdaf47` at line 3792).
 
 **And the order matters.** Fixing the witness by re-pointing its literals
 to the *rewritten* ids would work today and break at the next rewrite,

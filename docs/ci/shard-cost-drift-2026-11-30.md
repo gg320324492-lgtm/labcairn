@@ -62,5 +62,5 @@ runner's shape, which is what has to be said before the numbers are carried
 forward. The runner's own health is not in the repository.
 
 **Where the numbers are anchored.** The two rounds are the two tables git
-history holds, measured at `7e2e60b6` (first) and `92d25692` (second); this
+history holds, measured at `c1cac060` (first) and `ad9040da` (second); this
 record was written from them, not from a retyping.

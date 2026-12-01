@@ -34,9 +34,9 @@ python scripts/rewrite_history.py --source . --ref claude/silly-dhawan-afc499 \
 
 **The source.** The local `main` as it stood, plus the tool, plus the three
 fixes of §3. The tip the run was against is now
-`a777b776d8ba873f70dd564fe9f7fdbae5303c10` in the rewritten history; the
+`bd93f5efc562fc84c0067e1ea4dce8c9f3941f42` in the rewritten history; the
 re-pointing commit the tool puts on top is
-`7b00ad445b4a8b8bad397bedbcdcfe1b1296c392`.
+`985d58a745d515e852a5892dca61f31062362c3d`.
 
 **The interpreter.** The tool drives `git filter-repo` as `python -m
 git_filter_repo`, so the interpreter that runs the script has to have it
@@ -200,7 +200,7 @@ tool, and neither is a change this window made.
 ## 7. The gate, and what the push would do
 
 **The gate, read from GitHub on 2026-11-30.** `origin/main` is still
-`6b8e09fd` — the tip it was before the rewrite began — and the local `main`
+`a0b4bbe6` — the tip it was before the rewrite began — and the local `main`
 is **143 commits** ahead of it. Two pull requests are open: **#225**
 (head `claude/delivery-phase5`) and **#226** (head `claude/batch-22-cards`).
 Both heads are ancestors of the local `main`, so the delivery is in the tree
@@ -214,7 +214,7 @@ branch, and **it is the owner's**.
 **What it would replace, exactly.** The rewritten history holds **1883**
 commits and **395** merges; the tip's `^{tree}` is
 `9fb664dd7be29d462bc1463510972ca5d1307657` before the rewrite and the same
-after it; the re-pointing commit `7b00ad445b4a8b8bad397bedbcdcfe1b1296c392`
+after it; the re-pointing commit `985d58a745d515e852a5892dca61f31062362c3d`
 sits on top of it.
 
 **What the push would break.** Any open pull request based on the history

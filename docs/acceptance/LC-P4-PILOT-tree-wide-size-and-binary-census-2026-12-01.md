@@ -46,8 +46,8 @@ ceiling.
 
 One thing is in the tree's **history** and not in its tip: `ctl.pdf`,
 1,269 bytes, swept in by `git add -A` four separate times (commits
-`0f00f672`, `d1a37929`, `ab20f1b7` and their merge twins on other
-branches) and removed in `a9ac8898`, *"Remove a stray PDF I committed, and
+`d1a37929`, `d1a37929`, `ab20f1b7` and their merge twins on other
+branches) and removed in `cd39da93`, *"Remove a stray PDF I committed, and
 guard against the next one"*. The removal commit is in `main`, so the
 blob is still reachable from `main` today. **Finding:** a sweep-in did
 happen, four times, before any guard existed. **Recommendation:** purge
