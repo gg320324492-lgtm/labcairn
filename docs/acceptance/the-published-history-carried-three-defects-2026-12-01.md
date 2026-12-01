@@ -15,8 +15,10 @@ the reverted tool rewrote two third-party licence files' line endings, and
 the published `main` went red on the shell witnesses, on the lint, and on
 six shards. The publish verified the exposure and the citations and
 verified neither the tree's own witnesses nor a CI run, so a red history was
-published. Repaired in one pull request, and §5 says what would have caught
-it.**
+published. The local shard run found two more after the repair — the repair
+changed a shape two witnesses read, and the secret scan's exemption named
+one copy of a commit the history holds three times. Repaired in one pull
+request, and §5 says what would have caught it.**
 
 ## The revisions, as they stand
 
@@ -48,6 +50,30 @@ it.**
 The publish verified those two things, and they were both true. **What it did
 not verify was the tree's own witnesses**, and those were the ones that were
 red.
+
+**Two more defects the local shard run found, after the repair went in.**
+They are recorded here because they were found by the same run and are part
+of the same story: the repair itself changed a shape that other witnesses
+read, and the history holds more copies of the exempted commit than the
+exemption named.
+
+| what | what it said | the cause |
+|---|---|---|
+| `test_next_batch_merge_review`, `test_next_batch_anchor_staleness` | the absence list parsed to nothing | the repair changed the table's shape |
+| `test_gitleaks_exemptions` | two copies of the exempted commit are not named | the exemption named one of three |
+
+**The absence table's shape was read by two other witnesses.** They matched
+the table's **text** — one entry per id, each with its reason written out —
+and the repair named each reason once and listed the ids under it. **A
+reader that finds nothing treats every deliberately-gone revision as a
+broken anchor**, so the repair left them reading an empty list. They now
+import the declaration instead of matching its text, which is what *"read
+from the file that declares it"* means.
+
+**The exemption named one copy of a commit the history holds three times.**
+The rewritten line and the original line were both merged into the branch
+that carried the work, and a merge keeps both: one commit, three SHAs, the
+same fragment under each. **A copy that is not named is a red build.**
 
 ## 2. The mechanism
 
@@ -136,6 +162,10 @@ commits, which a tip's tree has none of.
    them updated.
 6. **The exposure pin** re-measured — 13 strict and 17 wide runs became
    **0 and 0**, and the thirteen blob ids became none.
+7. **The two witnesses that read the absence table** now import the
+   declaration rather than matching its text.
+8. **The secret scan's exemption** names all three copies of the commit
+   that added the threat model's witness.
 
 ## 5. What would have caught it
 
