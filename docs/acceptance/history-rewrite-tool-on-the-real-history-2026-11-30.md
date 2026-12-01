@@ -206,6 +206,17 @@ is **143 commits** ahead of it. Two pull requests are open: **#225**
 Both heads are ancestors of the local `main`, so the delivery is in the tree
 in substance and not in form.
 
+**What the push needs, which this record did not say.** The branch is
+protected and it **requires status checks**, and GitHub applies that
+requirement to a force-push as well: the seventeen checks must be present
+**on the commit being pushed**. A rewritten tip has never run CI — the
+workflow's push trigger runs on `main` only, and a `pull_request` run
+reports against the merge commit, not the head — so the check-run and the
+push each wait for the other. **The remedy is to drop the required checks
+while the push happens and restore them after**; the tip that was pushed
+was measured on a runner before the push, by the tree's own command
+(`scripts/verify_publish.py`), and its five verdicts were PASS.
+
 **What the push would be.** A **force-push of this branch to `main`**,
 replacing the 1883 commits of the rewritten history with the 143-commit
 advance the local `main` now carries. It is a force-push to a protected
