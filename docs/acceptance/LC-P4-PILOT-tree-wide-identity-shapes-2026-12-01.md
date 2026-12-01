@@ -235,7 +235,9 @@ everywhere else.**
 
 ### Pile 3 — needs a person, and this card does not decide it
 
-**One name: `Xiaoqi Zhushou`, in 11 occurrences across 6 files** —
+**One name, in 11 occurrences across 6 files** — it was there when this
+record was written, and the owner's ruling of **2026-12-01** removed it in
+favour of a neutral designation, so it is **not in the tree now** —
 `docs/README.md` (3), `docs/acceptance/LC-P3-08-review-2026-11-22-1.md`
 (1), `docs/acceptance/LC-P3-08-reviewer-form-2026-11-14.md` (1),
 `docs/acceptance/LC-P3-08-trial-protocol-2026-11-14.md` (1),
@@ -245,7 +247,7 @@ everywhere else.**
 reviewer designation, as it was *before* the owner's ruling of
 **2026-11-21**:
 
-> the owner designated `LabCairn` (originally designated Xiaoqi Zhushou;
+> the owner designated `LabCairn` (originally designated by name;
 > superseded **Read 2026-11-21 (owner's ruling): the reviewer designation
 > is now `LabCairn`** …)
 
@@ -560,9 +562,10 @@ than asserted. The prose around each span is still searched.
 
 **Not changed, deliberately:**
 
-- **`Xiaoqi Zhushou`** — pile 3; the owner's ruling of 2026-11-21 says it
-  stays as the historical record. The registry names it, with the
-  contention written into the entry.
+- **The reviewer's personal name** — pile 3; the owner's ruling of
+  2026-11-21 kept it as the historical record, and the ruling of
+  **2026-12-01** replaced it with a neutral designation. **The name is no
+  longer in the tree**, and the registry no longer lists it.
 - **The copyright holder's name** — the licence and the README agree with
   it, and `tests/test_readme_accuracy.py` asserts that exact line.
 - **The upstream authors' names** — the licences require them.

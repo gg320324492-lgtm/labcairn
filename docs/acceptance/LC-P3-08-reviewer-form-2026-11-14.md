@@ -70,7 +70,7 @@ with its evidence address. No finding passes on a note alone.
 
 **Designation note (added 2026-11-16, status update only — resolved
 2026-11-16).** The owner designated `LabCairn` (originally designated
-Xiaoqi Zhushou; superseded **Read 2026-11-21 (owner's ruling): the
+a reviewer by name; superseded **Read 2026-11-21 (owner's ruling): the
 reviewer designation is now `LabCairn`** — the project's own name
 replaces the personal designation everywhere the trial records name a
 reviewer.) as the named human

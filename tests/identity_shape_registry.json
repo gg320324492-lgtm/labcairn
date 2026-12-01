@@ -233,18 +233,7 @@
         "shell/licenses/NSIS7Z-LICENSE.txt"
       ]
     },
-    "Xiaoqi Zhushou": {
-      "category": "the owner's own review designation",
-      "reason": "The trial records name a reviewer; the owner's ruling of 2026-11-21 replaced the personal designation with the project's own name and kept the personal name only as the historical record of what it replaced. CONTESTED: this repository is public, the tree's rule is that a label carrying a person's name is material, and this name is therefore an exposure that the owner has been asked to rule on in docs/acceptance/LC-P4-PILOT-tree-wide-identity-shapes-2026-12-01.md. It is listed here so the watch is honest about what it lets through, not because the exposure is settled.",
-      "paths": [
-        "docs/README.md",
-        "docs/acceptance/LC-P3-08-review-2026-11-22-1.md",
-        "docs/acceptance/LC-P3-08-reviewer-form-2026-11-14.md",
-        "docs/acceptance/LC-P3-08-trial-protocol-2026-11-14.md",
-        "docs/changelog/phase-3.md",
-        "docs/handoff/CURRENT.md"
-      ]
-    },
+
     "Yanlin Otani": {
       "category": "published-paper attribution",
       "reason": "The author list of the published arXiv paper the fixture is, required by the CC BY 4.0 licence the fixture is redistributed under. The name appears in the record's quoted author string, so the scan does not report it at all; the entry is kept because the registry is also the tree's list of what it is allowed to carry, and a name allowed only because of where it is written is still a name.",
