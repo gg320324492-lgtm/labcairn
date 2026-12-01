@@ -200,7 +200,7 @@ tool, and neither is a change this window made.
 ## 7. The gate, and what the push would do
 
 **The gate, read from GitHub on 2026-11-30.** `origin/main` is still
-`6b8e09fd` — the tip it was before the rewrite began — and the local `main`
+`a0b4bbe6` — the tip it was before the rewrite began — and the local `main`
 is **143 commits** ahead of it. Two pull requests are open: **#225**
 (head `claude/delivery-phase5`) and **#226** (head `claude/batch-22-cards`).
 Both heads are ancestors of the local `main`, so the delivery is in the tree

@@ -3,7 +3,7 @@
 **Status:** the dependency is declared, the arms run, and the skip is watched.
 **Date:** 2026-11-30.
 **Branch:** `claude/dreamy-volhard-b138db` (worktree `dreamy-volhard-b138db`),
-based on `main` at `9fc17eda`. Nothing pushed; no pull request; no CI run.
+based on `main` at `85f7af11`. Nothing pushed; no pull request; no CI run.
 **Witness:** `tests/test_history_rewrite.py`. **Declaration:**
 `pyproject.toml`'s `dev` group, and `uv.lock`.
 

@@ -3,7 +3,7 @@
 **Ticket:** the card of 2026-11-30 — bring the migration rehearsal's
 witnesses onto the store's new rule.
 **Date:** 2026-11-30.
-**Tree:** `origin/claude/batch-22-cards` = `9fc17eda` — the commit this work
+**Tree:** `origin/claude/batch-22-cards` = `85f7af11` — the commit this work
 sits on; the change is the commit that carries this record. Worktree
 `.claude/worktrees/silly-kapitsa-6c1f76`, branch `claude/batch-22-cards`.
 Windows 11 Pro, Python 3.12.13 (the main checkout's `.venv`, run with

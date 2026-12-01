@@ -154,7 +154,7 @@ commits, 25 paths, 45 hunks the registry declined to call a withdrawal**.
 read both ways and compared: **5585 same, 0 different**.
 
 **These are the numbers on the base this tree now carries.** The first
-measurement of this change was on `main` at `9fc17eda`, where the tool
+measurement of this change was on `main` at `85f7af11`, where the tool
 refused and the derived rules were **116** (§6a). The base has moved —
 the fix that stopped the refusal is now in the tree — so the rules are
 **115** and the fingerprint is a different one. **The claim does not
@@ -370,7 +370,7 @@ and the measurement that shows it changes nothing is what says that.
 **And the fix this branch sits on top of changed the rules**, so the
 fingerprint on the base this tree now carries is
 `d6263d6fc913a51a72af2c6b224c8817492d540f500cdcc23091b14df165c8af`
-rather than the one measured on `9fc17eda`. **That is the base's change,
+rather than the one measured on `85f7af11`. **That is the base's change,
 not this one's** — and §3a measures the two read shapes against **the
 same** base, which is the only comparison the claim rests on.
 
@@ -378,8 +378,8 @@ same** base, which is the only comparison the claim rests on.
 
 **On the base this section was first written against, the tool refused —
 and the batch read was not the reason.** On 2026-11-30 the whole tool was
-run over `main` at `9fc17eda` — 1882 commits — twice: once with the tool
-as it was at `9fc17eda` and once with the batch read. **Both refused,
+run over `main` at `85f7af11` — 1882 commits — twice: once with the tool
+as it was at `85f7af11` and once with the batch read. **Both refused,
 with the same sentence and the same two tree ids**:
 
 ```
@@ -388,9 +388,9 @@ REFUSED: the rewrite changed the tree at the tip
  -> 84529b4b928d672b97926c1ee853ecd5e68c1a74)
 ```
 
-| whole run over `main` at `9fc17eda` | wall clock |
+| whole run over `main` at `85f7af11` | wall clock |
 |---|---|
-| the tool as it was at `9fc17eda` | **632.8 s** |
+| the tool as it was at `85f7af11` | **632.8 s** |
 | the tool with the batch read | **436.1 s**, and **471.2 s** on a second run |
 
 **So the refusal was a property of the history, and the batch read only
@@ -401,7 +401,7 @@ re-measured on the base that carries the fix.** The cause was measured
 too: a rule derived from one commit's diff was applied to **every** blob
 of its path, and a blob that holds none of the withdrawn material is a
 version the rule does not describe — a later revision of the same
-document, which the tree kept. On `9fc17eda` the rules changed **one**
+document, which the tree kept. On `85f7af11` the rules changed **one**
 file at the tip, `docs/plans/LC-P2-11-task-breakdown.md`
 (**20842 → 20936 characters**): of the 18 rules on that path, **12** had
 their removed text present in the tip's blob — as a **substring**, not a
@@ -442,7 +442,7 @@ orthogonal to the rule's reach. What changed between the two bases is
 
 | base | rules | fingerprint (sha256 over path + removed + added) |
 |---|---|---|
-| `9fc17eda` | 116 | `92b51842e336fb5a192b7c1f7b3f469742e40ce62a897982a38be7ebe52c9b17` |
+| `85f7af11` | 116 | `92b51842e336fb5a192b7c1f7b3f469742e40ce62a897982a38be7ebe52c9b17` |
 | the rebased base | **115** | `d6263d6fc913a51a72af2c6b224c8817492d540f500cdcc23091b14df165c8af` |
 
 **The claim the batch read makes is about the two shapes of the same
@@ -516,7 +516,7 @@ would have to read in batches**, and nothing in this change touches them.
   Every rule carries the **runs** its hunk withdrew, and it applies only to
   a blob holding one of them — so a rule derived from one revision of a
   document does not rewrite another revision of the same document. **That
-  is what stopped the refusal §6a records**: on `9fc17eda` the rules
+  is what stopped the refusal §6a records**: on `85f7af11` the rules
   changed one file at the tip, and on this base **they change none**.
 - **A rule still cannot tell an undone rule from a restored one.** The
   bound is the *material* the rule withdrew, not the *revision* it came
