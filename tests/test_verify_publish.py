@@ -310,9 +310,24 @@ def _fixture_lock(source: Path) -> str:
     So the lockfile is produced by ``uv lock`` against the fixture's own
     manifest. It is written into the fixture and then committed with the
     rest, so the tree the mechanism measures carries it.
+
+    **The lock is resolved with the network, and that is what the runners
+    do.** An earlier version of this fixture passed ``--offline``, on the
+    reasoning that a witness should not reach the network. **That was
+    right on a development machine and wrong on a runner**: resolving
+    pytest for a *new* project needs it in the cache, and a runner's cache
+    holds what *this* project's lockfile needs, not what a project nobody
+    has locked before needs. The witness was red on both runners on
+    2026-12-02 with *"pytest was not found in the cache"* -- and red for
+    a reason that has nothing to do with the property under test.
+
+    **The tree's own lockfile check already resolves with the network**:
+    ``uv lock --check`` in ``lockfiles.yml`` re-resolves every run and
+    fails if the result differs. So a resolution that reaches the network
+    is what this tree already does, and this fixture now does the same.
     """
     locked = bounded_run(
-        ["uv", "lock", "--offline", "--project", str(source)],
+        ["uv", "lock", "--project", str(source)],
         capture_output=True,
         text=True,
         encoding=PYTHON_OUTPUT_ENCODING,
