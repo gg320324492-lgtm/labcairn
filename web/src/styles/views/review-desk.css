@@ -1,0 +1,439 @@
+/* The review desk.
+ *
+ * The three-column surface where opinions, manuscript and verdicts sit
+ * side by side. The columns collapse on a narrow pane in the order a
+ * person reads them: the manuscript, the opinions, then the verdict.
+ */
+
+/* The review desk: the three-column surface where opinions, manuscript and
+ * verdicts sit side by side. The columns collapse on a narrow pane in the
+ * order a person reads them: the manuscript, the opinions, then the verdict. */
+.review-desk__fixture-note {
+  border: var(--labcairn-border-dashed);
+  border-radius: var(--labcairn-radius-md);
+  padding: var(--labcairn-space-4) var(--labcairn-space-4);
+}
+
+.review-desk__fixture-note code {
+  font-size: var(--labcairn-text-sm);
+}
+
+.review-desk__columns {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(18rem, 1.4fr) minmax(16rem, 1.2fr);
+  gap: var(--labcairn-space-6);
+  align-items: start;
+}
+
+@media (max-width: 60rem) {
+  .review-desk__columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.review-desk__column {
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  min-width: 0;
+}
+
+.review-desk__column-title {
+  margin: 0 0 var(--labcairn-space-4);
+  font-size: var(--labcairn-text-md);
+  letter-spacing: var(--labcairn-track-wide);
+  text-transform: uppercase;
+  color: var(--labcairn-muted);
+}
+
+/* The opinions' list: a navigation, so the rows are buttons and the one on
+ * the desk is marked. */
+.review-desk__opinion-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-3);
+}
+
+.review-desk__opinion-button {
+  display: flex;
+  gap: var(--labcairn-space-4);
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  cursor: pointer;
+}
+
+.review-desk__opinion-button--active {
+  border-color: var(--labcairn-fg);
+  background: var(--labcairn-wash-weak);
+}
+
+.review-desk__opinion-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--labcairn-weight-bold);
+  color: var(--labcairn-muted);
+}
+
+.review-desk__opinion-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  min-width: 0;
+}
+
+.review-desk__opinion-summary {
+  overflow-wrap: anywhere;
+}
+
+.review-desk__opinion-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-2);
+  align-items: baseline;
+}
+
+.review-desk__opinion-place {
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.review-desk__flag {
+  font-size: var(--labcairn-text-xs);
+  letter-spacing: var(--labcairn-track-wide);
+  text-transform: uppercase;
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-pill);
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+  color: var(--labcairn-muted);
+}
+
+.review-desk__flag--accepted {
+  color: var(--labcairn-fg);
+  border-color: var(--labcairn-fg);
+}
+
+.review-desk__flag--partly_accepted,
+.review-desk__flag--pending {
+  color: var(--labcairn-warn);
+  border-color: var(--labcairn-warn);
+}
+
+.review-desk__flag--rejected,
+.review-desk__flag--needs_evidence {
+  color: var(--labcairn-warn);
+  border-color: var(--labcairn-warn);
+}
+
+.review-desk__flag--unreviewed,
+.review-desk__flag--state {
+  font-style: italic;
+}
+
+/* The manuscript pane: the paragraphs, in document order, with the one
+ * under the eye marked. The pane scrolls so the desk can put a paragraph at
+ * its top. */
+.review-desk__column--manuscript {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+.review-desk__paragraphs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-4);
+}
+
+.review-desk__paragraph {
+  margin: 0;
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--labcairn-radius-md);
+}
+
+.review-desk__paragraph--active {
+  border-color: var(--labcairn-fg);
+  background: var(--labcairn-wash-weak);
+}
+
+.review-desk__paragraph-number {
+  display: inline-block;
+  margin-right: var(--labcairn-space-4);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+/* The verdict column: the comment, the paired texts, the ground, and the
+ * four verdicts. */
+.review-desk__comment {
+  margin: 0 0 var(--labcairn-space-5);
+  padding: var(--labcairn-space-4) var(--labcairn-space-4);
+  border-left: 3px solid var(--labcairn-rule);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.review-desk__comment-author {
+  display: block;
+  font-style: normal;
+  font-weight: var(--labcairn-weight-bold);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+  margin-bottom: var(--labcairn-space-2);
+}
+
+.review-desk__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--labcairn-space-4);
+  margin-bottom: var(--labcairn-space-5);
+}
+
+.review-desk__pair-title {
+  margin: 0 0 var(--labcairn-space-2);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.review-desk__text {
+  margin: 0;
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+  font-size: var(--labcairn-text-md);
+  overflow-wrap: anywhere;
+}
+
+.review-desk__text--old {
+  color: var(--labcairn-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.review-desk__text--new {
+  border-style: solid;
+  border-color: var(--labcairn-fg);
+}
+
+.review-desk__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-3);
+  align-items: center;
+  margin-top: var(--labcairn-space-4);
+}
+
+.review-desk__button--chosen {
+  border-color: var(--labcairn-fg);
+  font-weight: var(--labcairn-weight-bold);
+  background: var(--labcairn-wash);
+}
+
+.review-desk__evidence {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.review-desk__unsynced {
+  margin: var(--labcairn-space-4) 0 0;
+  font-size: var(--labcairn-text-md);
+  color: var(--labcairn-warn);
+}
+
+/* The suggestion loop: the desk's door to the model, its mode choice, the
+ * run's own account, and the way out of a refusal. The failure is carried
+ * in text — never in colour alone. */
+.review-desk__refusal {
+  margin: var(--labcairn-space-4) 0 0;
+  font-size: var(--labcairn-text-md);
+  color: var(--labcairn-warn);
+  overflow-wrap: anywhere;
+}
+
+.review-desk__suggest {
+  margin-top: var(--labcairn-space-6);
+  padding-top: var(--labcairn-space-4);
+  border-top: var(--labcairn-border);
+}
+
+.review-desk__suggest-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  align-items: flex-start;
+  margin-top: var(--labcairn-space-4);
+}
+
+.review-desk__suggest-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  font-size: var(--labcairn-text-md);
+}
+
+.review-desk__suggest-failure {
+  margin-top: var(--labcairn-space-3);
+}
+
+.review-desk__run {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--labcairn-space-3) var(--labcairn-space-5);
+  margin: var(--labcairn-space-5) 0 0;
+  padding: var(--labcairn-space-4) var(--labcairn-space-4);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+}
+
+.review-desk__run-item dt {
+  font-size: var(--labcairn-text-xs);
+  letter-spacing: var(--labcairn-track-wide);
+  text-transform: uppercase;
+  color: var(--labcairn-muted);
+}
+
+.review-desk__run-item dd {
+  margin: var(--labcairn-space-1) 0 0;
+  font-size: var(--labcairn-text-md);
+  overflow-wrap: anywhere;
+}
+
+/* --- The columns, named ---------------------------------------------------
+ *
+ * The three columns carry their own names so that a rule can address one
+ * of them. **Two of the three names were unstyled** before this: the
+ * opinions column and the verdict column had no rule of their own, so
+ * the manuscript column was the only one whose measurements were stated.
+ */
+
+.review-desk__column--opinions {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+/*
+ * The verdict column.
+ *
+ * It holds the desk's decision, so it is the column that has to be
+ * readable at a glance while the reader is looking at the other two.
+ */
+.review-desk__column--verdict {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+/* --- The verdict ---------------------------------------------------------- */
+
+.review-desk__verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-3);
+}
+
+/*
+ * One side of a suggested rewrite: the current text or the proposed one.
+ *
+ * **It was unstyled before this.** The markup produced
+ * `review-desk__pair-side` and no rule matched it, so the two sides of a
+ * rewrite were a grid with two unstyled children — the titles and the
+ * quotes below them fell wherever they fell.
+ */
+.review-desk__pair-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* --- The badges ------------------------------------------------------------
+ *
+ * The desk's own badge, for a verdict and for a placement.
+ *
+ * It is the badge component drawn in the desk's own vocabulary, and it
+ * says the same things the record badge says — so it is the record badge
+ * with the desk's size, not a second badge.
+ */
+
+.review-desk__flag {
+  font-size: var(--labcairn-text-xs);
+  letter-spacing: var(--labcairn-track-wide);
+  text-transform: uppercase;
+  color: var(--labcairn-muted);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-pill);
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+}
+
+/* A verdict that did not go through. */
+.review-desk__flag--rejected,
+.review-desk__flag--needs_evidence {
+  color: var(--labcairn-warn);
+  border-color: var(--labcairn-warn);
+}
+
+/* A verdict that went through. */
+.review-desk__flag--accepted {
+  color: var(--labcairn-fg);
+  border-color: var(--labcairn-fg);
+}
+
+/* A verdict that is still open. */
+.review-desk__flag--partly_accepted,
+.review-desk__flag--pending {
+  color: var(--labcairn-warn);
+  border-color: var(--labcairn-warn);
+}
+
+/*
+ * A placement that is still to be decided, and one that has not been
+ * placed at all.
+ *
+ * **Both were unstyled before this.** The desk marks an opinion that has
+ * no decision with "unplaced" and one whose place is not yet known with
+ * "open", and neither of them said so in any way the eye could separate.
+ */
+.review-desk__flag--unplaced,
+.review-desk__flag--open,
+.review-desk__flag--unreviewed,
+.review-desk__flag--state {
+  color: var(--labcairn-muted);
+  border-color: var(--labcairn-muted);
+}
+
+.review-desk__flag--unreviewed,
+.review-desk__flag--state {
+  font-style: italic;
+}
+
+/*
+ * The review desk's own panel.
+ *
+ * The panel is the component; this class says which surface it is.
+ */
+.review-desk {
+  margin-bottom: var(--labcairn-space-7);
+}
+
+/*
+ * One opinion in the desk's list.
+ *
+ * **It was unstyled before this.** The markup produced
+ * `review-desk__opinion` and no rule matched it, so the opinion list had
+ * no row spacing of its own and relied on the list's gap alone.
+ */
+.review-desk__opinion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  min-width: 0;
+}

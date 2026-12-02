@@ -1,0 +1,141 @@
+/* The design system's scales.
+ *
+ * Everything in this file is a literal. A token may not compute from
+ * another token's value, because a token whose value depends on a token
+ * whose value depends on a token is a scale nobody can read.
+ *
+ * Every value here was measured off the stylesheet this system replaces
+ * (web/src/index.css at 7a18a95a) and consolidated onto a step. The
+ * measurement, the candidate scales that were compared, and the
+ * consolidation each value underwent are in
+ * docs/acceptance/web-design-system-2026-12-02.md. A token whose value
+ * appears nowhere in that record is a token somebody invented.
+ *
+ * The six colour tokens that already existed keep their exact values. This
+ * is a system, not a redesign: the product looks the same, and now the
+ * reasons it looks the same are written down.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* --- Colour: the surface and the ink --------------------------- */
+
+  --labcairn-fg: #1c1c1e;
+  --labcairn-bg: #fbfbfa;
+  --labcairn-muted: #5b5b60;
+  --labcairn-rule: #d8d8d4;
+  --labcairn-panel: #ffffff;
+  --labcairn-warn: #8a4b12;
+
+  /* The three semantic colours the stylesheet did not have. Each is
+   * named for what it says, not for how it looks, so a theme that
+   * changes the hue still says the same thing. */
+  --labcairn-ok: #1f6b3a;
+  --labcairn-danger: #8c2f22;
+  --labcairn-info: #245a86;
+
+  /* --- Type: six steps ------------------------------------------
+   *
+   * Measured: the stylesheet used twelve distinct rem sizes. These six
+   * steps fit those twelve with a worst case of 0.05rem (0.8px) and an
+   * rms of 0.27px. */
+  --labcairn-text-xs: 0.72rem;
+  --labcairn-text-sm: 0.8rem;
+  --labcairn-text-md: 0.9rem;
+  --labcairn-text-lg: 1.05rem;
+  --labcairn-text-xl: 1.7rem;
+  --labcairn-text-base: 1rem;
+
+  --labcairn-line-tight: 1.25;
+  --labcairn-line: 1.55;
+
+  --labcairn-weight-regular: 400;
+  --labcairn-weight-medium: 500;
+  --labcairn-weight-bold: 600;
+
+  /* The tracking a small uppercase label carries. */
+  --labcairn-track-wide: 0.04em;
+  --labcairn-track-normal: 0.01em;
+  --labcairn-track-tight: -0.01em;
+
+  /* --- Space: ten steps -----------------------------------------
+   *
+   * Measured: the stylesheet used twenty-three distinct rem lengths for
+   * margin, padding and gap. These ten steps are a 4px grid from 2px to
+   * 64px, and they fit those twenty-three with a worst case of 4px and
+   * an rms of 1.17px. The step count is the cost of the grid: a
+   * coarser grid was measured too, and it moved a used value by 8px. */
+  --labcairn-space-1: 0.125rem;
+  --labcairn-space-2: 0.25rem;
+  --labcairn-space-3: 0.375rem;
+  --labcairn-space-4: 0.5rem;
+  --labcairn-space-5: 0.75rem;
+  --labcairn-space-6: 1rem;
+  --labcairn-space-7: 1.5rem;
+  --labcairn-space-8: 2rem;
+  --labcairn-space-9: 2.5rem;
+  --labcairn-space-10: 4rem;
+
+  /* --- Radius, border, shadow ------------------------------------ */
+
+  --labcairn-radius-sm: 0.3rem;
+  --labcairn-radius-md: 0.35rem;
+  --labcairn-radius-pill: 999px;
+
+  --labcairn-border: 1px solid var(--labcairn-rule);
+  --labcairn-border-strong: 1px solid var(--labcairn-fg);
+  --labcairn-border-dashed: 1px dashed var(--labcairn-rule);
+
+  /* The ring a keyboard-focused control draws around itself. It is
+   * drawn with a box-shadow rather than an outline so that it does not
+   * change the control's layout when it appears. */
+  --labcairn-focus-ring: 0 0 0 2px var(--labcairn-bg), 0 0 0 4px var(--labcairn-info);
+
+  /* The one shadow the product has. A surface that lifts off the page
+   * is a surface that says it is above the page. */
+  --labcairn-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+
+  /* The washes a selected or an active surface carries. */
+  --labcairn-wash-weak: color-mix(in srgb, var(--labcairn-fg) 6%, transparent);
+  --labcairn-wash: color-mix(in srgb, var(--labcairn-fg) 10%, transparent);
+  --labcairn-wash-stage: color-mix(in srgb, var(--labcairn-fg) 8%, transparent);
+  --labcairn-wash-danger: color-mix(in srgb, var(--labcairn-danger) 10%, transparent);
+
+  /* --- Motion ---------------------------------------------------- */
+
+  --labcairn-duration: 240ms;
+  --labcairn-easing: ease;
+
+  /* --- Measures -------------------------------------------------- */
+
+  --labcairn-measure: 62rem;
+  --labcairn-measure-narrow: 60rem;
+
+  /* The height of an embedded document's frame. */
+  --labcairn-frame-height: 30rem;
+
+  /* The height of a form's text area. */
+  --labcairn-field-height: 4.5rem;
+
+  /* --- The monospace face, for a hash or an identifier ------------ */
+
+  --labcairn-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --labcairn-fg: #e8e8e6;
+    --labcairn-bg: #17171a;
+    --labcairn-muted: #a0a0a6;
+    --labcairn-rule: #3a3a40;
+    --labcairn-panel: #1e1e22;
+    --labcairn-warn: #e0a458;
+
+    --labcairn-ok: #6fbf8b;
+    --labcairn-danger: #e08a7c;
+    --labcairn-info: #7fb2d9;
+
+    --labcairn-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  }
+}

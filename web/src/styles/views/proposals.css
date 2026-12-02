@@ -1,0 +1,59 @@
+/* The proposals panel.
+ *
+ * The model's answer and the person's verdict, side by side, each
+ * labelled with whose words it is.
+ */
+
+/* The proposals panel: the model's answer and the person's verdict, side by
+ * side, each labelled with whose words it is. */
+.proposals__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--labcairn-space-5);
+  margin-bottom: var(--labcairn-space-6);
+}
+
+.proposals__pair > .record {
+  border-top: none;
+  padding-top: 0;
+}
+
+/* --- The act ---------------------------------------------------------------
+ *
+ * The form a person fills in to accept or dispute a proposal.
+ *
+ * **It was unstyled before this.** The markup produced `proposal__act`
+ * and no rule matched it, so the fields sat in a column with no gap
+ * between them and no label styling, while the rest of the product's
+ * forms were drawn by `.figure-form`. It is that form's sibling here,
+ * and it says so by sharing the form's field rules.
+ */
+
+.proposal__act {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--labcairn-space-4);
+  margin: var(--labcairn-space-4) 0;
+}
+
+.proposal__act label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.proposal__act input {
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: inherit;
+}
+
+.proposal__act input:focus {
+  border-color: var(--labcairn-fg);
+}

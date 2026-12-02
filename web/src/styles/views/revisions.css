@@ -1,0 +1,8 @@
+/* The revisions panel.
+ *
+ * The revisions a task has had.
+ */
+
+.revisions__group {
+  margin-bottom: var(--labcairn-space-4);
+}

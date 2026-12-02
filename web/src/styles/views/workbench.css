@@ -1,0 +1,127 @@
+/* The workbench shell and the motion preference.
+ *
+ * The workbench is the frame around every panel: the task's title,
+ * its goal, its success criterion, and the footer. It is not a view — no
+ * panel owns it — so it lives here rather than in a view's file.
+ */
+
+.workbench {
+  max-width: var(--labcairn-measure);
+  margin: 0 auto;
+  padding: var(--labcairn-space-8) var(--labcairn-space-6) var(--labcairn-space-10);
+}
+
+.workbench__header {
+  margin-bottom: var(--labcairn-space-8);
+}
+
+.workbench__title {
+  margin: 0 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-xl);
+  letter-spacing: var(--labcairn-track-tight);
+}
+
+.workbench__goal {
+  margin: 0;
+  color: var(--labcairn-muted);
+}
+
+.workbench__criterion {
+  display: block;
+  font-size: var(--labcairn-text-md);
+}
+
+.workbench__banner {
+  margin: var(--labcairn-space-5) 0 0;
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+  color: var(--labcairn-warn);
+}
+
+/*
+ * A banner that carries a refusal.
+ *
+ * **It was unstyled before this.** The markup produced
+ * `workbench__banner--refusal` and no rule matched it, so a refusal was
+ * drawn exactly like an ordinary banner — the one place in the product
+ * where the difference between "here is something" and "the service
+ * declined" was carried by the wording alone.
+ */
+.workbench__banner--refusal {
+  color: var(--labcairn-danger);
+  border-color: var(--labcairn-danger);
+}
+
+/*
+ * The row of controls the shell draws when the workbench has an action to
+ * offer — the reload button, for instance.
+ *
+ * **It was unstyled before this**, for the same reason the events panel's
+ * own row of controls was: the class was produced by markup and no rule
+ * matched it.
+ */
+.workbench__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-3);
+  align-items: center;
+  margin: var(--labcairn-space-4) 0 0;
+}
+
+/* The motion preference, in the workbench's header: the control that reduces
+ * the page's motion, the sentence that says what the page is doing, and the
+ * note a browser that refuses to remember the choice earns. */
+.motion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--labcairn-space-3) var(--labcairn-space-4);
+  margin: var(--labcairn-space-6) 0 0;
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.motion__label {
+  font-weight: var(--labcairn-weight-bold);
+  color: var(--labcairn-fg);
+}
+
+.motion__choice {
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: inherit;
+}
+
+/*
+ * The sentence that says which motion the page is running.
+ *
+ * **It was unstyled before this.** The markup produced `motion__state`
+ * and no rule matched it, so the state the reader had just chosen was
+ * drawn in the same muted grey as the label beside it, and a reader who
+ * had asked for less motion was told so as quietly as the surroundings.
+ */
+.motion__state {
+  color: var(--labcairn-fg);
+}
+
+.motion__note {
+  flex-basis: 100%;
+  color: var(--labcairn-warn);
+}
+
+.workbench__footer {
+  margin-top: var(--labcairn-space-9);
+  padding-top: var(--labcairn-space-6);
+  border-top: var(--labcairn-border);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.workbench__footer p {
+  margin: 0 0 var(--labcairn-space-3);
+}
