@@ -90,28 +90,43 @@ recommendation is mine; nothing here is decided.
   with `verify_publish.py` as the step that has been measured rather than a
   leap. Never a carrying tip.
 
-## 3. The host-side purge request
+## 3. The host-side purge request — **HELD**
 
 - **What it is.** The request the owner sends to GitHub to remove the
   leaked objects the host still serves by id.
 - **Owner decided.** **2026-12-01: send it.** The chain has checked it and
   written the two files to send, outside the repository, with their
   digests — `docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md`
-  §2. **Not sent yet**: sending it is the owner's, and the chain's
-  `--confirm` is how the answer is read afterwards.
-- **Owner decides.** Whether to send it — and the record corrects its own
-  premise: the request must name the **old, name-bearing** ids, not the
-  rewrite's new clean ones.
-- **Cost.** Sending is the owner's action on the host. What it can promise
-  is measured and negative: the host's removal is best-effort; `main`'s
-  leak is reachable from **89 of 229 refs** (89 pull refs) and is **not a
-  purge candidate** — item 2 of the request asks for nothing for that
-  reason; only the delivery blob is unreachable and purgeable. The ids are
-  correct for the state measured on 2026-11-30 and **must be re-measured
-  after the push**.
-- **Done when.** `scripts/check_purge_request.py` passes before sending,
-  and `scripts/check_purge_confirmation.py` passes after — the two halves
-  of one request, at the two moments it exists.
+  §2.
+- **Owner decided again, 2026-12-03: hold it.** The request is **checked,
+  corrected and ready, and not sent.** The tree is in that state on
+  purpose:
+  - **The request now names everything.** Measured on 2026-12-03 against
+    the host's own refs: **fourteen objects** carry a name — one unreachable
+    and thirteen reachable — and **97 distinct pull-request refs** reach
+    at least one of them, the pull requests numbered **126 through 227**.
+    The earlier version named one object and 87 refs, and it was sent to
+    nobody.
+  - **The bytes are ready and vouched for.**
+    `E:/labcairn-local/purge-send/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30-block1-80f99214b44c.md`,
+    sha256 `80f99214b44c59c86078d20b68eab0746adc9374e74470c5d8ab1db858ef5f38`.
+    The chain's check passes on it: **all 14 named objects check out.**
+  - **The tree is ready for the answer.** The five revisions that only
+    those pull refs reach are declared absent, so the records stay honest
+    whichever way the host answers.
+  - **The cost of sending is measured.** It deletes or dereferences the 97
+    pull-request refs: the pull requests' discussions survive, their diffs
+    and commits do not, and `main` does not depend on any of them — **zero
+    of the 97 heads is an ancestor of `main`**.
+- **What still reaches it, and why the hold is not free.** The name is
+  reachable **today** by anyone who opens a pull request and follows its
+  head commit: measured 2026-12-03, the repository is public, has zero
+  forks and zero watchers, and the path needs no id to be known. The
+  exposure is low — GitHub's own code search does not return it — but it
+  is not zero, and a search index may find it later.
+- **Done when.** `scripts/check_purge_request.py` passes before sending
+  (it does), and `scripts/check_purge_confirmation.py` passes after — the
+  two halves of one request, at the two moments it exists.
 - **Blocks.** The delivery leak object stays served by its id; until the
   request goes out with the corrected ids, the 2026-11-28 record's request
   would ask the host to remove an object that carries nothing.
