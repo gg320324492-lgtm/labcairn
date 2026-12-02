@@ -3681,6 +3681,13 @@ class ReviewSuggestionRow(Base):
     #: ISO-8601 with an offset, the way ``w:date`` carries it. Never the
     #: wall clock: a suggestion stamped from the clock cannot be reproduced.
     proposed_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    #: **What the proposal rests on** — the evidence rows, the check log, or
+    #: the person (ADR-0017 D5's definition of ``evidence_refs``, carried on
+    #: the advice by ADR-0018 D3 and plan §6.2). The references are the
+    #: chain's own opaque strings, so this column is a list of them and
+    #: nothing interprets them here. Empty is a proposal standing on its own
+    #: words with nothing cited — a state, not an omission.
+    evidence_refs: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     __table_args__ = (

@@ -845,6 +845,7 @@ export type ReviewSuggestionBody = {
   old_text: string
   new_text: string
   author: string
+  evidence_refs?: string[]
 }
 
 export type ReviewSuggestionData = {
@@ -854,6 +855,7 @@ export type ReviewSuggestionData = {
   new_text: string
   author: string
   proposed_at: string
+  evidence_refs?: string[]
 }
 
 export type ReviewUnresolved = {

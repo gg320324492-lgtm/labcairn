@@ -1139,9 +1139,14 @@ def test_a_store_at_the_previous_head_reaches_the_source_removal_event_after_the
 # measures all of this on the pilot's own workspace, and names the
 # threshold. This section holds the mechanism.
 
-#: The revision this section is about -- the one that rebuilds the
-#: ``events`` table to carry the mentor loop's abstention.
-_GAP_REVISION = "0035"
+#: The revision a store built at ``_GAP_PREVIOUS_REVISION`` migrates *to* --
+#: read from the chain rather than written, because a future revision
+#: legitimately moves the head (revision 0036 added the suggestion's evidence
+#: column, and the stores this section builds now land there), and a constant
+#: that hard-codes the landing revision fails for the wrong reason the day
+#: after. What the section is *about* is still the 0034-to-0035 rebuild: the
+#: gap it exercises is the one that revision closed.
+_GAP_REVISION = head_revision()
 
 #: The revision a store has to be at for the rebuild to be ahead of it.
 _GAP_PREVIOUS_REVISION = "0034"

@@ -348,6 +348,48 @@ function SuggestionPair({ opinion }: { readonly opinion: ReviewOpinion }): JSX.E
   )
 }
 
+/**
+ * The evidence the suggestion rests on — plan §6.2's "evidence entry".
+ *
+ * **The advice and the evidence it rests on travel together** (ADR-0018 D3:
+ * the advice's typed output carries `evidence_refs`). The references are the
+ * chain's own opaque strings — "what decided it: the evidence rows, the check
+ * log, or the person" (ADR-0017 D5) — so this surface shows them as they were
+ * recorded and interprets none of them. A suggestion with no evidence says so
+ * rather than leaving a blank where a citation would have been: an empty entry
+ * is the proposal standing on its own words.
+ */
+function EvidenceNote({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
+  const suggestion = opinion.suggestion
+  if (suggestion === null) {
+    return <></>
+  }
+  if (suggestion.evidence_refs.length === 0) {
+    return (
+      <p className="panel__note" role="note">
+        This suggestion cites no evidence. The proposal stands on its own words; nothing backs it
+        yet.
+      </p>
+    )
+  }
+  return (
+    <div
+      className="review-desk__evidence-entry"
+      role="note"
+      aria-label="Evidence the suggestion rests on"
+    >
+      <p className="review-desk__evidence-title">Evidence</p>
+      <ul className="review-desk__evidence-list">
+        {suggestion.evidence_refs.map((reference) => (
+          <li key={reference} className="review-desk__evidence-item">
+            <code>{reference}</code>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** Where the desk says an opinion's anchor was found. */
 function GroundNote({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
   if (opinion.anchor_status === 'unknown' || opinion.anchor_paragraph === null) {
@@ -737,6 +779,7 @@ export function ReviewDeskView(): JSX.Element {
                 {active.comment_text}
               </p>
               <SuggestionPair opinion={active} />
+              <EvidenceNote opinion={active} />
               <GroundNote opinion={active} />
               <div className="review-desk__buttons" role="group" aria-label="Record a verdict">
                 {VERDICTS.map((verdict) => (

@@ -484,6 +484,13 @@ class ReviewSuggestionBody(Result):
     own units — one whole plain run of one paragraph — and nothing that
     looks like a verdict: writing a suggestion grants nothing and applies
     nothing. The verdict is :class:`ReviewDecisionBody`'s to take.
+
+    **And the evidence it rests on travels with it** — plan §6.2's "the
+    advice and the evidence it rests on", ADR-0018 D3's ``evidence_refs``.
+    The references are the chain's own opaque strings, so the body carries
+    them verbatim and interprets none of them; a database whose schema
+    cannot hold them is refused by the application layer by name rather
+    than recorded smaller.
     """
 
     project_id: str = Field(min_length=1)
@@ -494,6 +501,7 @@ class ReviewSuggestionBody(Result):
     old_text: str
     new_text: str
     author: str = Field(min_length=1)
+    evidence_refs: tuple[str, ...] = ()
 
 
 class ReviewDecisionBody(Result):
