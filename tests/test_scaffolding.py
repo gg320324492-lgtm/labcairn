@@ -422,13 +422,17 @@ def _gate_tree(tmp_path: Path) -> Path:
     return tree
 
 
-def _gate_record(candidate: bool, verdicts: list[list[str]]) -> Path:
+def _gate_record(candidate: bool, verdicts: list[tuple[str, bool, str]]) -> Path:
     """The action's record: what verify_publish.py --json wrote.
 
     **The verdicts are dicts, not tuples.** ``--json`` emits ``as_dict()``, whose
     verdicts are ``{"name", "passed", "detail"}``; a record built out of tuples
     is a shape the real tool never writes, and a check that only sees the
     fixture's shape is a check that would break over the real record.
+
+    **A verdict is a name, a boolean and a detail.** The boolean is
+    ``passed``, so the list is of triples whose second item is a bool -- and
+    saying so is what keeps ``mypy --strict`` quiet about it.
     """
     record: dict[str, Any] = {
         "verdicts": [
@@ -463,7 +467,7 @@ def test_the_gate_ledger_reads_the_demands_from_the_named_tree(tmp_path: Path) -
     demand source is a CANNOT MEASURE, not a demand list of zero.
     """
     tree = _gate_tree(tmp_path)
-    record = _gate_record(True, [["a verdict", True, ""]])
+    record = _gate_record(True, [("a verdict", True, "")])
     finished = _run_the_gate_ledger(record, tree)
 
     assert finished.returncode == 1, (
@@ -491,7 +495,7 @@ def test_the_gate_ledger_reports_a_demand_nothing_measures(tmp_path: Path) -> No
     it as run.
     """
     tree = _gate_tree(tmp_path)
-    record = _gate_record(True, [["a verdict", True, ""]])
+    record = _gate_record(True, [("a verdict", True, "")])
     finished = _run_the_gate_ledger(record, tree)
 
     assert "A pick that is checked for what it carries." in finished.stdout, (
@@ -515,13 +519,13 @@ def test_the_gate_ledger_says_when_the_action_ran_a_demand(tmp_path: Path) -> No
     record = _gate_record(
         True,
         [
-            ["the candidate's own history carries no name", True, "strict 0"],
-            [
+            ("the candidate's own history carries no name", True, "strict 0"),
+            (
                 "the tree's own witnesses pass on the tree that would be published",
                 True,
                 "0 red",
-            ],
-            ["a successful CI run on the host covers the candidate", True, "17 of 17"],
+            ),
+            ("a successful CI run on the host covers the candidate", True, "17 of 17"),
         ],
     )
     finished = _run_the_gate_ledger(record, tree)

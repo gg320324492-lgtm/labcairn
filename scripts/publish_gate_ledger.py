@@ -149,7 +149,10 @@ def read_demands(tree: Path) -> tuple[Demand, ...]:
 #: of them directly; two rest on helpers (``_judge_witnesses``,
 #: ``_judge_coverage``) that return the tuple themselves. **Read from the
 #: tool, not from a list**: a verdict added to any of these is a gate here.
-VERDICT_JUDGES: Final[tuple[str, str]] = (
+#:
+#: **Each entry is a pair** -- the function's name and the shape its verdicts
+#: take -- so the table is a tuple of pairs and not a flat tuple of strings.
+VERDICT_JUDGES: Final[tuple[tuple[str, str], ...]] = (
     # function name -> the shape its verdicts take
     ("judge", r'verdicts\.append\(\s*\(\s*"((?:[^"\\]|\\.)*)"'),
     ("_judge_witnesses", r'return\s*\(\s*"((?:[^"\\]|\\.)*)"'),
