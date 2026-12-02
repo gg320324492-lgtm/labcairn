@@ -259,8 +259,9 @@ will drift.
 ### 4.4 What did not change
 
 - **No view's function or information structure.** The DOM of a view
-  changed only where a class had to be attached to a component. The
-  diff touches **no `.tsx` file except the one witness**.
+  changed only where a class had to be attached to a component. **No
+  `.tsx` file under `web/src/views/` is in the diff at all** — the only
+  `.tsx` changed is the witness itself.
 - **No colour changed.** The six existing tokens keep their exact values.
 - **No remote asset was added.** The font stack is still the system's own.
 - **The twelve Python-side CSS selectors still match.** `tests/test_workbench_real_browser.py`
@@ -335,6 +336,18 @@ file with a 42-line manifest. The resolution is to take this branch's
 manifest and PR #228's `.delivery__preview--refused` rule — which is
 already in `styles/views/delivery.css` here, so the resolution is to take
 this branch's version of both and drop PR #228's copy of the rule.
+
+**The merge was simulated, and the simulation found a defect.** Merging
+`origin/docs/purge-request-remeasured` into this branch produces
+**exactly one** conflict — `web/src/index.css` — and resolving it by
+taking this branch's manifest would have **dropped**
+`.delivery__preview--refused`: PR #228 adds that rule to `index.css` and
+its markup uses the class, so the class would have been left with no rule
+at all. The rule was therefore copied into
+`styles/views/delivery.css` before the merge was abandoned, and the
+merged tree was verified green: **32 files, 299 tests** pass with PR
+#228 in it, and `pnpm typecheck`, `pnpm lint` and `pnpm format:check`
+pass.
 
 **Nothing has been pushed and no pull request has been opened.** That is
 the owner's decision, and the local run is the evidence until a runner
