@@ -15,11 +15,11 @@ measurement that can be wrong.**
 
 **Usage:**
 
-    python .github/remeasure_shards.py <run-id> [--repo REPO]
+    python .github/remeasure_shards.py <run-id> [--repo REPO] [--tree TREE]
 
 or, when the logs are already on disk:
 
-    python .github/remeasure_shards.py --from <directory>
+    python .github/remeasure_shards.py --from <directory> [--tree TREE]
 
 ``<run-id>`` is a GitHub Actions run id, and the logs are fetched with
 ``gh api``. ``--from`` takes a directory of job logs (the ones
@@ -46,7 +46,7 @@ import sys
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 
 #: The repository's shared test helpers, for the deadline this
@@ -56,9 +56,43 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
 from deadline_support import bounded_run  # noqa: E402
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-SHARD_FILE = REPO_ROOT / ".github" / "ci-shards.json"
-TESTS = REPO_ROOT / "tests"
+#: The tree this tool measures when no tree is named. **The default keeps
+#: the behaviour the tool has always had**: a tool run from a checkout
+#: measures that checkout. ``--tree`` exists for the one case where the
+#: measurement is about a tree other than the one the tool is run from.
+DEFAULT_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
+
+
+def resolve_paths(tree: Path | str | None) -> tuple[Path, Path, Path]:
+    """The root, the shard file and the test tree a measurement is about.
+
+    **Why the tree is a parameter at all.** ``Path(__file__)`` names the
+    tree the tool *lives in*, and a measurement is about the tree whose CI
+    run produced the logs. Those are two different questions, and they are
+    not always the same tree: the tool can be run from one checkout while
+    the measurement is about another (a worktree, a clone, a delivery
+    branch). When the two were silently assumed to be one, a
+    re-measurement run in one tree wrote a table carrying the *other*
+    tree's files — a file no runner had ever tested, with a cost no runner
+    had ever produced — and every witness stayed green, because each of
+    them only says that every file in the table has a cost.
+
+    **What is validated.** The named tree must exist and must carry a
+    ``tests/`` directory, because the file list and the fast files'
+    weights both come out of it. A tree that does not is refused here,
+    with its path in the message, rather than failing later on a glob that
+    quietly returned nothing — a silently empty file list is the same
+    shape of quiet as the defect this argument exists to close.
+    """
+    root = Path(tree).resolve() if tree else DEFAULT_ROOT
+    if not root.is_dir():
+        raise SystemExit(f"--tree {root} is not a directory")
+    if not (root / "tests").is_dir():
+        raise SystemExit(
+            f"--tree {root} carries no tests/ directory, so there is no file list to measure"
+        )
+    return root, root / ".github" / "ci-shards.json", root / "tests"
+
 
 #: The platforms the workflow runs on.
 PLATFORMS = ("ubuntu-latest", "windows-latest")
@@ -87,8 +121,9 @@ _DURATION = re.compile(r"([0-9.]+)s\s+(call|setup|teardown)\s+(tests/\S+)")
 _SUMMARY = re.compile(r"in ([\d.]+)s(?: \(0:\d{2}:\d{2}\))?(?=[^\n]*=+\s*$)", re.M)
 
 
-def _test_files() -> list[str]:
-    return sorted(path.name for path in TESTS.glob("test_*.py"))
+def _test_files(tests: Path) -> list[str]:
+    """The test files of the tree being measured, by name."""
+    return sorted(path.name for path in tests.glob("test_*.py"))
 
 
 def _gh(args: list[str]) -> str:
@@ -138,9 +173,7 @@ def _fetch_logs(run_id: str, repo: str) -> dict[str, str]:
         ]
     ).split()
     for job_id in jobs:
-        name = _gh(
-            [f"repos/{repo}/actions/jobs/{job_id}", "--jq", ".name"]
-        ).strip()
+        name = _gh([f"repos/{repo}/actions/jobs/{job_id}", "--jq", ".name"]).strip()
         body = _gh(
             [
                 f"repos/{repo}/actions/jobs/{job_id}/logs",
@@ -189,9 +222,9 @@ def _platform_of(name: str) -> str | None:
     return None
 
 
-def measure(logs: dict[str, str]) -> dict[str, dict[str, float]]:
+def measure(logs: dict[str, str], tests: Path) -> dict[str, dict[str, float]]:
     """The per-file seconds, per platform, and the fast files' share."""
-    files = _test_files()
+    files = _test_files(tests)
     costs: dict[str, dict[str, float]] = {}
     for platform in PLATFORMS:
         per_file: dict[str, float] = defaultdict(float)
@@ -209,7 +242,7 @@ def measure(logs: dict[str, str]) -> dict[str, dict[str, float]]:
         missing = [name for name in files if name not in per_file]
         counts: dict[str, int] = {}
         for name in missing:
-            source = (TESTS / name).read_text(encoding="utf-8", errors="replace")
+            source = (tests / name).read_text(encoding="utf-8", errors="replace")
             counts[name] = max(1, len(re.findall(r"^\s*def test_", source, re.M)))
         total = sum(counts.values()) or 1
         for name in missing:
@@ -227,9 +260,21 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_id", nargs="?", help="the GitHub Actions run id")
     parser.add_argument("--repo", default="gg320324492-lgtm/labcairn")
+    parser.add_argument(
+        "--tree",
+        help=(
+            "the tree the costs are about, rather than the one this tool is "
+            "run from; defaults to this tool's own tree"
+        ),
+    )
     parser.add_argument("--from", dest="directory", help="a directory of job logs")
     parser.add_argument("--measured-at", default=None, help="the commit the costs were measured at")
     args = parser.parse_args()
+
+    # **The tree is resolved here, once, and every path below follows it.**
+    # The measurement, the write and the drift check are all about one tree;
+    # naming it in one place is what keeps them from drifting apart.
+    root, shard_file, tests = resolve_paths(args.tree)
 
     if args.directory:
         logs = _logs_from(Path(args.directory))
@@ -252,7 +297,7 @@ def main() -> int:
             "from, and a run id is not a commit."
         )
 
-    costs = measure(logs)
+    costs = measure(logs, tests)
 
     # **A run that measured nothing must not be written over a table that
     # measured something.** The failure this guards against is a run that was
@@ -269,7 +314,7 @@ def main() -> int:
             )
             return 1
 
-    document: dict[str, Any] = json.loads(SHARD_FILE.read_text(encoding="utf-8"))
+    document: dict[str, Any] = json.loads(shard_file.read_text(encoding="utf-8"))
 
     # **The round this table is about to replace is kept, not overwritten.** A
     # re-measurement that moved 22% because the runner of that week was slow is
@@ -287,7 +332,7 @@ def main() -> int:
 
     document["measured_at"] = measured_at
     document["costs"] = costs
-    SHARD_FILE.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    shard_file.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     print(f"the costs are written, measured at {measured_at}")
 
     # **The drift check runs after the write, against the pair the write just
@@ -304,7 +349,7 @@ def main() -> int:
             [
                 "git",
                 "-C",
-                str(REPO_ROOT),
+                str(root),
                 "diff",
                 "--name-only",
                 f"{previous_anchor}..{measured_at}",
@@ -334,7 +379,7 @@ def main() -> int:
         ):
             print(sentence)
 
-    bounded_run([sys.executable, str(REPO_ROOT / ".github" / "make_ci_shards.py")], check=True)
+    bounded_run([sys.executable, str(root / ".github" / "make_ci_shards.py")], check=True)
     return 0
 
 

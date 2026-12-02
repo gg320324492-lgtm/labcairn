@@ -2616,15 +2616,24 @@ def _write_job_logs(directory: Path, logs: dict[str, str]) -> Path:
 
 
 def _run_remeasure(
-    checkout: Path, logs: Path, measured_at: str | None
+    checkout: Path,
+    logs: Path,
+    measured_at: str | None,
+    tree: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run the copied tool through ``--from``; never with a run id (no network)."""
+    """Run the copied tool through ``--from``; never with a run id (no network).
+
+    ``tree``, when given, is passed as ``--tree``: the measurement is about
+    that tree rather than the one the tool was copied into.
+    """
     command = [
         sys.executable,
         str(checkout / ".github" / "remeasure_shards.py"),
         "--from",
         str(logs),
     ]
+    if tree is not None:
+        command.extend(["--tree", str(tree)])
     if measured_at is not None:
         command.extend(["--measured-at", measured_at])
     return bounded_run(
@@ -2828,6 +2837,193 @@ def test_the_remeasurement_refuses_to_write_a_table_it_could_not_measure(
     without_windows = _run_remeasure(checkout, logs, MEASURED_AT)
     assert without_windows.returncode == 1, without_windows.stderr
     assert "Nothing was written" in without_windows.stderr
+    assert table.read_bytes() == before
+    assert real_table.read_bytes() == real_before
+
+
+def _write_second_tree(repo_root: Path, destination: Path, files: dict[str, int]) -> Path:
+    """A second tree: the same tools and helper, a different ``tests/``.
+
+    **Why a second tree at all.** The defect this section watches is the
+    tool measuring the tree it *lives in* when the measurement is about
+    another one. A single mini checkout cannot show that: with one tree the
+    two questions — which tree the tool is in, and which tree the costs are
+    about — have one answer, and the defect is invisible. Two trees with
+    different file lists make them two answers, and the witness can demand
+    the table carry the second one's files only.
+    """
+    tools = destination / ".github"
+    tools.mkdir(parents=True)
+    (destination / "tests").mkdir()
+    for script in REMEASURE_SCRIPTS:
+        (tools / script).write_bytes((repo_root / ".github" / script).read_bytes())
+    (destination / "tests" / DEADLINE_HELPER_NAME).write_bytes(
+        (repo_root / "tests" / DEADLINE_HELPER_NAME).read_bytes()
+    )
+    for name, count in files.items():
+        source = "".join(
+            f"def test_{index}() -> None:\n    assert True\n\n" for index in range(count)
+        )
+        (destination / "tests" / name).write_text(source, encoding="utf-8")
+    (tools / "ci-shards.json").write_text(
+        json.dumps(
+            {
+                "measured_at": None,
+                "shards": {platform: [[], [], [], []] for platform in PLATFORMS},
+                "costs": {},
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return destination
+
+
+def test_a_remeasurement_named_another_tree_measures_that_tree_only(
+    repo_root: Path, tmp_path: Path
+) -> None:
+    """**The defect's shape, held.** A tool run in one tree must not put
+    another tree's files into the table.
+
+    **The accident.** On 2026-12-02 the tool was run from an independent
+    worktree while the measurement was about the main tree. ``REPO_ROOT``
+    came from ``__file__``, so the file list came from the worktree — and
+    the table that came out named the *main* tree's files: a file the
+    worktree did not hold, with a cost no runner had produced for it. Every
+    witness stayed green, because each says only that every file in the
+    table has a cost, not that every file in the table is in the tree.
+
+    **How the fixture states it.** The tool is copied into tree A (alpha,
+    beta, gamma, delta — the mini checkout's four). Tree B, named through
+    ``--tree``, holds alpha, beta and two files A does not have at all.
+    The log names alpha and beta only, so the residual is what the fast
+    files share. The table is read out of tree B's own path: the write
+    lands where the measurement is about, and the file list is B's.
+
+    **What fails when the argument is ignored.** A tool that keeps reading
+    ``__file__`` writes A's four files — beta and delta appear in B's table
+    and ``test_tree_b_only.py`` does not — so "B's table carries exactly
+    B's files" is red under the mutation, which is the point.
+    """
+    checkout = _write_mini_checkout(repo_root, tmp_path / "checkout")
+    # **Four files, not three.** The mini table's partition is four shards,
+    # and a tree with fewer files leaves a shard carrying nothing — which
+    # makes the rebuild's balance print divide by zero, a mini-tree shape
+    # that says nothing about the property under test.
+    other = _write_second_tree(
+        repo_root,
+        tmp_path / "other",
+        {
+            "test_alpha.py": 3,
+            "test_beta.py": 2,
+            "test_tree_b_only.py": 1,
+            "test_tree_c_only.py": 1,
+        },
+    )
+    logs = _write_job_logs(
+        tmp_path / "logs",
+        {
+            "python-quality-ubuntu-latest-0": UBUNTU_JOB_LOG,
+            "python-quality-windows-latest-0": WINDOWS_JOB_LOG,
+        },
+    )
+    own_table = checkout / ".github" / "ci-shards.json"
+    other_table = other / ".github" / "ci-shards.json"
+    own_before = own_table.read_bytes()
+    other_before = other_table.read_bytes()
+    real_table = repo_root / SHARD_FILE
+    real_before = real_table.read_bytes()
+
+    run = _run_remeasure(checkout, logs, MEASURED_AT, tree=other)
+    assert run.returncode == 0, run.stderr + run.stdout
+
+    written = json.loads(other_table.read_text(encoding="utf-8"))
+    ubuntu = written["costs"]["ubuntu-latest"]
+    assert set(ubuntu) == {
+        "test_alpha.py",
+        "test_beta.py",
+        "test_tree_b_only.py",
+        "test_tree_c_only.py",
+    }, f"the table named --tree carries must hold that tree's files only: it holds {sorted(ubuntu)}"
+    assert ubuntu["test_tree_b_only.py"] > 0.0, (
+        "the file the log never named shares the residual, so a table that "
+        "left it at zero read a file list from somewhere else"
+    )
+    assert "test_gamma.py" not in ubuntu and "test_delta.py" not in ubuntu, (
+        "files the named tree does not hold must not reach its table: "
+        "that is exactly the table the defect wrote — a file no runner "
+        "tested, with a cost no runner produced"
+    )
+    assert other_table.read_bytes() != other_before, (
+        "the named tree's table was not written, so the costs went nowhere"
+    )
+    assert own_table.read_bytes() == own_before, (
+        "the tool's own tree's table moved: a --tree measurement must "
+        "leave the tree the tool runs in alone"
+    )
+    assert real_table.read_bytes() == real_before, "the real table moved"
+
+
+def test_a_remeasurement_with_no_tree_keeps_measuring_its_own(
+    repo_root: Path, tmp_path: Path
+) -> None:
+    """**The default is kept.** No ``--tree`` means the tool's own tree.
+
+    The argument exists for the case where the two trees differ; the case
+    where they are one must not change, or the fix would be a behaviour
+    change wearing a flag's clothes.
+    """
+    checkout = _write_mini_checkout(repo_root, tmp_path / "checkout")
+    logs = _write_job_logs(
+        tmp_path / "logs",
+        {
+            "python-quality-ubuntu-latest-0": UBUNTU_JOB_LOG,
+            "python-quality-windows-latest-0": WINDOWS_JOB_LOG,
+        },
+    )
+    table = checkout / ".github" / "ci-shards.json"
+
+    run = _run_remeasure(checkout, logs, MEASURED_AT)
+    assert run.returncode == 0, run.stderr + run.stdout
+
+    written = json.loads(table.read_text(encoding="utf-8"))
+    ubuntu = written["costs"]["ubuntu-latest"]
+    assert set(ubuntu) == set(MINI_TEST_FILES), (
+        "a re-measurement with no --tree must measure the tree the tool "
+        f"runs in: it measured {sorted(ubuntu)}"
+    )
+
+
+def test_a_remeasurement_refuses_a_tree_that_is_not_one(repo_root: Path, tmp_path: Path) -> None:
+    """A named tree that cannot carry a measurement is refused, out loud.
+
+    **Why refuse rather than measure an empty list.** A ``--tree`` naming
+    a directory without ``tests/`` has no file list to measure, and a tool
+    that proceeded would write a table of nothing — the same zeros the
+    "still running" refusal exists for. The message names the path, so
+    the reader can see which tree was refused.
+    """
+    checkout = _write_mini_checkout(repo_root, tmp_path / "checkout")
+    logs = _write_job_logs(
+        tmp_path / "logs",
+        {
+            "python-quality-ubuntu-latest-0": UBUNTU_JOB_LOG,
+            "python-quality-windows-latest-0": WINDOWS_JOB_LOG,
+        },
+    )
+    table = checkout / ".github" / "ci-shards.json"
+    before = table.read_bytes()
+    real_table = repo_root / SHARD_FILE
+    real_before = real_table.read_bytes()
+    not_a_tree = tmp_path / "empty-directory"
+    not_a_tree.mkdir()
+
+    run = _run_remeasure(checkout, logs, MEASURED_AT, tree=not_a_tree)
+    assert run.returncode != 0, run.stdout
+    assert str(not_a_tree) in run.stderr, (
+        "the refusal must name the tree it refused, not just say no"
+    )
     assert table.read_bytes() == before
     assert real_table.read_bytes() == real_before
 
