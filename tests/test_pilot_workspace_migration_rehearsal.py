@@ -78,7 +78,15 @@ pytestmark = pytest.mark.integration
 #: The revision the pilot's own workspace is at, and the revision that
 #: carries the event type it cannot hold.
 PREVIOUS_REVISION: Final = "0034"
-REVISION: Final = "0035"
+#: The revision a store built at ``PREVIOUS_REVISION`` migrates *to* -- read
+#: from the chain rather than written, because a future revision
+#: legitimately moves the head (revision 0036 added the suggestion's
+#: evidence column, and the stores this section builds now land there), and
+#: a constant that hard-codes the landing revision fails for the wrong
+#: reason the day after. What this section is *about* is still the
+#: 0034-to-0035 rebuild: the gap it exercises is the one that revision
+#: closed.
+REVISION: Final = db_migrations.head_revision()
 
 #: The one event type the gap is about.
 ABSTENTION_TYPE: Final = "role_abstention_recorded"
@@ -1369,7 +1377,7 @@ def test_the_checklist_command_fails_a_store_the_failed_operation_left(
         _checklist_code(repo_root), tmp_path / "stray.db", 40, repo_root, tmp_path / "temp"
     )
     assert result.returncode == 1, "the command passed the leftovers of a failed attempt"
-    assert "revision is 0034, not 0035" in result.stdout, (
+    assert f"revision is {PREVIOUS_REVISION}, not " in result.stdout, (
         f"the failure does not name the revision:\n{result.stdout}"
     )
     assert result.stderr == "", (
@@ -1476,6 +1484,6 @@ def test_the_checklist_command_fails_a_downgraded_store(
         _checklist_code(repo_root), tmp_path / "downgraded.db", 40, repo_root, tmp_path / "temp"
     )
     assert result.returncode == 1, "the command passed a store that was downgraded"
-    assert "revision is 0034, not 0035" in result.stdout, (
+    assert f"revision is {PREVIOUS_REVISION}, not " in result.stdout, (
         f"the failure does not name the revision:\n{result.stdout}"
     )

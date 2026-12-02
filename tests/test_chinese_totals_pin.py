@@ -125,6 +125,7 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "tests/test_skill_quality.py": 11,
     "tests/test_status_consistency.py": 10,
     "docs/acceptance/PR-1-independent-review.md": 9,
+    "docs/acceptance/the-suggestion-carries-its-evidence-2026-12-02.md": 9,
     "docs/acceptance/LC-P3-05-clean-windows-drill-2026-11-20.md": 7,
     "docs/adr/ADR-0004-scientific-provenance-and-evidence-model.md": 7,
     "tests/test_material_regressions.py": 7,

@@ -2911,6 +2911,7 @@
         "docs/acceptance/LC-P4-PILOT-round-replay-2026-11-28.md",
         "docs/acceptance/LC-P4-PILOT-round-replay-relocated-2026-11-29.md",
         "docs/acceptance/LC-P4-PILOT-round-witness-2026-11-29.md",
+        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md",
         "docs/acceptance/LC-P4-PILOT-source-removal-event-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-task-stage-closure-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md",
@@ -3062,6 +3063,42 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/tmp/bt-cites",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/bt-final-1",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/bt-final-2",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/tmp/bt-full-o6",
       "expectation": "absent",
       "kind": "created",
@@ -3083,6 +3120,30 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P2-07-table-row-markers.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/bt-runbook-m",
+      "expectation": "absent",
+      "kind": "pattern",
+      "presence": "not-applicable",
+      "replacement": null,
+      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/bt-runbook-w10",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md"
       ]
     },
     {

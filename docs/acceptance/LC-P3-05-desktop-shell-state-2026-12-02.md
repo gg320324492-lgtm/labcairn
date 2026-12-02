@@ -18,7 +18,7 @@ the command named under it; none carried from another record):
 
 | what | value |
 |---|---|
-| the tree this record was written on | `f7e899af92679ca22a6c9da92ae14f15aa25fddf` ("Say which two witnesses are red on purpose, and the command that clears them"), `git rev-parse HEAD` — **re-measured on 2026-12-02 after the blank-workbench work landed; the figures below are that reading** |
+| the tree this record was written on | `f7e899af92679ca22a6c9da92ae14f15aa25fddf` ("Say which two witnesses are red on purpose, and the command that clears them"), `git rev-parse HEAD` — **re-measured on 2026-12-02 after the blank-workbench work landed; the figures below are that reading.** The commit is on the pull request's branch, and the squash merge that landed this work wrote it as one new commit, so the `ABSENCES` table in `tests/test_record_citations.py` names it with that reason |
 | the branch | `docs/purge-request-remeasured` (`git branch --show-current`) — the working tree was clean (`git status --porcelain`, 0 lines) |
 | the base this branch sits on | `origin/main` = `7a18a95a0d92eb2957762ca16d4614cf0a3df97f` |
 | source files under `shell/src/` | **9** — 8 `.mjs` and 1 `.cjs` (`ls shell/src/*.mjs shell/src/*.cjs \| wc -l`) |

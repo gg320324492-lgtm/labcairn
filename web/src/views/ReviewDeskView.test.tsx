@@ -179,6 +179,53 @@ describe('the review desk', () => {
   })
 })
 
+describe('the suggestion evidence entry', () => {
+  it('draws the evidence the suggestion rests on, beside the paired texts', () => {
+    render(<ReviewDeskView />)
+
+    const column = verdictColumn()
+    const entry = within(column).getByLabelText('Evidence the suggestion rests on')
+    expect(entry).toBeInTheDocument()
+    // The first opinion's suggestion cites one reference; the fixture is
+    // fixed, so the entry shows exactly the reference the contract carries.
+    expect(within(entry).getByText('ev-dossier-04')).toBeInTheDocument()
+  })
+
+  it('says when a suggestion cites no evidence, rather than a blank', () => {
+    render(<ReviewDeskView />)
+
+    // The second opinion's suggestion cites none; the note names that state
+    // instead of leaving a gap where a citation would have been.
+    fireEvent.click(within(opinionList()).getAllByRole('button')[1] ?? opinionList())
+    expect(verdictColumn()).toHaveTextContent(/cites no evidence/)
+  })
+
+  it('renders nothing for an opinion that carries no suggestion yet', () => {
+    render(<ReviewDeskView />)
+
+    // The fourth opinion has no suggestion; its evidence entry is absent
+    // rather than a note about nothing.
+    fireEvent.click(within(opinionList()).getAllByRole('button')[3] ?? opinionList())
+    expect(within(verdictColumn()).queryByLabelText('Evidence the suggestion rests on')).toBeNull()
+    expect(verdictColumn()).not.toHaveTextContent(/cites no evidence/)
+  })
+
+  it('carries the evidence the contract names, in the suggestion it names', () => {
+    // The witness the fixture is the contract: a fixture whose suggestions
+    // drifted from the contract's shape would teach the desk a shape the
+    // service never sends, and the cast in reviewFixture would fail at
+    // compile time rather than mislead a reader.
+    const citing = fixtureOpinions.opinions.find(
+      (opinion) => opinion.suggestion?.evidence_refs.length === 1,
+    )
+    expect(citing?.suggestion?.evidence_refs).toEqual(['ev-dossier-04'])
+    const silent = fixtureOpinions.opinions.find(
+      (opinion) => opinion.suggestion?.evidence_refs.length === 0,
+    )
+    expect(silent?.suggestion?.evidence_refs).toEqual([])
+  })
+})
+
 describe('the paragraph join', () => {
   it("joins an opinion to its paragraph by equality, the contract's promise", () => {
     const opinions: ReviewOpinions = fixtureOpinions

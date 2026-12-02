@@ -192,6 +192,7 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # round reading the approved set from the store. Integration, because
     # the witnesses are the service's own routes over real bytes.
     "test_review_api.py": ("integration", "api-auth"),
+    "test_review_suggestion_evidence.py": ("integration", "api-auth"),
     # Phase 4 (P4-CAP, real-model loop). The loop behind the binding's own
     # suggestion-source seam: desensitised requests, the budget's stops
     # naming themselves, retry classification at the boundary, the

@@ -1320,6 +1320,7 @@ def post_review_suggestion(
         old_text=body.old_text,
         new_text=body.new_text,
         author=body.author,
+        evidence_refs=body.evidence_refs,
     )
 
 

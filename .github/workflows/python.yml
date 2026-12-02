@@ -203,17 +203,17 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`), the floor moved with it, and six shards
-        # balance on Windows (870.4 s × 6, ratio 1.000); on Ubuntu the floor
-        # is shard 0 alone — the single file `test_outsider_path.py`
-        # at 107.3 s against 357.6 s for the others
+        # balance on Windows (739.4 s × 6, ratio 1.000); on Ubuntu the floor
+        # is shard 0 alone — the single file `test_outsider_claim_count.py`
+        # at 116.2 s against 391.4 s for the others
         # (max/min 1.000) — so the
         # balance property is "no file can be moved to shorten the wait",
         # not "the shards are equal".
         #
         # The split files' costs in the table are runner measurements
-        # anchored at f7e899af92679ca22a6c9da92ae14f15aa25fddf, re-measured by
-        # this workflow's own run; `tests/test_cli.py` costs 2.45 seconds on
-        # Windows and 1.42 on Ubuntu there, and the shard matrix above
+        # anchored at fb01f63a4cc07b9c1ba139297bab88a3d45fc33f, re-measured by
+        # this workflow's own run; `tests/test_cli.py` costs 1.70 seconds on
+        # Windows and 1.66 on Ubuntu there, and the shard matrix above
         # balances on what remains;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
@@ -433,7 +433,7 @@ jobs:
   # the Phase 1 blocker table with its denominators. It is not on
   # `pull_request` because a full offline run costs about 65 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at f7e899af92679ca22a6c9da92ae14f15aa25fddf, sum to 2145.8 s over the
+  # at fb01f63a4cc07b9c1ba139297bab88a3d45fc33f, sum to 2348.1 s over the
   # five offline classes), and the twelve shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.
