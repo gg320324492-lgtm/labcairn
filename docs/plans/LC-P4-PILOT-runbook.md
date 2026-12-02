@@ -261,6 +261,64 @@ allows. The run records model id, request count, tokens, durations,
 failures, refusals and stop reason (§8's fields) — ids and counts, never
 request/response prose.
 
+**Where the `approval_ids` come from.** They are minted **before** the
+loop runs, one per opinion, and the chain is the tree's own — ask, grant,
+then spend:
+
+1. **Ask.** `labcairn task approval-request` (or `POST /approvals`) records
+   the question and mints a **pending** approval. It answers with the
+   **approval id** — a UUIDv7, which the command prints. Asking spends
+   nothing; it leaves the question pending.
+2. **Grant.** `labcairn task approval-grant <approval-id>` (or
+   `POST /approvals/{approval_id}/grant`) records the human's yes. **The
+   grant takes no arguments about what is being approved** — the scope was
+   written down at the ask, and the answer that could restate it would be a
+   second place for the scope of a consent to be written. It grants the
+   approval as recorded, or refuses naming why.
+3. **Spend.** The loop spends the granted approval against the opinion it
+   was asked for. The pairing is by **`feedback_id`**: `approval_ids` maps
+   the opinion's `feedback_id` to the approval id that covers it, and
+   `feedback_id` is read from `GET /review/opinions`, which lists the
+   round's opinions with their `feedback_id`.
+
+**The approval must cover the exact request, and "exact" is a digest.**
+An approval is bound to a digest of the request it answers — the
+capability, the resource, the arguments and the task — and that digest is
+**recomputed at the moment of use** and compared. So an approval asked for
+with a different spelling of the same intent is a different approval, and
+the run refuses it rather than squinting at it. For one opinion the
+request is: the capability `model.request`, the version's material as the
+resource, and the arguments `{provider, model, path, excerpts,
+purpose="transmit"}` — the excerpt being the opinion's desensitised
+prompt (the comment and its anchored passage, scrubbed). The provider,
+the model and the destination come from the workspace's own authorisation
+record (`model_suggestions` in `providers.json`); the material's key comes
+from the version's source.
+
+**The difference between a missing approval and a wrong one.** An opinion
+with **no** entry in `approval_ids` is recorded as **unauthorised** and
+skipped, and no request is sent. An opinion whose entry is present but
+does not cover the request — a digest mismatch, an expired approval, one
+already spent, one asked for against another task — is recorded as
+**refused**, with the refusal's reason attached, and it counts towards the
+run's consecutive-failure ceiling. **A refused opinion is not a skipped
+one**: the run kept trying and was refused, and the difference is visible
+in the run's account.
+
+**Two things the trial has to know before it starts.** First, **no
+surface prints the ask for a review opinion today.** The CLI prints the
+exact ask for the provider *probe*
+(`labcairn task approval-request --capability … --root … --resource-key
+… --arguments-json '…'`), but the review desk has no equivalent: the
+approval's arguments are derived by the loop's own derivation, and no
+route or command hands that derivation to an operator. The operator must
+therefore derive the arguments the way the loop derives them, and the
+digest is what says whether the two agree. Second, **the pairing is not
+recorded anywhere.** An approval row carries the capability, the resource,
+the digest and the state — not the `feedback_id` it was asked for — so
+which opinion an approval belongs to is kept by the operator, in the map
+passed to `/review/suggest` and in the trial's own notes.
+
 **On failure.** A real-model failure takes the two paths plan §3.2
 allows: **retry** (the loop's own `retry_attempts`, for the retryable
 classes the authorisation record §5 names) or **substitute fallback**

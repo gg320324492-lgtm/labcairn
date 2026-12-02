@@ -452,6 +452,404 @@ def test_every_runbook_step_names_its_evidence_and_its_failure_path() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Step 3 says where the approval ids come from.
+# ---------------------------------------------------------------------------
+#
+# **The hole this closes.** Step 3 named `approval_ids` and said what
+# happens to an opinion that has none -- it is recorded as unauthorised and
+# skipped -- but it never said who mints them, what the operator gets back,
+# or how an approval is matched to the opinion it answers. An operator at
+# the desk reading that step could not have asked for consent, because
+# nothing in it said the ask existed.
+#
+# **What the witness holds.** The step must name the chain the tree
+# actually has -- ask, grant, spend -- and the pairing must be the one the
+# code performs. The claims are read **from the source, not from a copy**:
+# the route and command names come from the service's own declarations, the
+# pairing from the loop's own lookup, and the two outcomes from the loop's
+# own vocabulary. A duplicated literal would agree with itself instead of
+# with the code, and the runbook would then be a record of the witness.
+
+
+def _step_three_section() -> str:
+    """Step 3's own section, from its heading to the next heading.
+
+    **The section is the unit.** A phrase found anywhere in the runbook is
+    a phrase found somewhere else; found *here*, it is a claim about this
+    step. Slicing by heading is what makes the witness turn red when the
+    step loses the sentence -- and not when another step gains one.
+    """
+    text = _runbook()
+    return text.split("### Step 3 — ", 1)[1].split("\n### ", 1)[0]
+
+
+def _the_approval_chain_in_the_code() -> dict[str, Any]:
+    """What the tree's own code says the approval chain is.
+
+    Read from the source, so the witness is a reading rather than a
+    restatement. The four things the runbook has to get right: the ask
+    and the grant are surfaces that exist, the pairing is by
+    ``feedback_id``, and the two ways an approval can fail to cover a
+    request are recorded under two different outcomes.
+    """
+    import ast
+
+    api_root = REPO_ROOT / "src" / "labcairn" / "api"
+    routes_source = (api_root / "routes.py").read_text(encoding="utf-8")
+    tree = ast.parse(routes_source)
+    routes: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        function = node.func
+        if not isinstance(function, ast.Attribute) or function.attr not in {
+            "get",
+            "post",
+            "put",
+            "patch",
+            "delete",
+        }:
+            continue
+        if not isinstance(function.value, ast.Name) or function.value.id != "router":
+            continue
+        for argument in node.args:
+            if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                routes.add(argument.value)
+                break
+
+    cli_source = (REPO_ROOT / "src" / "labcairn" / "cli" / "commands.py").read_text(
+        encoding="utf-8"
+    )
+    cli_tree = ast.parse(cli_source)
+    commands: set[str] = set()
+    for node in ast.walk(cli_tree):
+        if not isinstance(node, ast.Call):
+            continue
+        function = node.func
+        if not isinstance(function, ast.Attribute) or function.attr != "command":
+            continue
+        if node.args and isinstance(node.args[0], ast.Constant):
+            commands.add(str(node.args[0].value))
+        for keyword in node.keywords:
+            if keyword.arg == "name" and isinstance(keyword.value, ast.Constant):
+                commands.add(str(keyword.value.value))
+
+    suggestions = (
+        REPO_ROOT / "src" / "labcairn" / "application" / "model_suggestions.py"
+    ).read_text(encoding="utf-8")
+    return {
+        "routes": routes,
+        "commands": commands,
+        "pairs_by_feedback_id": "self._approvals.get(event.feedback_id)" in suggestions,
+        "unauthorised": 'outcome="unauthorised"' in suggestions,
+        "refused": 'outcome="refused"' in suggestions,
+    }
+
+
+def _the_suggestion_ask_is_minted_somewhere() -> list[str]:
+    """Every production place that asks for a review opinion's approval.
+
+    **The question is "who asks", and it is asked of the whole tree.**
+    The derivation that the ask must match -- ``suggestion_approval_use``
+    -- is the loop's own, and the runbook says that no surface prints the
+    ask for a review opinion today. **That is a negative claim about the
+    tree**, and a negative nobody watches is a claim that goes stale the
+    day a route is added.
+
+    So the tree is searched: every module under ``src/labcairn`` is
+    parsed, and the places that *call* the derivation are counted. The
+    call sites are the places that could mint the ask; a call inside the
+    loop's own spend is not one, because it spends an approval the caller
+    already holds.
+    """
+    import ast
+
+    package = REPO_ROOT / "src" / "labcairn"
+    askers: list[str] = []
+    for path in sorted(package.rglob("*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:  # pragma: no cover -- the tree's own files parse
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            if not isinstance(function, ast.Name):
+                continue
+            if function.id != "suggestion_approval_use":
+                continue
+            askers.append(f"{path.relative_to(REPO_ROOT).as_posix()}:{node.lineno}")
+    return askers
+
+
+def test_step_three_says_that_no_surface_prints_the_ask_and_says_it_while_it_is_true() -> None:
+    """The runbook's honest limitation is stated, and it is stated while it holds.
+
+    **The property.** Step 3 says that no surface prints the ask for a
+    review opinion -- the CLI prints the exact ask for the provider
+    *probe*, and the review desk has no equivalent -- and the tree still
+    agrees. The operator reading the step needs to know that the
+    derivation is theirs to reproduce; a step that implied a command
+    existed would send the trial to a command that is not there.
+
+    **Why the negative needs watching.** It is a claim about the tree, and
+    it is the kind of claim that goes stale silently: a route that mints
+    the ask would make the sentence wrong, and the sentence is what tells
+    the operator to derive the arguments themselves. **When the tree grows
+    the surface, this witness is what says the runbook must be corrected**
+    -- which is the intended outcome, not a failure to avoid.
+
+    **The tree is searched, not the runbook.** The call sites of the
+    derivation are read from the source with a parser: the places that
+    could mint the ask. The loop's own spend is the one place that may
+    call it, because a spend is not an ask.
+    """
+    section = _flowtext(_step_three_section())
+    askers = _the_suggestion_ask_is_minted_somewhere()
+
+    # **The runbook must say the limitation.** A step that named the ask
+    # and stopped there would read as "run this command".
+    assert "no surface prints the ask" in section, (
+        "step 3 must say that no surface prints the ask for a review "
+        "opinion: the derivation is the operator's to reproduce, and a "
+        "step that implied a command existed would send the trial to a "
+        "command that is not there"
+    )
+
+    # **And the tree must still agree with it.** The loop's own spend is
+    # the one call site that is not an ask -- it spends an approval the
+    # caller already holds -- so it is the one that is allowed.
+    spend = "src/labcairn/application/model_suggestions.py:"
+    askers_elsewhere = [where for where in askers if not where.startswith(spend)]
+    assert not askers_elsewhere, (
+        "the runbook says no surface prints the ask for a review opinion, "
+        f"but the tree now mints one at {askers_elsewhere}: the runbook's "
+        "sentence is a claim about the tree, and the tree has moved under "
+        "it. Correct the runbook, and the correction is the next piece of "
+        "work."
+    )
+
+
+def _step_three_parts() -> tuple[str, str]:
+    """Step 3's prose and its fenced blocks, apart.
+
+    **The fence is separated because a code block illustrates.** Step 3
+    carries the request body's own spelling of the pairing --
+    ``approval_ids: {feedback_id: approval_id, ...}`` -- in a fenced
+    block, and a check that read the whole section would be satisfied by
+    that illustration when the prose beside it had lost the key. **A
+    document that quotes this format inside a fence is illustrating it**
+    -- the same reason ``tests/test_status_consistency.py`` separates its
+    fenced lines from its prose.
+
+    So the prose and the block are read apart, and each has to carry the
+    pairing key itself.
+    """
+    prose: list[str] = []
+    fenced: list[str] = []
+    inside = False
+    for line in _step_three_section().splitlines():
+        if line.lstrip().startswith("```"):
+            inside = not inside
+            fenced.append(line)
+            continue
+        (fenced if inside else prose).append(line)
+    return _flowtext("\n".join(prose)), _flowtext("\n".join(fenced))
+
+
+def _the_body_specs_key(fenced: str) -> str | None:
+    """The key the fenced body spec gives ``approval_ids``.
+
+    **Read as a spelling, not searched for.** The body writes
+    ``approval_ids: {feedback_id: approval_id, ...}``, and the key inside
+    the braces is the pairing the loop performs. Reading it out and
+    comparing it is what makes the check a comparison; a substring test
+    for ``feedback_id`` would pass on a body that also spelled a second,
+    wrong key.
+    """
+    match = re.search(r"approval_ids:\s*\{(\w+):", fenced)
+    return None if match is None else match.group(1)
+
+
+def _the_missing_claims(prose: str, fenced: str, chain: Mapping[str, Any]) -> list[str]:
+    """The claims step 3 fails to make, each named.
+
+    **The claims are read as code spans.** A route in the runbook is
+    written ``POST /approvals``, and the grant route begins with the same
+    characters -- so a plain substring test for the ask would be satisfied
+    by the grant's mention, and a mutation of the ask would leave the
+    witness green. The code span's closing backtick is what tells the two
+    apart.
+
+    **The prose and the fenced block are read apart**, and each has to
+    carry the pairing key itself: an operator copies the body spec, so a
+    body spec that names a different key would send them to build a map
+    the loop cannot read.
+    """
+    claims: list[str] = []
+    if not re.search(r"`POST /approvals`", prose):
+        claims.append("the route that asks for consent")
+    if not re.search(r"`POST /approvals/\{approval_id\}/grant`", prose):
+        claims.append("the route that answers the question")
+    if "labcairn task approval-request" not in prose:
+        claims.append("the CLI's own ask")
+    if "labcairn task approval-grant" not in prose:
+        claims.append("the CLI's own grant")
+    if "`feedback_id`" not in prose:
+        claims.append("the pairing key, in the prose that tells the operator")
+    if _the_body_specs_key(fenced) != "feedback_id":
+        claims.append("the pairing key, in the body spec the operator copies")
+
+    # **The named surfaces are the tree's own.** The claim is not "the
+    # runbook mentions an approval" but "the runbook names the surfaces
+    # this tree serves". The route set holds the paths the service
+    # declares, without the method -- the method is the runbook's word and
+    # the path is the service's.
+    if "/approvals" not in chain["routes"]:
+        claims.append("a route the service does not serve")
+    if "/approvals/{approval_id}/grant" not in chain["routes"]:
+        claims.append("a grant route the service does not serve")
+    if "approval-request" not in chain["commands"]:
+        claims.append("a command the console script does not register")
+    if "approval-grant" not in chain["commands"]:
+        claims.append("a grant command the console script does not register")
+
+    # **The pairing is the one the loop performs.** If the loop ever
+    # changed the key it looked the approval up by, the step's instruction
+    # would be wrong -- and the failure would be silent: every opinion
+    # unauthorised, every request unsent, and a run that looked like it had
+    # run.
+    if not chain["pairs_by_feedback_id"]:
+        claims.append("the pairing the loop actually performs")
+    return claims
+
+
+def test_step_three_names_the_chain_that_mints_the_approval_ids() -> None:
+    """Step 3 says who asks, who grants, what id comes back, and how it pairs.
+
+    **The property.** The step names the ask, the grant, and the pairing
+    key, and it says that the pairing key is the opinion's ``feedback_id``
+    -- the key the service's own route carries, so an operator can read the
+    map's keys off a surface rather than guess them.
+
+    **Why each part is checked against the code.** A runbook that names a
+    route the service does not serve, or a command the console script does
+    not register, sends the trial to a surface that is not there; and a
+    runbook that names the wrong pairing key sends the operator to build a
+    map the loop cannot read, which is the same failure as an empty map --
+    every opinion unauthorised, every request unsent.
+    """
+    prose, fenced = _step_three_parts()
+    chain = _the_approval_chain_in_the_code()
+
+    missing = _the_missing_claims(prose, fenced, chain)
+    assert not missing, (
+        "step 3 must name the chain that mints the approval ids, and it is "
+        f"missing: {missing}. An approval id with no step that produces it "
+        "is an id the operator cannot obtain, and the opinion it would "
+        "cover is recorded as unauthorised and skipped."
+    )
+
+
+def test_step_three_distinguishes_a_missing_approval_from_a_wrong_one() -> None:
+    """Step 3 keeps the two failures apart: unauthorised is not refused.
+
+    **The property.** An opinion with no approval at all is recorded as
+    **unauthorised** and skipped -- the sentence the runbook already
+    carried, and the one this change keeps. An opinion whose approval does
+    not cover the request is recorded as **refused**, with the reason
+    attached, and counts towards the run's consecutive-failure ceiling.
+
+    **Why the difference matters.** They are two different facts about the
+    trial: one says the operator never asked, and the other says the
+    operator asked and the request did not match what was consented to.
+    A runbook that called a refusal a skip would tell the operator that
+    nothing was wrong when the consent did not cover the request.
+    """
+    section = _flowtext(_step_three_section())
+    chain = _the_approval_chain_in_the_code()
+
+    assert "unauthorised" in section, (
+        "step 3 must keep saying what happens to an opinion with no "
+        "approval: it is recorded as unauthorised and skipped"
+    )
+    assert "skipped" in section, (
+        "step 3 must keep saying the unauthorised opinion is skipped, not "
+        "asked: an opinion nobody authorised is not put to a model"
+    )
+    assert "refused" in section, (
+        "step 3 must say what happens to an opinion whose approval does not "
+        "cover the request: it is refused, which is a different fact from "
+        "being skipped"
+    )
+
+    # **The two outcomes are the loop's own vocabulary.** The runbook must
+    # not invent a third word for a state the run never writes.
+    assert chain["unauthorised"], (
+        "the loop no longer records a missing approval as unauthorised, so "
+        "the runbook's sentence names a state the run does not write"
+    )
+    assert chain["refused"], (
+        "the loop no longer records an approval that does not cover the "
+        "request as refused, so the runbook's distinction names a state the "
+        "run does not write"
+    )
+
+
+def test_the_runbook_reader_is_seen_to_fail_for_the_approval_chain() -> None:
+    """The reader above is seen to fail, on copies in memory.
+
+    **The demonstration.** Step 3 is copied **in memory** and four
+    mutations are applied to the copy, each read by the same claim checker
+    the witness above uses. A witness that cannot fail is not a witness,
+    and a checker that cannot tell a mutated step from a correct one is not
+    reading the step.
+
+    **Each mutation is checked to change bytes before it is credited with
+    anything.** A needle that matches nothing produces a "mutant" identical
+    to the original, and the test would then credit a mutation that never
+    happened.
+    """
+    prose, fenced = _step_three_parts()
+    chain = _the_approval_chain_in_the_code()
+
+    # The unmutated step satisfies every claim: the demonstration is only
+    # worth anything if the reader passes the real document first.
+    assert not _the_missing_claims(prose, fenced, chain), (
+        "the real runbook already fails the claims, so the demonstration below would prove nothing"
+    )
+
+    mutations = {
+        "the ask route is gone": (prose, "`POST /approvals`", "`POST /nope`"),
+        "the grant command is gone": (
+            prose,
+            "labcairn task approval-grant",
+            "labcairn task nope",
+        ),
+        "the pairing key is gone from the prose": (prose, "`feedback_id`", "`comment_id`"),
+        "the pairing key is gone from the body spec": (
+            fenced,
+            "approval_ids: {feedback_id:",
+            "approval_ids: {comment_id:",
+        ),
+    }
+    for name, (target, needle, replacement) in mutations.items():
+        assert needle in target, f"the mutation {name!r} has no needle in step 3"
+        mutated = target.replace(needle, replacement)
+        assert mutated != target, f"the mutation {name!r} changed nothing"
+        if target is prose:
+            missing = _the_missing_claims(mutated, fenced, chain)
+        else:
+            missing = _the_missing_claims(prose, mutated, chain)
+        assert missing, (
+            f"the reader still passes step 3 after {name!r}: a checker that "
+            "cannot fail for the property it claims to hold is a checker "
+            "that has been turned off"
+        )
+
+
+# ---------------------------------------------------------------------------
 # The skeleton covers the four gates.
 # ---------------------------------------------------------------------------
 

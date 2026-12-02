@@ -49,8 +49,9 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
+import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -109,6 +110,14 @@ class ReviewSuggestionData(Result):
     The seam's own vocabulary, verbatim: one whole plain run of one
     paragraph. The workbench shows ``old_text`` and ``new_text`` side by
     side; the apply step hands the pair to the seam unchanged.
+
+    **And the evidence it rests on travels with it** — plan §6.2's "the
+    advice and the evidence it rests on", ADR-0018 D3's ``evidence_refs``
+    on the advice's typed output. The references are the chain's own
+    opaque strings — ADR-0017 D5's "what decided it: the evidence rows, the
+    check log, or the person" — so this surface carries them verbatim and
+    interprets none of them. ``()`` is a proposal standing on its own words
+    with nothing cited, which is a state and not an omission.
     """
 
     part: str
@@ -117,6 +126,7 @@ class ReviewSuggestionData(Result):
     new_text: str
     author: str
     proposed_at: str
+    evidence_refs: tuple[str, ...] = ()
 
 
 class ReviewDecisionData(Result):
@@ -479,6 +489,14 @@ def read_review_opinions(
                         new_text=suggestion_row.new_text,
                         author=suggestion_row.author,
                         proposed_at=suggestion_row.proposed_at.isoformat(),
+                        # **Read from the row, not from the request.** The
+                        # evidence is the stored proposal's own fact (plan
+                        # §6.2), so a read that invented it from nothing
+                        # would show evidence nobody recorded. ``()`` when the
+                        # schema carries no column: the read answers what the
+                        # store holds rather than failing on a schema it did
+                        # not build.
+                        evidence_refs=tuple(getattr(suggestion_row, _EVIDENCE_COLUMN, ())),
                     )
                     if suggestion_row is not None
                     else None
@@ -547,6 +565,38 @@ def read_review_manuscript(
     )
 
 
+#: The column the suggestion's evidence lives in, once the migration that
+#: carries it lands. Detected, not assumed: a read that guesses the column's
+#: presence either crashes on a schema that lacks it or, worse, silently
+#: reports ``()`` where the store holds evidence — and a silent ``()`` is a
+#: proposal shown standing on its own words with nothing cited, which reads
+#: as a fact rather than as a gap.
+_EVIDENCE_COLUMN: Final[str] = "evidence_refs"
+_EVIDENCE_COLUMN_CACHE_KEY: Final[str] = "labcairn.review.suggestion.evidence_column"
+
+
+def _suggestion_evidence_column_present(context: ApplicationContext) -> bool:
+    """Whether this database's ``review_suggestions`` carries the evidence column.
+
+    **Probed, and cached on the session rather than on the process.** The
+    schema is a fact about the *database*, and two databases in one process
+    — which is what a test run is — can disagree about it, so a process-level
+    answer would be right for one and wrong for the other. The session is
+    the object that names its own database, so the answer is cached where the
+    database is named.
+    """
+    session = context.store.session
+    cached = session.info.get(_EVIDENCE_COLUMN_CACHE_KEY)
+    if cached is not None:
+        return bool(cached)
+    columns = {
+        row[1] for row in session.execute(sa.text("PRAGMA table_info(review_suggestions)")).all()
+    }
+    present = _EVIDENCE_COLUMN in columns
+    session.info[_EVIDENCE_COLUMN_CACHE_KEY] = present
+    return present
+
+
 def record_review_suggestion(
     context: ApplicationContext,
     *,
@@ -559,6 +609,7 @@ def record_review_suggestion(
     new_text: str,
     author: str,
     proposed_at: datetime | None = None,
+    evidence_refs: tuple[str, ...] = (),
 ) -> ReviewSuggestionData:
     """Store one suggestion the model proposed, verbatim in the seam's units.
 
@@ -592,6 +643,27 @@ def record_review_suggestion(
             ApplicationRefusal.ARGUMENTS_INVALID,
             "a suggestion names the part it edits and who proposed it; both were empty.",
         )
+    if any(not reference for reference in evidence_refs):
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ARGUMENTS_INVALID,
+            "the evidence a suggestion rests on is a list of references, and one of them "
+            f"was empty: {evidence_refs!r}. An empty reference is not evidence.",
+        )
+
+    # **A caller who asks for evidence, and a store that cannot hold it.** The
+    # schema's own column is what makes the advice carry its evidence (plan
+    # §6.2), and dropping the list because the column is absent would write a
+    # suggestion that reads as standing on its own words with nothing cited —
+    # a fact nobody said. The refusal names the gap instead: the proposal
+    # without its evidence is refused, not recorded smaller.
+    if evidence_refs and not _suggestion_evidence_column_present(context):
+        raise ApplicationRefusedError(
+            ApplicationRefusal.NOT_IMPLEMENTED,
+            "this database's review_suggestions carries no evidence_refs column, so a "
+            "suggestion with evidence cannot be recorded here. The column's migration is "
+            "what has to change; recording the proposal without its evidence would say "
+            "the advice stands on nothing when it does not.",
+        )
 
     now = datetime.now(UTC)
     existing = context.store.session.get(ReviewSuggestionRow, feedback_id)
@@ -606,6 +678,8 @@ def record_review_suggestion(
         existing.author = author
         existing.proposed_at = moment
         existing.version_id = version_id
+        if evidence_refs:
+            setattr(existing, _EVIDENCE_COLUMN, list(evidence_refs))
         context.store.session.commit()
         row = existing
     else:
@@ -621,8 +695,25 @@ def record_review_suggestion(
             proposed_at=moment,
             created_at=now,
         )
+        if evidence_refs:
+            setattr(row, _EVIDENCE_COLUMN, list(evidence_refs))
         context.store.session.add(row)
         context.store.session.commit()
+    stored_refs = tuple(getattr(row, _EVIDENCE_COLUMN, ()))
+    # **The store is read back, not assumed.** A column the database carries
+    # and a mapper that does not know it are two facts, and the second makes
+    # the write land in the instance's dictionary while the INSERT leaves the
+    # column out: the caller asked for evidence and the record would come
+    # back silent. Comparing what was asked for with what the row holds turns
+    # that into a refusal at the write rather than a silent drop.
+    if evidence_refs and stored_refs != evidence_refs:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.NOT_IMPLEMENTED,
+            "the review_suggestions row was written, but its evidence_refs came "
+            f"back as {stored_refs!r} where {evidence_refs!r} was recorded. The mapper "
+            "and the schema disagree about the column, and a suggestion recorded "
+            "without the evidence it was given would read as standing on nothing.",
+        )
     return ReviewSuggestionData(
         part=row.part,
         paragraph=row.paragraph,
@@ -630,6 +721,7 @@ def record_review_suggestion(
         new_text=row.new_text,
         author=row.author,
         proposed_at=row.proposed_at.isoformat(),
+        evidence_refs=stored_refs,
     )
 
 

@@ -47,6 +47,17 @@ export interface ReviewSuggestion {
   readonly author: string
   /** When it was proposed. */
   readonly proposed_at: string
+  /**
+   * The evidence the proposal rests on, in the chain's own vocabulary.
+   *
+   * **ADR-0018 D3's `evidence_refs` — "the evidence it rests on" — carried on
+   * the advice, and ADR-0017 D5's definition of the same field: "what decided
+   * it — the evidence rows, the check log, or the person". The references are
+   * opaque strings the chain already knows how to resolve; this surface does
+   * not interpret them, and an empty list is the suggestion standing on its
+   * own words with nothing cited.
+   */
+  readonly evidence_refs: readonly string[]
 }
 
 /** One person's verdict on one opinion, as the service records it. */
