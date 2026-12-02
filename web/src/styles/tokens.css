@@ -62,10 +62,22 @@
   /* --- Space: ten steps -----------------------------------------
    *
    * Measured: the stylesheet used twenty-three distinct rem lengths for
-   * margin, padding and gap. These ten steps are a 4px grid from 2px to
+   * margin, padding and gap. These ten steps are a 2px grid from 2px to
    * 64px, and they fit those twenty-three with a worst case of 4px and
-   * an rms of 1.17px. The step count is the cost of the grid: a
-   * coarser grid was measured too, and it moved a used value by 8px. */
+   * an rms of 1.17px.
+   *
+   * **A 2px grid, not a 4px one, and the reason is the natural values.**
+   * The steps are 2, 4, 6, 8, 12, 16, 24, 32, 40 and 64 pixels, so the
+   * scale holds every quarter-rem and whole-rem a person reaches for.
+   * A 4px grid would drop 0.25rem, and a scale that does not have the
+   * value somebody reaches for is a scale somebody writes around.
+   *
+   * A search over 2px grids found one that fits this tree's lengths
+   * better (0.32 against 0.63) and generalises worse: fitted on half
+   * the tree's lengths and scored on the other half, it loses to this
+   * scale 169 times out of 200. The numbers are in
+   * docs/acceptance/web-design-system-2026-12-02.md.
+   */
   --labcairn-space-1: 0.125rem;
   --labcairn-space-2: 0.25rem;
   --labcairn-space-3: 0.375rem;

@@ -100,21 +100,57 @@ weights being how often each appeared:
 
 The chosen scale plus `--labcairn-text-base` (`1rem`) gives six steps.
 
+**The type scale shows the same pattern as the spacing scale.** A scale
+fitted to the tree's twelve font sizes fits them better in-sample (SSE
+0.0122 against 0.0363) and **generalises worse**: fitted on half the
+sizes and scored on the other half, it loses to the shipped scale **132
+times out of 200** (mean held-out SSE 0.243 against 0.018). The shipped
+scale holds the natural values — `0.8rem`, `0.9rem`, `1rem` — and the
+fitted one does not.
+
 **Space — ten steps, from twenty-three lengths.** The stylesheet's
 twenty-three distinct `rem` lengths for margin, padding and gap were
-fitted to candidate scales the same way. The winner is a 4px grid:
+fitted to candidate scales the same way:
 
-| candidate | steps | worst case | rms |
+| candidate | steps | in-sample SSE | worst case | rms |
+| --- | --- | --- | --- | --- |
+| 0.25 base, 7 steps | 7 | 2.2400 | 8.00px | 1.64px |
+| 0.25 base, 8 steps | 8 | 1.2400 | 8.00px | 1.64px |
+| **the shipped scale** | **10** | **0.6337** | **4.00px** | **1.17px** |
+| grid optimum (a search over a 2px grid) | 10 | 0.3213 | 4.00px | 0.83px |
+| dynamic optimum (9 steps, from the values themselves) | 9 | 0.5300 | 4.00px | 1.07px |
+
+**The grid optimum fits the tree better and was not chosen.** Its steps
+are `2, 6, 8, 10, 12, 14, 20, 30, 40, 64` pixels — it does not contain
+`0.25rem`, `1rem` or `2rem`, so a person reaching for a quarter-rem or a
+whole-rem would find nothing on the scale and would write a value that is
+not on it. The shipped scale is `2, 4, 6, 8, 12, 16, 24, 32, 40, 64`
+pixels: a **2px grid** that contains every natural quarter-rem and
+whole-rem value.
+
+**And the held-out test says the shipped scale generalises better.** A
+scale fitted to the tree's own lengths can be fitted to the noise in
+them. So the script fits a scale on half the occurrences and scores the
+other half, 200 times over random halves:
+
+| | in-sample SSE | held-out SSE | halves won |
 | --- | --- | --- | --- |
-| 0.25 base, 7 steps | 7 | 8.00px | 1.64px |
-| 0.25 base, 8 steps | 8 | 8.00px | 1.64px |
-| **4px grid, 2px–64px** | **10** | **4.00px** | **1.17px** |
-| optimal 9 steps (by dynamic programming) | 9 | 4.00px | 1.07px |
+| shipped scale | 0.6337 | **0.3185** | **169 / 200** |
+| fitted on half, scored on the other half | 0.4675 (fitted on all) | 2.4171 | 31 / 200 |
 
-The chosen scale's worst movement is 4px, and it is a grid a person can
-hold in their head. The dynamic-programming optimum is 0.1px better on
-the rms and is not a grid; the difference was not worth the steps it
-would have cost to explain.
+The fitted scale is better on the values it was fitted to and **six times
+worse** on values it was not. That is the signature of a scale fitted to
+the sample rather than to the space, and it is why the shipped scale is
+the one that is in the tree.
+
+> **A note on the measurement itself.** The first version of this script
+> had a bug: it indexed an unsorted counter while tracing a sorted one,
+> which made every fitted scale worse than a hand-chosen one and produced
+> a held-out result that was an artefact of the bug. The bug was found
+> because the held-out result contradicted the in-sample one by too much
+> to be true, and the script was fixed before the numbers above were
+> taken. The fixed script is at
+> `E:/labcairn-local/tmp/design-measure/scale_picker.py`.
 
 **Colour — six tokens kept, three added.** The six that existed keep
 their **exact** values (`#1c1c1e`, `#fbfbfa`, `#5b5b60`, `#d8d8d4`,
