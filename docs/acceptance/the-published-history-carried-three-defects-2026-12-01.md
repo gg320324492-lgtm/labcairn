@@ -214,3 +214,44 @@ tool on 2026-11-30, and a pick from 2026-11-29 undid it.
 
 **The tree is not short of rules. It is short of running them against the
 thing that is about to be published.**
+
+## 7. The same shape, twice more, and the one the tree's own rule covers
+
+**The 2026-12-02 publish of PR #229 hit the same shape twice**, and both
+were the same shape as this record's §2: **a rewrite that left a revision
+behind**.
+
+- The **squash merge** wrote the branch's twelve commits as one new commit,
+  so the revision the shard file's anchor named — the branch's head — was in
+  no history `main` holds, and two shards were red for it.
+- The **second** squash merge did it again, one merge later, for the same
+  reason and with the same two shards.
+
+**The anchor witness caught both**, and its message says the shape: *"the
+anchor has to point at something a reader can be sent to."* The tree's own
+incident of 2026-11-17 (`LC-P3-02`) is the first instance of it, and the
+remedy is the same each time: **re-measure against a run of the tree that
+will hold the anchor**, so the anchor names a commit no merge can remove.
+
+**And a third instance, which no witness caught**, and it is the one this
+section is about:
+
+**A checkout that several windows share is a checkout where one window's
+`reset --hard` destroys another window's work.** The tree's own rule says
+each agent gets its own worktree, because *"one checkout holds one branch
+at a time"*. Two windows worked in the main checkout on 2026-12-02, this
+session ran `git reset --hard origin/main` in it to sync the merged branch,
+and **the uncommitted work of both windows was gone** — a rewritten tool with
+its three witnesses, and a check with its eleven. The tool of one survived
+because it was written after the reset; the witnesses of both did not.
+
+**The rule that was already there.** `CLAUDE.md`: *"A worktree is
+isolation, not a branch. When more than one agent writes code, each one
+still gets its own worktree."* The rule exists, it is written down, and
+nothing enforced it — **the same gap §6 describes, in a different place**: a
+rule nobody runs.
+
+**What would have caught it.** A window's work is either committed or in a
+worktree of its own; a checkout that another window may reset holds nothing
+that is not committed. **A commit is the unit of not losing work**, and an
+uncommitted working tree is not one.
