@@ -34,17 +34,43 @@ let currentStatus = 'starting'
 let currentDetail = ''
 let currentGuard = 'not-run'
 let currentDev = false
+let mountScheduled = false
 
+/**
+ * The strip's mount host, and the one rule about when it may be mounted.
+ *
+ * **The rule.** The strip is mounted into `document.body`, and only once the
+ * parser has finished with the document. Both halves are load-bearing, and
+ * the AC-6 drill of 2026-11-20 is what measures them:
+ *
+ * - Mounting into `document.documentElement` *while the parser is running*
+ *   replaces the html element's first child before the parser can place head
+ *   and body; Chromium discards the rest of the document, `#root` never
+ *   exists, and the workbench never mounts — while the strip, rebuilt
+ *   idempotently, keeps reading `connected`. That is the blank body of the
+ *   drill, reproduced and measured on 2026-12-02 (`hasBody` false,
+ *   `hasDoctype` false, `hasRoot` false, `documentElement` a `DIV`).
+ * - `about:blank` has a body too (measured on 2026-12-02: `document.body`
+ *   present, and the strip mounts into it), so the `documentElement`
+ *   fallback is never needed — and it was the defect's own mechanism,
+ *   reachable by any path that mounted while the parser was running.
+ *
+ * **Why the rule lives here.** Every path that wants the strip goes through
+ * `renderStrip`: the first mount, a status event, a guard verdict. So the
+ * discipline is in one place and a new caller cannot forget it. The fix of
+ * 2026-11-21 applied it to the first mount only, which left an event
+ * arriving mid-parse still mounting into `documentElement` — measured, and
+ * the reason the witness in `shell/test/preload-mount.test.mjs` exists.
+ */
 function ensureStrip() {
-  // Inserted on body, with documentElement as the fallback for the pages
-  // that never build one (about:blank). Appending to documentElement during
-  // parsing replaces the html element's first child with this div before the
-  // parser can place head and body, and the whole document is lost — the
-  // AC-6 drill's blank-workbench finding (2026-11-20) traces to exactly that.
   // The strip lives outside React's `#root` subtree, so a body mount is not
   // something a workbench re-render removes.
   let strip = document.getElementById('labcairn-shell-status')
   if (strip === null) {
+    // No body yet means the parser has not finished with the document, and
+    // `renderStrip` is the caller that knows when to come back.
+    const host = document.body
+    if (host === null) return null
     strip = document.createElement('div')
     strip.id = 'labcairn-shell-status'
     strip.setAttribute('data-shell-status', '')
@@ -63,13 +89,25 @@ function ensureStrip() {
     guard.setAttribute('data-shell-guard', 'not-run')
     guard.setAttribute('style', 'margin-left:auto;opacity:0.9;font-variant-numeric:tabular-nums;')
     strip.append(label, detail, guard)
-    ;(document.body || document.documentElement).append(strip)
+    host.append(strip)
   }
   return strip
 }
 
 function renderStrip() {
   const strip = ensureStrip()
+  if (strip === null) {
+    // The parser has not built a body yet, so the strip is not mounted now.
+    // A caller that arrives early does not mount it early: it schedules the
+    // one mount that will happen when the parser is done.
+    //
+    // **Only while the parser is running.** A document that has been parsed
+    // and still has no body is a document with no body to mount into, and
+    // scheduling again would ask for an event that has already fired — the
+    // schedule would repeat itself for ever.
+    if (document.readyState === 'loading') scheduleMount()
+    return
+  }
   const words = {
     starting: 'LabCairn — starting the service…',
     connected: 'LabCairn — connected',
@@ -84,6 +122,45 @@ function renderStrip() {
   guard.textContent = `session guard: ${currentGuard}`
   guard.setAttribute('data-shell-guard', currentGuard)
   strip.setAttribute('data-shell-status', currentStatus)
+}
+
+/**
+ * The one deferred mount.
+ *
+ * A status or a guard verdict can arrive while the document is still being
+ * parsed. The strip is not mounted then — `ensureStrip` refuses, because
+ * `document.body` is null — and this schedules the mount for the moment the
+ * parser is done with the document.
+ *
+ * **`DOMContentLoaded` and not `load`.** The workbench's own module script
+ * runs before `DOMContentLoaded` fires, so the strip is in the body by the
+ * time the workbench mounts, and the page's own `#root` is never disturbed.
+ *
+ * **Why the schedule is remembered.** `DOMContentLoaded` fires once per
+ * document, so a caller that arrives after it has fired must not wait for an
+ * event that will never come again: the flag is what tells that caller to
+ * mount immediately. That is the case the first mount of a page that has
+ * already loaded — the `about:blank` diagnostic, and every page whose load
+ * finished before the preload's listener ran.
+ */
+function scheduleMount() {
+  if (mountScheduled) return
+  mountScheduled = true
+  if (document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded',
+      () => {
+        mountScheduled = false
+        renderStrip()
+      },
+      { once: true },
+    )
+    return
+  }
+  // The document is already parsed: mount now, and clear the flag so a later
+  // document can schedule its own mount.
+  mountScheduled = false
+  renderStrip()
 }
 
 function applyStatus(payload) {
@@ -172,18 +249,20 @@ ipcRenderer.on('shell:guard-verdict', (_event, payload) => {
   renderStrip()
 })
 
-// The strip is injected when the document has a body — at DOMContentLoaded
-// for a page still parsing, immediately otherwise — whatever page loads,
-// including about:blank on a startup refusal, which is the page that must
-// show the diagnostic rather than an empty workbench. Injecting while the
-// parser is still building the document is what produced the blank
-// workbench of the 2026-11-20 drill: the strip must not race the parser.
+// The strip is mounted through the one rule, whatever page loads — including
+// about:blank on a startup refusal, which is the page that must show the
+// diagnostic rather than an empty workbench.
+//
+// **One entry point, one rule.** `scheduleMount` is what decides *when*, and
+// `ensureStrip` is what decides *where*. The entry point below adds no
+// policy of its own: it asks for a mount and the rule decides whether that
+// happens now or when the parser is done. The fix of 2026-11-21 spelled the
+// timing out here as well, and an event arriving mid-parse then mounted into
+// `documentElement` — the blank-workbench mechanism itself. Keeping the
+// timing in one function is what stops a second caller from re-introducing
+// it.
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => renderStrip(), { once: true })
-  } else {
-    renderStrip()
-  }
+  scheduleMount()
 }
 
 contextBridge.exposeInMainWorld('labcairnShell', {
