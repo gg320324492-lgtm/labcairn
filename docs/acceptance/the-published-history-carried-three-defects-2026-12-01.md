@@ -262,3 +262,38 @@ rule nobody runs.
 worktree of its own; a checkout that another window may reset holds nothing
 that is not committed. **A commit is the unit of not losing work**, and an
 uncommitted working tree is not one.
+
+## 8. When the host does not run the checks either
+
+**On 2026-12-02 the tree's own gate did not run, and the cause was the
+host.** The batch's pull request reported **no checks at all** — no
+`pull_request` run of any workflow, and the head commit had no check run on
+it either.
+
+**The tree's own witnesses were green.** The twelve shard legs, the
+lint, the mypy over 640 source files and the `ruff` check all passed
+locally, and the witness ledger reported `LOST -- none`. **Nothing in the
+tree was wrong, and a red-free local run is not a claim about the host's
+dispatch.**
+
+**Two measurements told it apart from a defect in the branch.**
+
+- **A pull request with one empty commit and no changed file dispatched
+  nothing either.** A branch that cannot fail its own checks is not a
+  branch whose checks failed.
+- **The host's own status page says so**: from 17:42 UTC on 2026-12-02
+  Actions is under a **major outage**, with *"some Actions workflow runs may
+  still be delayed or fail to start"*, and Pull Requests is under degraded
+  performance. The pull request was opened at 17:45, three minutes after
+  the incident began.
+
+**What this costs.** The gate cannot be read until the host runs it, and a
+gate that cannot be read is a gate that is not a gate — **the whole point
+of this record is that a publish verified the exposure and the citations
+and verified neither the tree's own witnesses nor a CI run.** A dispatch
+that produces nothing is the same failure in a different costume: the
+absence of a red is not a green.
+
+**What to do.** Wait for the host, and read the checks when they arrive.
+**Do not merge a pull request whose checks never ran** — that is the rule
+this record's §5 asks for, and it is the rule the outage makes necessary.
