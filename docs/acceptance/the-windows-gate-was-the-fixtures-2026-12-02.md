@@ -34,7 +34,7 @@ answer, and the record says so with the numbers rather than with an opinion.
 |---|---|
 | the run the durations come from | `46669725460` (`python-quality`, `pull_request`) |
 | the run's head commit | `a29f5f22f901c634379550550c40fe046de2a71f` |
-| the commit the shard file's costs were measured at | `803825c83addc078e293247bd2829b5f33a6977e` (an ancestor of the run's head) |
+| the commit the shard file's costs were measured at **when this record was written** | `803825c83addc078e293247bd2829b5f33a6977e` (an ancestor of the run's head; the shard file's anchor has since moved — see the note below) |
 | where the per-test seconds come from | each shard job's log, where `pytest --durations=0` puts them |
 | the logs read | all twelve shard legs — six `windows-latest`, six `ubuntu-latest` |
 
