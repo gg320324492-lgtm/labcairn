@@ -191,7 +191,8 @@
         "tests/test_workspace_boundaries.py",
         "tests/test_evidence_retrieval.py",
         "tests/test_capability_namespaces.py",
-        "tests/test_analysis_report_build.py"
+        "tests/test_analysis_report_build.py",
+        "tests/test_review_suggestion_evidence.py"
       ],
       [
         "tests/test_cli_parameters.py",
@@ -479,7 +480,8 @@
         "tests/test_docx_edit_refusal.py",
         "tests/test_security_listing_canonical.py",
         "tests/test_capability_namespaces.py",
-        "tests/test_material_version.py"
+        "tests/test_material_version.py",
+        "tests/test_review_suggestion_evidence.py"
       ],
       [
         "tests/test_analysis_service.py",

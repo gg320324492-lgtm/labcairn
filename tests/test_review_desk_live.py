@@ -70,7 +70,15 @@ CONTRACT_PATH = (
 
 #: The fields the contract's `ReviewSuggestion` declares, as the service must
 #: spell them.
-SUGGESTION_FIELDS = ("part", "paragraph", "old_text", "new_text", "author", "proposed_at")
+SUGGESTION_FIELDS = (
+    "part",
+    "paragraph",
+    "old_text",
+    "new_text",
+    "author",
+    "proposed_at",
+    "evidence_refs",
+)
 
 #: The fields the contract's `ReviewDecision` declares.
 DECISION_FIELDS = ("verdict", "operator", "decided_at", "needs_evidence")

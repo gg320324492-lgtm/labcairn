@@ -844,7 +844,7 @@ than left for the next reader to find.**
    the workspace's rounds are named
    (`src/labcairn/api/routes.py:1244` — `@router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])`),
    and the suggestion run's account is served
-   (`src/labcairn/api/routes.py:1377` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`).
+   (`src/labcairn/api/routes.py:1378` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`).
    **The slots stay `PENDING` because the trial has not run and the workspace
    the record was taken in held no material — not because the service still
    refuses.** A slot whose reason has expired must not be read as a defect
@@ -868,7 +868,7 @@ than left for the next reader to find.**
    only in this batch.** Both were service gaps the eleventh batch's
    measurement found, and both are closed in this tree: the run's record is
    served by `GET /review/suggest/runs/{run_id}`
-   (`src/labcairn/api/routes.py:1377` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`),
+   (`src/labcairn/api/routes.py:1378` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`),
    and `serve` hands the app an event source
    (`src/labcairn/cli/commands.py:2923` — `event_source=StoreEventSource(),`).
    **What has not happened is a real run whose account was read back, or an
