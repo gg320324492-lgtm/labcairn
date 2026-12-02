@@ -487,6 +487,30 @@ _ABSENT_REASON_18: Final[tuple[str, ...]] = (
     "a7c512550e4fc07878b0267933cebc7c25971b3a",
 )
 
+#: The ids the pull-request refs alone reach.
+REASON_19: Final[str] = (
+    "The revisions that only a pull-request ref reaches. **The purge "
+    "request asks the host to delete those refs**, because they are what "
+    "still holds the name-bearing blobs; and the host's refs are "
+    "read-only to everyone but the host, so this is a request and not an "
+    "act. **Until the request is answered these revisions are reachable** "
+    "-- by the pull request's own head, which is a public browsing "
+    "path -- and the records that name them name them to say what was "
+    "measured where. The ids below are declared absent so that the "
+    "records stay honest about what a reader can and cannot be sent to; "
+    "the declaration says the request is outstanding, not that the "
+    "revisions were never there."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_19: Final[tuple[str, ...]] = (
+    "1825d0f56134ee0911e4c718e3411bb69ab9d9cd",
+    "5eee109bbb7ca3d9870f4110b680e7bc389b20cc",
+    "70aa66ca0a4d008a44449849204e4b68d6f677c5",
+    "8edeb8d3e936c0a405bc2460f07ad3d7dd6c0a6c",
+    "9a91fe654e3b7cc4536bbc92823a55be4aa728a0",
+)
+
 
 def _absent(reason: str, *shas: str) -> tuple[Absence, ...]:
     """The absences one reason covers."""
@@ -515,6 +539,7 @@ ABSENCES: Final[tuple[Absence, ...]] = (
     *_absent(REASON_16, *_ABSENT_REASON_16),
     *_absent(REASON_17, *_ABSENT_REASON_17),
     *_absent(REASON_18, *_ABSENT_REASON_18),
+    *_absent(REASON_19, *_ABSENT_REASON_19),
 )
 
 #: The absence ids, for the judge to consult without re-parsing the reasons.
