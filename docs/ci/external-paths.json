@@ -3086,6 +3086,30 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/tmp/design-measure",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/web-design-system-2026-12-02.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/design-measure/scale_picker.py",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/web-design-system-2026-12-02.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/tmp/host-measure-2026-11-29/host.git",
       "expectation": "present",
       "kind": "material",
