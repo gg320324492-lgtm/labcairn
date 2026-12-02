@@ -387,3 +387,44 @@ cd shell && node --test 'test/preload-mount.test.mjs'
 cd shell && node scripts/rehearse-loop.mjs
 cd shell && node scripts/rehearse-live-guard.mjs
 ```
+
+---
+
+## 7. What was run, and what it answered
+
+Every figure in this record was produced on this machine. The commands:
+
+| what | the command | the result |
+|---|---|---|
+| the shell's Node witnesses | `cd shell && node --test 'test/*.test.mjs'` | **134 passed, 0 failed** — 122 pre-existing plus this change's 12 |
+| the witness against the two mutations | the witness file, re-run with each preload in place | **10 of 12** and **6 of 12** failing (§4.3) |
+| the closure rehearsal, real window | `cd shell && node scripts/rehearse-loop.mjs` | both acts pass; `hasBody`/`hasDoctype`/`hasRoot` true, one root child |
+| the live-guard rehearsal, real window | `cd shell && node scripts/rehearse-live-guard.mjs` | `hasBody` true; `401 session_required` measured, printed and displayed |
+| the startup-refusal page | a real window loaded with `about:blank` | the strip mounts into `BODY` and reads `LabCairn — refused: the service did not start` |
+| the shell's gate record | `pytest tests/test_shell_ci.py` | **19 passed** — the new witness is registered and the anchor check passes |
+| the shard-cost witness | `pytest tests/test_ci_shard_coverage.py` | **48 passed** at HEAD |
+| the witness ledger | `python scripts/witness_ledger.py 621fef5d f71b9087` | **LOST -- none** — no test function lost across this change |
+| lint and types | `ruff check`, `ruff format --check`, `mypy --strict` | clean on `tests/test_shell_ci.py` |
+| the whole Python suite | `pytest -q` | **7121 passed, 37 skipped** (1:28:34) |
+
+**The 37 skips are environmental and pre-existing.** They are spread over
+seven files, each for a reason about this machine rather than about this
+change (counted from the run's own skip lines):
+
+| file | skips | the reason |
+|---|---|---|
+| `tests/test_security_paths.py` | 12 | POSIX path semantics, and no 8.3 short names on this volume |
+| `tests/test_workbench_real_browser.py` | 11 | no `playwright` module installed here |
+| `tests/test_workspace_path_length.py` | 8 | no Windows path-length ceiling reachable here |
+| `tests/test_release_workflow.py` | 3 | three directories the environment does not name (`LABCAIRN_LGPL_SOURCE_DIR`, `LABCAIRN_LGPL_EXTRACT_DIR`, `LABCAIRN_REPLACEABILITY_DIR`) |
+| `tests/test_api.py` | 1 | POSIX permission bits |
+| `tests/test_docx_edit_records.py` | 1 | Windows path semantics: no path-length ceiling reachable here |
+| `tests/test_real_provider_smoke.py` | 1 | NOT RUN: it needs the owner's authorisation to spend money (`LABCAIRN_PROVIDER_SMOKE_KEY`) |
+
+**None of them concerns this change, and none of them was skipped by this
+change.**
+
+**These are development-machine measurements.** The runner's own numbers are
+what a CI run reports; nothing here has been pushed, and no CI run has been
+started.
+
