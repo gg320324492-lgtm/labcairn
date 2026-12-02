@@ -245,6 +245,13 @@ and **the uncommitted work of both windows was gone** — a rewritten tool with
 its three witnesses, and a check with its eleven. The tool of one survived
 because it was written after the reset; the witnesses of both did not.
 
+**The two records that carry it say it from their own sides**, and this
+section is the index rather than a third telling: the re-measurement's
+record (`the-remeasurement-measures-the-tree-it-is-named-2026-12-02.md`) §
+"The second accident" writes it from the side of a tool whose fix was lost,
+and the gate ledger's record (`the-tree-witnesses-its-own-gaps-2026-12-02.md`
+§5b) writes it from the side of a check that had itself gone unwitnessed.
+
 **The rule that was already there.** `CLAUDE.md`: *"A worktree is
 isolation, not a branch. When more than one agent writes code, each one
 still gets its own worktree."* The rule exists, it is written down, and
