@@ -1,7 +1,9 @@
 # The tree witnesses its own gaps — 2026-12-02
 
-**Status:** the mechanism and its witnesses are in the tree. Nothing pushed; no
-pull request; no CI run.
+**Status:** merged into `main` on 2026-12-02 (the integrator's squash;
+the commit this record was written on, `9a682509`, is not the one main
+holds -- see the incident record's ﾧ7 for what a squash does to a
+branch's commits).
 **Date:** 2026-12-02.
 **What it adds:** `scripts/publish_gate_ledger.py` — a check that reads which
 gates the tree's own record makes of a publish, and asks one action's record
@@ -128,22 +130,15 @@ observable.
 * **The tool against a record with no candidate:** `NOT A PUBLISH`, exit 0 —
   the boundary, in the tool.
 
-## 5b. The witnesses were lost once, and what that taught
+## 5b. Where the loss of these witnesses is recorded
 
-On 2026-12-02 a parallel window ran `git reset --hard origin/main` in the
-shared checkout while this work was still uncommitted; the four witnesses in
-`tests/test_scaffolding.py` were carried only in the working tree and went with
-it, while the untracked tool and record survived. **The check that asks
-whether an action ran its gates had itself gone unwitnessed** — one more
-instance of the shape it watches, this time inside the working process rather
-than in a publish.
-
-So this work is carried on its own branch (`feature/publish-gate-ledger`,
-built off `origin/main`), committed before it is offered for merge, and the
-record names that. **A change that lives only in a shared working tree is a
-change another window's reset can take**, and the tree's own rule about a
-property stated and not watched applies to the work of building the property
-as much as to the property.
+While this work was still uncommitted, a parallel window's
+`git reset --hard origin/main` in the shared checkout took the four witnesses
+with it — **the check that asks whether an action ran its gates had itself
+gone unwitnessed**, one more instance of the shape it watches. The loss and its
+lesson are recorded once, in the incident record's §7
+(`the-published-history-carried-three-defects-2026-12-01.md`), beside the rule
+that was already there; this record points there rather than repeating it.
 
 ## 6. What this does not close
 
