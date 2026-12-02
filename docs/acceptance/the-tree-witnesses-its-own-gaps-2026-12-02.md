@@ -1,9 +1,9 @@
 # The tree witnesses its own gaps — 2026-12-02
 
-**Status:** merged into `main` on 2026-12-02 (the integrator's squash;
-the commit this record was written on, `9a682509`, is not the one main
-holds -- see the incident record's ﾧ7 for what a squash does to a
-branch's commits).
+**Status:** merged into `main` on 2026-12-02. The commit this record was
+written on is **not** the one `main` holds -- the integrator's squash
+replaced it -- and the incident record's §7 says what a squash does to a
+branch's commits.
 **Date:** 2026-12-02.
 **What it adds:** `scripts/publish_gate_ledger.py` — a check that reads which
 gates the tree's own record makes of a publish, and asks one action's record
