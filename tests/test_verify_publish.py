@@ -285,6 +285,7 @@ def _build_witness_fixture(root: Path, broken: bool = False) -> dict[str, str]:
     _git(source, "config", "user.name", "The Fixture")
 
     _write(source, "MARKER.txt", "the fixture tree's own marker\n")
+    _write(source, ".gitignore", FIXTURE_GITIGNORE)
     _write(source, "pyproject.toml", FIXTURE_PYPROJECT)
     _write(source, "fixture/__init__.py", "")
     _write(
@@ -342,6 +343,26 @@ def _fixture_lock(source: Path) -> str:
             "measured"
         )
     return (source / "uv.lock").read_text(encoding="utf-8")
+
+
+#: The fixture tree's own ``.gitignore``.
+#:
+#: **A real tree ignores what its tools leave behind**, and the fixture has to
+#: be one. Without it the witness is red on a runner and green on a
+#: development machine, for a reason that has nothing to do with the
+#: property under test: pytest writes ``__pycache__`` into the tree it runs
+#: in, and **those directories are written after the fixture's commit**, so
+#: they are untracked -- and the tree's own status, which is how the witness
+#: reads "the mechanism left nothing behind", says so.
+#:
+#: It was red on both runners on 2026-12-02 with *"the mechanism changed
+#: the tree it measured"*. The entries are the tree's own, and the tree's own
+#: ``.gitignore`` carries the same ones.
+FIXTURE_GITIGNORE: Final[str] = """__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+"""
 
 
 #: The fixture's manifest. It declares **no runtime dependency**, so the
@@ -804,6 +825,34 @@ def test_the_tool_measures_the_published_set_and_not_one_branch(
 # questions. The mutations are listed beside the arms.
 
 
+def test_the_failed_line_carries_the_witness_name_and_not_its_assertion() -> None:
+    """The report names the witness that failed and carries no assertion text.
+
+    **A witness's failure message can carry the material the exposure
+    witness exists to keep out of the tree**, so the report takes pytest's
+    summary line and not its evidence.
+
+    **pytest prints the summary in two shapes.** The same failure reads
+    ``FAILED tests/x.py::test_y`` on one version and
+    ``FAILED tests/x.py::test_y - assert (2 + 2) == 5`` on another, and the
+    report has to drop the assertion on both. **This was red on the runners
+    on 2026-12-02** -- the development machine's pytest prints the short
+    shape, and the runners' prints the long one, so the property held here
+    and not there.
+
+    **The mutation.** A reader that takes the line whole carries the
+    assertion text, and this arm is red.
+    """
+    module = _load_witness_module()
+    short = "FAILED tests/test_fixture_witness.py::test_the_fixture_witness_is_green"
+    long = f"{short} - assert (2 + 2) == 5"
+
+    assert module._failed_line(short) == short
+    assert module._failed_line(long) == short
+    assert "assert" not in module._failed_line(long).lower()
+    assert module._failed_line("a line that is not a summary") == ""
+
+
 def test_the_tool_runs_the_trees_own_witnesses_against_the_candidate(
     tmp_path: Path,
 ) -> None:
@@ -1069,14 +1118,32 @@ def test_the_mechanism_leaves_nothing_in_the_tree_it_measures(
     **The check is the tree's own status**, read with git, so it is the
     tree's own answer rather than a scan for stray files.
 
-    **The mutation.** Building the environment inside the tree it measures
-    makes this arm red.
+    **The condition is made, not waited for.** pytest writes
+    ``__pycache__`` into the tree it imports a witness from, and it does so
+    **after** the tree's commit -- so those directories are untracked, and
+    the tree's own status says the mechanism changed the tree it measured.
+    That is what the runners saw on 2026-12-02, and a development machine
+    that has already cached the fixture's witness does not see it at all.
+    **So the arm writes the ``__pycache__`` itself**, and the property is
+    checked on every machine rather than on the ones whose interpreter
+    happens to write bytecode.
+
+    **The claim is that the tree is clean, not that it did not change.** A
+    comparison of before and after passes when the same stray file is
+    present in both, and the point is that **nothing is there at all** --
+    a tree the mechanism measures must be the tree it was handed.
+
+    **The mutation.** A fixture that ignores nothing leaves the
+    ``__pycache__`` untracked, and this arm is red.
     """
     fixture = tmp_path / "fixture"
     _build_witness_fixture(fixture, broken=False)
     module = _load_witness_module()
 
-    before = _git(fixture, "status", "--porcelain").strip()
+    # **The condition the runners had**, made deliberately.
+    cache = fixture / "tests" / "__pycache__"
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "test_fixture_witness.cpython-312.pyc").write_bytes(b"\x00")
 
     module.run_witnesses(
         fixture,
@@ -1085,7 +1152,7 @@ def test_the_mechanism_leaves_nothing_in_the_tree_it_measures(
     )
 
     after = _git(fixture, "status", "--porcelain").strip()
-    assert after == before, f"the mechanism changed the tree it measured:\n{before}\n---\n{after}"
+    assert after == "", "the mechanism changed the tree it measured:\n" + after
     assert not (fixture / ".venv").exists(), "the environment was built inside the tree it measures"
     assert not (fixture / ".pytest_cache").exists(), (
         "the run left a pytest cache inside the tree it measures"

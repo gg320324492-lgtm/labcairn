@@ -390,11 +390,27 @@ def _failed_line(text: str) -> str:
     A pytest failure message can carry the material the exposure witness
     exists to keep out of the tree, so the summary is the line naming the
     witness and saying it failed -- and not the assertion's own text.
+
+    **The line is cut at the witness's name, whatever follows it.** pytest's
+    short summary carries the assertion's text on some versions and not on
+    others: the same failure printed
+
+    - ``FAILED tests/x.py::test_y`` on one,
+    - ``FAILED tests/x.py::test_y - assert (2 + 2) == 5`` on another.
+
+    So the report takes the part that names the witness and drops the rest,
+    and the property holds on every version rather than on the one the
+    development machine happens to run.
     """
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("FAILED ", "ERROR ")):
-            return stripped
+        if not stripped.startswith(("FAILED ", "ERROR ")):
+            continue
+        kind, _, rest = stripped.partition(" ")
+        # **The witness's name, and nothing after it.** A pytest version
+        # that appends the assertion's text is exactly the case this cuts.
+        name = rest.split(" - ", 1)[0].strip()
+        return f"{kind} {name}"
     return ""
 
 
