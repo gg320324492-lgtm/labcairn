@@ -5585,6 +5585,21 @@
     ]
    ]
   },
+  "docs/acceptance/the-suggestion-carries-its-evidence-2026-12-02.md": {
+   "reason": "the execution design's advice-basis and evidence-entry rule, quoted from the plan's own wording",
+   "runs": [
+    [
+     "11d9ce2e79899b70",
+     5,
+     "design-quotation"
+    ],
+    [
+     "a254d34757e8263d",
+     4,
+     "design-quotation"
+    ]
+   ]
+  },
   "docs/adr/ADR-0004-scientific-provenance-and-evidence-model.md": {
    "reason": "the locator words the evidence model parses",
    "runs": [
