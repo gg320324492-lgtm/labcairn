@@ -202,6 +202,23 @@ live guard half-loop: 401 session_required measured, printed and displayed
 `hasBody` true on a page that has no bundle; `hasRoot` false there is correct
 — that rehearsal serves no `index.html`.
 
+### 3.2 The startup-refusal page still shows its diagnostic
+
+The `documentElement` fallback is gone, so the page that most depended on it
+was measured: `about:blank`, which the shell loads on a startup refusal and
+whose strip carries the diagnostic.
+
+```
+ABOUT-BLANK: {"rs":"complete","hasBody":true,"bodyTag":"BODY","deTag":"HTML",
+  "strip":true,"stripParent":"BODY",
+  "label":"LabCairn — refused: the service did not start",
+  "detail":"the service did not start","bridge":"object"}
+```
+
+**`about:blank` has a body** (`BODY`), the strip is mounted into it, and the
+diagnostic is shown. The fallback was never needed — which is why removing it
+costs nothing and closes the mechanism.
+
 ---
 
 ## 4. The witness, in the gate
