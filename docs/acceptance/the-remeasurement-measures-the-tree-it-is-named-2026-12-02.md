@@ -84,7 +84,7 @@ witness stayed green, which is the correct reading — the mutation restores
 the old behaviour for named trees and leaves the default alone. The tool was
 restored and all three went green again.
 
-## The second accident: uncommitted work in a shared checkout
+## The second accident, and where it is recorded
 
 **What happened.** The fix was finished and verified in the main checkout's
 working tree, uncommitted. Another session, syncing `main` with a
@@ -93,21 +93,20 @@ the uncommitted changes — the tool, the witnesses — were gone. The record's
 first draft survived only because it was untracked; the tracked edits did
 not.
 
-**The lesson, stated so it survives.** **A change that lives only in a
-shared checkout's working tree is a change that can be lost by somebody
-else's routine command.** In a tree where more than one session works, work
-belongs in a worktree of its own (`CLAUDE.md` already says a worktree is
-isolation, not a branch), or it is committed before the session ends. The
-tree's own workflow already carries this rule's shape — the parallel
-windows land their work and then merge — but the working tree between
-"finished" and "committed" is unprotected, and this record is written
-because it cost a full redo.
+**The general lesson lives in the incident record, not here.** The
+accident is one of a family the tree already records: a window's routine
+command destroying another window's work. `docs/acceptance/`
+`the-published-history-carried-three-defects-2026-12-01.md` §7 carries it
+with the rule's full statement, so it is not restated twice here — two
+records each carrying the same rule is two places a future edit can drift
+apart.
 
-**What the redo changed.** The work was redone in a worktree of its own
-(`E:\labcairn-local\tmp\wt-named-tree`, branch `feature/remeasure-named-tree`,
-cut from `origin/main` at `e5c7ab08`), and committed there. Every number in
-this record was re-measured on that tree, not carried forward from the lost
-one.
+**What the redo changed, which is this record's own fact.** The work was
+redone in a worktree of its own (`E:\labcairn-local\tmp\wt-named-tree`,
+branch `feature/remeasure-named-tree`, cut from `origin/main` at `e5c7ab08`),
+and committed there — branch `feature/remeasure-named-tree`, commit
+`99291c51` after the merge's rebase. Every number in this record was
+re-measured on that tree, not carried forward from the lost one.
 
 ## Final status sentence
 
