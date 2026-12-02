@@ -117,6 +117,13 @@ NODE_CASE: Final[re.Pattern[str]] = re.compile(r"(?m)^(?:test|it)\(")
 #: macro, and the uninstall macro that removes nothing outside the
 #: installation); `config.test.mjs` stays at ten — its shipped-template case
 #: was rewritten for the new template shape, not added to.
+#: `preload-mount.test.mjs` arrived on 2026-12-02 with the blank-workbench
+#: fix: its twelve cases watch the status strip's mount discipline — the
+#: strip is mounted into the body, and only once the document has a body —
+#: and they are the first shell witness that runs in the gate and watches
+#: the page rather than the strip. The anchor below moved to the tree they
+#: were measured in, because the anchor check asks the revision it names
+#: for every file the floors name.
 #: A development-machine count of *what the files declare*, not of duration:
 #: the job's runner cost is recorded separately, after its first runner run.
 SHELL_CASE_FLOORS: Final[dict[str, int]] = {
@@ -132,11 +139,12 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
     "notice-licences.test.mjs": 7,
     "notice-scope.test.mjs": 8,
     "packaging-config.test.mjs": 19,
+    "preload-mount.test.mjs": 12,
     "shell-tree-terms.test.mjs": 7,
     "web-tree-terms.test.mjs": 7,
     "window-security.test.mjs": 4,
 }
-CASE_FLOORS_MEASURED_AT: Final[str] = "073a9423a60984a092901c440fb911778887014c"
+CASE_FLOORS_MEASURED_AT: Final[str] = "ad4222fb5d468274558eba88c1a1f57b59b68303"
 
 
 # --------------------------------------------------------------------------
