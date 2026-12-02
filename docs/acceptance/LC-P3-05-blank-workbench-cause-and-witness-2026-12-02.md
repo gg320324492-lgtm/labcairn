@@ -20,7 +20,7 @@ the command named under it; none carried from another record):
 
 | what | value |
 |---|---|
-| the tree this record was written on | `621fef5d711ff7c815df6d41d4954a21afc4836e` ("Re-measure the shard costs, and the Windows gate halves"), `git rev-parse HEAD` |
+| the tree this record describes | `90a16b52` ("Measure the startup-refusal page, the one the removed fallback served"), `git rev-parse HEAD` — the fix, the witness and the registration are in `ad4222fb` and `c9a8392f` |
 | Electron | 45.2.3 (`shell/node_modules/electron/package.json`) |
 | Node | v24.16.0 (`node --version`) |
 | the service under test | this checkout's own `src/` (`PYTHONPATH`), through `.venv/Scripts/labcairn.exe` (Python 3.12.13) |
