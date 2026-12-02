@@ -20,7 +20,7 @@ the command named under it; none carried from another record):
 
 | what | value |
 |---|---|
-| the tree this record describes | `90a16b52` ("Measure the startup-refusal page, the one the removed fallback served"), `git rev-parse HEAD` — the fix, the witness and the registration are in `ad4222fb` and `c9a8392f` |
+| the tree this record describes | `90a16b52` ("Measure the startup-refusal page, the one the removed fallback served"), `git rev-parse HEAD` — the fix, the witness and the registration are in `ad4222fb` and `c9a8392f`. **All three are on the pull request's branch, and the squash merge that landed this work wrote it as one new commit** — so they are in no history `main` holds, and the `ABSENCES` table in `tests/test_record_citations.py` names them with that reason. The tree's own incident of 2026-11-17 (`LC-P3-02`) is the same shape |
 | Electron | 45.2.3 (`shell/node_modules/electron/package.json`) |
 | Node | v24.16.0 (`node --version`) |
 | the service under test | this checkout's own `src/` (`PYTHONPATH`), through `.venv/Scripts/labcairn.exe` (Python 3.12.13) |

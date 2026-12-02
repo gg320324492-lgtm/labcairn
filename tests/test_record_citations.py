@@ -463,6 +463,29 @@ REASON_17: Final[str] = (
 #: The ids this reason covers.
 _ABSENT_REASON_17: Final[tuple[str, ...]] = ("d5ff1169ce6eee752e6b390d08da7c1a4c19f970",)
 
+#: The pull request's head, and the two commits the squash merge replaced.
+REASON_18: Final[str] = (
+    "The head of the pull request that carried the 2026-12-02 work, and "
+    "two commits on it that the squash merge replaced. **A squash merge "
+    "writes the work as one new commit**, so the commits that were on the "
+    "branch are in no history that main holds: the re-measurement's run "
+    "had that head, and the preload fix and the run that measured the "
+    "Windows gate were on it. The records name them to say what was "
+    "measured where, and the tree's own incident of 2026-11-17 "
+    "(LC-P3-02) is the same shape: a squash merge rewrote the revision "
+    "the costs were anchored to."
+)
+
+#: The ids this reason covers.
+_ABSENT_REASON_18: Final[tuple[str, ...]] = (
+    "f7e899af92679ca22a6c9da92ae14f15aa25fddf",
+    "ad4222fb5d468274558eba88c1a1f57b59b68303",
+    "a29f5f22f901c634379550550c40fe046de2a71f",
+    "90a16b522e5f3492f7a3be2863b429cdaf4ffa38",
+    "c9a8392f58d9499b360fdd8cfe903e9fd0a5db37",
+    "84e7a521344f53d8f06649ce744c30f3aeddcfb3",
+)
+
 
 def _absent(reason: str, *shas: str) -> tuple[Absence, ...]:
     """The absences one reason covers."""
@@ -490,6 +513,7 @@ ABSENCES: Final[tuple[Absence, ...]] = (
     *_absent(REASON_15, *_ABSENT_REASON_15),
     *_absent(REASON_16, *_ABSENT_REASON_16),
     *_absent(REASON_17, *_ABSENT_REASON_17),
+    *_absent(REASON_18, *_ABSENT_REASON_18),
 )
 
 #: The absence ids, for the judge to consult without re-parsing the reasons.
