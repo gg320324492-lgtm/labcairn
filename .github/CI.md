@@ -417,10 +417,10 @@ carry the same sentence and are corrected with it.
 
 **Why not on pull requests.** The harness runs the same test files the
 twelve shard jobs already run. Its cost on an Ubuntu runner over the five
-offline classes is 2076.3 s (about 35 minutes) — the
+offline classes is 2348.1 s (about 39 minutes) — the
 runner-measured per-file costs in `.github/ci-shards.json`, anchored at
-`bd5573f2c7e3939a416de6d41de6d17c7f5aa72f`. On a pull request it would add
-about thirty-five minutes to the wall clock and become the new bottleneck.
+`fb01f63a4cc07b9c1ba139297bab88a3d45fc33f`. On a pull request it would add
+about thirty-nine minutes to the wall clock and become the new bottleneck.
 A schedule produces the report without touching that clock.
 
 **Why exactly five classes.** A Phase 1 blocker is held only when every one
