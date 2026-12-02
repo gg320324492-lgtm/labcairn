@@ -1,0 +1,103 @@
+/* The stage feedback bar.
+ *
+ * The bar of stages a task has been through, each with its own state.
+ */
+
+.stage-bar {
+  margin-bottom: var(--labcairn-space-7);
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+}
+
+.stage-bar__status {
+  margin: 0 0 var(--labcairn-space-4);
+  font-size: var(--labcairn-text-md);
+  font-weight: var(--labcairn-weight-bold);
+}
+
+.stage-bar__phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-bar__phase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-1);
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  font-size: var(--labcairn-text-sm);
+  opacity: 0.65;
+  transition:
+    opacity var(--labcairn-duration) var(--labcairn-easing),
+    border-color var(--labcairn-duration) var(--labcairn-easing),
+    background-color var(--labcairn-duration) var(--labcairn-easing);
+}
+
+.stage-bar__phase--active {
+  opacity: 1;
+  border-color: var(--labcairn-fg);
+  background: var(--labcairn-wash-stage);
+  font-weight: var(--labcairn-weight-bold);
+}
+
+.stage-bar__phase--completed {
+  opacity: 0.9;
+  border-style: solid;
+}
+
+.stage-bar__phase-label {
+  font-weight: var(--labcairn-weight-bold);
+}
+
+.stage-bar__phase-status {
+  color: var(--labcairn-muted);
+}
+
+.stage-bar__phase-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-2);
+}
+
+.stage-bar__phase-stages code {
+  font-size: var(--labcairn-text-xs);
+  color: var(--labcairn-muted);
+}
+
+.stage-bar__phase-stages--absent {
+  font-style: italic;
+}
+
+.stage-bar--empty {
+  color: var(--labcairn-muted);
+}
+
+/* The same rule, from the application side.
+ *
+ * The media query above is how the system asks for less motion. This is how
+ * the workbench asks for it: a reader whose system does not ask can still
+ * ask from inside the product, and the plan's §6.3 requires that there be
+ * such an entry point.
+ *
+ * **The two paths stand down the same motion.** A selector the media query
+ * covers and this rule does not would be motion that one path could not
+ * turn off, and the two would disagree about what "reduced" means — so the
+ * selector lists are the same, and `app/motionStyles.test.ts` watches that
+ * they stay the same.
+ *
+ * The attribute is on the document root, so the rule covers the whole page
+ * and not only the part of it that is under the workbench's header. */
+[data-motion='reduced'] .stage-bar__phase,
+[data-motion='reduced'] .delivery__deliverable,
+[data-motion='reduced'] .delivery__apply,
+[data-motion='reduced'] .delivery__download {
+  transition: none;
+  animation: none;
+}

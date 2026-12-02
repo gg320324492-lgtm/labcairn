@@ -1,0 +1,128 @@
+/* What the document is, before anything is drawn in it.
+ *
+ * The base layer may style elements and may use tokens. It may not name a
+ * component and it may not name a view: a rule here describes the page
+ * itself, and the moment it describes a thing on the page it belongs in
+ * components.css or in a view's own file.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--labcairn-bg);
+  color: var(--labcairn-fg);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: var(--labcairn-text-base);
+  line-height: var(--labcairn-line);
+}
+
+/*
+ * The focus ring.
+ *
+ * **A control that can be reached by keyboard says so.** The ring is drawn
+ * with a box-shadow rather than an outline so that it does not change the
+ * control's layout when it appears — a control that jumps when it is
+ * focused is a control whose position the reader has to re-learn every
+ * time they tab to it.
+ *
+ * The ring is drawn in two layers: the first is the background colour, and
+ * it separates the ring from whatever is behind it; the second is the
+ * ring itself. A ring of one colour on a panel of another is a ring that
+ * disappears on one of them.
+ */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--labcairn-focus-ring);
+}
+
+/*
+ * A control the reader has reached but not by tabbing — a mouse click,
+ * for instance — does not draw the ring. The rule above is scoped to
+ * :focus-visible for that reason, and this one is its fallback for the
+ * browsers that do not know the pseudo-class.
+ */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/*
+ * The elements a document is made of, at their defaults.
+ *
+ * A heading's margin is set here rather than in every view, because a
+ * heading that some views space and others do not is a heading whose
+ * spacing depends on where it was put.
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-weight: var(--labcairn-weight-bold);
+  line-height: var(--labcairn-line-tight);
+}
+
+p {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+code,
+kbd,
+samp {
+  font-family: var(--labcairn-font-mono);
+}
+
+/*
+ * The reduced-motion contract.
+ *
+ * **The two paths stand down the same motion.** The media query above is
+ * how the system asks for less motion; the attribute rule is how the
+ * workbench asks for it, for a reader whose system does not ask. A
+ * selector the media query covers and the attribute rule does not would be
+ * motion that one path could turn off and the other could not.
+ *
+ * The two rules are kept together, and they are kept identical, because
+ * `app/motionStyles.test.ts` reads this stylesheet and asserts that they
+ * stay the same. That witness is the reason this file exists as a pair
+ * rather than as two rules in two places.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .stage-bar__phase,
+  .delivery__deliverable,
+  .delivery__apply,
+  .delivery__download {
+    transition: none;
+    animation: none;
+  }
+}
+
+/*
+ * The same rule, from the application side.
+ *
+ * The attribute is the contract between `app/motionState.ts` and this
+ * stylesheet: the module writes `data-motion` on the document root, and
+ * this rule keys off it.
+ */
+[data-motion='reduced'] .stage-bar__phase,
+[data-motion='reduced'] .delivery__deliverable,
+[data-motion='reduced'] .delivery__apply,
+[data-motion='reduced'] .delivery__download {
+  transition: none;
+  animation: none;
+}

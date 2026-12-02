@@ -1,0 +1,298 @@
+/* What a thing is, when the thing is the same in every view.
+ *
+ * A class in this file is a **component**: a contract that more than one
+ * view draws. A class that only one view draws belongs in that view's own
+ * file, under web/src/styles/views/.
+ *
+ * The boundary is enforced by `web/src/app/designSystem.test.ts`, which
+ * reads the stylesheets and the markup and checks that a class defined
+ * here is used by more than one view, and that a class used by more than
+ * one view is defined here. That witness is what stops this file from
+ * becoming the next index.css.
+ */
+
+/* --- Button ---------------------------------------------------------------
+ *
+ * A button is a control a person presses. The one in this product is
+ * quiet — a hairline border, no fill — because the workbench draws a lot
+ * of controls at once and a filled button on every panel would make the
+ * panel's own content harder to find.
+ */
+
+.button {
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  padding: var(--labcairn-space-2) var(--labcairn-space-4);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--labcairn-duration) var(--labcairn-easing),
+    background-color var(--labcairn-duration) var(--labcairn-easing);
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--labcairn-fg);
+}
+
+/*
+ * A button that cannot be pressed.
+ *
+ * The colour is muted rather than faded, because a faded button is a
+ * button a reader can still try to press, and a button that does nothing
+ * when pressed is a broken promise.
+ */
+.button:disabled {
+  color: var(--labcairn-muted);
+  cursor: progress;
+}
+
+/* --- Panel ----------------------------------------------------------------
+ *
+ * The frame every view is drawn in. A panel knows three things about the
+ * read it draws: it failed, it has not landed, or it has an answer. The
+ * first two are stated here rather than in each view, so a view draws one
+ * thing — the data — and the frame says the rest.
+ */
+
+.panel {
+  margin-bottom: var(--labcairn-space-7);
+  padding: var(--labcairn-space-6) var(--labcairn-space-5);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-panel);
+}
+
+.panel__title {
+  margin: 0 0 var(--labcairn-space-4);
+  font-size: var(--labcairn-text-lg);
+  letter-spacing: var(--labcairn-track-normal);
+}
+
+.panel__subtitle {
+  margin: var(--labcairn-space-4) 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-sm);
+  font-weight: var(--labcairn-weight-bold);
+  color: var(--labcairn-muted);
+}
+
+.panel__note,
+.panel__status,
+.panel__pending {
+  margin: 0 0 var(--labcairn-space-4);
+  color: var(--labcairn-muted);
+  font-size: var(--labcairn-text-sm);
+}
+
+.panel__error {
+  margin: 0;
+  color: var(--labcairn-danger);
+  font-size: var(--labcairn-text-sm);
+}
+
+/*
+ * The row of controls a panel ends with.
+ *
+ * **It was unstyled before this.** Ten views drew their actions with
+ * `panel__actions` and no rule matched it, so the buttons sat wherever the
+ * flow put them. It is here because a component that ten views use is a
+ * component, and its absence was a measurement, not a style.
+ */
+.panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-3);
+  align-items: center;
+  margin: var(--labcairn-space-3) 0 0;
+}
+
+/* --- Record ---------------------------------------------------------------
+ *
+ * A row of a list, when the list is a list of records.
+ */
+
+.records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--labcairn-space-3) var(--labcairn-space-4);
+  padding: var(--labcairn-space-4) 0;
+  border-top: var(--labcairn-border);
+}
+
+.record:first-child {
+  border-top: none;
+}
+
+.record--artefact {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.record__name {
+  font-weight: var(--labcairn-weight-bold);
+}
+
+.record__key,
+.record__detail {
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+  overflow-wrap: anywhere;
+}
+
+.record__notice {
+  margin: var(--labcairn-space-2) 0 0;
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-warn);
+}
+
+/* --- Badge ----------------------------------------------------------------
+ *
+ * The small label a record carries to say what state it is in.
+ *
+ * **Ten views draw this badge and eleven vocabularies decide what it
+ * says.** The vocabulary is the design system's business: a badge that
+ * means "this failed" is drawn the same way wherever it appears, and a
+ * badge that means "this passed" is drawn the same way wherever it
+ * appears. Which state a particular thing is in is the view's business.
+ *
+ * The states below are the ones the product's contracts actually produce,
+ * and they are listed here rather than scattered across the views so that
+ * a state nobody has drawn yet is a state the system can name.
+ */
+
+/* The badge itself. */
+.record__flag {
+  font-size: var(--labcairn-text-xs);
+  letter-spacing: var(--labcairn-track-wide);
+  text-transform: uppercase;
+  color: var(--labcairn-muted);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-pill);
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+}
+
+/*
+ * A badge that says something went wrong.
+ *
+ * These are the states the product's contracts produce for a refusal, a
+ * staleness, a block, a denial, a dispute and a withdrawal.
+ */
+.record__flag--stale,
+.record__flag--failed,
+.record__flag--blocked,
+.record__flag--denied,
+.record__flag--disputed,
+.record__flag--withdrawn,
+.record__flag--rejected,
+.record__flag--needs_evidence,
+.record__flag--not_addressed,
+.record__flag--conflicted,
+.record__flag--unsupported,
+.record__flag--expired {
+  color: var(--labcairn-warn);
+  border-color: var(--labcairn-warn);
+}
+
+/*
+ * A badge that says a gate passed.
+ *
+ * **The wording is muted, and that is deliberate.** The gate's verdict is
+ * a fact about the last report, not a celebration of it, and a badge in
+ * the warning colour would read as an objection. The gate's own "did not
+ * pass" carries the warning colour instead.
+ */
+.record__flag--passed,
+.record__flag--current,
+.record__flag--accepted,
+.record__flag--verified_by_rule,
+.record__flag--granted {
+  color: var(--labcairn-fg);
+  border-color: var(--labcairn-fg);
+}
+
+/* A badge that says a thing is waiting. */
+.record__flag--pending,
+.record__flag--planned,
+.record__flag--entered,
+.record__flag--partly_accepted,
+.record__flag--partially_addressed {
+  color: var(--labcairn-muted);
+  border-color: var(--labcairn-muted);
+}
+
+/* A badge that says a thing is settled, however it was settled. */
+.record__flag--addressed,
+.record__flag--completed,
+.record__flag--consumed,
+.record__flag--finished,
+.record__flag--resolved {
+  color: var(--labcairn-ok);
+  border-color: var(--labcairn-ok);
+}
+
+/* --- Form -----------------------------------------------------------------
+ *
+ * A form laid out as a grid of labelled fields.
+ *
+ * **Five views draw this form and each of them had its own copy of the
+ * rule.** It is here because a control that five views draw is a
+ * component, and the copies were the duplication the measurement found.
+ */
+
+.figure-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--labcairn-space-4);
+  margin-bottom: var(--labcairn-space-5);
+}
+
+.figure-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.figure-form label:last-child {
+  grid-column: 1 / -1;
+}
+
+.figure-form input,
+.figure-form select,
+.figure-form textarea {
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: inherit;
+}
+
+.figure-form textarea {
+  min-height: 4.5rem;
+  font-family: var(--labcairn-font-mono);
+}
+
+/*
+ * A field the reader has typed into.
+ *
+ * The border is the foreground colour rather than the rule colour, so a
+ * field the reader is in is distinguishable from a field they have not
+ * been in — without the label moving.
+ */
+.figure-form input:focus,
+.figure-form select:focus,
+.figure-form textarea:focus {
+  border-color: var(--labcairn-fg);
+}
