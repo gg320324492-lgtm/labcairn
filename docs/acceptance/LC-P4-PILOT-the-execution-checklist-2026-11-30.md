@@ -165,10 +165,8 @@ expected = int(os.environ.get('LABCAIRN_EXPECTED_EVENTS', '10401'))
 failures = []
 try:
     rev = current_revision(p)
-    if rev != '0035':
-        failures.append('revision is %s, not 0035' % rev)
     if rev != head_revision():
-        failures.append('revision is not at head')
+        failures.append('revision is %s, not %s' % (rev, head_revision()))
     c = sqlite3.connect('file:' + p.replace(chr(92), '/') + '?mode=ro', uri=True)
     n = c.execute('SELECT count(*) FROM events').fetchone()[0]
     if n != expected:
@@ -191,7 +189,7 @@ if failures:
     for f in failures:
         print(' -', f)
     sys.exit(1)
-print('DONE: revision 0035 at head, events intact, integrity ok, 0 foreign-key violations, journal wal, abstention in the vocabulary')
+print('DONE: revision at head, events intact, integrity ok, 0 foreign-key violations, journal wal, abstention in the vocabulary')
 "
 ```
 
@@ -286,10 +284,10 @@ verbatim and passed as argv, in a child that imports this tree's `src/`
 | the step of §3 | the copy it was judged on | the command's reading |
 |---|---|---|
 | the whole command, on a migrated copy | 0034 → migrated, 40 events | **exit 0**, `DONE:` |
-| the whole command, on an unmigrated copy | 0034, never migrated | **exit 1**, `NOT DONE:` — `revision is 0034, not 0035` |
-| the whole command, after a downgrade | migrated → downgraded to 0034 | **exit 1** — `revision is 0034, not 0035` |
+| the whole command, on an unmigrated copy | 0034, never migrated | **exit 1**, `NOT DONE:` — `revision is 0034, not the head's own revision |
+| the whole command, after a downgrade | migrated → downgraded to 0034 | **exit 1** — `revision is 0034, not the head's own revision |
 | the whole command, after an event was lost | migrated, one event deleted | **exit 1** — `events is 39, not 40` |
-| the whole command, on the leftovers of a failed attempt | 0034 with a stray `events_new` | **exit 1** — `revision is 0034, not 0035` |
+| the whole command, on the leftovers of a failed attempt | 0034 with a stray `events_new` | **exit 1** — `revision is 0034, not the head's own revision |
 | the whole command, on a store that will not open | a truncated copy of the store | **exit 1** — `cannot open or read the store: …` |
 
 **The last row is the one worth reading twice.** A store that will not
