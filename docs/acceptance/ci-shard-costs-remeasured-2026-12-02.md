@@ -10,7 +10,7 @@ anchored to the commit it was measured at.
 ## Final status sentence
 
 **Six shards is still the right shape, and the gate is now **half** what it
-was: the six-shard partition reaches a balance factor of 1.000 on both
+was: the six-shard partition reaches a balance factor of 1.001 on both
 platforms, the slowest shard is **713.9 s** on Windows and **346.1 s** on
 Ubuntu, and the costs are re-measured on a runner and anchored at
 `bd5573f2c7e3939a416de6d41de6d17c7f5aa72f`.**
@@ -54,8 +54,8 @@ round's own new witnesses are. **The run is what measured them.**
 
 | platform | shard loads (s) | balance factor | slowest file |
 |---|---|---|---|
-| `windows-latest` | 713.9 × 6 | **1.000** | `test_analysis_report_checks.py` at 194.6 s |
-| `ubuntu-latest` | 346.1 × 6 | **1.000** | `test_cli_workspace_refusals.py` at 115.0 s |
+| `windows-latest` | 713.9 × 6 | **1.001** | `test_analysis_report_checks.py` at 194.6 s |
+| `ubuntu-latest` | 346.1 × 6 | **1.001** | `test_cli_workspace_refusals.py` at 115.0 s |
 
 **The two new witnesses now carry measured costs**, one per platform and
 different on each — which is what a measurement looks like and what a guess
@@ -111,10 +111,10 @@ and each one is red if it is not carried:
 
 | where | what it prints now |
 |---|---|
-| `.github/workflows/python.yml` (the shard matrix comment) | the Windows balance **713.9 s × 6, ratio 1.000**; the Ubuntu floor `test_cli_workspace_refusals.py` at **115.0 s** against **346.1 s** for the others; the anchor **bd5573f2…**; `test_cli.py` at **2.87 s** on Windows and **1.49 s** on Ubuntu |
-| `.github/CI.md` | the offline classes on Ubuntu total **2076.6 s** (about 35 minutes), anchored at **bd5573f2…** |
-| `.github/workflows/python.yml` (the evaluation harness job) | the offline classes on Ubuntu sum to **2076.6 s**, anchored at **bd5573f2…** |
-| `docs/plans/LC-P1-13-evaluation-ci.md` | the five offline classes: ubuntu **192.4 / 460.7 / 196.3 / 949.1 / 278.1**, total **2076.6 s ≈ 34.6 min**; windows **342.6 / 1204.4 / 293.7 / 1912.6 / 530.3**, total **4283.5 s ≈ 71.4 min** |
+| `.github/workflows/python.yml` (the shard matrix comment) | the Windows balance **713.9 s × 6, ratio 1.001**; the Ubuntu floor `test_cli_workspace_refusals.py` at **115.0 s** against **346.1 s** for the others; the anchor **bd5573f2…**; `test_cli.py` at **2.87 s** on Windows and **1.49 s** on Ubuntu |
+| `.github/CI.md` | the offline classes on Ubuntu total **2076.3 s** (about 35 minutes), anchored at **bd5573f2…** |
+| `.github/workflows/python.yml` (the evaluation harness job) | the offline classes on Ubuntu sum to **2076.3 s**, anchored at **bd5573f2…** |
+| `docs/plans/LC-P1-13-evaluation-ci.md` | the five offline classes: ubuntu **192.4 / 460.4 / 196.3 / 949.1 / 278.1**, total **2076.3 s ≈ 34.6 min**; windows **342.6 / 1203.8 / 293.7 / 1912.6 / 530.3**, total **4282.9 s ≈ 71.4 min** |
 
 **The floor moved twice.** On Ubuntu the heaviest file was
 `test_outsider_path.py` at 107.3 s, where it had been

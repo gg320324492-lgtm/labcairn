@@ -203,7 +203,7 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`), the floor moved with it, and six shards
-        # balance on Windows (713.9 s × 6, ratio 1.000); on Ubuntu the floor
+        # balance on Windows (713.9 s × 6, ratio 1.001); on Ubuntu the floor
         # is shard 0 alone — the single file `test_cli_workspace_refusals.py`
         # at 115.0 s against 346.1 s for the others
         # (max/min 1.000) — so the
@@ -433,7 +433,7 @@ jobs:
   # the Phase 1 blocker table with its denominators. It is not on
   # `pull_request` because a full offline run costs about 65 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at bd5573f2c7e3939a416de6d41de6d17c7f5aa72f, sum to 2076.6 s over the
+  # at bd5573f2c7e3939a416de6d41de6d17c7f5aa72f, sum to 2076.3 s over the
   # five offline classes), and the twelve shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.
