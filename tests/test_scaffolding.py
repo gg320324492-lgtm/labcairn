@@ -441,7 +441,15 @@ def _gate_record(candidate: bool, verdicts: list[tuple[str, bool, str]]) -> Path
     }
     if candidate:
         record["candidate"] = {"tip": "candidate", "commits": 1}
-    path = Path(tempfile.mkdtemp(dir="E:/labcairn-local/tmp")) / "gate-record.json"
+    # **The directory is the environment's, not this machine's.** A
+    # hard-coded path is a path that exists on one machine and not on the
+    # next: the record went to `E:/labcairn-local/tmp`, which a CI runner
+    # does not have, and the arm failed there with a file-not-found
+    # rather than with the property it guards. **A witness that fails for
+    # a reason of the machine is not a witness.** The tree's own rule puts
+    # the temporary directory outside the repository, and the environment
+    # already points it there.
+    path = Path(tempfile.mkdtemp(prefix="labcairn-gate-record-")) / "gate-record.json"
     path.write_text(json.dumps(record), encoding="utf-8")
     return path
 
