@@ -19,7 +19,9 @@ file in the table is in the tree the costs are about.
 ## The incident
 
 On 2026-12-02 the tool was run from an independent worktree
-(`E:\labcairn-local\tmp\wt-fix`) while the measurement was about the main
+(`E:\labcairn-local\tmp\wt-fix` — **that directory is not on disk as of
+2026-12-03; the worktree was removed when its work landed**) while the
+measurement was about the main
 tree. Because `REPO_ROOT` came from `__file__`, the file list came out of the
 worktree, and the table that was written named the **main** tree's files:
 files the worktree did not hold, with costs no runner had produced for them.
@@ -102,8 +104,10 @@ records each carrying the same rule is two places a future edit can drift
 apart.
 
 **What the redo changed, which is this record's own fact.** The work was
-redone in a worktree of its own (`E:\labcairn-local\tmp\wt-named-tree`,
-branch `feature/remeasure-named-tree`, cut from `origin/main` at `e5c7ab08`),
+redone in a worktree of its own (`E:\labcairn-local\tmp\wt-named-tree` —
+**that directory is not on disk as of 2026-12-03; the worktree was removed
+when its work landed** — branch `feature/remeasure-named-tree`, cut from
+`origin/main` at `e5c7ab08`),
 and committed there — branch `feature/remeasure-named-tree`, commit
 `99291c51` after the merge's rebase. Every number in this record was
 re-measured on that tree, not carried forward from the lost one.

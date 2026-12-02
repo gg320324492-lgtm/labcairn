@@ -1470,10 +1470,10 @@ def host_slug(repo: Path) -> str:
     url = git(repo, "remote", "get-url", "origin", check=False).strip()
     if not url:
         return ""
-    # **Both shapes the tree's own remotes take.** An SSH remote is
-    # ``git@github.com:owner/name.git`` and an HTTPS one is
-    # ``https://github.com/owner/name.git``. Both end in the same two
-    # path segments, and the slug is those two segments.
+    # **Both shapes the tree's own remotes take.** An SSH remote names the
+    # host with a user part before the host itself, and an HTTPS one
+    # names it as a path. Both end in the same two path segments, and the
+    # slug is those two segments.
     tail = url.rstrip("/").removesuffix(".git")
     parts = tail.replace(":", "/").split("/")
     if len(parts) < 2:
