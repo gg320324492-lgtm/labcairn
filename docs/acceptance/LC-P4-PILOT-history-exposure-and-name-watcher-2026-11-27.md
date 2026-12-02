@@ -313,13 +313,15 @@ it by its id** — `HTTP 200`, measured, and the body was not read.
 
 **The request to the host.**
 
-**This text was rewritten on 2026-11-30, against a measurement of the host
-as it stood that day.** The rewrite is in
+**This text was rewritten on 2026-11-30 and re-measured on 2026-12-01,
+against a measurement of the host as it stood that day.** The rewrite is in
 `docs/acceptance/LC-P4-PILOT-host-purge-request-after-the-rewrite-2026-11-30.md`
 §5, which says what was asked, of which host, and what the numbers were.
 The version below it is the earlier one of 2026-11-28, kept so the change is
-visible. **The 2026-11-30 text names `main`'s leak as well, and states what
-the request cannot do.**
+visible. **The current text names `main`'s leak as well, states what the
+request cannot do, and asks for the pull-request refs that still reach that
+leak** — because the rewrite landed on 2026-12-01 and the pull refs are now
+the only thing reaching it.
 
 > Repository: https://github.com/gg320324492-lgtm/labcairn
 >
@@ -331,22 +333,24 @@ the request cannot do.**
 > commit `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` (2026-11-27). This
 > commit was rewritten out of the branch that became `main`, and the blob is
 > **no longer reachable from any ref** in the repository — measured
-> 2026-11-30, against all 229 of the repository's refs (3 branches, 221
-> `refs/pull/*/head`, 2 `refs/pull/*/merge`). The repository still serves
+> 2026-12-01, against all 223 of the repository's refs (1 branch, 222
+> `refs/pull/*/head`). The repository still serves
 > the blob by its id, so it is in the object store and in whatever the host
 > caches in front of it. Please remove it from the object store.
 >
 > **2.** The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
 > `docs/acceptance/second-corpus-absorption.md`, last held by the commit
-> `0160ed57d385d08e6fb27d89d8e4c643e783cae7` (2026-11-01). This one is
-> **still reachable**: it is an ancestor of the default branch and of 89 of
-> the repository's pull-request refs, whose heads are points in the history
-> before a rewrite. We are preparing a rewrite of the default branch that
-> will take the name out of the branch's own history, but that rewrite does
-> not move those pull-request refs, so we are **not** asking you to remove
-> this object, because it is not yet unreachable and removing a reachable
-> object is not ours to ask for. We will come back for it once the
-> pull-request refs no longer reach it.
+> `e67269a0e6726a0afcc10aac2efae1313a946106` (2026-11-01). This one is
+> **still reachable**: the rewrite of the default branch has landed and took
+> the name out of that branch's own history, but **87 of the
+> repository's pull-request refs still reach it** — measured 2026-12-01
+> against all 223 of the repository's refs. Those refs are
+> `refs/pull/*/head` for the pull requests numbered **135 through 226**,
+> except **189, 190, 191, 192 and 215**, which do not exist on the host.
+> We are therefore **asking you to delete those 87 pull-request refs** (or
+> to dereference them), because that is the step that makes this object
+> unreachable — and once they are gone, this object is purgeable in the
+> same way as item 1. Please delete them together with item 1.
 >
 > **Note on ids.** A rewrite of the default branch re-hashes the commits
 > after the redaction point, so the two commits named above have new ids.

@@ -196,16 +196,61 @@ describe('the delivery centre', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/The service refused that/)
     // The service's own sentence, not the centre's summary of it: that no
-    // review decision stands is the fact a reader acts on. (The reason code
-    // is not drawn here — see the record: the quality panel draws it, this
-    // banner does not, and the difference is watched where it is.)
+    // review decision stands is the fact a reader acts on.
     expect(screen.getByRole('alert')).toHaveTextContent(
       /no review decision stands for this round\./,
     )
     expect(screen.queryByText(/bound by dossier/)).toBeNull()
   })
 
-  it('falls back to the fixture when the preview is declined, and says so', async () => {
+  it('draws the apply refusal’s reason code beside its message', async () => {
+    applyStatus = 403
+    applyRefusalBody = {
+      reason: 'arguments_invalid',
+      message: 'no review decision stands for this round.',
+    }
+    render(<DeliveryCenterView />)
+
+    await screen.findByRole('region', { name: 'Apply preview' })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
+
+    // **The code is drawn, because the code is what a reader branches on.**
+    // The service's refusal carries two fields — a machine-readable reason
+    // and a message for a person — and the banner used to keep only the
+    // second, so a reader who had to tell "nothing stands for this round"
+    // from any other refusal could not do it from here. The workbench draws
+    // both fields everywhere else it draws a refusal, and this is the shape:
+    // `reason — message`.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/arguments_invalid/)
+    expect(alert).toHaveTextContent(
+      /arguments_invalid — no review decision stands for this round\./,
+    )
+  })
+
+  it('draws the refusal’s reason code when the cancel is refused', async () => {
+    cancelStatus = 403
+    cancelAnswer = {
+      reason: 'arguments_invalid',
+      message: 'no apply round for this project is running, so there is nothing to cancel.',
+    }
+    holdApply = true
+    render(<DeliveryCenterView />)
+
+    await screen.findByRole('region', { name: 'Apply preview' })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
+    const cancel = await screen.findByRole('button', { name: 'Cancel' })
+    fireEvent.click(cancel)
+
+    // The same rule as the apply's own refusal: the code is drawn beside the
+    // message, so a reader can tell this refusal from another one.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/arguments_invalid/)
+    expect(alert).toHaveTextContent(/no apply round for this project is running/)
+    releaseApply?.()
+  })
+
+  it('draws the service’s refusal when the preview is refused', async () => {
     previewStatus = 403
     previewAnswer = {
       reason: 'arguments_invalid',
@@ -213,21 +258,60 @@ describe('the delivery centre', () => {
     }
     render(<DeliveryCenterView />)
 
-    // The preview's refusal is swallowed by the fallback (see the record:
-    // `readPreview` catches and returns the fixture), so what is watched
-    // here is what the centre does with a refusal it did not show: it draws
-    // the sample counts, and the note says the service did not answer — a
-    // centre that claimed live data beside a refusal would be a lie about
-    // the only measure it had.
-    expect(await screen.findByText(/Fixture data/)).toBeInTheDocument()
+    // **The refusal reaches the screen.** The preview used to fall back to
+    // the sample whatever the service said, so the centre drew the sample's
+    // counts beside a note saying the service had not answered — where the
+    // truth was that the service answered and declined. The service's own
+    // preview refuses a round nobody reviewed, so this is a real answer it
+    // gives.
+    const preview = await screen.findByRole('region', { name: 'Apply preview' })
+    expect(preview).toHaveTextContent(/The service refused the preview:/)
+    expect(preview).toHaveTextContent(/no review decision stands for this round\./)
+    // The reason code is drawn with the message, the way the workbench draws
+    // a refusal everywhere else: a reader who has to tell this refusal from
+    // another one needs the code, not only the sentence.
+    expect(preview).toHaveTextContent(/arguments_invalid/)
+  })
+
+  it('draws no measurement beside a refused preview', async () => {
+    previewStatus = 403
+    previewAnswer = {
+      reason: 'arguments_invalid',
+      message: 'no review decision stands for this round.',
+    }
+    render(<DeliveryCenterView />)
+
+    const preview = await screen.findByRole('region', { name: 'Apply preview' })
+    // **A refused preview draws the refusal and no counts.** The sample's
+    // counts are a measurement the service never made about a round it never
+    // cleared — and the service says so itself: a preview that answered
+    // "nothing will change, you are clear to apply" about a round the apply
+    // would refuse would be a preview that lied by omission.
+    expect(preview).not.toHaveTextContent('3 applied')
+    expect(preview.getAttribute('data-applied')).toBeNull()
+    expect(screen.queryByText(/Affected paragraphs/)).toBeNull()
+    // The note does not claim the fixture either: the service refused, so the
+    // centre is drawing neither live data nor a sample measurement.
     expect(screen.queryByText(/Live data/)).toBeNull()
-    // The counts are the sample fixture's, drawn as the service would draw
-    // them, and the numbers are split across the strong elements the counts
-    // are labelled in.
-    const preview = screen.getByRole('region', { name: 'Apply preview' })
+    expect(screen.queryByText(/^Fixture data/)).toBeNull()
+    expect(screen.getByText(/refused the preview for the round/)).toBeInTheDocument()
+  })
+
+  it('still falls back to the sample when the service does not answer at all', async () => {
+    // **A failure is an absence, and only an absence leaves the fixture
+    // standing.** The service that is not there is not the service that
+    // declined: one has nothing to say and the other has said no, and the
+    // centre's note tells them apart.
+    previewStatus = 500
+    previewAnswer = { detail: 'the service is not answering on this port.' }
+    render(<DeliveryCenterView />)
+
+    // The failure is not a refusal, so it carries no reason code — and the
+    // sample's counts stand in for the measurement nobody could make.
+    const preview = await screen.findByRole('region', { name: 'Apply preview' })
     expect(preview).toHaveTextContent('3 applied')
     expect(preview.getAttribute('data-applied')).toBe('3')
-    expect(screen.getByText(/Affected paragraphs: ¶2, ¶4, ¶7/)).toBeInTheDocument()
+    expect(screen.getByText(/Fixture data/)).toBeInTheDocument()
   })
 
   it('shows the cancel button only while the apply is running, and it asks the route', async () => {

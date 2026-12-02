@@ -13,10 +13,12 @@
  * **The fixture stays, and it is a fallback.** When the service does not
  * answer, the centre draws the fixtures and says so; the caller decides
  * that, because a fallback that hid itself would be a fixture that lied
- * about being the service.
+ * about being the service. **A refusal is not an absence:** the service
+ * answered and declined, and that answer travels back to the caller
+ * rather than under the fixture.
  */
 
-import { api } from '../api/client'
+import { ApiRefusal, api } from '../api/client'
 import { API_PATHS, reviewApplyBody, reviewDeliverablesPath, reviewQualityPath } from '../api/paths'
 import type {
   ApplyReviewBody,
@@ -67,14 +69,28 @@ function applyBody(round: ApplyRound): ApplyReviewBody {
  *
  * The preview is a dry run: the service's answer carries the counts, the
  * affected paragraphs, the per-suggestion summaries and the digests the
- * committed apply will publish — and writes nothing. A refusal or a failure
- * leaves the fixture standing, and the caller says which it drew.
+ * committed apply will publish — and writes nothing. A failure leaves the
+ * fixture standing, and the caller says which it drew.
+ *
+ * **And a refusal travels back as the refusal it is.** The service's own
+ * refusal — no review decision stands for this round — is an answer about
+ * the round, and a fallback that swallowed it would answer a different
+ * question: the centre would draw the sample's counts and the note would
+ * say the service did not answer, where the truth is that the service
+ * answered and declined. So the refusal is re-thrown, carrying the service's
+ * reason and message, and only a failure that is *not* a refusal leaves the
+ * fixture standing.
  */
 export async function readPreview(round: ApplyRound): Promise<ReviewData<ReviewPreview>> {
   try {
     const data = await api.post<ReviewPreview>(API_PATHS.reviewPreview, applyBody(round))
     return { data, fromService: true }
-  } catch {
+  } catch (error: unknown) {
+    // **A refusal is the service's answer; a failure is the service's
+    // absence.** Only the second one leaves the fixture standing.
+    if (error instanceof ApiRefusal) {
+      throw error
+    }
     return { data: fixturePreview, fromService: false }
   }
 }

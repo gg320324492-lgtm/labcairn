@@ -1,0 +1,32 @@
+/* The artefacts panel.
+ *
+ * The artefacts a task holds, each with its receipt and its preview.
+ */
+
+.record--artefact {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.preview {
+  display: block;
+  margin-top: var(--labcairn-space-4);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+}
+
+.preview--image {
+  max-width: 100%;
+  height: auto;
+}
+
+.preview--frame {
+  width: 100%;
+  height: var(--labcairn-frame-height);
+}
+
+.preview--link {
+  display: inline-block;
+  color: inherit;
+}

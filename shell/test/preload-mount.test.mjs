@@ -1,0 +1,404 @@
+/**
+ * AC-6: the shell's status strip must never race the page parser.
+ *
+ * **The property, stated exactly.** The strip is mounted into `document.body`,
+ * and only once the document has a body. Appending it to
+ * `document.documentElement` while the parser is running replaces the html
+ * element's first child before the parser can place head and body; Chromium
+ * discards the rest of the document, `#root` never exists, and the workbench
+ * never mounts — while the strip, rebuilt idempotently, keeps reading
+ * `connected`.
+ *
+ * **That is the blank body of the 2026-11-20 clean-Windows drill**, measured
+ * and reproduced on 2026-12-02 against the pre-fix preload: `hasBody` false,
+ * `hasDoctype` false, `hasRoot` false, `documentElement` a `DIV`, and the
+ * strip reading `connected` and `401 session_required` — every reading the
+ * drill's screenshot carried, and none of them a failure.
+ *
+ * **Why this file exists, and why it reads the source as text.** The only
+ * witness that watched the page was `shell/scripts/rehearse-loop.mjs`, and
+ * **CI runs no rehearsal** — `.github/workflows/shell.yml` runs
+ * `node --test 'test/*.test.mjs'`, and no workflow names a rehearsal. So the
+ * defect had a witness that nobody ran, which is the tree's own shape: *a
+ * property that is stated and not watched is not held*. This file is in the
+ * gate.
+ *
+ * **How it watches.** It executes the real `src/preload.cjs` against a
+ * minimal DOM stub and records where the strip was mounted and when. The
+ * preload is read as the file it is — not re-declared here — so a change to
+ * the real mount discipline is what these cases see.
+ *
+ * **Why the preload is executed rather than parsed.** A sandboxed preload
+ * cannot `require` a sibling module (measured on 2026-12-02: `module not
+ * found`), so the preload must stay self-contained and a test cannot import a
+ * helper out of it. The stub is therefore supplied from *outside* — the
+ * preload's `require('electron')` and its `document` are the seams — and the
+ * preload's own source is what runs.
+ *
+ * **What the stub is and is not.** It models the two facts the rule turns on:
+ * whether a body exists yet, and whether the parser is still running. It is
+ * not a DOM implementation, and nothing here claims Chromium's parsing
+ * behaviour — the drill's behaviour was measured in Chromium
+ * (`shell/scripts/rehearse-loop.mjs` reads the real page over CDP), and this
+ * file watches the decision the preload makes.
+ */
+
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import vm from 'node:vm'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const SRC = path.resolve(HERE, '..', 'src')
+const PRELOAD_PATH = path.join(SRC, 'preload.cjs')
+const PRELOAD_SOURCE = fs.readFileSync(PRELOAD_PATH, 'utf8')
+
+/** A DOM node, as much of one as the strip's own code touches. */
+function makeNode(tagName) {
+  const node = {
+    tagName,
+    id: '',
+    attributes: Object.create(null),
+    children: [],
+    parentNode: null,
+    textContent: '',
+    setAttribute(name, value) {
+      this.attributes[name] = value
+    },
+    append(...children) {
+      for (const child of children) {
+        child.parentNode = this
+        this.children.push(child)
+      }
+    },
+    querySelector(selector) {
+      // The strip queries for its three named parts by attribute selector.
+      const wanted = selector.replace(/[[\]]/g, '')
+      for (const child of this.children) {
+        if (child.attributes[wanted] !== undefined) return child
+        const nested = child.querySelector(selector)
+        if (nested !== null) return nested
+      }
+      return null
+    },
+  }
+  Object.defineProperty(node, 'childElementCount', {
+    get() {
+      return this.children.length
+    },
+  })
+  return node
+}
+
+/**
+ * A document whose parsing state the case controls.
+ *
+ * `body` is null until the parser has built one — the state the
+ * strip's rule turns on. `readyState` is `'loading'` while the parser is
+ * running. `dispatch` fires the event the preload may be waiting for, which
+ * is how a deferred mount is asked for.
+ *
+ * **The parser builds the body.** `dispatch('DOMContentLoaded')` is the end
+ * of the document, so the body exists afterwards: a stub that never built one
+ * would leave the preload waiting for a body that never comes, and the wait
+ * would look like a hang rather than a refusal.
+ */
+function makeDocument({ bodyExists = false, readyState = 'loading' } = {}) {
+  const documentElement = makeNode('HTML')
+  let body = bodyExists ? makeNode('BODY') : null
+  if (body !== null) documentElement.append(body)
+  const listeners = Object.create(null)
+  const document = {
+    readyState,
+    documentElement,
+    get body() {
+      return body
+    },
+    getElementById(id) {
+      const search = (node) => {
+        if (node.id === id) return node
+        for (const child of node.children) {
+          const found = search(child)
+          if (found !== null) return found
+        }
+        return null
+      }
+      return search(documentElement)
+    },
+    createElement(tagName) {
+      return makeNode(tagName.toUpperCase())
+    },
+    addEventListener(name, handler) {
+      listeners[name] = listeners[name] ?? []
+      listeners[name].push(handler)
+    },
+    /** Fire an event, as the parser's end-of-document does. */
+    dispatch(name) {
+      if (name === 'DOMContentLoaded') {
+        // The parser has finished: the body exists now, and the document is
+        // no longer loading.
+        if (body === null) {
+          body = makeNode('BODY')
+          documentElement.append(body)
+        }
+        document.readyState = 'interactive'
+      }
+      // A copy, not the live array: a handler that schedules another
+      // listener for the same event must not extend the loop it runs in.
+      for (const handler of [...(listeners[name] ?? [])]) handler()
+    },
+    /** The listeners registered, by event name. */
+    listenersFor(name) {
+      return listeners[name] ?? []
+    },
+  }
+  return document
+}
+
+/**
+ * Run the real preload against a stub document.
+ *
+ * The preload is CommonJS and calls `require('electron')`, so it is run in a
+ * CommonJS context whose `require` answers for `electron` and whose `module`
+ * is the preload's own. `fetch` is stubbed because the preload's guard probe
+ * would otherwise reach the network; no case in this file exercises the
+ * probe.
+ *
+ * @param {object} document the stub document
+ * @returns {object} the preload's context: the emitted ipc listeners, the
+ *   bridge's exposed surface, and a `send` that delivers an event to the
+ *   preload as the main process would
+ */
+function runPreload(document) {
+  const ipcListeners = Object.create(null)
+  const sent = []
+  const context = {
+    document,
+    module: { exports: {} },
+    console,
+    fetch: () => Promise.reject(new Error('the guard probe is not exercised by this witness')),
+    setTimeout,
+    clearTimeout,
+    require(specifier) {
+      assert.equal(
+        specifier,
+        'electron',
+        'the preload required something other than electron; a sandboxed preload ' +
+          'cannot require a sibling module, so the preload must stay self-contained',
+      )
+      return {
+        contextBridge: {
+          exposeInMainWorld(name, surface) {
+            context.__exposed = { name, surface }
+          },
+        },
+        ipcRenderer: {
+          on(channel, handler) {
+            ipcListeners[channel] = ipcListeners[channel] ?? []
+            ipcListeners[channel].push(handler)
+          },
+          send(channel, payload) {
+            sent.push({ channel, payload })
+          },
+        },
+      }
+    },
+  }
+  context.exports = context.module.exports
+  context.globalThis = context
+  vm.runInNewContext(PRELOAD_SOURCE, context, { filename: PRELOAD_PATH })
+  return {
+    /** Deliver an event to the preload, as the main process does. */
+    emit(channel, payload) {
+      for (const handler of ipcListeners[channel] ?? []) handler({ sender: {} }, payload)
+    },
+    exposed: () => context.__exposed,
+    sent,
+    listenersFor: (channel) => ipcListeners[channel] ?? [],
+  }
+}
+
+/** The strip element, wherever it ended up, and the host it was mounted into. */
+function stripIn(document) {
+  const strip = document.getElementById('labcairn-shell-status')
+  if (strip === null) return null
+  return { strip, host: strip.parentNode }
+}
+
+// --------------------------------------------------------------------------
+// The rule: the strip is mounted into the body, and only once there is one.
+// --------------------------------------------------------------------------
+
+test('the strip is not mounted into documentElement — the 2026-11-20 mechanism', () => {
+  const document = makeDocument({ bodyExists: false, readyState: 'loading' })
+  runPreload(document)
+  // The pre-fix preload appended to `document.documentElement || document`
+  // here, which is what destroyed the document. Nothing may be mounted into
+  // the document element at any point.
+  assert.equal(
+    document.documentElement.children.length,
+    0,
+    'the strip was mounted into documentElement while the parser was running — this ' +
+      'is the blank-workbench mechanism (measured on 2026-12-02: hasBody false, ' +
+      'hasDoctype false, hasRoot false)',
+  )
+  assert.equal(
+    stripIn(document),
+    null,
+    'the strip was mounted before the document had a body; the mount must wait',
+  )
+})
+
+test('the strip is mounted into the body once the parser has built one', () => {
+  const document = makeDocument({ bodyExists: false, readyState: 'loading' })
+  runPreload(document)
+  document.dispatch('DOMContentLoaded')
+  const found = stripIn(document)
+  assert.ok(found !== null, 'the strip was not mounted when the document became ready')
+  assert.equal(
+    found.host,
+    document.body,
+    'the strip was mounted somewhere other than the body',
+  )
+})
+
+test('a page that already has a body mounts the strip at once', () => {
+  // The about:blank diagnostic page: the startup refusal loads it, and it
+  // must show the diagnostic rather than an empty workbench.
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  runPreload(document)
+  const found = stripIn(document)
+  assert.ok(found !== null, 'the strip was not mounted on a page that already had a body')
+  assert.equal(found.host, document.body, 'the strip was mounted somewhere other than the body')
+})
+
+test('a status arriving while the parser is running does not mount the strip', () => {
+  // The residual the 2026-11-21 fix left: its timing rule guarded the *first*
+  // mount only, so an event-driven mount still appended to documentElement
+  // while the parser was running.
+  const document = makeDocument({ bodyExists: false, readyState: 'loading' })
+  const preload = runPreload(document)
+  preload.emit('shell:status', { status: 'connected', detail: 'service at http://127.0.0.1:1' })
+  assert.equal(
+    document.documentElement.children.length,
+    0,
+    'a status arriving mid-parse mounted the strip into documentElement — the ' +
+      'blank-workbench mechanism, reachable by the event path',
+  )
+  assert.equal(stripIn(document), null, 'a status arriving mid-parse mounted the strip early')
+})
+
+test('a status arriving while the parser is running is shown once the document is ready', () => {
+  const document = makeDocument({ bodyExists: false, readyState: 'loading' })
+  const preload = runPreload(document)
+  preload.emit('shell:status', { status: 'connected', detail: 'service at http://127.0.0.1:1' })
+  document.dispatch('DOMContentLoaded')
+  const found = stripIn(document)
+  assert.ok(found !== null, 'the deferred mount did not happen after the document was ready')
+  assert.equal(found.host, document.body, 'the deferred mount did not go into the body')
+  const label = found.strip.querySelector('[data-shell-label]')
+  assert.equal(
+    label.textContent,
+    'LabCairn — connected',
+    'the deferred mount did not carry the status that arrived before it',
+  )
+})
+
+test('a guard verdict arriving while the parser is running does not mount the strip', () => {
+  const document = makeDocument({ bodyExists: false, readyState: 'loading' })
+  const preload = runPreload(document)
+  preload.emit('shell:guard-verdict', { guard: '401 session_required' })
+  assert.equal(
+    document.documentElement.children.length,
+    0,
+    'a guard verdict arriving mid-parse mounted the strip into documentElement',
+  )
+  assert.equal(stripIn(document), null, 'a guard verdict arriving mid-parse mounted the strip early')
+})
+
+// --------------------------------------------------------------------------
+// The rule is in one place, so a new caller cannot forget it.
+// --------------------------------------------------------------------------
+
+test('every mount goes through the one rule, and no path appends to documentElement', () => {
+  // The source-level half of the property: the preload's own text must not
+  // carry a second way to mount the strip. A file that grows a direct
+  // `documentElement.append` is a file that has re-introduced the defect.
+  assert.ok(
+    !/documentElement[^\n]*\.append\(/.test(PRELOAD_SOURCE),
+    'the preload appends to documentElement; the strip is mounted into the body only',
+  )
+  assert.ok(
+    !/document\.append\(/.test(PRELOAD_SOURCE),
+    'the preload appends to the document; the strip is mounted into the body only',
+  )
+})
+
+test('the mount host is the body and the fallback is gone', () => {
+  // The `document.body || document.documentElement` fallback is the defect's
+  // own mechanism: the second half of it is exactly the host the strip must
+  // never reach. Its presence is the shape of the pre-fix source.
+  assert.ok(
+    !/document\.body\s*\|\|\s*document\.documentElement/.test(PRELOAD_SOURCE),
+    'the preload still falls back to documentElement as a mount host',
+  )
+  assert.match(
+    PRELOAD_SOURCE,
+    /const host = document\.body/,
+    'the preload no longer names the body as the strip\'s mount host',
+  )
+})
+
+test('the strip mounts once the document is ready, on every path that wants it', () => {
+  // The rule is stated once, in one function, and every caller goes through
+  // it. A second timing rule in the entry point is what the 2026-11-21 fix
+  // had, and what left the event path unguarded.
+  const scheduleCalls = PRELOAD_SOURCE.match(/scheduleMount\(\)/g) ?? []
+  assert.ok(
+    scheduleCalls.length >= 1,
+    'the preload no longer schedules a mount at all',
+  )
+  const entryPoint = PRELOAD_SOURCE.slice(PRELOAD_SOURCE.indexOf("typeof document !== 'undefined'"))
+  assert.ok(
+    !/DOMContentLoaded/.test(entryPoint),
+    'the entry point spells out a timing rule of its own; the timing belongs to ' +
+      'scheduleMount, so a second caller cannot re-introduce the defect',
+  )
+})
+
+test('a document that is parsed and still has no body does not schedule for ever', () => {
+  // A document with no body and a parser that is done has no body to mount
+  // into. Asking again would wait for an event that has already fired, and
+  // the schedule would repeat itself for ever.
+  const document = makeDocument({ bodyExists: false, readyState: 'complete' })
+  const preload = runPreload(document)
+  preload.emit('shell:status', { status: 'connected', detail: 'service at http://127.0.0.1:1' })
+  assert.equal(
+    document.listenersFor('DOMContentLoaded').length,
+    0,
+    'a parsed document with no body scheduled a DOMContentLoaded listener that ' +
+      'will never fire',
+  )
+})
+
+test('the strip is mounted once, not once per event', () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  preload.emit('shell:status', { status: 'connected', detail: 'service at http://127.0.0.1:1' })
+  preload.emit('shell:guard-verdict', { guard: '401 session_required' })
+  const strips = document.body.children.filter((child) => child.id === 'labcairn-shell-status')
+  assert.equal(strips.length, 1, 'the strip was mounted more than once')
+})
+
+test('the exposed surface is still the two read-only getters', () => {
+  // The fix must not widen the preload's surface: the strip's mount is an
+  // implementation detail and nothing may reach the renderer through it.
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  const exposed = preload.exposed()
+  assert.ok(exposed !== undefined, 'the preload exposed no labcairnShell surface')
+  assert.equal(exposed.name, 'labcairnShell')
+  assert.deepEqual(Object.keys(exposed.surface).sort(), ['guard', 'status'])
+})

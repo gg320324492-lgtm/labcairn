@@ -1,0 +1,18 @@
+/* The version-selection surface.
+ *
+ * The list of revisions, and the chosen revision's own forms beneath it.
+ */
+
+/* The version-selection surface: the list of revisions, and the chosen
+ * revision's own forms beneath it. */
+.record--version {
+  align-items: baseline;
+}
+
+.version__preview {
+  margin-top: var(--labcairn-space-5);
+}
+
+.version__form {
+  margin-bottom: var(--labcairn-space-6);
+}

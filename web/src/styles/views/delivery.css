@@ -1,0 +1,337 @@
+/* The delivery centre.
+ *
+ * The round's preview, its edits, its digests, its quality report and
+ * its deliverables.
+ */
+
+.delivery__section-title {
+  margin: 0 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-base);
+}
+
+.delivery__commit {
+  margin-bottom: var(--labcairn-space-6);
+}
+
+.delivery__preview {
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  margin-bottom: var(--labcairn-space-4);
+}
+
+/*
+ * A refused preview is drawn as a refusal, not as a measurement.
+ *
+ * The border is the warning colour rather than the rule colour, so the
+ * panel that answers "here is what the round would do" is not drawn the
+ * same way as the panel that answers "the service declined to measure it".
+ *
+ * **This rule belongs to PR #228**, which is not merged yet. It is here
+ * because the class is in the markup that PR #228 carries, and a merge
+ * that took this branch's stylesheet would otherwise leave the class
+ * with no rule at all.
+ */
+.delivery__preview--refused {
+  border-color: var(--labcairn-warn);
+}
+
+.delivery__preview-counts {
+  margin: 0 0 var(--labcairn-space-2);
+  font-size: var(--labcairn-text-md);
+}
+
+.delivery__preview-paragraphs {
+  margin: 0 0 var(--labcairn-space-4);
+  font-size: var(--labcairn-text-md);
+  color: var(--labcairn-muted);
+}
+
+.delivery__edits {
+  margin: 0 0 var(--labcairn-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.delivery__edit {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr;
+  gap: var(--labcairn-space-2) var(--labcairn-space-5);
+  padding: var(--labcairn-space-3) 0;
+  border-top: var(--labcairn-border);
+  font-size: var(--labcairn-text-md);
+}
+
+.delivery__edit-place {
+  grid-column: 1 / -1;
+  font-size: var(--labcairn-text-xs);
+  color: var(--labcairn-muted);
+}
+
+.delivery__edit-old {
+  color: var(--labcairn-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.delivery__edit-new {
+  font-weight: var(--labcairn-weight-medium);
+}
+
+.delivery__digests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-3) var(--labcairn-space-6);
+  margin: 0;
+  font-size: var(--labcairn-text-sm);
+}
+
+.delivery__digests dt {
+  font-weight: var(--labcairn-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--labcairn-track-wide);
+  color: var(--labcairn-muted);
+}
+
+.delivery__digests dd {
+  margin: 0;
+  font-family: var(--labcairn-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.delivery__apply {
+  font-weight: var(--labcairn-weight-bold);
+}
+
+.delivery__apply:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.delivery__outcome {
+  margin: var(--labcairn-space-4) 0 0;
+  font-size: var(--labcairn-text-md);
+}
+
+.delivery__export {
+  border-top: var(--labcairn-border);
+  padding-top: var(--labcairn-space-6);
+}
+
+.delivery__binding {
+  margin: 0 0 var(--labcairn-space-4);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+  overflow-wrap: anywhere;
+}
+
+.delivery__deliverables {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery__deliverable {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--labcairn-space-3) var(--labcairn-space-5);
+  padding: var(--labcairn-space-4) 0;
+  border-top: var(--labcairn-border);
+  transition: background-color var(--labcairn-duration) var(--labcairn-easing);
+}
+
+.delivery__deliverable:first-child {
+  border-top: none;
+}
+
+.delivery__deliverable--missing {
+  color: var(--labcairn-muted);
+}
+
+.delivery__deliverable-kind {
+  font-weight: var(--labcairn-weight-bold);
+  min-width: 8.5rem;
+}
+
+.delivery__deliverable-name {
+  font-family: var(--labcairn-font-mono);
+  font-size: var(--labcairn-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.delivery__deliverable-meta {
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+  overflow-wrap: anywhere;
+}
+
+.delivery__download {
+  margin-left: auto;
+}
+
+.delivery__refusal {
+  margin: 0 0 var(--labcairn-space-4);
+  padding: var(--labcairn-space-4) var(--labcairn-space-4);
+  border: 1px solid var(--labcairn-warn);
+  border-radius: var(--labcairn-radius-md);
+  color: var(--labcairn-warn);
+  font-size: var(--labcairn-text-md);
+}
+
+.delivery__fixture-note {
+  margin-bottom: var(--labcairn-space-5);
+}
+
+/* --- The quality report ---------------------------------------------------
+ *
+ * The round's six quality checks, drawn as the manifest names them.
+ *
+ * **None of this was styled.** The markup produced these class names and
+ * no rule matched any of them, so the whole quality report — its check
+ * rows, its verdicts, its facts and their metadata — was drawn by
+ * unstyled markup. The rules below are the first ones these elements have
+ * had.
+ */
+
+.delivery__quality {
+  margin: 0 0 var(--labcairn-space-4);
+}
+
+.delivery__quality-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery__quality-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--labcairn-space-2) var(--labcairn-space-4);
+  padding: var(--labcairn-space-3) 0;
+  border-top: var(--labcairn-border);
+  font-size: var(--labcairn-text-sm);
+}
+
+.delivery__quality-check:first-child {
+  border-top: none;
+}
+
+/*
+ * A check that failed.
+ *
+ * The failure is carried by the verdict's colour **and** by the word
+ * "FAILED", never by colour alone.
+ */
+.delivery__quality-check--failed {
+  color: var(--labcairn-danger);
+}
+
+.delivery__quality-check-name {
+  font-weight: var(--labcairn-weight-bold);
+  color: var(--labcairn-fg);
+}
+
+.delivery__quality-check-verdict {
+  font-weight: var(--labcairn-weight-bold);
+  letter-spacing: var(--labcairn-track-wide);
+  text-transform: uppercase;
+}
+
+.delivery__quality-check--failed .delivery__quality-check-verdict {
+  color: var(--labcairn-danger);
+}
+
+.delivery__quality-facts {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery__quality-fact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-2) var(--labcairn-space-4);
+  padding: var(--labcairn-space-2) 0;
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.delivery__quality-fact-detail {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.delivery__quality-fact-meta {
+  flex: 0 0 auto;
+  font-family: var(--labcairn-font-mono);
+  font-size: var(--labcairn-text-xs);
+}
+
+/* --- Applying the round ----------------------------------------------------
+ *
+ * The row that carries the apply button, and the row that offers to
+ * cancel it.
+ */
+
+.delivery__apply-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin: var(--labcairn-space-4) 0 0;
+}
+
+/*
+ * The button that cancels a round in flight.
+ *
+ * It is a `.button`, and a cancel is not an ordinary action: it is the
+ * one that stops a publication. The border is the danger colour so that
+ * a reader who reaches for it has read it first.
+ */
+.delivery__cancel {
+  border-color: var(--labcairn-danger);
+  color: var(--labcairn-danger);
+}
+
+.delivery__cancel:hover:not(:disabled) {
+  border-color: var(--labcairn-danger);
+  background: var(--labcairn-wash-danger);
+}
+
+/*
+ * The notice that the round was cancelled.
+ *
+ * **It was unstyled before this**, so a cancelled round and an applied
+ * round were drawn the same way except for the words.
+ */
+.delivery__cancelled {
+  margin: var(--labcairn-space-3) 0 0;
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: var(--labcairn-border);
+  border-left: 3px solid var(--labcairn-danger);
+  border-radius: var(--labcairn-radius-sm);
+  color: var(--labcairn-danger);
+  font-size: var(--labcairn-text-sm);
+}
+
+.delivery__cancel-notice {
+  margin: var(--labcairn-space-3) 0 0;
+  color: var(--labcairn-muted);
+  font-size: var(--labcairn-text-sm);
+}
+
+/*
+ * The delivery centre's own panel.
+ *
+ * The panel is the component; this class says which surface it is. It
+ * carries no declarations of its own — the two big panels are both
+ * `panel`, and a rule that set one apart from the other would be a rule
+ * about a difference the reader cannot see.
+ */
+.delivery {
+  margin-bottom: var(--labcairn-space-7);
+}

@@ -1024,26 +1024,22 @@ export class FakeApi {
   reviewApplyCancels = 0
 
   /**
-   * Whether the service refuses the review apply.
+   * Whether a cancellation is standing for the next apply round.
    *
-   * **The dry run and the commit are refused together**, because they take
-   * the same body: a round whose preview answers but whose apply refuses is
-   * the reviewer's round with no decisions in the store, and the fake's
-   * refusal is what the centre is asked to show.
+   * **The flag is the service's own shape.** A cancel plants a flag that the
+   * running or the next round reads at its first publication checkpoint, and
+   * the round that honours it retires it — so the flag is spent by the
+   * round it stops, and the round after that runs clean.
    */
-  refuseReview = false
+  applyCancelled = false
 
   /**
-   * Whether an apply round is in flight for the fake to cancel.
+   * The review preview the fake answers with.
    *
-   * **The cancel answers like the service's own route**: an in-flight round
-   * accepts the cancellation, and the *next* apply refuses with the service's
-   * `apply_cancelled`; no round in flight is refused — a cancellation is a
-   * request about a round that is running, not a standing order.
+   * **The answer is replaceable, as every answer here is.** A test that
+   * changes the preview and reads the centre again is how "the centre holds
+   * no state" is checked rather than assumed.
    */
-  applyInFlight = false
-
-  /** The review preview the fake answers with. */
   reviewPreview: unknown = fixturePreview
 
   /** How many suggestion runs the service has been asked to start. */
@@ -1121,17 +1117,6 @@ export class FakeApi {
   qualityReads = 0
 
   /**
-   * Whether the service refuses the quality report.
-   *
-   * **The report's own refusals**, by name: `chain_project_not_found` for a
-   * project nobody holds, `artifact_not_found` for a dossier that is not
-   * there, and `arguments_invalid` for an artefact that is not a manifest.
-   * The value is the reason the fake answers with.
-   */
-  refuseQualityWith: null | 'chain_project_not_found' | 'artifact_not_found' | 'arguments_invalid' =
-    null
-
-  /**
    * What the quality report answers with.
    *
    * **The answer is replaceable, as every answer here is.** A test that
@@ -1139,6 +1124,18 @@ export class FakeApi {
    * state" is checked rather than assumed; the default is the fixture.
    */
   qualityReport: unknown = QUALITY_REPORT_FIXTURE
+
+  /**
+   * The refusal the quality report answers with, when it is refused.
+   *
+   * **The report's own refusals, by name:** `chain_project_not_found` for a
+   * project nobody holds, `artifact_not_found` for a dossier that is not
+   * there, and `arguments_invalid` for an artefact that is not a manifest.
+   * The value is the reason the fake answers with; `null` means the report
+   * is answered, not refused.
+   */
+  qualityRefusal: null | 'chain_project_not_found' | 'artifact_not_found' | 'arguments_invalid' =
+    null
 
   /**
    * Whether the service refuses the figure run.
@@ -1503,29 +1500,17 @@ export class FakeApi {
     // deliverables are answered from the dossier the apply named.
     if (method === 'POST' && path === '/review/preview') {
       this.reviewPreviews += 1
-      if (this.refuseReview) {
-        return jsonResponse(403, {
-          reason: 'arguments_invalid',
-          message: 'no review decision stands for this round.',
-        })
-      }
       return jsonResponse(200, this.reviewPreview)
     }
 
     if (method === 'POST' && path === '/review/apply') {
       this.reviewApplies += 1
-      if (this.refuseReview) {
-        return jsonResponse(403, {
-          reason: 'arguments_invalid',
-          message: 'no review decision stands for this round.',
-        })
-      }
       // **A cancellation asked for while the round ran is the round's own
       // outcome.** The next apply after a cancel answers with the service's
       // `apply_cancelled`, and the flag is spent: the round after that runs
       // clean, the way the real service's per-round flag does.
-      if (this.applyInFlight) {
-        this.applyInFlight = false
+      if (this.applyCancelled) {
+        this.applyCancelled = false
         return jsonResponse(403, {
           reason: 'apply_cancelled',
           message:
@@ -1553,15 +1538,13 @@ export class FakeApi {
 
     if (method === 'POST' && path === '/review/apply/cancel') {
       this.reviewApplyCancels += 1
-      if (!this.applyInFlight) {
-        return jsonResponse(403, {
-          reason: 'arguments_invalid',
-          message:
-            'no apply round for this project is running, so there is nothing ' +
-            'to cancel. A cancellation is a request about a round in flight, ' +
-            'not a standing order for the next one.',
-        })
-      }
+      // **The cancel is a question about the request, not about the round.**
+      // The service accepts a cancellation whether a round is in flight or
+      // not: the flag stands for the project until the next apply reaches
+      // its first checkpoint, which it stops at — because "a flag that
+      // vanished before that round started would be a cancel that silently
+      // did nothing". So the fake plants the flag and says so.
+      this.applyCancelled = true
       return jsonResponse(200, {
         project_id: 'proj-lc-p4-cap',
         reason: 'cancelled from the delivery centre',
@@ -2202,8 +2185,8 @@ export class FakeApi {
         ],
       })
     }
-    if (this.refuseQualityWith !== null) {
-      const reason = this.refuseQualityWith
+    if (this.qualityRefusal !== null) {
+      const reason = this.qualityRefusal
       const message =
         reason === 'chain_project_not_found'
           ? `the store holds no paper project with the id ${projectId}.`

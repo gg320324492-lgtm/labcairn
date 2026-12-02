@@ -15,6 +15,7 @@ rather than the wall clock, and ids come from :func:`labcairn.core.ids.new_id`
 from __future__ import annotations
 
 import hashlib
+import shutil
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -34,7 +35,6 @@ from labcairn.core.ids import (
     TaskId,
     new_id,
 )
-from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.repository import Clock, TaskStore
 from labcairn.db.session import create_db_engine, create_session_factory
 from labcairn.material import ingest_bytes
@@ -263,29 +263,54 @@ def db_path(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def migrated_db(tmp_path: Path) -> Path:
+def migrated_db(migrated_database_template: Path, tmp_path: Path) -> Path:
     """A database migrated to head, at :func:`db_path`'s location.
 
     Takes ``tmp_path`` rather than :func:`db_path` on purpose. Fixtures imported
     into another module do not carry their own dependencies with them, so a
     fixture that builds on another fixture defined here would resolve in this
     module and then fail in the module that imported it. Every fixture below
-    therefore depends on ``tmp_path`` alone and does its own migrating.
+    therefore depends on ``tmp_path`` alone and builds its own database.
+
+    **It copies the session's migrated template rather than migrating again.**
+    The root ``conftest.py`` already migrates one database to head for the
+    whole session and hands it out as ``migrated_database_template``; copying
+    it costs a fraction of a millisecond where migrating costs about a second
+    and a half on a development machine and several times that on the CI's
+    Windows runner. **The copy is the same schema** — measured on 2026-12-02
+    against a fresh migration, the two agree on every table, index, trigger,
+    view, column, foreign key, on ``alembic_version`` and on the journal mode —
+    so a test that wants a database *at head* cannot tell the two apart.
+
+    **A test that is about the migration must still migrate.** This fixture is
+    for tests that want a database at head, not for tests that want to watch
+    it arrive there. ``tests/test_store_migrations.py`` is the one that does
+    the latter, and it calls ``upgrade_to_head`` itself.
     """
     path = db_path_for(tmp_path)
-    upgrade_to_head(path)
+    _copy_database(migrated_database_template, path)
     return path
 
 
 @pytest.fixture
-def env(tmp_path: Path) -> Iterator[StoreEnv]:
+def env(migrated_database_template: Path, tmp_path: Path) -> Iterator[StoreEnv]:
     """A migrated database, an engine on it, and a session factory.
 
     The engine is disposed at teardown so a Windows test run does not fail to
     remove ``tmp_path`` because a connection is still open on the file.
+
+    **The database is copied from the session's template, not migrated here.**
+    See :func:`migrated_db` for why, and for the measurement behind it: on the
+    CI's Windows runner this fixture's setup was **78% of the whole
+    platform's work**, and copying the template instead of migrating took the
+    nine heaviest files from 684 seconds to 146 seconds locally with every
+    witness in them still passing. The engine and the session are built on the
+    copy, so the copy is what the test sees — a test that needed a database
+    *migrated in front of it* would not be able to tell the difference, and
+    ``tests/test_store_migrations.py`` is where such a test lives.
     """
     path = db_path_for(tmp_path)
-    upgrade_to_head(path)
+    _copy_database(migrated_database_template, path)
     engine = create_db_engine(path)
     factory = create_session_factory(engine)
     session = factory()
@@ -294,6 +319,32 @@ def env(tmp_path: Path) -> Iterator[StoreEnv]:
     finally:
         session.close()
         engine.dispose()
+
+
+def _copy_database(template: Path, target: Path) -> Path:
+    """``target``, a copy of a database already at head.
+
+    **The copy is the point.** A test that wants a database at head does not
+    need the schema built in front of it; it needs the schema. Copying the
+    template gives each test its own database, exactly as migrating gave each
+    test its own database, and does it in a thousandth of the time.
+
+    **It copies rather than links, and it copies the bytes.** A hard link
+    would be one file under two names, and a test that wrote to it would be
+    writing to the next test's database.
+
+    **It is a local helper rather than the root ``conftest.py``'s
+    ``migrated_database_from``**, and the reason is a child process.
+    ``tests/test_drill_rewrite_interrupted.py`` and
+    ``tests/test_drill_interrupted_writes.py`` spawn a child interpreter that
+    puts ``tests/`` on its ``sys.path`` and imports this module — and the root
+    ``conftest.py`` is **not** on that path, so a module-level
+    ``from conftest import ...`` here made the child die with
+    ``ModuleNotFoundError: No module named 'conftest'``. The drill children
+    are the reason the helper lives here.
+    """
+    shutil.copy2(template, target)
+    return target
 
 
 def db_path_for(tmp_path: Path) -> Path:

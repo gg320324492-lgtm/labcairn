@@ -32,11 +32,35 @@ import { MOTION_ATTRIBUTE } from './motionState'
  * rule that quietly stops matching.
  */
 
-/** The stylesheet the workbench ships, without its comments. */
-const stylesheet = readFileSync(resolve(packageRoot, 'src', 'index.css'), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  '',
-)
+/**
+ * Every stylesheet the workbench ships, without its comments, in the order
+ * the manifest reads them.
+ *
+ * **Why the whole set and not one file.** The property this watches is
+ * about the stylesheet the browser reads, not about the file the rules
+ * happen to live in. The stylesheet is now split into layers — tokens,
+ * base, components, views — and the two reduced-motion rules live in
+ * `styles/base.css` because that is where the page's own rules live. A
+ * witness that read only `src/index.css` would watch a manifest of
+ * `@import` lines and find no rule in it, and would report that the
+ * product had no reduced-motion path at all.
+ *
+ * The order matters for the same reason it matters in the browser: the
+ * manifest's order is the order the layers are read in.
+ */
+const stylesheet: string = readManifest()
+
+/** The manifest's imports, resolved to the files they name, in order. */
+function readManifest(): string {
+  const manifest = resolve(packageRoot, 'src', 'index.css')
+  const text = readFileSync(manifest, 'utf8')
+  const imports = [...text.matchAll(/@import\s+['"]([^'"]+)['"]/g)].map((match) => match[1] ?? '')
+  const sources = [
+    text,
+    ...imports.map((path) => readFileSync(resolve(packageRoot, 'src', path), 'utf8')),
+  ]
+  return sources.join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+}
 
 /** One rule of the stylesheet: what it selects and what it declares. */
 interface Rule {

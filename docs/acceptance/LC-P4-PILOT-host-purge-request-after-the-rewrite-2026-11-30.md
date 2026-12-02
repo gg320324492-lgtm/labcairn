@@ -37,11 +37,11 @@ So there is no "state after the rewrite" on the host to measure yet, and the
 request's premise — that the rewrite "has just replaced" the commit id the
 request names — is **not true at the moment of writing**.
 
-**What the host serves, measured on 2026-11-30.** Both leaked objects are
+**What the host serves, measured on 2026-12-01.** Both leaked objects are
 still served by their ids: the delivery line's blob answers **HTTP 200** and
 `main`'s blob answers **HTTP 200** through the host's own git-blob API. The
 delivery leak's *commit* is the one that is gone: it is reachable from **0 of
-the host's 229 refs**, and its blob from **0** of them — that part of the
+the host's 223 refs**, and its blob from **0** of them — that part of the
 2026-11-28 measurement still holds.
 
 **And the finding that contradicts the brief.** The brief says the rewrite
@@ -57,7 +57,7 @@ the rewrite replaced.
 **What the request must therefore ask for.** Two objects, not one — the
 record the request lives in names a single blob and the measurement finds a
 second leak that the 2026-11-28 record already described but never put in
-the request: `main`'s leak, and it is reachable from **95 of the host's 229
+the request: `main`'s leak, and it is reachable from **87 of the host's 223
 refs** (§4). §5 is the request text; §6 is what it cannot promise.
 
 ---
@@ -76,10 +76,12 @@ git -C host.git fetch origin '+refs/pull/*/head:refs/pull/*/head' \
 git -C host.git fetch origin '+refs/pull/*/merge:refs/pull/*/merge'
 ```
 
-**229 refs**: 3 branches, 221 `refs/pull/*/head`, 2 `refs/pull/*/merge`.
-`git ls-remote origin` counted **227** — the two `merge` refs are the
-difference, and a fetch that takes only `head` **misses them**. Every
-reachability number below is over all **229**.
+**223 refs**, measured on 2026-12-01: 1 branch, 222 `refs/pull/*/head`, and
+**no** `refs/pull/*/merge` refs — the merge refs are gone, because the
+repository has no open pull request. The 2026-11-30 reading was 229 refs
+(3 branches, 221 `head`, 2 `merge`); **the difference is the rewrite and
+the branches it removed**, and every reachability number in §4 is the
+2026-12-01 reading.
 
 **The host's own API, as an independent check.** `gh api` against
 `repos/gg320324492-lgtm/labcairn` was used for the status codes and for a
@@ -191,14 +193,16 @@ with **no** Han run in it.
 
 ## 4. What the host's refs reach — the reason a purge can only go so far
 
-**Measured over all 229 refs.**
+**Measured over all 223 refs, on 2026-12-01.** The table below is that
+reading; the 2026-11-30 reading it replaced is in the record's own
+history, and the two differ because the rewrite landed and the host's refs
+moved with it.
 
 | id | refs reaching it | pull refs | branches |
 |---|---|---|---|
 | `a399bfb1…` (delivery leak, old) | **0** | 0 | 0 |
 | `ecdfb94c…` (delivery leak blob) | **0** | 0 | 0 |
-| `9c7eb191…` (delivery, clean) | **8** | 4 | 2 |
-| `e67269a…` (**`main`'s leak**) | **95** | **89** | 3 |
+| `e67269a…` (**`main`'s leak**) | **87** | **87** | **0** |
 
 **The delivery leak is unreachable and therefore purgeable.** Its commit is
 in no branch and no pull ref, and its blob is in no ref. The host's own
@@ -206,38 +210,40 @@ in no branch and no pull ref, and its blob is in no ref. The host's own
 request exists for.
 
 **`main`'s leak is not unreachable, and no purge request can make it so.**
-`e67269a…` is an ancestor of `origin/main`, of both other branches, of
-**89 pull refs** (pull requests #135 through #226 — every one merged after
-2026-11-01) and of both `refs/pull/*/merge` refs. **89 of the 229 refs
-reach it.** The host removes *unreachable* objects; an object that 89 refs
-reach is not a candidate, and rewriting `main` does not change that,
-because those pull refs are **old merged pull requests** whose heads are
-points in the pre-rewrite history — a rewrite of `main` does not move them.
+`e67269a…` is an ancestor of **87 pull refs** (pull requests #135 through
+#226, except #189, #190, #191, #192 and #215, which do not exist on the
+host) — **and of no branch at all.** The host removes *unreachable*
+objects; an object that 87 refs reach is not a candidate. **The rewrite
+of `main` did not move those pull refs**, because they are **old merged
+pull requests** whose heads are points in the pre-rewrite history — and
+that is why item 2 of the request asks for those refs to be deleted rather
+than for the object to be removed.
 
 **The 13 name-shaped blobs and what holds them.** Every one of the 13
 blobs with a name-shaped window is reachable from at least 60 pull refs. The
-sizes:
+sizes, **measured on 2026-12-01 against all 223 of the host's refs**:
 
 | the blob | the path | wide runs | refs reaching it |
 |---|---|---|---|
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/694f3e48bececf03d1d927b44e869e866ebba7b4 | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 102 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8 | `tests/docx_corpus.py` | 2 | 102 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/77898f6e43c7cb276f496e67773a6907e704ddc2 | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 102 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/b8573bc813a4fc24177d632164fc8c625cf3a0af | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 102 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/ea6be7e6959e5448544bf85be9e6f75fde9e8436 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 98 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/62b485c2825eebd95dc1b3d1af8eef80046abf78 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 95 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/44de832729708da443cf550eb6216262395bc88e | `tests/docx_corpus.py` | 2 | 93 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/0de145661a5c63a21bd67a0e0f2b8be7b7f30805 | `docs/acceptance/second-corpus-absorption.md` | 1 | 93 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/f300f07ba644b1e8954fe80175f99362abf7eed2 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 89 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/4494f21b77a3f9832de327b45cfb17312153ffc7 | `tests/docx_corpus.py` | 2 | 84 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/664d45d38d068897b91d36476469e859fb2f9a72 | `tests/docx_corpus.py` | 2 | 84 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/3575eeef3345149686611430c754d5715798e78b | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 67 |
-| the blob https://github.com/gg320324492-lgtm/labcairn/blob/3b9d273f63a8e0b3c10381746c540a685154f96b | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 66 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/694f3e48bececf03d1d927b44e869e866ebba7b4 | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 96 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8 | `tests/docx_corpus.py` | 2 | 96 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/77898f6e43c7cb276f496e67773a6907e704ddc2 | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 96 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/b8573bc813a4fc24177d632164fc8c625cf3a0af | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 96 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/ea6be7e6959e5448544bf85be9e6f75fde9e8436 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 92 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/62b485c2825eebd95dc1b3d1af8eef80046abf78 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 89 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/44de832729708da443cf550eb6216262395bc88e | `tests/docx_corpus.py` | 2 | 87 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/0de145661a5c63a21bd67a0e0f2b8be7b7f30805 | `docs/acceptance/second-corpus-absorption.md` | 1 | 87 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/f300f07ba644b1e8954fe80175f99362abf7eed2 | `docs/plans/LC-P2-11-task-breakdown.md` | 1 | 83 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/4494f21b77a3f9832de327b45cfb17312153ffc7 | `tests/docx_corpus.py` | 2 | 78 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/664d45d38d068897b91d36476469e859fb2f9a72 | `tests/docx_corpus.py` | 2 | 78 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/3575eeef3345149686611430c754d5715798e78b | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 61 |
+| the blob https://github.com/gg320324492-lgtm/labcairn/blob/3b9d273f63a8e0b3c10381746c540a685154f96b | `docs/adr/ADR-0014-paper-revision-provenance.md` | 1 | 60 |
 
-(The counts here are over the 227-ref fetch; with the two `merge` refs
-included they are 95 and 93 for the two `main`-reachable rows — the two
-figures differ by exactly the two merge refs, and the record this extends
-predates them.)
+(The counts are lower than the 2026-11-30 reading because the rewrite
+removed the three branches that reached them, and the two `merge` refs are
+gone as well. **Every blob is still reachable from pull refs**, which is
+why the request asks for those refs to be deleted rather than for the
+objects to be removed.)
 
 ---
 
@@ -252,7 +258,7 @@ said nothing about what a request can achieve. The text below:
   clean objects (§3) — a request naming them would ask for the removal of
   objects that carry nothing;
 - **states reachability per object**, because it differs: the delivery leak
-  is unreachable and purgeable, `main`'s leak is reached by 89 pull refs and
+  is unreachable and purgeable, `main`'s leak is reached by 87 pull refs and
   is not;
 - **does not claim the request will remove the exposure from `main`**, because
   it cannot (§6).
@@ -267,22 +273,24 @@ said nothing about what a request can achieve. The text below:
 > commit `a399bfb1331786bba5db4ecb9f49f064ee4a0a8e` (2026-11-27). This
 > commit was rewritten out of the branch that became `main`, and the blob is
 > **no longer reachable from any ref** in the repository — measured
-> 2026-11-30, against all 229 of the repository's refs (3 branches, 221
-> `refs/pull/*/head`, 2 `refs/pull/*/merge`). The repository still serves
+> 2026-12-01, against all 223 of the repository's refs (1 branch, 222
+> `refs/pull/*/head`). The repository still serves
 > the blob by its id, so it is in the object store and in whatever the host
 > caches in front of it. Please remove it from the object store.
 >
 > **2.** The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
 > `docs/acceptance/second-corpus-absorption.md`, last held by the commit
-> `0160ed57d385d08e6fb27d89d8e4c643e783cae7` (2026-11-01). This one is
-> **still reachable**: it is an ancestor of the default branch and of 89 of
-> the repository's pull-request refs, whose heads are points in the history
-> before a rewrite. We are preparing a rewrite of the default branch that
-> will take the name out of the branch's own history, but that rewrite does
-> not move those pull-request refs, so we are **not** asking you to remove
-> this object, because it is not yet unreachable and removing a reachable
-> object is not ours to ask for. We will come back for it once the
-> pull-request refs no longer reach it.
+> `e67269a0e6726a0afcc10aac2efae1313a946106` (2026-11-01). This one is
+> **still reachable**: the rewrite of the default branch has landed and took
+> the name out of that branch's own history, but **87 of the
+> repository's pull-request refs still reach it** — measured 2026-12-01
+> against all 223 of the repository's refs. Those refs are
+> `refs/pull/*/head` for the pull requests numbered **135 through 226**,
+> except **189, 190, 191, 192 and 215**, which do not exist on the host.
+> We are therefore **asking you to delete those 87 pull-request refs** (or
+> to dereference them), because that is the step that makes this object
+> unreachable — and once they are gone, this object is purgeable in the
+> same way as item 1. Please delete them together with item 1.
 >
 > **Note on ids.** A rewrite of the default branch re-hashes the commits
 > after the redaction point, so the two commits named above will have new
@@ -305,18 +313,20 @@ copy is under our control.
 objects is best-effort and it is the host's step, not ours. The request
 above is a request, not a receipt.
 
-**It cannot remove `main`'s leak.** 89 pull refs reach it (§4) and a rewrite
+**It cannot remove `main`'s leak.** 87 pull refs reach it (§4) and a rewrite
 of `main` does not move them: they are old merged pull requests whose heads
 are points in the pre-rewrite history. **Until those refs are gone or
 rewritten too, the leak's commit is reachable and is not a purge candidate**
-— and that is why item 2 of the request asks for nothing, rather than asking
-for something the host cannot do.
+— and that is why item 2 of the request asks for those refs to be deleted
+rather than for an object the host cannot remove.
 
-**It cannot promise the request survives the rewrite.** When the rewrite
-lands, `origin/main` will be a new tip, the branch tips move, and **89 of
-the 229 refs will still reach the old history**. The ids in §5 are correct
-for the state measured on 2026-11-30 and will need re-measuring after the
-push — a value that can change is re-measured, not carried forward.
+**The rewrite has landed, and the ids in §5 are measured after it.** The
+measurement in §4 and the request in §5 were both taken on 2026-12-01,
+against the host's refs as they are after the push: **223 refs** (1 branch,
+222 `refs/pull/*/head`, no `merge` refs), of which **87** reach `main`'s
+leak. The 2026-11-30 reading was 229 refs and 89 pull refs; **the rewrite
+and the branches it removed moved those numbers**, which is why they were
+re-measured rather than carried forward.
 
 **It cannot restore what a clone already holds.** A clone taken before the
 rewrite keeps the old objects; the rewrite does not reach it.
@@ -396,7 +406,11 @@ confirms an empty request -- every one of them turns an arm red.
 
 ## 8. What was measured when — and the record this corrects
 
-**Every number in this record describes the host as it stood on 2026-11-30**,
+**The reachability numbers and the request text were re-measured on
+2026-12-01**, after the rewrite landed, against the host's **223** refs
+(1 branch, 222 `refs/pull/*/head`) with `origin/main` =
+`f64811da6a5d48fe66453fed2eda86cbfbd95da0`. **The rest of this record
+describes the host as it stood on 2026-11-30**,
 measured against `origin/main` = `a0b4bbe68ed987950bed8fcca2ce40e3112fea9e`,
 `origin/claude/delivery-phase5` = `bca2ff0d1c0d4519a58d76b1e126d268d5deb96e`,
 `origin/claude/batch-22-cards` = `3fcaeaaca2eb450bb7b2c58781fce6867aa3d04f`,
@@ -449,6 +463,6 @@ It does not push the rewrite, and it does not file the request — that needs
 the owner's own account. It does not decide whether to close and reopen pull
 requests #225 and #226 against the rewritten `main`, which the sibling
 windows recorded as the owner's step. It does not decide what happens to the
-89 pull refs that reach `main`'s leak; it measures that they reach it.
+87 pull refs that reach `main`'s leak; it measures that they reach it.
 
 **It changes no product behaviour.** No file under `src/` was touched.

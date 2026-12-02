@@ -314,3 +314,34 @@ On this machine a clean one-shot run of the fixed preload renders the
 workbench (`hasBody`/`hasDoctype`/`hasRoot` true, one root child). **B9's
 formal closure still waits for the owner's re-run of the row on the target
 VM, per the SOP.**
+
+## Read 2026-12-02 — the cause re-measured, a residual closed, and the witness put in the gate
+
+The cause above was **re-measured rather than cited**, and the fix was found
+to have left a residual. Both findings, and the reason the tree's own
+witnesses never caught this, are in
+`LC-P3-05-blank-workbench-cause-and-witness-2026-12-02.md`.
+
+In short:
+
+- **The cause reproduces.** With the pre-fix preload (`3173955a^`) in place,
+  the tree's own closure rehearsal reads, over CDP on a real page:
+  `stripStatus` connected, `stripGuard` `401 session_required`, and
+  `hasBody` false, `hasDoctype` false, `hasRoot` false — every reading of
+  this drill's screenshot, reproduced.
+- **The 2026-11-21 fix left a residual.** Its timing rule lived in the
+  entry point, so only the entry point honoured it; `ensureStrip` still
+  mounted into `document.body || document.documentElement`, and an event
+  arriving while the parser was running still appended to
+  `documentElement` — the defect's own mechanism. The fix now states one
+  rule in one place: the strip is mounted into `document.body`, and only
+  once the document has a body.
+- **Why the tree's witnesses missed it.** The only witness that read the
+  page was `shell/scripts/rehearse-loop.mjs`, and **CI runs no rehearsal** —
+  `shell.yml` runs `node --test 'test/*.test.mjs'` and no workflow names
+  one — and no `shell/test/` case watched the preload's DOM mount at all.
+  Every check CI ran read the strip, and the strip survives the defect.
+  `shell/test/preload-mount.test.mjs` now watches the property in the gate.
+
+**B9's formal closure still waits for the owner's re-run of the row on the
+target VM, per the SOP.** This read changes nothing about that.

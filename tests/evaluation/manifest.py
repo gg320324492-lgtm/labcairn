@@ -815,6 +815,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the exposure, with the tree's own rule; the revisions the records cite,
     # and whether they exist in the tree the publish leaves behind.
     "test_verify_publish.py": (REPOSITORY_CLASS, "repository-gate"),
+    # The refs a clone cannot reach but this machine holds: the storage
+    # surface the published witness does not measure, watched so that a ref
+    # that grows there is reported rather than discovered later.
+    "test_local_ref_exposure.py": (REPOSITORY_CLASS, "repository-gate"),
     # What a store a dead writer left is, and what the next connection may assume.
     "test_store_crash_recovery.py": ("integration", "migrations"),
     # The rehearsal of the pilot workspace's migration, and the owner's operation.
@@ -850,13 +854,16 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the prose around it is still searched — in every place that runs an
     # identifier-shape scan. The runner-only failures: the tree names the
     # environment each machine-coupled witness needs, so a failure in one
-    # of them reads as the machine's state rather than the tree's.
+    # of them reads as the machine's state rather than the tree's. The
+    # wholesale overwrite: an operation that takes a machinery file whole
+    # is checked against what it undid — the blob it overwrites is named.
     # Their clause is the repository gates, because they watch the
     # repository's own documents and the repository's own witnesses.
     "test_next_batch_anchor_staleness.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_merge_review.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_quoted_material.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_next_batch_runner_only_failures.py": (REPOSITORY_CLASS, "repository-gate"),
+    "test_next_batch_wholesale_overwrite.py": (REPOSITORY_CLASS, "repository-gate"),
     # The measurement environment: a whole-suite count is a measurement of
     # an environment measuring a tree, so the environment has to be the one
     # the tree declares — the dependency closure, the dev group, the type
