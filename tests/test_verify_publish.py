@@ -45,8 +45,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Final
 
@@ -166,6 +169,11 @@ def _build_fixture(root: Path) -> dict[str, str]:
     _write(source, "tests/test_record_citations.py", judge)
     _write(source, "docs/UPSTREAM_REFERENCES.md", "| project | revision |\n|---|---|\n")
     _write(source, "README.md", "# The fixture\n")
+    # **The fixture's own reading of the required status checks.** The
+    # mechanism reads the *candidate's* reading of them, and the candidate
+    # here is the fixture -- so the fixture carries one, and it is this
+    # tree's own reading rather than a list invented here.
+    _write(source, "docs/ci/required-checks-reading.json", FIXTURE_REQUIRED_READING)
     base = _commit(source, "The base commit")
 
     # **The old published line**: ``main``, carrying a name-shaped run.
@@ -363,6 +371,23 @@ FIXTURE_GITIGNORE: Final[str] = """__pycache__/
 .venv/
 .pytest_cache/
 """
+
+
+#: The fixture's own reading of the required status checks.
+#:
+#: **The fixture carries a reading of its own**, because the mechanism
+#: reads the *candidate's* reading and the candidate here is the fixture.
+#: A tree with no reading is a tree the host's answer cannot be judged
+#: against -- so the fixture has one.
+#:
+#: **It is this tree's own reading, copied.** The fixture is a stand-in
+#: for the tree that would be published, and the contexts the host's
+#: protection waits for are the tree's. A fixture that named contexts of
+#: its own inventing would make the arms test a list the tree does not
+#: hold, and the reading is the tree's own record of the host's setting.
+FIXTURE_REQUIRED_READING: Final[str] = (
+    REPO_ROOT / "docs" / "ci" / "required-checks-reading.json"
+).read_text(encoding="utf-8")
 
 
 #: The fixture's manifest. It declares **no runtime dependency**, so the
@@ -1157,3 +1182,540 @@ def test_the_mechanism_leaves_nothing_in_the_tree_it_measures(
     assert not (fixture / ".pytest_cache").exists(), (
         "the run left a pytest cache inside the tree it measures"
     )
+
+
+# ---------------------------------------------------------------------------
+# The seventh verdict: has a CI run on the host covered the candidate?
+#
+# **The host is a service this file makes up.** The tool asks the host
+# about a commit, and the witness needs to answer -- so the witness runs a
+# service on localhost and points the tool at it. That is the shape
+# `tests/test_purge_confirmation.py` already uses for the same reason:
+# the tool talks to a host over a socket, so the witness needs a real
+# address to talk to, and one that can be scripted.
+#
+# **The four states are each made deliberately**, so that the arm for each
+# is a different tree's answer rather than the same one twice.
+# ---------------------------------------------------------------------------
+
+
+class _ScriptedHost:
+    """A service on localhost whose answers about commits the witness writes down.
+
+    **A socket, not a stub.** The tool runs `gh api` as a subprocess
+    against it, so it needs a real address, and this is one.
+
+    **The answers are keyed by the commit's SHA**, and the body the
+    service sends is the host's own JSON shape -- `total_count` and
+    `check_runs` -- so the tool reads what the real API returns rather
+    than something only this witness understands.
+    """
+
+    def __init__(self, answers: dict[str, tuple[int, str]]) -> None:
+        self._answers = dict(answers)
+        self.requests: list[str] = []
+        self._lock = threading.Lock()
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread.start()
+
+    @property
+    def origin(self) -> str:
+        """The address this service answers on."""
+        address = self._server.server_address
+        host = address[0].decode() if isinstance(address[0], bytes) else address[0]
+        return f"http://{host}:{address[1]}"
+
+    def stop(self) -> None:
+        """Stop answering."""
+        self._server.shutdown()
+        self._server.server_close()
+        self._thread.join(timeout=10)
+
+    def _handler(self) -> type[BaseHTTPRequestHandler]:
+        service = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args: Any) -> None:
+                """The service says nothing; the witness reads what it was asked."""
+
+            def do_GET(self) -> None:
+                """Answer one ask of the host."""
+                with service._lock:
+                    service.requests.append(self.path)
+                sha = _sha_in_path(self.path)
+                status, body = service._answers.get(sha, (404, '{"message":"Not Found"}'))
+                payload = body.encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        return Handler
+
+
+def _sha_in_path(path: str) -> str:
+    """The commit the path asks about, or nothing."""
+    match = re.search(r"/commits/([0-9a-fA-F]{7,40})/", path)
+    return match.group(1) if match else ""
+
+
+def _check_body(runs: list[tuple[str, str, str]]) -> str:
+    """The host's own JSON shape for a set of check runs.
+
+    **The shape is the real API's**, so the tool reads what the host
+    really answers. Each entry is the context's name, its status and its
+    conclusion.
+    """
+    entries = []
+    for name, status, conclusion in runs:
+        entries.append(
+            {
+                "name": name,
+                "status": status,
+                "conclusion": conclusion,
+                "started_at": "2026-12-02T08:28:56Z",
+            }
+        )
+    return json.dumps({"total_count": len(entries), "check_runs": entries})
+
+
+def _required_contexts() -> list[str]:
+    """The tree's own reading of the required status checks."""
+    record = json.loads(
+        (REPO_ROOT / "docs" / "ci" / "required-checks-reading.json").read_text(encoding="utf-8")
+    )
+    contexts = record["required_contexts"]
+    assert isinstance(contexts, list) and contexts
+    return [str(name) for name in contexts]
+
+
+def _green_runs() -> list[tuple[str, str, str]]:
+    """Every required context, successful."""
+    return [(name, "completed", "success") for name in _required_contexts()]
+
+
+def _host_coverage(
+    source: Path,
+    work: Path,
+    candidate: str,
+    host: _ScriptedHost,
+    *extra: str,
+) -> dict[str, Any]:
+    """The tool's report, asked about a fake host.
+
+    **The tool is told where the host is.** `--host-api` is the tree's
+    own way of saying "ask this address instead of the real one", and it
+    is there so that this witness can be run without the network.
+    """
+    finished = _run_tool(
+        source,
+        work,
+        "--candidate",
+        candidate,
+        "--json",
+        "--host-api",
+        host.origin,
+        "--host",
+        "owner/name",
+        *extra,
+    )
+    parsed: Any = json.loads(finished.stdout)
+    assert isinstance(parsed, dict), "the tool's report is not a JSON object"
+    return parsed
+
+
+def _verdict(report: dict[str, Any], name: str) -> dict[str, Any]:
+    """The verdict with this name."""
+    verdicts: list[dict[str, Any]] = list(report.get("verdicts", []))
+    for verdict in verdicts:
+        if verdict.get("name") == name:
+            return verdict
+    raise AssertionError(f"the report carries no verdict named {name!r}")
+
+
+#: The name of the seventh verdict.
+COVERAGE_VERDICT: Final[str] = "a successful CI run on the host covers the candidate"
+
+
+def test_a_green_host_run_passes_the_verdict(tmp_path: Path) -> None:
+    """A candidate the host has a green run for is reported as green.
+
+    **The arm is the other half of the ones below.** A mechanism that
+    reported "red" over every commit would be a mechanism nobody would
+    run, and a green report has to be green for a reason.
+
+    **The same fake host, the same commit, and every required context
+    successful.** So the difference between this arm and the red one is
+    the host's answer and nothing else.
+
+    **The mutation.** Making the mechanism treat a successful required
+    context as a failure makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    host = _ScriptedHost({candidate: (200, _check_body(_green_runs()))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert verdict["passed"], f"a green host run was reported as a failure: {verdict}"
+    coverage = report["coverage"]
+    assert coverage["state"] == "green", f"the coverage is not green: {coverage}"
+    assert coverage["checked"] == len(_required_contexts()), (
+        f"the coverage checked the wrong number of contexts: {coverage}"
+    )
+    assert coverage["succeeded"] == coverage["checked"], coverage
+
+
+def test_a_red_host_run_fails_the_verdict_and_names_the_contexts(
+    tmp_path: Path,
+) -> None:
+    """A candidate the host has a red run for is reported as red, and named.
+
+    **The names are the report's whole value.** A verdict that said only
+    "red" would send the reader to the host and ask it again; a verdict
+    that names the contexts that failed says which runners failed and
+    which shards.
+
+    **The mutation.** Making the mechanism drop the red contexts' names
+    makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    contexts = _required_contexts()
+    runs = [(name, "completed", "success") for name in contexts]
+    runs[0] = (contexts[0], "completed", "failure")
+    runs[3] = (contexts[3], "completed", "failure")
+    host = _ScriptedHost({candidate: (200, _check_body(runs))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert not verdict["passed"], f"a red host run was reported as a pass: {verdict}"
+    coverage = report["coverage"]
+    assert coverage["state"] == "red", f"the coverage is not red: {coverage}"
+    assert list(coverage["red_contexts"]) == [contexts[0], contexts[3]], (
+        f"the red contexts were not named: {coverage}"
+    )
+    assert contexts[0] in verdict["detail"], (
+        f"the verdict does not name the context that failed: {verdict}"
+    )
+
+
+def test_a_commit_the_host_does_not_have_is_never_ran_not_red(
+    tmp_path: Path,
+) -> None:
+    """A commit the host does not have is reported as *never ran*, not as red.
+
+    **This is the state a candidate is in before it is pushed**, so the
+    tool has to say it plainly: the tip has never been on the host, so no
+    run has ever reported on it. **Saying "red" instead would send the
+    reader to look for a broken build that was never started**, and
+    saying "cannot tell" would send the reader to look for a network that
+    was never asked.
+
+    **The distinction is the host's own answer.** The host answers 422
+    for a commit it does not have, and that one status code is the whole
+    answer -- the same rule the purge confirmation follows, where 404 is
+    the only answer that means gone.
+
+    **The mutation.** Making the mechanism report 422 as "red", or as
+    "cannot tell", makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    host = _ScriptedHost({candidate: (422, '{"message":"No commit found for SHA"}')})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert not verdict["passed"], f"a commit the host never had was reported as a pass: {verdict}"
+    coverage = report["coverage"]
+    assert coverage["state"] == "never_ran", (
+        f"a commit the host does not have was not reported as never-ran: {coverage}"
+    )
+    assert coverage["status_code"] == 422, coverage
+    assert "no ci run has ever reported on it" in verdict["detail"].lower(), (
+        f"the verdict does not say no run has ever reported on the commit: {verdict}"
+    )
+    assert not re.search(r"\bred\b", verdict["detail"].lower()), (
+        f"the verdict calls a commit that never ran red: {verdict}"
+    )
+
+
+def test_a_commit_the_host_has_and_has_never_run_is_never_ran_not_red(
+    tmp_path: Path,
+) -> None:
+    """A commit the host has, with no run on it, is *never ran* too.
+
+    **This is the second shape of "never ran", and it is the one the
+    first measurement missed.** The host answers 200 with an empty list
+    of check runs for a commit it has and has never built anything on --
+    and a mechanism that read that as "red" would send the reader to look
+    for a broken build that was never started.
+
+    **It was measured, not imagined.** On 2026-12-02 the local `main`
+    tip was on the host and had **no** run at all, and the first version
+    of this mechanism called it red. The arm makes that shape.
+
+    **The mutation.** Making the mechanism read an empty check-run list as
+    "red" makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    host = _ScriptedHost({candidate: (200, _check_body([]))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert not verdict["passed"], f"a commit with no run on it was reported as a pass: {verdict}"
+    coverage = report["coverage"]
+    assert coverage["state"] == "never_ran", (
+        f"a commit the host has never run was not reported as never-ran: {coverage}"
+    )
+    assert coverage["status_code"] == 200, coverage
+    assert not re.search(r"\bred\b", verdict["detail"].lower()), (
+        f"the verdict calls a commit that never ran red: {verdict}"
+    )
+
+
+def test_a_host_that_cannot_be_asked_is_cannot_tell_not_never_ran(
+    tmp_path: Path,
+) -> None:
+    """A host that cannot be reached is *cannot tell*, and not *never ran*.
+
+    **The two failures are told apart because they send the reader to
+    different places.** "Never ran" is a fact about the commit: the host
+    said it does not have that SHA. "Cannot tell" is a fact about our
+    ability to ask: the host was never asked. A reader who is told
+    "never ran" when the real answer is "cannot tell" goes looking for a
+    commit that was never pushed when the fault was the network.
+
+    **The mutation.** Making the mechanism report every non-200 answer as
+    "never ran" makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    host = _ScriptedHost({candidate: (401, '{"message":"Bad credentials"}')})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert not verdict["passed"], (
+        f"a host that could not be asked was reported as a pass: {verdict}"
+    )
+    coverage = report["coverage"]
+    assert coverage["state"] == "cannot_tell", (
+        f"a host that could not be asked was not reported as cannot-tell: {coverage}"
+    )
+    assert "never ran" not in verdict["detail"].lower(), (
+        f"a host that could not be asked was reported as never-run: {verdict}"
+    )
+    assert "could not be asked" in verdict["detail"].lower(), (
+        f"the verdict does not say the host could not be asked: {verdict}"
+    )
+
+
+def test_a_required_check_that_has_not_reported_is_not_a_pass(tmp_path: Path) -> None:
+    """A required context the host has not reported on is not a green.
+
+    **A check that did not run is not a check that passed.** The host
+    reports `skipped` for the contexts a scheduled run does not perform,
+    and a required context that has not reported at all is a context the
+    host's protection is still waiting for. **Counting either as a pass
+    would call a commit green that the host itself would not accept.**
+
+    **The mutation.** Making the mechanism treat a missing required
+    context as a pass makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    contexts = _required_contexts()
+    runs = [(name, "completed", "success") for name in contexts[:-1]]
+    host = _ScriptedHost({candidate: (200, _check_body(runs))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert not verdict["passed"], (
+        f"a commit missing a required check was reported as a pass: {verdict}"
+    )
+    coverage = report["coverage"]
+    assert coverage["state"] == "red", f"the coverage is not red: {coverage}"
+    assert list(coverage["absent_contexts"]) == [contexts[-1]], coverage
+
+
+def test_a_skipped_required_check_is_not_a_pass(tmp_path: Path) -> None:
+    """A required context the host *skipped* is not a green.
+
+    **The host reports `skipped` for the contexts a scheduled run does
+    not perform** -- `evaluation` is scheduled-only and `lint` and the
+    shards are not -- so a verdict that counted `skipped` as a pass would
+    call a scheduled commit green when the host's protection would not
+    accept it.
+
+    **The mutation.** Making the mechanism count `skipped` as `success`
+    makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    contexts = _required_contexts()
+    runs: list[tuple[str, str, str]] = []
+    for name in contexts:
+        runs.append((name, "completed", "skipped" if name == contexts[0] else "success"))
+    host = _ScriptedHost({candidate: (200, _check_body(runs))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert not verdict["passed"], f"a skipped required check was reported as a pass: {verdict}"
+    coverage = report["coverage"]
+    assert coverage["state"] == "red", f"the coverage is not red: {coverage}"
+    assert list(coverage["red_contexts"]) == [contexts[0]], coverage
+
+
+def test_the_latest_report_of_a_context_is_the_one_that_counts(
+    tmp_path: Path,
+) -> None:
+    """When the host reports a context twice, the later report is the one.
+
+    **The host accumulates check runs for a commit.** A commit that was
+    built twice -- a push and a pull request, or a re-run -- carries two
+    reports of the same context, and the later one is the one the host's
+    protection reads. So a verdict that took the *first* report would
+    call a re-run red when the host calls it green.
+
+    **The order is the host's, and the mechanism does not re-sort it.**
+
+    **The mutation.** Making the mechanism take the first report of each
+    name instead of the last makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    contexts = _required_contexts()
+    runs: list[tuple[str, str, str]] = []
+    for name in contexts:
+        runs.append((name, "completed", "failure"))
+    for name in contexts:
+        runs.append((name, "completed", "success"))
+    host = _ScriptedHost({candidate: (200, _check_body(runs))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    coverage = report["coverage"]
+    assert coverage["state"] == "green", (
+        f"the later report of each context was not the one that counted: {coverage}"
+    )
+
+
+def test_the_required_checks_are_read_from_the_trees_own_reading(
+    tmp_path: Path,
+) -> None:
+    """The contexts judged are the tree's own reading, and not a copy.
+
+    **A second list of the seventeen contexts would drift** from the
+    host's protection, and a drifted list judges a commit against
+    contexts the host does not wait for -- a verdict that is red for the
+    wrong reason, and a verdict nobody trusts. So the list is read from
+    ``docs/ci/required-checks-reading.json``, which the tree already
+    holds and already watches.
+
+    **The arm checks the reading is used, and not a copy of it.** It
+    removes a context from the tree's own reading, and the mechanism must
+    stop judging that context.
+
+    **The mutation.** Making the mechanism carry its own list of contexts
+    makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    module = _load_witness_module()
+
+    contexts = _required_contexts()
+    assert module.required_contexts(fixture) == tuple(contexts), (
+        "the mechanism does not read the tree's own reading of the required checks"
+    )
+
+    # **The tree's own reading, with one context removed.** The tree is
+    # the fixture, and the mechanism reads the *candidate's checkout* --
+    # so the change is **committed**, because a file that is only edited
+    # in the working tree is not in the checkout the mechanism reads.
+    record_path = fixture / "docs" / "ci" / "required-checks-reading.json"
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    record["required_contexts"] = [name for name in contexts if name != contexts[0]]
+    record_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    _commit(fixture, "The fixture's reading names one context fewer")
+    candidate = _git(fixture, "rev-parse", "HEAD").strip()
+
+    runs = [(name, "completed", "success") for name in contexts]
+    host = _ScriptedHost({candidate: (200, _check_body(runs))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host)
+    finally:
+        host.stop()
+
+    coverage = report["coverage"]
+    assert coverage["checked"] == len(contexts) - 1, (
+        f"the mechanism judged a context the tree's reading no longer names: {coverage}"
+    )
+    assert contexts[0] not in coverage["red_contexts"], coverage
+
+
+def test_the_host_is_not_asked_when_the_caller_says_not_to(tmp_path: Path) -> None:
+    """The host is not asked when the caller declines the question.
+
+    **The other five verdicts can be made without a network, and a
+    caller who only wants those must not be held up by a host that is
+    slow or absent.** So the question can be declined, and the verdict
+    then says the host was not asked -- which fails, because a publish
+    that was not measured is a publish that is not yet good.
+
+    **The mutation.** Making the mechanism ask the host even when the
+    caller declined it makes this arm red.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+    host = _ScriptedHost({candidate: (200, _check_body(_green_runs()))})
+    try:
+        report = _host_coverage(fixture, tmp_path / "work", candidate, host, "--no-host-coverage")
+    finally:
+        host.stop()
+
+    assert host.requests == [], (
+        f"the host was asked although the caller declined the question: {host.requests}"
+    )
+    verdict = _verdict(report, COVERAGE_VERDICT)
+    assert not verdict["passed"], (
+        f"a publish that was not measured against the host was reported as a pass: {verdict}"
+    )
+    assert "not asked" in verdict["detail"], verdict

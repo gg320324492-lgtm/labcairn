@@ -58,6 +58,7 @@ material the exposure witness exists to keep out of the tree.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -663,12 +664,335 @@ def _now() -> float:
     return time.monotonic()
 
 
+#: The tree's own reading of branch protection's required status checks.
+#: **Read, never written.** A second copy of the list would drift from the
+#: host's protection, and a drifted copy would judge a commit against
+#: contexts the host does not wait for -- which is a verdict that is red
+#: for the wrong reason, and a verdict nobody trusts.
+REQUIRED_CHECKS_RECORD: Final[Path] = Path("docs/ci/required-checks-reading.json")
+
+#: The status code that means **the host does not have that commit**.
+#:
+#: **This is the answer that means "never ran", and it is the whole
+#: answer.** The host says ``No commit found for SHA: …`` -- 422 -- when
+#: the commit was never pushed, and the check runs of a commit the host
+#: has never seen are empty by definition. **A commit that has never been
+#: on the host cannot have had a run report on it**, so this one status
+#: code settles the question.
+NOT_ON_HOST_STATUS: Final[int] = 422
+
+#: The status code that means the host answered and the commit is there.
+HOST_ANSWERED_STATUS: Final[int] = 200
+
+#: The bound on asking the host. **A wait with no deadline is a hang
+#: waiting for a cause**, and the tree's own rule about that is stated in
+#: ``tests/deadline_support.py``.
+HOST_TIMEOUT_SECONDS: Final[float] = 120.0
+
+#: The row marker. **The body is reduced by ``jq`` inside ``gh``**, so the
+#: tool reads a status line and a table of rows -- and never a body.
+_ROW_MARKER: Final[str] = "CIROW"
+
+
+@dataclass
+class HostCheck:
+    """One check the host reported for a commit."""
+
+    name: str
+    status: str
+    conclusion: str
+
+    @property
+    def succeeded(self) -> bool:
+        """Whether this check passed.
+
+        **Only ``success`` counts.** ``skipped`` is not a pass, and
+        ``neutral`` is not a pass: a required context that did not run is
+        a required context the host has not been satisfied by. The
+        distinction matters because the host reports ``skipped`` for
+        contexts a scheduled run does not perform, and a verdict that
+        counted ``skipped`` as a pass would call a commit green that the
+        host's own protection would not accept.
+        """
+        return self.conclusion == "success"
+
+
+@dataclass
+class HostCoverage:
+    """What the host says about a commit, and what it does not say.
+
+    **The four outcomes are told apart, because they are four different
+    facts.**
+
+    * ``green`` -- every required context succeeded.
+    * ``red`` -- the host has the commit and a required context did not
+      succeed. ``red_contexts`` names them.
+    * ``never_ran`` -- no run has ever reported on this commit. **Either
+      the host does not have the commit at all (422), or it has the
+      commit and has never run anything on it** (no check runs at all).
+      Both are the same fact about the *commit*: no run has reported on
+      it.
+    * ``cannot_tell`` -- the host could not be asked: no ``gh``, no
+      credentials, a refused connection, a timeout, a status code that
+      means neither "the commit is there" nor "the commit is not there".
+
+    **The distinction between ``never_ran`` and ``cannot_tell`` is the
+    point of this class.** "Never ran" is a fact about the *commit*,
+    learned from the host's own answers: the host says it does not have
+    that SHA, or it has it and has run nothing on it. "Cannot tell" is a
+    fact about *our ability to ask*: the request never reached an answer
+    about the commit. **A report that called the second one the first
+    would send the reader to look for a commit that was never pushed
+    when the real fault was the network**, and a report that called the
+    first one the second would send the reader to look for a network that
+    was never asked.
+    """
+
+    state: str = "cannot_tell"
+    commit: str = ""
+    checked: int = 0
+    succeeded: int = 0
+    red_contexts: tuple[str, ...] = ()
+    absent_contexts: tuple[str, ...] = ()
+    note: str = ""
+    status_code: int | None = None
+
+    @property
+    def green(self) -> bool:
+        """Whether every required context succeeded."""
+        return self.state == "green"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "state": self.state,
+            "commit": self.commit,
+            "checked": self.checked,
+            "succeeded": self.succeeded,
+            "red_contexts": list(self.red_contexts),
+            "absent_contexts": list(self.absent_contexts),
+            "note": self.note,
+            "status_code": self.status_code,
+        }
+
+
+def required_contexts(tree: Path) -> tuple[str, ...]:
+    """The required status checks, **read from the tree's own reading**.
+
+    **The reading is not copied.** A second list of the seventeen contexts
+    would drift from the host's protection, and a drifted list judges a
+    commit against contexts the host does not wait for. The tree already
+    holds a reading of branch protection, taken from the host and recorded
+    with the revision it was read at, and this reads that.
+    """
+    record = tree / REQUIRED_CHECKS_RECORD
+    if not record.is_file():
+        raise FileNotFoundError(
+            f"the tree holds no reading of the required checks at "
+            f"{REQUIRED_CHECKS_RECORD}, so the host's answer cannot be judged"
+        )
+    data = json.loads(record.read_text(encoding="utf-8"))
+    contexts = data.get("required_contexts")
+    if not isinstance(contexts, list) or not contexts:
+        raise ValueError(
+            f"{REQUIRED_CHECKS_RECORD} names no required contexts, so the "
+            "host's answer cannot be judged"
+        )
+    return tuple(str(name) for name in contexts)
+
+
+def _status_code(output: str) -> int | None:
+    """The HTTP status code ``gh api --include`` printed, or nothing.
+
+    **The status line is the whole answer, and the body is never read.**
+    The status code is on the first line of stdout -- ``HTTP/2.0 200 OK``
+    -- and everything after it is the body, which this drops on the floor
+    for the same reason the purge confirmation does: a body can carry
+    material this tree exists to keep out of it.
+
+    The code is parsed from the line rather than read from the body's
+    ``"status"`` field, because the body's field is the body.
+    """
+    for line in output.splitlines():
+        stripped = line.strip()
+        if not stripped.upper().startswith("HTTP/"):
+            continue
+        parts = stripped.split()
+        if len(parts) < 2 or not parts[1].isdigit():
+            continue
+        return int(parts[1])
+    return None
+
+
+def _rows(output: str) -> list[HostCheck]:
+    """The check rows ``gh`` printed, read from the reduced output.
+
+    **The rows are what ``jq`` left behind, not a body.** The ``jq``
+    program is part of the ask, so the fields that reach this module are
+    the three that are the measurement -- the context's name, the run's
+    status and its conclusion.
+    """
+    checks: list[HostCheck] = []
+    for line in output.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith(_ROW_MARKER + "\t"):
+            continue
+        fields = stripped.split("\t")
+        if len(fields) < 4:
+            continue
+        checks.append(HostCheck(name=fields[1], status=fields[2], conclusion=fields[3]))
+    return checks
+
+
+def _latest_by_name(checks: list[HostCheck]) -> dict[str, HostCheck]:
+    """The latest report of each context.
+
+    **The host accumulates check runs for a commit.** A commit that was
+    built twice -- a push and a pull request, or a re-run -- carries two
+    reports of the same context, and the later one is the one the host's
+    protection reads. So the **last** report of each name wins, which is
+    the order the host returns them in.
+
+    **The order is the host's, and this does not re-sort it.** A tool
+    that sorted the rows by its own key would be reading an order the
+    host did not give, and the host's order is the one that answers the
+    question.
+    """
+    latest: dict[str, HostCheck] = {}
+    for check in checks:
+        latest[check.name] = check
+    return latest
+
+
+def measure_host_coverage(
+    commit: str,
+    tree: Path,
+    *,
+    slug: str,
+    api_base: str = "https://api.github.com",
+    timeout: float = HOST_TIMEOUT_SECONDS,
+) -> HostCoverage:
+    """Ask the host whether a CI run covered *commit*.
+
+    **The host's answer, or the reason there is none.** Nothing here is
+    inferred from the local tree: the local tree cannot know what the host
+    has run, and a publish that trusts the local tree's own opinion is the
+    publish of 2026-12-01 again.
+
+    **The ask is bounded.** It goes through the tree's own
+    :func:`bounded_run`, so a host that never answers ends the wait with
+    a stated reason rather than a hang.
+    """
+    coverage = HostCoverage(commit=commit)
+
+    try:
+        contexts = required_contexts(tree)
+    except (FileNotFoundError, ValueError) as error:
+        coverage.state = "cannot_tell"
+        coverage.note = f"the tree holds no reading of the required checks: {error}"
+        return coverage
+
+    url = (
+        api_base.rstrip("/") + "/repos/" + slug + "/commits/" + commit + "/check-runs?per_page=100"
+    )
+    command = [
+        "gh",
+        "api",
+        "--include",
+        "--jq",
+        ('.check_runs[]? | "' + _ROW_MARKER + '\\t\\(.name)\\t\\(.status)\\t\\(.conclusion)"'),
+        url,
+    ]
+    try:
+        finished = bounded_run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding=PYTHON_OUTPUT_ENCODING,
+            errors=CHILD_OUTPUT_ERRORS,
+            timeout=timeout,
+            check=False,
+        )
+    except FileNotFoundError:
+        coverage.state = "cannot_tell"
+        coverage.note = "the host was not asked: `gh` is not on this machine"
+        return coverage
+    except Exception as error:  # pragma: no cover - the deadline's own error
+        coverage.state = "cannot_tell"
+        coverage.note = f"the host was not asked: {error}"
+        return coverage
+
+    status = _status_code(finished.stdout)
+    coverage.status_code = status
+
+    if status == NOT_ON_HOST_STATUS:
+        # **The host does not have this commit.** No run has ever reported
+        # on it, and this is the answer that says so -- not a guess from
+        # an empty list, which the host also returns for a commit it has
+        # and has never run anything on.
+        coverage.state = "never_ran"
+        coverage.note = "the host does not have this commit, so no CI run has ever reported on it"
+        return coverage
+
+    if status != HOST_ANSWERED_STATUS:
+        coverage.state = "cannot_tell"
+        coverage.note = (
+            f"the host answered with status {status}, which is neither the "
+            "commit being there nor the commit being absent, so the answer "
+            "cannot be read"
+        )
+        return coverage
+
+    checks = _rows(finished.stdout)
+    if not checks:
+        # **The host has the commit and has run nothing on it.** This is
+        # the same fact as the 422 above -- no run has ever reported on
+        # this commit -- reached by a different answer, and it is told as
+        # the same thing for the same reason: a reader told "red" here
+        # would go looking for a broken build that was never started.
+        coverage.state = "never_ran"
+        coverage.note = (
+            "the host has this commit and has reported no CI run on it, so "
+            "no run has ever covered it"
+        )
+        return coverage
+
+    latest = _latest_by_name(checks)
+    required = [name for name in contexts if name in latest]
+    absent = tuple(name for name in contexts if name not in latest)
+    coverage.checked = len(required)
+    coverage.succeeded = sum(1 for name in required if latest[name].succeeded)
+    coverage.absent_contexts = absent
+    coverage.red_contexts = tuple(name for name in required if not latest[name].succeeded)
+
+    if absent:
+        # **A required context the host has not reported on is not a
+        # pass.** It is a context the host's protection is still waiting
+        # for, so the commit is not green.
+        coverage.state = "red"
+        coverage.note = f"{len(absent)} required check(s) have not reported on this commit"
+        return coverage
+    if coverage.red_contexts:
+        coverage.state = "red"
+        coverage.note = f"{len(coverage.red_contexts)} required check(s) did not succeed"
+        return coverage
+    coverage.state = "green"
+    coverage.note = f"all {len(required)} required check(s) succeeded"
+    return coverage
+
+
 __all__ = [
+    "HOST_ANSWERED_STATUS",
     "LINT_COMMAND",
+    "NOT_ON_HOST_STATUS",
+    "REQUIRED_CHECKS_RECORD",
     "WITNESS_SUBSET",
+    "HostCheck",
+    "HostCoverage",
     "WitnessFinding",
     "WitnessRun",
     "build_environment",
+    "measure_host_coverage",
+    "required_contexts",
     "run_witnesses",
     "witness_subset",
 ]
