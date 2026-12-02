@@ -90,3 +90,38 @@ Its pin names the three blobs the `refs/codex` checkpoint carries, so a
 reader is told *which* ref grew rather than handed a bare number. Mutation-
 checked on 2026-12-01: a temporary storage ref carrying one name-shaped
 blob turned both arms red, and was deleted.
+
+## What is still red, and the one command that clears it
+
+**Two witnesses are red on purpose**, and they are red because a cost was
+not measured rather than because one was wrong:
+
+- `test_the_recorded_costs_cover_every_test_file` — this witness and
+  `tests/test_next_batch_wholesale_overwrite.py` are new test files, and a
+  file that has never been measured has **no cost** in the shard file. The
+  shard file's own rule is that a cost comes from a runner, and the script
+  that writes it refuses to guess one, so the two files are in both
+  platforms' partitions with **no cost beside them**.
+- `test_the_floor_the_narration_names_is_the_floor_the_table_measures` —
+  the workflow's narration prints a balance ratio of **1.000**, and the
+  partition measures **1.001** while a file's cost is missing. The two
+  agree again the moment the cost is there.
+
+**The one command that clears both:**
+
+```
+python .github/remeasure_shards.py <run-id>
+```
+
+with the run id of a CI run whose head is the commit carrying the two new
+witnesses. **Both witnesses are in the shards that run measures** —
+`test_local_ref_exposure.py` in ubuntu shard 5 and windows shard 0,
+`test_next_batch_wholesale_overwrite.py` in ubuntu shard 5 and windows
+shard 2 — so the run's log carries their per-file seconds. The tool reads
+those seconds out of the log's `--durations=0` section, writes the costs
+and the commit they were measured at, and rebuilds the partition; the
+narration's figures follow from the table it rebuilds.
+
+**The anchor is the run's head commit**, and a pull request's run's head
+is the pull request's head, so the anchor is an ancestor of `main` once
+the pull request lands.
