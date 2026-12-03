@@ -42,6 +42,32 @@ function suggestBodies(): Array<Record<string, unknown>> {
     .map((request) => JSON.parse(request.body ?? '{}') as Record<string, unknown>)
 }
 
+/** The bodies the client sent to `POST /approvals`, in the order asked. */
+function approvalBodies(): Array<Record<string, unknown>> {
+  return fake.requests
+    .filter((request) => request.method === 'POST' && request.url.endsWith('/approvals'))
+    .map((request) => JSON.parse(request.body ?? '{}') as Record<string, unknown>)
+}
+
+/** The workspace's authorisation record, as the workbench is handed it. */
+const AUTHORISATION = {
+  provider: 'minimax',
+  model: 'MiniMax-M3.1-Flash',
+  rootId: 'source:0',
+  resourceKey: 'material/core-04.pdf',
+}
+
+/** The id the fake service mints for every consent question it is asked. */
+const MINTED_APPROVAL_ID = '0193f0a1-0000-7000-8000-0000000000c3'
+
+/** The opinions the fixture holds that a suggestion can be asked for. */
+const LOCATABLE_IDS = [
+  'fb-0193f0a1-0000-7000-8000-00000000c101',
+  'fb-0193f0a1-0000-7000-8000-00000000c102',
+  'fb-0193f0a1-0000-7000-8000-00000000c103',
+  'fb-0193f0a1-0000-7000-8000-00000000c105',
+]
+
 describe('the review desk suggestion loop', () => {
   it('defaults to substitute mode, and the run the desk starts says so', async () => {
     render(<ReviewDeskView />)
@@ -99,9 +125,81 @@ describe('the review desk suggestion loop', () => {
     expect(record).toHaveTextContent('1')
   })
 
+  it('asks for one approval per opinion before a real run, and presents the ids it got', async () => {
+    render(<ReviewDeskView authorisation={AUTHORISATION} />)
+
+    fireEvent.click(screen.getByRole('radio', { name: /real model/ }))
+    fireEvent.click(runButton())
+
+    // **The ask comes first, one per locatable opinion.** The opinions whose
+    // anchor covers no passage are not asked — there is nothing for a model
+    // to rewrite, and an approval about nothing is consent spent for nothing.
+    await waitFor(() => {
+      expect(fake.approvalRequests).toBe(LOCATABLE_IDS.length)
+    })
+    expect(approvalBodies()).toHaveLength(LOCATABLE_IDS.length)
+
+    // **The ids are keyed by the opinion's feedback_id** — the only key the
+    // service's loop looks them up by — and each is one the service minted,
+    // not one the page invented.
+    await waitFor(() => {
+      expect(fake.suggestionRuns).toBe(1)
+    })
+    const body = suggestBodies()[0] ?? {}
+    expect(body.mode).toBe('real')
+    expect(body.approval_ids).toEqual(
+      Object.fromEntries(LOCATABLE_IDS.map((feedbackId) => [feedbackId, MINTED_APPROVAL_ID])),
+    )
+
+    // **The asks precede the run, in the order the desk asked them.** A run
+    // that started before its consents were written down would spend ids the
+    // service never minted.
+    const asked = fake.requests.filter((request) => request.url.endsWith('/approvals'))
+    const ran = fake.requests.find((request) => request.url.includes('/review/suggest'))
+    expect(asked.length).toBeGreaterThan(0)
+    expect(ran).toBeDefined()
+    expect(fake.requests.indexOf(asked[0]!)).toBeLessThan(fake.requests.indexOf(ran!))
+    // The ask names the capability whose consent it is, the material, and
+    // the excerpt the person is consenting to send.
+    expect(approvalBodies()[0]?.capability).toBe('model.request')
+    expect(approvalBodies()[0]?.resource_key).toBe(AUTHORISATION.resourceKey)
+    expect(approvalBodies()[0]?.expires_at).not.toBe('')
+  })
+
+  it('asks for nothing on a substitute run, which spends nothing', async () => {
+    render(<ReviewDeskView authorisation={AUTHORISATION} />)
+
+    fireEvent.click(runButton())
+
+    await waitFor(() => {
+      expect(fake.suggestionRuns).toBe(1)
+    })
+    expect(fake.approvalRequests).toBe(0)
+    expect(approvalBodies()).toEqual([])
+    expect((suggestBodies()[0] ?? {}).mode).toBe('substitute')
+  })
+
+  it('stops the run and draws the refusal when the ask is refused', async () => {
+    fake.refuseApprovalAsks = true
+    render(<ReviewDeskView authorisation={AUTHORISATION} />)
+
+    fireEvent.click(screen.getByRole('radio', { name: /real model/ }))
+    fireEvent.click(runButton())
+
+    // **No consent was granted, so nothing is spent.** The desk does not
+    // call `review/suggest` with an id it was never given, and it does not
+    // retry an ask the policy refused.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The suggestion run failed')
+    expect(alert).toHaveTextContent('permission_denied')
+    expect(fake.suggestionRuns).toBe(0)
+    expect(suggestBodies()).toEqual([])
+    expect(screen.queryByLabelText('Suggestion run record')).toBeNull()
+  })
+
   it('shows the no-provider refusal with its reason, and offers the substitute', async () => {
     fake.suggestionOutcome = 'no_provider'
-    render(<ReviewDeskView />)
+    render(<ReviewDeskView authorisation={AUTHORISATION} />)
 
     fireEvent.click(screen.getByRole('radio', { name: /real model/ }))
     fireEvent.click(runButton())

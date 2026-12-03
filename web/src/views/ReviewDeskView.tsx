@@ -36,7 +36,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 
-import { ApiRefusal } from '../api/client'
+import { api, ApiRefusal } from '../api/client'
+import {
+  APPROVAL_REQUEST_PATH,
+  REVIEW_SUGGESTION_WINDOW_MINUTES,
+  SUGGESTION_PURPOSE,
+  suggestionApprovalBody,
+} from '../api/paths'
+import type { ApprovalRequested } from '../api/generated'
 import {
   REVIEW_OPERATOR,
   readManuscript,
@@ -85,6 +92,69 @@ const VERDICTS: readonly ReviewVerdict[] = REVIEW_VERDICTS
 
 /** The two answerers the suggestion loop may ask, in the mode's own words. */
 type SuggestMode = 'real' | 'substitute'
+
+/**
+ * What a real suggestion run is authorised to send, as the workspace's own
+ * authorisation record names it.
+ *
+ * **The ask needs these and the desk cannot derive them.** The approval's
+ * digest covers the provider, the model, the material's key and the excerpt
+ * (`src/labcairn/application/model_suggestions.py:837`), and the provider and
+ * the model live in the workspace's `providers.json` — a file the CLI reads and
+ * no route serves. So the workbench hands them in rather than guessing them:
+ * a consent asked about a provider nobody named would be a question about
+ * nothing, and a guessed provider would be minted consent for a request the
+ * record does not authorise. When this is `null` the desk says the real mode
+ * cannot be asked for, rather than sending an ask that names nothing.
+ */
+interface SuggestionAuthorisation {
+  /** The provider the workspace's record authorises. */
+  readonly provider: string
+  /** The model the record authorises under that provider. */
+  readonly model: string
+  /** The root the version's material sits in. */
+  readonly rootId: string
+  /** The material's key inside that root. */
+  readonly resourceKey: string
+}
+
+/** When the question this desk asks stops being answerable. */
+function suggestionExpiry(): string {
+  return new Date(Date.now() + REVIEW_SUGGESTION_WINDOW_MINUTES * 60_000).toISOString()
+}
+
+/**
+ * Whether an opinion can be asked for a suggestion at all.
+ *
+ * **The same filter the loop applies.** A comment with no text, or one whose
+ * anchor covers no passage, has nothing for a model to rewrite — asking would
+ * be a request about nothing, and an approval about nothing is consent spent
+ * for nothing (`src/labcairn/application/model_suggestions.py:1359`).
+ */
+function locatable(opinion: ReviewOpinion): boolean {
+  return opinion.comment_text.trim() !== '' && opinion.anchor_text !== null
+}
+
+/**
+ * The one spelling of the excerpt a suggestion's request is consent to send.
+ *
+ * **Built here, once, and shared by the ask and nothing else.** The backend's
+ * own derivation builds the same two texts — the comment and its anchored
+ * passage (`src/labcairn/application/model_suggestions.py:193`) — so the
+ * question the person answers and the request the loop makes are the same
+ * request. The redactor the service runs has no secret registered on this
+ * side, so the bytes are the comment's and the passage's, unscrubbed.
+ */
+function suggestionExcerpt(opinion: ReviewOpinion): string {
+  return (
+    'You are suggesting one replacement for a manuscript passage.\n' +
+    'Reviewer comment:\n' +
+    `${opinion.comment_text}\n` +
+    'Anchored passage:\n' +
+    `${opinion.anchor_text}\n` +
+    'Reply with the replacement text for the passage, and nothing else.'
+  )
+}
 
 /**
  * The stop conditions the service names, in the words a reader acts on.
@@ -147,6 +217,11 @@ function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
  * substitute run sends nothing out of the machine and spends nothing, so
  * the desk starts there; the real model is one switch away and the
  * service's consent layer decides whether the switch may be thrown.
+ *
+ * **The real mode asks before it runs.** Selecting it and pressing the run
+ * button asks one consent question per locatable opinion first — the page
+ * never mints a consent of its own, and never presents an id it was not
+ * given.
  */
 function SuggestionLoopPanel({
   run,
@@ -154,6 +229,7 @@ function SuggestionLoopPanel({
   refusedReason,
   busy,
   mode,
+  realAsked,
   onModeChange,
   onRun,
   onRetry,
@@ -164,6 +240,8 @@ function SuggestionLoopPanel({
   readonly refusedReason: string | null
   readonly busy: boolean
   readonly mode: SuggestMode
+  /** Whether the workspace's authorisation record reaches this desk. */
+  readonly realAsked: boolean
   readonly onModeChange: (mode: SuggestMode) => void
   readonly onRun: () => void
   readonly onRetry: () => void
@@ -178,6 +256,14 @@ function SuggestionLoopPanel({
         answers locally and spends nothing; the real model sends the desensitised span and needs its
         authorisation in place.
       </p>
+      {!realAsked ? (
+        <p className="panel__note" role="note">
+          The real model cannot be asked for from this desk: the workspace&rsquo;s authorisation
+          record — the provider and model a real run would send — is handed to the workbench by its
+          owner, and none was. An ask that names no provider would be a consent question about
+          nothing.
+        </p>
+      ) : null}
       <div className="review-desk__suggest-controls">
         <label className="review-desk__suggest-mode">
           <input
@@ -198,7 +284,7 @@ function SuggestionLoopPanel({
             name="suggestion-mode"
             value="real"
             checked={mode === 'real'}
-            disabled={busy}
+            disabled={busy || !realAsked}
             onChange={() => {
               onModeChange('real')
             }}
@@ -458,7 +544,22 @@ function DataSourceNote({
 }
 
 /** What the desk is showing, and what it can do. */
-export function ReviewDeskView(): JSX.Element {
+export interface ReviewDeskViewProps {
+  /**
+   * What the workspace's authorisation record authorises a real suggestion run
+   * to send — the provider, the model, and the material's address.
+   *
+   * **Optional, and the desk says so when it is absent.** The record lives in
+   * the workspace's `providers.json`, which the CLI reads and no route serves,
+   * so the workbench cannot read it over the API it already speaks; the
+   * workbench hands it in. When it is `null` the desk draws the real mode as
+   * unaskable rather than sending an ask that names no provider — an approval
+   * about a request nobody authorised is a question about nothing.
+   */
+  readonly authorisation?: SuggestionAuthorisation | null
+}
+
+export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): JSX.Element {
   const [opinions, setOpinions] = useState<ReviewOpinions>(fixtureOpinions)
   const [manuscript, setManuscript] = useState<ReviewManuscript>(fixtureManuscript)
   const [fromService, setFromService] = useState<boolean | null>(null)
@@ -635,28 +736,61 @@ export function ReviewDeskView(): JSX.Element {
   }, [])
 
   /**
-   * Run the suggestion loop, and draw the run's own account.
+   * Ask for one approval per locatable opinion, and return the ids the service
+   * minted, keyed by the opinion's `feedback_id`.
    *
-   * **The answer is an account, not the suggestions.** The suggestions land
-   * in the store under their own route, so the opinions are read again after
-   * a run — the same rule the verdict write follows — and the panel draws
-   * what the run cost and where it stopped.
+   * **The ask comes first, and it is one request per opinion.** ADR-0006's
+   * consent is per request, so a batch of opinions is a batch of questions;
+   * the loop spends each approval against the opinion it was asked for. The
+   * ids are presented to `POST /review/suggest` rather than kept here — the
+   * desk holds where the reader is, not consents.
    *
-   * **A refusal is shown with its reason, and the way out is on the panel.**
-   * `model_suggestion_no_provider` means the real model is not wired in
-   * here; the desk says so and offers the substitute. A retryable failure
-   * keeps the retry on the same mode, with the substitute one switch away.
+   * **No approval is minted here.** Each ask is the service's own
+   * `POST /approvals`, with the body the approval's digest is computed over;
+   * a failure at any point stops the walk, so no opinion is asked twice and
+   * none is left holding an id nobody granted.
    */
+  const askApprovals = useCallback(async (): Promise<Record<string, string>> => {
+    const asked: Record<string, string> = {}
+    for (const opinion of opinions.opinions.filter(locatable)) {
+      const requested = await api.post<ApprovalRequested>(
+        APPROVAL_REQUEST_PATH,
+        suggestionApprovalBody({
+          rootId: authorisation?.rootId ?? '',
+          resourceKey: authorisation?.resourceKey ?? '',
+          expiresAt: suggestionExpiry(),
+          provider: authorisation?.provider ?? '',
+          model: authorisation?.model ?? '',
+          excerpts: [suggestionExcerpt(opinion)],
+          purpose: SUGGESTION_PURPOSE,
+        }),
+      )
+      asked[opinion.feedback_id] = requested.approval.approval_id ?? ''
+    }
+    return asked
+  }, [opinions, authorisation])
+
   const onRunSuggestions = useCallback(
     (mode: SuggestMode): void => {
       setSuggesting(true)
       setSuggestFailure(null)
       setSuggestRefusal(null)
-      void runSuggestionLoop({
-        project_id: round.projectId,
-        version_id: round.versionId,
-        mode,
-      })
+      const run =
+        mode === 'real'
+          ? askApprovals().then((approvalIds) =>
+              runSuggestionLoop({
+                project_id: round.projectId,
+                version_id: round.versionId,
+                mode,
+                approval_ids: approvalIds,
+              }),
+            )
+          : runSuggestionLoop({
+              project_id: round.projectId,
+              version_id: round.versionId,
+              mode,
+            })
+      void run
         .then((run: ReviewSuggestRun) => {
           setSuggestRun(run)
           return readOpinions(round.projectId, round.versionId)
@@ -679,7 +813,7 @@ export function ReviewDeskView(): JSX.Element {
           setSuggesting(false)
         })
     },
-    [round],
+    [round, askApprovals],
   )
 
   const measure = useCallback((index: number, element: HTMLParagraphElement | null): void => {
@@ -730,6 +864,7 @@ export function ReviewDeskView(): JSX.Element {
             refusedReason={suggestRefusal}
             busy={suggesting}
             mode={suggestMode}
+            realAsked={authorisation !== null}
             onModeChange={setSuggestMode}
             onRun={() => {
               onRunSuggestions(suggestMode)

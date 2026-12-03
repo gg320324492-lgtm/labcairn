@@ -123,25 +123,25 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `e5c7ab0883b38826038cf5e0ca162e935f01284f`. Summed over the
+anchored at `1df74e90e96435ba992b2a14b38fa354b1a76085`. Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 226.1 s | 476.8 s | 150.3 s | 1106.1 s | 307.3 s | **2266.7 s ≈ 37.8 min** |
-| windows-latest | 473.4 s | 1235.2 s | 321.6 s | 2252.2 s | 527.9 s | **4810.4 s ≈ 80.2 min** |
+| ubuntu-latest | 169.9 s | 395.9 s | 94.3 s | 666.3 s | 263.1 s | **1589.5 s ≈ 26.5 min** |
+| windows-latest | 227.0 s | 1265.7 s | 178.4 s | 1016.0 s | 516.2 s | **3203.2 s ≈ 53.4 min** |
 
-The current pull-request wall clock is set by the slowest shard: about 1646 s
-on Windows (27.4 min) and 387 s on Ubuntu, over six shards per platform
+The current pull-request wall clock is set by the slowest shard: about 534 s
+on Windows (8.9 min) and 265 s on Ubuntu, over six shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5]` since 2026-11-15). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 70 minutes — roughly a forty-five-minute increase on
+bottleneck at about 26 minutes — roughly a seventeen-minute increase on
 every pull request, and another full run of the suite on top of the twelve
-shard jobs. On Windows it would be about 169 minutes, which is not a
+shard jobs. On Windows it would be about 53 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable
-as a report, but it is not worth adding forty-five minutes to every pull request
+as a report, but it is not worth adding seventeen minutes to every pull request
 while the shard jobs already run the same files.
 
 ## 4. The options
@@ -219,7 +219,7 @@ while the shard jobs already run the same files.
   still no pull-request wall clock) or a pull-request job (option B).
 
 **Why D rather than C.** C's red is guaranteed and therefore uninformative;
-D's red is a measurement. **Why D rather than A/B.** A and B spend forty-five
+D's red is a measurement. **Why D rather than A/B.** A and B spend seventeen
 minutes of pull-request wall clock on a second run of the same files; the
 owner's standing rule is that CI is not spent unless necessary, and a
 report that is already produced periodically is the cheaper way to keep the
@@ -301,7 +301,7 @@ recorded in §8.
 
 1. **The trigger.** Keep the weekly schedule (implemented), move it to
    `push` on `main` so every merge gets a report, or accept option B and
-   spend about forty-five minutes of pull-request wall clock. Only B can ever be a
+   spend about seventeen minutes of pull-request wall clock. Only B can ever be a
    required check.
 2. **The cadence**, if the schedule stays.
 3. **Whether the job's artifact and log are enough**, or the report should
