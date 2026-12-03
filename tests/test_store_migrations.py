@@ -1322,6 +1322,21 @@ print(current_revision(sys.argv[1]))
 #: reason.
 _NO_WRITABLE_TEMP_IS_REACHABLE: Final = sys.platform == "win32"
 
+#: How many of the two environment arms skipped, because this host could not
+#: produce the failure they watch for.
+#:
+#: **This is not derivable from the platform.** The arms ask the machine, and
+#: a development machine and a CI runner answer differently: measured on
+#: 2026-12-03, both arms run on a development Windows host and both skip on
+#: the CI Windows runner, which reports *"this host offers a writable
+#: temporary directory even with the three names cleared"*.
+#:
+#: The two arms together account for one real in-process migration, and only
+#: when both run -- measured: 17 with them, 16 without, 17 again when one
+#: alone skips. So the floor witness reads this record rather than
+#: ``sys.platform``.
+_ENVIRONMENT_ARMS_SKIPPED: list[int] = [0]
+
 #: The reason the arms below carry on a host where the failure cannot be
 #: produced. **It names what did not run**, because a skip that hides the
 #: gap is the gap.
@@ -1476,8 +1491,16 @@ def _skip_when_the_failure_cannot_be_produced(result: subprocess.CompletedProces
 
     So the arms skip on such a host instead of failing, and the skip names
     what did not run.
+
+    **The skip is recorded, because the floor depends on it.** The two arms
+    below together account for one real in-process migration, and they only
+    account for it when both of them run. So the witness that holds the
+    migration count reads this record rather than the platform: a runner
+    that cannot produce the failure runs one migration fewer, and a floor
+    that did not know that would be red on a correct tree.
     """
     if result.returncode == 0:
+        _ENVIRONMENT_ARMS_SKIPPED[0] += 1
         pytest.skip(
             "this host offers a writable temporary directory even with the three "
             "names cleared, so a child cannot be denied one, and the failure this "
@@ -1862,26 +1885,33 @@ def test_the_tests_that_are_about_the_migration_still_migrate_for_real() -> None
     point any one of them back at the copy channel and the count drops
     below the floor, and this test goes red.
 
-    **The floor is measured, per platform.** Twelve tests call
-    ``upgrade_to_head`` for real -- sixteen calls among them, because the
-    rerun test and the downgrade cycle each call it twice and the
-    writable-temporary-directory test builds two stores. (The
-    rebuild-carries test drives Alembic's own command instead, which is the
-    same migration by another door and is counted in the twelve, not in
-    the calls.) The session's gap template adds one more build, which makes
-    **17 on Windows**, where every test runs -- measured by this witness
-    itself, with the floor raised until the assertion reported the count.
-    On a unix host the two environment arms are skipped (a child there
-    cannot be denied a writable temporary directory), which takes three
-    calls with them: **14**. The floor is the count a mutation would have
-    to beat, recorded here rather than assumed because a skip that
-    silently lowered it would be the green this witness exists to
-    prevent.
+    **The floor is measured, and it is asked of the host rather than of the
+    platform.** Twelve tests call ``upgrade_to_head`` for real -- sixteen
+    calls among them, because the rerun test and the downgrade cycle each
+    call it twice and the writable-temporary-directory test builds two
+    stores. (The rebuild-carries test drives Alembic's own command instead,
+    which is the same migration by another door and is counted in the twelve,
+    not in the calls.) The session's gap template adds one more build: **17**
+    with both environment arms running, **16** with both skipped.
+
+    **Which of those two it is cannot be read from ``sys.platform``.** The
+    arms ask the machine whether a child can be denied a writable temporary
+    directory, and a development Windows host says yes while the CI Windows
+    runner says no -- the first floor this file carried was keyed on the
+    platform, and the runner went red over a correct tree on 2026-12-03.
+    So the floor is derived from :data:`_ENVIRONMENT_ARMS_SKIPPED`, which the
+    skip helper records when it skips. On a unix host both arms skip for the
+    platform reason as well, and the same 16 applies.
+
+    The floor is the count a mutation would have to beat, and it is derived
+    rather than assumed because a skip that silently lowered it would be the
+    green this witness exists to prevent -- which is exactly what a
+    platform-keyed constant did.
 
     **Red by:** any test that is about the migration arriving at its
     database through the copy channel instead.
     """
-    floor = 17 if sys.platform == "win32" else 14
+    floor = 16 if _ENVIRONMENT_ARMS_SKIPPED[0] >= 2 else 17
     assert len(_MIGRATIONS_RUN) >= floor, (
         f"only {len(_MIGRATIONS_RUN)} real migrations ran in this file, where "
         f"{floor} is the floor: a test that is about the migration has "
