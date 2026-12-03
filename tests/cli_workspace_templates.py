@@ -63,6 +63,7 @@ from labcairn.cli.workspace import (
 #: The template directory names, under the run's base temp directory.
 PLAIN_TEMPLATE_NAME = "cli-workspace-template"
 TASK_TEMPLATE_NAME = "cli-task-workspace-template"
+INGESTED_TEMPLATE_NAME = "cli-ingested-workspace-template"
 
 #: The fixtures that mean "this test wants a workspace with a task in it".
 #:
@@ -84,6 +85,14 @@ _BUILDS = 0
 #: The templates built so far, by their absolute path.
 _TEMPLATES: dict[str, Path] = {}
 
+#: How many ``ingested`` workspace templates this process has built, and how
+#: many copies of one have been handed out. The isolation witness in
+#: ``tests/test_report_evidence_gate.py`` reads both: a fixture that ingested
+#: per test makes the first grow past one, and a copy that was not a real copy
+#: makes the second disagree with what a test can see in its own workspace.
+INGESTED_TEMPLATE_BUILDS = 0
+INGESTED_TEMPLATE_COPIES = 0
+
 
 def inits() -> int:
     """How many ``init`` runs this process has made."""
@@ -93,6 +102,16 @@ def inits() -> int:
 def template_builds() -> int:
     """How many templates this process has built."""
     return _BUILDS
+
+
+def ingested_template_builds() -> int:
+    """How many ``ingested`` workspace templates this process has built."""
+    return INGESTED_TEMPLATE_BUILDS
+
+
+def ingested_template_copies() -> int:
+    """How many copies of the ``ingested`` template have been handed out."""
+    return INGESTED_TEMPLATE_COPIES
 
 
 def make_workspace(root: Path) -> Path:
@@ -175,6 +194,75 @@ def task_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
         TASK_TEMPLATE_NAME,
         lambda root: make_task_workspace(make_workspace(root)),
     )
+
+
+def make_ingested_workspace(root: Path) -> Path:
+    """A workspace with one task and the synthetic material ingested, at *root*.
+
+    The ingestion is a real CLI subprocess — the same ``sources ingest`` a
+    person runs — so the store carries the rows it writes and the workspace
+    carries the files it unpacks. It runs once per process; the tests that
+    want an ingested workspace take a copy. The material's bytes and name are
+    the ones ``test_cli_support.material`` writes, so the source id the
+    ingestion mints is the one the tests already expect.
+
+    **The task and the source are recorded beside the workspace.** Ingestion
+    binds the source to the task that was current when it ran, so a copy is
+    only usable with *that* task; the fixture that copies the template reads
+    both ids back from the sidecar files, so the test's ``task_id`` and
+    ``ingested`` agree with the copy rather than with a task of their own.
+    """
+    global INGESTED_TEMPLATE_BUILDS
+    root = make_workspace(root)
+    created = run_cli(
+        "--workspace",
+        str(root),
+        "task",
+        "create",
+        "--title",
+        "Read the literature",
+        "--objective",
+        "Establish what the corpus says about the question.",
+        "--criterion",
+        "A cited answer, or an honest 'not established'.",
+        "--json",
+    )
+    assert created.returncode == 0, f"task create failed: {created.stderr}"
+    task_id = str(created.json()["task_id"])
+    material = root / "materials" / "one.csv"
+    material.write_text("a,b\n1,2\n", encoding="utf-8")
+    result = run_cli("--workspace", str(root), "sources", "ingest", "--json")
+    assert result.returncode == 0, f"sources ingest failed: {result.stderr}"
+    source_ids = result.json()["source_ids"]
+    assert len(source_ids) == 1, source_ids
+    (root.parent / f"{root.name}.source-id").write_text(str(source_ids[0]), encoding="utf-8")
+    (root.parent / f"{root.name}.task-id").write_text(task_id, encoding="utf-8")
+    INGESTED_TEMPLATE_BUILDS += 1
+    return root
+
+
+def ingested_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A workspace with the synthetic material ingested, built once per run.
+
+    The expensive part is the ``sources ingest`` subprocess, paid once here
+    and copied per test by :func:`copy_ingested_workspace`.
+    """
+    return _template(tmp_path_factory, INGESTED_TEMPLATE_NAME, make_ingested_workspace)
+
+
+def copy_ingested_workspace(template: Path, target: Path) -> Path:
+    """*target*, a real copy of the ingested *template*.
+
+    ``shutil.copytree`` writes every byte under the target, database rows and
+    unpacked files alike, so a test that moves a file or ingests again changes
+    only its own tree. A hard link would be one file under two names, and the
+    first test that wrote would be writing into the next test's workspace.
+    """
+    global INGESTED_TEMPLATE_COPIES
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(template, target)
+    INGESTED_TEMPLATE_COPIES += 1
+    return target
 
 
 # --------------------------------------------------------------------------- #
