@@ -46,6 +46,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -133,8 +134,77 @@ def _commit(repo: Path, message: str) -> str:
     return _git(repo, "rev-parse", "HEAD").strip()
 
 
-def _build_fixture(root: Path) -> dict[str, str]:
+#: The session's fixture template, built once and copied per test.
+#:
+#: **Why a memo and not a session-scoped fixture.** The arms call
+#: ``_build_fixture`` as a plain function from the test body, not as a
+#: fixture, so the template has to be reachable without threading a factory
+#: through twenty call sites. The session's base temp directory is recorded
+#: by the autouse fixture below and used as the memo's key, so two runs in
+#: one process never share a template.
+_FIXTURE_TEMPLATE: dict[Path, tuple[Path, dict[str, str]]] = {}
+
+#: The run's base temp directory, set by the autouse fixture below.
+_BASETEMP: Path | None = None
+
+#: The target paths of every fixture this process handed out by **copy**,
+#: keyed by the path a fixture was copied *to*. The isolation witness reads
+#: it: a fixture that arrived by copy is in the registry, and a fixture that
+#: was built fresh (the two arms that edit theirs) is not.
+_COPIED_FIXTURES: dict[Path, None] = {}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _record_basetemp(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Record the run's base temp directory so the template memo can key on it."""
+    global _BASETEMP
+    _BASETEMP = tmp_path_factory.getbasetemp()
+
+
+def fixtures_copied_from_template() -> set[Path]:
+    """The target paths of every fixture handed out by the copy channel.
+
+    **Why this exists.** A copy of the template and a fresh ``_build_fixture``
+    are the *same repository* -- byte-identical trees, identical refs -- so
+    no assertion about the fixture's shape can tell them apart. The registry
+    is the accounting that can: re-point a fixture at a fresh build and its
+    path leaves the channel, and the witness goes red.
+    """
+    return set(_COPIED_FIXTURES)
+
+
+def _template() -> tuple[Path, dict[str, str]]:
+    """The session's fixture, built once on first ask."""
+    assert _BASETEMP is not None, "the base temp directory was not recorded"
+    if _BASETEMP not in _FIXTURE_TEMPLATE:
+        root = _BASETEMP / "fixture-template" / "fixture"
+        ids = _build_fixture(root, edit=True)
+        _FIXTURE_TEMPLATE[_BASETEMP] = (root, ids)
+    return _FIXTURE_TEMPLATE[_BASETEMP]
+
+
+def _build_fixture(root: Path, *, edit: bool = False) -> dict[str, str]:
     """A small repository with the shape the measurement has to answer for.
+
+    **Built once per run, copied per test.** The fixture is a directory tree
+    with a ``.git`` directory, so the fix is the one the suite already made
+    for the database and the CLI workspace: build it once into a session
+    template, ``shutil.copytree`` it per test. Measured locally on 2026-12-03
+    (Windows 11), the 18 read-only arms paid a full build -- including a
+    ``uv lock`` of about a second -- each; the copy is milliseconds.
+
+    **A copy of a git repository is a real repository.** ``shutil.copytree``
+    writes every byte under the target, ``.git`` included, so the copy has
+    its own object store and its own refs; a commit in the copy is invisible
+    to the template and to every other test's fixture. The isolation witness
+    is what holds this: it writes a branch into one test's fixture and
+    asserts another test's fixture never sees it.
+
+    **The two arms that edit their fixture pass ``edit=True``.** A test that
+    commits to the fixture, deletes a branch or edits a record needs a tree
+    of its own that no other test shares -- so it gets a fresh build rather
+    than a copy, and its edits cannot leak into the template the copies come
+    from. The isolation witness proves the leak does not happen.
 
     **Four things the measurement has to tell apart.**
 
@@ -153,6 +223,16 @@ def _build_fixture(root: Path) -> dict[str, str]:
     So the fixture is the real shape: a rewrite that took the name out of
     a published line, and the publish that would install it.
     """
+    if not edit:
+        # The common case: a copy of the session's template. The copy is a
+        # real repository (its own object store, its own refs), so the test
+        # that holds it can commit, branch and delete without the template
+        # or any other test's fixture noticing.
+        template, ids = _template()
+        shutil.copytree(template, root)
+        _COPIED_FIXTURES[root] = None
+        return dict(ids)
+
     source = root
     source.mkdir(parents=True, exist_ok=True)
     _git(source, "init", "--initial-branch=main")
@@ -579,7 +659,7 @@ def test_the_tool_holds_exactly_the_refs_it_was_told_to_hold(
     checkout that kept it.
     """
     fixture = tmp_path / "fixture"
-    ids = _build_fixture(fixture)
+    ids = _build_fixture(fixture, edit=True)
     report = _report(fixture, tmp_path / "work", ids["candidate"])
 
     published = report["published"]
@@ -1656,7 +1736,7 @@ def test_the_required_checks_are_read_from_the_trees_own_reading(
     makes this arm red.
     """
     fixture = tmp_path / "fixture"
-    ids = _build_fixture(fixture)
+    ids = _build_fixture(fixture, edit=True)
     candidate = ids["candidate"]
     module = _load_witness_module()
 
@@ -1719,3 +1799,75 @@ def test_the_host_is_not_asked_when_the_caller_says_not_to(tmp_path: Path) -> No
         f"a publish that was not measured against the host was reported as a pass: {verdict}"
     )
     assert "not asked" in verdict["detail"], verdict
+
+
+# ---------------------------------------------------------------------------
+# The template is copied, and the copy is isolated
+# ---------------------------------------------------------------------------
+
+
+def test_a_fixture_arrives_by_copy_and_not_by_a_fresh_build(tmp_path: Path) -> None:
+    """The read-only arms' fixture is a copy of the session's template.
+
+    **The property.** A copy of the template and a fresh ``_build_fixture``
+    are the *same repository* -- byte-identical trees, identical refs -- so
+    no assertion about the fixture's shape can tell them apart. The registry
+    is the accounting that can: a fixture handed out by the copy channel is
+    in it, and a fixture built fresh is not.
+
+    **The mutation.** Making ``_build_fixture`` build fresh for every caller
+    (the old shape) leaves this path out of the registry, and the arm is red.
+    """
+    fixture = tmp_path / "fixture"
+    _build_fixture(fixture)
+
+    assert fixture in fixtures_copied_from_template(), (
+        "the fixture was not handed out by the copy channel, so the template "
+        "is being rebuilt per test"
+    )
+
+
+def test_a_write_into_one_fixtures_tree_is_invisible_to_another(tmp_path: Path) -> None:
+    """A test that edits its fixture cannot reach another test's fixture.
+
+    **The property that makes the copy safe.** The arms share one template,
+    so a write that leaked would land in the next test's fixture -- and the
+    two arms that edit theirs would corrupt the tree every other arm
+    measures. So each fixture is a real copy: a file written, a branch
+    created or a commit made in one is invisible to the template and to
+    every other fixture.
+
+    **The mutation.** Handing out the template itself instead of a copy
+    (``return _template()`` with no ``copytree``) makes this arm red: the
+    write lands in the template, and the second fixture -- a copy of the
+    same template -- carries it.
+    """
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    _build_fixture(first)
+    _build_fixture(second)
+
+    # A file written into the first fixture's tree.
+    (first / "docs" / "acceptance" / "leaked.md").write_text("leaked\n", encoding="utf-8")
+    assert not (second / "docs" / "acceptance" / "leaked.md").exists(), (
+        "a file written into one fixture's tree reached another fixture's tree"
+    )
+
+    # A branch created in the first fixture.
+    _git(first, "branch", "leaked-branch")
+    first_branches = set(
+        _git(first, "for-each-ref", "--format=%(refname)", "refs/heads").splitlines()
+    )
+    second_branches = set(
+        _git(second, "for-each-ref", "--format=%(refname)", "refs/heads").splitlines()
+    )
+    assert "refs/heads/leaked-branch" in first_branches, "the branch was not created"
+    assert "refs/heads/leaked-branch" not in second_branches, (
+        "a branch created in one fixture reached another fixture's tree"
+    )
+
+    # A commit made in the first fixture.
+    _commit(first, "A commit in the first fixture only")
+    first_head = _git(first, "rev-parse", "HEAD").strip()
+    second_head = _git(second, "rev-parse", "HEAD").strip()
+    assert first_head != second_head, "a commit made in one fixture reached another fixture's tree"
