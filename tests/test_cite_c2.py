@@ -55,7 +55,7 @@ from labcairn.evidence.states import (
     VerificationStatus,
 )
 from labcairn.material.addressing import render_locator_key
-from labcairn.sources.locators import PdfLocator, TextLocator
+from labcairn.sources.locators import DocxLocator, PdfLocator, TextLocator, XlsxLocator
 
 pytestmark = pytest.mark.negative
 
@@ -66,6 +66,8 @@ SHA_10596 = hashlib.sha256(b"arx-2610.10596").hexdigest()
 SHA_09396 = hashlib.sha256(b"arx-2610.09396").hexdigest()
 LIG_SHA = "d" * 64
 SCAN_SHA = "e" * 64
+DOCX_SHA = hashlib.sha256(b"methods.docx").hexdigest()
+XLSX_SHA = hashlib.sha256(b"results.xlsx").hexdigest()
 
 Ledger = tuple[Connection, LabCairnIndex]
 
@@ -153,6 +155,55 @@ def ledger(migrated_database_template: Path, tmp_path: Path) -> Iterator[Ledger]
     connection.commit()
     yield connection, LabCairnIndex(connection)
     engine.dispose()
+
+
+def _insert_docx_text(connection: Connection, sha: str, locator: DocxLocator, body: str) -> None:
+    """A ``source_texts`` row in the docx shape: only the docx columns set.
+
+    ``_insert_text``'s CSV/PDF columns are NULL here, which the shape CHECK for
+    ``locator_kind='docx'`` refuses, so this insert names part, element path,
+    view and range -- the four columns a Word address is made of.
+    """
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_texts (source_content_sha256, extraction_version,"
+            " locator_kind, locator_key, docx_part, docx_element_path, docx_view,"
+            " docx_char_start, docx_char_end, text, text_sha256, created_at)"
+            " VALUES (:sha,'v1','docx',:key,:part,:path,:view,:cs,:ce,:body,:tsha,:now)"
+        ),
+        {
+            "sha": sha,
+            "key": render_locator_key(locator),
+            "part": locator.part,
+            "path": locator.element_path,
+            "view": locator.view,
+            "cs": locator.char_start,
+            "ce": locator.char_end,
+            "body": body,
+            "tsha": hashlib.sha256(body.encode()).hexdigest(),
+            "now": NOW,
+        },
+    )
+
+
+def _insert_xlsx_text(connection: Connection, sha: str, locator: XlsxLocator, body: str) -> None:
+    """A ``source_texts`` row in the xlsx shape: only the sheet and cell set."""
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_texts (source_content_sha256, extraction_version,"
+            " locator_kind, locator_key, sheet_name, cell_ref, text, text_sha256, created_at)"
+            " VALUES (:sha,'v1','xlsx',:key,:sheet,:cell,:body,:tsha,:now)"
+        ),
+        {
+            "sha": sha,
+            "key": render_locator_key(locator),
+            "sheet": locator.sheet_name,
+            "cell": locator.cell_ref,
+            "body": body,
+            "tsha": hashlib.sha256(body.encode()).hexdigest(),
+            "now": NOW,
+        },
+    )
 
 
 def _record(span: str, anchors: tuple[str, ...], source_hash: str = SHA_10596) -> EvidenceRecord:
@@ -710,3 +761,224 @@ def test_c2_answers_and_c3_answers_too(ledger: Ledger) -> None:
     assert verdict.outcome is CheckOutcome.INDETERMINATE
     assert "not a single quantity" in verdict.detail
     assert CheckKind.C2 in IMPLEMENTED_CHECKS
+
+
+# --------------------------------------------------------------------------- #
+# Word and spreadsheet addresses, the two kinds C1's witnesses now cover
+# --------------------------------------------------------------------------- #
+#
+# ``tests/test_cite_c1.py`` gained docx and xlsx witnesses on 2026-12-03
+# (commit 05024d0f), which proved ``index.locator_from_key`` rebuilds both
+# kinds. C2 and C3 had never cited either kind: a record quoting a Word
+# paragraph or a spreadsheet cell had no test saying what the quotation check
+# concludes about it. These close that gap on the real store, the same way
+# every case above is built -- the rows are written into ``source_texts`` in
+# the shape each kind's CHECK constraint requires.
+
+
+@pytest.fixture()
+def office(migrated_database_template: Path, tmp_path: Path) -> Iterator[Ledger]:
+    """A Word document and a spreadsheet, each with one stored address.
+
+    The docx row carries part, element path, view and range; the xlsx row
+    carries sheet and cell. Both sources are ``readable``, so a resolving
+    anchor has something real to point at, and both anchors are bound to the
+    bytes their records were extracted from.
+    """
+    target = tmp_path / "c2-office.db"
+    migrated_database_from(migrated_database_template, target)
+    engine = create_db_engine(target)
+    connection = engine.connect()
+
+    connection.execute(
+        sql_text(
+            "INSERT INTO sources (source_id, owner_id, kind, display_name, relative_path,"
+            " content_sha256, size_bytes, readability, readability_disclosure, identifiers,"
+            " ingested_at, schema_version)"
+            " VALUES ('src-doc','local-user','docx','methods.docx','methods.docx',:sha,1,"
+            "'readable',NULL,'[]',:now,1)"
+        ),
+        {"sha": DOCX_SHA, "now": NOW},
+    )
+    docx_locator = DocxLocator(
+        part="word/document.xml",
+        element_path="/w:body/w:p[3]",
+        view="rejected",
+        char_start=0,
+        char_end=27,
+    )
+    _insert_docx_text(connection, DOCX_SHA, docx_locator, "The original methods paragraph.")
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_anchors (anchor_id, source_id, kind, locator_key,"
+            " bound_source_sha256, excerpt_sha256, created_at)"
+            " VALUES ('a-doc-paragraph','src-doc','quotation',:key,:sha,NULL,:now)"
+        ),
+        {"key": render_locator_key(docx_locator), "sha": DOCX_SHA, "now": NOW},
+    )
+
+    connection.execute(
+        sql_text(
+            "INSERT INTO sources (source_id, owner_id, kind, display_name, relative_path,"
+            " content_sha256, size_bytes, readability, readability_disclosure, identifiers,"
+            " ingested_at, schema_version)"
+            " VALUES ('src-xls','local-user','xlsx','results.xlsx','results.xlsx',:sha,1,"
+            "'readable',NULL,'[]',:now,1)"
+        ),
+        {"sha": XLSX_SHA, "now": NOW},
+    )
+    xlsx_locator = XlsxLocator(sheet_name="Data", cell_ref="C7")
+    _insert_xlsx_text(connection, XLSX_SHA, xlsx_locator, "3.50")
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_anchors (anchor_id, source_id, kind, locator_key,"
+            " bound_source_sha256, excerpt_sha256, created_at)"
+            " VALUES ('a-xls-cell','src-xls','quotation',:key,:sha,NULL,:now)"
+        ),
+        {"key": render_locator_key(xlsx_locator), "sha": XLSX_SHA, "now": NOW},
+    )
+    connection.commit()
+    yield connection, LabCairnIndex(connection)
+    engine.dispose()
+
+
+def test_a_quote_from_a_word_paragraph_passes(office: Ledger) -> None:
+    """C2 answers about a Word address, not only about pages.
+
+    The quote is the paragraph's own text, stored at the address the anchor
+    names -- part, element path, view and range -- so the comparison is exact
+    and the pass is the one a character-for-character match earns. The view is
+    part of the address (ADR-0014 D4): the same element in the accepted view is
+    a different address holding different text, and this record cites the
+    rejected one.
+    """
+    _, index = office
+    match = quotation_match(
+        _record("The original methods paragraph.", ("a-doc-paragraph",), source_hash=DOCX_SHA),
+        index=index,
+    )
+    assert match.outcome is CheckOutcome.PASS
+    assert match.profile is NormalizationProfile.EXACT
+    assert "character-for-character" in match.detail
+
+
+def test_a_quote_that_is_not_in_the_word_paragraph_is_refused(office: Ledger) -> None:
+    """One character wrong, and the quotation is refused rather than matched.
+
+    ``The original methods paragrph`` differs from the stored paragraph by a
+    single transposition, which is exactly the shape a paraphrase or a typo
+    takes. No rung of the ladder recovers it -- the words are not the
+    author's sequence of characters -- so the verdict is ``fail`` at the
+    loosest profile, and the detail says so rather than reporting a softer
+    answer.
+    """
+    _, index = office
+    match = quotation_match(
+        _record("The original methods paragrph.", ("a-doc-paragraph",), source_hash=DOCX_SHA),
+        index=index,
+    )
+    assert match.outcome is CheckOutcome.FAIL
+    assert match.profile is NormalizationProfile.WORD_BOUNDARIES_REMOVED
+    assert "does not appear in any located span" in match.detail
+    assert "word_boundaries_removed" in match.detail
+
+
+def test_editing_the_stored_word_paragraph_after_the_quote_breaks_it(office: Ledger) -> None:
+    """The drift case, on a Word address.
+
+    Quoting the paragraph passes; rewriting the stored text and asking the
+    same record must not. This is C2's real value -- a source edited after the
+    quote was taken -- and it holds for a paragraph address exactly as it does
+    for a page: the check reads ``source_texts``, so a rewrite is visible to
+    it and invisible to nothing else.
+    """
+    connection, index = office
+    before = quotation_match(
+        _record("The original methods paragraph.", ("a-doc-paragraph",), source_hash=DOCX_SHA),
+        index=index,
+    )
+    assert before.outcome is CheckOutcome.PASS
+
+    connection.execute(
+        sql_text(
+            "UPDATE source_texts SET text = :body, text_sha256 = :tsha"
+            " WHERE locator_kind = 'docx' AND docx_part = 'word/document.xml'"
+        ),
+        {
+            "body": "The revised methods paragraph, rewritten after extraction.",
+            "tsha": hashlib.sha256(b"revised").hexdigest(),
+        },
+    )
+    connection.commit()
+    after = quotation_match(
+        _record("The original methods paragraph.", ("a-doc-paragraph",), source_hash=DOCX_SHA),
+        index=index,
+    )
+    assert after.outcome is CheckOutcome.FAIL
+
+
+def test_a_quote_from_a_spreadsheet_cell_passes(office: Ledger) -> None:
+    """C2 answers about a spreadsheet cell, not only about PDF pages.
+
+    The cell holds ``3.50`` and the record quotes exactly that string, so the
+    match is exact. A spreadsheet is addressable material in its own right --
+    the anchor names sheet and cell, and ``locator_from_key`` rebuilds that
+    address from the key the store holds -- and a quotation check that only
+    knew about pages would have had nothing to say about it.
+    """
+    _, index = office
+    match = quotation_match(_record("3.50", ("a-xls-cell",), source_hash=XLSX_SHA), index=index)
+    assert match.outcome is CheckOutcome.PASS
+    assert match.profile is NormalizationProfile.EXACT
+
+
+def test_a_quote_that_is_not_in_the_cell_is_refused(office: Ledger) -> None:
+    """``3.51`` against a cell holding ``3.50`` is a refusal, not a near miss.
+
+    One hundredth apart, and no rung of the ladder treats it as a match:
+    normalisation profiles fold whitespace, ligatures and boundaries, none of
+    which turns 3.50 into 3.51. The verdict is ``fail``, and the detail carries
+    the loosest profile the ladder reached, which is what the audit row needs
+    in order to say how far the check was willing to go.
+    """
+    _, index = office
+    match = quotation_match(_record("3.51", ("a-xls-cell",), source_hash=XLSX_SHA), index=index)
+    assert match.outcome is CheckOutcome.FAIL
+    assert match.profile is NormalizationProfile.WORD_BOUNDARIES_REMOVED
+    assert "does not appear in any located span" in match.detail
+
+
+def test_the_view_is_part_of_a_word_quotation(office: Ledger) -> None:
+    """The same paragraph cited in the other view is a different address.
+
+    Only the rejected-view row is stored, so an anchor carrying the same
+    element path with ``view='accepted'`` resolves to nothing: the view is part
+    of the address, and an address whose view has no stored text is an
+    address the material does not hold. C2 answers ``fail`` and says the
+    anchor does not resolve -- if the view were ignored, this record would
+    resolve to the rejected view's characters and the quotation would pass,
+    which is precisely the confusion ADR-0014 D4 exists to prevent.
+    """
+    connection, index = office
+    accepted = DocxLocator(
+        part="word/document.xml",
+        element_path="/w:body/w:p[3]",
+        view="accepted",
+        char_start=0,
+        char_end=27,
+    )
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_anchors (anchor_id, source_id, kind, locator_key,"
+            " bound_source_sha256, excerpt_sha256, created_at)"
+            " VALUES ('a-doc-accepted','src-doc','quotation',:key,:sha,NULL,:now)"
+        ),
+        {"key": render_locator_key(accepted), "sha": DOCX_SHA, "now": NOW},
+    )
+    connection.commit()
+    match = quotation_match(
+        _record("The original methods paragraph.", ("a-doc-accepted",), source_hash=DOCX_SHA),
+        index=index,
+    )
+    assert match.outcome is CheckOutcome.FAIL
+    assert "anchor 'a-doc-accepted' does not resolve" in match.detail
