@@ -109,7 +109,13 @@ from deadline_support import GIT_TIMEOUT_SECONDS, bounded_git
 #: The tree's own witnesses, run against the tree that would be published.
 #: **Loaded rather than re-implemented**, like the rule and the citation
 #: judge: the subset, the environment and the reasons are the tree's.
-from publish_witness_run import WitnessRun, run_witnesses, witness_subset
+from publish_witness_run import (
+    HostCoverage,
+    WitnessRun,
+    measure_host_coverage,
+    run_witnesses,
+    witness_subset,
+)
 
 #: The repository this script lives in.
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
@@ -822,6 +828,7 @@ class Report:
     doomed_branches: tuple[str, ...] = ()
     replacement: Replacement | None = None
     witnesses: WitnessRun | None = None
+    coverage: HostCoverage | None = None
     verdicts: list[tuple[str, bool, str]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
@@ -845,6 +852,7 @@ class Report:
             "doomed_branches": list(self.doomed_branches),
             "replacement": self.replacement.as_dict() if self.replacement else None,
             "witnesses": self.witnesses.as_dict() if self.witnesses else None,
+            "coverage": self.coverage.as_dict() if self.coverage else None,
             "verdicts": [
                 {"name": name, "passed": passed, "detail": detail}
                 for name, passed, detail in self.verdicts
@@ -863,6 +871,7 @@ def judge(
     alone_exposure: Exposure,
     dangling: list[DanglingCitation],
     witnesses: WitnessRun | None = None,
+    coverage: HostCoverage | None = None,
 ) -> list[tuple[str, bool, str]]:
     """The verdicts, each one a property with a number behind it.
 
@@ -921,7 +930,69 @@ def judge(
         )
     )
     verdicts.append(_judge_witnesses(witnesses))
+    verdicts.append(_judge_coverage(coverage))
     return verdicts
+
+
+def _judge_coverage(coverage: HostCoverage | None) -> tuple[str, bool, str]:
+    """The verdict on the host's CI run over the candidate.
+
+    **Four things can have happened, and they are told apart.** The
+    distinction is the whole point of the verdict, because a reader who
+    is told "red" when the real answer is "never ran" goes and looks for
+    a broken build that was never started, and a reader who is told
+    "never ran" when the real answer is "cannot tell" goes and looks for
+    a commit that was never pushed when the fault was the network.
+
+    * **green** -- every required context the host reports succeeded.
+      The verdict passes.
+    * **red** -- the host has the commit and a required context did not
+      succeed. The verdict fails and names them.
+    * **never ran** -- no run has ever reported on this commit. The
+      verdict fails: **this is the state a candidate is in before it is
+      pushed**, and the tree's own incident record says the run has to
+      happen before the push.
+    * **cannot tell** -- the host could not be asked. The verdict fails,
+      and the failure is the *measurement*, not the tree -- the same
+      distinction the witness verdict draws.
+
+    **All four fail except green, and that is deliberate.** A publish that
+    was not measured is a publish that is not yet good, so "cannot tell"
+    and "never ran" both fail; **they differ in what the reader is told,
+    not in whether the verdict passes.**
+    """
+    if coverage is None:
+        return (
+            "a successful CI run on the host covers the candidate",
+            False,
+            "the host was not asked, so the candidate was not measured",
+        )
+    if coverage.state == "green":
+        return (
+            "a successful CI run on the host covers the candidate",
+            True,
+            f"{coverage.succeeded} of {coverage.checked} required check(s) succeeded",
+        )
+    if coverage.state == "red":
+        detail = coverage.note
+        if coverage.red_contexts:
+            detail += ": " + ", ".join(coverage.red_contexts)
+        return (
+            "a successful CI run on the host covers the candidate",
+            False,
+            detail,
+        )
+    if coverage.state == "never_ran":
+        return (
+            "a successful CI run on the host covers the candidate",
+            False,
+            coverage.note,
+        )
+    return (
+        "a successful CI run on the host covers the candidate",
+        False,
+        f"the host could not be asked: {coverage.note}",
+    )
 
 
 def _judge_witnesses(witnesses: WitnessRun | None) -> tuple[str, bool, str]:
@@ -1148,6 +1219,7 @@ def render(report: Report) -> str:
         lines.append("")
 
     _render_witnesses(lines, report)
+    _render_coverage(lines, report)
 
     lines.append("## The verdicts")
     lines.append("")
@@ -1220,6 +1292,88 @@ def _render_witnesses(lines: list[str], report: Report) -> None:
     if witnesses.ledger_summary:
         lines.append(f"The witness ledger across the rewrite: {witnesses.ledger_summary}.")
         lines.append("")
+
+
+def _sentence(text: str) -> str:
+    """The note, as a sentence.
+
+    **The note is written lower-case, because it is used in two places.**
+    Here it follows a label -- "**Never ran.**" -- and there it follows
+    "the host could not be asked:", and a capital letter in the middle of
+    either reads as a mistake.
+    """
+    if not text:
+        return text
+    return text[0].upper() + text[1:]
+
+
+def _render_coverage(lines: list[str], report: Report) -> None:
+    """What the host says about a CI run over the candidate.
+
+    **The four states are printed as four states.** The reader is told
+    which one they are looking at, because the three that fail all fail
+    the verdict and differ in what the reader should do next: a commit
+    that has never had a run needs a push and a run, a red commit needs a
+    fix, and a host that could not be asked needs a network.
+
+    **No body is printed.** The names of the contexts are the tree's own
+    job names, and the count is a count.
+    """
+    coverage = report.coverage
+    lines.append("## The host's CI run over the candidate")
+    lines.append("")
+    if coverage is None:
+        lines.append(
+            "The host was not asked, so the candidate was not measured against the host's own runs."
+        )
+        lines.append("")
+        return
+    lines.append(f"The candidate: `{coverage.commit}`")
+    if coverage.status_code is not None:
+        lines.append(f"The host's status code: **{coverage.status_code}**")
+    lines.append("")
+    if coverage.state == "green":
+        lines.append(
+            f"**Green.** {coverage.succeeded} of {coverage.checked} required "
+            f"check(s) succeeded. {coverage.note}."
+        )
+        lines.append("")
+        return
+    if coverage.state == "red":
+        lines.append(f"**Red.** {_sentence(coverage.note)}.")
+        if coverage.red_contexts:
+            lines.append("")
+            for name in coverage.red_contexts:
+                lines.append(f"- `{name}`")
+        if coverage.absent_contexts:
+            lines.append("")
+            lines.append("These required checks have not reported on this commit at all:")
+            for name in coverage.absent_contexts:
+                lines.append(f"- `{name}`")
+        lines.append("")
+        return
+    if coverage.state == "never_ran":
+        lines.append(f"**Never ran.** {_sentence(coverage.note)}.")
+        lines.append("")
+        lines.append(
+            "**The run has to happen before the push, not after it.** The "
+            "branch protection waits for the required checks on the commit "
+            "being pushed, and a rewritten tip has never run CI, so the "
+            "check-run and the push each wait for the other. The remedy is "
+            "to drop the required checks for the push and restore them "
+            "afterwards, and the window between dropping them and restoring "
+            "them is the window in which a red tip can be pushed."
+        )
+        lines.append("")
+        return
+    lines.append(f"**Cannot tell.** The host could not be asked: {_sentence(coverage.note)}.")
+    lines.append("")
+    lines.append(
+        "This is a fact about the measurement and not about the candidate: the "
+        "host was never asked, so nothing is known about its runs. It is not "
+        "the same answer as 'never ran', which is a fact about the commit."
+    )
+    lines.append("")
 
 
 # ---------------------------------------------------------------------------
@@ -1298,6 +1452,33 @@ def _remove_tree_once(path: Path) -> None:
                 target.chmod(stat.S_IWRITE | stat.S_IEXEC)
             target.rmdir()
     path.rmdir()
+
+
+def host_slug(repo: Path) -> str:
+    """The owner and repository the host is asked about, as ``owner/name``.
+
+    **It is read from the repository's own origin remote**, because that
+    is the repository the publish would go to: a slug written into this
+    script would be a second copy of the repository's identity, and a
+    copy drifts. The remote's URL is the tree's own record of where the
+    host is.
+
+    **Nothing is returned when the remote says nothing.** A repository
+    with no origin has no host to ask, and the caller is told so rather
+    than being given a slug that answers for the wrong repository.
+    """
+    url = git(repo, "remote", "get-url", "origin", check=False).strip()
+    if not url:
+        return ""
+    # **Both shapes the tree's own remotes take.** An SSH remote names the
+    # host with a user part before the host itself, and an HTTPS one
+    # names it as a path. Both end in the same two path segments, and the
+    # slug is those two segments.
+    tail = url.rstrip("/").removesuffix(".git")
+    parts = tail.replace(":", "/").split("/")
+    if len(parts) < 2:
+        return ""
+    return "/".join(parts[-2:])
 
 
 def host_branches(repo: Path) -> dict[str, str]:
@@ -1454,6 +1635,32 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--no-host-coverage",
+        action="store_true",
+        help=(
+            "do not ask the host whether a CI run covered the candidate. The "
+            "verdict about it then says the host was not asked, and the "
+            "publish is not measured"
+        ),
+    )
+    parser.add_argument(
+        "--host",
+        default=None,
+        help=(
+            "the owner and repository the host is asked about, as "
+            "`owner/name` (default: the repository's own origin remote)"
+        ),
+    )
+    parser.add_argument(
+        "--host-api",
+        default="https://api.github.com",
+        help=(
+            "the host's API root (default: https://api.github.com). A local "
+            "address is what the tree's own witness uses to ask a host it "
+            "made up"
+        ),
+    )
+    parser.add_argument(
         "--keep",
         action="store_true",
         help="keep the checkouts after the run",
@@ -1564,6 +1771,37 @@ def main(argv: list[str] | None = None) -> int:
             source=repo,
         )
 
+    # **And the host is asked whether a CI run covered the candidate.**
+    # This is the third remedy the incident record names, and the one the
+    # publish of 2026-12-01 did not take: the tip had never been on the
+    # host, so no run had reported on it, and the push's own mechanics make
+    # the required checks wait for the very push that has to wait for them.
+    #
+    # **The reading of the required checks is the candidate's own.** The
+    # candidate is the tree that would be published, and the contexts the
+    # host waits for are the tree's own reading of them -- not this
+    # script's copy, and not the live protection's, which is a setting
+    # nobody here may change.
+    coverage: HostCoverage | None = None
+    if not args.no_host_coverage:
+        slug = args.host or host_slug(repo)
+        if not slug:
+            coverage = HostCoverage(
+                state="cannot_tell",
+                commit=candidate_revision,
+                note=(
+                    "the repository names no origin remote, so the host that "
+                    "would receive the push is not known"
+                ),
+            )
+        else:
+            coverage = measure_host_coverage(
+                candidate_revision,
+                candidate.path,
+                slug=slug,
+                api_base=args.host_api,
+            )
+
     report = Report(
         measured_at=candidate.tip,
         repo=str(repo),
@@ -1580,12 +1818,14 @@ def main(argv: list[str] | None = None) -> int:
         doomed_branches=doomed,
         replacement=replacement,
         witnesses=witnesses,
+        coverage=coverage,
         verdicts=judge(
             candidate_exposure,
             after_exposure,
             alone_exposure,
             dangling,
             witnesses,
+            coverage,
         ),
     )
 

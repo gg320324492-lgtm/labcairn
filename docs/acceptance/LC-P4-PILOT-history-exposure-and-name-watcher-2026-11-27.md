@@ -338,19 +338,59 @@ the only thing reaching it.
 > the blob by its id, so it is in the object store and in whatever the host
 > caches in front of it. Please remove it from the object store.
 >
-> **2.** The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
-> `docs/acceptance/second-corpus-absorption.md`, last held by the commit
-> `e67269a0e6726a0afcc10aac2efae1313a946106` (2026-11-01). This one is
-> **still reachable**: the rewrite of the default branch has landed and took
-> the name out of that branch's own history, but **87 of the
-> repository's pull-request refs still reach it** — measured 2026-12-01
-> against all 223 of the repository's refs. Those refs are
-> `refs/pull/*/head` for the pull requests numbered **135 through 226**,
-> except **189, 190, 191, 192 and 215**, which do not exist on the host.
-> We are therefore **asking you to delete those 87 pull-request refs** (or
-> to dereference them), because that is the step that makes this object
-> unreachable — and once they are gone, this object is purgeable in the
-> same way as item 1. Please delete them together with item 1.
+> **2. Thirteen objects carry a person's name and are still reachable.**
+> The rewrite of the default branch has landed and took the name out of that
+> branch's own history, but **97 of the repository's pull-request refs still
+> reach them** — measured 2026-12-01 against all 223 of the repository's
+> refs. Those refs are `refs/pull/*/head` for the pull requests numbered
+> **126 through 227**. We are therefore **asking you to delete those 97
+> pull-request refs** (or to dereference them), because that is the step
+> that makes these objects unreachable — and once they are gone, they are
+> purgeable in the same way as item 1. Please delete them together with
+> item 1.
+>
+> The thirteen objects, each with the path it sat at and the commit that last
+> held it:
+>
+> - The blob `0de145661a5c63a21bd67a0e0f2b8be7b7f30805`, at the path
+>   `docs/acceptance/second-corpus-absorption.md`, last held by the commit
+>   `e67269a0e6726a0afcc10aac2efae1313a946106`.
+> - The blob `3575eeef3345149686611430c754d5715798e78b`, at the path
+>   `docs/adr/ADR-0014-paper-revision-provenance.md`, last held by the commit
+>   `9a91fe654e3b7cc4536bbc92823a55be4aa728a0`.
+> - The blob `3b9d273f63a8e0b3c10381746c540a685154f96b`, at the path
+>   `docs/adr/ADR-0014-paper-revision-provenance.md`, last held by the commit
+>   `e180bb5d12fc10cdd53ce0783222cd1a427bbe93`.
+> - The blob `694f3e48bececf03d1d927b44e869e866ebba7b4`, at the path
+>   `docs/adr/ADR-0014-paper-revision-provenance.md`, last held by the commit
+>   `e89bc6a222958fd9eaaab86248be9f3104f8ebe7`.
+> - The blob `77898f6e43c7cb276f496e67773a6907e704ddc2`, at the path
+>   `docs/adr/ADR-0014-paper-revision-provenance.md`, last held by the commit
+>   `5eee109bbb7ca3d9870f4110b680e7bc389b20cc`.
+> - The blob `b8573bc813a4fc24177d632164fc8c625cf3a0af`, at the path
+>   `docs/adr/ADR-0014-paper-revision-provenance.md`, last held by the commit
+>   `b1d73a30504642e090a9c724025a8ab5a4bc7128`.
+> - The blob `62b485c2825eebd95dc1b3d1af8eef80046abf78`, at the path
+>   `docs/plans/LC-P2-11-task-breakdown.md`, last held by the commit
+>   `bb6bb633711fbd318e79a1b1e07112bffab3b6fb`.
+> - The blob `ea6be7e6959e5448544bf85be9e6f75fde9e8436`, at the path
+>   `docs/plans/LC-P2-11-task-breakdown.md`, last held by the commit
+>   `70aa66ca0a4d008a44449849204e4b68d6f677c5`.
+> - The blob `f300f07ba644b1e8954fe80175f99362abf7eed2`, at the path
+>   `docs/plans/LC-P2-11-task-breakdown.md`, last held by the commit
+>   `8edeb8d3e936c0a405bc2460f07ad3d7dd6c0a6c`.
+> - The blob `4494f21b77a3f9832de327b45cfb17312153ffc7`, at the path
+>   `tests/docx_corpus.py`, last held by the commit
+>   `1825d0f56134ee0911e4c718e3411bb69ab9d9cd`.
+> - The blob `44de832729708da443cf550eb6216262395bc88e`, at the path
+>   `tests/docx_corpus.py`, last held by the commit
+>   `ee4ef4a6adf9372e8084aea7bbce6d2aa170a864`.
+> - The blob `664d45d38d068897b91d36476469e859fb2f9a72`, at the path
+>   `tests/docx_corpus.py`, last held by the commit
+>   `b533341b767db672ea99d62a79c9c1c18ded677e`.
+> - The blob `ac357fac6f1cfe16b16f3b61d1694e7e52aa13f8`, at the path
+>   `tests/docx_corpus.py`, last held by the commit
+>   `b1d73a30504642e090a9c724025a8ab5a4bc7128`.
 >
 > **Note on ids.** A rewrite of the default branch re-hashes the commits
 > after the redaction point, so the two commits named above have new ids.

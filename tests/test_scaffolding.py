@@ -17,8 +17,10 @@ here inspects a build output, precisely so the two cannot disagree about what
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -340,4 +342,232 @@ def test_a_shared_name_does_not_hide_a_lost_witness(tmp_path: Path) -> None:
     assert "test_b.py" in finished.stdout, (
         "the report did not say which file lost it, so a reader cannot tell "
         "the copy that went from the copy that stayed:\n" + finished.stdout
+    )
+
+
+# --------------------------------------------------------------------------- #
+# the publish gate ledger
+# --------------------------------------------------------------------------- #
+#
+# The incident record's section 5 says what a publish must have run, and the
+# 2026-12-01 publish ran none of it. ``scripts/publish_gate_ledger.py`` is the
+# check that asks, of one action's record, which of those demands it ran.
+# These are its witnesses: each one fails when the property it holds is
+# broken, and each one is checked by mutation rather than by reading.
+
+LEDGER_TOOL = Path(__file__).resolve().parent.parent / "scripts" / "publish_gate_ledger.py"
+
+#: A demand source trimmed to what the tool reads: section 5, five remedies.
+#: The demands' wording is the incident record's own, so a reader can check
+#: the anchor against the file it names. The fifth remedy is this stub
+#: tree's own -- the tree the tool lives in does not carry it, so it is the
+#: discriminator between the two.
+GATE_RECORD_SRC = """\
+# the incident record, trimmed
+
+somewhere else in the record
+
+## 5. What would have caught it
+
+**The tree's own witnesses, run against the tree that would be published.**
+Not against the candidate and not against the working tree.
+
+**The witness ledger, run across the rewrite.**
+It is the tree's own tool, and it names the witnesses that went.
+
+**A CI run on the tip that would be pushed.**
+The run has to happen before that window.
+
+**A pick that is checked for what it carries.**
+A cherry-pick that overwrites a file is a revert wearing a message.
+
+**A rehearsal of the publish in a scratch clone, argued to the end.**
+This remedy is this stub tree's own; the tree the tool lives in does not
+carry it, so it is the discriminator between the two.
+
+## 6. What the tree's own rules already said
+"""
+
+#: A publish tool trimmed to what the tool reads: judge() and the two helpers
+#: whose returns are verdicts. The verdict names are the tree's own shape.
+GATE_MEASURE_SRC = """\
+def judge(candidate_exposure, published_exposure, alone_exposure, dangling,
+          witnesses=None, coverage=None):
+    verdicts = []
+    verdicts.append(("the candidate's own history carries no name", True, "strict 0"))
+    verdicts.append(_judge_witnesses(witnesses))
+    verdicts.append(_judge_coverage(coverage))
+    return verdicts
+
+
+def _judge_witnesses(witnesses):
+    return ("the tree's own witnesses pass on the tree that would be published",
+            True, "0 red")
+
+
+def _judge_coverage(coverage):
+    return ("a successful CI run on the host covers the candidate", True, "17 of 17")
+"""
+
+
+def _gate_tree(tmp_path: Path) -> Path:
+    """A tree holding a demand source and a publish tool, nothing else."""
+    tree = tmp_path / "tree"
+    (tree / "docs" / "acceptance").mkdir(parents=True)
+    (tree / "scripts").mkdir(parents=True)
+    (
+        tree / "docs" / "acceptance" / "the-published-history-carried-three-defects-2026-12-01.md"
+    ).write_text(GATE_RECORD_SRC, encoding="utf-8")
+    (tree / "scripts" / "verify_publish.py").write_text(GATE_MEASURE_SRC, encoding="utf-8")
+    return tree
+
+
+def _gate_record(candidate: bool, verdicts: list[tuple[str, bool, str]]) -> Path:
+    """The action's record: what verify_publish.py --json wrote.
+
+    **The verdicts are dicts, not tuples.** ``--json`` emits ``as_dict()``, whose
+    verdicts are ``{"name", "passed", "detail"}``; a record built out of tuples
+    is a shape the real tool never writes, and a check that only sees the
+    fixture's shape is a check that would break over the real record.
+
+    **A verdict is a name, a boolean and a detail.** The boolean is
+    ``passed``, so the list is of triples whose second item is a bool -- and
+    saying so is what keeps ``mypy --strict`` quiet about it.
+    """
+    record: dict[str, Any] = {
+        "verdicts": [
+            {"name": name, "passed": passed, "detail": detail} for name, passed, detail in verdicts
+        ]
+    }
+    if candidate:
+        record["candidate"] = {"tip": "candidate", "commits": 1}
+    # **The directory is the environment's, not this machine's.** A
+    # hard-coded path is a path that exists on one machine and not on the
+    # next: the record went to `E:/labcairn-local/tmp`, which a CI runner
+    # does not have, and the arm failed there with a file-not-found
+    # rather than with the property it guards. **A witness that fails for
+    # a reason of the machine is not a witness.** The tree's own rule puts
+    # the temporary directory outside the repository, and the environment
+    # already points it there.
+    path = Path(tempfile.mkdtemp(prefix="labcairn-gate-record-")) / "gate-record.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    return path
+
+
+def _run_the_gate_ledger(record: Path, tree: Path) -> subprocess.CompletedProcess[str]:
+    """The tool, over one action's record in one named tree."""
+    return bounded_run(
+        [sys.executable, str(LEDGER_TOOL), "--record", str(record), "--tree", str(tree)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+
+def test_the_gate_ledger_reads_the_demands_from_the_named_tree(tmp_path: Path) -> None:
+    """The demands come from the tree it is named about, not from the tool's own.
+
+    **This is the 2026-12-02 defect.** A tool that measures the tree it lives
+    in reports the demands of the wrong tree, and every number it prints stays
+    green while it does. So the tree is passed in, and a tree without the
+    demand source is a CANNOT MEASURE, not a demand list of zero.
+    """
+    tree = _gate_tree(tmp_path)
+    record = _gate_record(True, [("a verdict", True, "")])
+    finished = _run_the_gate_ledger(record, tree)
+
+    assert finished.returncode == 1, (
+        "a record that ran no demand's verdict must be reported as one:\n" + finished.stdout
+    )
+    assert "CANNOT MEASURE" not in finished.stdout, (
+        "the named tree carries the demand source; the tool refused to measure "
+        "a tree it was given:\n" + finished.stdout
+    )
+    assert (
+        "The tree's own witnesses, run against the tree that would be published." in finished.stdout
+    ), "the demand was not read out of the named tree's record:\n" + finished.stdout
+    assert "A rehearsal of the publish in a scratch clone, argued to the end." in finished.stdout, (
+        "the demands read were not the named tree's: a tool that measures the "
+        "tree it lives in would report this stub's fifth remedy as absent:\n" + finished.stdout
+    )
+
+
+def test_the_gate_ledger_reports_a_demand_nothing_measures(tmp_path: Path) -> None:
+    """A demand with no measuring verdict is a finding, not a covered gate.
+
+    **The tree's own rule is that a property stated and not watched is not
+    held.** A demand the publish tool has no verdict for is a rule the tree
+    believes it holds and does not, and the tool must say so rather than count
+    it as run.
+    """
+    tree = _gate_tree(tmp_path)
+    record = _gate_record(True, [("a verdict", True, "")])
+    finished = _run_the_gate_ledger(record, tree)
+
+    assert "A pick that is checked for what it carries." in finished.stdout, (
+        "the demand was not read:\n" + finished.stdout
+    )
+    assert "no verdict in scripts/verify_publish.py measures this demand" in finished.stdout, (
+        "a demand nothing measures was reported as covered, which is the green "
+        "report nobody questions:\n" + finished.stdout
+    )
+
+
+def test_the_gate_ledger_says_when_the_action_ran_a_demand(tmp_path: Path) -> None:
+    """A record carrying the measuring verdict's evidence is a ran gate.
+
+    **The discriminator is the record, not the reader.** The action's own
+    record is what verify_publish.py --json wrote, and the verdict name it
+    must carry is the tree's own -- read out of the tool, so a rename in the
+    tool turns a ran gate into a loud uncovered one.
+    """
+    tree = _gate_tree(tmp_path)
+    record = _gate_record(
+        True,
+        [
+            ("the candidate's own history carries no name", True, "strict 0"),
+            (
+                "the tree's own witnesses pass on the tree that would be published",
+                True,
+                "0 red",
+            ),
+            ("a successful CI run on the host covers the candidate", True, "17 of 17"),
+        ],
+    )
+    finished = _run_the_gate_ledger(record, tree)
+
+    assert finished.returncode == 1, (
+        "the pick demand is uncovered in this stub tree, so the run must be "
+        "red:\n" + finished.stdout
+    )
+    assert (
+        "[ran] The tree's own witnesses, run against the tree that would be published."
+        in finished.stdout
+    ), "a demand whose verdict the record carries was not reported as run:\n" + finished.stdout
+    assert "the-published-history-carried-three-defects-2026-12-01.md:7" in finished.stdout, (
+        "the demand was not reported with the anchor it is read from, so a "
+        "reader cannot check the source:\n" + finished.stdout
+    )
+
+
+def test_the_gate_ledger_refuses_a_record_that_is_not_a_publish(tmp_path: Path) -> None:
+    """An action that publishes nothing owes the tree no gate.
+
+    **The boundary is in the tool, not in the reader's discipline.** A
+    documentation edit produces no candidate, and a check that turns red on
+    every commit that is not a publish is a check nobody reads -- the tree's
+    own rule about a check that is always red.
+    """
+    tree = _gate_tree(tmp_path)
+    record = _gate_record(False, [])
+    finished = _run_the_gate_ledger(record, tree)
+
+    assert finished.returncode == 0, (
+        "an action that publishes nothing must not be reported as a failed "
+        "publish:\n" + finished.stdout
+    )
+    assert "NOT A PUBLISH" in finished.stdout, (
+        "the tool did not say why it declined to judge:\n" + finished.stdout
     )

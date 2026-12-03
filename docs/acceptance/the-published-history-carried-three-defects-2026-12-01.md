@@ -214,3 +214,86 @@ tool on 2026-11-30, and a pick from 2026-11-29 undid it.
 
 **The tree is not short of rules. It is short of running them against the
 thing that is about to be published.**
+
+## 7. The same shape, twice more, and the one the tree's own rule covers
+
+**The 2026-12-02 publish of PR #229 hit the same shape twice**, and both
+were the same shape as this record's §2: **a rewrite that left a revision
+behind**.
+
+- The **squash merge** wrote the branch's twelve commits as one new commit,
+  so the revision the shard file's anchor named — the branch's head — was in
+  no history `main` holds, and two shards were red for it.
+- The **second** squash merge did it again, one merge later, for the same
+  reason and with the same two shards.
+
+**The anchor witness caught both**, and its message says the shape: *"the
+anchor has to point at something a reader can be sent to."* The tree's own
+incident of 2026-11-17 (`LC-P3-02`) is the first instance of it, and the
+remedy is the same each time: **re-measure against a run of the tree that
+will hold the anchor**, so the anchor names a commit no merge can remove.
+
+**And a third instance, which no witness caught**, and it is the one this
+section is about:
+
+**A checkout that several windows share is a checkout where one window's
+`reset --hard` destroys another window's work.** The tree's own rule says
+each agent gets its own worktree, because *"one checkout holds one branch
+at a time"*. Two windows worked in the main checkout on 2026-12-02, this
+session ran `git reset --hard origin/main` in it to sync the merged branch,
+and **the uncommitted work of both windows was gone** — a rewritten tool with
+its three witnesses, and a check with its eleven. The tool of one survived
+because it was written after the reset; the witnesses of both did not.
+
+**The two records that carry it say it from their own sides**, and this
+section is the index rather than a third telling: the re-measurement's
+record (`the-remeasurement-measures-the-tree-it-is-named-2026-12-02.md`) §
+"The second accident" writes it from the side of a tool whose fix was lost,
+and the gate ledger's record (`the-tree-witnesses-its-own-gaps-2026-12-02.md`
+§5b) writes it from the side of a check that had itself gone unwitnessed.
+
+**The rule that was already there.** `CLAUDE.md`: *"A worktree is
+isolation, not a branch. When more than one agent writes code, each one
+still gets its own worktree."* The rule exists, it is written down, and
+nothing enforced it — **the same gap §6 describes, in a different place**: a
+rule nobody runs.
+
+**What would have caught it.** A window's work is either committed or in a
+worktree of its own; a checkout that another window may reset holds nothing
+that is not committed. **A commit is the unit of not losing work**, and an
+uncommitted working tree is not one.
+
+## 8. When the host does not run the checks either
+
+**On 2026-12-02 the tree's own gate did not run, and the cause was the
+host.** The batch's pull request reported **no checks at all** — no
+`pull_request` run of any workflow, and the head commit had no check run on
+it either.
+
+**The tree's own witnesses were green.** The twelve shard legs, the
+lint, the mypy over 640 source files and the `ruff` check all passed
+locally, and the witness ledger reported `LOST -- none`. **Nothing in the
+tree was wrong, and a red-free local run is not a claim about the host's
+dispatch.**
+
+**Two measurements told it apart from a defect in the branch.**
+
+- **A pull request with one empty commit and no changed file dispatched
+  nothing either.** A branch that cannot fail its own checks is not a
+  branch whose checks failed.
+- **The host's own status page says so**: from 17:42 UTC on 2026-12-02
+  Actions is under a **major outage**, with *"some Actions workflow runs may
+  still be delayed or fail to start"*, and Pull Requests is under degraded
+  performance. The pull request was opened at 17:45, three minutes after
+  the incident began.
+
+**What this costs.** The gate cannot be read until the host runs it, and a
+gate that cannot be read is a gate that is not a gate — **the whole point
+of this record is that a publish verified the exposure and the citations
+and verified neither the tree's own witnesses nor a CI run.** A dispatch
+that produces nothing is the same failure in a different costume: the
+absence of a red is not a green.
+
+**What to do.** Wait for the host, and read the checks when they arrive.
+**Do not merge a pull request whose checks never ran** — that is the rule
+this record's §5 asks for, and it is the rule the outage makes necessary.
