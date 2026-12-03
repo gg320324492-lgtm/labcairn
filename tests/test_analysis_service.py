@@ -48,6 +48,7 @@ import pytest
 from pydantic import BaseModel
 from sqlalchemy import Engine, select
 
+from conftest import databases_copied_from_template, migrated_database_from
 from labcairn.analysis.catalog import operator_for
 from labcairn.analysis.manifest import canonical_digest, selection_payload
 from labcairn.analysis.operators import operator_reference
@@ -78,7 +79,6 @@ from labcairn.application.context import ApplicationContext
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.core.ids import ApprovalId, OperationId, TaskId, new_id
 from labcairn.db.materials import ExtractedTextRow, current_texts, put_source_texts
-from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.models import ArtifactRow
 from labcairn.db.repository import TaskStore
 from labcairn.db.session import create_db_engine, create_session_factory
@@ -152,6 +152,7 @@ class Scenario:
     key: str
     selection: Selection
     now: dt.datetime
+    database: Path
 
     def close(self) -> None:
         """Release the database, so a Windows test run can remove the directory."""
@@ -339,6 +340,7 @@ class _FakeRenderer:
 
 def _build(
     base: Path,
+    template: Path,
     *,
     fixture: str = "basic.csv",
     rows: RowSelection | None = None,
@@ -359,8 +361,7 @@ def _build(
     workspace = Workspace.bind(root, task_id=task_id, source_dirs=(sources,))
     (root / RECIPE).write_bytes(b'{"operator": "labcairn.analysis.mean"}')
 
-    db_path = base / "labcairn.db"
-    upgrade_to_head(db_path)
+    db_path = migrated_database_from(template, base / "labcairn.db")
     engine = create_db_engine(db_path)
     session = create_session_factory(engine)()
     store = TaskStore(session, clock=lambda: NOW)
@@ -408,16 +409,26 @@ def _build(
         key=fixture,
         selection=selection,
         now=NOW,
+        database=db_path,
     )
 
 
 @pytest.fixture
-def scenarios(tmp_path: Path) -> Iterator[Callable[..., Scenario]]:
-    """A factory for scenarios, each with its own workspace and database."""
+def scenarios(
+    migrated_database_template: Path, tmp_path: Path
+) -> Iterator[Callable[..., Scenario]]:
+    """A factory for scenarios, each with its own workspace and database.
+
+    **Each database is a copy of the session's migrated template, not a
+    migration.** These scenarios want a database *at head* with material in
+    it, not the migration that brings it there; the root ``conftest.py``
+    migrates once for the whole session, and this factory copies that
+    template for every scenario it builds.
+    """
     built: list[Scenario] = []
 
     def make(name: str = "default", **kwargs: Any) -> Scenario:
-        scenario = _build(tmp_path / name, **kwargs)
+        scenario = _build(tmp_path / name, migrated_database_template, **kwargs)
         built.append(scenario)
         return scenario
 
@@ -1784,3 +1795,21 @@ def test_the_seam_draws_a_real_figure_from_a_grouped_aggregate(
     )
     signed = hashlib.sha256((root / RECIPE).read_bytes()).hexdigest()
     assert run.manifest.recipe.content_sha256 == signed
+
+
+@pytest.mark.unit
+def test_a_scenario_database_arrives_by_copy_not_by_migration(
+    scenarios: Callable[..., Scenario],
+) -> None:
+    """The factory's database is one the session's template copied out, not a migration.
+
+    A copy of the migrated template and a fresh ``upgrade_to_head`` are
+    **byte-identical schemas**, so no schema reading can tell the two apart;
+    what distinguishes the two is the channel that delivered the database.
+    The root ``conftest.py`` records every path it hands out through the
+    copy channel, and this witness says a built scenario's database is one
+    of them. A factory that stops copying and migrates again empties the
+    channel for its own paths, and this test goes red.
+    """
+    scenario = scenarios()
+    assert scenario.database in databases_copied_from_template()

@@ -62,6 +62,26 @@ def migrated_database_template(tmp_path_factory: pytest.TempPathFactory) -> Path
     return template
 
 
+#: The registry of every database this process gave out through the copy
+#: channel, keyed by the target path a database was copied *to*.
+_COPIED_DATABASES: dict[Path, None] = {}
+
+
+def databases_copied_from_template() -> set[Path]:
+    """The target paths of every database handed out by
+    :func:`migrated_database_from` in this process.
+
+    **Why this exists.** A copy of the migrated template and a fresh
+    ``upgrade_to_head`` are **byte-identical schemas**, so no witness that
+    looks at the schema can tell the two apart. This registry is the
+    accounting that can: a fixture that stops copying the template and
+    migrates again empties the channel, and a witness that asserts its
+    database's path is here goes red. It is process-local, so it cannot be
+    spoofed by a test that migrates a file at the same path instead.
+    """
+    return set(_COPIED_DATABASES)
+
+
 def migrated_database_from(template: Path, target: Path) -> Path:
     """``target``, a copy of a database already at head.
 
@@ -71,6 +91,7 @@ def migrated_database_from(template: Path, target: Path) -> Path:
     test its own database, and does it in a thousandth of the time.
     """
     shutil.copy2(template, target)
+    _COPIED_DATABASES[target] = None
     return target
 
 
