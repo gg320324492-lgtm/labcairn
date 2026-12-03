@@ -10,22 +10,20 @@ import json
 from pathlib import Path
 
 import pytest
-from test_cli_support import (
-    run_cli,
-)
-from test_cli_support import (
+from cli_workspace_templates import (
     task_id as _task_id_fixture,
 )
-from test_cli_support import (
+from cli_workspace_templates import (
     workspace as _workspace_fixture,
+)
+from test_cli_support import (
+    run_cli,
 )
 
 from labcairn.cli.commands import EXIT_REFUSED
 
-task_id = _task_id_fixture
-workspace = _workspace_fixture
-
-
+#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy.
 task_id = _task_id_fixture
 workspace = _workspace_fixture
 

@@ -48,16 +48,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cli_workspace_templates import (
+    task_id as _task_id_fixture,
+)
+from cli_workspace_templates import (
+    workspace as _workspace_fixture,
+)
 from click.testing import Result
 from test_cli_support import (
     _context,
     run_cli,
-)
-from test_cli_support import (
-    task_id as _task_id_fixture,
-)
-from test_cli_support import (
-    workspace as _workspace_fixture,
 )
 from typer.testing import CliRunner
 
@@ -69,6 +69,8 @@ from labcairn.providers.adapter import ExchangeRecord, OutboundDisclosure, promp
 from labcairn.providers.capabilities import ProviderCapabilities
 from labcairn.runtime.operation import ApprovalState
 
+#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy.
 workspace = _workspace_fixture
 task_id = _task_id_fixture
 
