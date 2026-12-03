@@ -1,0 +1,64 @@
+{
+  "note": "Shared between the two languages: the page's excerpt scrub and the service's redactor must map the same text to the same bytes, or the approval's digest split and the ledger refuses the spend. `rules` and `placeholder` are the service's own (generated from labcairn.providers.redaction), and every `vectors.expected` is the live Redactor().scrub output — the Python witnesses assert that byte for byte, so the document goes red the moment the service changes, and the page's vector test goes red the moment the JavaScript port does. See docs/acceptance/the-desk-ask-and-the-loop-spend-2026-12-03.md.",
+  "placeholder": "<redacted>",
+  "rules": [
+    {
+      "pattern": "\\bsk-[A-Za-z0-9_\\-]{6,}"
+    },
+    {
+      "pattern": "(?i)\\bBearer\\s+[A-Za-z0-9._\\-~+/]{8,}=*"
+    },
+    {
+      "pattern": "(?i)\\b(api[_-]?key|access[_-]?token|secret|token)\\s*[=:]\\s*[\\\"']?[A-Za-z0-9._\\-]{8,}[\\\"']?"
+    },
+    {
+      "pattern": "(?i)[\\\"']?x-api-key[\\\"']?\\s*[=:]\\s*[\\\"']?[A-Za-z0-9._\\-]{8,}[\\\"']?"
+    }
+  ],
+  "vectors": [
+    {
+      "input": "The catalogue is large and the method is described in section two.",
+      "expected": "The catalogue is large and the method is described in section two."
+    },
+    {
+      "input": "Rotate the sk-abcdefgh1234 key before shipping.",
+      "expected": "Rotate the <redacted> key before shipping."
+    },
+    {
+      "input": "SK-abcdefgh1234 must not match the case-sensitive shape rule.",
+      "expected": "SK-abcdefgh1234 must not match the case-sensitive shape rule."
+    },
+    {
+      "input": "Send Bearer abcdefgh1234 with every call.",
+      "expected": "Send <redacted> with every call."
+    },
+    {
+      "input": "send bearer abcdefgh1234 now",
+      "expected": "send <redacted> now"
+    },
+    {
+      "input": "Set api_key=abcdefgh1234 in the body.",
+      "expected": "Set <redacted> in the body."
+    },
+    {
+      "input": "token: \"abcdefgh1234\" wrapped in quotes",
+      "expected": "<redacted> wrapped in quotes"
+    },
+    {
+      "input": "Set token: ab in the query string.",
+      "expected": "Set token: ab in the query string."
+    },
+    {
+      "input": "access_token: abcdefgh1234 in the response.",
+      "expected": "<redacted> in the response."
+    },
+    {
+      "input": "The map held 'x-api-key' = abcdefgh1234, quoted.",
+      "expected": "The map held <redacted>, quoted."
+    },
+    {
+      "input": "sk-abcdefgh1234 and Bearer abcdefgh1234 in one line.",
+      "expected": "<redacted> and <redacted> in one line."
+    }
+  ]
+}

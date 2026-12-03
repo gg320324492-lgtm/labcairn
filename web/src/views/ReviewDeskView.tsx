@@ -53,6 +53,7 @@ import {
 } from './reviewClient'
 import type { ReviewData } from './reviewClient'
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
+import { suggestionExcerpt } from './suggestionExcerpt'
 import type {
   ReviewManuscript,
   ReviewOpinion,
@@ -133,27 +134,6 @@ function suggestionExpiry(): string {
  */
 function locatable(opinion: ReviewOpinion): boolean {
   return opinion.comment_text.trim() !== '' && opinion.anchor_text !== null
-}
-
-/**
- * The one spelling of the excerpt a suggestion's request is consent to send.
- *
- * **Built here, once, and shared by the ask and nothing else.** The backend's
- * own derivation builds the same two texts — the comment and its anchored
- * passage (`src/labcairn/application/model_suggestions.py:193`) — so the
- * question the person answers and the request the loop makes are the same
- * request. The redactor the service runs has no secret registered on this
- * side, so the bytes are the comment's and the passage's, unscrubbed.
- */
-function suggestionExcerpt(opinion: ReviewOpinion): string {
-  return (
-    'You are suggesting one replacement for a manuscript passage.\n' +
-    'Reviewer comment:\n' +
-    `${opinion.comment_text}\n` +
-    'Anchored passage:\n' +
-    `${opinion.anchor_text}\n` +
-    'Reply with the replacement text for the passage, and nothing else.'
-  )
 }
 
 /**
