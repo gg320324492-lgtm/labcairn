@@ -1614,3 +1614,61 @@ def test_the_previous_revision_store_is_built_once_and_copied(tmp_path: Path) ->
     assert first.read_bytes() == _PREVIOUS_TEMPLATE.read_bytes(), (
         "the copy is not byte-identical to the template"
     )
+
+
+def test_a_write_into_one_store_is_invisible_to_the_next(tmp_path: Path) -> None:
+    """**A test that writes to its store cannot reach another test's store.**
+
+    The 0034 store every test starts from is built once and copied, so a
+    write that leaked would land in the template and in every later test's
+    copy. What makes the copy safe is that it is a **real** copy -- the
+    bytes are written out, not linked -- and this is the arm that holds it:
+    two stores are taken from the template, one is written into, and the
+    other and the template are asked what they hold.
+
+    **Two writes, because there are two ways to copy.** A table created in
+    one store catches a fixture that hands out the template itself or one
+    file to both. An **edit of a row the template already holds** catches a
+    copy made of hard links, which a new table would not: the link is the
+    same file under two names, so the edit is visible through both. The row
+    edited here is the store's own ``alembic_version`` -- every 0034 store
+    has one, and moving it is exactly the write a migration test makes.
+
+    ``tests/test_cli_workspace_refusals.py`` and
+    ``tests/test_verify_publish.py`` hold the same property for their own
+    templates, and each records why the edit is the arm that matters.
+    """
+    first = _store_at(PREVIOUS_REVISION, tmp_path / "first.db")
+    second = _store_at(PREVIOUS_REVISION, tmp_path / "second.db")
+    template = _PREVIOUS_TEMPLATE
+    assert template is not None, "the 0034 template was never built"
+    template_bytes = template.read_bytes()
+    second_bytes = second.read_bytes()
+
+    connection = sqlite3.connect(first)
+    try:
+        connection.execute("CREATE TABLE leaked (one TEXT)")
+        connection.execute("UPDATE alembic_version SET version_num = 'leaked'")
+        connection.commit()
+    finally:
+        connection.close()
+
+    assert template.read_bytes() == template_bytes, (
+        "a write into one store reached the template every copy comes from"
+    )
+    assert second.read_bytes() == second_bytes, (
+        "a write into one store reached another store taken from the same template"
+    )
+
+    reader = sqlite3.connect(f"file:{second.as_posix()}?mode=ro", uri=True)
+    try:
+        tables = {
+            row[0] for row in reader.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        revision = reader.execute("SELECT version_num FROM alembic_version").fetchone()
+    finally:
+        reader.close()
+    assert "leaked" not in tables, "a table created in one store reached another"
+    assert revision is not None and revision[0] != "leaked", (
+        "an edit of a row in one store reached another"
+    )
