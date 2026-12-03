@@ -52,16 +52,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from cli_workspace_templates import (
+    task_id as _rig_task_id,
+)
+from cli_workspace_templates import (
+    workspace as _rig_workspace,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from test_cli_evidence_writer import _addresses, _ingest
 from test_cli_support import run_cli
-from test_cli_support import (
-    task_id as _rig_task_id,
-)
-from test_cli_support import (
-    workspace as _rig_workspace,
-)
 
 from labcairn.api import create_app
 from labcairn.cli.commands import EXIT_REFUSED
@@ -69,10 +69,11 @@ from labcairn.db.repository import events_after
 from labcairn.evidence.store import load_record
 from labcairn.runtime.event import EventStreamPage, EventStreamRequest
 
-#: The rig's own task fixture, bound under the name this file's tests ask
-#: for. The verify door's test file binds its fixtures the same way: a
-#: fixture is found by the name it is bound to in the module's namespace,
-#: not by the name it was imported under.
+#: The rig's own workspace fixtures, bound under the names this file's tests
+#: ask for. They come from ``cli_workspace_templates``: the CLI runs ``init``
+#: once for the run and each test is handed a copy. A fixture is found by the
+#: name it is bound to in the module's namespace, not by the name it was
+#: imported under.
 task_id = _rig_task_id
 workspace = _rig_workspace
 
