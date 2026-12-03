@@ -52,6 +52,12 @@ jobs:
     # job `if:` that names an event the workflow's `on:` does not declare, so
     # re-adding a guard here without adding the trigger is red.
     runs-on: ${{ matrix.os }}
+    # The longest measured leg is `shell-test (windows-latest)` at 125 s (run
+    # 46946761917, 2026-12-02); the Ubuntu leg is 74 s. Twenty minutes is about
+    # ten times the slowest. The two legs share the value: the Windows leg is
+    # the one that sets the clock, and a value that only fits Ubuntu would turn
+    # a slow-but-honest Windows run red.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

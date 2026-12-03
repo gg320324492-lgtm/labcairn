@@ -54,6 +54,12 @@ jobs:
   secret-scan:
     name: secret-scan
     runs-on: ubuntu-latest
+    # The scan walks the full history and the longest measured run is 15 s (run
+    # 46639589785, 2026-12-01). Fifteen minutes is sixty times that. The margin
+    # is for a first gitleaks fetch and a larger history, not for a slow scan:
+    # what the value buys is that a scan which stalls on the network is reported
+    # in fifteen minutes instead of occupying a runner for six hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
