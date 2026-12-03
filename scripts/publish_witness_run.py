@@ -863,6 +863,66 @@ def _latest_by_name(checks: list[HostCheck]) -> dict[str, HostCheck]:
     return latest
 
 
+def _host_command(api_base: str, url: str) -> list[str]:
+    """The command that asks a host about a commit's check runs.
+
+    **The real API is asked with ``gh``.** ``gh api`` carries the
+    credentials and the pagination, and it is the only client the tree
+    trusts to answer for the real host.
+
+    **Any other host is asked directly.** The tree's own witness runs
+    this measurement against a service on localhost that answers with the
+    host's own JSON shape -- and ``gh`` **refuses to make a request
+    without a token**, even to a local address. On a runner that has no
+    ``GH_TOKEN`` the answer was unreadable, and the witness was red for
+    a reason of the machine rather than for the property it guards.
+
+    So a host that is not the real API is asked with the interpreter's
+    own HTTP client -- the same client the purge confirmation uses -- and
+    the answer is reduced to the same three fields the ``gh`` path's
+    ``jq`` program leaves behind: the context's name, the run's status
+    and its conclusion. **Nothing else in the body reaches this
+    module**, which is the discipline the ``gh`` path keeps too.
+    """
+    if api_base.rstrip("/").lower().endswith("api.github.com"):
+        return [
+            "gh",
+            "api",
+            "--include",
+            "--jq",
+            (r'.check_runs[]? | "' + _ROW_MARKER + r'\t\(.name)\t\(.status)\t\(.conclusion)"'),
+            url,
+        ]
+    return [sys.executable, "-c", _DIRECT_ASK, url]
+
+
+#: The direct ask, as a program. **It reads three fields of the body and
+#: nothing else**, so the answer it leaves behind is the same answer the
+#: ``gh`` path's ``jq`` program leaves behind.
+_DIRECT_ASK: Final[str] = """
+import json, sys, urllib.error, urllib.request
+
+url = sys.argv[1]
+try:
+    with urllib.request.urlopen(url, timeout=60) as response:
+        status, body = response.status, response.read()
+except urllib.error.HTTPError as error:
+    status, body = error.code, error.read()
+except Exception as error:
+    print("CIASKERR", type(error).__name__)
+    raise SystemExit(3)
+print("HTTP/1.1", status, "X")
+try:
+    rows = json.loads(body).get("check_runs") or []
+except Exception:
+    rows = []
+for row in rows:
+    print("CIROW\t%s\t%s\t%s" % (
+        row.get("name", ""), row.get("status", ""), row.get("conclusion") or ""
+    ))
+"""
+
+
 def measure_host_coverage(
     commit: str,
     tree: Path,
@@ -894,14 +954,7 @@ def measure_host_coverage(
     url = (
         api_base.rstrip("/") + "/repos/" + slug + "/commits/" + commit + "/check-runs?per_page=100"
     )
-    command = [
-        "gh",
-        "api",
-        "--include",
-        "--jq",
-        ('.check_runs[]? | "' + _ROW_MARKER + '\\t\\(.name)\\t\\(.status)\\t\\(.conclusion)"'),
-        url,
-    ]
+    command = _host_command(api_base, url)
     try:
         finished = bounded_run(
             command,
