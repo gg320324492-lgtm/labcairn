@@ -3501,6 +3501,12 @@ _JOB_COUNT_EXEMPTIONS: Final[tuple[tuple[str, str], ...]] = (
         "that way and the misreading is recorded here rather than shaped around",
     ),
     (
+        "docs/ci/shard-count-study-2026-12-03.md",
+        "dated decision record: its shard figures are conditional — 'at 12 shards that is "
+        "24 shard jobs' prices a tier nobody has adopted — so they are not claims about the "
+        "tree, and the tree's own matrix stays the only authority the main witness reads",
+    ),
+    (
         "tests/test_ci_shard_coverage.py",
         "the mechanism itself: this file's numbered sentences state the shapes the ruler "
         "reads ('if the matrix declares four shards and the file names three'), not "
