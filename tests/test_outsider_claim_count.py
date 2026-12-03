@@ -605,6 +605,25 @@ def documented_commands(report: dict[str, Any]) -> int:
     return len(documented)
 
 
+#: The history this process has read, and how many reads it took. The second
+#: is what the witness reads: three tests hold claims against revisions this
+#: tree grew out of, and each one needs the same list, so a read that happens
+#: once per test is three reads of one fact. The memo hands the same frozenset
+#: to all three, and the counter is what says so.
+_ANCESTORS: dict[str, frozenset[str]] = {}
+_ANCESTOR_READS: list[int] = [0]
+
+
+def ancestors_reads() -> int:
+    """How many times this process has read the tree's history.
+
+    One per process is what the memo buys; a number above one is the cost
+    coming back, and the witness fails on it rather than on a number nobody
+    reads.
+    """
+    return _ANCESTOR_READS[0]
+
+
 def the_tree_s_ancestors() -> frozenset[str]:
     """Every revision this tree grew out of, named by its short and full hash.
 
@@ -617,30 +636,39 @@ def the_tree_s_ancestors() -> frozenset[str]:
     **The list is read from this tree's own history**, so a claim cannot buy
     its exemption by naming a revision that never grew out of here.
 
+    **The read is paid once per process and copied per test.** Three tests
+    call this for the same list, and the list does not change while the
+    process lives — the tests hold claims against revisions, not against a
+    history that moves. So the first caller pays and the rest read the same
+    frozenset, and ``ancestors_reads`` is the witness that the paying stopped.
+
     **The wait has a deadline**: ``git`` is the one command in this tree that
     can block on something outside the run, and it has its own bound.
     """
-    listed = bounded_git(
-        ["git", "rev-list", "--all"],
-        capture_output=True,
-        text=True,
-        encoding=PYTHON_OUTPUT_ENCODING,
-        errors=CHILD_OUTPUT_ERRORS,
-        check=False,
-    )
-    assert listed.returncode == 0, (
-        "the tree's own history could not be read, so no claim could be "
-        f"checked against the revision it names; git said:\n{listed.stderr[-2000:]}"
-    )
-    revisions: set[str] = set()
-    for line in listed.stdout.split("\n"):
-        line = line.strip()
-        if not line:
-            continue
-        revisions.add(line)
-        revisions.add(line[:7])
-        revisions.add(line[:8])
-    return frozenset(revisions)
+    if "ancestors" not in _ANCESTORS:
+        _ANCESTOR_READS[0] += 1
+        listed = bounded_git(
+            ["git", "rev-list", "--all"],
+            capture_output=True,
+            text=True,
+            encoding=PYTHON_OUTPUT_ENCODING,
+            errors=CHILD_OUTPUT_ERRORS,
+            check=False,
+        )
+        assert listed.returncode == 0, (
+            "the tree's own history could not be read, so no claim could be "
+            f"checked against the revision it names; git said:\n{listed.stderr[-2000:]}"
+        )
+        revisions: set[str] = set()
+        for line in listed.stdout.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            revisions.add(line)
+            revisions.add(line[:7])
+            revisions.add(line[:8])
+        _ANCESTORS["ancestors"] = frozenset(revisions)
+    return _ANCESTORS["ancestors"]
 
 
 @pytest.fixture(scope="module")
@@ -979,6 +1007,39 @@ def test_the_records_say_what_the_count_costs_to_run(
                 f"{name} names the {mode} mode but states no cost for it, so a "
                 "reader cannot tell what re-measuring the count would take"
             )
+
+
+def test_the_history_is_read_once_for_every_test_that_needs_it() -> None:
+    """Three tests hold claims against revisions this tree grew out of, and they read one history.
+
+    **The claim this witness exists beside.** ``the_tree_s_ancestors`` is
+    called by three of this file's tests, and the list it returns does not
+    change while the process lives — the tests hold claims against
+    revisions, not against a history that moves. So the read is paid once
+    per process and the same frozenset is handed to every caller.
+
+    **The witness asks for the list twice and reads it once.** A memo that
+    has stopped memoising makes the second ask a second read, and the
+    counter says so — which is the mutation this file has to catch, the
+    same one ``tests/test_outsider_path.py``'s start-count witness catches
+    for the walk itself.
+
+    **The list is not empty.** A read that returned nothing would satisfy
+    the count of one while having read no history at all, so the size is
+    held too — this tree's history named thousands of revisions when this
+    was written.
+    """
+    first = the_tree_s_ancestors()
+    second = the_tree_s_ancestors()
+    assert first == second, (
+        "two reads of one history disagree, so the memo is not handing out one list"
+    )
+    assert ancestors_reads() == 1, (
+        f"this process read the tree's history {ancestors_reads()} times; "
+        "three tests need the same list, and a read per test is the cost "
+        "the memo exists to avoid"
+    )
+    assert first, "the read named no revisions, so it read no history at all"
 
 
 @pytest.mark.e2e

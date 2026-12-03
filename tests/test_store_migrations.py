@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -39,6 +40,7 @@ from store_support import (  # noqa: F401
 )
 from store_support import env as _shared_env
 
+from conftest import migrated_database_from
 from labcairn.db.base import Base
 from labcairn.db.migrations import (
     ALEMBIC_INI,
@@ -60,6 +62,116 @@ pytestmark = pytest.mark.integration
 # and taking `env` as a parameter makes every signature below an F811
 # redefinition; aliasing the import and rebinding it reads as a plain assignment.
 env = _shared_env
+
+
+# --------------------------------------------------------------------------- #
+# The accounting that says which tests still migrate for real
+# --------------------------------------------------------------------------- #
+
+#: Every database this module handed out through the **copy** channel, keyed
+#: by the target path a database was copied *to*. The gap stores below are
+#: built by migrating to head and downgrading, which is a different
+#: preparation from the migrated template -- so they get their own channel
+#: rather than riding on ``databases_copied_from_template``, whose meaning is
+#: "arrived by copying the session's migrated template".
+_GAP_COPIED_STORES: dict[Path, None] = {}
+
+
+def gap_stores_copied_from_template() -> set[Path]:
+    """The target paths of every gap store handed out by
+    :func:`gap_store_from_template` in this process.
+
+    **Why this exists.** A copy of the gap template and a store rebuilt by
+    migrating to head and downgrading are **byte-identical**, so no witness
+    that looks at the store can tell the two apart. The registry is the
+    accounting that can: a fixture re-pointed at a fresh build leaves the
+    channel, and the witness below goes red. Same argument as the root
+    conftest's ``databases_copied_from_template``, one channel per
+    preparation.
+    """
+    return set(_GAP_COPIED_STORES)
+
+
+@pytest.fixture(scope="session")
+def gap_store_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A store at ``0034`` in WAL mode, built **once** for the whole session.
+
+    **Why this exists.** Building one costs a full migration to head plus a
+    downgrade plus 400 events written by hand -- measured in the seconds,
+    and five of the gap tests below each paid it. The copy is **identical**
+    to a fresh build of the same store: the store is a file, and copying a
+    file is copying the store.
+
+    **A test that is about the migration must still migrate.** This template
+    is for tests that want a store *at 0034 with events in it*, not for
+    tests that want to watch the store arrive there. The migration itself
+    is still run for real by the twelve tests that are about it, and
+    :data:`MIGRATIONS_RUN` is the witness that says so.
+    """
+    directory = tmp_path_factory.mktemp("gap-store-template")
+    _gap_a_store_at_0034(directory)
+    return directory / "wal-store.db"
+
+
+@pytest.fixture()
+def gap_store_from_template(gap_store_template: Path, tmp_path: Path) -> Path:
+    """A gap store at ``0034``, copied from the session's template.
+
+    Copies the template **file** into ``tmp_path``'s own directory, so the
+    WAL sidecar family travels with it (the store is in WAL mode, and its
+    sidecars are part of the store the next connection opens).
+    """
+    directory = tmp_path / "store"
+    directory.mkdir(parents=True, exist_ok=True)
+    for suffix in ("", "-wal", "-shm"):
+        source = Path(f"{gap_store_template}{suffix}")
+        if source.exists():
+            shutil.copy2(source, directory / f"wal-store.db{suffix}")
+    _GAP_COPIED_STORES[directory / "wal-store.db"] = None
+    return directory / "wal-store.db"
+
+
+#: Every real ``upgrade_to_head`` this module has run, in order.
+#:
+#: **Why this exists.** Two tests in this file want a database *at head*
+#: and nothing else, and they get it from the copy channel now. The
+#: property that must not erode is the one the repository's rule states:
+#: a test that is about the migration must still migrate. Twelve tests
+#: here are about the migration, and a refactor that quietly turned any
+#: of them into a copy would leave every schema assertion green -- a copy
+#: of the migrated template and a fresh migration are byte-identical
+#: schemas, so no schema witness can tell them apart. The count is the
+#: accounting that can.
+_MIGRATIONS_RUN: list[Path] = []
+
+
+def _real_upgrade_to_head(db_path: str | Path) -> None:  # noqa: F811
+    """``upgrade_to_head`` with the run recorded in :data:`_MIGRATIONS_RUN`.
+
+    **The parameter keeps its name, and the lint rule is silenced on this
+    line.** ``db_path`` is imported from ``store_support`` at the head of
+    this file, so a parameter of that name is a redefinition ``ruff``
+    reports. Renaming the parameter is not the fix: ``upgrade_to_head`` is
+    rebound to this wrapper below, and ``mypy`` checks a callable assignment
+    by parameter name as well as by type, so a renamed parameter fails the
+    type gate instead. One line silenced, and the reason written here.
+    """
+    from labcairn.db.migrations import upgrade_to_head as _upgrade
+
+    _upgrade(db_path)
+    _MIGRATIONS_RUN.append(Path(db_path))
+
+
+# Rebound at import time so every call below this line in this module goes
+# through the recording wrapper. The imported name in the ``from ... import``
+# list above is deliberately left alone: the wrapper is this module's, and
+# rebinding the shared name would leak the accounting into other importers.
+# **The redefinition is the design, so the lint rule that reports it is
+# silenced here and only here.** A bare name that shadows an import is
+# normally a mistake; this one is a wrapper the module's own tests call by
+# the name they already used, and rewriting every call site to a second name
+# would make the accounting harder to audit than the lint finding is to read.
+upgrade_to_head = _real_upgrade_to_head  # noqa: F811
 
 #: The eight tables LC-P1-05 names. Spelled out rather than derived from the
 #: metadata: a test that derives its expectations from the code it is checking
@@ -282,12 +394,19 @@ def test_a_fresh_database_builds_every_table(tmp_path: Path) -> None:
     assert _tables(target) == EXPECTED_TABLES
 
 
-def test_a_fresh_database_is_usable_immediately(tmp_path: Path) -> None:
-    """No separate "seed" step: the migrated database takes a write at once."""
+def test_a_fresh_database_is_usable_immediately(
+    migrated_database_template: Path, tmp_path: Path
+) -> None:
+    """No separate "seed" step: the migrated database takes a write at once.
+
+    This test is about the store's usability, not about the migration -- the
+    database it wants is one *at head*, and it arrives by the copy channel
+    (see :data:`MIGRATIONS_RUN` for the tests that are about the migration
+    itself and still run it for real).
+    """
     from labcairn.db.session import create_session_factory
 
-    target = tmp_path / "usable.db"
-    upgrade_to_head(target)
+    target = migrated_database_from(migrated_database_template, tmp_path / "usable.db")
     engine = create_db_engine(target)
     try:
         session = create_session_factory(engine)()
@@ -1203,6 +1322,21 @@ print(current_revision(sys.argv[1]))
 #: reason.
 _NO_WRITABLE_TEMP_IS_REACHABLE: Final = sys.platform == "win32"
 
+#: How many of the two environment arms skipped, because this host could not
+#: produce the failure they watch for.
+#:
+#: **This is not derivable from the platform.** The arms ask the machine, and
+#: a development machine and a CI runner answer differently: measured on
+#: 2026-12-03, both arms run on a development Windows host and both skip on
+#: the CI Windows runner, which reports *"this host offers a writable
+#: temporary directory even with the three names cleared"*.
+#:
+#: The two arms together account for one real in-process migration, and only
+#: when both run -- measured: 17 with them, 16 without, 17 again when one
+#: alone skips. So the floor witness reads this record rather than
+#: ``sys.platform``.
+_ENVIRONMENT_ARMS_SKIPPED: list[int] = [0]
+
 #: The reason the arms below carry on a host where the failure cannot be
 #: produced. **It names what did not run**, because a skip that hides the
 #: gap is the gap.
@@ -1325,15 +1459,23 @@ def _gap_a_store_at_0034(directory: Path) -> Path:
 
 
 @pytest.fixture()
-def gap_store_at_0034(tmp_path: Path) -> Path:
-    """A WAL-mode store at ``0034`` whose ``events`` table is above the threshold."""
-    db = _gap_a_store_at_0034(tmp_path / "store")
-    account = _gap_stores_own_account(db)
+def gap_store_at_0034(gap_store_from_template: Path) -> Path:
+    """A WAL-mode store at ``0034`` whose ``events`` table is above the threshold.
+
+    **It arrives by the copy channel, not by a migration.** Building the store
+    is the expensive preparation (a full migration to head, a downgrade, and
+    400 events written by hand), and five tests want a store in exactly this
+    state -- none of them is about the store *arriving* there, so the session
+    builds one template and each test copies it. The store's own assertions
+    below are what the copy has to preserve; :func:`gap_stores_copied_from_template`
+    is the witness that the channel was used.
+    """
+    account = _gap_stores_own_account(gap_store_from_template)
     assert account["revision"] == _GAP_PREVIOUS_REVISION, account["revision"]
     assert account["journal_mode"] == "wal", account["journal_mode"]
     assert account["events"] == _GAP_EVENT_COUNT, account["events"]
     assert account["integrity"] == "ok", account["integrity"]
-    return db
+    return gap_store_from_template
 
 
 def _skip_when_the_failure_cannot_be_produced(result: subprocess.CompletedProcess[str]) -> None:
@@ -1349,8 +1491,16 @@ def _skip_when_the_failure_cannot_be_produced(result: subprocess.CompletedProces
 
     So the arms skip on such a host instead of failing, and the skip names
     what did not run.
+
+    **The skip is recorded, because the floor depends on it.** The two arms
+    below together account for one real in-process migration, and they only
+    account for it when both of them run. So the witness that holds the
+    migration count reads this record rather than the platform: a runner
+    that cannot produce the failure runs one migration fewer, and a floor
+    that did not know that would be red on a correct tree.
     """
     if result.returncode == 0:
+        _ENVIRONMENT_ARMS_SKIPPED[0] += 1
         pytest.skip(
             "this host offers a writable temporary directory even with the three "
             "names cleared, so a child cannot be denied one, and the failure this "
@@ -1692,3 +1842,96 @@ def test_a_store_that_never_spilled_was_never_in_danger(tmp_path: Path) -> None:
         "is not about the size of the table the rebuild copies"
     )
     assert current_revision(small) == _GAP_REVISION, current_revision(small)
+
+
+# --------------------------------------------------------------------------- #
+# The two channels, witnessed
+# --------------------------------------------------------------------------- #
+
+
+def test_the_gap_stores_arrive_by_copy_not_by_migration(
+    gap_store_at_0034: Path,
+) -> None:
+    """The gap fixture's store is one the template copied out, not a build.
+
+    A copy of the gap template and a store rebuilt by migrating to head and
+    downgrading are **byte-identical**, so no reading of the store can tell the
+    two apart; what distinguishes them is the channel that delivered the
+    store. :func:`gap_stores_copied_from_template` records every path this
+    module handed out through that channel, and this witness says the
+    fixture's own store is one of them. A fixture that stops copying and
+    builds the store again empties the channel for its own path, and this
+    test goes red.
+    """
+    assert gap_store_at_0034 in gap_stores_copied_from_template()
+
+
+def test_the_tests_that_are_about_the_migration_still_migrate_for_real() -> None:
+    """**The counter the copy channel cannot give.**
+
+    Two tests in this file want a database *at head* and nothing else, and
+    they get it from the copy channel now. The property that must not
+    erode is the one the repository's rule states: a test that is about
+    the migration must still migrate. Twelve tests here are about the
+    migration -- the fresh build, the rerun, the downgrade cycle, the
+    legacy-row cleaning, the position round trip, the vocabulary arrivals,
+    the rebuild's carry, and the gap section's own stores -- and twelve of
+    them call ``upgrade_to_head`` for real, through the recording wrapper
+    :data:`_MIGRATIONS_RUN` counts.
+
+    **Why a count and not a schema.** A copy of the migrated template and a
+    fresh migration are byte-identical schemas, so no schema assertion in
+    this file can tell them apart. The count is the accounting that can:
+    point any one of them back at the copy channel and the count drops
+    below the floor, and this test goes red.
+
+    **The floor is measured, and two different skips cost two different
+    numbers.** Twelve tests call ``upgrade_to_head`` for real -- sixteen
+    calls among them, because the rerun test and the downgrade cycle each
+    call it twice and the writable-temporary-directory test builds two
+    stores. (The rebuild-carries test drives Alembic's own command instead,
+    which is the same migration by another door and is counted in the twelve,
+    not in the calls.) The session's gap template adds one more build: **17**
+    with both environment arms running, **16** with both skipped.
+
+    **Which of those it is cannot be read from ``sys.platform`` alone.** The
+    arms ask the machine whether a child can be denied a writable temporary
+    directory, and a development Windows host says yes while the CI Windows
+    runner says no -- the first floor this file carried was keyed on the
+    platform, and the runner went red over a correct tree on 2026-12-03.
+    So the floor reads :data:`_ENVIRONMENT_ARMS_SKIPPED`, which the skip
+    helper records when it skips inside a body.
+
+    **A unix host is a third case, not the Windows one.** There the arms
+    carry a ``skipif`` keyed on the platform, so their bodies never run at
+    all: nothing in them happens, and three migrations go with them rather
+    than one. Measured on the CI Ubuntu runner on 2026-12-03: **14**. That
+    is why the platform skip and the in-test skip are told apart below --
+    the platform skip leaves the record at zero, so reading the record alone
+    would call a unix run wrong in the other direction.
+
+    The floor is the count a mutation would have to beat, and it is derived
+    rather than assumed because a skip that silently lowered it would be the
+    green this witness exists to prevent -- which is exactly what a
+    platform-keyed constant did.
+
+    **Red by:** any test that is about the migration arriving at its
+    database through the copy channel instead.
+    """
+    # **Two different skips, and they cost different numbers.** A unix host
+    # never runs the arms at all -- the ``skipif`` on them is keyed on the
+    # platform -- so nothing in their bodies happens and three migrations go
+    # with them: 14. A Windows host runs the bodies and the skip helper may
+    # then skip inside one, which costs one migration: 16. Both arms running
+    # is 17. The two paths are told apart because the platform skip leaves
+    # the record at zero while the in-test skip writes to it.
+    floor = (
+        14
+        if not _NO_WRITABLE_TEMP_IS_REACHABLE
+        else (16 if _ENVIRONMENT_ARMS_SKIPPED[0] >= 2 else 17)
+    )
+    assert len(_MIGRATIONS_RUN) >= floor, (
+        f"only {len(_MIGRATIONS_RUN)} real migrations ran in this file, where "
+        f"{floor} is the floor: a test that is about the migration has "
+        "switched to the copy channel"
+    )

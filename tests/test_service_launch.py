@@ -50,6 +50,10 @@ from typing import IO, Any
 
 import pytest
 from cli_workspace_templates import (
+    copy_workspace,
+    task_template,
+)
+from cli_workspace_templates import (
     task_id as _task_id_fixture,
 )
 from cli_workspace_templates import (
@@ -63,6 +67,7 @@ from test_cli_support import (
 from typer.testing import CliRunner
 
 from labcairn.cli.commands import EXIT_REFUSED, app
+from labcairn.cli.workspace import locate, read_config
 
 pytestmark = pytest.mark.integration
 
@@ -614,7 +619,14 @@ def _wait_for_the_service(
 
 @pytest.fixture
 def service(workspace: Path, task_id: str) -> Iterator[RunningService]:
-    """The service, really running, on a port the machine had free."""
+    """The service, really running, on a port the machine had free.
+
+    **One service per test, and that is the point.** This is the fixture for
+    the tests whose subject is the starting: the service that serves a
+    particular workbench, the one bound to a particular address, the one that
+    is asked for its output once it has stopped. Sharing a service would make
+    those tests assert against a service some earlier test configured.
+    """
     running = _start(workspace)
     try:
         yield running
@@ -622,22 +634,91 @@ def service(workspace: Path, task_id: str) -> Iterator[RunningService]:
         running.stop()
 
 
+# --------------------------------------------------------------------------- #
+# one service for every test that only asks it something
+# --------------------------------------------------------------------------- #
+
+#: How many services the module's shared fixture started. One, or the sharing
+#: is not happening; the witness at the foot of this file reads it.
+_SHARED_STARTS = 0
+
+
+def shared_starts() -> int:
+    """How many services the module's shared fixture started."""
+    return _SHARED_STARTS
+
+
+@pytest.fixture(scope="module")
+def shared_workspace(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The module's own workspace, copied once from the task template.
+
+    **Not the function-scoped ``workspace`` fixture.** That one is built per
+    test, and a module-scoped fixture may not ask for it — pytest refuses the
+    scope mismatch before a line of the body runs. So the copy is made here,
+    from the same template the other tests use, at a path of the module's own.
+    """
+    return copy_workspace(
+        task_template(tmp_path_factory), tmp_path_factory.getbasetemp() / "shared-workspace"
+    )
+
+
+@pytest.fixture(scope="module")
+def shared_task_id(shared_workspace: Path) -> str:
+    """The task the module's workspace holds, read from its configuration."""
+    current = read_config(locate(shared_workspace)).current_task
+    assert current is not None, "the shared workspace holds no current task"
+    return current
+
+
+@pytest.fixture(scope="module")
+def shared_service(shared_workspace: Path, shared_task_id: str) -> Iterator[RunningService]:
+    """One service for the whole module, started once and stopped at the end.
+
+    **Why this exists.** A service costs about 2.8 seconds to start on this
+    machine — the interpreter, the CLI's imports, the store, the socket — and
+    it was being paid once per test. Measured locally on 2026-12-03 over this
+    file: nine starts, 30.5 of the file's 56.3 seconds, all of it in setup.
+    The tests that use this fixture ask the *same* service different
+    questions; none of them is about what happens while it starts.
+
+    **Which tests may not use it.** A test that is about the starting is not
+    one of them: the refusals start nothing, and the tests that bind a
+    particular address, a particular workbench or no port at all each start
+    their own, because the thing they assert is the start itself. Nor may the
+    test that reads the service's output: the output is what it printed *by
+    the time it stopped*, and stopping the shared service would leave the
+    tests after it talking to nothing.
+
+    **Nothing here writes to the workspace.** The service holds the store's
+    write transaction for as long as it is running, which is why the one test
+    that needs the CLI's own answer asks the CLI *before* it starts a service
+    of its own.
+    """
+    global _SHARED_STARTS
+    running = _start(shared_workspace)
+    _SHARED_STARTS += 1
+    try:
+        yield running
+    finally:
+        running.stop()
+
+
 def test_the_service_really_binds_the_port_the_command_was_given(
-    service: RunningService,
+    shared_service: RunningService,
 ) -> None:
     """The service answers on the port the command was given.
 
     Asked of the service over a socket, not of the command: a command that
     printed an address it never bound would be a command that lies.
     """
-    status, body = service.get("/health")
+    status, body = shared_service.get("/health")
     assert status == 200
     health = json.loads(body)
-    assert health["port"] == service.port
+    assert health["port"] == shared_service.port
     assert health["host"] == "127.0.0.1"
-    assert f"http://127.0.0.1:{service.port}" in health["origins"]
-    assert service.report["port"] == service.port
-    assert service.report["origin"] == f"http://127.0.0.1:{service.port}"
+    assert f"http://127.0.0.1:{shared_service.port}" in health["origins"]
+    assert shared_service.report["port"] == shared_service.port
+    assert shared_service.report["origin"] == f"http://127.0.0.1:{shared_service.port}"
 
 
 def test_the_service_binds_the_address_it_reports(workspace: Path, task_id: str) -> None:
@@ -662,27 +743,32 @@ def test_the_service_binds_the_address_it_reports(workspace: Path, task_id: str)
     assert f"http://127.0.0.2:{running.port}" in health["origins"]
 
 
-def test_the_running_service_refuses_a_foreign_origin(service: RunningService) -> None:
+def test_the_running_service_refuses_a_foreign_origin(
+    shared_service: RunningService,
+) -> None:
     """A page on another site cannot drive the service.
 
     The same request without the foreign origin is served, so the test
     would fail for a service that refused everything.
     """
-    status, body = service.get("/health", {"Origin": FOREIGN_ORIGIN})
+    status, body = shared_service.get("/health", {"Origin": FOREIGN_ORIGIN})
     assert status == 403
     assert json.loads(body)["reason"] == "origin_refused"
-    assert service.get("/health", {"Origin": f"http://127.0.0.1:{service.port}"})[0] == 200
+    own = f"http://127.0.0.1:{shared_service.port}"
+    assert shared_service.get("/health", {"Origin": own})[0] == 200
 
 
-def test_the_running_service_serves_the_development_origin(service: RunningService) -> None:
+def test_the_running_service_serves_the_development_origin(
+    shared_service: RunningService,
+) -> None:
     """The workbench's development server may talk to the service.
 
     The origin the development server is served from is in the allow-list
     the command reports, and a request carrying it is served rather than
     refused — which is the whole point of the development default.
     """
-    assert DEVELOPMENT_ORIGIN in service.report["origins"]
-    assert service.get("/health", {"Origin": DEVELOPMENT_ORIGIN})[0] == 200
+    assert DEVELOPMENT_ORIGIN in shared_service.report["origins"]
+    assert shared_service.get("/health", {"Origin": DEVELOPMENT_ORIGIN})[0] == 200
 
 
 def test_the_session_token_is_written_to_the_workspace_and_never_printed(
@@ -693,6 +779,11 @@ def test_the_session_token_is_written_to_the_workspace_and_never_printed(
     The file's contents are the service's own token, so the two are one
     secret; and the command's output names the path and never the value, so
     a transcript of the command carries no secret.
+
+    **This test has a service of its own, and must.** It stops the service in
+    order to read what it printed, and the shared service has to stay up for
+    the tests after it — so sharing here would leave them talking to nothing.
+    The stop is the assertion, not a teardown.
     """
     status, body = service.get("/session")
     assert status == 200
@@ -737,14 +828,14 @@ def _nothing_is_listening(port: int) -> bool:
 
 
 def test_the_service_serves_the_task_the_workspace_selected(
-    service: RunningService, task_id: str
+    shared_service: RunningService, task_id: str
 ) -> None:
     """The service answers about the task the workspace made current.
 
     The API is task-scoped, and the task it is about is the workspace's
     current one, so this is the whole of the launch path in one request.
     """
-    status, body = service.get("/task")
+    status, body = shared_service.get("/task")
     assert status == 200
     assert json.loads(body)["task"]["task_id"] == task_id
 
@@ -772,3 +863,31 @@ def test_the_service_and_the_cli_say_the_same_thing_about_the_task(
         running.stop()
     assert status == 200
     assert json.loads(body) == reported.json()
+
+
+# --------------------------------------------------------------------------- #
+# the sharing itself
+# --------------------------------------------------------------------------- #
+
+
+def test_the_module_shares_one_service_across_its_tests(
+    shared_service: RunningService,
+) -> None:
+    """One service was started for every test in this module that asks one.
+
+    **This is the witness of the sharing, not a test of the service.** The
+    property is that the expensive preparation — a real process, a real
+    socket, a real store — is paid once per module rather than once per test.
+    A fixture that went back to ``function`` scope, or a test that went back
+    to calling ``_start`` itself, makes the count grow and this assertion
+    red.
+
+    The count is read from the module's own counter rather than from the
+    fixture's scope, because a scope is a declaration and a declaration is
+    not a measurement: what is measured is how many services the shared
+    fixture really started. The number is **one** and not a bound, so a
+    second start is a failure rather than a number that happened to stay
+    under a limit.
+    """
+    assert shared_starts() == 1
+    assert shared_service.process.poll() is None
