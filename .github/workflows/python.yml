@@ -203,12 +203,15 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`), the floor moved with it, and six shards
-        # balance on Windows (801.8 s × 6, ratio 1.000); on Ubuntu the floor
-        # is shard 0 alone — the single file `test_outsider_claim_count.py`
-        # at 116.3 s against 377.8 s for the others
-        # (max/min 1.000) — so the
-        # balance property is "no file can be moved to shorten the wait",
-        # not "the shards are equal".
+        # balance on Windows (801.8 s × 6, ratio 1.000); on Ubuntu the
+        # heaviest file is the single file `test_outsider_claim_count.py`
+        # at 116.3 s, and its shard comes to 377.8 s like the others
+        # (max/min 1.000) — so the balance property is "no file can be moved
+        # to shorten the wait", not "the shards are equal". **The two files
+        # that read one walk** (`tests/test_outsider_claim_count.py` and
+        # `tests/test_outsider_path.py`, through `tests/outsider_support.py`)
+        # are kept in one shard by the shard file's `together` list, so the
+        # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
         # anchored at e5c7ab0883b38826038cf5e0ca162e935f01284f, re-measured by

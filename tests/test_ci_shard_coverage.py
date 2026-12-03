@@ -346,6 +346,112 @@ def test_the_shards_are_balanced(repo_root: Path) -> None:
                 )
 
 
+def _groups_split_across_shards(
+    document: dict[str, Any],
+    platform: str,
+    files: set[str],
+) -> list[tuple[list[str], list[int]]]:
+    """The ``together`` groups that are not wholly in one shard, and where they sit.
+
+    Each group is reduced to repository-relative paths, and the shards it has
+    a member in are reported. A group in one shard only is whole by
+    construction, because a file is in exactly one shard.
+    """
+    shards = document["shards"][platform]
+    split: list[tuple[list[str], list[int]]] = []
+    for group in document.get("together") or []:
+        members = {f"tests/{Path(name).name}" for name in group} & files
+        if not members:
+            continue
+        homes = sorted(index for index, shard in enumerate(shards) if members & set(shard))
+        if len(homes) != 1 or not members <= set(shards[homes[0]]):
+            split.append((sorted(members), homes))
+    return split
+
+
+def test_the_files_that_share_a_run_are_in_one_shard(repo_root: Path) -> None:
+    """A ``together`` group is placed whole, or the run it shares is paid twice.
+
+    **Why this is watched.** ``tests/test_outsider_path.py`` and
+    ``tests/test_outsider_claim_count.py`` read one run of
+    ``scripts/outsider_path.py`` — a clone, an install, a collection and the
+    walk — through ``tests/outsider_support.py``'s memo. A partition that put
+    them in two shards would start the walk in each process, which is the
+    cost the shared module exists to remove, and nothing else would be red:
+    both files would pass, each having paid for the walk once.
+
+    **The group's cost is the group's total.** The partition's balance is
+    computed on the sum, so a group that is placed whole is still balanced
+    against its measured cost — and ``test_the_shards_are_balanced`` says
+    the balance is the one the costs imply.
+
+    **What it cannot watch.** Whether the two files really share a run. That
+    is the support module's job, and its witnesses are the tests that read
+    its start count.
+    """
+    document = _shard_document(repo_root)
+    groups = document.get("together")
+    assert isinstance(groups, list) and groups, (
+        "the shard file names no `together` groups, so the files that share one "
+        "walk are free to be split across shards — and the walk would be paid "
+        "for once per shard instead of once per platform"
+    )
+    files = {f"tests/{path.name}" for path in (repo_root / "tests").glob("test_*.py")}
+    # The shard file keys ``costs`` and ``together`` by bare file name, and
+    # ``shards`` by repository-relative path. Both spellings are normalised
+    # to the path, because that is what a shard holds.
+    named = {f"tests/{Path(name).name}" for group in groups for name in group}
+    for platform in PLATFORMS:
+        unknown = named - files
+        assert not unknown, (
+            f"on {platform}, a `together` group names files that are not test files: "
+            f"{sorted(unknown)}"
+        )
+        split = _groups_split_across_shards(document, platform, files)
+        assert not split, (
+            f"on {platform}, these `together` groups are split across shards: {split}. "
+            "The run they share would be paid for in each shard. Regenerate the "
+            "shard file."
+        )
+
+
+def test_the_split_group_check_fails_when_a_group_is_split() -> None:
+    """The check above is seen to fail for the property, on a document that is split.
+
+    **The demonstration.** A shard file whose ``together`` group has one
+    member in shard 0 and the other in shard 1 is handed to the same reader
+    the witness uses, and the reader is required to name the group and both
+    shards. The control beside it is the same group in one shard, which the
+    reader must not report — so the failure is the split, not the reader.
+    """
+    document: dict[str, Any] = {
+        "shards": {
+            "ubuntu-latest": [
+                ["tests/test_outsider_claim_count.py"],
+                ["tests/test_outsider_path.py"],
+            ]
+        },
+        "together": [["test_outsider_claim_count.py", "test_outsider_path.py"]],
+    }
+    files = {"tests/test_outsider_claim_count.py", "tests/test_outsider_path.py"}
+    split = _groups_split_across_shards(document, "ubuntu-latest", files)
+    assert split == [
+        (
+            ["tests/test_outsider_claim_count.py", "tests/test_outsider_path.py"],
+            [0, 1],
+        )
+    ], f"a split group was read as {split}, so the witness cannot see a split"
+
+    document["shards"]["ubuntu-latest"] = [
+        ["tests/test_outsider_claim_count.py", "tests/test_outsider_path.py"],
+        [],
+    ]
+    assert _groups_split_across_shards(document, "ubuntu-latest", files) == [], (
+        "the same group in one shard was reported as split, so the reader fails "
+        "for something that is not the property"
+    )
+
+
 def test_the_recorded_costs_cover_every_test_file(repo_root: Path) -> None:
     """A cost is recorded for every file, so the balance is measured on all of it.
 
