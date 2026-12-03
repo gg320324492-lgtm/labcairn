@@ -516,6 +516,91 @@ export function analysisBody(
 }
 
 /**
+ * How long a suggestion's question stays answerable.
+ *
+ * The same window the figure's ask carries: a consent that outlives the
+ * session that asked it is a consent nobody can be said to have given.
+ */
+export const REVIEW_SUGGESTION_WINDOW_MINUTES = 10
+
+/**
+ * The purpose a suggestion's transmit is granted for.
+ *
+ * The consent layer's closed vocabulary's own word, and the one the
+ * workspace's authorisation record is written with — the ask cannot drift
+ * from the grant when both spell it the same word here.
+ */
+export const SUGGESTION_PURPOSE = 'transmit'
+
+/**
+ * The consent request for one opinion's suggestion, and the loop run it
+ * authorises.
+ *
+ * A real suggestion run is **one approval per opinion**, not one for the run:
+ * ADR-0006's consent is per request, and a batch of opinions is a batch of
+ * requests. The desk therefore asks once per locatable opinion and presents
+ * the ids it got back in `POST /review/suggest`'s `approval_ids`, keyed by the
+ * opinion's `feedback_id` — the only key the service's loop looks the id up
+ * by. There is deliberately no shortcut on this side either: a page that
+ * minted its own consent would be the same bypass as a command that did.
+ */
+/**
+ * What the desk asks a human to consent to, for one opinion's suggestion.
+ *
+ * **The four fields the approval and the request must agree on, spelled once
+ * here.** The capability is the tree's only NETWORK capability
+ * (`model.request`), the resource is the version's material addressed by its
+ * key inside its root, and the arguments are the request the loop would send:
+ * the provider, the model, the material's key and the desensitised excerpt
+ * the person is consenting to send. The digest the service computes over
+ * exactly these bytes is what makes the answer bind this request and not a
+ * later one that happens to look alike.
+ *
+ * `purpose` is the consent layer's closed vocabulary's own word — the one the
+ * workspace's authorisation record is written with — and it is passed in
+ * rather than guessed here, so the ask cannot drift from the grant.
+ */
+export function suggestionApprovalBody(inputs: {
+  readonly rootId: string
+  readonly resourceKey: string
+  readonly expiresAt: string
+  readonly provider: string
+  readonly model: string
+  readonly excerpts: readonly string[]
+  readonly purpose?: string
+}): {
+  capability: 'model.request'
+  arguments: {
+    provider: string
+    model: string
+    path: string
+    excerpts: string[]
+    purpose: string
+  }
+  root_id: string
+  resource_key: string
+  depends_on: string[]
+  expires_at: string
+  stage_name: string
+} {
+  return {
+    capability: 'model.request',
+    arguments: {
+      provider: inputs.provider,
+      model: inputs.model,
+      path: inputs.resourceKey,
+      excerpts: [...inputs.excerpts],
+      purpose: inputs.purpose ?? 'transmit',
+    },
+    root_id: inputs.rootId,
+    resource_key: inputs.resourceKey,
+    depends_on: [],
+    expires_at: inputs.expiresAt,
+    stage_name: 'suggestion',
+  }
+}
+
+/**
  * The pilot's issues, narrowed by what is asked for.
  *
  * **The project is required, the service refuses a list without one** — an
