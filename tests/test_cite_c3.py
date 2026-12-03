@@ -45,12 +45,14 @@ from labcairn.evidence.states import (
     VerificationStatus,
 )
 from labcairn.material.addressing import render_locator_key
-from labcairn.sources.locators import CsvLocator
+from labcairn.sources.locators import CsvLocator, DocxLocator, XlsxLocator
 
 pytestmark = pytest.mark.negative
 
 NOW = dt.datetime(2026, 10, 19, tzinfo=dt.UTC)
 SHA = "a" * 64
+DOCX_SHA = hashlib.sha256(b"methods.docx").hexdigest()
+XLSX_SHA = hashlib.sha256(b"results.xlsx").hexdigest()
 
 Cells = tuple[Connection, LabCairnIndex]
 
@@ -473,3 +475,307 @@ def test_no_check_raises_the_unimplemented_error_anymore(cells: Cells) -> None:
             pytest.fail(f"{call.__name__} still raises CiteSupportNotImplementedError")
     assert c4(record).outcome is CheckOutcome.NOT_CHECKED
     assert frozenset(CheckKind) == IMPLEMENTED_CHECKS
+
+
+# --------------------------------------------------------------------------- #
+# Word and spreadsheet addresses, the two kinds C1's witnesses now cover
+# --------------------------------------------------------------------------- #
+#
+# ``tests/test_cite_c1.py`` gained docx and xlsx witnesses on 2026-12-03
+# (commit 05024d0f), which proved ``index.locator_from_key`` rebuilds both
+# kinds. C3 had never cited either kind: a numeric record anchored at a
+# spreadsheet cell or a Word paragraph had no test saying what the number
+# check concludes about it. These close that gap on the real store.
+#
+# The corpus has no CSV or XLSX fixture -- the three papers are all PDFs -- so
+# every case here is written into ``source_texts`` by the fixture, which is
+# stated rather than glossed: the check is tested against the shapes a
+# spreadsheet cell can have, but no cell in this repository came from a
+# spreadsheet.
+
+
+@pytest.fixture()
+def office(migrated_database_template: Path, tmp_path: Path) -> Iterator[Cells]:
+    """A Word document and a spreadsheet, each with one stored address.
+
+    The docx row carries part, element path, view and range; the xlsx row
+    carries sheet and cell. The spreadsheet's cell holds ``3.50`` -- the shape
+    a real cell takes, with the display string's trailing zero -- and the
+    Word paragraph holds prose, which is what a paragraph address holds.
+    """
+    target = tmp_path / "c3-office.db"
+    migrated_database_from(migrated_database_template, target)
+    engine = create_db_engine(target)
+    connection = engine.connect()
+
+    connection.execute(
+        sql_text(
+            "INSERT INTO sources (source_id, owner_id, kind, display_name, relative_path,"
+            " content_sha256, size_bytes, readability, readability_disclosure, identifiers,"
+            " ingested_at, schema_version)"
+            " VALUES ('src-doc','local-user','docx','methods.docx','methods.docx',:sha,1,"
+            "'readable',NULL,'[]',:now,1)"
+        ),
+        {"sha": DOCX_SHA, "now": NOW},
+    )
+    docx_locator = DocxLocator(
+        part="word/document.xml",
+        element_path="/w:body/w:p[3]",
+        view="rejected",
+        char_start=0,
+        char_end=27,
+    )
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_texts (source_content_sha256, extraction_version,"
+            " locator_kind, locator_key, docx_part, docx_element_path, docx_view,"
+            " docx_char_start, docx_char_end, text, text_sha256, created_at)"
+            " VALUES (:sha,'v1','docx',:key,:part,:path,:view,:cs,:ce,:body,:tsha,:now)"
+        ),
+        {
+            "sha": DOCX_SHA,
+            "key": render_locator_key(docx_locator),
+            "part": docx_locator.part,
+            "path": docx_locator.element_path,
+            "view": docx_locator.view,
+            "cs": docx_locator.char_start,
+            "ce": docx_locator.char_end,
+            "body": "The original methods paragraph.",
+            "tsha": hashlib.sha256(b"The original methods paragraph.").hexdigest(),
+            "now": NOW,
+        },
+    )
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_anchors (anchor_id, source_id, kind, locator_key,"
+            " bound_source_sha256, excerpt_sha256, created_at)"
+            " VALUES ('a-doc-paragraph','src-doc','numeric',:key,:sha,NULL,:now)"
+        ),
+        {"key": render_locator_key(docx_locator), "sha": DOCX_SHA, "now": NOW},
+    )
+
+    connection.execute(
+        sql_text(
+            "INSERT INTO sources (source_id, owner_id, kind, display_name, relative_path,"
+            " content_sha256, size_bytes, readability, readability_disclosure, identifiers,"
+            " ingested_at, schema_version)"
+            " VALUES ('src-xls','local-user','xlsx','results.xlsx','results.xlsx',:sha,1,"
+            "'readable',NULL,'[]',:now,1)"
+        ),
+        {"sha": XLSX_SHA, "now": NOW},
+    )
+    xlsx_locator = XlsxLocator(sheet_name="Data", cell_ref="C7")
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_texts (source_content_sha256, extraction_version,"
+            " locator_kind, locator_key, sheet_name, cell_ref, text, text_sha256, created_at)"
+            " VALUES (:sha,'v1','xlsx',:key,:sheet,:cell,:body,:tsha,:now)"
+        ),
+        {
+            "sha": XLSX_SHA,
+            "key": render_locator_key(xlsx_locator),
+            "sheet": xlsx_locator.sheet_name,
+            "cell": xlsx_locator.cell_ref,
+            "body": "3.50",
+            "tsha": hashlib.sha256(b"3.50").hexdigest(),
+            "now": NOW,
+        },
+    )
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_anchors (anchor_id, source_id, kind, locator_key,"
+            " bound_source_sha256, excerpt_sha256, created_at)"
+            " VALUES ('a-xls-cell','src-xls','numeric',:key,:sha,NULL,:now)"
+        ),
+        {"key": render_locator_key(xlsx_locator), "sha": XLSX_SHA, "now": NOW},
+    )
+    connection.commit()
+    yield connection, LabCairnIndex(connection)
+    engine.dispose()
+
+
+def _numeric_record_on(
+    value: float, unit: str, tolerance: float | None, anchors: tuple[str, ...], sha: str
+) -> EvidenceRecord:
+    """The same record shape as ``_numeric_record``, bound to either source's bytes.
+
+    C3 compares the anchor's bound hash against the record's
+    ``source_content_hash`` (ADR-0004 A2), and the office fixture holds two
+    sources, so the record must name the one its anchor is bound to.
+    """
+    return EvidenceRecord(
+        evidence_id="ev-num",
+        task_id="task-1",
+        kind=EvidenceKind.NUMERIC,
+        text=None,
+        value=value,
+        unit=unit,
+        tolerance=tolerance,
+        anchor_ids=anchors,
+        extracted_span=str(value),
+        extracted_span_sha256=hashlib.sha256(str(value).encode()).hexdigest(),
+        status=VerificationStatus.EXTRACTED,
+        created_by=EvidenceCreator.RULE,
+        created_by_id="seed",
+        source_content_hash=sha,
+        created_at=NOW,
+    )
+
+
+def test_a_spreadsheet_cell_agreeing_with_the_record_passes(office: Cells) -> None:
+    """C3 answers about a spreadsheet cell, not only about CSV cells.
+
+    The cell holds ``3.50`` and the record claims ``3.5``: the parsed value, not
+    the display string, so the trailing zero is not a conflict. The anchor names
+    sheet and cell, ``locator_from_key`` rebuilds that address from the key the
+    store holds, and the comparison reads the stored text -- a number check
+    that only knew about CSV rows would have had nothing to say about a cell.
+    """
+    _, index = office
+    verdict = check_numeric_consistency(
+        _numeric_record_on(3.5, "kg", 0.01, ("a-xls-cell",), XLSX_SHA), index=index
+    )
+    assert verdict.outcome is CheckOutcome.PASS
+    assert verdict.check is CheckKind.C3
+    assert verdict.checker_id == C3_CHECKER_ID
+    assert "value 3.5 matches every cited anchor within the declared tolerance of 0.01" in (
+        verdict.detail
+    )
+
+
+def test_a_spreadsheet_cell_disagreeing_with_the_record_fails(office: Cells) -> None:
+    """The number is wrong, and the refusal names the address it read.
+
+    Cell C7 of sheet ``Data`` holds ``4.0``; the record claims ``3.5`` with a
+    tolerance of ``0.01``, so the difference exceeds it and the verdict is
+    ``fail``. The detail names the anchor and the address it points at --
+    sheet and cell -- which is how a reader is told *this* cell disagreed and
+    nothing else.
+    """
+    _, index = office
+    connection = office[0]
+    connection.execute(
+        sql_text(
+            "UPDATE source_texts SET text = :body, text_sha256 = :tsha"
+            " WHERE locator_kind = 'xlsx' AND sheet_name = 'Data' AND cell_ref = 'C7'"
+        ),
+        {"body": "4.0", "tsha": hashlib.sha256(b"4.0").hexdigest()},
+    )
+    connection.commit()
+    verdict = check_numeric_consistency(
+        _numeric_record_on(3.5, "kg", 0.01, ("a-xls-cell",), XLSX_SHA), index=index
+    )
+    assert verdict.outcome is CheckOutcome.FAIL
+    assert "anchor 'a-xls-cell' reads 4.0 but the record claims 3.5" in verdict.detail
+    assert "exceeds the declared tolerance" in verdict.detail
+
+
+def test_a_spreadsheet_cell_with_a_unit_the_record_does_not_declare_fails(office: Cells) -> None:
+    """The cell says ``kg``, the record claims ``g``, and C3 reports it.
+
+    Units are compared as written, never converted: ``3.5 kg`` against a
+    record claiming ``3.5 g`` is the same quantity and a contradiction as a
+    record, which is the honest answer a ledger can give without inventing a
+    unit algebra. The refusal names the anchor and the address behind it.
+    """
+    _, index = office
+    connection = office[0]
+    connection.execute(
+        sql_text(
+            "UPDATE source_texts SET text = :body, text_sha256 = :tsha"
+            " WHERE locator_kind = 'xlsx' AND sheet_name = 'Data' AND cell_ref = 'C7'"
+        ),
+        {"body": "3.5 kg", "tsha": hashlib.sha256(b"3.5 kg").hexdigest()},
+    )
+    connection.commit()
+    verdict = check_numeric_consistency(
+        _numeric_record_on(3.5, "g", 0.01, ("a-xls-cell",), XLSX_SHA), index=index
+    )
+    assert verdict.outcome is CheckOutcome.FAIL
+    unit_sentence = (
+        "anchor 'a-xls-cell' reads '3.5 kg', whose unit is 'kg', but the record declares 'g'"
+    )
+    assert unit_sentence in verdict.detail
+    assert "does not convert between units" in verdict.detail
+
+
+def test_editing_the_spreadsheet_cell_after_the_record_breaks_the_agreement(office: Cells) -> None:
+    """The drift case, on a cell address.
+
+    The cell agreeing passes; rewriting it after the record was extracted
+    must not. This is C3's real value -- a spreadsheet revised after the
+    number was read -- and it holds for a cell address exactly as it does
+    for a CSV row: the check re-reads ``source_texts``, so a rewrite is
+    visible to it and invisible to nothing else. The cell's number moved by
+    a tenth, which exceeds the declared tolerance of ``0.01``, so the verdict
+    is ``fail`` and the detail names the anchor and both numbers.
+    """
+    connection, index = office
+    before = check_numeric_consistency(
+        _numeric_record_on(3.5, "kg", 0.01, ("a-xls-cell",), XLSX_SHA), index=index
+    )
+    assert before.outcome is CheckOutcome.PASS
+
+    connection.execute(
+        sql_text(
+            "UPDATE source_texts SET text = :body, text_sha256 = :tsha"
+            " WHERE locator_kind = 'xlsx' AND sheet_name = 'Data' AND cell_ref = 'C7'"
+        ),
+        {"body": "3.6", "tsha": hashlib.sha256(b"3.6").hexdigest()},
+    )
+    connection.commit()
+    after = check_numeric_consistency(
+        _numeric_record_on(3.5, "kg", 0.01, ("a-xls-cell",), XLSX_SHA), index=index
+    )
+    assert after.outcome is CheckOutcome.FAIL
+    assert "anchor 'a-xls-cell' reads 3.6 but the record claims 3.5" in after.detail
+    assert "exceeds the declared tolerance" in after.detail
+
+
+def test_a_word_paragraph_is_prose_and_not_a_quantity(office: Cells) -> None:
+    """A paragraph address holds prose, and C3 says the comparison is not available.
+
+    A Word document's paragraph is text, not a cell, and the paragraph stored
+    here carries no number at all. C3 answers ``indeterminate`` rather than
+    picking a figure out of the sentence, which is the honest answer: nothing
+    contradicts the record, the comparison is simply not available at this
+    address. The refusal names the anchor and the address behind it -- part,
+    element path and view -- which is what a reader needs in order to see
+    that a *Word* address was read and not a page or a cell.
+    """
+    _, index = office
+    verdict = check_numeric_consistency(
+        _numeric_record_on(3.5, "kg", 0.01, ("a-doc-paragraph",), DOCX_SHA), index=index
+    )
+    assert verdict.outcome is CheckOutcome.INDETERMINATE
+    assert "anchor 'a-doc-paragraph' holds 'The original methods paragraph.'" in verdict.detail
+    assert "not a single quantity" in verdict.detail
+
+
+def test_a_word_paragraph_holding_a_bare_number_is_read_as_one(office: Cells) -> None:
+    """The paragraph address carries a quantity, and C3 reads it.
+
+    A Word document *can* hold a number -- a methods paragraph reporting a
+    measured value, for instance -- and the address is a paragraph, not a
+    cell. The stored text is ``3.50`` and the record claims ``3.5``, so the
+    parsed value agrees within the declared tolerance and the verdict is
+    ``pass``. This is the case that says C3's reading is not keyed to a
+    locator kind: whatever address resolves to a single quantity is read,
+    and a paragraph is one.
+    """
+    connection, index = office
+    connection.execute(
+        sql_text(
+            "UPDATE source_texts SET text = :body, text_sha256 = :tsha"
+            " WHERE locator_kind = 'docx' AND docx_part = 'word/document.xml'"
+        ),
+        {"body": "3.50", "tsha": hashlib.sha256(b"3.50").hexdigest()},
+    )
+    connection.commit()
+    verdict = check_numeric_consistency(
+        _numeric_record_on(3.5, "kg", 0.01, ("a-doc-paragraph",), DOCX_SHA), index=index
+    )
+    assert verdict.outcome is CheckOutcome.PASS
+    assert "value 3.5 matches every cited anchor within the declared tolerance of 0.01" in (
+        verdict.detail
+    )
