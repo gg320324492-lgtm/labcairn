@@ -17,6 +17,7 @@ retrieval works.
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import hashlib
 import json
 import pathlib
@@ -54,9 +55,35 @@ POSITIVE = [e for e in _entries() if e["expect"]]
 NEGATIVE = [e for e in _entries() if not e["expect"]]
 
 
+@functools.cache
 def _page_texts(source: str) -> dict[int, str]:
+    """The pages of one paper, parsed once per process.
+
+    The callers read the same three papers over and over -- the ``seeded``
+    fixture once per paper, and one hit test once per hit -- so without the
+    cache each paper was parsed a dozen times for one run. Extraction is a
+    pure function of the file's bytes, so the reuse is safe; the returned
+    dict is handed out read-only everywhere it is used.
+    """
     with pdfplumber.open(PAPERS / source) as document:
         return {n: page.extract_text() or "" for n, page in enumerate(document.pages, 1)}
+
+
+def test_page_texts_is_parsed_once_and_reused() -> None:
+    """The cache above is load-bearing: a second read parses nothing.
+
+    Witnessed by the hit count and the identity of the two reads, both
+    stated against the counts as they were when the test started, so the
+    test holds whichever order pytest runs it in.
+    """
+    source = "arx-2610.10596.pdf"
+    first = _page_texts(source)
+    info = _page_texts.cache_info()
+    second = _page_texts(source)
+    assert second is first, "the cache handed out a second parse"
+    after = _page_texts.cache_info()
+    assert after.hits == info.hits + 1, "the second read did not hit the cache"
+    assert after.misses == info.misses, "the second read parsed the paper again"
 
 
 def _seed(connection: Connection, rows: list[tuple[str, int, str]]) -> None:
