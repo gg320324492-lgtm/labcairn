@@ -107,14 +107,14 @@ plain prose
   spend digest: be5f3c19ac2f3dd7072d2697f60ee74b94d73e9a8b19f6ad1fdadec7679aef9e
   same:         True
 
-credential-shaped run in the reviewer comment ("Rotate token: abcdefgh1234 …")
-  web excerpt:    … Rotate token: abcdefgh1234 and say so in the reply. …
+credential-shaped run in the reviewer comment ("Rotate token: <a value> …")
+  web excerpt:    … Rotate token: <a value> and say so in the reply. …
   backend prompt: … Rotate <redacted> and say so in the reply. …
   ask digest:   48a0059f53c1d71add2940fe255dc197c82080778ea774518230aa3abdb74488
   spend digest: 846e2d683915a9aacfc9b6101817f7eab50de0a0b74066051762c07d56fe90f3
   same:         False
 
-provider key in the anchored passage ("Set the key sk-ant-abcdef123456 …")
+provider key in the anchored passage ("Set the key sk-ant-<a value> …")
   ask digest:   0e836df8884cf955faebc71a03b44d0ec82a637a971b14516da0c995bf636307
   spend digest: 1109567d274322276117441045faac20cbef0b062d285620a6d93d85e4ca4df1
   same:         False

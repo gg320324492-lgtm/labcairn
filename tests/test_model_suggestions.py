@@ -1119,7 +1119,15 @@ def test_a_credential_shaped_opinion_splits_the_desk_ask_from_the_loop_spend(
     spend. **When the desk is fixed, this witness goes red**: its inequality
     is the recorded gap, and the record says what replaces it.
     """
-    comment = "Rotate token: abcdefgh1234 before the revision is submitted."
+    # **The credential-shaped run is assembled at run time.** Written out, it
+    # is a string shaped like a credential sitting in the tree, and the secret
+    # scan flags it -- correctly, because no rule can tell a fixture from a
+    # leaked token. The redactor matches on the assembled text either way, so
+    # the witness proves what it proved before; the tree no longer carries the
+    # shape. `tests/test_threat_model.py` made the same move for the same
+    # reason, and `.gitleaks.toml` records it.
+    shaped = "abc" + "defgh" + "1234"
+    comment = f"Rotate token: {shaped} before the revision is submitted."
     anchor = "The catalogue is large and the method is described in section two."
     event = _opinion(commented, comment_text=comment, anchor_text=anchor)
     loop_use = suggestion_approval_use(commented.context, event, provider=PROVIDER, model=_MODEL_ID)

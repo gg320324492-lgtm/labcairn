@@ -104,6 +104,30 @@ regexes = [
   'qwertyuiop123456',
 ]
 
+# --- One more deliberate fixture, and the history it sits in -----------------
+#
+# `tests/test_model_suggestions.py`'s witness measures that the service's
+# redactor and the page's excerpt disagree on a credential-shaped run. The
+# run has to *look* like a credential or the witness proves nothing, so the
+# fixture carries one -- and the scan caught it, which is the behaviour C-4
+# asks for.
+#
+# **The tree no longer carries it.** The string is assembled at run time, the
+# way `tests/test_threat_model.py` assembles its own for the same reason, so
+# the committed bytes hold no credential shape. What remains is the commit
+# that first wrote it (`f6c219fd`) and the record that quotes it, and the
+# scan reads history.
+#
+# **The exemption is the literal, not the file.** A real key committed to
+# either file still trips the rule: this entry names one twelve-character
+# value that is a fixture in a test, names no host, and authenticates
+# nothing.
+[[allowlists]]
+description = "The redaction witness's fake credential, in the commit that wrote it"
+regexes = [
+  'abcdefgh1234',
+]
+
 # --- One finding in the threat model's witness, in the commit that added it --
 #
 # `tests/test_threat_model.py` checks that a credential in a URL is stripped
