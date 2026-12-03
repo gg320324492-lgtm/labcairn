@@ -1885,8 +1885,8 @@ def test_the_tests_that_are_about_the_migration_still_migrate_for_real() -> None
     point any one of them back at the copy channel and the count drops
     below the floor, and this test goes red.
 
-    **The floor is measured, and it is asked of the host rather than of the
-    platform.** Twelve tests call ``upgrade_to_head`` for real -- sixteen
+    **The floor is measured, and two different skips cost two different
+    numbers.** Twelve tests call ``upgrade_to_head`` for real -- sixteen
     calls among them, because the rerun test and the downgrade cycle each
     call it twice and the writable-temporary-directory test builds two
     stores. (The rebuild-carries test drives Alembic's own command instead,
@@ -1894,14 +1894,21 @@ def test_the_tests_that_are_about_the_migration_still_migrate_for_real() -> None
     not in the calls.) The session's gap template adds one more build: **17**
     with both environment arms running, **16** with both skipped.
 
-    **Which of those two it is cannot be read from ``sys.platform``.** The
+    **Which of those it is cannot be read from ``sys.platform`` alone.** The
     arms ask the machine whether a child can be denied a writable temporary
     directory, and a development Windows host says yes while the CI Windows
     runner says no -- the first floor this file carried was keyed on the
     platform, and the runner went red over a correct tree on 2026-12-03.
-    So the floor is derived from :data:`_ENVIRONMENT_ARMS_SKIPPED`, which the
-    skip helper records when it skips. On a unix host both arms skip for the
-    platform reason as well, and the same 16 applies.
+    So the floor reads :data:`_ENVIRONMENT_ARMS_SKIPPED`, which the skip
+    helper records when it skips inside a body.
+
+    **A unix host is a third case, not the Windows one.** There the arms
+    carry a ``skipif`` keyed on the platform, so their bodies never run at
+    all: nothing in them happens, and three migrations go with them rather
+    than one. Measured on the CI Ubuntu runner on 2026-12-03: **14**. That
+    is why the platform skip and the in-test skip are told apart below --
+    the platform skip leaves the record at zero, so reading the record alone
+    would call a unix run wrong in the other direction.
 
     The floor is the count a mutation would have to beat, and it is derived
     rather than assumed because a skip that silently lowered it would be the
@@ -1911,7 +1918,18 @@ def test_the_tests_that_are_about_the_migration_still_migrate_for_real() -> None
     **Red by:** any test that is about the migration arriving at its
     database through the copy channel instead.
     """
-    floor = 16 if _ENVIRONMENT_ARMS_SKIPPED[0] >= 2 else 17
+    # **Two different skips, and they cost different numbers.** A unix host
+    # never runs the arms at all -- the ``skipif`` on them is keyed on the
+    # platform -- so nothing in their bodies happens and three migrations go
+    # with them: 14. A Windows host runs the bodies and the skip helper may
+    # then skip inside one, which costs one migration: 16. Both arms running
+    # is 17. The two paths are told apart because the platform skip leaves
+    # the record at zero while the in-test skip writes to it.
+    floor = (
+        14
+        if not _NO_WRITABLE_TEMP_IS_REACHABLE
+        else (16 if _ENVIRONMENT_ARMS_SKIPPED[0] >= 2 else 17)
+    )
     assert len(_MIGRATIONS_RUN) >= floor, (
         f"only {len(_MIGRATIONS_RUN)} real migrations ran in this file, where "
         f"{floor} is the floor: a test that is about the migration has "
