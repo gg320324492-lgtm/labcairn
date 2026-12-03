@@ -49,12 +49,30 @@ from pathlib import Path
 from typing import IO, Any
 
 import pytest
+from cli_workspace_templates import (
+    task_id as _task_id_fixture,
+)
+from cli_workspace_templates import (
+    workspace as _workspace_fixture,
+)
 from fastapi import FastAPI
+from test_cli_support import (
+    _console_script,
+    run_cli,
+)
 from typer.testing import CliRunner
 
 from labcairn.cli.commands import EXIT_REFUSED, app
 
 pytestmark = pytest.mark.integration
+
+#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy. The rig's own
+#: ``run_cli`` is used — it is the same runner, with the same environment —
+#: and the port and service fixtures below are this file's own, because they
+#: are about the service and not about the workspace.
+task_id = _task_id_fixture
+workspace = _workspace_fixture
 
 #: The origin the service answers to when it binds the default port.
 DEFAULT_ORIGIN = "http://127.0.0.1:8000"
@@ -68,87 +86,8 @@ FOREIGN_ORIGIN = "https://evil.example"
 
 
 # --------------------------------------------------------------------------- #
-# running the CLI
+# a port the operating system says is free
 # --------------------------------------------------------------------------- #
-
-
-@dataclass(frozen=True, slots=True)
-class CliResult:
-    """What one run of the CLI produced."""
-
-    returncode: int
-    stdout: str
-    stderr: str
-
-    def json(self) -> Any:
-        """The machine-readable form, parsed."""
-        return json.loads(self.stdout)
-
-
-def _console_script() -> Path:
-    """The script a developer types, as this interpreter would find it.
-
-    Beside the running interpreter rather than on ``PATH``: the test must
-    exercise the script the project installs, and ``PATH`` is the machine's
-    business.
-    """
-    name = "labcairn.exe" if os.name == "nt" else "labcairn"
-    return Path(sys.executable).parent / name
-
-
-def run_cli(*args: str) -> CliResult:
-    """Run the console script and return what it produced.
-
-    The command is run as a process rather than called in this one, because
-    the exit code and the two streams are what a script depends on and a
-    call in this process would not produce them.
-    """
-    script = _console_script()
-    if not script.is_file():
-        pytest.fail(
-            f"the console script is not installed at {script}. The CLI is tested "
-            "through the script a developer types, so it has to be there; run "
-            "`uv sync`."
-        )
-    completed = subprocess.run(
-        [str(script), *args],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env={**os.environ, "PYTHONIOENCODING": "utf-8", "COLUMNS": "200"},
-        timeout=300,
-    )
-    return CliResult(completed.returncode, completed.stdout, completed.stderr)
-
-
-@pytest.fixture
-def workspace(tmp_path: Path) -> Path:
-    """A workspace the CLI itself made."""
-    root = tmp_path / "workspace"
-    result = run_cli("--workspace", str(root), "init")
-    assert result.returncode == 0, f"init failed: {result.stderr}"
-    return root
-
-
-@pytest.fixture
-def task_id(workspace: Path) -> str:
-    """A task the CLI itself made, and the workspace's current task."""
-    result = run_cli(
-        "--workspace",
-        str(workspace),
-        "task",
-        "create",
-        "--title",
-        "Read the literature",
-        "--objective",
-        "Establish what the corpus says about the question.",
-        "--criterion",
-        "A cited answer, or an honest 'not established'.",
-        "--json",
-    )
-    assert result.returncode == 0, f"task create failed: {result.stderr}"
-    return str(result.json()["task_id"])
 
 
 @pytest.fixture
