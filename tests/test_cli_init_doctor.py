@@ -13,24 +13,24 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cli_workspace_templates import (
+    task_id as _task_id_fixture,
+)
+from cli_workspace_templates import (
+    workspace as _workspace_fixture,
+)
 from test_cli_support import (
     CliResult,
     run_cli,
-)
-from test_cli_support import (
-    task_id as _task_id_fixture,
-)
-from test_cli_support import (
-    workspace as _workspace_fixture,
 )
 
 from labcairn.cli.commands import EXIT_REFUSED
 from labcairn.cli.workspace import CONFIG_DIR_NAME, CONFIG_FILE_NAME, locate, read_config
 
-task_id = _task_id_fixture
-workspace = _workspace_fixture
-
-
+#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy. The tests in this
+#: file that are *about* ``init`` still run it themselves, and the ones that
+#: need an empty directory use ``tmp_path`` directly.
 task_id = _task_id_fixture
 workspace = _workspace_fixture
 
