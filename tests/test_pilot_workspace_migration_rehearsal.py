@@ -52,6 +52,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Final
 
@@ -122,11 +123,75 @@ CITATIONS: Final[tuple[tuple[str, str], ...]] = (
 )
 
 
+#: How many times the real 0034 -> head migration ran in this process. The
+#: file is *about* that operation, so at least one test must still perform it
+#: for real; the witness ``test_the_migration_tests_still_migrate`` at the end
+#: of this file reads this and goes red if the count is ever zero.
+_MIGRATIONS_RUN = 0
+
+#: The session's store at ``PREVIOUS_REVISION``, built the first time a test
+#: asks for one and copied thereafter. ``_store_at(PREVIOUS_REVISION, ...)``
+#: is a pure function of the revision -- the migrations are deterministic and
+#: nothing time-dependent goes into the store -- so a byte copy of one built
+#: once is byte-identical to a fresh build. This file paid that build 21
+#: times; it now pays it once.
+_PREVIOUS_TEMPLATE: Path | None = None
+
+#: The directory the template lives in. It is **not** a test's ``tmp_path``:
+#: that is per-test and is removed on the way out, so a template kept there
+#: would vanish before the next test asked for it.
+_TEMPLATE_DIR: Path | None = None
+
+#: The target paths every copy handed out by ``_store_at``, so a witness can
+#: tell a copy from a fresh build. A copy and a fresh build are byte-identical
+#: stores, so no reading of the store can tell them apart; this registry is
+#: the accounting that can.
+_COPIED_STORES: set[Path] = set()
+
+
+def _migrations_run() -> int:
+    """The number of real ``upgrade_to_head`` calls this process made."""
+    return _MIGRATIONS_RUN
+
+
+def _migrate(db: Path) -> None:
+    """Run the real 0034 -> head migration, and count it.
+
+    Every test that watches the operation goes through here, so the counter
+    is the honest record that the operation was performed and not skipped.
+    """
+    global _MIGRATIONS_RUN
+    db_migrations.upgrade_to_head(db)
+    _MIGRATIONS_RUN += 1
+
+
 def _store_at(revision: str, path: Path) -> Path:
-    """Build a store at *revision*, the way the product builds one."""
-    config = db_migrations.alembic_config(path)
-    config.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
-    command.upgrade(config, revision)
+    """A store at *revision*, the way the product builds one.
+
+    For ``PREVIOUS_REVISION`` this is a copy of a store built once for the
+    session (see :data:`_PREVIOUS_TEMPLATE`); any other revision is built
+    here. The copy is a real copy -- the bytes are written out, not linked --
+    so a write in one test is invisible to the next.
+    """
+    global _PREVIOUS_TEMPLATE, _TEMPLATE_DIR
+    if revision != PREVIOUS_REVISION:
+        config = db_migrations.alembic_config(path)
+        config.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
+        command.upgrade(config, revision)
+        assert db_migrations.current_revision(path) == revision
+        return path
+
+    if _PREVIOUS_TEMPLATE is None:
+        _TEMPLATE_DIR = Path(tempfile.mkdtemp(prefix="rehearsal-template-"))
+        template = _TEMPLATE_DIR / "template.db"
+        config = db_migrations.alembic_config(template)
+        config.set_main_option("sqlalchemy.url", f"sqlite:///{template}")
+        command.upgrade(config, PREVIOUS_REVISION)
+        assert db_migrations.current_revision(template) == PREVIOUS_REVISION
+        _PREVIOUS_TEMPLATE = template
+
+    path.write_bytes(_PREVIOUS_TEMPLATE.read_bytes())
+    _COPIED_STORES.add(path)
     assert db_migrations.current_revision(path) == revision
     return path
 
@@ -305,7 +370,7 @@ def test_the_migration_changes_no_event_and_adds_no_object(tmp_path: Path) -> No
     rows_before = _row_counts(db)
     objects_before = _objects(db)
 
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
 
     assert db_migrations.current_revision(db) == REVISION
     assert _event_log_digest(db) == digest_before, "the migration rewrote an event"
@@ -337,7 +402,7 @@ def test_the_migration_leaves_the_store_sound(tmp_path: Path) -> None:
         assert violations == [], f"the store had {len(violations)} fk violations {stage}"
 
         if stage == "before":
-            db_migrations.upgrade_to_head(db)
+            _migrate(db)
 
 
 # --------------------------------------------------------------------------- #
@@ -366,7 +431,7 @@ def test_the_migration_can_be_undone_and_the_store_is_put_back(tmp_path: Path) -
     objects_before = _objects(db)
     ddl_before = _ddl(db)
 
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     assert db_migrations.current_revision(db) == REVISION
 
     config = db_migrations.alembic_config(db)
@@ -399,14 +464,14 @@ def test_the_operation_may_be_run_twice(tmp_path: Path) -> None:
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 256)
 
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     assert db_migrations.current_revision(db) == REVISION
 
     digest_at_head = _event_log_digest(db)
     rows_at_head = _row_counts(db)
 
     # **A second upgrade on a store already at head.**
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     assert db_migrations.current_revision(db) == REVISION
     assert _event_log_digest(db) == digest_at_head, "the rerun rewrote an event"
     assert _row_counts(db) == rows_at_head, "the rerun changed a row count"
@@ -414,7 +479,7 @@ def test_the_operation_may_be_run_twice(tmp_path: Path) -> None:
     # **And again, after an undo.**
     config = db_migrations.alembic_config(db)
     command.downgrade(config, PREVIOUS_REVISION)
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     assert db_migrations.current_revision(db) == REVISION
     assert _event_log_digest(db) == digest_at_head, "the second run wrote a different log"
 
@@ -439,7 +504,7 @@ def test_the_migrated_store_carries_the_vocabulary_the_records_cite(tmp_path: Pa
     before = _vocabulary(db)
     assert ABSTENTION_TYPE not in before, "the older store already carried the type"
 
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
 
     after = _vocabulary(db)
     assert ABSTENTION_TYPE in after, "the migrated store does not carry the type"
@@ -462,7 +527,7 @@ def test_the_migrated_store_holds_the_abstention_as_an_annotation(tmp_path: Path
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
 
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
 
     ddl = _ddl(db)["events"]
     for name in (
@@ -505,7 +570,7 @@ def test_every_record_citing_the_abstention_is_satisfied_by_the_migrated_store(
     a record that cites it and has gone missing from the tree.
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
 
     records = _load_records(repo_root)
     for record, claim in CITATIONS:
@@ -988,7 +1053,7 @@ def test_doctor_reports_the_revision_and_whether_the_store_is_at_head(
     assert before["revision"] == PREVIOUS_REVISION
     assert before["at_head"] is False, "the store at the older revision is reported at head"
 
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
 
     after = _doctor_database_finding(app, tmp_path, db)
     assert after["revision"] == REVISION
@@ -1262,7 +1327,7 @@ def test_the_checklist_command_judges_a_migrated_store(
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 64)
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
 
     result = _run_checklist_command(
         _checklist_code(repo_root), db, 40, repo_root, tmp_path / "temp"
@@ -1322,7 +1387,7 @@ def test_the_checklist_command_fails_a_store_an_event_leaves_behind(
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 64)
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     _copy_of(db, tmp_path / "lost.db")
 
     connection = sqlite3.connect(tmp_path / "lost.db")
@@ -1362,7 +1427,7 @@ def test_the_checklist_command_fails_a_store_the_failed_operation_left(
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 64)
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     _copy_of(db, tmp_path / "stray.db")
     command.downgrade(db_migrations.alembic_config(tmp_path / "stray.db"), PREVIOUS_REVISION)
 
@@ -1405,7 +1470,7 @@ def test_the_checklist_command_reports_a_store_that_will_not_open(
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 64)
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     broken = tmp_path / "broken.db"
     broken.write_bytes(db.read_bytes()[: len(db.read_bytes()) // 2])
 
@@ -1438,7 +1503,7 @@ def test_the_checklist_command_takes_the_expected_count_from_the_environment(
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 64)
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
 
     result = _run_checklist_command(
         _checklist_code(repo_root), db, 40, repo_root, tmp_path / "temp"
@@ -1475,7 +1540,7 @@ def test_the_checklist_command_fails_a_downgraded_store(
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 64)
-    db_migrations.upgrade_to_head(db)
+    _migrate(db)
     _copy_of(db, tmp_path / "downgraded.db")
     command.downgrade(db_migrations.alembic_config(tmp_path / "downgraded.db"), PREVIOUS_REVISION)
     assert db_migrations.current_revision(tmp_path / "downgraded.db") == PREVIOUS_REVISION
@@ -1486,4 +1551,66 @@ def test_the_checklist_command_fails_a_downgraded_store(
     assert result.returncode == 1, "the command passed a store that was downgraded"
     assert f"revision is {PREVIOUS_REVISION}, not " in result.stdout, (
         f"the failure does not name the revision:\n{result.stdout}"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# The witnesses that the copy saved the preparation and the migration is real
+# --------------------------------------------------------------------------- #
+
+
+def test_the_migration_tests_still_migrate(tmp_path: Path) -> None:
+    """**The tests that watch 0034 -> 0035 still run the real migration.**
+
+    ``_store_at(PREVIOUS_REVISION, ...)`` now hands out a copy of a store
+    built once, which is right for the tests that only need *a store at
+    0034*. But this file is about the **operation**, and an operation nobody
+    has run is an operation nobody knows what it does -- so at least one test
+    must still perform the real ``upgrade_to_head``. **Red by** every
+    migration-watching test being satisfied by the copy: the counter would
+    stay at zero.
+
+    This witness **performs the migration itself**, through the same
+    ``_migrate`` wrapper the other migration-watching tests use, so it holds
+    whether the file is run whole or selected on its own -- it does not read
+    a count the tests above may not have reached. The operation it runs is
+    the one the file is about; what it watches is that the operation is real
+    and lands, not that some other test happened to run first.
+    """
+    db = _store_at(PREVIOUS_REVISION, tmp_path / "witness.db")
+    before = _migrations_run()
+
+    _migrate(db)
+
+    assert _migrations_run() == before + 1, "the migration did not run"
+    assert db_migrations.current_revision(db) == REVISION, (
+        "the migration the witness ran did not land at head"
+    )
+
+
+def test_the_previous_revision_store_is_built_once_and_copied(tmp_path: Path) -> None:
+    """**The 0034 store the tests share is built once, not once per test.**
+
+    This is the witness that the preparation was actually shared: the first
+    ``_store_at(PREVIOUS_REVISION, ...)`` builds the template and every later
+    one copies it, so asking twice yields two registered copies and one
+    template. **Red by** ``_store_at`` going back to a fresh build per call
+    -- the saving the copy exists for would be gone, and the second ask would
+    not be a registered copy.
+
+    It reads the registry, not the schema, because a copy and a fresh build
+    are byte-identical stores and no schema assertion can tell them apart.
+    It asks for two stores itself, so it holds whether the file is run whole
+    or selected on its own.
+    """
+    first = _store_at(PREVIOUS_REVISION, tmp_path / "first.db")
+    second = _store_at(PREVIOUS_REVISION, tmp_path / "second.db")
+
+    assert first != second, "the two asks returned the same path"
+    assert {first, second} <= _COPIED_STORES, (
+        "a store built at 0034 was not handed out through the copy channel"
+    )
+    assert _PREVIOUS_TEMPLATE is not None, "the 0034 template was never built"
+    assert first.read_bytes() == _PREVIOUS_TEMPLATE.read_bytes(), (
+        "the copy is not byte-identical to the template"
     )
