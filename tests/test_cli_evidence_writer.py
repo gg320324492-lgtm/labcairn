@@ -10,6 +10,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cli_workspace_templates import (
+    task_id as _task_id_fixture,
+)
+from cli_workspace_templates import (
+    workspace as _workspace_fixture,
+)
 from test_cli_support import (
     _context,
     run_cli,
@@ -23,24 +29,15 @@ from test_cli_support import (
 from test_cli_support import (
     source_id as _source_id_fixture,
 )
-from test_cli_support import (
-    task_id as _task_id_fixture,
-)
-from test_cli_support import (
-    workspace as _workspace_fixture,
-)
 
 from labcairn.application import list_source_addresses
 from labcairn.cli.commands import EXIT_REFUSED
 from labcairn.evidence.store import load_task_records
 
-artifacts = _artifacts_fixture
-material = _material_fixture
-source_id = _source_id_fixture
-task_id = _task_id_fixture
-workspace = _workspace_fixture
-
-
+#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy. ``material``,
+#: ``source_id`` and ``artifacts`` stay here, built on the workspace each test
+#: was handed.
 artifacts = _artifacts_fixture
 material = _material_fixture
 source_id = _source_id_fixture

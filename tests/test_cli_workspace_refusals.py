@@ -49,6 +49,22 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cli_workspace_templates import (
+    copy_workspace,
+    plain_template,
+)
+from cli_workspace_templates import (
+    inits as _template_inits,
+)
+from cli_workspace_templates import (
+    task_workspace as _task_workspace_fixture,
+)
+from cli_workspace_templates import (
+    template_builds as _template_builds,
+)
+from cli_workspace_templates import (
+    workspace as _workspace_fixture,
+)
 from refusal_witnesses import compared_texts
 
 from labcairn.cli.commands import EXIT_REFUSED, PROVIDERS_FILE_NAME
@@ -144,39 +160,120 @@ def run_cli(*args: str) -> CliResult:
 # the environment
 # --------------------------------------------------------------------------- #
 
+#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy. See that module
+#: for why the copy is what makes the isolation real, and for the measurement
+#: that motivated it.
+workspace = _workspace_fixture
+task_workspace = _task_workspace_fixture
+
+
+# --------------------------------------------------------------------------- #
+# the template, and the isolation the copy buys
+# --------------------------------------------------------------------------- #
+
+#: The file one test writes and the other looks for. A name no product file
+#: uses, so finding it can only mean the first test's write reached the
+#: second test's workspace.
+_ISOLATION_MARKER = "written-by-the-isolation-witness.txt"
+
 
 @pytest.fixture
-def workspace(tmp_path: Path) -> Path:
-    """A workspace the CLI itself made."""
-    root = tmp_path / "workspace"
-    result = run_cli("--workspace", str(root), "init")
-    assert result.returncode == 0, f"init failed: {result.stderr}"
-    return root
+def workspace_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The template the ``workspace`` fixture copies. Never handed to a test."""
+    return plain_template(tmp_path_factory)
 
 
-@pytest.fixture
-def task_workspace(workspace: Path) -> Path:
-    """A workspace the CLI itself made, holding one task.
+def test_one_tests_writes_are_invisible_to_the_next(
+    workspace: Path,
+    workspace_template: Path,
+    tmp_path: Path,
+) -> None:
+    """Two workspaces from one template, and a write into one is not in the other.
 
-    The task is what a task-scoped command is about, and the policy is what
-    governs one, so the policy refusals are watched on a command that has
-    something to govern.
+    **This is the witness of the copy.** Two workspaces are taken from the
+    template inside one test, so the witness does not depend on the order
+    the rest of the file runs in: the first is written into, and the second
+    — and the template — are asked for what was written.
+
+    **Two writes, because there are two ways to copy.** A new file catches a
+    fixture that hands out the template itself, or one directory to both
+    workspaces. An *edit of a file the template already holds* catches a copy
+    made of hard links, which a new file would not: the link is the same file
+    under two names, so the edit is visible through both. The file edited
+    here is the store, because the store is what a test's own CLI commands
+    write to — a shared one would carry one test's task into the next.
+
+    ``tmp_path`` is the first workspace; the second is a fresh directory
+    beside it.
     """
-    result = run_cli(
-        "--workspace",
-        str(workspace),
-        "task",
-        "create",
-        "--title",
-        "A task to report on",
-        "--objective",
-        "Establish what the corpus says about the question.",
-        "--criterion",
-        "A cited answer, or an honest 'not established'.",
-        "--json",
+    second = copy_workspace(workspace_template, tmp_path / "second-workspace")
+    store = locate(workspace).database_path
+    template_store = locate(workspace_template).database_path
+    second_store = locate(second).database_path
+    template_bytes = template_store.read_bytes()
+    second_bytes = second_store.read_bytes()
+
+    (workspace / _ISOLATION_MARKER).write_text("the first test was here", encoding="utf-8")
+    store.write_bytes(store.read_bytes() + b"a byte the first workspace wrote")
+
+    assert workspace != second
+    assert workspace_template != workspace
+    assert not (second / _ISOLATION_MARKER).exists(), (
+        "the first workspace's write reached the second's"
     )
-    assert result.returncode == 0, f"task create failed: {result.stderr}"
-    return workspace
+    assert not (workspace_template / _ISOLATION_MARKER).exists(), (
+        "a workspace's write reached the template, so every later copy carries it"
+    )
+    assert template_store.read_bytes() == template_bytes, (
+        "the first workspace's write reached the template's store"
+    )
+    assert second_store.read_bytes() == second_bytes, (
+        "the first workspace's write reached the second's store"
+    )
+
+
+def test_the_template_is_built_once_and_handed_out_as_copies(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Asking for the template twice builds it once, and a workspace is a copy.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself: the first ``plain_template`` may build (an earlier test may
+    already have), the second must not, and asking the fixture for a
+    workspace must not either. So the numbers it compares are deltas, and a
+    template an earlier test built does not make it pass or fail.
+
+    **Three ways back to the old shape turn it red.** A fixture that runs
+    ``init`` per test moves the init count when the workspace is asked for.
+    One that builds the template per module moves it on the second call. One
+    that hands out the template instead of a copy returns the template
+    itself, and the last assertion says so.
+
+    ``test_cli_init_doctor.py`` is the one file that runs ``init`` itself —
+    its tests are about that command — and it reaches the command through
+    ``run_cli`` rather than through this module's builder, so it moves
+    neither counter.
+    """
+    builds_before = _template_builds()
+    first = plain_template(tmp_path_factory)
+    inits_after_first, builds_after_first = _template_inits(), _template_builds()
+    second = plain_template(tmp_path_factory)
+
+    assert second == first
+    assert builds_after_first - builds_before <= 1, (
+        "asking for the template the first time built it more than once"
+    )
+    assert (inits_after_first, builds_after_first) == (_template_inits(), _template_builds()), (
+        "asking for the template a second time built it again"
+    )
+
+    handed = request.getfixturevalue("workspace")
+    assert handed != first, "the fixture handed out the template itself, not a copy"
+    assert (_template_inits(), _template_builds()) == (inits_after_first, builds_after_first), (
+        "asking for a workspace ran init: the fixture is building one per test again"
+    )
 
 
 def _config_path(workspace: Path) -> Path:

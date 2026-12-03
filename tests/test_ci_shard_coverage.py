@@ -346,6 +346,112 @@ def test_the_shards_are_balanced(repo_root: Path) -> None:
                 )
 
 
+def _groups_split_across_shards(
+    document: dict[str, Any],
+    platform: str,
+    files: set[str],
+) -> list[tuple[list[str], list[int]]]:
+    """The ``together`` groups that are not wholly in one shard, and where they sit.
+
+    Each group is reduced to repository-relative paths, and the shards it has
+    a member in are reported. A group in one shard only is whole by
+    construction, because a file is in exactly one shard.
+    """
+    shards = document["shards"][platform]
+    split: list[tuple[list[str], list[int]]] = []
+    for group in document.get("together") or []:
+        members = {f"tests/{Path(name).name}" for name in group} & files
+        if not members:
+            continue
+        homes = sorted(index for index, shard in enumerate(shards) if members & set(shard))
+        if len(homes) != 1 or not members <= set(shards[homes[0]]):
+            split.append((sorted(members), homes))
+    return split
+
+
+def test_the_files_that_share_a_run_are_in_one_shard(repo_root: Path) -> None:
+    """A ``together`` group is placed whole, or the run it shares is paid twice.
+
+    **Why this is watched.** ``tests/test_outsider_path.py`` and
+    ``tests/test_outsider_claim_count.py`` read one run of
+    ``scripts/outsider_path.py`` — a clone, an install, a collection and the
+    walk — through ``tests/outsider_support.py``'s memo. A partition that put
+    them in two shards would start the walk in each process, which is the
+    cost the shared module exists to remove, and nothing else would be red:
+    both files would pass, each having paid for the walk once.
+
+    **The group's cost is the group's total.** The partition's balance is
+    computed on the sum, so a group that is placed whole is still balanced
+    against its measured cost — and ``test_the_shards_are_balanced`` says
+    the balance is the one the costs imply.
+
+    **What it cannot watch.** Whether the two files really share a run. That
+    is the support module's job, and its witnesses are the tests that read
+    its start count.
+    """
+    document = _shard_document(repo_root)
+    groups = document.get("together")
+    assert isinstance(groups, list) and groups, (
+        "the shard file names no `together` groups, so the files that share one "
+        "walk are free to be split across shards — and the walk would be paid "
+        "for once per shard instead of once per platform"
+    )
+    files = {f"tests/{path.name}" for path in (repo_root / "tests").glob("test_*.py")}
+    # The shard file keys ``costs`` and ``together`` by bare file name, and
+    # ``shards`` by repository-relative path. Both spellings are normalised
+    # to the path, because that is what a shard holds.
+    named = {f"tests/{Path(name).name}" for group in groups for name in group}
+    for platform in PLATFORMS:
+        unknown = named - files
+        assert not unknown, (
+            f"on {platform}, a `together` group names files that are not test files: "
+            f"{sorted(unknown)}"
+        )
+        split = _groups_split_across_shards(document, platform, files)
+        assert not split, (
+            f"on {platform}, these `together` groups are split across shards: {split}. "
+            "The run they share would be paid for in each shard. Regenerate the "
+            "shard file."
+        )
+
+
+def test_the_split_group_check_fails_when_a_group_is_split() -> None:
+    """The check above is seen to fail for the property, on a document that is split.
+
+    **The demonstration.** A shard file whose ``together`` group has one
+    member in shard 0 and the other in shard 1 is handed to the same reader
+    the witness uses, and the reader is required to name the group and both
+    shards. The control beside it is the same group in one shard, which the
+    reader must not report — so the failure is the split, not the reader.
+    """
+    document: dict[str, Any] = {
+        "shards": {
+            "ubuntu-latest": [
+                ["tests/test_outsider_claim_count.py"],
+                ["tests/test_outsider_path.py"],
+            ]
+        },
+        "together": [["test_outsider_claim_count.py", "test_outsider_path.py"]],
+    }
+    files = {"tests/test_outsider_claim_count.py", "tests/test_outsider_path.py"}
+    split = _groups_split_across_shards(document, "ubuntu-latest", files)
+    assert split == [
+        (
+            ["tests/test_outsider_claim_count.py", "tests/test_outsider_path.py"],
+            [0, 1],
+        )
+    ], f"a split group was read as {split}, so the witness cannot see a split"
+
+    document["shards"]["ubuntu-latest"] = [
+        ["tests/test_outsider_claim_count.py", "tests/test_outsider_path.py"],
+        [],
+    ]
+    assert _groups_split_across_shards(document, "ubuntu-latest", files) == [], (
+        "the same group in one shard was reported as split, so the reader fails "
+        "for something that is not the property"
+    )
+
+
 def test_the_recorded_costs_cover_every_test_file(repo_root: Path) -> None:
     """A cost is recorded for every file, so the balance is measured on all of it.
 
@@ -1325,6 +1431,125 @@ def test_the_guard_witness_fails_on_a_dead_schedule_guard() -> None:
         f"{_guards_naming_an_undeclared_event(live_guard)}. The control is what "
         "says the witness reads the trigger set rather than rejecting every guard"
     )
+
+
+# ---------------------------------------------------------------------------
+# Every job has a timeout, and the jobs that do not are named with a reason
+# ---------------------------------------------------------------------------
+#
+# **The property.** Every job in every workflow declares `timeout-minutes`, and
+# the value is a positive whole number of minutes.
+#
+# **Why it needs watching.** GitHub's default job timeout is six hours. A test
+# that hangs — a `pytest` waiting on a socket, a `pnpm install` waiting on a
+# registry, a harness waiting on a subprocess that will never return — holds its
+# runner for all of it. The run is red either way, but the difference between a
+# hung job and a slow one is six hours of a runner nobody is watching, and on a
+# busy day that is the runner a pull request is waiting for. `timeout-minutes`
+# turns the hang into a bounded failure.
+#
+# **A job that omits the key is a job nobody decided about.** The two are
+# different: "this job has no timeout because it must not" is a decision, and
+# "this job has no timeout because no one wrote one" is the default the witness
+# exists to close. So a job that may legitimately run past its neighbours does
+# not get to omit the key — it gets a large value, and the value is stated.
+#
+# **Why an exemption table, and why it is empty today.** The witness does not
+# accept a missing key. If a job one day genuinely cannot be bounded — a
+# deployment waiting on an external queue, say — it is named in
+# `_TIMEOUT_EXEMPTIONS` with the reason, and the witness reads that table rather
+# than treating "absent" as "allowed". An exemption nobody wrote down is the
+# same hole the witness was built to close.
+
+#: `(workflow file, job key)` pairs that may run without `timeout-minutes`, each
+#: with the reason it may. **Empty today**: every job in `.github/workflows/`
+#: declares a timeout. A pair added here is a decision that this job's runtime
+#: is not the repository's to bound, and the reason says why.
+_TIMEOUT_EXEMPTIONS: Final[dict[tuple[str, str], str]] = {}
+
+
+def _jobs_without_a_timeout(documents: list[tuple[Path, dict[str, Any]]]) -> list[str]:
+    """Every job in the workflows that declares no positive `timeout-minutes`.
+
+    A value that is present but not a positive whole number is reported too: a
+    string, a zero, or a negative number is not a timeout GitHub can enforce,
+    and a witness that only checked presence would call it one.
+    """
+    offenders: list[str] = []
+    for path, document in documents:
+        jobs = document.get("jobs")
+        if not isinstance(jobs, dict):
+            continue
+        for job_key, job in jobs.items():
+            if not isinstance(job, dict):
+                continue
+            if (path.name, str(job_key)) in _TIMEOUT_EXEMPTIONS:
+                continue
+            value = job.get("timeout-minutes")
+            if value is None:
+                offenders.append(f"{path.name}: job {job_key} declares no timeout-minutes")
+            elif not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                offenders.append(
+                    f"{path.name}: job {job_key} declares timeout-minutes={value!r}, "
+                    "which is not a positive whole number of minutes"
+                )
+    return offenders
+
+
+def test_every_job_declares_a_positive_timeout(repo_root: Path) -> None:
+    """No job may rely on GitHub's six-hour default.
+
+    A missing `timeout-minutes` is not "no limit" — it is a limit of 360
+    minutes, and a job that hangs spends them. The witness reads every workflow
+    in the directory, so a new job is covered the moment it lands: it has to
+    carry a timeout, or be named in `_TIMEOUT_EXEMPTIONS` with the reason.
+    """
+    offenders = _jobs_without_a_timeout(_workflow_job_names(repo_root))
+    assert not offenders, (
+        "these jobs rely on GitHub's default job timeout (six hours), so a hung "
+        "step holds a runner for six hours instead of failing:\n  "
+        + "\n  ".join(offenders)
+        + "\n\nGive each a `timeout-minutes` with a comment saying which measured "
+        "run its value is a multiple of, or name it in `_TIMEOUT_EXEMPTIONS` "
+        "with the reason it may run unbounded."
+    )
+
+
+def test_the_timeout_witness_fails_on_a_job_that_omits_the_key() -> None:
+    """The witness must fail for the property, against the shape it exists for.
+
+    **The demonstration.** A tree with two jobs, one carrying `timeout-minutes:
+    15` and one carrying nothing — the shape every workflow in this repository
+    had before this witness was written. The witness must report exactly the
+    second job, by name.
+
+    **The control beside it.** A third job whose value is `0` — present but not
+    enforceable — must also be reported, and a fourth with a valid value must
+    not. Without the control, a witness that reported every job would be
+    indistinguishable from one that reported none.
+    """
+    documents = [
+        (
+            Path("demo.yml"),
+            {
+                "jobs": {
+                    "has-a-timeout": {"timeout-minutes": 15},
+                    "has-none": {"steps": []},
+                    "has-a-zero": {"timeout-minutes": 0},
+                    "has-a-string": {"timeout-minutes": "15"},
+                }
+            },
+        )
+    ]
+    offenders = _jobs_without_a_timeout(documents)
+    assert len(offenders) == 3, (
+        f"the witness reported {offenders}; it must catch the job with no key, "
+        "the zero, and the string, and must not report the valid one"
+    )
+    assert any("has-none" in entry for entry in offenders), offenders
+    assert any("has-a-zero" in entry for entry in offenders), offenders
+    assert any("has-a-string" in entry for entry in offenders), offenders
+    assert not any("has-a-timeout" in entry for entry in offenders), offenders
 
 
 #: `(action, step key)` → the pin name a witness compares across files. The
@@ -3274,6 +3499,12 @@ _JOB_COUNT_EXEMPTIONS: Final[tuple[tuple[str, str], ...]] = (
         "dated record: 'the two shards that carry the README-accuracy witness' counts two "
         "shard jobs, one per platform — not a shard-axis claim; the ruler's shape reads it "
         "that way and the misreading is recorded here rather than shaped around",
+    ),
+    (
+        "docs/ci/shard-count-study-2026-12-03.md",
+        "dated decision record: its shard figures are conditional — 'at 12 shards that is "
+        "24 shard jobs' prices a tier nobody has adopted — so they are not claims about the "
+        "tree, and the tree's own matrix stays the only authority the main witness reads",
     ),
     (
         "tests/test_ci_shard_coverage.py",

@@ -53,6 +53,12 @@ jobs:
   lockfile-consistency:
     name: lockfile-consistency
     runs-on: ubuntu-latest
+    # Both checks re-resolve rather than install a browser: the longest measured
+    # run is 45 s (run 46953250103, 2026-12-02). Fifteen minutes is twenty times
+    # that, and it is not there to bound the work — it is there so a `uv lock
+    # --check` or a `pnpm install` that stops making progress is reported in a
+    # quarter of an hour instead of holding a runner for the six-hour default.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 

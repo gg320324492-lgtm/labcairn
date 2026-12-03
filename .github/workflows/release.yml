@@ -94,6 +94,12 @@ jobs:
   release-contents:
     name: release-contents
     runs-on: ubuntu-latest
+    # The longest measured run is 193 s (3.2 min) on run 46946761597,
+    # 2026-12-02; the job builds both artefacts, runs the reference-exclusion
+    # gate and walks the history with gitleaks. Thirty minutes is nine times
+    # that. The margin covers a cold wheel build and a larger history, and what
+    # it bounds is a build or scan that stalls.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -402,6 +408,11 @@ jobs:
   release-dependency-licences:
     name: release-dependency-licences (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # The longest measured leg is 44 s on windows-latest and 23 s on
+    # ubuntu-latest (run 46462977962, 2026-11-30). Fifteen minutes is twenty
+    # times the slower leg. Both legs share the value, and it bounds a stalled
+    # `uv sync` or licence read rather than the work itself.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

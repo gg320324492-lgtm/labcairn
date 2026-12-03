@@ -61,6 +61,12 @@ jobs:
   reference-exclusion:
     name: reference-exclusion
     runs-on: ubuntu-latest
+    # The gate is one acceptance test plus a checkout: the longest measured run
+    # is 41 s (run 46450694716, 2026-11-30). Fifteen minutes is twenty-two times
+    # that, and the value bounds a hung run rather than the work: the default is
+    # six hours, and this is the job whose silence would be most easily read as
+    # a pass.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 

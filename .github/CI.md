@@ -39,6 +39,61 @@ actually renders**, one per matrix leg, not on the name templates as written.
 The distinction is what `release-dependency-licences (matrix.os)` needed (see
 2026-11-11 below): as a template it looked distinct from everything.
 
+## 2026-12-03 — every job has a timeout, and each value names its measurement
+
+**What changed.** Every job in `.github/workflows/` now declares
+`timeout-minutes`. Before this, only `provider-smoke.yml`'s
+`real-model-smoke` did (15 minutes); the other ten jobs relied on GitHub's
+default, which is **six hours**. A hung step — a `pytest` waiting on a
+socket, a `pnpm install` waiting on a registry, the evaluation harness waiting
+on a subprocess that will never return — holds its runner for all six, and
+on a busy day that is the runner a pull request is waiting for. The run is
+red either way; what the value changes is when the runner comes back.
+
+**The values, and the run each is a multiple of.** The "longest measured" is
+the longest job wall-clock time found by `gh run view <id> --json jobs` over
+the last 40 runs of each workflow, read on 2026-12-03. Wall-clock is the job's
+`startedAt`→`completedAt`, which is what `timeout-minutes` bounds — not the
+pytest step alone.
+
+| job | longest measured | run | timeout | multiple |
+| --- | ---: | --- | ---: | ---: |
+| `lint` | 72 s | 46938657486 (2026-12-02) | 15 min | 12.5× |
+| `python-quality` (any leg) | 2498 s / 41.6 min | 46644666934 (2026-12-01) | 90 min | 2.2× |
+| `evaluation` | 4275 s / 71.3 min | 46432383717 (2026-11-30) | 120 min | 1.7× |
+| `lockfile-consistency` | 45 s | 46953250103 (2026-12-02) | 15 min | 20× |
+| `reference-exclusion` | 41 s | 46450694716 (2026-11-30) | 15 min | 22× |
+| `release-contents` | 193 s / 3.2 min | 46946761597 (2026-12-02) | 30 min | 9.3× |
+| `release-dependency-licences` | 44 s | 46462977962 (2026-11-30) | 15 min | 20× |
+| `secret-scan` | 15 s | 46639589785 (2026-12-01) | 15 min | 60× |
+| `shell-test` (windows leg) | 125 s | 46946761917 (2026-12-02) | 20 min | 9.6× |
+| `web-quality` | 112 s | 46501047344 (2026-11-30) | 20 min | 10.7× |
+| `real-model-smoke` | 35 s | 45623205952 (2026-11-25) | 15 min (pre-existing) | 25.7× |
+
+**`python-quality` is set from the worst shard, not from today.** The job
+must cover a 31-minute shard (run 46651740326, 2026-12-01) and a 42-minute
+shard (run 46644666934, 2026-12-01) alike; today's quieter reading of
+14 minutes (run 46878203070, 2026-12-02) is not the figure to set from. The
+multiple is 2.2× rather than 1.5× on purpose: the Windows runner is the leg
+that moves, and a timeout a slow-but-honest run could trip would turn a green
+suite red for the reason the shards exist to avoid.
+
+**The sub-minute jobs take a flat 15–30 minutes, not a multiple.** A 1.5×
+margin on a 45-second job is 68 seconds, and one cold cache or one slow
+registry fetch would trip it. Those values are not budgets for the work — they
+are bounds on a hang, and a quarter of an hour is already a two-order-of-
+magnitude reduction from six hours.
+
+**What watches it.** `tests/test_ci_shard_coverage.py`'s
+`test_every_job_declares_a_positive_timeout` reads every workflow and fails
+if a job declares no `timeout-minutes`, or declares one that is not a positive
+whole number. A job that genuinely cannot be bounded is named in
+`_TIMEOUT_EXEMPTIONS` with its reason — the table is empty today, and a job
+that omits the key is reported rather than silently allowed. The witness's own
+demonstration (`test_the_timeout_witness_fails_on_a_job_that_omits_the_key`)
+proves it catches the missing-key shape, a zero, and a string, and leaves a
+valid value alone.
+
 ## 2026-11-11 — the required-check set, measured
 
 Branch protection lives outside the repository, so the repository can only keep a

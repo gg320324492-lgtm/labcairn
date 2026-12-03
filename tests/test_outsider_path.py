@@ -32,25 +32,33 @@ as an instruction.
 The report names where the clone was, what commit it was at, and where the
 package under test was loaded from; a run that quietly used the developer's
 own checkout would satisfy every other assertion here and prove nothing.
+
+**The run itself is shared.** ``tests/outsider_support.py`` makes it once for
+the pytest process, and ``tests/test_outsider_claim_count.py`` reads the same
+report; the two files are kept in one shard so the process that collects one
+collects the other. What each file asserts is its own and is not shared.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import json
-import os
-import shutil
-import subprocess
 import sys
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 import pytest
 from child_encoding import CHILD_OUTPUT_ERRORS, GIT_OUTPUT_ENCODING
 from deadline_support import bounded_git
+from outsider_support import SCRIPT, SHARED_RUN, OutsiderRun, starts
+from outsider_support import outsider_run as _shared_outsider_run
 
-#: The script, as a person runs it.
-SCRIPT: Path = Path(__file__).resolve().parent.parent / "scripts" / "outsider_path.py"
+#: The shared run, bound under the name this file's tests ask for.
+#:
+#: pytest resolves a fixture by the parameter name in a test's signature, so
+#: the fixture from ``tests/outsider_support.py`` has to be bound here as
+#: ``outsider_run``. This is the same pattern ``tests/test_api.py`` uses for
+#: the store's ``env`` fixture.
+outsider_run = _shared_outsider_run
 
 #: The acceptance record, which the report's numbers are also written into.
 RECORD: Path = (
@@ -60,14 +68,6 @@ RECORD: Path = (
 #: The command whose reduction the witness mode applies. It is the whole
 #: suite, and running the whole suite from inside the suite would recurse.
 WHOLE_SUITE: str = "uv run pytest"
-
-
-class OutsiderRun(NamedTuple):
-    """One run of the script, and the report it wrote."""
-
-    completed: subprocess.CompletedProcess[str]
-    report: dict[str, Any]
-    work_root: Path
 
 
 def load_script() -> Any:
@@ -87,48 +87,6 @@ def load_script() -> Any:
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
-
-
-@pytest.fixture(scope="module")
-def outsider_run(tmp_path_factory: pytest.TempPathFactory) -> OutsiderRun:
-    """The script's run, once for the whole module.
-
-    Its own work root, outside the repository: a run inside the checkout would
-    make the run depend on the tree it runs in, and would leave the checkout
-    dirty — which is the opposite of what this script claims to demonstrate.
-
-    **The run is skipped, loudly, on a machine that cannot run the README's
-    web commands** — that is, one with no pnpm, no corepack and no npm. The
-    README asks for Node ≥ 24.16 with pnpm ≥ 9.15.9, so such a machine has
-    not met the requirements the README states, and the script refuses to
-    pretend otherwise. This mirrors what
-    `tests/test_readme_accuracy.py` does with the same commands, and a CI
-    runner has Node, so the skip does not happen there.
-    """
-    if not (shutil.which("pnpm") or shutil.which("corepack") or shutil.which("npm")):
-        pytest.skip(
-            "no pnpm, corepack or npm is available, so the README's web commands "
-            "cannot be run; the README asks for Node >= 24.16 with pnpm >= 9.15.9"
-        )
-    work = tmp_path_factory.mktemp("outsider-path")
-    environment = dict(os.environ)
-    environment["PYTHONIOENCODING"] = "utf-8"
-    environment["COLUMNS"] = "200"
-    completed = subprocess.run(
-        [sys.executable, str(SCRIPT), "--mode", "witness", "--work-root", str(work)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env=environment,
-        timeout=3600,
-        check=False,
-    )
-    report_path = work / "outsider-path-report.json"
-    report: dict[str, Any] = {}
-    if report_path.is_file():
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-    return OutsiderRun(completed=completed, report=report, work_root=work)
 
 
 # --------------------------------------------------------------------------- #
@@ -159,6 +117,24 @@ def test_the_outsiders_path_runs_and_every_claim_holds(
     assert checks, "the run recorded no checks at all"
     failed = [check["label"] for check in checks if not check["ok"]]
     assert not failed, f"the run recorded checks that did not hold: {failed}"
+
+
+def test_the_walk_was_started_once_for_this_process(outsider_run: OutsiderRun) -> None:
+    """One process pays for the walk once, however many files read it.
+
+    **The claim this file exists beside.** ``tests/outsider_support.py``
+    makes the run once for the pytest process and hands the same report to
+    this file and to ``tests/test_outsider_claim_count.py``. The two files
+    were split apart precisely so each one's assertions stay readable, and
+    they are kept in one shard so one process collects both — so a start
+    count above one means the shard is paying for the walk twice, which is
+    the cost this arrangement was made to remove.
+    """
+    assert starts(SHARED_RUN) == 1, (
+        f"this process started the walk {starts(SHARED_RUN)} times; the run is "
+        "shared by the two files that read it, and a second start is the cost "
+        "the shared run exists to avoid"
+    )
 
 
 @pytest.mark.e2e

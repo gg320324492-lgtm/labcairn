@@ -67,6 +67,16 @@ watches that the reading and the tree agree.
 without it, both are rebuilt. The costs are reused, not re-measured, so the
 numbers stay the measured ones.
 
+**Files that must share a process are kept together.** The shard file may
+carry a ``together`` list: each entry is a group of test files that have to
+be collected by one pytest process, because they share a run that is
+expensive and should be paid for once. ``tests/test_outsider_path.py`` and
+``tests/test_outsider_claim_count.py`` are one such group — they read one
+walk of ``scripts/outsider_path.py``, which is a clone, an install and a
+collection — and a partition that split them would run the walk twice. The
+groups are placed as units, so the balance is computed on the group's total
+cost, and ``tests/test_ci_shard_coverage.py`` fails if a group is split.
+
 ``--check`` asks the question the other way round: it reads the partition on
 disk and reports the files that are outside every protected leg, without
 writing anything. It is what the ``lint`` job runs, so the property is
@@ -168,20 +178,59 @@ def protected_shards() -> dict[str, set[int]] | None:
     return protected
 
 
-def balance(files: list[str], costs: dict[str, float], shards: int) -> list[list[str]]:
+def together_groups(document: dict[str, Any]) -> list[list[str]]:
+    """The file groups the shard file says must share one process.
+
+    Each entry is a list of test file names (bare names, the way ``costs``
+    keys them). A group is placed as one unit; a group naming a file the
+    tree does not hold is ignored, so a group that outlived its files does
+    not keep a phantom in the partition.
+    """
+    raw = document.get("together")
+    if not isinstance(raw, list):
+        return []
+    present = set(test_files())
+    groups: list[list[str]] = []
+    for entry in raw:
+        if not isinstance(entry, list):
+            continue
+        members = [str(name) for name in entry if str(name) in present]
+        if len(members) > 1:
+            groups.append(members)
+    return groups
+
+
+def balance(
+    files: list[str],
+    costs: dict[str, float],
+    shards: int,
+    together: list[list[str]] | None = None,
+) -> list[list[str]]:
     """The shards, balanced by cost.
 
     Longest-processing-time first: the most expensive file goes to the
     cheapest shard, and so on. That is the standard greedy bound, and it
     lands within a few percent of optimal for the cost spread this suite
     has.
+
+    **A group from ``together`` is one unit.** Its cost is the sum of its
+    members' measured costs, and it lands in one shard whole: splitting it
+    would put its files in two processes, which is the cost the group
+    exists to avoid.
     """
+    units: list[list[str]] = [list(group) for group in (together or [])]
+    grouped = {name for unit in units for name in unit}
+    units.extend([name] for name in files if name not in grouped)
+
+    def unit_cost(unit: list[str]) -> float:
+        return sum(costs.get(Path(name).name, 0.0) for name in unit)
+
     groups: list[list[str]] = [[] for _ in range(shards)]
     loads = [0.0] * shards
-    for name in sorted(files, key=lambda n: -costs.get(n, 0.0)):
+    for unit in sorted(units, key=lambda item: (-unit_cost(item), item[0])):
         index = loads.index(min(loads))
-        groups[index].append(name)
-        loads[index] += costs.get(name, 0.0)
+        groups[index].extend(unit)
+        loads[index] += unit_cost(unit)
     return groups
 
 
@@ -380,6 +429,7 @@ def main() -> int:
         return 1
 
     shards = args.shards or shard_count(document) or 4
+    together = together_groups(document)
     for platform in PLATFORMS:
         if args.platform is not None and args.platform != platform:
             continue
@@ -387,7 +437,9 @@ def main() -> int:
         # The shards name paths relative to the repository root, not bare file
         # names, because the workflow hands them to pytest as arguments and a
         # bare name is not a path pytest can find.
-        groups = [[f"tests/{name}" for name in group] for group in balance(files, costs, shards)]
+        groups = [
+            [f"tests/{name}" for name in group] for group in balance(files, costs, shards, together)
+        ]
         partitions[platform] = groups
 
     if protected is None:
@@ -431,6 +483,11 @@ def main() -> int:
                 # script's to touch. A script that dropped it would leave the
                 # next re-measurement with nothing to say.
                 "previous": document.get("previous"),
+                # The groups that must share a process. Carried through: they
+                # are a property of the tests, not of the partition, and a
+                # rebalance that dropped them would split a run that is paid
+                # for once.
+                "together": together,
             },
             indent=2,
         )

@@ -47,33 +47,45 @@ builds its children's environment from ``os.environ``, so an inherited
 ``PYTHONPATH`` reaches the clone's own interpreter and the clone's walk then
 loads the *developer's* tree. That is not a hypothesis: this file's
 mutation run measured it, and the walk's own claim caught it — *"the walk runs
-the clone's own code, not the developer's"*. So **the environment this file
-hands the walk has ``PYTHONPATH`` removed**, and the test says which tree the
-run loaded.
+the clone's own code, not the developer's"*. So **the environment the shared
+run is given has ``PYTHONPATH`` removed** (``tests/outsider_support.py``
+states it), and the test says which tree the run loaded.
 
 **Every wait has a deadline and every child's bytes are decoded as the
 encoding they were written in.** The child is a Python program, so it writes
 UTF-8; the parent's read names that encoding, and the read replaces an
 undecodable byte rather than dying on it.
+
+**The run is shared with ``tests/test_outsider_path.py``.** That file holds
+the walk's every claim against the same report this file counts; both read
+``tests/outsider_support.py``'s one run, and the two files are kept in one
+shard so the process that collects one collects the other. What this file
+asserts is its own: the count the records print, derived from the report.
 """
 
 from __future__ import annotations
 
 import ast
-import json
-import os
 import re
-import subprocess
-import sys
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 import pytest
 from child_encoding import CHILD_OUTPUT_ERRORS, PYTHON_OUTPUT_ENCODING
-from deadline_support import COMMAND_TIMEOUT_SECONDS, bounded_git, bounded_run
+from deadline_support import bounded_git
+from outsider_support import OutsiderRun
+from outsider_support import outsider_run as _shared_witness_run
 
-#: The script, as a person runs it.
-SCRIPT: Path = Path(__file__).resolve().parent.parent / "scripts" / "outsider_path.py"
+#: The walk this file watches is ``tests/outsider_support.py``'s run, and it
+#: is the same run ``tests/test_outsider_path.py`` reads — one walk per
+#: process, which is what the shared module is for. The two files were split
+#: apart so each one's assertions stay readable; they are kept in one shard
+#: so the process that collects one collects the other.
+#:
+#: pytest resolves a fixture by the parameter name in a test's signature, so
+#: the shared fixture is bound here under the name this file's tests ask for.
+#: This is the same pattern ``tests/test_api.py`` uses for the store's ``env``.
+witness_run = _shared_witness_run
 
 #: The records that print the count. Both are watched, and each one is
 #: watched in its own right: a record that drifts is corrected, not excused.
@@ -147,56 +159,6 @@ CHECK_WORD = re.compile(r"\bchecks?\b", re.IGNORECASE)
 DURATION = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:s\b|sec|secs|second|seconds|minutes|min|mins|hours|hour|hrs|h\b)"
 )
-
-#: How long the walk is given. The witness mode's run measured 119.1 s on
-#: this machine; the bound is four times that, which is a deadline and not a
-#: prediction.
-WALK_TIMEOUT_SECONDS = COMMAND_TIMEOUT_SECONDS * 4.0
-
-
-class WalkRun(NamedTuple):
-    """One run of the walk, and the report it wrote."""
-
-    completed: subprocess.CompletedProcess[str]
-    report: dict[str, Any]
-    work_root: Path
-
-
-def read_report(path: Path) -> dict[str, Any]:
-    """The report a run wrote, read as UTF-8.
-
-    The report is written by ``json.dumps`` with ``ensure_ascii`` left at its
-    default and the paths it holds are written with ``default=str``, so it is
-    UTF-8 by construction. A report that is not there is an empty mapping, and
-    the caller says what it expected.
-    """
-    if not path.is_file():
-        return {}
-    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return loaded
-
-
-def walk_environment() -> dict[str, str]:
-    """The environment the walk is given, with the developer's tree removed.
-
-    **``PYTHONPATH`` is removed, and this is the load-bearing part.** The
-    script hands its children ``dict(os.environ)``, so an inherited
-    ``PYTHONPATH`` reaches the clone's own interpreter — and the clone's walk
-    then loads the developer's ``src`` instead of the clone's. The walk
-    notices and refuses, which is the walk working: measured on 2026-11-29,
-    a run with ``PYTHONPATH`` set to the worktree's ``src`` failed with
-    *"the walk runs the clone's own code, not the developer's"*.
-
-    **The encoding is pinned on both halves.** ``PYTHONIOENCODING`` sets the
-    streams' encoding and ``PYTHONUTF8`` puts the interpreter itself in UTF-8
-    mode, which also covers the files it opens. Either alone leaves a gap.
-    """
-    environment = dict(os.environ)
-    environment.pop("PYTHONPATH", None)
-    environment["PYTHONIOENCODING"] = PYTHON_OUTPUT_ENCODING
-    environment["PYTHONUTF8"] = "1"
-    environment["COLUMNS"] = "200"
-    return environment
 
 
 def record_paragraphs(text: str) -> list[tuple[int, str]]:
@@ -682,39 +644,6 @@ def the_tree_s_ancestors() -> frozenset[str]:
 
 
 @pytest.fixture(scope="module")
-def witness_run(tmp_path_factory: pytest.TempPathFactory) -> WalkRun:
-    """The walk, run in the witness mode, once for the whole module.
-
-    **The witness mode, because it is the one the ordinary suite can afford.**
-    Measured on 2026-11-29 on this machine: the witness mode's run took
-    **119.1 s**, and the reviewer mode's took **6619.3 s** — 6515.4 s of it
-    the whole suite in the clone, run as one process. The witness mode is
-    what the tree's own test already runs on every CI run, so watching it
-    costs the suite one run it already pays.
-
-    **The work root is outside the repository**, in the temporary directory
-    pytest hands this fixture: a run inside the checkout would make the run
-    depend on the tree it runs in, and would leave the checkout dirty.
-
-    **The wait has a deadline**, and the child's bytes are decoded as the
-    encoding they were written in.
-    """
-    work = tmp_path_factory.mktemp("outsider-count")
-    completed = bounded_run(
-        [sys.executable, str(SCRIPT), "--mode", "witness", "--work-root", str(work)],
-        capture_output=True,
-        text=True,
-        encoding=PYTHON_OUTPUT_ENCODING,
-        errors=CHILD_OUTPUT_ERRORS,
-        env=walk_environment(),
-        timeout=WALK_TIMEOUT_SECONDS,
-        check=False,
-    )
-    report = read_report(work / "outsider-path-report.json")
-    return WalkRun(completed=completed, report=report, work_root=work)
-
-
-@pytest.fixture(scope="module")
 def quickstart() -> str:
     """The quickstart, read as UTF-8."""
     return QUICKSTART.read_text(encoding="utf-8")
@@ -728,7 +657,7 @@ def record() -> str:
 
 @pytest.mark.e2e
 def test_the_walk_was_run_in_the_witness_mode_and_held(
-    witness_run: WalkRun,
+    witness_run: OutsiderRun,
 ) -> None:
     """The run this file watches happened, in the mode it says it did.
 
@@ -751,7 +680,7 @@ def test_the_walk_was_run_in_the_witness_mode_and_held(
 
 @pytest.mark.e2e
 def test_the_run_loaded_the_clones_own_tree_and_not_the_developers(
-    witness_run: WalkRun,
+    witness_run: OutsiderRun,
 ) -> None:
     """The count this file watched was made against the clone, not this tree.
 
@@ -775,7 +704,7 @@ def test_the_run_loaded_the_clones_own_tree_and_not_the_developers(
 
 @pytest.mark.e2e
 def test_the_count_the_witness_mode_makes_is_the_count_the_records_print(
-    witness_run: WalkRun,
+    witness_run: OutsiderRun,
     quickstart: str,
     record: str,
 ) -> None:
@@ -876,7 +805,7 @@ def test_an_archived_count_is_the_count_its_own_revision_makes(
 
 @pytest.mark.e2e
 def test_the_count_is_made_of_four_parts_that_are_counted_not_carried(
-    witness_run: WalkRun,
+    witness_run: OutsiderRun,
 ) -> None:
     """The count is derived from the run's report, and the parts are the ones measured.
 
@@ -903,7 +832,7 @@ def test_the_count_is_made_of_four_parts_that_are_counted_not_carried(
 
 @pytest.mark.e2e
 def test_the_reviewers_count_is_derived_from_the_witness_runs_own_report(
-    witness_run: WalkRun,
+    witness_run: OutsiderRun,
     quickstart: str,
     record: str,
 ) -> None:

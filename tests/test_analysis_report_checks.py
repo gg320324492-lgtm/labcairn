@@ -49,6 +49,7 @@ from store_support import env as _shared_env
 from test_application_layer import report_world as _report_world_fixture
 from test_application_layer import workspace_root as _workspace_root_fixture
 
+from conftest import databases_copied_from_template, migrated_database_from
 from labcairn.analysis.manifest import (
     FileRef,
     RenderEnvironment,
@@ -59,7 +60,6 @@ from labcairn.analysis.manifest import (
 from labcairn.application.artifacts import list_artifacts
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.application.reports import ReportRequest, render_report
-from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.session import create_db_engine
 from labcairn.evidence.checks.c3 import C3_CHECKER_ID
 from labcairn.evidence.index import LabCairnIndex
@@ -167,6 +167,7 @@ class World:
     ledger: LedgerReader
     figure_hash: str
     table_hash: str
+    database: Path
 
 
 def _insert_source(connection: Connection, source_id: str, sha: str) -> None:
@@ -274,13 +275,21 @@ def _claim_ledger_record(*, record_id: str = "rec-2", text: str = CLAIM_TEXT) ->
 
 
 @pytest.fixture()
-def world(tmp_path: Path) -> Iterator[World]:
+def world(migrated_database_template: Path, tmp_path: Path) -> Iterator[World]:
     """A ledger, an index and a workspace, with one page of material behind them.
 
     The material is real: a source row, the text of the page it holds, an
     anchor at that page, and two records read from it. A stub would make
     every assertion here a statement about the stub, and these checks are
     about what the ledger holds.
+
+    **The database is a copy of the session's template, not a migration.**
+    These checks are about what the ledger holds, not about the migration
+    that brings it to head; the root ``conftest.py`` migrates once for the
+    whole session and this copy gives each test its own database at a cost
+    of a fraction of a millisecond, where ``upgrade_to_head`` costs about a
+    second on a development machine and several times that on the CI's
+    Windows runner.
     """
     root = tmp_path / "workspace"
     root.mkdir()
@@ -291,8 +300,7 @@ def world(tmp_path: Path) -> Iterator[World]:
     table_file.parent.mkdir(parents=True)
     table_file.write_bytes(TABLE_BYTES)
 
-    database = tmp_path / "checks.db"
-    upgrade_to_head(database)
+    database = migrated_database_from(migrated_database_template, tmp_path / "checks.db")
     engine = create_db_engine(database)
     connection = engine.connect()
     _insert_source(connection, "src-1", SOURCE_HASH)
@@ -309,6 +317,7 @@ def world(tmp_path: Path) -> Iterator[World]:
         ledger=ledger_reader(connection),
         figure_hash=content_hash(figure_file),
         table_hash=content_hash(table_file),
+        database=database,
     )
     engine.dispose()
 
@@ -1663,3 +1672,18 @@ def test_a_report_that_cannot_be_written_as_a_revision_is_refused(
     assert refusal.value.reason is ApplicationRefusal.REPORT_CONTENT_REFUSED
     assert "refused before it could be written as a revision" in refusal.value.detail
     assert not (context.workspace.output_root.path / "report").exists()
+
+
+@pytest.mark.unit
+def test_the_worlds_database_arrives_by_copy_not_by_migration(world: World) -> None:
+    """The fixture's database is one the session's template copied out, not a migration.
+
+    A copy of the migrated template and a fresh ``upgrade_to_head`` are
+    **byte-identical schemas**, so no schema reading can tell the two apart;
+    what distinguishes the two is the channel that delivered the database.
+    The root ``conftest.py`` records every path it hands out through the
+    copy channel, and this witness says the fixture's own database is one of
+    them. A fixture that stops copying and migrates again empties the
+    channel for its own path, and this test goes red.
+    """
+    assert world.database in databases_copied_from_template()

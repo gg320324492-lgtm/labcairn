@@ -214,6 +214,11 @@ the wall clock. **That reading is 2026-10-25's, and it was overtaken**: the
 `test_cli.py` split of 2026-11-15 moved the floor and the matrix became six.
 **The workflow's matrix is the authority** — `shard: [0, 1, 2, 3, 4,
 5]` — and `tests/test_ci_shard_coverage.py` checks the partition against it.
+**The count is not decided by another trial.** It is priced —
+`docs/ci/shard-count-study-2026-12-03.md` gives the wall clock and the
+required-check cost of six, seven, eight, ten and twelve — and changing it
+is the owner's decision, because every added shard is two more checks a
+merge waits for.
 
 **Adding a test file means adding it to the shard list**, and
 `tests/test_ci_shard_coverage.py` is what says so: it fails if a test file
@@ -243,6 +248,49 @@ check as far as branch protection is concerned, and a required check naming
 one of them is satisfied by whichever reports first. The shard jobs' names
 carry the platform and the shard, the lint job's name is plain `lint`, and a
 test watches that every job's name is distinct.
+
+## Making the CI faster: pay each expensive preparation once
+
+**This replaced the older trial-and-measure-the-whole-suite approach on
+2026-12-03.** The rule is one sentence: **an expensive preparation is paid
+once per process and copied per test, and the copy is watched.** A trial that
+runs the suite twice and compares totals answers the wrong question — it says
+a number moved, not which preparation stopped being repeated — and it costs
+two whole runs to find out.
+
+**What the rule looks like when it is applied.** `labcairn init` costs about
+2.4 seconds and a workspace is a directory tree, so the CLI tests build one
+per run and `shutil.copytree` it per test. `upgrade_to_head` costs about a
+second, so the database tests copy a session-wide migrated template —
+`conftest.py`'s `migrated_database_template` and `migrated_database_from` are
+that pair, and `tests/cli_workspace_templates.py` is the CLI's. A walk that
+clones, installs and collects (`scripts/outsider_path.py`) is started once per
+process and its report is handed to every file that reads it.
+
+**The copy is a real copy, and the witnesses say so.** A hard link is one
+file under two names, so the first test that writes is writing into the next
+test's fixture; handing out the template itself is the same defect with fewer
+steps. So the copy is `shutil.copytree` / `shutil.copy2`, and each template
+carries two witnesses: one that a write into a workspace is invisible to the
+next, and one that the template was built once. Both must go red under the
+mutation that restores the old shape — `copy_function=os.link`, or
+`init`/`upgrade_to_head` per test — or they are not holding the property.
+
+**A test that is about the preparation must still do it.** `init` has its own
+tests, `tests/test_store_migrations.py` is about the migration, and both keep
+running the real thing. The template is for tests that want the *result*.
+
+**Two files that share one expensive run must share one shard**, or the
+saving is not paid — `.github/ci-shards.json` carries a `together` list for
+exactly this, and `tests/test_ci_shard_coverage.py` fails if a group is split.
+
+**What the rule does not buy.** Shaving total work does not move the wall
+clock when the shards are balanced and the savings land in different ones;
+six shards at 802 s each stay at 802 s. The wall clock moves with the shard
+count, which is priced in `docs/ci/shard-count-study-2026-12-03.md` and is
+the owner's decision. **Do not report a total-work saving as a wall-clock
+saving** — they are different quantities and the difference is the whole
+point.
 
 ## Claims are measured, not asserted
 
