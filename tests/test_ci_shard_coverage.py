@@ -1327,6 +1327,125 @@ def test_the_guard_witness_fails_on_a_dead_schedule_guard() -> None:
     )
 
 
+# ---------------------------------------------------------------------------
+# Every job has a timeout, and the jobs that do not are named with a reason
+# ---------------------------------------------------------------------------
+#
+# **The property.** Every job in every workflow declares `timeout-minutes`, and
+# the value is a positive whole number of minutes.
+#
+# **Why it needs watching.** GitHub's default job timeout is six hours. A test
+# that hangs — a `pytest` waiting on a socket, a `pnpm install` waiting on a
+# registry, a harness waiting on a subprocess that will never return — holds its
+# runner for all of it. The run is red either way, but the difference between a
+# hung job and a slow one is six hours of a runner nobody is watching, and on a
+# busy day that is the runner a pull request is waiting for. `timeout-minutes`
+# turns the hang into a bounded failure.
+#
+# **A job that omits the key is a job nobody decided about.** The two are
+# different: "this job has no timeout because it must not" is a decision, and
+# "this job has no timeout because no one wrote one" is the default the witness
+# exists to close. So a job that may legitimately run past its neighbours does
+# not get to omit the key — it gets a large value, and the value is stated.
+#
+# **Why an exemption table, and why it is empty today.** The witness does not
+# accept a missing key. If a job one day genuinely cannot be bounded — a
+# deployment waiting on an external queue, say — it is named in
+# `_TIMEOUT_EXEMPTIONS` with the reason, and the witness reads that table rather
+# than treating "absent" as "allowed". An exemption nobody wrote down is the
+# same hole the witness was built to close.
+
+#: `(workflow file, job key)` pairs that may run without `timeout-minutes`, each
+#: with the reason it may. **Empty today**: every job in `.github/workflows/`
+#: declares a timeout. A pair added here is a decision that this job's runtime
+#: is not the repository's to bound, and the reason says why.
+_TIMEOUT_EXEMPTIONS: Final[dict[tuple[str, str], str]] = {}
+
+
+def _jobs_without_a_timeout(documents: list[tuple[Path, dict[str, Any]]]) -> list[str]:
+    """Every job in the workflows that declares no positive `timeout-minutes`.
+
+    A value that is present but not a positive whole number is reported too: a
+    string, a zero, or a negative number is not a timeout GitHub can enforce,
+    and a witness that only checked presence would call it one.
+    """
+    offenders: list[str] = []
+    for path, document in documents:
+        jobs = document.get("jobs")
+        if not isinstance(jobs, dict):
+            continue
+        for job_key, job in jobs.items():
+            if not isinstance(job, dict):
+                continue
+            if (path.name, str(job_key)) in _TIMEOUT_EXEMPTIONS:
+                continue
+            value = job.get("timeout-minutes")
+            if value is None:
+                offenders.append(f"{path.name}: job {job_key} declares no timeout-minutes")
+            elif not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                offenders.append(
+                    f"{path.name}: job {job_key} declares timeout-minutes={value!r}, "
+                    "which is not a positive whole number of minutes"
+                )
+    return offenders
+
+
+def test_every_job_declares_a_positive_timeout(repo_root: Path) -> None:
+    """No job may rely on GitHub's six-hour default.
+
+    A missing `timeout-minutes` is not "no limit" — it is a limit of 360
+    minutes, and a job that hangs spends them. The witness reads every workflow
+    in the directory, so a new job is covered the moment it lands: it has to
+    carry a timeout, or be named in `_TIMEOUT_EXEMPTIONS` with the reason.
+    """
+    offenders = _jobs_without_a_timeout(_workflow_job_names(repo_root))
+    assert not offenders, (
+        "these jobs rely on GitHub's default job timeout (six hours), so a hung "
+        "step holds a runner for six hours instead of failing:\n  "
+        + "\n  ".join(offenders)
+        + "\n\nGive each a `timeout-minutes` with a comment saying which measured "
+        "run its value is a multiple of, or name it in `_TIMEOUT_EXEMPTIONS` "
+        "with the reason it may run unbounded."
+    )
+
+
+def test_the_timeout_witness_fails_on_a_job_that_omits_the_key() -> None:
+    """The witness must fail for the property, against the shape it exists for.
+
+    **The demonstration.** A tree with two jobs, one carrying `timeout-minutes:
+    15` and one carrying nothing — the shape every workflow in this repository
+    had before this witness was written. The witness must report exactly the
+    second job, by name.
+
+    **The control beside it.** A third job whose value is `0` — present but not
+    enforceable — must also be reported, and a fourth with a valid value must
+    not. Without the control, a witness that reported every job would be
+    indistinguishable from one that reported none.
+    """
+    documents = [
+        (
+            Path("demo.yml"),
+            {
+                "jobs": {
+                    "has-a-timeout": {"timeout-minutes": 15},
+                    "has-none": {"steps": []},
+                    "has-a-zero": {"timeout-minutes": 0},
+                    "has-a-string": {"timeout-minutes": "15"},
+                }
+            },
+        )
+    ]
+    offenders = _jobs_without_a_timeout(documents)
+    assert len(offenders) == 3, (
+        f"the witness reported {offenders}; it must catch the job with no key, "
+        "the zero, and the string, and must not report the valid one"
+    )
+    assert any("has-none" in entry for entry in offenders), offenders
+    assert any("has-a-zero" in entry for entry in offenders), offenders
+    assert any("has-a-string" in entry for entry in offenders), offenders
+    assert not any("has-a-timeout" in entry for entry in offenders), offenders
+
+
 #: `(action, step key)` → the pin name a witness compares across files. The
 #: pair is what makes the key meaningful: `version` means the uv release under
 #: setup-uv and the pnpm release under pnpm/action-setup, and a witness that

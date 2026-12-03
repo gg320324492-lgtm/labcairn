@@ -117,6 +117,13 @@ jobs:
     # carries the measurement.
     if: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
+    # The default job timeout is six hours. This job's longest measured run is
+    # 72 s (`ruff` under a second, `mypy --strict` about 31 s, the rest setup),
+    # run 46938657486 on 2026-12-02. Fifteen minutes is twelve times that: the
+    # margin is not for a slow lint but for a hung one, so that a step which
+    # stops making progress holds a runner for a quarter of an hour instead of
+    # six.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -172,6 +179,22 @@ jobs:
     # multiply the cost this workflow exists to keep measurable.
     if: ${{ github.event_name != 'schedule' }}
     runs-on: ${{ matrix.os }}
+    # **Ninety minutes, and the figure is the worst shard, not today's.**
+    # The longest measured job on either platform is
+    # `python-quality (windows-latest, shard 2)` at 2498 s (41.6 min), run
+    # 46644666934 on 2026-12-01; a second reading of the same tree put the
+    # windows shards between 2105 and 2498 s (35–42 min). A 31-minute shard was
+    # measured earlier (run 46651740326, 2026-12-01). The value must cover the
+    # 31-minute case and the 42-minute case alike, so it is not set from today's
+    # quieter 14-minute reading (run 46878203070).
+    #
+    # Ninety minutes is 2.2 times the slowest measurement. That multiple, and
+    # not 1.5, is deliberate: the windows runner is the one that moves, and a
+    # timeout that a slow-but-honest run could trip would turn a green suite red
+    # for the reason the shards exist to avoid. What it does buy is that a hung
+    # `pytest` stops holding a runner at 90 minutes instead of the six-hour
+    # default.
+    timeout-minutes: 90
     strategy:
       # Both operating systems report independently. C-6 wants an early
       # cross-platform signal, not a red Ubuntu run that hides a green Windows
@@ -454,6 +477,14 @@ jobs:
     name: evaluation
     if: ${{ github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
+    # The harness is designed to take about 65 minutes over the five offline
+    # classes. Its longest measured run is 4275 s (71.3 min) on run 46432383717
+    # on 2026-11-30, and the two runs before it took 51 and 60 minutes — the
+    # figure moves because the class files move with the tree. Two hours is
+    # under twice the worst measurement and three times the designed cost, which
+    # is enough headroom for a slow scheduled night and small enough that a hung
+    # harness is reported on the next morning rather than six hours later.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         # Full history, because this job reports on the **published** one.

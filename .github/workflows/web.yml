@@ -46,6 +46,12 @@ jobs:
   web-quality:
     name: web-quality
     runs-on: ubuntu-latest
+    # The longest measured run is 112 s (run 46501047344, 2026-11-30), most of
+    # it `pnpm install` and the type check. Twenty minutes is ten times that.
+    # The value is a bound on a hung install or test run, not a budget for the
+    # work: the default is six hours, and a frozen `pnpm install` is exactly the
+    # shape that sits there.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
