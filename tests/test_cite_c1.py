@@ -52,7 +52,7 @@ from labcairn.evidence.states import (
     VerificationStatus,
 )
 from labcairn.material.addressing import render_locator_key
-from labcairn.sources.locators import CsvLocator, PdfLocator
+from labcairn.sources.locators import CsvLocator, DocxLocator, PdfLocator, XlsxLocator
 
 pytestmark = pytest.mark.negative
 
@@ -73,7 +73,13 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _insert_source(connection: Connection, source_id: str, sha: str, readability: str) -> None:
+def _insert_source(
+    connection: Connection,
+    source_id: str,
+    sha: str,
+    readability: str,
+    kind: str = "pdf",
+) -> None:
     """Write a source row.
 
     ``readability_disclosure`` is not optional decoration: ``sources`` has a
@@ -81,6 +87,10 @@ def _insert_source(connection: Connection, source_id: str, sha: str, readability
     none. A test that passed NULL here would be refused by the schema, which is
     the point -- A7's "the reader must know why" is enforced where a report is
     written, not only in a verdict's prose.
+
+    ``kind`` is passed through to the row as-is rather than the helper's
+    default, because a source row and a locator are different things and the
+    test owes each its own value.
     """
     disclosure = None if readability == "readable" else "no extractable text layer"
     connection.execute(
@@ -88,12 +98,13 @@ def _insert_source(connection: Connection, source_id: str, sha: str, readability
             "INSERT INTO sources (source_id, owner_id, kind, display_name, relative_path,"
             " content_sha256, size_bytes, readability, readability_disclosure, identifiers,"
             " ingested_at, schema_version)"
-            " VALUES (:sid,'local-user','pdf',:name,:rel,:sha,1,:read,:disc,'[]',:now,1)"
+            " VALUES (:sid,'local-user',:kind,:name,:rel,:sha,1,:read,:disc,'[]',:now,1)"
         ),
         {
             "sid": source_id,
-            "name": f"{source_id}.pdf",
-            "rel": f"{source_id}.pdf",
+            "kind": kind,
+            "name": f"{source_id}.{kind}",
+            "rel": f"{source_id}.{kind}",
             "sha": sha,
             "read": readability,
             "disc": disclosure,
@@ -117,6 +128,56 @@ def _insert_text(connection: Connection, sha: str, locator: Any, body: str) -> N
             "page": getattr(locator, "page", None),
             "row": getattr(locator, "row", None),
             "col": getattr(locator, "column", None),
+            "body": body,
+            "tsha": _sha(body),
+            "now": NOW,
+        },
+    )
+
+
+def _insert_docx_text(connection: Connection, sha: str, locator: DocxLocator, body: str) -> None:
+    """A ``source_texts`` row in the docx shape: only the docx columns set.
+
+    ``_insert_text`` carries the pdf/csv typed columns and would leave every
+    docx column NULL, which the shape CHECK for ``locator_kind='docx'`` refuses.
+    A separate insert names the four columns a Word address is made of -- part,
+    element path, view and range -- so the row is the address it claims to be.
+    """
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_texts (source_content_sha256, extraction_version,"
+            " locator_kind, locator_key, docx_part, docx_element_path, docx_view,"
+            " docx_char_start, docx_char_end, text, text_sha256, created_at)"
+            " VALUES (:sha,'v1','docx',:key,:part,:path,:view,:cs,:ce,:body,:tsha,:now)"
+        ),
+        {
+            "sha": sha,
+            "key": render_locator_key(locator),
+            "part": locator.part,
+            "path": locator.element_path,
+            "view": locator.view,
+            "cs": locator.char_start,
+            "ce": locator.char_end,
+            "body": body,
+            "tsha": _sha(body),
+            "now": NOW,
+        },
+    )
+
+
+def _insert_xlsx_text(connection: Connection, sha: str, locator: XlsxLocator, body: str) -> None:
+    """A ``source_texts`` row in the xlsx shape: only the sheet and cell set."""
+    connection.execute(
+        sql_text(
+            "INSERT INTO source_texts (source_content_sha256, extraction_version,"
+            " locator_kind, locator_key, sheet_name, cell_ref, text, text_sha256, created_at)"
+            " VALUES (:sha,'v1','xlsx',:key,:sheet,:cell,:body,:tsha,:now)"
+        ),
+        {
+            "sha": sha,
+            "key": render_locator_key(locator),
+            "sheet": locator.sheet_name,
+            "cell": locator.cell_ref,
             "body": body,
             "tsha": _sha(body),
             "now": NOW,
@@ -459,6 +520,134 @@ def test_a_located_anchor_holding_no_text_still_resolves(store: Store) -> None:
     connection.commit()
     verdict = check_source_exists(_record(("blank",), source_hash=ORIGINAL), index=index)
     assert verdict.outcome is CheckOutcome.PASS
+
+
+# --------------------------------------------------------------------------- #
+# Word and spreadsheet addresses, the two kinds C1's refusal must name
+# --------------------------------------------------------------------------- #
+#
+# ``index.locator_from_key`` rebuilds a ``DocxLocator`` and an ``XlsxLocator``
+# from the key C1 is handed, but no witness here had ever cited either kind
+# before: a record pointing at a Word paragraph or a spreadsheet cell had no
+# test saying what C1 does with it. These close that gap on the real store,
+# the same way every case in this file is built.
+
+
+def test_a_word_document_address_resolves_and_passes(store: Store) -> None:
+    """C1 answers about a Word address, not only about pages and cells.
+
+    The anchor is bound to the same bytes the record was extracted from, and
+    the element's text is at the address it names, so the verdict is the pass
+    a resolvable address earns. The row is the docx shape -- part, element
+    path, view and range -- and only the docx columns of ``source_texts`` are
+    set, because the shape CHECK is what makes that the address.
+    """
+    connection, index = store
+    _insert_source(connection, "doc-1", ORIGINAL, "readable", kind="docx")
+    locator = DocxLocator(
+        part="word/document.xml",
+        element_path="/w:body/w:p[3]",
+        view="rejected",
+        char_start=0,
+        char_end=12,
+    )
+    _insert_docx_text(connection, ORIGINAL, locator, "The original methods paragraph.")
+    _insert_anchor(connection, "doc-range", "doc-1", locator, ORIGINAL)
+    connection.commit()
+    verdict = check_source_exists(_record(("doc-range",), source_hash=ORIGINAL), index=index)
+    assert verdict.outcome is CheckOutcome.PASS
+
+
+def test_an_unresolvable_word_address_fails_and_names_itself(store: Store) -> None:
+    """A1 for a Word address: the refusal says which address it means.
+
+    The same paragraph addressed as a whole -- no character span -- has no
+    ``source_texts`` row. C1 answers ``fail`` and names the part, the element
+    and the view in the detail, which is how a reader is told *this* address
+    is the one that failed and nothing else.
+    """
+    connection, index = store
+    _insert_source(connection, "doc-1", ORIGINAL, "readable", kind="docx")
+    _insert_docx_text(
+        connection,
+        ORIGINAL,
+        DocxLocator(
+            part="word/document.xml",
+            element_path="/w:body/w:p[3]",
+            view="rejected",
+            char_start=0,
+            char_end=12,
+        ),
+        "The original methods paragraph.",
+    )
+    whole = DocxLocator(part="word/document.xml", element_path="/w:body/w:p[3]", view="rejected")
+    _insert_anchor(connection, "doc-whole", "doc-1", whole, ORIGINAL)
+    connection.commit()
+    detail = check_source_exists(_record(("doc-whole",), source_hash=ORIGINAL), index=index).detail
+    # The address is named, and the view is the part that made it fail.
+    assert "anchor 'doc-whole' points at docx: word/document.xml /w:body/w:p[3]" in detail
+    assert "(rejected)" in detail
+    assert "not in the ingested material" in detail
+
+
+def test_the_view_is_part_of_a_word_address(store: Store) -> None:
+    """LC-P2-07: the same element in the two views is two addresses.
+
+    Only the rejected-view row of the paragraph is stored. The rejected anchor
+    resolves, and the accepted anchor of the *same element* does not: its
+    refusal names the view it failed at, because ``(element, view)`` is the
+    address. A reconstruction that dropped the view -- resolving every Word
+    range against the first stored row of the element -- would make the
+    accepted anchor resolve, and this test is the one that goes red.
+    """
+    connection, index = store
+    _insert_source(connection, "doc-1", ORIGINAL, "readable", kind="docx")
+    element = "/w:body/w:p[3]"
+    rejected = DocxLocator(part="word/document.xml", element_path=element, view="rejected")
+    accepted = DocxLocator(part="word/document.xml", element_path=element, view="accepted")
+    _insert_docx_text(connection, ORIGINAL, rejected, "The original methods paragraph.")
+    _insert_anchor(connection, "doc-acc", "doc-1", accepted, ORIGINAL)
+    _insert_anchor(connection, "doc-rej", "doc-1", rejected, ORIGINAL)
+    connection.commit()
+
+    verdict = check_source_exists(_record(("doc-rej",), source_hash=ORIGINAL), index=index)
+    assert verdict.outcome is CheckOutcome.PASS
+
+    detail = check_source_exists(_record(("doc-acc",), source_hash=ORIGINAL), index=index).detail
+    assert "anchor 'doc-acc' points at docx: word/document.xml /w:body/w:p[3] (accepted)" in detail
+    assert "not in the ingested material" in detail
+
+
+def test_a_spreadsheet_cell_resolves_and_passes(store: Store) -> None:
+    """C1 answers about a spreadsheet address, the other kind no witness had
+    ever cited before."""
+    connection, index = store
+    _insert_source(connection, "xls-1", ORIGINAL, "readable", kind="xlsx")
+    cell = XlsxLocator(sheet_name="Data", cell_ref="B2")
+    _insert_xlsx_text(connection, ORIGINAL, cell, "3.14")
+    _insert_anchor(connection, "xls-b2", "xls-1", cell, ORIGINAL)
+    connection.commit()
+    verdict = check_source_exists(_record(("xls-b2",), source_hash=ORIGINAL), index=index)
+    assert verdict.outcome is CheckOutcome.PASS
+
+
+def test_an_unresolvable_spreadsheet_cell_fails_and_names_itself(store: Store) -> None:
+    """A1 for a spreadsheet address: the refusal names the sheet and the cell.
+
+    ``Z99`` has no extracted value, so the anchor is registered and its
+    address is not in the material. The detail must say which cell failed --
+    the sheet-and-cell rendering -- and say nothing in its place.
+    """
+    connection, index = store
+    _insert_source(connection, "xls-1", ORIGINAL, "readable", kind="xlsx")
+    _insert_xlsx_text(connection, ORIGINAL, XlsxLocator(sheet_name="Data", cell_ref="B2"), "3.14")
+    _insert_anchor(
+        connection, "xls-z99", "xls-1", XlsxLocator(sheet_name="Data", cell_ref="Z99"), ORIGINAL
+    )
+    connection.commit()
+    detail = check_source_exists(_record(("xls-z99",), source_hash=ORIGINAL), index=index).detail
+    assert "anchor 'xls-z99' points at xlsx: Data!Z99" in detail
+    assert "not in the ingested material" in detail
 
 
 # --------------------------------------------------------------------------- #
