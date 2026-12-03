@@ -132,6 +132,9 @@ from typing import IO, Any
 from uuid import UUID
 
 import pytest
+from cli_workspace_templates import (
+    workspace as _workspace_fixture,
+)
 from deadline_support import bounded_fast, read_stream_within
 from sqlalchemy import func, select
 
@@ -440,13 +443,14 @@ MATERIAL_NAME = "notes.md"
 MATERIAL_BODY = "# Notes\n\nThe observation holds.\n"
 
 
-@pytest.fixture
-def workspace(tmp_path: Path) -> Path:
-    """A workspace the CLI itself made."""
-    root = tmp_path / "workspace"
-    result = run_cli("--workspace", str(root), "init")
-    assert result.returncode == 0, f"init failed: {result.stderr}"
-    return root
+#: The workspace fixture comes from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a real copy, so a test
+#: that kills a process, corrupts a row or writes a material changes only its
+#: own tree. The ``task`` fixture below stays this file's own: it creates the
+#: task in that copy, because some tests need one made *before* the material
+#: exists (``_make_a_task(..., with_material=False)``) and the plain template
+#: carries no task for it to duplicate.
+workspace = _workspace_fixture
 
 
 def _make_a_task(workspace: Path, *, with_material: bool) -> str:
