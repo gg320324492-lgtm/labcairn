@@ -1866,6 +1866,22 @@ def test_a_write_into_one_fixtures_tree_is_invisible_to_another(tmp_path: Path) 
         "a branch created in one fixture reached another fixture's tree"
     )
 
+    # **A file the template already holds, rewritten.** A new file, a new
+    # branch and a commit are all written by git as write-then-rename, so a
+    # copy made of hard links survives every one of them: the link is the
+    # same inode under two names, but the write replaces the name rather
+    # than the bytes. What a hard link cannot survive is an **edit of a file
+    # both paths already name** -- so that is what this arm asks for. The
+    # same lesson is in `tests/test_cli_workspace_refusals.py`, whose
+    # isolation witness edits its template's store for this reason.
+    held = first / "README.md"
+    original = held.read_text(encoding="utf-8")
+    held.write_text(original + "a line the first fixture wrote\n", encoding="utf-8")
+    assert (second / "README.md").read_text(encoding="utf-8") == original, (
+        "an edit of a file the template already held reached another fixture's "
+        "tree; the copies share bytes rather than being copies"
+    )
+
     # A commit made in the first fixture.
     _commit(first, "A commit in the first fixture only")
     first_head = _git(first, "rev-parse", "HEAD").strip()
