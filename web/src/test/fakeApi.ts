@@ -1155,6 +1155,18 @@ export class FakeApi {
   /** How many consent questions the service has been asked to write down. */
   approvalRequests = 0
 
+  /**
+   * Whether the service refuses a consent question, without recording one.
+   *
+   * **The review desk's own ask path.** The desk asks `POST /approvals` once
+   * per locatable opinion before a real run, and a refusal there must stop
+   * the run: an ask that the policy refuses is a question nobody answered, and
+   * presenting an id the service never minted would be a consent the page
+   * invented. The switch exists so a test can watch the desk stop and draw the
+   * refusal rather than run anyway.
+   */
+  refuseApprovalAsks = false
+
   /** How many verdicts the service has been asked for. */
   ruleConfirmations = 0
 
@@ -1327,6 +1339,12 @@ export class FakeApi {
 
     if (method === 'POST' && path === '/approvals') {
       this.approvalRequests += 1
+      if (this.refuseApprovalAsks) {
+        return jsonResponse(403, {
+          reason: 'permission_denied',
+          message: 'the policy denied this capability.',
+        })
+      }
       const body = JSON.parse(init?.body as string) as ApprovalBody
       const approval: Approval = {
         approval_id: '0193f0a1-0000-7000-8000-0000000000c3',
