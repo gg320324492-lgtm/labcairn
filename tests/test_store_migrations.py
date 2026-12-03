@@ -40,8 +40,7 @@ from store_support import (  # noqa: F401
 )
 from store_support import env as _shared_env
 
-from conftest import databases_copied_from_template, migrated_database_from
-
+from conftest import migrated_database_from
 from labcairn.db.base import Base
 from labcairn.db.migrations import (
     ALEMBIC_INI,
@@ -115,9 +114,7 @@ def gap_store_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture()
-def gap_store_from_template(
-    gap_store_template: Path, tmp_path: Path
-) -> Path:
+def gap_store_from_template(gap_store_template: Path, tmp_path: Path) -> Path:
     """A gap store at ``0034``, copied from the session's template.
 
     Copies the template **file** into ``tmp_path``'s own directory, so the
@@ -148,8 +145,17 @@ def gap_store_from_template(
 _MIGRATIONS_RUN: list[Path] = []
 
 
-def _real_upgrade_to_head(db_path: str | Path) -> None:
-    """``upgrade_to_head`` with the run recorded in :data:`_MIGRATIONS_RUN`."""
+def _real_upgrade_to_head(db_path: str | Path) -> None:  # noqa: F811
+    """``upgrade_to_head`` with the run recorded in :data:`_MIGRATIONS_RUN`.
+
+    **The parameter keeps its name, and the lint rule is silenced on this
+    line.** ``db_path`` is imported from ``store_support`` at the head of
+    this file, so a parameter of that name is a redefinition ``ruff``
+    reports. Renaming the parameter is not the fix: ``upgrade_to_head`` is
+    rebound to this wrapper below, and ``mypy`` checks a callable assignment
+    by parameter name as well as by type, so a renamed parameter fails the
+    type gate instead. One line silenced, and the reason written here.
+    """
     from labcairn.db.migrations import upgrade_to_head as _upgrade
 
     _upgrade(db_path)
@@ -160,7 +166,12 @@ def _real_upgrade_to_head(db_path: str | Path) -> None:
 # through the recording wrapper. The imported name in the ``from ... import``
 # list above is deliberately left alone: the wrapper is this module's, and
 # rebinding the shared name would leak the accounting into other importers.
-upgrade_to_head = _real_upgrade_to_head
+# **The redefinition is the design, so the lint rule that reports it is
+# silenced here and only here.** A bare name that shadows an import is
+# normally a mistake; this one is a wrapper the module's own tests call by
+# the name they already used, and rewriting every call site to a second name
+# would make the accounting harder to audit than the lint finding is to read.
+upgrade_to_head = _real_upgrade_to_head  # noqa: F811
 
 #: The eight tables LC-P1-05 names. Spelled out rather than derived from the
 #: metadata: a test that derives its expectations from the code it is checking
