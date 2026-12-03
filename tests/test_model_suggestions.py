@@ -33,6 +33,7 @@ with the requests it received kept for the witnesses to assert against.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -72,12 +73,12 @@ from labcairn.application.model_suggestions import (
     suggest_for_version,
     suggestion_approval_use,
 )
-from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.application.refusal import ApplicationRefusedError
 from labcairn.core.ids import ApprovalId
 from labcairn.core.providers.protocol import ModelRequest, UsageReport
 from labcairn.core.providers.usage import Known, Unknown, UnknownReason
 from labcairn.papers.feedback import FeedbackEvent, list_feedback_events, record_feedback
-from labcairn.providers.redaction import Redactor
+from labcairn.providers.redaction import _SHAPES, PLACEHOLDER, Redactor
 from labcairn.runtime.operation import ApprovalState, compute_args_digest
 from labcairn.security.capabilities import (
     CapabilityId,
@@ -906,8 +907,12 @@ def test_a_record_that_carries_no_count_is_refused_rather_than_read_as_zero() ->
 # (``suggestionApprovalBody`` in ``web/src/api/paths.ts``), and the loop spends
 # that approval against the use it derives itself (``suggestion_approval_use``).
 # Two independent pieces of code compute one digest, and the fake the web tests
-# drive does not check it — so nothing in either suite would notice a split.
-# The witnesses below measure the split, and the record is
+# drive does not check it — so a split between the two spellings is visible
+# only to the witnesses below. They held the recorded split when the desk's
+# excerpt was not scrubbed; since the remedy (the desk's excerpt now goes
+# through the service's shape rules, read out of the shared document
+# ``web/src/views/suggestion-scrub-shared.json``), they hold the one-digest
+# property and the document that is why it cannot drift back. The record is
 # ``docs/acceptance/the-desk-ask-and-the-loop-spend-2026-12-03.md``.
 
 #: The model id both sides of these witnesses name. The digest covers it, so a
@@ -919,7 +924,16 @@ _MODEL_ID = "gpt-test-model"
 #: re-described: a Python replica of a TypeScript function is a second
 #: spelling of it, and a replica nobody checks is a replica that drifts.
 _WEB_API = Path(__file__).resolve().parents[1] / "web" / "src" / "api" / "paths.ts"
-_WEB_VIEW = Path(__file__).resolve().parents[1] / "web" / "src" / "views" / "ReviewDeskView.tsx"
+#: The page's scrub module — the one that spells the desk's excerpt, now
+#: scrubbed, next to the view that no longer holds the function.
+_WEB_SCRUB_MODULE = (
+    Path(__file__).resolve().parents[1] / "web" / "src" / "views" / "suggestionExcerpt.ts"
+)
+#: The scrub document the two languages share: the service's shape rules, the
+#: placeholder, and the live scrub's golden vectors.
+_WEB_SCRUB_SHARED = (
+    Path(__file__).resolve().parents[1] / "web" / "src" / "views" / "suggestion-scrub-shared.json"
+)
 
 
 def _web_source(path: Path) -> str:
@@ -950,19 +964,41 @@ def _braced_block(source: str, marker: str) -> str:
 
 
 def _desk_excerpt(comment_text: str, anchor_text: str) -> str:
-    """``suggestionExcerpt`` in ReviewDeskView.tsx, as this file renders it.
+    """``suggestionExcerpt`` in web/src/views/suggestionExcerpt.ts, as this file renders it.
 
-    The literals are checked against the page's own source by
-    :func:`test_the_desk_excerpt_is_the_loop_template_and_the_service_scrubs`,
-    so this replica cannot drift from the page without a red witness.
+    The template tokens are checked against the page's own source by
+    :func:`test_the_desk_excerpt_is_the_loop_template_scrubbed_the_service_way`,
+    and the shared scrub document the page compiles is held to the live
+    :class:`Redactor`'s rules by
+    :func:`test_the_shared_scrub_document_is_the_service_redactor`, so this
+    replica — the template run through the shape rules — cannot drift from the
+    page without a red witness.
     """
-    return (
-        "You are suggesting one replacement for a manuscript passage.\n"
-        "Reviewer comment:\n"
-        f"{comment_text}\n"
-        "Anchored passage:\n"
-        f"{anchor_text}\n"
-        "Reply with the replacement text for the passage, and nothing else."
+    return desensitised_prompt(_template_event(comment_text, anchor_text), redactor=Redactor())
+
+
+def _template_event(comment_text: str, anchor_text: str) -> FeedbackEvent:
+    """One feedback event over the template texts, for the replica's scrub."""
+    return FeedbackEvent(
+        feedback_id="fb-template-replica",
+        project_id="project",
+        version_id="version",
+        comment_locator=None,
+        anchor_paragraph=0,
+        anchor_start=0,
+        anchor_end=len(anchor_text),
+        anchor_status="resolved",
+        anchor_reason=None,
+        anchor_text=anchor_text,
+        anchor_text_sha256=None,
+        comment_text=comment_text,
+        comment_text_sha256=hashlib.sha256(comment_text.encode("utf-8")).hexdigest(),
+        author=None,
+        author_unknown_reason="unknown",
+        commented_at=None,
+        date_unknown_reason="unknown",
+        grade="major",
+        issue_key=None,
     )
 
 
@@ -1071,8 +1107,9 @@ def test_the_desk_ask_and_the_loop_spend_compute_one_digest_on_a_plain_opinion(
     The desk asks with the body it spells, the service mints the approval,
     and the loop spends it against the use it derives. If the two spellings
     differed, the spend would be refused ``args_changed`` — so this witness
-    holds the agreeing case, and its sibling below holds the case where they
-    part.
+    holds the agreeing case, and its sibling below holds the case the record
+    once measured: an opinion carrying a credential-shaped run, which agreed
+    only once the desk's excerpt went through the service's own shape rules.
     """
     comment = "This paragraph repeats the introduction; please tighten it."
     anchor = "The catalogue is large and the method is described in section two."
@@ -1099,25 +1136,29 @@ def test_the_desk_ask_and_the_loop_spend_compute_one_digest_on_a_plain_opinion(
     assert consumed.approval.state is ApprovalState.CONSUMED
 
 
-def test_a_credential_shaped_opinion_splits_the_desk_ask_from_the_loop_spend(
+def test_a_credential_shaped_opinion_computes_one_digest_when_the_desk_scrubs(
     commented: BindingFixture,
 ) -> None:
-    """The gap this record measures: the desk's excerpt is not the bytes sent.
+    """The gap the record measured, now closed: the desk's excerpt is the bytes sent.
 
     The service's ``desensitised_prompt`` runs every prompt through the
     redactor, and a bare :class:`~labcairn.providers.redaction.Redactor` —
     none registered — still replaces credential-shaped runs (``sk-…``,
     ``Bearer …``, ``token: …``) with ``<redacted>``. The desk's
-    ``suggestionExcerpt`` does not, and says it need not because "the
-    redactor the service runs has no secret registered on this side". That
-    is half true and half the defect: no secret is registered, and the
-    shapes still apply.
+    ``suggestionExcerpt`` once skipped that scrub and said it need not,
+    because "the redactor the service runs has no secret registered on this
+    side" — the first clause was true, the second did not follow: no secret
+    is registered, and the shapes still apply. So an opinion carrying a
+    credential-shaped run made the desk ask for an approval over the raw
+    bytes while the loop spent it against the scrubbed bytes — two digests,
+    and the ledger's refusal.
 
-    So an opinion whose text carries a credential-shaped run makes the desk
-    ask for an approval over the raw bytes, while the loop spends it
-    against the scrubbed bytes — two digests, and the ledger refuses the
-    spend. **When the desk is fixed, this witness goes red**: its inequality
-    is the recorded gap, and the record says what replaces it.
+    The remedy moved the scrub to the page side: the desk's excerpt now goes
+    through the service's own shape rules, read out of the shared document
+    ``web/src/views/suggestion-scrub-shared.json``, and the two digest
+    computations agree again. **This witness is the replacement the record
+    named**: it holds the case the gap opened — a credential-shaped opinion
+    now computes one digest, and the ledger spends it.
     """
     # **The credential-shaped run is assembled at run time.** Written out, it
     # is a string shaped like a credential sitting in the tree, and the secret
@@ -1138,24 +1179,22 @@ def test_a_credential_shaped_opinion_splits_the_desk_ask_from_the_loop_spend(
         comment_text=comment,
         anchor_text=anchor,
     )
-    assert _digest(commented, desk_use) != _digest(commented, loop_use), (
-        "the desk's excerpt and the loop's prompt now compute one digest, so "
-        "the split recorded in docs/acceptance/"
-        "the-desk-ask-and-the-loop-spend-2026-12-03.md has been closed; "
-        "replace this witness with the agreeing case"
+    # The desk's excerpt is scrubbed the service's way, so the two spellings
+    # compute one digest — the case the recorded gap once split.
+    assert _digest(commented, desk_use) == _digest(commented, loop_use), (
+        "the desk's credential-shaped excerpt and the loop's prompt now compute "
+        "different digests: the scrub the page applies no longer matches the "
+        "service's, and the ledger would refuse the spend the record closed "
+        "on (docs/acceptance/the-desk-ask-and-the-loop-spend-2026-12-03.md)"
     )
-    approval_id = _ask_and_grant(commented, use=desk_use)
-    with pytest.raises(ApplicationRefusedError) as raised:
-        consume_approval(
-            commented.context,
-            approval_id,
-            use=loop_use,
-            now=MOMENT.replace(month=3),
-        )
-    assert raised.value.reason is ApplicationRefusal.APPROVAL_REFUSED
-    assert "args_changed" in str(raised.value), (
-        "the refusal must name the digest, not some other condition: " + str(raised.value)
+    # And the spend lands: one digest, ask → grant → consume, CONSUMED.
+    consumed = consume_approval(
+        commented.context,
+        _ask_and_grant(commented, use=desk_use),
+        use=loop_use,
+        now=MOMENT.replace(month=3),
     )
+    assert consumed.approval.state is ApprovalState.CONSUMED
 
 
 def test_the_desk_body_names_every_argument_the_loop_requires() -> None:
@@ -1183,21 +1222,23 @@ def test_the_desk_body_names_every_argument_the_loop_requires() -> None:
     )
 
 
-def test_the_desk_excerpt_is_the_loop_template_and_the_service_scrubs() -> None:
-    """The page builds the loop's template bytes, and only the page does not scrub.
+def test_the_desk_excerpt_is_the_loop_template_scrubbed_the_service_way() -> None:
+    """The page builds the loop's template bytes and scrubs them the service's way.
 
     The tokens are the page's own literals and interpolations, in order, so
     a changed template word, a dropped newline or an added call around the
-    concatenation is a red witness. The rendered tokens must equal both the
-    Python replica the witnesses above use and the service's
-    ``desensitised_prompt`` on a plain passage.
+    concatenation is a red witness. On plain text the rendered template is
+    the whole excerpt — the scrub is the identity — and the Python replica
+    the digest witnesses use must agree with it.
 
-    The last assertion records the gap rather than a property: the page
-    applies no redaction, while the service's prompt always goes through
-    its shape rules. When that changes, this assertion goes red and the
-    witness set is re-derived from the record.
+    The witness that once recorded the gap is now a property: the page's
+    module applies the service's shape rules to the template, so the bytes
+    the ask is consented over are the bytes the loop sends. The module is
+    read out of ``web/src/views/suggestionExcerpt.ts`` — the view no longer
+    spells the excerpt — and the rules it compiles are held to the service
+    by ``test_the_shared_scrub_document_is_the_service_redactor``.
     """
-    region = _function_region(_web_source(_WEB_VIEW), "suggestionExcerpt")
+    region = _function_region(_web_source(_WEB_SCRUB_MODULE), "suggestionExcerpt")
     tokens = re.findall(r"'[^']*'|`[^`]*`", region)
     assert tokens == [
         "'You are suggesting one replacement for a manuscript passage.\\n'",
@@ -1210,33 +1251,57 @@ def test_the_desk_excerpt_is_the_loop_template_and_the_service_scrubs() -> None:
     comment = "The paragraph needs a shorter sentence."
     anchor = "The estimate is stable across runs."
     assert _rendered(tokens, comment, anchor) == _desk_excerpt(comment, anchor)
-    event = FeedbackEvent(
-        feedback_id="fb-template",
-        project_id="project",
-        version_id="version",
-        comment_locator=None,
-        anchor_paragraph=0,
-        anchor_start=0,
-        anchor_end=len(anchor),
-        anchor_status="resolved",
-        anchor_reason=None,
-        anchor_text=anchor,
-        anchor_text_sha256=None,
-        comment_text=comment,
-        comment_text_sha256=hashlib.sha256(comment.encode("utf-8")).hexdigest(),
-        author=None,
-        author_unknown_reason="unknown",
-        commented_at=None,
-        date_unknown_reason="unknown",
-        grade="major",
-        issue_key=None,
+    # The module scrubs the template with the service's shape rules, rather
+    # than spelling the raw bytes the service would never send. A module
+    # that dropped the scrub would agree with the service on plain text and
+    # split on any credential-shaped opinion — the gap the record closed.
+    assert "return scrubSuggestionText(raw)" in region, (
+        "the desk's excerpt no longer goes through the service's shape rules; "
+        "the split recorded in docs/acceptance/"
+        "the-desk-ask-and-the-loop-spend-2026-12-03.md would open again"
     )
-    assert _desk_excerpt(comment, anchor) == desensitised_prompt(event, redactor=Redactor())
-    assert "redact" not in region.lower() and "scrub" not in region.lower(), (
-        "the desk's excerpt now redacts; the gap recorded in docs/acceptance/"
-        "the-desk-ask-and-the-loop-spend-2026-12-03.md has been closed on the "
-        "page side, so re-derive this witness set from the record"
+    module = _web_source(_WEB_SCRUB_MODULE)
+    assert "suggestion-scrub-shared.json" in module, (
+        "the desk's scrub no longer reads the shared document, so its rules "
+        "are a second spelling the service's are not"
     )
+
+
+def test_the_shared_scrub_document_is_the_service_redactor() -> None:
+    """The two languages share one scrub document, held to the live redactor.
+
+    The page compiles the shape rules out of
+    ``web/src/views/suggestion-scrub-shared.json``; this witness asserts
+    that document is the service's own. The rules are ``_SHAPES``' pattern
+    texts, byte for byte, in the service's order; the placeholder is
+    ``PLACEHOLDER``; and every golden vector's ``expected`` is re-derived
+    from the live :class:`Redactor`, so the document goes red the moment
+    the service's scrub changes and the page's port is not re-checked. The
+    JavaScript side is held to the same document by the page's own test,
+    and the chain is why a split the two suites could each miss on its own
+    has to move both sides' bytes at once to be missed at all.
+    """
+    document = json.loads(_web_source(_WEB_SCRUB_SHARED))
+    rules = document.get("rules")
+    assert isinstance(rules, list) and rules, "the shared scrub document names no rules"
+    assert [rule.get("pattern") for rule in rules] == [pattern.pattern for pattern in _SHAPES], (
+        "the shared scrub document no longer names the service's shape rules: "
+        "regenerate web/src/views/suggestion-scrub-shared.json from "
+        "labcairn.providers.redaction and re-check the page's port"
+    )
+    assert document.get("placeholder") == PLACEHOLDER, (
+        "the shared scrub document names a different placeholder than the "
+        "service's redactor replaces with"
+    )
+    vectors = document.get("vectors")
+    assert isinstance(vectors, list) and vectors, "the shared scrub document carries no vectors"
+    scrubber = Redactor()
+    for vector in vectors:
+        assert scrubber.scrub(vector["input"]) == vector["expected"], (
+            "a golden vector's expected is no longer the live scrub's output; "
+            "the document drifted from the service and the page's port was "
+            "checked against the wrong bytes"
+        )
 
 
 def test_the_desk_purpose_is_the_loop_purpose() -> None:
