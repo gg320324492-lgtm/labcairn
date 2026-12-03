@@ -71,10 +71,20 @@ virtualenv), each run with its own `--basetemp` outside the repository:
 | the run | the result |
 |---|---|
 | the two files together, `--durations=0` | **28 passed** in 126.75 s, and again 28 passed in 157.47 s; the walk appears once in the durations as the setup of the first test that asks for it |
+| `tests/test_outsider_path.py` **alone** | **18 passed** in 142.86 s — one walk |
+| `tests/test_outsider_claim_count.py` **alone** | **10 passed** in 140.51 s — one walk |
 | `tests/test_ci_shard_coverage.py`, `tests/test_shard_cost_drift.py`, `tests/test_type_check_scope.py` | **60 passed** in 25.97 s |
+| `tests/test_status_consistency.py`, `tests/test_next_batch_wholesale_overwrite.py`, `tests/test_evaluation_harness.py` | **829 passed** in 40.24 s |
 | `tests/test_next_batch_runner_only_failures.py`, `tests/test_next_batch_anchor_staleness.py` | **13 passed** in 0.51 s |
-| `ruff check .`, `ruff format --check`, `mypy --strict` on the changed files | clean |
+| `ruff check .`, `ruff format --check` (638 files), `mypy --strict` (641 files) | clean |
 | `python .github/make_ci_shards.py --check` | every one of the 276 test files is in a leg branch protection waits for |
+
+**The local shape, and what it is not.** The three local runs above are
+142.86 s + 140.51 s separately against 126.75 s together — the walk is
+roughly 125–140 s of each file's time, so together they pay it once. That
+is the property, and it is visible in the durations. **The numbers are a
+development machine's**, so they say the arrangement shares the run, not
+how many seconds a shard saves.
 
 **The local saving is not the runner's saving.** A development machine's
 seconds are not the runner's — the project's own rule, and the reason the
