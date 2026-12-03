@@ -37,8 +37,25 @@ def _codes(result: Any) -> set[str]:
     return {p.code for p in result.problems}
 
 
+#: Extraction results, memoised per process. The fixtures are read-only files
+#: and extraction is a pure function of their bytes -- witnessed by
+#: ``test_extraction_is_deterministic``, which asserts the same bytes give the
+#: same string -- so each PDF is parsed once per run and every test reads that
+#: one result instead of paying for its own.
+#:
+#: The parse counts beside the results are the witness:
+#: ``test_an_extraction_is_parsed_once_and_reused`` reads them, and a memo
+#: that stopped memoising moves one.
+_EXTRACTIONS: dict[Path, Any] = {}
+_PARSE_COUNTS: dict[Path, int] = {}
+
+
 def _extract_one(path: Path) -> Any:
-    return _adapter().extract(path.read_bytes())
+    """The extraction of *path*: parsed once per process, reused by every test."""
+    if path not in _EXTRACTIONS:
+        _PARSE_COUNTS[path] = _PARSE_COUNTS.get(path, 0) + 1
+        _EXTRACTIONS[path] = _adapter().extract(path.read_bytes())
+    return _EXTRACTIONS[path]
 
 
 def test_the_three_real_papers_are_present() -> None:
@@ -68,6 +85,22 @@ def test_extraction_is_deterministic(path: Path) -> None:
     first = [(u.locator.page, u.text) for u in _extract_one(path).units]
     second = [(u.locator.page, u.text) for u in _extract_one(path).units]
     assert first == second and first
+
+
+def test_an_extraction_is_parsed_once_and_reused() -> None:
+    """The memo above is load-bearing: a second read of one paper parses it once.
+
+    Without it every test paid for its own parse and this file parsed the same
+    three PDFs nine times. The two assertions are the witness, and they hold
+    whichever order the tests run in: the second read returns the first read's
+    object, and the parse count does not move.
+    """
+    path = FIXTURES[0]
+    first = _extract_one(path)
+    parses = _PARSE_COUNTS[path]
+    second = _extract_one(path)
+    assert second is first, "the memo handed out a second parse"
+    assert _PARSE_COUNTS[path] == parses, "the second read parsed the paper again"
 
 
 @pytest.mark.parametrize("path", FIXTURES, ids=lambda p: p.name)
@@ -322,11 +355,16 @@ def _words(text: str) -> list[str]:
     return text.split()
 
 
+_PAGE_COUNTS: dict[Path, int] = {}
+
+
 def _page_count(path: Path) -> int:
     import pdfplumber
 
-    with pdfplumber.open(path) as document:
-        return len(document.pages)
+    if path not in _PAGE_COUNTS:
+        with pdfplumber.open(path) as document:
+            _PAGE_COUNTS[path] = len(document.pages)
+    return _PAGE_COUNTS[path]
 
 
 def _text_pdf(lines: list[tuple[float, float, str]]) -> bytes:
