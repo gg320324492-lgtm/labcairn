@@ -19,6 +19,12 @@ ask the questions the loop exists to answer:
   never as a failure.
 * **The request is desensitised** — the captured request body carries no
   author name, even though every fixture comment names one.
+* **The desk's ask and the loop's spend** — the workbench spells its own
+  approval body (``suggestionApprovalBody``), and these witnesses measure
+  whether its bytes and the loop's ``suggestion_approval_use`` are one
+  digest: they are for plain text and split for a credential-shaped one,
+  which is the recorded gap in
+  ``docs/acceptance/the-desk-ask-and-the-loop-spend-2026-12-03.md``.
 
 The transport is a capturing stub: the same seam a real adapter satisfies,
 with the requests it received kept for the witnesses to assert against.
@@ -26,6 +32,8 @@ with the requests it received kept for the witnesses to assert against.
 
 from __future__ import annotations
 
+import hashlib
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -44,22 +52,38 @@ from store_support import StoreEnv
 from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
-from labcairn.application.approvals import ApprovalRequest, grant_approval, request_approval
+from labcairn.application.approvals import (
+    ApprovalRequest,
+    ApprovalUse,
+    consume_approval,
+    grant_approval,
+    request_approval,
+)
 from labcairn.application.context import ApplicationContext
 from labcairn.application.model_suggestions import (
     MODEL_SUGGESTION_MODE_REAL,
     MODEL_SUGGESTION_MODE_SUBSTITUTE,
+    MODEL_SUGGESTION_PURPOSE,
     SUBSTITUTE_AUTHOR,
     SuggestionLoopConfig,
     _entry_from_record,
+    desensitised_prompt,
     read_suggestion_run,
     suggest_for_version,
     suggestion_approval_use,
 )
-from labcairn.application.refusal import ApplicationRefusedError
+from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.core.ids import ApprovalId
 from labcairn.core.providers.protocol import ModelRequest, UsageReport
 from labcairn.core.providers.usage import Known, Unknown, UnknownReason
-from labcairn.papers.feedback import list_feedback_events, record_feedback
+from labcairn.papers.feedback import FeedbackEvent, list_feedback_events, record_feedback
+from labcairn.providers.redaction import Redactor
+from labcairn.runtime.operation import ApprovalState, compute_args_digest
+from labcairn.security.capabilities import (
+    CapabilityId,
+    ModelRequestArgs,
+    parse_args,
+)
 from labcairn.security.permissions import Grant
 
 pytestmark = pytest.mark.integration
@@ -872,3 +896,354 @@ def test_a_record_that_carries_no_count_is_refused_rather_than_read_as_zero() ->
         _entry_from_record({"feedback_id": "fb-5"}, mode=MODEL_SUGGESTION_MODE_REAL)
     message = str(raised.value)
     assert "attempts" in message, f"the refusal must name the field that is missing: {message}"
+
+
+# --------------------------------------------------------------------------- #
+# The desk's ask and the loop's spend: two spellings, one digest?
+# --------------------------------------------------------------------------- #
+#
+# The workbench asks for a suggestion's approval with a body it spells itself
+# (``suggestionApprovalBody`` in ``web/src/api/paths.ts``), and the loop spends
+# that approval against the use it derives itself (``suggestion_approval_use``).
+# Two independent pieces of code compute one digest, and the fake the web tests
+# drive does not check it — so nothing in either suite would notice a split.
+# The witnesses below measure the split, and the record is
+# ``docs/acceptance/the-desk-ask-and-the-loop-spend-2026-12-03.md``.
+
+#: The model id both sides of these witnesses name. The digest covers it, so a
+#: witness that changed it on one side only would be measuring a different
+#: request rather than the desk's spelling.
+_MODEL_ID = "gpt-test-model"
+
+#: The two independently-written surfaces, read as text rather than
+#: re-described: a Python replica of a TypeScript function is a second
+#: spelling of it, and a replica nobody checks is a replica that drifts.
+_WEB_API = Path(__file__).resolve().parents[1] / "web" / "src" / "api" / "paths.ts"
+_WEB_VIEW = Path(__file__).resolve().parents[1] / "web" / "src" / "views" / "ReviewDeskView.tsx"
+
+
+def _web_source(path: Path) -> str:
+    """One page source file, as text."""
+    return path.read_text(encoding="utf-8")
+
+
+def _function_region(source: str, name: str) -> str:
+    """One top-level function's source, from its declaration to its closing brace."""
+    start = source.index(f"function {name}(")
+    end = source.index("\n}\n", start)
+    return source[start:end]
+
+
+def _braced_block(source: str, marker: str) -> str:
+    """The block that opens at ``marker``'s last character, brace-matched."""
+    start = source.index(marker) + len(marker) - 1
+    depth = 0
+    for index in range(start, len(source)):
+        character = source[index]
+        if character == "{":
+            depth += 1
+        elif character == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start : index + 1]
+    raise AssertionError(f"the block opened at {marker!r} does not close")
+
+
+def _desk_excerpt(comment_text: str, anchor_text: str) -> str:
+    """``suggestionExcerpt`` in ReviewDeskView.tsx, as this file renders it.
+
+    The literals are checked against the page's own source by
+    :func:`test_the_desk_excerpt_is_the_loop_template_and_the_service_scrubs`,
+    so this replica cannot drift from the page without a red witness.
+    """
+    return (
+        "You are suggesting one replacement for a manuscript passage.\n"
+        "Reviewer comment:\n"
+        f"{comment_text}\n"
+        "Anchored passage:\n"
+        f"{anchor_text}\n"
+        "Reply with the replacement text for the passage, and nothing else."
+    )
+
+
+def _rendered(tokens: list[str], comment_text: str, anchor_text: str) -> str:
+    """The TypeScript excerpt tokens, evaluated with the caller's two texts."""
+    pieces: list[str] = []
+    for token in tokens:
+        inner = token[1:-1]
+        inner = inner.replace("${opinion.comment_text}", comment_text)
+        inner = inner.replace("${opinion.anchor_text}", anchor_text)
+        pieces.append(inner.replace("\\n", "\n"))
+    return "".join(pieces)
+
+
+def _desk_use(
+    *,
+    root_id: str,
+    resource_key: str,
+    model_id: str,
+    comment_text: str,
+    anchor_text: str,
+) -> ApprovalUse:
+    """``suggestionApprovalBody`` as the layer's own use: the desk's ask."""
+    return ApprovalUse(
+        capability=CapabilityId.MODEL_REQUEST,
+        arguments={
+            "provider": PROVIDER,
+            "model": model_id,
+            "path": resource_key,
+            "excerpts": [_desk_excerpt(comment_text, anchor_text)],
+            "purpose": MODEL_SUGGESTION_PURPOSE,
+        },
+        root_id=root_id,
+        resource_key=resource_key,
+    )
+
+
+def _opinion(fixture: BindingFixture, *, comment_text: str, anchor_text: str) -> FeedbackEvent:
+    """One opinion over the fixture's own version, carrying the caller's texts."""
+    return FeedbackEvent(
+        feedback_id="018f4a0e-0000-7000-8000-00000000aa01",
+        project_id=fixture.project_id,
+        version_id=fixture.version_id,
+        comment_locator=None,
+        anchor_paragraph=0,
+        anchor_start=0,
+        anchor_end=len(anchor_text),
+        anchor_status="resolved",
+        anchor_reason=None,
+        anchor_text=anchor_text,
+        anchor_text_sha256=None,
+        comment_text=comment_text,
+        comment_text_sha256=hashlib.sha256(comment_text.encode("utf-8")).hexdigest(),
+        author=None,
+        author_unknown_reason="unknown",
+        commented_at=None,
+        date_unknown_reason="unknown",
+        grade="major",
+        issue_key=None,
+    )
+
+
+def _digest(fixture: BindingFixture, use: ApprovalUse) -> str:
+    """The digest both consent paths compute for one use.
+
+    :func:`~labcairn.application.consent.decide` validates the arguments with
+    ``path`` overwritten by the resource's declared key, and
+    :meth:`~labcairn.security.approval.ApprovalLedger.consume` recomputes the
+    same digest at the moment of use. This is that computation, called the
+    same way from both sides.
+    """
+    resource = fixture.context.resource_in(use.root_id, use.resource_key)
+    parsed = parse_args(use.capability, {**use.arguments, "path": resource.declared_key})
+    return compute_args_digest(
+        task_id=fixture.context.task_id,
+        capability=use.capability.value,
+        resource_key=resource.resolved_key,
+        args=parsed.model_dump(mode="json"),
+        depends_on=use.depends_on,
+    )
+
+
+def _ask_and_grant(fixture: BindingFixture, *, use: ApprovalUse) -> ApprovalId:
+    """Ask with the desk's use, grant it, and return the id the service minted.
+
+    The id is the layer's own value rather than its text: the store lookup
+    compares it with the ids it holds, and a stringified UUID compares equal
+    to nothing.
+    """
+    asked = request_approval(
+        fixture.context,
+        ApprovalRequest(use=use, expires_at=MOMENT.replace(year=2027)),
+        now=MOMENT,
+    )
+    approval_id = asked.approval.approval_id
+    grant_approval(fixture.context, approval_id, now=MOMENT)
+    fixture.context.store.session.commit()
+    return approval_id
+
+
+def test_the_desk_ask_and_the_loop_spend_compute_one_digest_on_a_plain_opinion(
+    commented: BindingFixture,
+) -> None:
+    """The desk's body and the loop's use are one request when the text is plain.
+
+    The desk asks with the body it spells, the service mints the approval,
+    and the loop spends it against the use it derives. If the two spellings
+    differed, the spend would be refused ``args_changed`` — so this witness
+    holds the agreeing case, and its sibling below holds the case where they
+    part.
+    """
+    comment = "This paragraph repeats the introduction; please tighten it."
+    anchor = "The catalogue is large and the method is described in section two."
+    event = _opinion(commented, comment_text=comment, anchor_text=anchor)
+    loop_use = suggestion_approval_use(commented.context, event, provider=PROVIDER, model=_MODEL_ID)
+    desk_use = _desk_use(
+        root_id=loop_use.root_id,
+        resource_key=loop_use.resource_key,
+        model_id=_MODEL_ID,
+        comment_text=comment,
+        anchor_text=anchor,
+    )
+    assert _digest(commented, desk_use) == _digest(commented, loop_use), (
+        "the desk's plain excerpt and the loop's prompt are different bytes, so "
+        "the approval the desk asks for would not authorise the request the "
+        "loop makes"
+    )
+    consumed = consume_approval(
+        commented.context,
+        _ask_and_grant(commented, use=desk_use),
+        use=loop_use,
+        now=MOMENT.replace(month=3),
+    )
+    assert consumed.approval.state is ApprovalState.CONSUMED
+
+
+def test_a_credential_shaped_opinion_splits_the_desk_ask_from_the_loop_spend(
+    commented: BindingFixture,
+) -> None:
+    """The gap this record measures: the desk's excerpt is not the bytes sent.
+
+    The service's ``desensitised_prompt`` runs every prompt through the
+    redactor, and a bare :class:`~labcairn.providers.redaction.Redactor` —
+    none registered — still replaces credential-shaped runs (``sk-…``,
+    ``Bearer …``, ``token: …``) with ``<redacted>``. The desk's
+    ``suggestionExcerpt`` does not, and says it need not because "the
+    redactor the service runs has no secret registered on this side". That
+    is half true and half the defect: no secret is registered, and the
+    shapes still apply.
+
+    So an opinion whose text carries a credential-shaped run makes the desk
+    ask for an approval over the raw bytes, while the loop spends it
+    against the scrubbed bytes — two digests, and the ledger refuses the
+    spend. **When the desk is fixed, this witness goes red**: its inequality
+    is the recorded gap, and the record says what replaces it.
+    """
+    comment = "Rotate token: abcdefgh1234 before the revision is submitted."
+    anchor = "The catalogue is large and the method is described in section two."
+    event = _opinion(commented, comment_text=comment, anchor_text=anchor)
+    loop_use = suggestion_approval_use(commented.context, event, provider=PROVIDER, model=_MODEL_ID)
+    desk_use = _desk_use(
+        root_id=loop_use.root_id,
+        resource_key=loop_use.resource_key,
+        model_id=_MODEL_ID,
+        comment_text=comment,
+        anchor_text=anchor,
+    )
+    assert _digest(commented, desk_use) != _digest(commented, loop_use), (
+        "the desk's excerpt and the loop's prompt now compute one digest, so "
+        "the split recorded in docs/acceptance/"
+        "the-desk-ask-and-the-loop-spend-2026-12-03.md has been closed; "
+        "replace this witness with the agreeing case"
+    )
+    approval_id = _ask_and_grant(commented, use=desk_use)
+    with pytest.raises(ApplicationRefusedError) as raised:
+        consume_approval(
+            commented.context,
+            approval_id,
+            use=loop_use,
+            now=MOMENT.replace(month=3),
+        )
+    assert raised.value.reason is ApplicationRefusal.APPROVAL_REFUSED
+    assert "args_changed" in str(raised.value), (
+        "the refusal must name the digest, not some other condition: " + str(raised.value)
+    )
+
+
+def test_the_desk_body_names_every_argument_the_loop_requires() -> None:
+    """The desk's argument keys are the loop's argument model's keys.
+
+    Read off ``paths.ts`` itself rather than restated here: the page's
+    returned ``arguments`` object, key for key, against
+    :class:`~labcairn.security.capabilities.ModelRequestArgs`. A key added on
+    one side and not the other would otherwise be found only when a real
+    service refused a real ask.
+    """
+    region = _function_region(_web_source(_WEB_API), "suggestionApprovalBody")
+    returned = _braced_block(region, "return {")
+    arguments = _braced_block(returned, "arguments: {")
+    keys = set(re.findall(r"^\s*([A-Za-z_][A-Za-z0-9_]*):", arguments, flags=re.MULTILINE))
+    assert keys == set(ModelRequestArgs.model_fields), (
+        "the desk's argument keys and the loop's argument model have parted: "
+        f"the desk sends {sorted(keys)}, the model names "
+        f"{sorted(ModelRequestArgs.model_fields)}"
+    )
+    assert "capability: 'model.request'" in returned
+    assert "depends_on: []" in returned, (
+        "the desk's body now declares dependencies; the loop spends with an "
+        "empty depends_on, and the digest covers it"
+    )
+
+
+def test_the_desk_excerpt_is_the_loop_template_and_the_service_scrubs() -> None:
+    """The page builds the loop's template bytes, and only the page does not scrub.
+
+    The tokens are the page's own literals and interpolations, in order, so
+    a changed template word, a dropped newline or an added call around the
+    concatenation is a red witness. The rendered tokens must equal both the
+    Python replica the witnesses above use and the service's
+    ``desensitised_prompt`` on a plain passage.
+
+    The last assertion records the gap rather than a property: the page
+    applies no redaction, while the service's prompt always goes through
+    its shape rules. When that changes, this assertion goes red and the
+    witness set is re-derived from the record.
+    """
+    region = _function_region(_web_source(_WEB_VIEW), "suggestionExcerpt")
+    tokens = re.findall(r"'[^']*'|`[^`]*`", region)
+    assert tokens == [
+        "'You are suggesting one replacement for a manuscript passage.\\n'",
+        "'Reviewer comment:\\n'",
+        "`${opinion.comment_text}\\n`",
+        "'Anchored passage:\\n'",
+        "`${opinion.anchor_text}\\n`",
+        "'Reply with the replacement text for the passage, and nothing else.'",
+    ], f"the desk's excerpt template changed: {tokens}"
+    comment = "The paragraph needs a shorter sentence."
+    anchor = "The estimate is stable across runs."
+    assert _rendered(tokens, comment, anchor) == _desk_excerpt(comment, anchor)
+    event = FeedbackEvent(
+        feedback_id="fb-template",
+        project_id="project",
+        version_id="version",
+        comment_locator=None,
+        anchor_paragraph=0,
+        anchor_start=0,
+        anchor_end=len(anchor),
+        anchor_status="resolved",
+        anchor_reason=None,
+        anchor_text=anchor,
+        anchor_text_sha256=None,
+        comment_text=comment,
+        comment_text_sha256=hashlib.sha256(comment.encode("utf-8")).hexdigest(),
+        author=None,
+        author_unknown_reason="unknown",
+        commented_at=None,
+        date_unknown_reason="unknown",
+        grade="major",
+        issue_key=None,
+    )
+    assert _desk_excerpt(comment, anchor) == desensitised_prompt(event, redactor=Redactor())
+    assert "redact" not in region.lower() and "scrub" not in region.lower(), (
+        "the desk's excerpt now redacts; the gap recorded in docs/acceptance/"
+        "the-desk-ask-and-the-loop-spend-2026-12-03.md has been closed on the "
+        "page side, so re-derive this witness set from the record"
+    )
+
+
+def test_the_desk_purpose_is_the_loop_purpose() -> None:
+    """The page's purpose constant is the loop's, read from both sources.
+
+    The consent layer's purposes are a closed vocabulary, and the digest
+    covers the word. Two spellings of one constant are exactly the shape
+    that drifts quietly; here they are read from their own files and
+    compared.
+    """
+    source = _web_source(_WEB_API)
+    match = re.search(r"export const SUGGESTION_PURPOSE = '([^']+)'", source)
+    assert match is not None, "paths.ts no longer declares SUGGESTION_PURPOSE"
+    assert match.group(1) == MODEL_SUGGESTION_PURPOSE, (
+        f"the desk spells the purpose {match.group(1)!r} and the loop {MODEL_SUGGESTION_PURPOSE!r}"
+    )
+    region = _function_region(source, "suggestionApprovalBody")
+    assert f"inputs.purpose ?? '{MODEL_SUGGESTION_PURPOSE}'" in region
