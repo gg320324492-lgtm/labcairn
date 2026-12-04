@@ -31,7 +31,7 @@ Command:
 ```
 PYTHONPATH=<worktree>/src E:/LabCairn/.venv/Scripts/python.exe -m pytest \
   tests/test_smoke_path.py --durations=0 -q \
-  --basetemp=E:/labcairn-local/tmp/smoke-recheck -p no:cacheprovider
+  --basetemp=<outside the repo> -p no:cacheprovider
 ```
 Result: **21 passed in 114.70s (0:01:54)**.
 
