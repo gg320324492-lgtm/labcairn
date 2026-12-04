@@ -33,6 +33,20 @@ new test file (the owner's rule), so its per-file seconds are apportioned
 from the measured costs of the files it resembles; the shard file's
 ``measured_at`` is not moved, because no measurement happened at this
 commit.
+
+**The workspace is built once and copied per test.** ``labcairn init`` costs
+about 3.2 seconds and ``task create`` about 2.1, and this file paid both
+three times over — measured on this machine on 2026-12-04: 13.33 s of the
+first test's 14.95 s was subprocesses (one ``init``, two ``task create``,
+three ``task status``), and the in-process service itself — the very thing
+this file exists to drive — cost under half a second. The three tests ask
+different questions of one *kind* of service, and none of them is about
+``init`` or ``task create``: so the workspace is a template built once per
+run (one ``init``, two ``task create`` with material), and every test is
+handed a real copy of it. A hard link would be one file under two names and
+the first test's writes would reach the next, so the copy is ``copytree``,
+and the two witnesses at the foot of this file watch both the single build
+and the isolation the copy buys.
 """
 
 from __future__ import annotations
@@ -40,6 +54,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import subprocess
 import sys
 import uuid
@@ -180,7 +195,9 @@ class _StoreEventSource:
         )
 
 
-def test_the_live_service_and_the_cli_report_the_same_task_state(tmp_path: Path) -> None:
+def test_the_live_service_and_the_cli_report_the_same_task_state(
+    live_workspace: _LiveWorkspace,
+) -> None:
     """One store, two surfaces, and bytes that agree.
 
     The service starts bound to the second task — the workspace's current
@@ -190,14 +207,15 @@ def test_the_live_service_and_the_cli_report_the_same_task_state(tmp_path: Path)
     selection is compared again with a fresh CLI invocation, so a page that
     cached the first answer would fail.
     """
-    root = tmp_path / "workspace"
-    _make_workspace(root)
-    first = _create_task(root, "The first task")
-    second = _create_task(root, "The second task")
+    root = live_workspace.root
+    first = live_workspace.first
+    second = live_workspace.second
 
     location = locate(root)
     config = read_config(location)
-    assert config.current_task == second, "the CLI's create did not move the current task"
+    assert config.current_task == second, (
+        "the template's create did not leave the second task current"
+    )
 
     with application_context(location, config, TaskId(uuid.UUID(second))) as context:
         app = create_app(
@@ -281,7 +299,116 @@ def _create_task_with_material(root: Path, title: str, csv_text: str) -> str:
     return str(result.json()["task_id"])
 
 
-def test_the_report_has_two_revisions_and_both_are_served(tmp_path: Path) -> None:
+# --------------------------------------------------------------------------- #
+# the workspace template: built once per run, copied per test
+# --------------------------------------------------------------------------- #
+
+#: The template's directory name, under the run's base temp directory.
+_LIVE_TEMPLATE_NAME = "workbench-live-workspace-template"
+
+#: How many times this module's template has been built, and how many copies
+#: of one have been handed out. The witnesses at the foot of this file read
+#: both: a fixture that went back to building per test makes the first grow
+#: past one, and a copy that was not a real copy leaves the second where it
+#: was while a test's write reaches the next test's workspace.
+_LIVE_BUILDS = 0
+_LIVE_COPIES = 0
+
+
+class _LiveTemplate:
+    """The template's own tree and the three tasks it holds.
+
+    The tasks are named for the tests that want them: *report* carries the
+    material the versioned-report witness renders from, and *first* and
+    *second* are the two the selection witness moves between. The order the
+    builder creates them in is the assertion the selection witness makes:
+    ``task create`` moves the workspace's current task, so the last one made
+    is the current one.
+    """
+
+    def __init__(self, root: Path, report: str, first: str, second: str) -> None:
+        self.root = root
+        self.report = report
+        self.first = first
+        self.second = second
+
+
+class _LiveWorkspace:
+    """One test's own workspace, and the template's tasks in it."""
+
+    def __init__(self, root: Path, template: _LiveTemplate) -> None:
+        self.root = root
+        self.report = template.report
+        self.first = template.first
+        self.second = template.second
+
+
+def _live_builds() -> int:
+    """How many times this module's template has been built."""
+    return _LIVE_BUILDS
+
+
+def _live_copies() -> int:
+    """How many copies of this module's template have been handed out."""
+    return _LIVE_COPIES
+
+
+def _build_live_template(root: Path) -> _LiveTemplate:
+    """*root*, a workspace the CLI made, holding the three tasks.
+
+    One ``init`` and three ``task create`` — paid once per run, not once per
+    test. The report task is made first and carries the material, then the
+    two the selection witness moves between, so the workspace's current task
+    is the second one, exactly as the selection witness finds it.
+    """
+    global _LIVE_BUILDS
+    _LIVE_BUILDS += 1
+    _make_workspace(root)
+    report = _create_task_with_material(root, "The versioned report", "a,b\n1,2\n")
+    first = _create_task(root, "The first task")
+    second = _create_task(root, "The second task")
+    return _LiveTemplate(root, report, first, second)
+
+
+def _copy_live_workspace(template: Path, target: Path) -> Path:
+    """*target*, a real copy of *template*.
+
+    The copy is the point: ``copytree`` writes every byte under the target,
+    so a test that writes a claim, a policy or a selection changes only its
+    own tree. A hard link would be one file under two names, and the first
+    test's writes would reach the next.
+    """
+    global _LIVE_COPIES
+    shutil.copytree(template, target)
+    _LIVE_COPIES += 1
+    return target
+
+
+@pytest.fixture(scope="module")
+def live_template(tmp_path_factory: pytest.TempPathFactory) -> _LiveTemplate:
+    """The workspace the three tests share the *cost* of, not the writes.
+
+    Built once for the module: one ``init`` and three ``task create``,
+    where the tests used to pay one ``init`` each and their own creates.
+    The service each test drives is **not** shared — every test builds its
+    own ``create_app`` from its own workspace copy, so no test reads a
+    service another test configured.
+    """
+    root = tmp_path_factory.getbasetemp() / _LIVE_TEMPLATE_NAME
+    shutil.rmtree(root, ignore_errors=True)
+    return _build_live_template(root)
+
+
+@pytest.fixture
+def live_workspace(live_template: _LiveTemplate, tmp_path: Path) -> _LiveWorkspace:
+    """This test's own workspace, copied from the template."""
+    root = _copy_live_workspace(live_template.root, tmp_path / "workspace")
+    return _LiveWorkspace(root, live_template)
+
+
+def test_the_report_has_two_revisions_and_both_are_served(
+    live_workspace: _LiveWorkspace,
+) -> None:
     """The versioned writes §8 promises, over the wire the workbench reads.
 
     **The path the versions come from is the product's own.** A claim is
@@ -313,11 +440,14 @@ def test_the_report_has_two_revisions_and_both_are_served(tmp_path: Path) -> Non
     outputs, which is the operator's own configuration act, and the gap that
     leaves is recorded, not assumed away.
     """
-    root = tmp_path / "workspace"
-    _make_workspace(root)
-    task_id = _create_task_with_material(root, "The versioned report", "a,b\n1,2\n")
+    root = live_workspace.root
+    task_id = live_workspace.report
 
     location = locate(root)
+    # The workspace's current task is the template's last-created task — the
+    # second one — and this test names its report task explicitly, so it does
+    # not assert the pointer here: ``task create`` moving the current task is
+    # witnessed by the selection test, on the same template.
     # The workspace's own policy decides whether the task's outputs may be
     # read, and the default one denies everything. The operator's own act of
     # allowing reads of the task's output area is what the content route
@@ -339,7 +469,9 @@ def test_the_report_has_two_revisions_and_both_are_served(tmp_path: Path) -> Non
         ),
     )
     config = read_config(location)
-    assert config.current_task == task_id
+    assert config.current_task == live_workspace.second, (
+        "the workspace's current task is not the one its last ``task create`` made"
+    )
 
     # The report is rendered from a claim, so the claim is recorded first,
     # through the layer, the way the CLI records it.
@@ -441,7 +573,9 @@ def test_the_report_has_two_revisions_and_both_are_served(tmp_path: Path) -> Non
         assert reread.content == served[1], "revision 1's bytes changed after the second render"
 
 
-def test_the_workbench_has_no_version_selection_route(tmp_path: Path) -> None:
+def test_the_workbench_has_no_version_selection_route(
+    live_workspace: _LiveWorkspace,
+) -> None:
     """The honest boundary: no route stores a current version.
 
     The gap this batch closes is the workbench's **view** of the versions the
@@ -452,9 +586,8 @@ def test_the_workbench_has_no_version_selection_route(tmp_path: Path) -> None:
     added, this test fails and the workbench's panel, which says that
     choosing writes nothing, must be rewritten with it.
     """
-    root = tmp_path / "workspace"
-    _make_workspace(root)
-    task_id = _create_task(root, "The unselected version")
+    root = live_workspace.root
+    task_id = live_workspace.second
 
     location = locate(root)
     config = read_config(location)
@@ -469,3 +602,87 @@ def test_the_workbench_has_no_version_selection_route(tmp_path: Path) -> None:
             "workbench's version panel no longer tells the truth about choosing, and "
             "the witnesses must be rewritten with the route"
         )
+
+
+# --------------------------------------------------------------------------- #
+# the template's witnesses: built once, and the copy is a real copy
+# --------------------------------------------------------------------------- #
+
+
+def test_the_template_is_built_once_and_handed_out_as_copies(
+    request: pytest.FixtureRequest,
+    live_template: _LiveTemplate,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Asking for a workspace builds nothing, and hands out a copy.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself, and the workspace is asked for *inside* the test — so a
+    fixture that went back to building a workspace per test moves the build
+    count right here, whatever an earlier test built. A template an earlier
+    test built neither makes it pass nor makes it fail: the numbers are
+    deltas, and the module-scoped template this test holds may already have
+    been built.
+    """
+    builds_before, copies_before = _live_builds(), _live_copies()
+    handed = request.getfixturevalue("live_workspace")
+    assert handed.root != live_template.root, (
+        "the fixture handed out the template itself, not a copy"
+    )
+    assert _live_builds() == builds_before, (
+        "asking for a workspace built one instead of copying the template"
+    )
+    assert _live_copies() == copies_before + 1, "asking for a workspace did not hand out a copy"
+
+    second = _copy_live_workspace(live_template.root, tmp_path_factory.getbasetemp() / "second")
+    assert second != live_template.root
+    assert _live_builds() == builds_before, "asking for a second copy rebuilt the template"
+    assert _live_copies() == copies_before + 2, "the second copy was not handed out as one"
+
+
+def test_one_tests_writes_are_invisible_to_the_next(
+    live_template: _LiveTemplate,
+    live_workspace: _LiveWorkspace,
+    tmp_path: Path,
+) -> None:
+    """A write into one workspace is not in the template or the next one.
+
+    **This is the witness of the copy.** Two workspaces are taken from the
+    template inside one test, so the witness does not depend on the order
+    the rest of the file runs in: the first is written into, and the second
+    — and the template — are asked for what was written.
+
+    **Two writes, because there are two ways to copy.** A new file catches a
+    fixture that hands out the template itself. An *edit of the store the
+    template already holds* catches a copy made of hard links, which a new
+    file would not: the link is the same file under two names, so the edit
+    is visible through both. The store is the file edited, because the store
+    is what a test's own CLI commands write to.
+    """
+    second = _copy_live_workspace(live_template.root, tmp_path / "second-workspace")
+    template_store = locate(live_template.root).database_path
+    first_store = locate(live_workspace.root).database_path
+    second_store = locate(second).database_path
+    template_bytes = template_store.read_bytes()
+    second_bytes = second_store.read_bytes()
+
+    (live_workspace.root / "written-by-the-isolation-witness.txt").write_text(
+        "the first test was here", encoding="utf-8"
+    )
+    first_store.write_bytes(first_store.read_bytes() + b"a byte the first workspace wrote")
+
+    assert live_workspace.root != second
+    assert live_template.root != live_workspace.root
+    assert not (second / "written-by-the-isolation-witness.txt").exists(), (
+        "the first workspace's write reached the second's"
+    )
+    assert not (live_template.root / "written-by-the-isolation-witness.txt").exists(), (
+        "a workspace's write reached the template, so every later copy carries it"
+    )
+    assert template_store.read_bytes() == template_bytes, (
+        "the first workspace's write reached the template's store"
+    )
+    assert second_store.read_bytes() == second_bytes, (
+        "the first workspace's write reached the second's store"
+    )
