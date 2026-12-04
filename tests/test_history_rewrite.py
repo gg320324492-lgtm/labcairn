@@ -44,8 +44,10 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
@@ -225,6 +227,195 @@ def _build_abbreviation_fixture(repo: Path) -> dict[str, str]:
     return {"leaked": leaked, "abbreviated": leaked[:7]}
 
 
+# --------------------------------------------------------------------------- #
+# the fixture templates: built once a process, copied per test
+# --------------------------------------------------------------------------- #
+
+#: The template directory names, under the run's base temp directory.
+FIXTURE_TEMPLATE_NAME = "history-rewrite-fixture-template"
+ABBREVIATION_TEMPLATE_NAME = "history-rewrite-abbreviation-template"
+RESTRUCTURE_TEMPLATE_NAME = "history-rewrite-restructure-template"
+VERBATIM_TEMPLATE_NAME = "history-rewrite-verbatim-template"
+
+#: How many times a fixture's history has been built: once per template, and
+#: once per test under the old shape. The witness at the foot of this file
+#: reads it: a fixture that went back to building per test moves it on every
+#: call, and a template built once a process moves it four times a run.
+_BUILDS = 0
+
+#: How many templates this process has built. The same witness reads it: a
+#: template built per test rather than per process moves it on the second
+#: call, which is the saving the module exists for.
+_TEMPLATES = 0
+
+#: The templates built so far, by their absolute path.
+_TEMPLATE_DIRS: dict[str, Path] = {}
+
+#: How many copies of each template have been handed out, by the template's
+#: name. The witnesses at the foot of this file read them: a fixture that
+#: handed out a template itself, or one directory to two tests, leaves these
+#: at zero while the tests still pass.
+_TEMPLATE_COPIES: dict[str, int] = {}
+
+
+def builds() -> int:
+    """How many times a fixture's history has been built this process."""
+    return _BUILDS
+
+
+def template_builds() -> int:
+    """How many templates this process has built."""
+    return _TEMPLATES
+
+
+def template_copies(name: str) -> int:
+    """How many copies of the template *name* this process has handed out."""
+    return _TEMPLATE_COPIES.get(name, 0)
+
+
+def _template(
+    tmp_path_factory: pytest.TempPathFactory,
+    name: str,
+    build: Builder,
+) -> Path:
+    """The template *name*, built by *build* on first use in this run.
+
+    The base temp directory is the run's own, and pytest clears it on the
+    way in, so a template found here was built by this run. A directory a
+    half-finished build left behind is removed before the build is retried:
+    a template with no ``.git`` is not a repository, and handing one out
+    would fail in the arm that copies it rather than here.
+    """
+    global _TEMPLATES, _BUILDS
+    root = tmp_path_factory.getbasetemp() / name
+    key = str(root)
+    if key not in _TEMPLATE_DIRS:
+        shutil.rmtree(root, ignore_errors=True)
+        root.mkdir(parents=True)
+        build(root)
+        _BUILDS += 1
+        _TEMPLATES += 1
+        _TEMPLATE_DIRS[key] = root
+    return _TEMPLATE_DIRS[key]
+
+
+def _copy_template(template: Path, target: Path) -> Path:
+    """*target*, a real copy of *template*.
+
+    **The copy is the point, and it has to be a real one.** ``copytree``
+    writes every byte under the target, so a test that commits, edits a
+    document or deletes a branch changes only its own repository. A hard
+    link would be one object under two names, and the first test that
+    committed would be committing into the next test's history.
+
+    **The copy is counted by the template's name, not its path.** The name
+    is what an arm asks for and what the witness reads; the path is the
+    run's own base temp directory, which changes from run to run.
+    """
+    shutil.copytree(template, target)
+    _TEMPLATE_COPIES[template.name] = _TEMPLATE_COPIES.get(template.name, 0) + 1
+    return target
+
+
+#: The builders, and the name of the template each one builds.
+#:
+#: The four histories are **different repositories** — a leak, a citation, a
+#: side branch and a merge in one; an abbreviation in another; a restructured
+#: table in a third; CRLF and a byte-for-byte licence text in the fourth — so
+#: they are four templates, not one. What they share is the *shape*: every arm
+#: wants a repository that already exists, and building one costs 26 ``git``
+#: processes.
+Builder = Callable[[Path], dict[str, str]]
+
+#: The commit each builder's ``leaked`` fact names, as a revision of the tip.
+#:
+#: **Named, not carried.** The facts an arm asks about are read back from the
+#: copy it was handed, so an arm that measured the wrong repository would say
+#: so; the only thing stated here is *which* commit of the template's history
+#: the leak is. The full fixture's leak is the root, because the merge sits
+#: between it and the tip and no single ``~n`` counts past a merge.
+LEAKED_AT: Final = {
+    "_build_fixture": "main~5",
+    "_build_abbreviation_fixture": "main~2",
+    "_build_restructure_fixture": "main~2",
+    "_build_verbatim_fixture": "main~4",
+}
+
+#: The builders, by the template name each one's history is kept as. **Read
+#: by name, so the table is checked against the module** — an arm that asks
+#: for a template no builder makes is a mistake the witness below names.
+BUILDERS: Final = {
+    FIXTURE_TEMPLATE_NAME: "_build_fixture",
+    ABBREVIATION_TEMPLATE_NAME: "_build_abbreviation_fixture",
+    RESTRUCTURE_TEMPLATE_NAME: "_build_restructure_fixture",
+    VERBATIM_TEMPLATE_NAME: "_build_verbatim_fixture",
+}
+
+
+def _builder(name: str) -> Builder:
+    """The builder the template *name* is made by.
+
+    **Read out of the module, so the table cannot name a builder that is
+    not there.** A table of function objects would be a second copy of this
+    file, and a builder renamed would leave the table naming nothing; this
+    reads the name the table holds and fails if the module has no such
+    function.
+    """
+    build = globals().get(BUILDERS[name])
+    assert build is not None, (
+        f"the template {name!r} names the builder {BUILDERS[name]!r}, and this "
+        "module has no such function"
+    )
+    assert callable(build), f"the builder {BUILDERS[name]!r} is not callable"
+    return build  # type: ignore[no-any-return]
+
+
+def _facts(repo: Path, build: Builder) -> dict[str, str]:
+    """What the witness asks about, read from *repo* itself.
+
+    The ids are the repository's own, so a copy that was not the template's
+    history — or a template that changed under it — is a different answer
+    rather than the same one carried forward.
+    """
+    name = build.__name__
+    facts: dict[str, str] = {"leaked": _git(repo, "rev-parse", LEAKED_AT[name]).strip()}
+    if build is _build_abbreviation_fixture:
+        facts["abbreviated"] = facts["leaked"][:7]
+    elif build is _build_verbatim_fixture:
+        facts["verbatim"] = (repo / VERBATIM).read_text(encoding="utf-8")
+    else:
+        # The full fixture and the restructured one both end in a single
+        # commit with no merge, so the tip's tree is the fact the arms ask
+        # about; the full fixture's merge and side branch are found by
+        # asking which parents exist rather than by counting from the tip.
+        facts["tip"] = _git(repo, "rev-parse", "main").strip()
+        facts["tree"] = _git(repo, "rev-parse", "main^{tree}").strip()
+    if build is _build_fixture:
+        # The merge is the tip's first parent; the side branch is the
+        # second, and only a merge has one.
+        facts["side"] = _git(repo, "rev-parse", "main^1^2").strip()
+        facts["merge"] = _git(repo, "rev-parse", "main^1").strip()
+        facts["merges"] = str(len(_git(repo, "rev-list", "--merges", "main").splitlines()))
+        facts["commits"] = str(len(_git(repo, "rev-list", "main").splitlines()))
+    return facts
+
+
+def _fixture(
+    target: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    build: Builder,
+) -> dict[str, str]:
+    """*target*, a copy of the template *build* made, and what to ask it.
+
+    The template is built **once a process** and copied per test; the copy
+    is ``shutil.copytree``, so a test that commits, edits a document or
+    deletes a branch changes only its own repository.
+    """
+    name = next(key for key, value in BUILDERS.items() if value == build.__name__)
+    _copy_template(_template(tmp_path_factory, name, build), target)
+    return _facts(target, build)
+
+
 def _run_tool(source: Path, work: Path, tree: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
     """The tool, run over the fixture.
 
@@ -396,7 +587,10 @@ def _build_restructure_fixture(repo: Path) -> dict[str, str]:
 
 
 @needs_filter_repo
-def test_the_tool_leaves_a_later_revision_of_a_document_alone(tmp_path: Path) -> None:
+def test_the_tool_leaves_a_later_revision_of_a_document_alone(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A rule derived from one revision must not rewrite another revision.
 
     **The case.** A redaction commit took a name out of a document *and*
@@ -412,8 +606,7 @@ def test_the_tool_leaves_a_later_revision_of_a_document_alone(tmp_path: Path) ->
     tip changes, and the tool refuses to report the rewrite as a success.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    facts = _build_restructure_fixture(source)
+    facts = _fixture(source, tmp_path_factory, _build_restructure_fixture)
     work = tmp_path / "work"
 
     finished = _run_tool(source, work)
@@ -532,7 +725,10 @@ def _build_verbatim_fixture(repo: Path) -> dict[str, str]:
 
 
 @needs_filter_repo
-def test_the_tool_leaves_a_file_it_never_touched_byte_for_byte(tmp_path: Path) -> None:
+def test_the_tool_leaves_a_file_it_never_touched_byte_for_byte(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A file the re-point never mentions comes back byte for byte.
 
     **The case.** The re-point reads every document the tree holds and
@@ -553,8 +749,7 @@ def test_the_tool_leaves_a_file_it_never_touched_byte_for_byte(tmp_path: Path) -
     mirror and compared with the bytes the fixture committed.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_verbatim_fixture(source)
+    _fixture(source, tmp_path_factory, _build_verbatim_fixture)
     work = tmp_path / "work"
 
     finished = _run_tool(source, work)
@@ -574,6 +769,7 @@ def test_the_tool_leaves_a_file_it_never_touched_byte_for_byte(tmp_path: Path) -
 @needs_filter_repo
 def test_the_tool_re_points_a_document_without_touching_its_other_bytes(
     tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     """The re-point changes the id in a document and nothing else.
 
@@ -588,8 +784,7 @@ def test_the_tool_re_points_a_document_without_touching_its_other_bytes(
     after, and the line breaks have to be the same line breaks.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    facts = _build_verbatim_fixture(source)
+    facts = _fixture(source, tmp_path_factory, _build_verbatim_fixture)
     work = tmp_path / "work"
 
     finished = _run_tool(source, work)
@@ -622,15 +817,17 @@ def test_the_tool_re_points_a_document_without_touching_its_other_bytes(
 
 
 @needs_filter_repo
-def test_the_tool_rewrites_the_fixture_and_measures_zero(tmp_path: Path) -> None:
+def test_the_tool_rewrites_the_fixture_and_measures_zero(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """The whole job, on a history that held a name.
 
     The tool is run once, and the fixture is asked every question the job
     is judged by. This is the arm that says the tool *does the thing*.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    facts = _build_fixture(source)
+    facts = _fixture(source, tmp_path_factory, _build_fixture)
     work = tmp_path / "work"
 
     finished = _run_tool(source, work)
@@ -678,7 +875,10 @@ def test_the_tool_rewrites_the_fixture_and_measures_zero(tmp_path: Path) -> None
 
 
 @needs_filter_repo
-def test_the_tool_re_points_the_citation_at_the_new_id(tmp_path: Path) -> None:
+def test_the_tool_re_points_the_citation_at_the_new_id(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A document that names a moved commit names the commit's new id.
 
     The width is kept too: the citation was an abbreviation, and a
@@ -686,8 +886,7 @@ def test_the_tool_re_points_the_citation_at_the_new_id(tmp_path: Path) -> None:
     says rather than what it points at.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    facts = _build_fixture(source)
+    facts = _fixture(source, tmp_path_factory, _build_fixture)
     work = tmp_path / "work"
     finished = _run_tool(source, work)
     assert finished.returncode == 0, finished.stderr
@@ -721,7 +920,10 @@ def test_the_tool_re_points_the_citation_at_the_new_id(tmp_path: Path) -> None:
 
 
 @needs_filter_repo
-def test_the_tool_re_points_an_abbreviated_citation(tmp_path: Path) -> None:
+def test_the_tool_re_points_an_abbreviated_citation(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A document that cites a moved commit by an abbreviation is re-pointed.
 
     **The shape.** ``git cat-file --batch-check`` answers with the object's
@@ -736,8 +938,7 @@ def test_the_tool_re_points_an_abbreviated_citation(tmp_path: Path) -> None:
     went red on the status board's abbreviations.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    facts = _build_abbreviation_fixture(source)
+    facts = _fixture(source, tmp_path_factory, _build_abbreviation_fixture)
     work = tmp_path / "work"
     finished = _run_tool(source, work)
     assert finished.returncode == 0, finished.stderr
@@ -766,7 +967,10 @@ def test_the_tool_re_points_an_abbreviated_citation(tmp_path: Path) -> None:
 
 
 @needs_filter_repo
-def test_the_tool_corrects_a_message_that_names_a_moved_commit(tmp_path: Path) -> None:
+def test_the_tool_corrects_a_message_that_names_a_moved_commit(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A commit message that names a moved commit names the new id.
 
     **The case is the forward citation.** The message names a commit that
@@ -776,8 +980,7 @@ def test_the_tool_corrects_a_message_that_names_a_moved_commit(tmp_path: Path) -
     because the pass itself moves the id it writes.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    facts = _build_fixture(source)
+    facts = _fixture(source, tmp_path_factory, _build_fixture)
     work = tmp_path / "work"
     finished = _run_tool(source, work)
     assert finished.returncode == 0, finished.stderr
@@ -822,7 +1025,10 @@ def test_the_tool_corrects_a_message_that_names_a_moved_commit(tmp_path: Path) -
 
 
 @needs_filter_repo
-def test_the_tool_measures_the_exposure_with_the_trees_own_rule(tmp_path: Path) -> None:
+def test_the_tool_measures_the_exposure_with_the_trees_own_rule(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """The number the tool prints is the tree's number.
 
     The rule is ``tests/test_chinese_run_classes.py``'s own
@@ -831,8 +1037,7 @@ def test_the_tool_measures_the_exposure_with_the_trees_own_rule(tmp_path: Path) 
     and that it uses the tree's rule rather than a copy of it.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
     work = tmp_path / "work"
     finished = _run_tool(source, work)
     assert finished.returncode == 0, finished.stderr
@@ -853,7 +1058,10 @@ def test_the_tool_measures_the_exposure_with_the_trees_own_rule(tmp_path: Path) 
 
 
 @needs_filter_repo
-def test_the_tool_refuses_a_citation_it_cannot_resolve(tmp_path: Path) -> None:
+def test_the_tool_refuses_a_citation_it_cannot_resolve(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A token that names nothing is counted, not rewritten.
 
     The tool re-points a citation it can resolve to a commit of the old
@@ -868,8 +1076,7 @@ def test_the_tool_refuses_a_citation_it_cannot_resolve(tmp_path: Path) -> None:
     would be rewriting something the tree never claimed was a citation.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
     _write(
         source,
         CITING,
@@ -890,7 +1097,10 @@ def test_the_tool_refuses_a_citation_it_cannot_resolve(tmp_path: Path) -> None:
 
 
 @needs_filter_repo
-def test_the_tool_refuses_a_blob_citation(tmp_path: Path) -> None:
+def test_the_tool_refuses_a_blob_citation(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A citation that names a blob is counted, not re-pointed.
 
     The rewrite replaces the blobs it redacts, and a document that names a
@@ -898,8 +1108,7 @@ def test_the_tool_refuses_a_blob_citation(tmp_path: Path) -> None:
     for a reader, not for this tool.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
     blob = _git(source, "rev-parse", f"main:{DOC}").strip()
     _write(source, CITING, f"The document is `{blob}`.\n")
     _git(source, "add", "--all")
@@ -915,7 +1124,10 @@ def test_the_tool_refuses_a_blob_citation(tmp_path: Path) -> None:
     assert blob in cited, "the tool re-pointed a citation that names a blob"
 
 
-def test_the_tool_refuses_when_the_trees_rule_cannot_be_loaded(tmp_path: Path) -> None:
+def test_the_tool_refuses_when_the_trees_rule_cannot_be_loaded(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A rewrite whose exposure cannot be measured is not attempted.
 
     The tool measures the exposure with the tree's own rule, loaded from
@@ -924,8 +1136,7 @@ def test_the_tool_refuses_when_the_trees_rule_cannot_be_loaded(tmp_path: Path) -
     looks like the tree's and is not.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
 
     # A tree with no rule module at all.
     empty_tree = tmp_path / "empty-tree"
@@ -937,7 +1148,10 @@ def test_the_tool_refuses_when_the_trees_rule_cannot_be_loaded(tmp_path: Path) -
     assert "name-shape rule" in finished.stdout, finished.stdout
 
 
-def test_the_tool_refuses_a_tree_without_the_registry(tmp_path: Path) -> None:
+def test_the_tool_refuses_a_tree_without_the_registry(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """A tree whose registry cannot be read is not rewritten.
 
     The registry is what tells a **withdrawal** from the project rewording
@@ -945,8 +1159,7 @@ def test_the_tool_refuses_a_tree_without_the_registry(tmp_path: Path) -> None:
     including the ones that rewrite the tree's own Chinese — so it stops.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
 
     partial_tree = tmp_path / "partial-tree"
     (partial_tree / "tests").mkdir(parents=True)
@@ -962,7 +1175,10 @@ def test_the_tool_refuses_a_tree_without_the_registry(tmp_path: Path) -> None:
 
 
 @needs_filter_repo
-def test_the_tool_prints_no_name(tmp_path: Path) -> None:
+def test_the_tool_prints_no_name(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """Nothing the tool writes carries the name.
 
     The tool prints counts, paths and ids. A tool that printed the
@@ -970,8 +1186,7 @@ def test_the_tool_prints_no_name(tmp_path: Path) -> None:
     records — which is the one thing the rewrite exists to prevent.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
     work = tmp_path / "work"
     finished = _run_tool(source, work)
     assert finished.returncode == 0, finished.stderr
@@ -985,7 +1200,10 @@ def test_the_tool_prints_no_name(tmp_path: Path) -> None:
             assert NAME.encode("utf-8") not in body, f"the tool wrote the name into {path.name}"
 
 
-def test_the_tool_refuses_without_git_filter_repo(tmp_path: Path) -> None:
+def test_the_tool_refuses_without_git_filter_repo(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """The tool says what is missing rather than failing halfway through.
 
     ``git filter-repo`` is **not** one of this repository's dependencies: it
@@ -997,8 +1215,7 @@ def test_the_tool_refuses_without_git_filter_repo(tmp_path: Path) -> None:
     get it names the cause.
     """
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
 
     # The tool is asked to run with a tree that has no filter-repo: the
     # check is the tool's own, so the arm drives it through the tool's
@@ -1265,7 +1482,10 @@ def _tool_module() -> Any:
     return module
 
 
-def test_the_batch_read_answers_every_object_it_is_asked_about(tmp_path: Path) -> None:
+def test_the_batch_read_answers_every_object_it_is_asked_about(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """The batch read answers the whole question.
 
     The tool reads a history's blobs in **batches** rather than one
@@ -1281,8 +1501,7 @@ def test_the_batch_read_answers_every_object_it_is_asked_about(tmp_path: Path) -
     """
     tool = _tool_module()
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
 
     wanted = _history_blobs(source)
     assert wanted, "the fixture holds no blobs, so the arm would prove nothing"
@@ -1300,6 +1519,7 @@ def test_the_batch_read_answers_every_object_it_is_asked_about(tmp_path: Path) -
 
 def test_the_batch_read_refuses_when_it_cannot_answer_every_object(
     tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     """A read that missed an object refuses rather than answering less.
 
@@ -1319,8 +1539,7 @@ def test_the_batch_read_refuses_when_it_cannot_answer_every_object(
     """
     tool = _tool_module()
     source = tmp_path / "fixture"
-    source.mkdir()
-    _build_fixture(source)
+    _fixture(source, tmp_path_factory, _build_fixture)
 
     wanted = _history_blobs(source)
     assert wanted, "the fixture holds no blobs, so the arm would prove nothing"
@@ -1367,3 +1586,159 @@ def _history_blobs(repo: Path) -> list[str]:
                 seen.add(sha)
                 wanted.append(sha)
     return wanted
+
+
+# --------------------------------------------------------------------------- #
+# the template, and the isolation the copy buys
+# --------------------------------------------------------------------------- #
+
+#: A file no fixture holds. A copy that is handed out twice would carry the
+#: first copy's write into the second, and a fixture that handed out the
+#: template itself would leave it in the template for every later arm.
+_ISOLATION_MARKER = "written-by-the-isolation-witness.txt"
+
+
+def test_one_tests_writes_are_invisible_to_the_next(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Two fixtures from one template, and a write into one is not in the other.
+
+    **This is the witness of the copy.** Two copies are taken inside one
+    test, so the witness does not depend on the order the rest of the file
+    runs in: the first is committed into and edited, and the second — and
+    the template — are asked for what was written.
+
+    **Two writes, because there are two ways to copy.** A new file catches a
+    fixture that hands out the template itself, or one directory to two
+    tests. An *edit of a file the template already holds* catches a copy made
+    of hard links, which a new file would not: the link is the same file under
+    two names, so the edit is visible through both. The file edited here is
+    the document the leak went into, because it is the file a test's own
+    rewrite reads and writes.
+    """
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    _fixture(first, tmp_path_factory, _build_fixture)
+    _fixture(second, tmp_path_factory, _build_fixture)
+    template = _template(tmp_path_factory, FIXTURE_TEMPLATE_NAME, _build_fixture)
+    template_doc = (template / DOC).read_bytes()
+    second_doc = (second / DOC).read_bytes()
+
+    (first / _ISOLATION_MARKER).write_text("the first test was here", encoding="utf-8")
+    (first / DOC).write_text("the first test rewrote this document\n", encoding="utf-8")
+    _commit(first, "The first test committed")
+
+    assert first != second
+    assert template != first
+    assert not (second / _ISOLATION_MARKER).exists(), (
+        "the first fixture's write reached the second's"
+    )
+    assert not (template / _ISOLATION_MARKER).exists(), (
+        "a fixture's write reached the template, so every later copy carries it"
+    )
+    assert (template / DOC).read_bytes() == template_doc, (
+        "the first fixture's edit reached the template's document"
+    )
+    assert (second / DOC).read_bytes() == second_doc, (
+        "the first fixture's edit reached the second's document"
+    )
+
+
+def test_the_templates_are_built_once_and_handed_out_as_copies(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Asking for a fixture twice builds its history once, and a fixture is a copy.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself: the first call may build (an earlier test may already
+    have), the second must not. So the numbers it compares are deltas, and a
+    template an earlier test built does not make it pass or fail.
+
+    **Three ways back to the old shape turn it red.** A fixture that builds
+    per test moves the build count on the second call. One that builds the
+    template per module moves it on the second call too. One that hands out
+    the template instead of a copy leaves the copy count where it was, and
+    the last assertion says so.
+
+    **A template of its own, because the copy count is per name.** The
+    earlier arms have already copied the run's own template, so this test
+    builds one under a name no other arm uses and reads the deltas around
+    that. The last assertion is what says the run's own template was copied
+    rather than handed out.
+    """
+    name = "history-rewrite-witness-template"
+    build = _builder(FIXTURE_TEMPLATE_NAME)
+    builds_before = builds()
+    templates_before = template_builds()
+    copies_before = template_copies(name)
+
+    first = tmp_path / "arms-first"
+    second = tmp_path / "arms-second"
+    _copy_template(_template(tmp_path_factory, name, build), first)
+    builds_after_first = builds()
+    _copy_template(_template(tmp_path_factory, name, build), second)
+    builds_after_second = builds()
+
+    assert builds_after_second == builds_after_first, (
+        "the second fixture's history was built again; the template is not being reused"
+    )
+    assert builds_after_first - builds_before == 1, (
+        f"the first fixture built its history {builds_after_first - builds_before} "
+        "times; one template is the most a first use can cost"
+    )
+    assert template_builds() - templates_before == 1, (
+        f"the first fixture built {template_builds() - templates_before} templates; "
+        "one is the most a first use can cost"
+    )
+    assert template_copies(name) - copies_before == 2, (
+        "the fixtures were not both handed out as copies of the template"
+    )
+    assert template_copies(FIXTURE_TEMPLATE_NAME) >= 2, (
+        "the run's own template handed out no copies, so the arms did not use it"
+    )
+
+
+def test_the_copy_is_not_a_hard_link(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """A fixture's objects are its own bytes, not the template's.
+
+    **The mutation this arm exists for.** ``shutil.copytree(..., copy_function=os.link)``
+    makes every file in the copy a hard link to the template's, and every
+    test still passes: the bytes are the same, the ids are the same, and the
+    rewrite reads the right history. The difference shows only when a test
+    writes — and a commit is a write to an object file the template already
+    holds. So the arm commits into a copy and then asks the template for the
+    object the commit created.
+
+    **A new file would not catch it.** A commit's object is written
+    write-then-rename, so the new object is a new directory entry; the link
+    is only visible on the file the template *already* had, which is the one
+    the commit's tree object is. So the arm compares the template's object
+    list before and after, and the copy's own commit must add an object the
+    template does not have.
+    """
+    source = tmp_path / "fixture"
+    _fixture(source, tmp_path_factory, _build_fixture)
+    template = _template(tmp_path_factory, FIXTURE_TEMPLATE_NAME, _build_fixture)
+
+    def objects(repo: Path) -> set[str]:
+        root = repo / ".git" / "objects"
+        return {str(path.relative_to(repo)) for path in root.rglob("*") if path.is_file()}
+
+    template_before = objects(template)
+    _write(source, "a-file-the-copy-added.txt", "the copy wrote this\n")
+    _commit(source, "The copy committed")
+    template_after = objects(template)
+
+    assert template_after == template_before, (
+        "the copy's commit reached the template's object library, so the copy is "
+        "made of hard links rather than real copies"
+    )
+    assert objects(source) - template_before, (
+        "the copy's commit added no object of its own, so this arm measured nothing"
+    )
