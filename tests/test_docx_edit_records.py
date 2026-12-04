@@ -28,11 +28,12 @@ declares a protocol marker as a contradiction.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 import pytest
 from evaluation_docx_edit_fidelity import Run, option_numbers, reopen_rows, run_substitute_set
@@ -60,6 +61,63 @@ ADR: Final[Path] = (
 #: property of the recorded run, not of this test's temporary directory.
 _CANONICAL_PARENT_CHARS: Final[int] = 36
 _SEP: Final[str] = "\\" if os.name == "nt" else "/"
+
+
+# --------------------------------------------------------------------------- #
+# the run template: measured once, copied per test
+# --------------------------------------------------------------------------- #
+
+#: How many full substitute-set runs this process has built.
+_RUNS: Final[list[int]] = []
+
+#: How many copies of the template this process has handed out.
+_COPIES: Final[list[int]] = []
+
+#: The template itself, memoised on the process's temp base.
+_TEMPLATE: Final[dict[str, Run]] = {}
+
+
+def _template_key() -> str:
+    """The memo key: this process's temp base and pid.
+
+    **Why the pid.** pytest-xdist gives every worker its own temp base, but a
+    plain re-run inside one process must not read a template another process
+    left behind; the key is what makes the memo honest about its scope.
+    """
+    base = os.environ.get("TMPDIR") or os.environ.get("TEMP") or os.environ.get("TMP") or ""
+    return f"{base}-{os.getpid()}"
+
+
+def substitute_run() -> Run:
+    """One full substitute-set run, built once and copied per test.
+
+    **Why this exists.** ``run_substitute_set`` walks every sample through
+    four options and two forms — measured on this machine on 2026-12-04, one
+    call costs about six seconds, and this file's four readers each paid it.
+    A ``Run`` is an in-memory result, so the copy is ``deepcopy``: every
+    handed-out run is its own object, and a test that wrote into its arms
+    could not reach the next test's.
+
+    **A test that is about the run still runs it.** No test in this file is
+    about the run itself — each is about a record the run feeds — and
+    ``tests/evaluation_docx_edit_fidelity.py`` keeps the run as a command.
+    """
+    key = _template_key()
+    if key not in _TEMPLATE:
+        _RUNS.append(1)
+        _TEMPLATE[key] = run_substitute_set()
+    _COPIES.append(1)
+    return copy.deepcopy(_TEMPLATE[key])
+
+
+def runs_built() -> int:
+    """How many full substitute-set runs this process has built."""
+    return len(_RUNS)
+
+
+def copies_made() -> int:
+    """How many copies of the template this process has handed out."""
+    return len(_COPIES)
 
 
 #: A markdown table row's cells, split on the pipe and stripped.
@@ -226,7 +284,7 @@ def _snapshot_with_stubbed_registry(monkeypatch: pytest.MonkeyPatch) -> str:
 
 def test_the_reopen_cells_are_empty_only_where_a_person_decides(tmp_path: Path) -> None:
     """§5.10's empty row: 44 rows, machine cells filled, human cells empty."""
-    run = run_substitute_set()
+    run = substitute_run()
     rows = reopen_rows(run, tmp_path)
     human_columns = (
         "operator",
@@ -424,7 +482,7 @@ def test_the_run_record_reports_the_options_and_what_each_cost() -> None:
     text = RUN_RECORD.read_text(encoding="utf-8")
     for option in ("surgical", "reserialize", "library", "rebuild"):
         assert option in text, f"the run record never mentions {option}"
-    run = run_substitute_set()
+    run = substitute_run()
     printed = {row[0].strip("`"): row for row in _rows(text, "## The four options, counted")}
     assert set(printed) == {"surgical", "reserialize", "library", "rebuild"}
     for option, numbers in ((option, option_numbers(run, option)) for option in printed):
@@ -518,7 +576,7 @@ def test_the_sample_counts_in_the_records_match_the_corpus() -> None:
     assert refused == {len(REFUSED)}, (
         f"the records say the seam refuses {sorted(refused)} and the corpus has {len(REFUSED)}"
     )
-    run = run_substitute_set()
+    run = substitute_run()
     for sentence, observed in (
         (r"(\d+) results", len(run.results)),
         (r"(\d+) artifacts", len(run.artifacts)),
@@ -559,7 +617,7 @@ def test_the_recorded_path_length_is_the_canonical_structural_bound(tmp_path: Pa
         f"the stored evidence root sits under a {_CANONICAL_PARENT_CHARS}-character parent"
     )
 
-    run = run_substitute_set()
+    run = substitute_run()
     longest_relative = _longest_relative_visible_path(run, tmp_path / root_name)
     recomputed = parent + len(_SEP) + len(root_name) + len(_SEP) + longest_relative
 
@@ -573,3 +631,64 @@ def test_the_recorded_path_length_is_the_canonical_structural_bound(tmp_path: Pa
         f"the canonical structural bound is {recomputed} characters, "
         f"which is not below the {MAX_PATH}-character ceiling this ticket records"
     )
+
+
+def test_one_tests_writes_into_its_run_are_invisible_to_the_next() -> None:
+    """Two runs from one template, and a write into one is not in the other.
+
+    **This is the witness of the copy.** Two runs are taken inside one test,
+    so the witness does not depend on the order the file runs in: the first
+    is written into, and the second — and the template — are asked for what
+    was written.
+
+    **Two writes, because there are two ways to copy.** An append to
+    ``results`` catches a channel that hands out the template itself or one
+    list to both runs. A write into a nested ``counts_before`` mapping
+    catches a *shallow* copy, which shares every mutable the top level holds
+    and would pass the first write while leaking the second.
+    """
+    first = substitute_run()
+    second = substitute_run()
+    template_results = len(_TEMPLATE[_template_key()].results)
+
+    assert first is not second, "two runs are one object, so every write is shared"
+
+    first.results.append(first.results[0])
+    #: The field is typed Mapping, but the run builds it as a dict, so the
+    #: cast is a statement about the constructor, not a waiver.
+    cast(dict[str, int], first.results[0].counts_before)["witness-marker"] = 1
+
+    assert len(second.results) == template_results, "the first run's write reached the second's"
+    assert "witness-marker" not in second.results[0].counts_before, (
+        "a shallow copy leaked the first run's write into the second's"
+    )
+    assert "witness-marker" not in _TEMPLATE[_template_key()].results[0].counts_before, (
+        "a run's write reached the template, so every later copy carries it"
+    )
+
+
+def test_the_run_template_is_built_once_and_copied_per_test() -> None:
+    """Asking for the run twice builds it once, and a run is a copy.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself: the first call may build (an earlier test may already
+    have), the second must not, so the numbers it compares are deltas. A
+    template an earlier test built does not make it pass or fail.
+
+    **The mutation it is for.** Four readers each calling
+    ``run_substitute_set`` — the shape measured on 2026-12-04 at about six
+    seconds per call — moves the build count on the second call.
+    """
+    builds_before = runs_built()
+    copies_before = copies_made()
+    first = substitute_run()
+    second = substitute_run()
+
+    assert runs_built() - builds_before <= 1, (
+        "asking for the run built the substitute set more than once"
+    )
+    assert copies_made() - copies_before >= 2, (
+        "asking for the run twice handed out fewer than two copies"
+    )
+    assert first is not second, "the template was handed out instead of a copy"
