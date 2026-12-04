@@ -123,16 +123,16 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `19057bb508f6d3a6f1e5350a09da8ef28fbc9799`. Summed over the
+anchored at `fdf08adea2bed8bffdd473a0e38cfa197cf4ab1a`. Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 126.7 s | 306.1 s | 111.9 s | 684.1 s | 318.7 s | **1547.4 s ≈ 25.8 min** |
-| windows-latest | 188.1 s | 862.4 s | 176.7 s | 1174.6 s | 598.8 s | **3000.6 s ≈ 50.0 min** |
+| ubuntu-latest | 134.1 s | 307.5 s | 114.3 s | 616.0 s | 272.7 s | **1444.7 s ≈ 24.1 min** |
+| windows-latest | 177.0 s | 627.3 s | 161.5 s | 933.1 s | 501.6 s | **2400.6 s ≈ 40.0 min** |
 
-The current pull-request wall clock is set by the slowest shard: about 500 s
-on Windows (8.3 min) and 258 s on Ubuntu, over six shards per platform
+The current pull-request wall clock is set by the slowest shard: about 400 s
+on Windows (6.7 min) and 241 s on Ubuntu, over six shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5]` since 2026-11-15). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
 bottleneck at about 26 minutes — roughly a seventeen-minute increase on
