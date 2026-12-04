@@ -49,6 +49,7 @@ of the budget it protects.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import threading
@@ -131,9 +132,23 @@ def _commit(repo: Path, message: str) -> str:
     return _git(repo, "rev-parse", "HEAD").strip()
 
 
-@pytest.fixture
-def fixture(tmp_path: Path) -> dict[str, str]:
-    """A history with the defect, and the ids the confirmation asks about.
+#: How many times this run has built the fixture template, and how many
+#: copies of it have been handed out. The witness below reads both: a
+#: fixture that went back to building the history per test makes the first
+#: grow past one, and a handed-out template that was not copied makes the
+#: second disagree with what a test can see in its own tree.
+_TEMPLATE_BUILDS = 0
+_TEMPLATE_COPIES = 0
+
+#: The template built so far, by the absolute path of its directory.
+_TEMPLATES: dict[str, dict[str, str]] = {}
+
+#: The name of the template directory, under the run's base temp directory.
+TEMPLATE_NAME = "purge-fixture-template"
+
+
+def _build_fixture_repo(repo_dir: Path) -> dict[str, str]:
+    """A history with the defect, at *repo_dir*, and the ids in it.
 
     The same shape the pre-send witness builds: a leak commit, a clean
     replacement, an orphan-branch commit with the same subject and author
@@ -141,9 +156,15 @@ def fixture(tmp_path: Path) -> dict[str, str]:
     no ref reaches. The request names the delivery leak with the commit
     that does hold it -- the sendable half -- and the ``main`` leak with
     the wrong commit -- the refused half.
+
+    **Every real build counts here**, in the builder itself rather than in
+    the memo: a fixture that went back to building the history per test
+    calls this function directly, and a counter that only the memo moved
+    would stay where it was while the work it watches came back.
     """
-    repo = tmp_path / "fixture"
-    repo.mkdir()
+    global _TEMPLATE_BUILDS
+    repo = repo_dir / "fixture"
+    repo.mkdir(parents=True)
     _git(repo, "init", "-b", "main")
     _git(repo, "config", "user.email", "fixture@example.invalid")
     _git(repo, "config", "user.name", "The Fixture")
@@ -201,6 +222,7 @@ def fixture(tmp_path: Path) -> dict[str, str]:
     )
     _write(repo, RECORD, "# The fixture's request\n\nThe request:\n\n" + request)
 
+    _TEMPLATE_BUILDS += 1
     return {
         "repo": str(repo),
         "leaking": leaking,
@@ -211,6 +233,59 @@ def fixture(tmp_path: Path) -> dict[str, str]:
         "delivery_doc": delivery_doc,
         "record": RECORD,
     }
+
+
+def _template_fixture(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[str, str]:
+    """The fixture template, built once for this run.
+
+    **Why a template.** The history costs about a second of git spawns to
+    build (measured 2026-12-04: 22 spawns at ~33 ms each on Windows), and it
+    was being rebuilt for every one of the nine tests. The ids are
+    content-addressed, so every copy of the template holds the same objects;
+    what a test varies is its own tree, which is why the fixture below hands
+    out a copy rather than the template itself.
+
+    **The base temp directory is the run's own**, and pytest clears it on the
+    way in, so a template found here was built by this run. A directory left
+    by a half-finished build has no request record -- the file this build
+    writes last -- and is removed before the build is retried.
+    """
+    root = tmp_path_factory.getbasetemp() / TEMPLATE_NAME
+    key = str(root)
+    if key not in _TEMPLATES and not (root / "fixture" / RECORD).exists():
+        shutil.rmtree(root, ignore_errors=True)
+        _TEMPLATES[key] = _build_fixture_repo(root)
+    return _TEMPLATES[key]
+
+
+def _copy_for(
+    target: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[str, str]:
+    """*target*, a copy of the template, with the ids it hands out.
+
+    **The copy is the point.** ``shutil.copytree`` writes every byte under
+    the target, so a test that writes a record of its own (the one that asks
+    about a request nothing can send) changes only its own tree. Handing
+    out the template itself would be one file under two names, and the
+    first test that wrote would be writing into the next test's repository.
+    """
+    global _TEMPLATE_COPIES
+    template = _template_fixture(tmp_path_factory)
+    repo = target / "fixture"
+    shutil.copytree(Path(template["repo"]), repo)
+    _TEMPLATE_COPIES += 1
+    handed = dict(template)
+    handed["repo"] = str(repo)
+    return handed
+
+
+@pytest.fixture
+def fixture(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    """This test's own history, copied from the template built once per run."""
+    return _copy_for(tmp_path, tmp_path_factory)
 
 
 class _ScriptedHost:
@@ -637,4 +712,75 @@ def test_the_local_tree_is_not_the_evidence(fixture: dict[str, str]) -> None:
     # tool asked nothing: the exit code is not 0, because no ask was made.
     assert finished.returncode != 0 or _asks(host), (
         "the tool reported a purge without asking the host"
+    )
+
+
+# ---------------------------------------------------------------------------
+# The witnesses of the template
+# ---------------------------------------------------------------------------
+
+
+def test_the_history_is_built_once_for_the_run(
+    tmp_path_factory: pytest.TempPathFactory,
+    request: pytest.FixtureRequest,
+) -> None:
+    """The witness of the saving: the template is built once, not per test.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself: the first ``_template_fixture`` may build (an earlier test
+    may already have), the second must not, and asking the fixture for a
+    history must not either. So the numbers it compares are deltas, and a
+    template an earlier test built does not make it pass or fail.
+
+    **Three ways back to the old shape turn it red.** A fixture that
+    rebuilds the history per test moves the build count when the fixture is
+    asked for. One that builds the template per module moves it on the
+    second call. One that hands out the template instead of a copy returns
+    the template itself, and the last assertion says so.
+    """
+    builds_before = _TEMPLATE_BUILDS
+    first = _template_fixture(tmp_path_factory)
+    builds_after_first = _TEMPLATE_BUILDS
+    second = _template_fixture(tmp_path_factory)
+
+    assert second == first
+    assert builds_after_first - builds_before <= 1, (
+        "asking for the template the first time built it more than once"
+    )
+    assert builds_after_first == _TEMPLATE_BUILDS, (
+        "asking for the template a second time built it again"
+    )
+
+    handed = request.getfixturevalue("fixture")
+    assert handed != first, "the fixture handed out the template itself, not a copy"
+    assert builds_after_first == _TEMPLATE_BUILDS, "asking for a fixture built the history again"
+
+
+def test_a_write_into_one_copy_is_invisible_to_the_next(
+    fixture: dict[str, str],
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The witness of the copy: a write into one test's tree is not in the next's.
+
+    **This is the witness of the copy.** Two trees are taken from the
+    template inside one test, so the witness does not depend on the order
+    the rest of the file runs in: the first is written into, and the
+    second -- and the template -- are asked for what was written.
+
+    **The write is a file the template does not hold**, which catches a
+    fixture that hands out the template itself: one file under two names,
+    and the write is visible through both.
+    """
+    second = _copy_for(tmp_path / "second-fixture", tmp_path_factory)
+    template = _template_fixture(tmp_path_factory)
+    marker = Path(fixture["repo"]) / "docs" / "acceptance" / "witness-marker.md"
+    marker.write_text("the first test was here", encoding="utf-8")
+
+    assert not (Path(second["repo"]) / "docs" / "acceptance" / "witness-marker.md").exists(), (
+        "the first copy's write reached the second's"
+    )
+    assert not (Path(template["repo"]) / "docs" / "acceptance" / "witness-marker.md").exists(), (
+        "the first copy's write reached the template"
     )
