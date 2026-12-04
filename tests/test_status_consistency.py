@@ -54,10 +54,9 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
-from subprocess import CompletedProcess
-from typing import Any, Final
+from typing import Final
 from urllib.parse import unquote
 
 import pytest
@@ -1690,50 +1689,62 @@ def test_a_git_read_is_paid_once_and_copied_to_every_later_reader(
     witnesses above still read the real dossier; this one reads the mechanism.
     """
     revision = "HEAD"
-    # A path whose answer differs between HEAD and its parent: absent in the
-    # parent's tree, present in the current one. A key that forgot the
-    # revision would answer the second question from the first.
-    path = "docs/acceptance/outsider-walk-cost-decomposition-2026-12-04.md"
+    # A path whose answer differs between HEAD and its parent. **The two
+    # answers are supplied by a fake reader below, not by this tree's
+    # history.** The first version of this witness used a real file that
+    # happened to be new on one merge parent; when that merge became HEAD,
+    # both parents held the file and the arm silently lost its bite. A
+    # witness that depends on where HEAD sits in the graph is a witness
+    # that stops watching the day the graph moves.
+    path = "the-probe-path"
 
     # (1) paid once: count the git commands each reader pays. The cache is
     # emptied first, so the count is this reader's own and not an echo of an
     # earlier test's measurement.
-    real_git = bounded_git
-    calls: list[str] = []
+    # The uncached reader is replaced with a fake that answers one question
+    # and refuses the other, so the arm no longer depends on which files
+    # happen to be new at HEAD. The cache under test is the real one; only
+    # the thing it caches is controlled.
+    def fake_uncached(which: str, probed: str) -> str | None:
+        assert probed == path
+        return "the answer at HEAD" if which == "HEAD" else None
 
-    def counting_git(command: Sequence[str], **kwargs: Any) -> CompletedProcess[Any]:
-        calls.append(command[1])
-        return real_git(command, **kwargs)
+    monkeypatch.setattr("test_status_consistency._text_at_uncached", fake_uncached)
 
-    monkeypatch.setattr("test_status_consistency.bounded_git", counting_git)
+    # (1) paid once: count the uncached reads each reader pays. The cache is
+    # emptied first, so the count is this reader's own and not an echo of an
+    # earlier test's measurement.
+    reads: list[str] = []
+
+    def counting_uncached(which: str, probed: str) -> str | None:
+        reads.append(which)
+        return fake_uncached(which, probed)
+
+    monkeypatch.setattr("test_status_consistency._text_at_uncached", counting_uncached)
     _GIT_READS.clear()
-    calls.clear()
+    reads.clear()
     first = _text_at(revision, path)
-    after_first = len(calls)
+    after_first = len(reads)
     second = _text_at(revision, path)
     assert first == second, "two readers of one question got different answers"
-    assert len(calls) == after_first, (
-        f"the second reader paid {len(calls) - after_first} git command(s) for a question "
+    assert len(reads) == after_first, (
+        f"the second reader paid {len(reads) - after_first} read(s) for a question "
         "already measured -- the preparation is being repeated, not copied"
     )
 
     # (2) the handed-out answer is true: compare it with a fresh measurement.
-    fresh = _text_at_uncached(revision, path)
+    fresh = fake_uncached(revision, path)
     assert second == fresh, (
         "the cache handed out an answer a fresh measurement of the same question "
         "disagrees with -- the cache is lying about the tree"
     )
 
-    # (3) the key carries the revision: a question about another revision is
-    # not answered from this one. The probe path is absent in the parent's
-    # tree and present in the current one, so the two questions have
-    # different answers, and a key that dropped the revision would hand the
-    # second one the first's.
+    # (3) the key carries the revision. The fake answers the parent's
+    # question with None and HEAD's with a string; a key that dropped the
+    # revision would hand the second question the first's None.
     _GIT_READS.clear()
     absent_at_parent = _text_at("HEAD~1", path)
-    assert absent_at_parent is None, (
-        "the probe path is in the parent's tree too, so mutation 3 has no bite"
-    )
+    assert absent_at_parent is None, "the fake must answer the parent's question with None"
     present_here = _text_at(revision, path)
     assert present_here == fresh, (
         "a question about the same path at the current revision was answered from "
