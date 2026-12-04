@@ -43,15 +43,13 @@ from typing import Any
 
 import pytest
 from cli_workspace_templates import (
-    task_id as _task_id_fixture,
+    copy_ingested_workspace,
+    ingested_template,
 )
 from cli_workspace_templates import (
     workspace as _workspace_fixture,
 )
 from test_cli_support import _context, run_cli
-from test_cli_support import (
-    material as _material_fixture,
-)
 
 from labcairn.cli.commands import EXIT_REFUSED
 from labcairn.core.ids import new_id
@@ -65,28 +63,34 @@ from labcairn.evidence.states import (
 )
 from labcairn.evidence.store import advance, append_record
 
-#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
-#: ``init`` once for the run and each test is handed a copy. ``material``
-#: stays here, built on the workspace each test was handed.
+#: The workspace fixture comes from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy. ``task_id`` is
+#: overridden below, because the stock one reads the task out of the copy the
+#: ``workspace`` fixture made, and the ``ingested`` fixture then replaces that
+#: copy with one that holds the template's task.
 workspace = _workspace_fixture
-task_id = _task_id_fixture
-material = _material_fixture
 
 pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture()
+def task_id(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The task the ingested template holds, so the copy's rows agree with it.
+
+    The stock ``task_id`` fixture reads the task out of the workspace copy;
+    the ingested template makes its own and binds the source to it, so a test
+    that used the stock task would be pointing at a task the copied database
+    does not hold. This reads the template's task back from the sidecar the
+    build wrote.
+    """
+    template = ingested_template(tmp_path_factory)
+    task_id_file = template.parent / f"{template.name}.task-id"
+    return task_id_file.read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- #
 # the rig: a workspace the CLI made, and the writes the CLI has no command for
 # --------------------------------------------------------------------------- #
-
-
-def _ingest(workspace: Path) -> str:
-    """Ingest the material through the CLI, and return the one source's id."""
-    result = run_cli("--workspace", str(workspace), "sources", "ingest", "--json")
-    assert result.returncode == 0, result.stderr
-    source_ids = result.json()["source_ids"]
-    assert len(source_ids) == 1, source_ids
-    return str(source_ids[0])
 
 
 def _the_address_whose_text_is(workspace: Path, source_id: str, text: str) -> str:
@@ -250,14 +254,21 @@ def _report(workspace: Path, *extra: str) -> Any:
 
 
 @pytest.fixture()
-def ingested(workspace: Path, material: Path) -> str:
+def ingested(workspace: Path, tmp_path_factory: pytest.TempPathFactory) -> str:
     """A workspace with its material ingested and bound to the task.
 
-    ``material`` is requested for its side effect: it writes the file the
-    ingestion reads, and a fixture that is not requested is not run.
+    **The ingestion is paid once per process and copied per test.** A real
+    ``sources ingest`` subprocess costs most of this file's setup, and every
+    test below wants nothing more than an ingested workspace to begin from.
+    So the ingested workspace is built once as a template and each test is
+    handed a ``copytree`` of it over its own ``workspace`` — database rows
+    and unpacked files alike. The source id is location-derived and so is
+    the same in every copy, and each test's own writes stay in its own copy.
     """
-    del material
-    return _ingest(workspace)
+    template = ingested_template(tmp_path_factory)
+    copy_ingested_workspace(template, workspace)
+    source_id_file = template.parent / f"{template.name}.source-id"
+    return source_id_file.read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- #
@@ -559,3 +570,56 @@ def test_the_rendering_carries_ids_and_not_the_records_text(
     # rendering. Ids, counts and outcomes travel; the record's text does not.
     assert "dimensionless" not in human.stdout, human.stdout
     assert "2.0" not in human.stdout, human.stdout
+
+
+# --------------------------------------------------------------------------- #
+# the sharing is watched: one ingestion per run, and every test's copy is its own
+# --------------------------------------------------------------------------- #
+
+
+def test_the_ingested_workspace_is_built_once_and_copied_per_test(
+    ingested: str,
+) -> None:
+    """The file's setup is one real ingestion, not one per test.
+
+    ``ingested`` is the fixture every test above shares; if it went back to
+    ingesting per test, the template would be built more than once and this
+    would go red. The copy counter is read beside it so a fixture that handed
+    out the template itself -- no copy at all -- is caught too.
+    """
+    from cli_workspace_templates import (
+        ingested_template_builds,
+        ingested_template_copies,
+    )
+
+    assert ingested_template_builds() == 1, (
+        "the ingested workspace was built more than once; the ingestion is "
+        "being paid per test rather than once per run"
+    )
+    assert ingested_template_copies() >= 1, (
+        "no copy of the ingested template was handed out; a test is being given the template itself"
+    )
+
+
+def test_a_write_into_one_tests_ingested_workspace_is_invisible_to_the_template(
+    ingested: str,
+    workspace: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """A copy is a real copy: a write here does not reach the template.
+
+    The template is the next test's starting point, so if the copy were a hard
+    link -- or the template itself -- the file written here would be there when
+    the next test began. The sentinel is written over the material the
+    ingestion unpacked, and the template is read back to show it is unchanged.
+    """
+    sentinel = workspace / "materials" / "one.csv"
+    sentinel.write_text("a sentinel the next test must not see\n", encoding="utf-8")
+
+    template = ingested_template(tmp_path_factory)
+    template_material = template / "materials" / "one.csv"
+    assert template_material.is_file(), "the template lost its material"
+    assert "sentinel" not in template_material.read_text(encoding="utf-8"), (
+        "a write into one test's workspace reached the shared template; the "
+        "copy is a link, not a copy"
+    )
