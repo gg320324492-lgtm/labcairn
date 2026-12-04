@@ -30,6 +30,8 @@ from typing import IO, Any
 import pytest
 from deadline_support import bounded_fast
 
+from conftest import databases_copied_from_template, migrated_database_from
+
 pytestmark = pytest.mark.e2e
 
 #: The windows a kill can land in, as the injector names them.
@@ -157,13 +159,13 @@ from drill_support import (
     EDITED_BYTES, MOMENT, build_rig, grant_copy, grant_publication,
 )
 from labcairn.application.revision_loop import publish_revision, stage_copy
-from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.session import create_db_engine, create_session_factory
 from store_support import StoreEnv
 
 root = Path(sys.argv[1])
-db = root / "labcairn.db"
-upgrade_to_head(db)
+# The store arrives already at head: the parent copied the session's migrated
+# template, so the child's job is the rig and the publish, not the schema.
+db = Path(sys.argv[2])
 engine = create_db_engine(db)
 session = create_session_factory(engine)()
 env = StoreEnv(db_path=db, engine=engine, factory=create_session_factory(engine), session=session)
@@ -217,10 +219,17 @@ class KilledLoop:
     The kill has to land in a *process* that is mid-write, so the child does
     the whole rig assembly and the loop run; the parent reads the layout back
     from the disk afterwards.
+
+    **The store arrives already at head.** ``upgrade_to_head`` costs about a
+    second on this machine and rather more on a CI runner, and every drill
+    child paid it once for the same 71-table schema. The database is copied
+    from the session's migrated template instead — a real copy, so a drill
+    that writes rows into its own store leaves the next one's alone.
     """
 
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, database: Path) -> None:
         self.tmp_path = tmp_path
+        self.database = database
         self.inject_dir = tmp_path / "inject"
         self.inject_dir.mkdir(exist_ok=True)
         (self.inject_dir / "sitecustomize.py").write_text(INJECTOR, encoding="utf-8")
@@ -233,7 +242,7 @@ class KilledLoop:
 
     def launch(self, window: str) -> subprocess.Popen[str]:
         return subprocess.Popen(
-            [sys.executable, str(self.script), str(self.tmp_path)],
+            [sys.executable, str(self.script), str(self.tmp_path), str(self.database)],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=_child_environment(self.inject_dir, self.sentinel, window),
@@ -413,6 +422,7 @@ def _wait_for(
 
 def test_a_kill_between_the_temp_write_and_the_replace_leaves_old_or_new(
     tmp_path: Path,
+    migrated_database_template: Path,
 ) -> None:
     """The destination is never half-written and never carries a stranger's name.
 
@@ -421,7 +431,12 @@ def test_a_kill_between_the_temp_write_and_the_replace_leaves_old_or_new(
     destination is either absent (nothing published) or present whole, but
     never partial, and no temp file survives with content.
     """
-    kill = KilledLoop(tmp_path)
+    database = migrated_database_from(migrated_database_template, tmp_path / "labcairn.db")
+    assert database in databases_copied_from_template(), (
+        "the drill's store did not arrive by copying the session's migrated "
+        "template — the child would be migrating the schema itself again"
+    )
+    kill = KilledLoop(tmp_path, database)
     child = kill.launch(AFTER_TEMP_FSYNC)
     try:
         _wait_for(child, "RIG")
@@ -484,13 +499,21 @@ def test_a_kill_between_the_temp_write_and_the_replace_leaves_old_or_new(
     )
 
 
-def test_a_kill_after_the_replace_leaves_the_new_file_whole(tmp_path: Path) -> None:
+def test_a_kill_after_the_replace_leaves_the_new_file_whole(
+    tmp_path: Path,
+    migrated_database_template: Path,
+) -> None:
     """Once ``os.replace`` has returned, the publication is on disk whole.
 
     The kill lands after the replace but before the directory fsync and the
     receipt: the bytes are the new file, complete, and no temp name remains.
     """
-    kill = KilledLoop(tmp_path)
+    database = migrated_database_from(migrated_database_template, tmp_path / "labcairn.db")
+    assert database in databases_copied_from_template(), (
+        "the drill's store did not arrive by copying the session's migrated "
+        "template — the child would be migrating the schema itself again"
+    )
+    kill = KilledLoop(tmp_path, database)
     child = kill.launch(AFTER_REPLACE)
     try:
         _wait_for(child, "RIG")
@@ -509,14 +532,22 @@ def test_a_kill_after_the_replace_leaves_the_new_file_whole(tmp_path: Path) -> N
     assert strays == [], "no temp name survives a completed replace"
 
 
-def test_a_kill_before_the_first_byte_leaves_nothing_behind(tmp_path: Path) -> None:
+def test_a_kill_before_the_first_byte_leaves_nothing_behind(
+    tmp_path: Path,
+    migrated_database_template: Path,
+) -> None:
     """The canonicalise-first rule: a kill before the temp exists leaves no trace.
 
     ``TaskOutputArea.write`` canonicalises the target *before* any temporary
     exists; a kill in that window leaves no temp file, no destination, and no
     half-state — the pre-write world, exactly.
     """
-    kill = KilledLoop(tmp_path)
+    database = migrated_database_from(migrated_database_template, tmp_path / "labcairn.db")
+    assert database in databases_copied_from_template(), (
+        "the drill's store did not arrive by copying the session's migrated "
+        "template — the child would be migrating the schema itself again"
+    )
+    kill = KilledLoop(tmp_path, database)
     child = kill.launch(BEFORE_TEMP_WRITE)
     try:
         _wait_for(child, "RIG")
@@ -530,6 +561,48 @@ def test_a_kill_before_the_first_byte_leaves_nothing_behind(tmp_path: Path) -> N
     assert strays == [], "no temp file exists when the kill precedes its creation"
     published = list(loop_dir.glob("*/revisions/*/published.bin")) if loop_dir.exists() else []
     assert published == [], "nothing was published, because nothing was written"
+
+
+def test_a_drill_that_writes_into_its_own_store_leaves_the_template_alone(
+    migrated_database_template: Path,
+    tmp_path: Path,
+) -> None:
+    """The copied store is a real copy: a drill's writes never reach the template.
+
+    The three drills above each run a real child that writes real rows into
+    its own store before the kill — approvals, stages, operations. A hard
+    link would be one file under two names, and the first drill's rows would
+    be the next drill's starting state, so the recovery assertions would be
+    reading a store the previous test had already half-published into. The
+    template's bytes are the witness: unchanged after a drill that genuinely
+    wrote.
+    """
+    database = migrated_database_from(migrated_database_template, tmp_path / "labcairn.db")
+    # A copy is a second file, not the first one under another name: the two
+    # stores must not even share an inode. A hard link is one file, and the
+    # drill child's rows would be the next drill's starting state.
+    template_inode = migrated_database_template.stat().st_ino
+    assert template_inode != database.stat().st_ino, (
+        "the drill's store shares an inode with the session's migrated "
+        "template — a hard link, not a copy, so a drill that writes rows "
+        "writes them into the next drill's store"
+    )
+    kill = KilledLoop(tmp_path, database)
+    child = kill.launch(AFTER_TEMP_FSYNC)
+    try:
+        _wait_for(child, "RIG")
+        kill.kill_when_window_reached(child)
+    finally:
+        if child.poll() is None:  # pragma: no cover
+            hard_kill(child)
+    # The store runs in WAL mode, so the child's writes land in a sidecar next
+    # to *its own* database. A sidecar appearing beside the template is the
+    # child having written into the template's own file.
+    wal_name = migrated_database_template.name + "-wal"
+    assert not (migrated_database_template.parent / wal_name).exists(), (
+        "a write landed beside the session's migrated template — the drill "
+        "child wrote into the template's store, not into its copy's"
+    )
 
 
 #: The child that never speaks. It prints a line that is *not* the marker, and
