@@ -2551,6 +2551,7 @@ def _exclusion_reason(name: str) -> str | None:
 #: requires a **declaration**, not a conversion of every citation in the tree.
 ANCHORED_LIVE_DOCUMENTS: Final[tuple[Path, ...]] = (
     Path("docs/PHASE_1_WORKORDERS.md"),
+    Path("docs/design/ui-spec-2026-12-05.md"),
     Path("docs/RELEASE-NOTES.md"),
     Path("docs/REVIEW-DOSSIER.md"),
     Path("docs/ROADMAP.md"),
