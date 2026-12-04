@@ -49,10 +49,13 @@ from typing import Any
 
 import pytest
 from cli_workspace_templates import (
-    task_id as _task_id_fixture,
+    SUGGEST_MATERIAL_TEXT as MATERIAL_TEXT,
 )
 from cli_workspace_templates import (
-    workspace as _workspace_fixture,
+    copy_suggest_ingested_workspace,
+    copy_workspace,
+    suggest_ingested_template,
+    task_template,
 )
 from click.testing import Result
 from test_cli_support import (
@@ -68,11 +71,6 @@ from labcairn.db.repository import list_approvals
 from labcairn.providers.adapter import ExchangeRecord, OutboundDisclosure, prompt_digest
 from labcairn.providers.capabilities import ProviderCapabilities
 from labcairn.runtime.operation import ApprovalState
-
-#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
-#: ``init`` once for the run and each test is handed a copy.
-workspace = _workspace_fixture
-task_id = _task_id_fixture
 
 pytestmark = pytest.mark.e2e
 
@@ -100,13 +98,9 @@ CREDENTIAL_ENV = "LABCAIRN_SUGGEST_TEST_ONLY_KEY"
 #: and find nothing.
 FAKE_KEY = "sk-suggest-not-a-real-key-0123456789"
 
-#: The material the witnesses ask about, and where it lives under the
-#: source root. **The path matters**: the grant's scope is the subject's
-#: path, so the material has to be under it or the transmit gate refuses.
-MATERIAL_RELATIVE = "proj-suggest/notes.txt"
-
-#: The material's own words. Short, so that a witness can quote them.
-MATERIAL_TEXT = "The pilot round read one copy of the paper and wrote a report about it.\n"
+#: The material's own words, imported from the rig that writes it into the
+#: ingested template: the material the witnesses ask about is the material
+#: the ingestion put in the ledger, so the two cannot drift apart.
 
 #: The question the witnesses ask.
 QUESTION = "What does the material say the round established?"
@@ -244,23 +238,65 @@ def authorised(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (workspace / "providers.json").write_text(_providers_file(), encoding="utf-8")
 
 
-@pytest.fixture
-def source(workspace: Path, task_id: str) -> str:
-    """A material in the ledger, ingested by the product's own ingestion.
+# --------------------------------------------------------------------------- #
+# the fixtures the witnesses run on
+# --------------------------------------------------------------------------- #
 
-    **Ingested, not written.** A source the ledger holds but that carries
-    no text is a source with no material to ask about, and the question
-    this command asks is about the material. The product's own
-    ``sources ingest`` is what puts both the row and the text there, and it
-    binds the source to the task -- which is what lets the command read it
-    at all.
+
+@pytest.fixture
+def workspace(
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Path:
+    """This test's own workspace, copied from the template the test needs.
+
+    **A test that asks for a source gets the template that holds one.** The
+    choice is read off the fixtures the test requested rather than off a
+    marker a test would have to remember to set, so ``workspace`` and
+    ``source`` cannot disagree about which workspace they are talking about.
+    The suggest template's material sits under the subject the grant's scope
+    names, because the transmit gate checks the request's path against that
+    scope; a test that asks for no source gets the task template, and its
+    refusals are refusals about a source that is not there.
     """
-    path = workspace / "materials" / MATERIAL_RELATIVE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(MATERIAL_TEXT, encoding="utf-8")
-    result = run_cli("--workspace", str(workspace), "sources", "ingest", "--json")
-    assert result.returncode == 0, result.stderr
-    return str(result.json()["source_ids"][0])
+    if "source" in request.fixturenames:
+        template = suggest_ingested_template(tmp_path_factory)
+        return copy_suggest_ingested_workspace(template, tmp_path / "workspace")
+    return copy_workspace(task_template(tmp_path_factory), tmp_path / "workspace")
+
+
+@pytest.fixture
+def task_id(workspace: Path) -> str:
+    """The task the workspace's template holds, and its current task.
+
+    Read out of the copy's configuration rather than created here: the task
+    was made once, when the template was built, and a copy of the workspace
+    carries it.
+    """
+    from labcairn.cli.workspace import locate, read_config
+
+    current = read_config(locate(workspace)).current_task
+    assert current is not None, (
+        "this test asked for a task, but its workspace holds none: the "
+        "workspace fixture should have copied the task template"
+    )
+    return current
+
+
+@pytest.fixture
+def source(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The source the ingested template holds, so the copy's row agrees with it.
+
+    The stock ``source`` fixture ingested the material per test; the ingested
+    template pays the real ``sources ingest`` subprocess once per run and
+    each test is handed a copy, so the source id is read back from the
+    sidecar the build wrote rather than minted again on a copy whose row
+    already agrees with it.
+    """
+    template = suggest_ingested_template(tmp_path_factory)
+    source_id_file = template.parent / f"{template.name}.source-id"
+    return source_id_file.read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- #
@@ -712,3 +748,76 @@ def test_a_source_with_no_comments_is_not_refused(
     assert outcome["answer"] == ANSWER
     assert "role_comment_not_in_the_chain" not in result.stdout
     assert "role_comment_not_in_the_chain" not in result.stderr
+
+
+# --------------------------------------------------------------------------- #
+# the witnesses of the ingested template this file's setup runs on
+# --------------------------------------------------------------------------- #
+
+
+def test_the_ingested_workspace_is_built_once_and_copied_per_test(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    source: str,
+) -> None:
+    """This file's setup is one real ingestion, not one per test.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself: the first ``suggest_ingested_template`` may build (an earlier test may
+    already have), the second must not, and asking the fixture for a
+    workspace must not either. So the numbers it compares are deltas, and a
+    template an earlier test built does not make it pass or fail.
+    """
+    from cli_workspace_templates import (
+        suggest_ingested_template,
+        suggest_ingested_template_builds,
+        suggest_ingested_template_copies,
+    )
+
+    builds_before = suggest_ingested_template_builds()
+    first = suggest_ingested_template(tmp_path_factory)
+    builds_after_first = suggest_ingested_template_builds()
+    second = suggest_ingested_template(tmp_path_factory)
+
+    assert second == first, "the template is not memoized: two asks built two templates"
+    assert builds_after_first - builds_before <= 1, (
+        "asking for the template the first time built it more than once"
+    )
+    assert suggest_ingested_template_builds() == builds_after_first, (
+        "asking for the template a second time built it again: the ingestion "
+        "is being paid per ask rather than once per run"
+    )
+
+    handed = request.getfixturevalue("workspace")
+    assert handed != first, "the fixture handed out the template itself, not a copy"
+
+    assert suggest_ingested_template_copies() >= 1, (
+        "no copy of the ingested template was handed out; a test is being given the template itself"
+    )
+
+
+def test_a_write_into_one_tests_ingested_workspace_is_invisible_to_the_next(
+    workspace: Path,
+    source: str,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """A copy is a real copy: a write here does not reach the template.
+
+    The template is the next test's starting point, so if the copy were a
+    hard link -- or the template itself -- the file written here would be
+    there when the next test began. The sentinel is written over the
+    material the ingestion unpacked, and the template is read back to show
+    it is unchanged.
+    """
+    from cli_workspace_templates import suggest_ingested_template
+
+    sentinel = workspace / "materials" / "proj-suggest" / "notes.txt"
+    sentinel.parent.mkdir(parents=True, exist_ok=True)
+    sentinel.write_text("a sentinel the next test must not see\n", encoding="utf-8")
+
+    template = suggest_ingested_template(tmp_path_factory)
+    template_material = template / "materials" / "proj-suggest" / "notes.txt"
+    assert "a sentinel the next test must not see" not in template_material.read_text(
+        encoding="utf-8"
+    ), "the copy was not a real copy: a write into this test's workspace reached the template"
