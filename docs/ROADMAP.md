@@ -31,6 +31,8 @@ strategic targets.
 
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
+**Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
+
 ## Current position
 
 **Delivery pointer (2026-11-06, re-read 2026-11-08). Phase 2 administrative
