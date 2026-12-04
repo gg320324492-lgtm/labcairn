@@ -41,6 +41,8 @@ because the repository is public and the paper is not.
 from __future__ import annotations
 
 import hashlib
+import shutil
+import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime
@@ -3561,18 +3563,79 @@ def test_a_legacy_row_with_a_forced_placeholder_digest_is_re_recorded(
     )
 
 
+#: How many times this process has migrated a database to revision 0022,
+#: and how many copies of that template have been handed out. The two
+#: witnesses at the end of this section read both: a fixture that went
+#: back to migrating per test makes the first grow past one, and a copy
+#: that was not a real copy makes the isolation witness disagree with
+#: what a test can see in its own database.
+LEGACY_0022_MIGRATIONS = 0
+LEGACY_0022_COPIES = 0
+
+
+def _copy_legacy_database(template: Path, target: Path) -> Path:
+    """``target``, a copy of a database already at revision 0022.
+
+    **The copy is the point.** Migrating costs about six hundred
+    milliseconds on this machine and rather more on the CI's Windows
+    runner, and the three legacy-row witnesses each paid it once per
+    test. Copying the template gives each test its own database —
+    exactly as migrating gave each test its own database — in a
+    thousandth of the time.
+
+    **It copies rather than links, and it copies the bytes.** A hard link
+    would be one file under two names, and the first test that wrote a
+    row would be writing into the next test's database.
+    """
+    global LEGACY_0022_COPIES
+    shutil.copy2(template, target)
+    LEGACY_0022_COPIES += 1
+    return target
+
+
+@pytest.fixture(scope="session")
+def legacy_0022_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """A database still at revision 0022, migrated once for the whole run.
+
+    **Why this exists.** The legacy-row witnesses are staged on the shape a
+    store recorded before the fix, and revision 0023's schema refuses to
+    hold that shape — so they need a database that *stops* at 0022, and
+    migrating one costs about six hundred milliseconds per test on this
+    machine. One migration per run, copied per test, is the arrangement
+    the rest of this file already makes for the head database.
+
+    **A test that is about the migration still migrates.** Nothing here
+    is under test: the witnesses are about reading and re-recording
+    rows the old shape carries, and ``tests/test_store_migrations.py`` is
+    where a test that wants to watch a revision arrive lives.
+    """
+    global LEGACY_0022_MIGRATIONS
+    root = tmp_path_factory.mktemp("legacy-0022")
+    path = db_path_for(root)
+    alembic_command.upgrade(alembic_config(path), "0022")
+    LEGACY_0022_MIGRATIONS += 1
+    try:
+        yield path
+    finally:
+        pass
+
+
 @pytest.fixture()
-def legacy_0022(tmp_path: Path) -> Iterator[ChainEnv]:
+def legacy_0022(legacy_0022_database: Path, tmp_path: Path) -> Iterator[ChainEnv]:
     """A chain over a database still at revision 0022.
 
     Revision 0023's shape check refuses the rows the pilot store actually
     carries until its data correction re-casts them, and opening a
-    workspace does not migrate it -- so a store at 0022 under today's code
-    is a state the product can be in, and the legacy-row witnesses are
+    workspace does not migrate it -- so a store at 0022 under today's
+    code is a state the product can be in, and the legacy-row witnesses are
     staged on it rather than on an invented one.
+
+    **The database is copied from the session's template, not migrated
+    here.** See :func:`legacy_0022_database` for the measurement behind
+    that: migrating per test was three six-hundred-millisecond migrations
+    for three witnesses, and the copy is byte-identical to their result.
     """
-    path = db_path_for(tmp_path)
-    alembic_command.upgrade(alembic_config(path), "0022")
+    path = _copy_legacy_database(legacy_0022_database, db_path_for(tmp_path))
     engine = create_db_engine(path)
     session = create_session_factory(engine)()
     workspace = tmp_path / "workspace"
@@ -3588,6 +3651,124 @@ def legacy_0022(tmp_path: Path) -> Iterator[ChainEnv]:
     finally:
         session.close()
         engine.dispose()
+
+
+def test_a_write_into_one_legacy_database_is_invisible_to_the_next(
+    legacy_0022_database: Path, tmp_path: Path
+) -> None:
+    """Two databases from one 0022 template, and a write into one is not in the other.
+
+    **This is the witness of the copy.** Two databases are taken from the
+    template inside one test, so the witness does not depend on the order
+    the rest of the file runs in: the first is written into, and the
+    second — and the template — are asked for what was written.
+
+    **The write is the row the store's own commands write**, and it is
+    asked for in two places: the second database, and the template. A
+    fixture that hands out the template itself writes the first test's
+    row into the template, and one the next test reads; a copy made of
+    hard links is one inode under two names, so the same byte carries
+    the write into the second path. Both are caught by the same
+    question -- *is the row there?* -- because a link shares every byte
+    a copy keeps apart, and the row is the byte the rest of this file's
+    tests write.
+    """
+    second_dir = tmp_path / "second"
+    second_dir.mkdir()
+    first_workspace = tmp_path / "first-workspace"
+    first_workspace.mkdir()
+    first = _copy_legacy_database(legacy_0022_database, db_path_for(tmp_path))
+
+    # The chain on the first copy, as the fixture builds it: the project
+    # and version rows the feedback row will stand on.
+    first_engine = create_db_engine(first)
+    first_session = create_session_factory(first_engine)()
+    try:
+        build_chain(
+            TaskStore(first_session),
+            first_workspace,
+            comments=(a_comment("201"),),
+            paragraphs=("The method estimates the parameter",),
+            document_xml=_POINT_DOCUMENT,
+        )
+        _raw_insert(first_session, feedback_id="fb-written-here")
+        # And an edit of a row the chain already holds: the version's own
+        # label, which build_chain wrote into the copy.
+        first_session.execute(
+            text(
+                "UPDATE paper_versions SET version_label_raw = 'edited-here' "
+                "WHERE version_id = 'ver-1'"
+            )
+        )
+        first_session.commit()
+    finally:
+        first_session.close()
+        first_engine.dispose()
+
+    # The writes above live in this database's WAL until it is folded
+    # into the file, and a WAL is named after the *path* the engine was
+    # given. Folding first is what makes the check below see the bytes a
+    # second path shares: through a real copy the write stays in the
+    # first file, and through a hard link -- one inode under two names --
+    # it lands in the second one too. The fold needs the file to itself,
+    # so it runs on a connection opened after the first one is closed,
+    # and the second copy is taken *after* it: a copy made of links to a
+    # file that still had its write in a WAL of its own would read clean.
+    fold = sqlite3.connect(first)
+    try:
+        fold.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        fold.close()
+
+    second = _copy_legacy_database(legacy_0022_database, db_path_for(second_dir))
+
+    def what(path: Path) -> tuple[int, str | None]:
+        check = create_db_engine(path)
+        check_session = create_session_factory(check)()
+        try:
+            written = check_session.scalar(
+                text("SELECT COUNT(*) FROM feedback_events WHERE feedback_id = 'fb-written-here'")
+            )
+            label = check_session.scalar(
+                text("SELECT version_label_raw FROM paper_versions WHERE version_id = 'ver-1'")
+            )
+        finally:
+            check_session.close()
+            check.dispose()
+        return int(written or 0), label
+
+    # The positive control first: the write and the edit did land in the
+    # database they were aimed at, so the questions below are asked of a
+    # database that carries them, not of an empty one.
+    _, first_label = what(first)
+    assert first_label == "edited-here", "an edit of the first is in the first"
+
+    written, _ = what(second)
+    assert written == 0, "a row written into the first is in the second"
+
+    written, _ = what(legacy_0022_database)
+    assert written == 0, "a row written into the first is in the template"
+
+
+def test_the_0022_template_is_migrated_once_and_handed_out_as_copies(
+    request: pytest.FixtureRequest,
+    legacy_0022_database: Path,
+) -> None:
+    """Asking for the 0022 template twice migrates it once, and a chain is a copy.
+
+    **This is the witness of the saving, and it does not depend on the
+    order the file runs in.** The counters are read around the calls this
+    test makes itself: the template may already have been built by an
+    earlier test, but it is built once for the whole run, and asking the
+    chain fixture for a database hands out a copy. A fixture that went
+    back to migrating per test leaves the migration count where it was
+    while every test's own setup paid for one; a fixture that handed out
+    the template itself leaves the copy count where it was.
+    """
+    assert LEGACY_0022_MIGRATIONS == 1, "the template is migrated once per run"
+    copies_before = LEGACY_0022_COPIES
+    request.getfixturevalue("legacy_0022")
+    assert copies_before + 1 == LEGACY_0022_COPIES, "a chain is handed a copy of the template"
 
 
 def test_the_door_refuses_a_resolved_anchor_that_covers_no_words(
