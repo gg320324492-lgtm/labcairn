@@ -31,6 +31,7 @@ import pytest
 from sqlalchemy import text as sql_text
 from sqlalchemy.engine import Connection
 
+from conftest import databases_copied_from_template, migrated_database_from
 from labcairn.core.ids import TaskId, new_id
 from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.session import create_db_engine, create_session_factory
@@ -141,15 +142,28 @@ def _add_text(
 
 
 @pytest.fixture
-def synthetic(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Connection]:
+def synthetic(
+    migrated_database_template: pathlib.Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[Connection]:
     """A store with one readable source, one unreadable and one drifted.
 
     Built by hand because the corpus cannot supply two of the three cases:
     it holds no unreadable material and nothing has been edited after
     extraction.
+
+    The schema **arrives by copy, not by migration**. This fixture is
+    function-scoped, so it used to pay ``upgrade_to_head`` once per test —
+    measured 2026-12-04 at 1.03 s per run, 8.2 s of the file's setup across
+    its eight synthetic tests. Copying the session's migrated template gives
+    each test its own database exactly as migrating did, in a thousandth of
+    the time, and the copy is byte-identical to the migration's result. The
+    shape's own witness —
+    ``test_every_synthetic_database_was_copied_from_the_template`` — is what
+    says the copy stayed a copy.
     """
     target = tmp_path_factory.mktemp("synthetic") / "synthetic.db"
-    upgrade_to_head(target)
+    migrated_database_from(migrated_database_template, target)
     engine = create_db_engine(target)
     connection = engine.connect()
     connection.commit()
@@ -423,6 +437,98 @@ def test_a_broken_container_is_excluded_the_same_way(synthetic: Connection) -> N
     synthetic.commit()
     assert build.excluded_reasons.get("source_unreadable") == 1
     assert not search(synthetic, "stale")
+
+
+# --------------------------------------------------------------------------- #
+# the fixture itself: one database per test, copied not migrated
+# --------------------------------------------------------------------------- #
+
+
+def test_every_synthetic_database_was_copied_from_the_template(
+    synthetic: Connection,
+) -> None:
+    """The synthetic tests' database arrived by copying, and each test got its
+    own.
+
+    A copy of the migrated template and a fresh ``upgrade_to_head`` are
+    byte-identical schemas, so no assertion over the schema can tell the two
+    apart — this registry is the accounting that can: a fixture that stops
+    copying and migrates again empties the channel for its own path, and the
+    test goes red. Reading the database's own path out of the connection keeps
+    the assertion from being spoofed by a fixture that happens to migrate the
+    file at the same path.
+    """
+    database: str = synthetic.execute(
+        sql_text("SELECT file FROM pragma_database_list WHERE name = 'main'")
+    ).scalar_one()
+    assert pathlib.Path(database) in databases_copied_from_template(), (
+        "the synthetic fixture migrated its database instead of copying the "
+        "template -- eight tests paid upgrade_to_head again"
+    )
+
+
+def test_a_write_into_one_synthetic_database_is_invisible_to_the_next(
+    migrated_database_template: pathlib.Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """**A test that writes to its store cannot reach another test's store.**
+
+    The template every synthetic test starts from is built once and copied,
+    so a write that leaked would land in the template and in every later
+    test's copy. What makes the copy safe is that it is a **real** copy --
+    the bytes are written out, not linked -- and this is the arm that holds
+    it: two databases are taken from the template, one is written into, and
+    the other and the template are asked what they hold.
+
+    **Two writes, because there are two ways to copy.** A new row catches a
+    fixture that hands out the template itself, or one file to both tests.
+    An **edit of a row the template already holds** catches a copy made of
+    hard links, which a new row would not: the link is the same file under
+    two names, so the edit is visible through both. The row edited here is
+    ``alembic_version`` -- every store at head has one, and moving it is
+    exactly the write a migration makes.
+
+    ``tests/test_pilot_workspace_migration_rehearsal.py`` holds the same
+    property for its own template, and each records why the edit is the arm
+    that matters.
+    """
+    first = migrated_database_from(
+        migrated_database_template, tmp_path_factory.mktemp("iso") / "first.db"
+    )
+    second = migrated_database_from(
+        migrated_database_template, tmp_path_factory.mktemp("iso") / "second.db"
+    )
+    template_bytes = migrated_database_template.read_bytes()
+    second_bytes = second.read_bytes()
+
+    # **Both arms, one database, one writer.** A source row added through
+    # the file's own ``_add_source`` (so the row is one this schema accepts)
+    # and an ``alembic_version`` row edited, then the writer closed -- closing
+    # the last connection is what folds the WAL into the main file, so the
+    # bytes below describe the file a *later* reader of `first` sees.
+    engine = create_db_engine(first)
+    try:
+        with engine.connect() as writing:
+            _add_source(
+                writing,
+                source_id="src-isolation-marker",
+                digest=hashlib.sha256(b"isolation").hexdigest(),
+                name="marker.pdf",
+                kind="pdf",
+                readability="readable",
+            )
+            writing.execute(sql_text("UPDATE alembic_version SET version_num = 'a-marker-version'"))
+            writing.commit()
+    finally:
+        engine.dispose()
+
+    assert migrated_database_template.read_bytes() == template_bytes, (
+        "a write into one test's database reached the template every copy comes from"
+    )
+    assert second.read_bytes() == second_bytes, (
+        "a write into one test's database reached another database taken from "
+        "the same template -- the copy is a link, or one file was handed to both"
+    )
 
 
 # --------------------------------------------------------------------------- #
