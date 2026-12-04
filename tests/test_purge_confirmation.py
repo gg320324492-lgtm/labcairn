@@ -778,9 +778,27 @@ def test_a_write_into_one_copy_is_invisible_to_the_next(
     marker = Path(fixture["repo"]) / "docs" / "acceptance" / "witness-marker.md"
     marker.write_text("the first test was here", encoding="utf-8")
 
+    # **An edit of a file the template already holds.** A new file, a new
+    # branch and a commit are all written through a fresh name, so a copy
+    # made of hard links survives each of them: the link is the same inode
+    # under two names, but replacing the name does not change the bytes
+    # behind the other one. Editing a held file is the arm that catches a
+    # link, because both paths then name the same bytes. The CLI workspace
+    # and the migration-template witnesses carry the same two-arm shape.
+    held = DOC
+    original = (Path(template["repo"]) / held).read_text(encoding="utf-8")
+    edited = original + "\na line the first fixture wrote\n"
+    (Path(fixture["repo"]) / held).write_text(edited, encoding="utf-8", newline="")
+
     assert not (Path(second["repo"]) / "docs" / "acceptance" / "witness-marker.md").exists(), (
         "the first copy's write reached the second's"
     )
     assert not (Path(template["repo"]) / "docs" / "acceptance" / "witness-marker.md").exists(), (
         "the first copy's write reached the template"
+    )
+    assert (Path(second["repo"]) / held).read_text(encoding="utf-8") == original, (
+        "an edit of a file the template already held reached another fixture's tree"
+    )
+    assert (Path(template["repo"]) / held).read_text(encoding="utf-8") == original, (
+        "an edit of a file the template already held reached the template"
     )
