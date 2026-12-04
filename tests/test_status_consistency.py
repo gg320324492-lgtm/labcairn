@@ -54,12 +54,37 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Final
+from subprocess import CompletedProcess
+from typing import Any, Final
 from urllib.parse import unquote
 
 import pytest
 from deadline_support import bounded_git
+
+#: Reads of the object database, keyed by the question they answer.
+#: **Once per process.** Every reader in this file asks about a history no test
+#: in the process writes to -- the mutations are applied to copies held in
+#: memory, and the witnesses compare the record's bytes before and after -- so
+#: an answer that was measured once is still true when it is handed out again.
+#: The key carries the revision and the path, so a read of another tree or
+#: another file cannot be answered from this one.
+_GIT_READS: dict[tuple[str, ...], object] = {}
+
+
+def _read_once[T](key: tuple[str, ...], ask: Callable[[], T]) -> T:
+    """The answer to ``key``, asked at most once in this process.
+
+    **The copy is watched.** ``test_a_git_read_is_paid_once_and_copied_to_every_later_reader``
+    fails when a later reader pays for the read again, and compares the handed-out
+    answer against a fresh measurement, so a cache that hands out a stale answer
+    goes red rather than quietly agreeing with the tree it is no longer reading.
+    """
+    if key not in _GIT_READS:
+        _GIT_READS[key] = ask()
+    return _GIT_READS[key]  # type: ignore[return-value]
+
 
 REPO = Path(__file__).resolve().parents[1]
 PLAN = REPO / "docs" / "PHASE_1_WORKORDERS.md"
@@ -361,6 +386,10 @@ def _merge_commits() -> list[tuple[str, str]] | None:
     ``origin/main`` is tried first, because a checkout of a pull request
     has main's remote-tracking ref and not always main itself.
     """
+    return _read_once(("merges",), _merge_commits_uncached)
+
+
+def _merge_commits_uncached() -> list[tuple[str, str]] | None:
     for ref in ("origin/main", "main"):
         result = bounded_git(
             ["git", "log", "--merges", "--first-parent", ref, "--format=%H%x00%s"],
@@ -398,6 +427,10 @@ def _merge_touched_code(sha: str) -> bool:
     *plans* a NOT STARTED work order would otherwise turn this row red for
     doing exactly the right thing.
     """
+    return _read_once(("touched", sha), lambda: _merge_touched_code_uncached(sha))
+
+
+def _merge_touched_code_uncached(sha: str) -> bool:
     result = bounded_git(
         ["git", "diff", "--name-only", f"{sha}^1", sha],
         cwd=REPO,
@@ -410,6 +443,10 @@ def _merge_touched_code(sha: str) -> bool:
 
 
 def _commit_exists(sha: str) -> bool:
+    return _read_once(("exists", sha), lambda: _commit_exists_uncached(sha))
+
+
+def _commit_exists_uncached(sha: str) -> bool:
     return (
         bounded_git(
             ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
@@ -808,6 +845,10 @@ ISSUE_REGION_RECORDS = (PLAN, REPO / "docs" / "ROADMAP.md")
 
 
 def _tracked_files() -> set[str]:
+    return _read_once(("tracked",), _tracked_files_uncached)
+
+
+def _tracked_files_uncached() -> set[str]:
     result = bounded_git(
         ["git", "ls-files"],
         cwd=REPO,
@@ -818,6 +859,10 @@ def _tracked_files() -> set[str]:
 
 
 def _existed_at(revision: str, path: str) -> bool:
+    return _read_once(("present", revision, path), lambda: _existed_at_uncached(revision, path))
+
+
+def _existed_at_uncached(revision: str, path: str) -> bool:
     result = bounded_git(
         ["git", "ls-tree", "--name-only", revision, "--", path],
         cwd=REPO,
@@ -1057,24 +1102,46 @@ _OPEN_NEAR_PR: tuple[re.Pattern[str], ...] = (
 )
 
 
-def _is_ancestor(token: str) -> bool:
-    full = bounded_git(
-        ["git", "rev-parse", "--verify", f"{token}^{{commit}}"],
+def _head_revision() -> str:
+    """Where the ancestry reads are anchored; part of their key.
+
+    **In the key, not beside it.** The ancestry question is answered against
+    HEAD, so an answer measured before HEAD moved is not an answer to the
+    question after it. Reading HEAD through the cache costs one command once,
+    and hands every ancestry read the revision it was measured at.
+    """
+    result = bounded_git(
+        ["git", "rev-parse", "HEAD"],
         cwd=REPO,
         capture_output=True,
         check=False,
     )
-    if full.returncode:
-        return False
-    return (
-        bounded_git(
-            ["git", "merge-base", "--is-ancestor", full.stdout.decode().strip(), "HEAD"],
+    return result.stdout.decode().strip() if result.returncode == 0 else "<unknown>"
+
+
+def _is_ancestor(token: str) -> bool:
+    head = _read_once(("head",), _head_revision)
+
+    def ask() -> bool:
+        full = bounded_git(
+            ["git", "rev-parse", "--verify", f"{token}^{{commit}}"],
             cwd=REPO,
             capture_output=True,
             check=False,
-        ).returncode
-        == 0
-    )
+        )
+        if full.returncode:
+            return False
+        return (
+            bounded_git(
+                ["git", "merge-base", "--is-ancestor", full.stdout.decode().strip(), head],
+                cwd=REPO,
+                capture_output=True,
+                check=False,
+            ).returncode
+            == 0
+        )
+
+    return _read_once(("ancestor", token, head), ask)
 
 
 def _merge_commit_for(pr: int) -> str | None:
@@ -1084,6 +1151,10 @@ def _merge_commit_for(pr: int) -> str | None:
     merge subjects are where the branch convention lives. A body match is how an earlier
     attempt in this file appeared to fail on changes that had nothing to do with the claim.
     """
+    return _read_once(("merge-for", str(pr)), lambda: _merge_commit_for_uncached(pr))
+
+
+def _merge_commit_for_uncached(pr: int) -> str | None:
     result = bounded_git(
         ["git", "log", "--all", "--format=%H\x1f%s", "--grep", f"#{pr}"],
         cwd=REPO,
@@ -1185,13 +1256,7 @@ def _release_note_problems(text: str) -> list[str]:
     """Every claim `docs/RELEASE-NOTES.md` makes that this repository's own state contradicts."""
     problems: list[str] = []
     covered, misplaced = _marked_lines(text)
-    tags = [
-        t
-        for t in bounded_git(["git", "tag"], cwd=REPO, capture_output=True, check=False)
-        .stdout.decode()
-        .split("\n")
-        if t.strip()
-    ]
+    tags = _read_once(("tags",), _repository_tags)
 
     for number, paragraph in _paragraph_claims(text):
         exempt = number in covered
@@ -1239,6 +1304,16 @@ def _release_note_problems(text: str) -> list[str]:
             "is not an ancestor of HEAD — a reader following the anchor lands elsewhere"
         )
     return problems
+
+
+def _repository_tags() -> list[str]:
+    return [
+        t
+        for t in bounded_git(["git", "tag"], cwd=REPO, capture_output=True, check=False)
+        .stdout.decode()
+        .split("\n")
+        if t.strip()
+    ]
 
 
 def test_the_release_notes_agree_with_the_repositorys_own_state() -> None:
@@ -1400,6 +1475,10 @@ _DOSSIER_ADR = re.compile(r"ADR-(\d{4})")
 
 
 def _revision_exists(revision: str) -> bool:
+    return _read_once(("exists", revision), lambda: _revision_exists_uncached(revision))
+
+
+def _revision_exists_uncached(revision: str) -> bool:
     result = bounded_git(
         ["git", "cat-file", "-e", f"{revision}^{{commit}}"],
         cwd=REPO,
@@ -1411,6 +1490,10 @@ def _revision_exists(revision: str) -> bool:
 
 def _text_at(revision: str, path: str) -> str | None:
     """The file's text at `revision`, or None if that tree does not carry it."""
+    return _read_once(("text", revision, path), lambda: _text_at_uncached(revision, path))
+
+
+def _text_at_uncached(revision: str, path: str) -> str | None:
     result = bounded_git(
         ["git", "show", f"{revision}:{path}"],
         cwd=REPO,
@@ -1458,12 +1541,7 @@ def _dossier_exceptions(revision: str, text: str) -> list[str]:
         body = _text_at(revision, f"tests/{file_name}")
         if body is None or f"def {function}(" not in body:
             exceptions.append(f"tests/{file_name}::{function}")
-    adr_listing = bounded_git(
-        ["git", "ls-tree", "--name-only", revision, "--", "docs/adr/"],
-        cwd=REPO,
-        capture_output=True,
-        check=False,
-    ).stdout.decode("utf-8", "replace")
+    adr_listing = _read_once(("adr-listing", revision), lambda: _adr_listing_uncached(revision))
     for number in sorted(set(_DOSSIER_ADR.findall(text))):
         if not any(name.startswith(f"docs/adr/ADR-{number}-") for name in adr_listing.split("\n")):
             exceptions.append(f"ADR-{number}")
@@ -1483,6 +1561,15 @@ def _unnamed_exceptions(text: str, revision: str) -> list[str]:
     """
     marker = _supersession_marker(text)
     return [item for item in _dossier_exceptions(revision, text) if item not in marker]
+
+
+def _adr_listing_uncached(revision: str) -> str:
+    return bounded_git(
+        ["git", "ls-tree", "--name-only", revision, "--", "docs/adr/"],
+        cwd=REPO,
+        capture_output=True,
+        check=False,
+    ).stdout.decode("utf-8", "replace")
 
 
 def test_the_dossier_holds_to_the_tree_it_declares() -> None:
@@ -1572,6 +1659,85 @@ def test_the_dossier_tree_check_fails_when_the_marker_stops_naming_an_exception(
 
     assert path.read_bytes() == original_bytes, (
         "docs/REVIEW-DOSSIER.md changed while it was being read"
+    )
+
+
+def test_a_git_read_is_paid_once_and_copied_to_every_later_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cache itself is seen to hold what it claims, on mutations of the cache.
+
+    **Three mutations, one for each way the cache could lie.**
+
+    (1) *The read is paid again.* Every later reader of the same question must be
+    answered from the first measurement. A cache that re-measures on every call
+    is the old shape wearing a new name, so a reader is counted and the count
+    must not move.
+
+    (2) *The handed-out answer is stale.* The answer a later reader gets must
+    equal a fresh measurement of the same question, taken outside the cache.
+    A cache that hands out a value measured under different conditions -- a
+    different revision, a moved HEAD -- would agree with the tree it is no
+    longer reading, and every witness built on it would pass while lying.
+
+    (3) *The key forgets the revision.* Two questions about the same path at two
+    different revisions are different questions: the path exists at the second
+    and not at the first, so an answer measured at one must not be handed out
+    for the other. A key that carries only the path turns the second question
+    into the first and reports a file as absent.
+
+    **The mutations are applied to the cache, not to the records.** The
+    witnesses above still read the real dossier; this one reads the mechanism.
+    """
+    revision = "HEAD"
+    # A path whose answer differs between HEAD and its parent: absent in the
+    # parent's tree, present in the current one. A key that forgot the
+    # revision would answer the second question from the first.
+    path = "docs/acceptance/outsider-walk-cost-decomposition-2026-12-04.md"
+
+    # (1) paid once: count the git commands each reader pays. The cache is
+    # emptied first, so the count is this reader's own and not an echo of an
+    # earlier test's measurement.
+    real_git = bounded_git
+    calls: list[str] = []
+
+    def counting_git(command: Sequence[str], **kwargs: Any) -> CompletedProcess[Any]:
+        calls.append(command[1])
+        return real_git(command, **kwargs)
+
+    monkeypatch.setattr("test_status_consistency.bounded_git", counting_git)
+    _GIT_READS.clear()
+    calls.clear()
+    first = _text_at(revision, path)
+    after_first = len(calls)
+    second = _text_at(revision, path)
+    assert first == second, "two readers of one question got different answers"
+    assert len(calls) == after_first, (
+        f"the second reader paid {len(calls) - after_first} git command(s) for a question "
+        "already measured -- the preparation is being repeated, not copied"
+    )
+
+    # (2) the handed-out answer is true: compare it with a fresh measurement.
+    fresh = _text_at_uncached(revision, path)
+    assert second == fresh, (
+        "the cache handed out an answer a fresh measurement of the same question "
+        "disagrees with -- the cache is lying about the tree"
+    )
+
+    # (3) the key carries the revision: a question about another revision is
+    # not answered from this one. The probe path is absent in the parent's
+    # tree and present in the current one, so the two questions have
+    # different answers, and a key that dropped the revision would hand the
+    # second one the first's.
+    _GIT_READS.clear()
+    absent_at_parent = _text_at("HEAD~1", path)
+    assert absent_at_parent is None, (
+        "the probe path is in the parent's tree too, so mutation 3 has no bite"
+    )
+    present_here = _text_at(revision, path)
+    assert present_here == fresh, (
+        "a question about the same path at the current revision was answered from "
+        "a measurement taken at another revision -- the key does not carry the revision"
     )
 
 
