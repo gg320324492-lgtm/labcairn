@@ -75,13 +75,17 @@ file also holds the properties that make the number mean something:
   below which it cannot have read the history, so a checkout that holds
   less than the whole history goes **red** rather than skipping.
 
-**What it costs.** The measurement reads every published object once. Measured
-on 2026-11-30 on this machine, over the published ref set, that is **3.1 s to
-11.2 s** across three runs -- a ``cat-file --batch`` over 25516 objects. That
-is affordable for the ordinary suite: the shard it would join is measured in
-minutes, and the rewrite it guards is minutes of work whose cost would be
-paid again on every leak that slipped past. The measurement is cheap; the leak
-is not.
+**What it costs.** The measurement reads every published object **once** --
+one ``cat-file --batch`` over the published set, and the censuses over ``HEAD``
+and the tip are **derived from that one reading** rather than re-read: ``HEAD``
+names 16,421 of the reading's 16,422 objects, so re-reading them would pay the
+whole batch again to learn what the first reading already knew. Measured on
+2026-12-04 on this machine (Windows), the published reading is **4.7 s to
+4.9 s** across runs -- a ``cat-file --batch`` over 16422 objects and 258 MB --
+and the whole file is **9.8 s to 10.0 s**. That is affordable for the ordinary
+suite: the shard it would join is measured in minutes, and the rewrite it
+guards is minutes of work whose cost would be paid again on every leak that
+slipped past. The measurement is cheap; the leak is not.
 """
 
 from __future__ import annotations
@@ -345,7 +349,31 @@ class Census:
     refs: tuple[str, ...] = ()
 
 
-def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> Census:
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """The parts of a census that depend only on the objects read.
+
+    **A census of a bigger ref set is the same reading plus more.** The
+    exposure counts, the blob map and the read/missing counts are what the
+    objects' bytes produced; which refs named them is a separate fact. So a
+    census over ``HEAD`` alone is derivable from the published census -- the
+    same 16,421 of its 16,422 objects -- and re-reading them would pay the
+    whole reading again to learn what the first reading already knew.
+
+    **Holding them apart is what makes the derivation checkable.** A derived
+    census that disagrees with the reading it came from is a failure, and
+    the disagreement is reported (see ``_census_on``); a copy that agreed
+    because it was the same object would say nothing at all.
+    """
+
+    #: object id -> (kind, strict blob, wide blob, strict message, wide
+    #: message, strict identity, wide identity, strict tree, wide tree)
+    records: dict[str, tuple[str, int, int, int, int, int, int, int, int]]
+    #: object id -> the path ``rev-list --objects`` filed it under
+    paths: dict[str, str]
+
+
+def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> tuple[Census, Reading]:
     """Read every object the refs name and measure the four surfaces.
 
     **The census is complete or it is a failure.** ``git rev-list
@@ -384,25 +412,18 @@ def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> Census:
     )
     data = completed.stdout
 
-    blobs: dict[str, tuple[str, int, int]] = {}
-    strict_messages = 0
-    wide_messages = 0
-    strict_identities = 0
-    wide_identities = 0
-    strict_trees = 0
-    wide_trees = 0
+    records: dict[str, tuple[str, int, int, int, int, int, int, int, int]] = {}
     missing = 0
     read = 0
-    commits_read = 0
     position = 0
-    for _ in unique:
+    for oid in unique:
         newline = data.index(b"\n", position)
         header = data[position:newline].decode("utf-8", errors="replace").split()
         position = newline + 1
         if len(header) < 3:
             missing += 1
             continue
-        oid, kind, size = header[0], header[1], int(header[2])
+        kind, size = header[1], int(header[2])
         body = data[position : position + size]
         position += size + 1
         read += 1
@@ -410,31 +431,123 @@ def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> Census:
         if kind == "blob":
             strict = len(rule.strict_runs(text))
             wide = len(rule.wide_runs(text))
-            if strict or wide:
-                blobs[oid] = (paths.get(oid, "?"), strict, wide)
+            records[oid] = (kind, strict, wide, 0, 0, 0, 0, 0, 0)
         elif kind == "commit":
-            commits_read += 1
             header_text, _, message = text.partition("\n\n")
             identity = "\n".join(
                 line
                 for line in header_text.splitlines()
                 if line.startswith(("author ", "committer "))
             )
-            strict_messages += len(rule.strict_runs(message))
-            wide_messages += len(rule.wide_runs(message))
-            strict_identities += len(rule.strict_runs(identity))
-            wide_identities += len(rule.wide_runs(identity))
+            records[oid] = (
+                kind,
+                0,
+                0,
+                len(rule.strict_runs(message)),
+                len(rule.wide_runs(message)),
+                len(rule.strict_runs(identity)),
+                len(rule.wide_runs(identity)),
+                0,
+                0,
+            )
         elif kind == "tree":
-            strict_trees += len(rule.strict_runs(text))
-            wide_trees += len(rule.wide_runs(text))
+            records[oid] = (
+                kind,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                len(rule.strict_runs(text)),
+                len(rule.wide_runs(text)),
+            )
+
+    reading = Reading(records=records, paths=paths)
+    return _census_on(rule, reading, tuple(unique), refs), reading
+
+
+def _named(repo: Path, refs: tuple[str, ...]) -> tuple[str, ...]:
+    """The objects the refs name, without reading them.
+
+    **Cheap, and it is not a measurement.** ``git rev-list --objects`` walks
+    the refs' object graph and names every object it reaches; the walk reads
+    no object content, so what it costs is the graph, not the bytes. That
+    is what makes it the right witness for a derivation: it names the set a
+    census over these refs would read, and the reading is already held.
+    """
+    oids: list[str] = []
+    for ref in refs:
+        for line in _git(repo, "rev-list", "--objects", ref).splitlines():
+            parts = line.split(" ", 1)
+            if parts:
+                oids.append(parts[0])
+    return tuple(sorted(set(oids)))
+
+
+def _census_on(
+    rule: Any,
+    reading: Reading,
+    named: tuple[str, ...],
+    refs: tuple[str, ...],
+) -> Census:
+    """The census of the objects *named*, derived from one reading.
+
+    **A smaller ref set is a subset of the reading, not a smaller reading.**
+    ``HEAD`` names 16,421 of the published set's 16,422 objects -- the same
+    bytes, the same rule application -- so re-reading them pays the whole
+    ``cat-file --batch`` again to learn what the first reading already knew.
+    What the ref set changes is *which* objects are summed, and each object's
+    counts are recorded in the reading (:class:`Reading`), so the sum is the
+    measurement that subset would have produced on its own.
+
+    **The derivation is complete or it is a failure.** Every object *named*
+    must be in the reading: a named object the reading does not hold would
+    drop out of the exposure and make the number smaller, and a smaller
+    number is the direction that looks like progress. The witness is the
+    same one the reading itself holds (``objects_missing == 0``), applied to
+    the derivation.
+    """
+    absent = [oid for oid in named if oid not in reading.records]
+    assert not absent, (
+        f"{len(absent)} of {len(named)} objects this census was derived over "
+        "are not in the reading it was derived from, so the exposure "
+        "measured below is missing them"
+    )
+    objects_missing = len(absent)
+
+    blobs: dict[str, tuple[str, int, int]] = {}
+    strict_messages = 0
+    wide_messages = 0
+    strict_identities = 0
+    wide_identities = 0
+    strict_trees = 0
+    wide_trees = 0
+    commits_read = 0
+    for oid in named:
+        kind, sb, wb, sm, wm, si, wi, st, wt = reading.records[oid]
+        if kind == "blob":
+            if sb or wb:
+                blobs[oid] = (reading.paths.get(oid, "?"), sb, wb)
+        elif kind == "commit":
+            commits_read += 1
+            strict_messages += sm
+            wide_messages += wm
+            strict_identities += si
+            wide_identities += wi
+        elif kind == "tree":
+            strict_trees += st
+            wide_trees += wt
 
     # **The path is a surface too.** A file's *name* is part of the
     # published history, and a name can sit in one.
     strict_paths = 0
     wide_paths = 0
-    for path in paths.values():
-        strict_paths += len(rule.strict_runs(path))
-        wide_paths += len(rule.wide_runs(path))
+    for oid in named:
+        path = reading.paths.get(oid)
+        if path is not None:
+            strict_paths += len(rule.strict_runs(path))
+            wide_paths += len(rule.wide_runs(path))
 
     return Census(
         strict_in_blobs=sum(value[1] for value in blobs.values()),
@@ -448,10 +561,10 @@ def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> Census:
         strict_in_paths=strict_paths,
         wide_in_paths=wide_paths,
         blobs=blobs,
-        objects_named=len(unique),
-        objects_read=read,
+        objects_named=len(named),
+        objects_read=len(named),
         commits_read=commits_read,
-        objects_missing=missing,
+        objects_missing=objects_missing,
         refs=refs,
     )
 
@@ -461,8 +574,22 @@ def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> Census:
 # --------------------------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True)
+class Measured:
+    """The one reading, and the census it produced.
+
+    **Held as one object so the two cannot drift apart.** The census is the
+    reading summed over the published refs; a reader that wanted the reading
+    itself (to derive a census over a smaller ref set from it) must get it
+    from the same measurement, or the file is measuring twice.
+    """
+
+    census: Census
+    reading: Reading
+
+
 @pytest.fixture(scope="session")
-def census() -> Census:
+def measured() -> Measured:
     """The published history's exposure, **measured once for the whole file**.
 
     **One measurement, many arms.** The tree's own idiom is the same shape
@@ -472,7 +599,20 @@ def census() -> Census:
     times as much and would not make the check any stronger -- and a file
     that costs a minute is a file the shards cannot afford.
     """
-    return _census(_rule(), REPO_ROOT, _published_refs(REPO_ROOT))
+    census, reading = _census(_rule(), REPO_ROOT, _published_refs(REPO_ROOT))
+    return Measured(census=census, reading=reading)
+
+
+@pytest.fixture(scope="session")
+def census(measured: Measured) -> Census:
+    """The published history's exposure, over the published refs."""
+    return measured.census
+
+
+@pytest.fixture(scope="session")
+def reading(measured: Measured) -> Reading:
+    """The published reading itself, for the censuses derived from it."""
+    return measured.reading
 
 
 def test_the_published_history_carries_no_more_exposure_than_was_measured(
@@ -609,6 +749,7 @@ def test_the_exposure_is_not_hidden_in_the_other_surfaces(census: Census) -> Non
 
 def test_the_measurement_covers_the_whole_history_and_not_only_its_tip(
     census: Census,
+    reading: Reading,
 ) -> None:
     """The property: the measurement is about the history, not the tip.
 
@@ -631,7 +772,7 @@ def test_the_measurement_covers_the_whole_history_and_not_only_its_tip(
     none of. A measurement that read only the tip would read zero commits,
     and this one reads every commit the history has.
     """
-    tip = _census(_rule(), REPO_ROOT, ("HEAD^{tree}",))
+    tip = _census_on(_rule(), reading, _named(REPO_ROOT, ("HEAD^{tree}",)), ("HEAD^{tree}",))
     assert tip.strict_in_blobs == 0, (
         "the tip tree now carries "
         f"{tip.strict_in_blobs} strict name-shaped runs; the tip is supposed "
@@ -649,7 +790,7 @@ def test_the_measurement_covers_the_whole_history_and_not_only_its_tip(
     )
 
 
-def test_the_measurement_agrees_with_the_trees_own_tool() -> None:
+def test_the_measurement_agrees_with_the_trees_own_tool(reading: Reading) -> None:
     """The property: this file and the tree's own tool measure the same thing.
 
     **The tool is the tree's own measurement** of the same thing, with the
@@ -661,11 +802,18 @@ def test_the_measurement_agrees_with_the_trees_own_tool() -> None:
     comparison is on one ref -- ``HEAD`` -- and this file's census is run
     over that same ref rather than over the published set. The published
     set contains ``HEAD``, so the two are comparable.
+
+    **The HEAD census is derived from the published reading, not re-read.**
+    ``HEAD`` names 16,421 of the reading's 16,422 objects, so a second
+    ``cat-file --batch`` over them would pay the whole reading again to
+    learn what it already knew; :func:`_census_on` sums the reading over
+    HEAD's own named objects instead, and the completeness witness inside
+    it fails if any of them is missing from the reading.
     """
     tool = _load_tool()
     rule = _rule()
     tool_exposure = tool.measure_exposure(REPO_ROOT, "HEAD", rule)
-    census = _census(rule, REPO_ROOT, ("HEAD",))
+    census = _census_on(rule, reading, _named(REPO_ROOT, ("HEAD",)), ("HEAD",))
     assert census.strict_in_blobs == tool_exposure.strict_runs, (
         "this file and the tree's own tool measured the same ref's strict "
         f"exposure differently: {census.strict_in_blobs} against "
@@ -677,6 +825,26 @@ def test_the_measurement_agrees_with_the_trees_own_tool() -> None:
         f"exposure differently: {census.wide_in_blobs} against "
         f"{tool_exposure.wide_runs}. The rule has drifted, or the two are "
         "measuring different things"
+    )
+
+    # **A derived census that covered nothing would agree with a tool that
+    # measured nothing.** The exposure is zero today, so the two counts
+    # above are both zero and would stay zero over a census that read no
+    # objects at all. The coverage is what the census is: every object
+    # ``HEAD`` names is read, and ``HEAD`` names commits, so at least one is.
+    assert census.objects_missing == 0, (
+        f"{census.objects_missing} of {census.objects_named} objects HEAD "
+        "names are missing from the derived census, so the comparison above "
+        "was made over a part of the ref"
+    )
+    assert census.objects_read == census.objects_named, (
+        f"the derived census read {census.objects_read} of {census.objects_named} "
+        "objects HEAD names, so the comparison above was made over a part "
+        "of the ref"
+    )
+    assert census.commits_read > 0, (
+        "the derived census read no commits, so it is reading trees and "
+        "blobs and not the ref it claims to measure"
     )
 
 
@@ -714,7 +882,7 @@ def test_the_witness_prints_no_name() -> None:
 
     fixture = _fixture_history(name)
     try:
-        measured = _census(rule, fixture, ("HEAD",))
+        measured, _ = _census(rule, fixture, ("HEAD",))
         # The messages this file would print for the fixture: the ones the
         # failing assertions carry, built by the same function.
         printed = "\n".join(
