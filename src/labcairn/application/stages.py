@@ -460,19 +460,20 @@ def _args_digest(
     it at the moment of use, so an approval for one set of arguments does not
     authorise another.
     """
-    try:
-        return compute_args_digest(
-            task_id=context.task_id,
-            capability=request.capability.value,
-            resource_key=resource.resolved_key,
-            args=dict(digest_arguments),
-            depends_on=request.depends_on,
-        )
-    except (TypeError, ValueError) as error:
-        raise ApplicationRefusedError(
-            ApplicationRefusal.ARGUMENTS_INVALID,
-            f"the stage's arguments are not digestible: {error}",
-        ) from error
+    # No refusal branch here, on purpose — the same reason as
+    # :func:`~labcairn.application.approvals.request_approval`. The arguments
+    # arrive here already dumped to canonical JSON by
+    # :meth:`~labcairn.application.consent.Authorisation.digest_arguments`,
+    # which refused what no reader could reproduce before this call, so a
+    # TypeError or ValueError from the digest is unreachable and would only
+    # be a dead branch promising a refusal nobody could see.
+    return compute_args_digest(
+        task_id=context.task_id,
+        capability=request.capability.value,
+        resource_key=resource.resolved_key,
+        args=dict(digest_arguments),
+        depends_on=request.depends_on,
+    )
 
 
 def _find_operation(
