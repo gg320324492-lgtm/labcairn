@@ -590,6 +590,77 @@ def _report(source: Path, work: Path, candidate: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# The measured report, built once and handed out per arm
+# ---------------------------------------------------------------------------
+
+
+#: The measured reports this process has built, keyed by the run's base temp
+#: directory and the candidate the measurement was of. A fixture handed out by
+#: the copy channel is byte-identical to every other copy of the same template,
+#: so the measurement of one copy is the measurement of every copy -- and the
+#: report is a value that can be copied like any other.
+_MEASURED_REPORTS: dict[str, dict[str, Any]] = {}
+
+#: How many times each measured report has been **built** (a real tool call).
+_MEASURED_REPORT_BUILDS: dict[str, int] = {}
+
+#: How many times each measured report has been **handed out**.
+_MEASURED_REPORT_HANDOUTS: dict[str, int] = {}
+
+
+def measured_reports() -> dict[str, dict[str, int]]:
+    """The accounting of the measured-report channel, keyed like the memo.
+
+    **Why this exists.** A report handed out from the memo and a report built
+    by a fresh tool call are the *same measurement* -- so no assertion about
+    the report's content can tell them apart. The accounting is what can:
+    re-point an arm at a fresh build and its key's build count rises, and the
+    witness goes red.
+    """
+    return {
+        key: {
+            "builds": _MEASURED_REPORT_BUILDS.get(key, 0),
+            "handouts": _MEASURED_REPORT_HANDOUTS.get(key, 0),
+        }
+        for key in set(_MEASURED_REPORTS) | set(_MEASURED_REPORT_BUILDS)
+    }
+
+
+def _report_measured(fixture: Path, work: Path, candidate: str) -> dict[str, Any]:
+    """The tool's report of ``candidate``, **measured once and handed out per arm**.
+
+    **Why the report is shared.** A full measurement costs about 2.8 seconds,
+    of which the checkout builds are about 2.0 -- one git subprocess per
+    checkout command, over a hundred of them per run -- and three arms read
+    the *same* measurement of the *same* fixture: the exposure of the four
+    sets, the dangling citations, and what the publish replaces. Each arm
+    asking the tool again pays the same 2.8 seconds to read the same report.
+
+    **The shared thing is a real measurement, not a saved one.** The report
+    in the memo is built by one real call of the tool against a real copy of
+    the fixture, and every arm receives a copy of *that* -- so an arm still
+    measures a tree the tool measured, and the mutation that hands every
+    arm a fresh build is the one the witness catches.
+
+    **The handed-out report is a copy, not the memo.** What one arm writes
+    into its report must not reach the memo the next arm is handed from, so
+    every handout is a fresh ``json`` round-trip of the measurement.
+    """
+    assert _BASETEMP is not None, "the base temp directory was not recorded"
+    key = f"{_BASETEMP}:{candidate}"
+    if key not in _MEASURED_REPORTS:
+        _MEASURED_REPORTS[key] = _report(fixture, work, candidate)
+        _MEASURED_REPORT_BUILDS[key] = 1
+    _MEASURED_REPORT_HANDOUTS[key] = _MEASURED_REPORT_HANDOUTS.get(key, 0) + 1
+
+    # A copy, not the memo: what one arm writes into its report must not
+    # reach the next arm's (witness above).
+    handed: Any = json.loads(json.dumps(_MEASURED_REPORTS[key]))
+    assert isinstance(handed, dict), "the measurement is not a JSON object"
+    return handed
+
+
+# ---------------------------------------------------------------------------
 # The arms
 # ---------------------------------------------------------------------------
 
@@ -705,7 +776,7 @@ def test_the_tool_measures_the_exposure_with_the_trees_own_rule(
     """
     fixture = tmp_path / "fixture"
     ids = _build_fixture(fixture)
-    report = _report(fixture, tmp_path / "work", ids["candidate"])
+    report = _report_measured(fixture, tmp_path / "work", ids["candidate"])
 
     today = report["today_exposure"]
     assert today["strict_runs"] >= 1, (
@@ -733,7 +804,7 @@ def test_the_tool_reports_the_exposure_of_the_tree_the_publish_leaves_behind(
     """
     fixture = tmp_path / "fixture"
     ids = _build_fixture(fixture)
-    report = _report(fixture, tmp_path / "work", ids["candidate"])
+    report = _report_measured(fixture, tmp_path / "work", ids["candidate"])
 
     # The branch that descends from the old line is the one the checklist
     # deletes, and the report says which branch that is.
@@ -776,7 +847,7 @@ def test_the_tool_reports_a_revision_that_only_a_doomed_branch_reaches(
     """
     fixture = tmp_path / "fixture"
     ids = _build_fixture(fixture)
-    report = _report(fixture, tmp_path / "work", ids["candidate"])
+    report = _report_measured(fixture, tmp_path / "work", ids["candidate"])
 
     dangling = report["dangling_citations"]
     assert dangling, (
@@ -808,7 +879,7 @@ def test_the_tool_names_what_the_publish_replaces_and_how_it_is_undone(
     """
     fixture = tmp_path / "fixture"
     ids = _build_fixture(fixture)
-    report = _report(fixture, tmp_path / "work", ids["candidate"])
+    report = _report_measured(fixture, tmp_path / "work", ids["candidate"])
 
     replacement = report["replacement"]
     assert replacement["old_tip"] == ids["main"], replacement
@@ -1887,3 +1958,79 @@ def test_a_write_into_one_fixtures_tree_is_invisible_to_another(tmp_path: Path) 
     first_head = _git(first, "rev-parse", "HEAD").strip()
     second_head = _git(second, "rev-parse", "HEAD").strip()
     assert first_head != second_head, "a commit made in one fixture reached another fixture's tree"
+
+
+# ---------------------------------------------------------------------------
+# The measured report, built once and handed out per arm
+# ---------------------------------------------------------------------------
+
+
+def test_the_measured_report_is_built_once_and_handed_out_per_arm(
+    tmp_path: Path,
+) -> None:
+    """The measurement is built once, and every arm gets a copy of it.
+
+    **Why this arm exists.** Three arms read the *same* measurement of the
+    *same* fixture -- the exposure of the four sets, the dangling
+    citations, and what the publish replaces -- and each one asking the
+    tool again pays about 2.8 seconds, of which the checkout builds are
+    about 2.0, to read the same report. So the report is measured once
+    and handed out, and this arm holds the accounting: one build, and at
+    least the two hands the arms make.
+
+    **The mutation.** Handing every arm a fresh build makes this arm red:
+    the build count rises past one.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+
+    first = _report_measured(fixture, tmp_path / "work", candidate)
+    second = _report_measured(fixture, tmp_path / "work2", candidate)
+
+    assert first == second, (
+        "the same measurement handed out twice differs: the channel is not "
+        "handing out one measurement"
+    )
+
+    assert _BASETEMP is not None, "the base temp directory was not recorded"
+    key = f"{_BASETEMP}:{candidate}"
+    accounting = measured_reports()[key]
+    assert accounting["builds"] == 1, (
+        f"the measurement was built {accounting['builds']} times; the channel "
+        "measures once and hands out"
+    )
+    assert accounting["handouts"] >= 2, (
+        f"the measurement was handed out {accounting['handouts']} times; the "
+        "arms share one measurement"
+    )
+
+
+def test_a_mutation_of_one_arm_report_reaches_no_other_arm(
+    tmp_path: Path,
+) -> None:
+    """What one arm writes into its report stays in that arm's report.
+
+    **The handed-out report is a copy, not the memo.** An arm that rewrote
+    its report -- a reader's notebook, a patched value, anything -- must
+    not reach the memo the next arm is handed from, or the next arm
+    would read the mutation as the measurement.
+
+    **The mutation.** Handing out the memo itself makes this arm red: the
+    mutation reaches the next handout.
+    """
+    fixture = tmp_path / "fixture"
+    ids = _build_fixture(fixture)
+    candidate = ids["candidate"]
+
+    first = _report_measured(fixture, tmp_path / "work", candidate)
+    first["today_exposure"]["strict_runs"] = 999
+
+    second = _report_measured(fixture, tmp_path / "work2", candidate)
+    assert second["today_exposure"]["strict_runs"] != 999, (
+        "a value one arm wrote into its report reached the next arm's; "
+        "the handed-out report is the memo, not a copy of it"
+    )
+    assert second["today_exposure"]["strict_runs"] >= 1, (
+        "the second handout is not the measurement: the channel handed out a mutated report"
+    )
