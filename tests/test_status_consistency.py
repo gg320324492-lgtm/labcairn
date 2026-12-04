@@ -2312,6 +2312,15 @@ def _derive_live_candidates() -> dict[Path, tuple[int, int]]:
 _ANCHORED_EXCLUSIONS: Final[tuple[tuple[str, str], ...]] = (
     ("docs/adr/", "dated record: keeps its line numbers and gains a dated reading instead"),
     ("docs/acceptance/", "dated record: keeps its line numbers and gains a dated reading instead"),
+    # **A `docs/ci/` reading is the same species as an acceptance record:** it
+    # names a commit it measured and keeps the pointers it quoted at that
+    # commit, so a later edit to a cited file would make a current-line
+    # reading red over a sentence that was true when written. The directory
+    # did not have this rule until `type-check-scope-shard-reading-2026-12-04`
+    # arrived: its one markdown link made the candidate reader count it as a
+    # live pointer even though the document declares no anchored line
+    # pointers, and both shards went red on 2026-12-04.
+    ("docs/ci/", "dated reading: keeps its pointers and gains a dated reading instead"),
     ("docs/handoff/CURRENT.md", "dated log: every one of its pointers sits inside a dated entry"),
 )
 
