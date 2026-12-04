@@ -49,6 +49,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 import pytest
 from test_cli_support import run_cli
@@ -59,6 +60,23 @@ from labcairn.cli.workspace import (
     locate,
     read_config,
 )
+
+
+class CliResult(Protocol):
+    """What a launcher's ``init`` produced, as far as this module reads it.
+
+    A protocol rather than either launcher's own type: ``test_cli_support``
+    returns a ``CliResult`` dataclass and ``test_developer_launch`` returns
+    the ``subprocess.CompletedProcess`` it launched, and all this module asks
+    of either is that it succeeded and said why if it did not.
+    """
+
+    @property
+    def returncode(self) -> int: ...
+
+    @property
+    def stderr(self) -> str: ...
+
 
 #: The template directory names, under the run's base temp directory.
 PLAIN_TEMPLATE_NAME = "cli-workspace-template"
@@ -93,6 +111,12 @@ _TEMPLATES: dict[str, Path] = {}
 INGESTED_TEMPLATE_BUILDS = 0
 INGESTED_TEMPLATE_COPIES = 0
 
+#: How many workspaces the plain template has handed out as copies. The
+#: isolation witness in ``tests/test_developer_launch.py`` reads it: a fixture
+#: that built a workspace per test instead of copying one leaves it where it
+#: was while that test's own setup paid for an ``init``.
+PLAIN_TEMPLATE_COPIES = 0
+
 
 def inits() -> int:
     """How many ``init`` runs this process has made."""
@@ -114,10 +138,29 @@ def ingested_template_copies() -> int:
     return INGESTED_TEMPLATE_COPIES
 
 
-def make_workspace(root: Path) -> Path:
-    """A workspace the CLI itself made, at *root*."""
+def plain_template_copies() -> int:
+    """How many copies of the plain template have been handed out."""
+    return PLAIN_TEMPLATE_COPIES
+
+
+def _default_build(root: Path) -> CliResult:
+    """*root*, initialised by this module's ``run_cli``."""
+    return run_cli("--workspace", str(root), "init")
+
+
+def make_workspace(
+    root: Path,
+    build: Callable[[Path], CliResult] | None = None,
+) -> Path:
+    """A workspace the CLI itself made, at *root*.
+
+    *build* is the function that runs ``init``. It defaults to this module's
+    :func:`run_cli`, and a file that launches the console script its own way
+    passes its own -- the tree ``init`` leaves behind is the same tree either
+    way, and the way the command was run is that file's business.
+    """
     global _INITS
-    result = run_cli("--workspace", str(root), "init")
+    result = (build or _default_build)(root)
     _INITS += 1
     assert result.returncode == 0, f"init failed: {result.stderr}"
     return root
@@ -154,7 +197,9 @@ def copy_workspace(template: Path, target: Path) -> Path:
     writing 831 KB, rather than the price of building the schema, the policy
     and the configuration again.
     """
+    global PLAIN_TEMPLATE_COPIES
     shutil.copytree(template, target)
+    PLAIN_TEMPLATE_COPIES += 1
     return target
 
 
@@ -182,9 +227,18 @@ def _template(
     return _TEMPLATES[key]
 
 
-def plain_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A workspace with no task in it, built once for this run."""
-    return _template(tmp_path_factory, PLAIN_TEMPLATE_NAME, make_workspace)
+def plain_template(
+    tmp_path_factory: pytest.TempPathFactory,
+    build: Callable[[Path], CliResult] | None = None,
+) -> Path:
+    """A workspace with no task in it, built once for this run.
+
+    *build* is passed on to :func:`make_workspace`, for a file that runs
+    ``init`` its own way.
+    """
+    return _template(
+        tmp_path_factory, PLAIN_TEMPLATE_NAME, lambda root: make_workspace(root, build)
+    )
 
 
 def task_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
