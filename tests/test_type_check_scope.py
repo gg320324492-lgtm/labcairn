@@ -249,16 +249,28 @@ def test_the_type_checker_is_clean_over_its_scope(repo_root: Path) -> None:
     the ``lint`` job (one job, no matrix, ``ubuntu-latest``) runs the same
     command on Linux, and the two readings are not the same reading.
 
-    The tree records why, in ``src/labcairn/editing/evidence.py``: a
-    checker running on Linux constant-folds ``sys.platform`` and judges a
-    Windows-only import unreachable, so ``winreg``'s two-arm ``type:
-    ignore`` is *used* there and *unused* here. Measured on this machine,
-    2026-12-04: deleting the ``unused-ignore`` arm of that ignore turns
-    this test red in 2.38 s (``Unused "type: ignore" comment``) while the
-    same deletion stays invisible to the ``lint`` job's Linux reading —
-    typeshed's ``winreg.pyi`` is gated behind ``if sys.platform ==
-    "win32"``, so on Linux the import-unreachable arm is the one that
-    fires. **A reading that differs between the platforms is a reading the
+    The tree records why, in ``src/labcairn/editing/evidence.py``: on
+    Linux the whole ``winreg`` module is empty — typeshed's ``winreg.pyi``
+    is gated behind ``if sys.platform == "win32"`` — so the *use sites* of
+    ``winreg`` are not type-checked there at all, while on Windows the
+    real signatures apply. Measured on this machine, 2026-12-04, with
+    ``--platform linux`` and a fresh cache (the simulation flips the stub
+    gate: a bare use of ``winreg.OpenKey`` reads clean on Windows and
+    ``attr-defined`` under the simulation):
+
+    * a use-site mutation — ``OpenKey``'s second argument typed ``int``
+      where the signature wants ``str | None`` — turns this test red on
+      Windows (``arg-type``) and stays invisible to the Linux reading,
+      because on Linux the call is not checked;
+    * deleting the ``unused-ignore`` arm of the import-line ignore turns
+      this test red on Windows in about 2.4 s; under the Linux
+      simulation the same deletion is *also* visible (``unused-ignore`` —
+      the arm is a self-suppression arm, not a platform-filtered one;
+      ``import-unreachable`` is not a code this mypy reports), so that
+      particular mutation is not what separates the platforms. What
+      separates them is the use-site checking above.
+
+    **A reading that differs between the platforms is a reading the
     Linux-only job cannot witness**, and this test is the witness of the
     Windows one.
 
