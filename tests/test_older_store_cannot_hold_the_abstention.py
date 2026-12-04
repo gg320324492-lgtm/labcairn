@@ -43,6 +43,7 @@ at ``0034``, from the tree's own migrations.
 from __future__ import annotations
 
 import re
+import shutil
 import sqlite3
 from pathlib import Path
 from typing import Final
@@ -131,6 +132,100 @@ def _store_at(revision: str, path: Path) -> Path:
     return path
 
 
+# --------------------------------------------------------------------------- #
+# The 0034 template: built once per run, copied per test
+# --------------------------------------------------------------------------- #
+
+#: How many times this process has built each template, and how many copies of
+#: the ``0034`` one have been handed out. The witnesses at the end of this file
+#: read them: a fixture that went back to building per test makes the first
+#: grow past one, and handing out the template itself leaves the second where
+#: it was.
+#:
+#: Module-level rather than a fixture's scope, because a fixture imported into
+#: several modules is several fixtures as far as pytest is concerned.
+_0034_BUILDS = 0
+_0034_COPIES = 0
+_0035_BUILDS = 0
+
+#: The templates built so far in this run, by their absolute path.
+_TEMPLATES: dict[str, Path] = {}
+
+
+def _template(
+    tmp_path_factory: pytest.TempPathFactory,
+    name: str,
+    revision: str,
+) -> Path:
+    """The template *name*, a store at *revision*, built once per run.
+
+    The base temp directory is the run's own, and pytest clears it on the
+    way in, so a template found here was built by this run.
+    """
+    root = tmp_path_factory.getbasetemp() / name
+    key = str(root)
+    if key not in _TEMPLATES:
+        root.mkdir(parents=True, exist_ok=True)
+        _store_at(revision, root / f"store{revision.removeprefix('0')}.db")
+        if revision == PREVIOUS_REVISION:
+            global _0034_BUILDS
+            _0034_BUILDS += 1
+        else:
+            global _0035_BUILDS
+            _0035_BUILDS += 1
+        _TEMPLATES[key] = root / f"store{revision.removeprefix('0')}.db"
+    return _TEMPLATES[key]
+
+
+def _copy_of(template: Path, target: Path) -> Path:
+    """*target*, a copy of *template*.
+
+    The copy is the point: each test gets its own store for the price of
+    ``shutil.copy2``, and a write into one is invisible to the next. A hard
+    link would be one file under two names, and the first test that wrote
+    would be writing into the template the next test copies from.
+    """
+    global _0034_COPIES
+    shutil.copy2(template, target)
+    if db_migrations.current_revision(template) == PREVIOUS_REVISION:
+        _0034_COPIES += 1
+    return target
+
+
+@pytest.fixture(scope="session")
+def store_at_0034(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A store at ``0034`` built once per run, copied per test.
+
+    **Why a template.** :func:`_store_at` builds from the tree's own
+    migrations, and a build to ``0034`` costs about a second on this
+    machine and rather more on a CI runner. Before the template existed
+    this file paid it once per test -- nine times over, for stores that
+    differ from one another in no byte the tests read. The copy is
+    ``shutil.copy2``: a real copy, so a write into one test's store is
+    invisible to the next.
+
+    **Why the template is built to ``0034`` and not downgraded from
+    ``0035``.** Measured on this tree on 2026-12-04: a store downgraded
+    from ``0035`` to ``0034`` declares a *different* constraint set on
+    ``feedback_events``, ``guidance_rules`` and ``source_anchors`` from a
+    store built directly to ``0034`` -- the downgrade recreates those
+    tables rather than restoring their earlier DDL. The ``events`` table
+    happens to be identical on both paths, but a template is only the
+    true ``0034`` if it was built there.
+    """
+    return _template(tmp_path_factory, "older-store-0034", PREVIOUS_REVISION)
+
+
+@pytest.fixture(scope="session")
+def store_at_0035(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A store at ``0035`` built once per run, copied per test.
+
+    The negative control's own template: the two tests that need the
+    tree's head store each built one before the template existed.
+    """
+    return _template(tmp_path_factory, "older-store-0035", REVISION)
+
+
 def _the_ddl(db: Path) -> str:
     """The ``events`` table's DDL, as the store declares it."""
     connection = sqlite3.connect(db)
@@ -190,7 +285,10 @@ def _write_an_abstention(db: Path) -> None:
 # --------------------------------------------------------------------------- #
 
 
-def test_a_store_at_0034_cannot_hold_the_abstention(tmp_path: Path) -> None:
+def test_a_store_at_0034_cannot_hold_the_abstention(
+    tmp_path: Path,
+    store_at_0034: Path,
+) -> None:
     """**The gap, in one assertion: the write is refused.**
 
     A store stamped at ``0034`` refuses an event of type
@@ -202,7 +300,7 @@ def test_a_store_at_0034_cannot_hold_the_abstention(tmp_path: Path) -> None:
     different constraint fired first, so the witness would be measuring
     the wrong refusal).
     """
-    db = _store_at(PREVIOUS_REVISION, tmp_path / "store0034.db")
+    db = _copy_of(store_at_0034, tmp_path / "store0034.db")
 
     with pytest.raises(sqlite3.IntegrityError) as caught:
         _write_an_abstention(db)
@@ -214,6 +312,8 @@ def test_a_store_at_0034_cannot_hold_the_abstention(tmp_path: Path) -> None:
 
 def test_the_store_at_0035_holds_what_the_store_at_0034_refuses(
     tmp_path: Path,
+    store_at_0034: Path,
+    store_at_0035: Path,
 ) -> None:
     """**The negative control: the same write, one revision later.**
 
@@ -225,8 +325,8 @@ def test_the_store_at_0035_holds_what_the_store_at_0034_refuses(
     for something else), or the store at ``0034`` accepting it (the two
     stores are the same store and the gap is not where it is said to be).
     """
-    refused = _store_at(PREVIOUS_REVISION, tmp_path / "store0034.db")
-    accepted = _store_at(REVISION, tmp_path / "store0035.db")
+    refused = _copy_of(store_at_0034, tmp_path / "store0034.db")
+    accepted = _copy_of(store_at_0035, tmp_path / "store0035.db")
 
     with pytest.raises(sqlite3.IntegrityError):
         _write_an_abstention(refused)
@@ -242,7 +342,11 @@ def test_the_store_at_0035_holds_what_the_store_at_0034_refuses(
     assert rows == [(ABSTENTION_TYPE,)], rows
 
 
-def test_the_abstention_is_the_whole_of_the_gap(tmp_path: Path) -> None:
+def test_the_abstention_is_the_whole_of_the_gap(
+    tmp_path: Path,
+    store_at_0034: Path,
+    store_at_0035: Path,
+) -> None:
     """**The gap is one event type, and the records may say so.**
 
     The tree's records say the vocabulary has "34 types now". If the two
@@ -253,8 +357,8 @@ def test_the_abstention_is_the_whole_of_the_gap(tmp_path: Path) -> None:
     **Red by:** the two stores differing by anything else (a table, an
     index, a second event type).
     """
-    before = _store_at(PREVIOUS_REVISION, tmp_path / "store0034.db")
-    after = _store_at(REVISION, tmp_path / "store0035.db")
+    before = _copy_of(store_at_0034, tmp_path / "store0034.db")
+    after = _copy_of(store_at_0035, tmp_path / "store0035.db")
 
     added = _the_vocabulary(after) - _the_vocabulary(before)
     removed = _the_vocabulary(before) - _the_vocabulary(after)
@@ -262,7 +366,10 @@ def test_the_abstention_is_the_whole_of_the_gap(tmp_path: Path) -> None:
     assert removed == set(), f"the gap removes {sorted(removed)}"
 
 
-def test_the_abstention_is_an_annotation_and_not_an_attempt(tmp_path: Path) -> None:
+def test_the_abstention_is_an_annotation_and_not_an_attempt(
+    tmp_path: Path,
+    store_at_0035: Path,
+) -> None:
     """**The event is an annotation, and the store says so.**
 
     It must not name a Run, must not name an Operation, and must not carry
@@ -275,7 +382,7 @@ def test_the_abstention_is_an_annotation_and_not_an_attempt(tmp_path: Path) -> N
     name a run), or the abstention moving into a "must" set (the event
     could then carry a transition).
     """
-    db = _store_at(REVISION, tmp_path / "store0035.db")
+    db = _copy_of(store_at_0035, tmp_path / "store0035.db")
 
     for name in ANNOTATION_CONSTRAINTS:
         constraint = _the_constraint(db, name)
@@ -287,6 +394,8 @@ def test_the_abstention_is_an_annotation_and_not_an_attempt(tmp_path: Path) -> N
 
 def test_the_older_store_declares_thirty_three_types_and_not_thirty_four(
     tmp_path: Path,
+    store_at_0034: Path,
+    store_at_0035: Path,
 ) -> None:
     """**The number a record may quote about the older store.**
 
@@ -302,8 +411,8 @@ def test_the_older_store_declares_thirty_three_types_and_not_thirty_four(
     the wrong reason), or the two counts becoming equal (the gap has
     closed, and the whole premise of this file is gone).
     """
-    before = _store_at(PREVIOUS_REVISION, tmp_path / "store0034.db")
-    after = _store_at(REVISION, tmp_path / "store0035.db")
+    before = _copy_of(store_at_0034, tmp_path / "store0034.db")
+    after = _copy_of(store_at_0035, tmp_path / "store0035.db")
 
     assert len(_the_vocabulary(before)) == 33, (
         f"the store at 0034 declares {len(_the_vocabulary(before))} types, not 33"
@@ -320,6 +429,7 @@ def test_the_older_store_declares_thirty_three_types_and_not_thirty_four(
 
 def test_the_mentor_loop_leaves_a_reader_at_0034_with_no_result(
     tmp_path: Path,
+    store_at_0034: Path,
 ) -> None:
     """**The product's own path, on a store at ``0034``, gives nothing.**
 
@@ -341,9 +451,11 @@ def test_the_mentor_loop_leaves_a_reader_at_0034_with_no_result(
     said to be), or the loop raising something other than the constraint
     (the witness would be measuring a different failure).
     """
-    # **A store at 0034, built here, and a chain over it.** The fixture's
-    # own helper migrates to head, so the store is stamped back afterwards.
-    from alembic import command as alembic_command
+    # **A store at 0034, a copy of the run's template, and a chain over it.**
+    # The template is built to 0034 directly rather than downgraded from
+    # 0035: a downgrade recreates three tables with a different constraint
+    # set (see the template fixture's docstring), so it would not be the
+    # store this file is about.
     from feedback_chain_fixtures import MOMENT, build_chain
     from store_support import db_path_for
 
@@ -356,13 +468,7 @@ def test_the_mentor_loop_leaves_a_reader_at_0034_with_no_result(
     from labcairn.roles.spec import FORBIDDEN_ACTIONS, define_role_spec
     from labcairn.security.capabilities import CapabilityId
 
-    db = db_path_for(tmp_path)
-    config = db_migrations.alembic_config(db)
-    config.set_main_option("sqlalchemy.url", f"sqlite:///{db}")
-    alembic_command.upgrade(config, REVISION)
-    assert db_migrations.current_revision(db) == REVISION
-    alembic_command.downgrade(config, PREVIOUS_REVISION)
-    assert db_migrations.current_revision(db) == PREVIOUS_REVISION
+    db = _copy_of(store_at_0034, db_path_for(tmp_path))
 
     from labcairn.db.repository import TaskStore
     from labcairn.db.session import create_db_engine, create_session_factory
@@ -542,4 +648,156 @@ def test_the_record_does_not_quote_the_trees_own_vocabulary_as_the_older_stores(
     )
     assert found[0] == "33", (
         f"{record} says the store at 0034 declared {found[0]} types; it declared 33"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# The witnesses for the template itself
+# --------------------------------------------------------------------------- #
+
+
+def test_the_0034_template_is_built_once_and_copied_per_test(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """**The template's two counters, read by a witness.**
+
+    Asking for the ``0034`` template twice must not build it twice, and
+    asking for a copy must not hand out the template itself. A fixture that
+    went back to building per test makes the first counter grow past one;
+    handing out the template makes the second disagree with what a test
+    can see in its own store.
+
+    **Red by:** the template being rebuilt per test (the first counter
+    grows), or the template being handed out (a test's store is the
+    template's file, so its writes would land in the next test's).
+    """
+    global _0034_BUILDS, _0034_COPIES
+    builds_before, copies_before = _0034_BUILDS, _0034_COPIES
+
+    # The helper is this module's own, so the counters it moves are the
+    # ones the fixture moves.
+    first = _template(tmp_path_factory, "witness-0034", PREVIOUS_REVISION)
+    second = _template(tmp_path_factory, "witness-0034", PREVIOUS_REVISION)
+    assert second == first
+    assert _0034_BUILDS - builds_before == 1, "asking for the template a second time built it again"
+
+    handed = _copy_of(first, tmp_path_factory.getbasetemp() / "handed.db")
+    assert handed != first, "the helper handed out the template itself, not a copy"
+
+    # **A write into the handed copy is invisible to the next one.** The
+    # row written is one the older store does accept -- an annotation type,
+    # whose constraints place no run, stage or operation on it -- so the
+    # write succeeds and the next copy, made from the template, does not
+    # carry it. The type is found by trying, not by naming: a vocabulary
+    # fact this witness should not have to know.
+    accepted_types = _the_types_the_store_accepts(handed)
+    assert accepted_types, (
+        "no vocabulary type the older store accepts -- the isolation "
+        "witness has nothing it can write"
+    )
+    accepted_type = accepted_types[0]
+
+    # The write itself, kept this time.
+    connection = sqlite3.connect(handed)
+    try:
+        connection.execute(
+            "INSERT INTO events (seq, event_id, task_id, run_id, stage_id,"
+            " operation_id, type, from_state, to_state, schema_version,"
+            " occurred_at, document, payload)"
+            " VALUES (1, 'ev-1', 'task-1', NULL, NULL, NULL, ?,"
+            " NULL, NULL, 1, '2026-11-29T00:00:00Z', 'doc',"
+            ' \'{"project_id": "p"}\')',
+            (accepted_type,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    next_copy = _copy_of(first, tmp_path_factory.getbasetemp() / "next.db")
+    connection = sqlite3.connect(next_copy)
+    try:
+        rows = connection.execute(
+            "SELECT type FROM events WHERE type = ?", (accepted_type,)
+        ).fetchall()
+    finally:
+        connection.close()
+    assert rows == [], f"the write into one copy was visible in the next: {rows}"
+
+    assert _0034_COPIES - copies_before == 2, "the two copies were not both copies of the template"
+
+
+def _the_types_the_store_accepts(db: Path) -> list[str]:
+    """The vocabulary types *db* accepts with no run, stage or operation.
+
+    The isolation witness needs a row the older store does accept, so it
+    tries each vocabulary type in turn on one connection, and rolls every
+    write back: the store is left as it was.
+    """
+    accepted: list[str] = []
+    connection = sqlite3.connect(db)
+    try:
+        for event_type in sorted(_the_vocabulary(db)):
+            try:
+                connection.execute(
+                    "INSERT INTO events (seq, event_id, task_id, run_id,"
+                    " stage_id, operation_id, type, from_state, to_state,"
+                    " schema_version, occurred_at, document, payload)"
+                    " VALUES (1, 'ev-1', 'task-1', NULL, NULL, NULL, ?,"
+                    " NULL, NULL, 1, '2026-11-29T00:00:00Z', 'doc',"
+                    ' \'{"project_id": "p"}\')',
+                    (event_type,),
+                )
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                continue
+            connection.rollback()
+            accepted.append(event_type)
+    finally:
+        connection.close()
+    return accepted
+
+
+def test_the_0034_template_is_a_store_at_0034(
+    tmp_path: Path,
+    store_at_0034: Path,
+) -> None:
+    """**The template is the store this file is about.**
+
+    The witnesses above read the template's counters; this one reads the
+    template itself. A template built to the wrong revision, or built by a
+    path that is not the tree's own migrations, would hand out a store
+    whose vocabulary the file's claims do not match -- and every other
+    witness in this file would still pass, because they all read copies.
+
+    **Red by:** the template's revision not being ``0034``, its vocabulary
+    not being the 33 types the older store declares, or its ``events`` DDL
+    differing from a store built directly to ``0034``.
+    """
+    db = store_at_0034
+
+    assert db_migrations.current_revision(db) == PREVIOUS_REVISION, (
+        f"the template is at {db_migrations.current_revision(db)}, not {PREVIOUS_REVISION}"
+    )
+    assert len(_the_vocabulary(db)) == 33, (
+        f"the template declares {len(_the_vocabulary(db))} types, not 33"
+    )
+
+    # **And its DDL is a directly-built store's DDL.** A downgrade from
+    # ``0035`` would pass the two assertions above and still not be the
+    # store: it recreates three tables with a different constraint set.
+    # The events table is identical on both paths, so the comparison is
+    # made against a store built here, directly, at ``0034``.
+    built = _store_at(PREVIOUS_REVISION, tmp_path / "witness-built.db")
+
+    def _ddl(path: Path) -> str:
+        connection = sqlite3.connect(path)
+        try:
+            row = connection.execute(EVENTS_DDL).fetchone()
+        finally:
+            connection.close()
+        assert row is not None, "the store declares no events table"
+        return str(row[0])
+
+    assert _ddl(db) == _ddl(built), (
+        "the template's events DDL differs from a store built directly at 0034"
     )

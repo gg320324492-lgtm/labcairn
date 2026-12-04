@@ -80,7 +80,7 @@ from typing import Final
 from labcairn.evidence.cite_support import LocationResolution, SourceIndex, Verdict
 from labcairn.evidence.record import EvidenceRecord
 from labcairn.evidence.states import CheckKind, CheckOutcome, EvidenceKind
-from labcairn.sources.locators import describe_locator
+from labcairn.sources.locators import SourceLocator, describe_locator
 from labcairn.sources.quantity import NumericReading, read_number
 
 __all__ = ["C3_CHECKER_ID", "NumericReading", "check_numeric_consistency", "read_number"]
@@ -147,10 +147,19 @@ def check_numeric_consistency(record: EvidenceRecord, *, index: SourceIndex) -> 
             f"{len(record.anchor_ids)} anchor(s): {'; '.join(unclear)}",
         )
 
+    # The pass names where it read, too: a reader who wants to re-check an
+    # agreeing number needs the addresses as much as a reader of a refusal
+    # does, and the per-branch details above are not part of this verdict.
+    addresses = [
+        describe_locator(anchor.locator)
+        for anchor_id in record.anchor_ids
+        if (anchor := index.load_anchor(anchor_id)) is not None
+    ]
+    where = f"; re-read at {', '.join(addresses)}" if addresses else ""
     return _verdict(
         CheckOutcome.PASS,
         f"value {value} matches every cited anchor within the declared tolerance "
-        f"of {record.tolerance}",
+        f"of {record.tolerance}{where}",
     )
 
 
@@ -180,7 +189,8 @@ def _read_one(
     if content is None:
         return (
             CheckOutcome.FAIL,
-            f"anchor {anchor_id!r} is registered but yields no content",
+            f"anchor {anchor_id!r} is registered but yields no content at "
+            f"{describe_locator(anchor.locator)}",
         )
 
     if content.resolution is LocationResolution.UNRESOLVABLE:
@@ -194,61 +204,73 @@ def _read_one(
     if content.resolution is LocationResolution.UNADDRESSABLE:
         return (
             CheckOutcome.INDETERMINATE,
-            f"anchor {anchor_id!r} points at material that cannot be read, so the "
-            f"cell behind the number is unknown. That is not a disagreement; it is "
-            f"a comparison that could not be made",
+            f"anchor {anchor_id!r} at {describe_locator(anchor.locator)} points at "
+            f"material that cannot be read, so the cell behind the number is "
+            f"unknown. That is not a disagreement; it is a comparison that could "
+            f"not be made",
         )
 
-    return _compare(content.text or "", anchor_id, value, declared_unit, tolerance)
+    return _compare(content.text or "", anchor_id, anchor.locator, value, declared_unit, tolerance)
 
 
 def _compare(
     text: str,
     anchor_id: str,
+    locator: SourceLocator,
     value: float,
     declared_unit: str | None,
     tolerance: float | None,
 ) -> tuple[CheckOutcome, str]:
-    """Compare one anchored segment against the record's value."""
+    """Compare one anchored segment against the record's value.
+
+    *locator* is threaded in alongside the anchor id because every refusal this
+    function can raise is about *where* C3 looked: a reader told only the anchor
+    id must go find the address by hand, and a refusal that does not name the
+    address it read is a refusal about an unnamed place.
+    """
+    address = describe_locator(locator)
     reading = read_number(text)
     if reading.value is None:
         return (
             CheckOutcome.INDETERMINATE,
-            f"anchor {anchor_id!r} holds {reading.raw!r}, which is not a single "
-            f"quantity C3 can read. Nothing contradicts the record; the comparison "
-            f"is simply not available at this address",
+            f"anchor {anchor_id!r} at {address} holds {reading.raw!r}, which is "
+            f"not a single quantity C3 can read. Nothing contradicts the record; "
+            f"the comparison is simply not available at this address",
         )
 
-    unit_verdict = _compare_units(declared_unit, reading, anchor_id)
+    unit_verdict = _compare_units(declared_unit, reading, anchor_id, locator)
     if unit_verdict is not None:
         return unit_verdict
 
     if tolerance is None:
         return (
             CheckOutcome.INDETERMINATE,
-            f"anchor {anchor_id!r} reads {reading.value} and the record claims "
-            f"{value}. No tolerance was declared, so C3 will not assert exact "
-            f"equality on a comparison nobody specified",
+            f"anchor {anchor_id!r} at {address} reads {reading.value} and the "
+            f"record claims {value}. No tolerance was declared, so C3 will not "
+            f"assert exact equality on a comparison nobody specified",
         )
 
     difference = abs(reading.value - value)
     if difference <= tolerance:
         return (
             CheckOutcome.PASS,
-            f"anchor {anchor_id!r} reads {reading.value}; the record claims "
-            f"{value}, a difference of {difference} within the declared tolerance "
-            f"of {tolerance}",
+            f"anchor {anchor_id!r} at {address} reads {reading.value}; the "
+            f"record claims {value}, a difference of {difference} within the "
+            f"declared tolerance of {tolerance}",
         )
     return (
         CheckOutcome.FAIL,
-        f"anchor {anchor_id!r} reads {reading.value} but the record claims "
-        f"{value}: a difference of {difference} exceeds the declared tolerance of "
-        f"{tolerance}",
+        f"anchor {anchor_id!r} at {address} reads {reading.value} but the "
+        f"record claims {value}: a difference of {difference} exceeds the "
+        f"declared tolerance of {tolerance}",
     )
 
 
 def _compare_units(
-    declared: str | None, reading: NumericReading, anchor_id: str
+    declared: str | None,
+    reading: NumericReading,
+    anchor_id: str,
+    locator: SourceLocator,
 ) -> tuple[CheckOutcome, str] | None:
     """Adjudicate the declared unit against the one the source states.
 
@@ -280,11 +302,12 @@ def _compare_units(
     if wanted == observed:
         return None
 
+    address = describe_locator(locator)
     return (
         CheckOutcome.FAIL,
-        f"anchor {anchor_id!r} reads {reading.raw!r}, whose unit is {observed!r}, "
-        f"but the record declares {wanted!r}. C3 compares unit tokens as written "
-        f"and does not convert between units",
+        f"anchor {anchor_id!r} at {address} reads {reading.raw!r}, whose unit is "
+        f"{observed!r}, but the record declares {wanted!r}. C3 compares unit "
+        f"tokens as written and does not convert between units",
     )
 
 

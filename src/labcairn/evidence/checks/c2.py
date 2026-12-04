@@ -59,6 +59,7 @@ from labcairn.evidence.cite_support import (
 from labcairn.evidence.normalize import normalize
 from labcairn.evidence.record import EvidenceRecord
 from labcairn.evidence.states import CheckKind, CheckOutcome, NormalizationProfile
+from labcairn.sources.locators import describe_locator
 
 __all__ = ["C2_CHECKER_ID", "QuotationMatch", "check_quotation_support", "quotation_match"]
 
@@ -143,6 +144,11 @@ def quotation_match(record: EvidenceRecord, *, index: SourceIndex) -> QuotationM
         )
 
     located: list[str] = []
+    #: The addresses the located spans came from, kept beside the texts so the
+    #: final refusal can name *where* the quotation was looked for. A refusal
+    #: that says "not found" without saying where leaves the reader nothing to
+    #: check, and the anchor id alone is not an address.
+    located_at: list[str] = []
     for anchor_id in record.anchor_ids:
         anchor = index.load_anchor(anchor_id)
         if anchor is None:
@@ -157,25 +163,28 @@ def quotation_match(record: EvidenceRecord, *, index: SourceIndex) -> QuotationM
             return QuotationMatch(
                 outcome=CheckOutcome.FAIL,
                 profile=NormalizationProfile.EXACT,
-                detail=f"anchor {anchor_id!r} is registered but yields no content",
+                detail=f"anchor {anchor_id!r} is registered but yields no content "
+                f"at {describe_locator(anchor.locator)}",
             )
         if content.resolution is LocationResolution.UNRESOLVABLE:
             return QuotationMatch(
                 outcome=CheckOutcome.FAIL,
                 profile=NormalizationProfile.EXACT,
-                detail=f"anchor {anchor_id!r} does not resolve, so the quotation "
-                f"cannot be located. Nothing is compared in its place",
+                detail=f"anchor {anchor_id!r} at {describe_locator(anchor.locator)} "
+                f"does not resolve, so the quotation cannot be located. Nothing "
+                f"is compared in its place",
             )
         if content.resolution is LocationResolution.UNADDRESSABLE:
             return QuotationMatch(
                 outcome=CheckOutcome.INDETERMINATE,
                 profile=NormalizationProfile.EXACT,
-                detail=f"anchor {anchor_id!r} points at material that cannot be "
-                f"read, so no comparison was possible. The profile recorded here "
-                f"is the strictest one; it names the attempt, not a comparison "
-                f"that ran",
+                detail=f"anchor {anchor_id!r} at {describe_locator(anchor.locator)} "
+                f"points at material that cannot be read, so no comparison was "
+                f"possible. The profile recorded here is the strictest one; it "
+                f"names the attempt, not a comparison that ran",
             )
         located.append(content.text or "")
+        located_at.append(f"{anchor_id} at {describe_locator(anchor.locator)}")
 
     for profile in LADDER:
         quote = normalize(record.extracted_span, profile).text
@@ -198,9 +207,10 @@ def quotation_match(record: EvidenceRecord, *, index: SourceIndex) -> QuotationM
     return QuotationMatch(
         outcome=CheckOutcome.FAIL,
         profile=LADDER[-1],
-        detail=f"the quoted span does not appear in any located span, even under "
-        f"the most lenient profile ({LADDER[-1].value}). The located text does "
-        f"not contain it",
+        detail="the quoted span does not appear in any located span"
+        + (f" ({', '.join(located_at)})" if located_at else "")
+        + f", even under the most lenient profile ({LADDER[-1].value}). The "
+        f"located text does not contain it",
     )
 
 

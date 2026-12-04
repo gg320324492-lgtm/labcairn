@@ -1,7 +1,7 @@
 """`tests/test_cli.py`'s section, split out for the shard partition.
 
 The section is byte-identical to the monolith's; the rig comes from
-`test_cli_support`.
+`test_cli_support`, and the workspace comes from `cli_workspace_templates`.
 """
 
 from __future__ import annotations
@@ -11,25 +11,22 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cli_workspace_templates import (
+    task_id as _task_id_fixture,
+)
+from cli_workspace_templates import (
+    workspace as _workspace_fixture,
+)
 from test_cli_support import (
     _SOURCE_ID,
     _context,
     run_cli,
 )
 from test_cli_support import (
-    artifacts as _artifacts_fixture,
-)
-from test_cli_support import (
     material as _material_fixture,
 )
 from test_cli_support import (
     source_id as _source_id_fixture,
-)
-from test_cli_support import (
-    task_id as _task_id_fixture,
-)
-from test_cli_support import (
-    workspace as _workspace_fixture,
 )
 from typer.main import get_command
 
@@ -41,14 +38,9 @@ from labcairn.application.tasks import TaskState
 from labcairn.cli.commands import EXIT_REFUSED, app
 from labcairn.runtime.lifecycle import Task
 
-artifacts = _artifacts_fixture
-material = _material_fixture
-source_id = _source_id_fixture
-task_id = _task_id_fixture
-workspace = _workspace_fixture
-
-
-artifacts = _artifacts_fixture
+#: The workspace fixtures come from ``cli_workspace_templates``: the CLI runs
+#: ``init`` once for the run and each test is handed a copy. ``material`` and
+#: ``source_id`` stay here, built on the workspace each test was handed.
 material = _material_fixture
 source_id = _source_id_fixture
 task_id = _task_id_fixture

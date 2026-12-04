@@ -94,7 +94,7 @@ one case they are *already written for this work order specifically*.
   refusing prose, two figures and thousands separators, for a measured reason
   recorded in its docstring.
 - **The unit discipline is already decided.** C3 compares unit *tokens as
-  written* and never converts (`src/labcairn/evidence/checks/c3.py:250` — `def _compare_units(`): `kg` against `g` fails, and so does
+  written* and never converts (`src/labcairn/evidence/checks/c3.py:269` — `def _compare_units(`): `kg` against `g` fails, and so does
   `kg` against `kilograms`, with the detail naming both tokens.
 
 ### 1.3 Explicitly NOT in LC-P1-10

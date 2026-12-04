@@ -138,6 +138,16 @@ def ingested_template_copies() -> int:
     return INGESTED_TEMPLATE_COPIES
 
 
+def suggest_ingested_template_builds() -> int:
+    """How many suggest-ingested templates this process has built."""
+    return SUGGEST_INGESTED_TEMPLATE_BUILDS
+
+
+def suggest_ingested_template_copies() -> int:
+    """How many copies of the suggest-ingested template have been handed out."""
+    return SUGGEST_INGESTED_TEMPLATE_COPIES
+
+
 def plain_template_copies() -> int:
     """How many copies of the plain template have been handed out."""
     return PLAIN_TEMPLATE_COPIES
@@ -304,6 +314,74 @@ def ingested_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return _template(tmp_path_factory, INGESTED_TEMPLATE_NAME, make_ingested_workspace)
 
 
+def make_suggest_ingested_workspace(root: Path) -> Path:
+    """A workspace with the suggest material ingested, at *root*.
+
+    The same shape as :func:`make_ingested_workspace` -- one task, one real
+    ingestion subprocess -- with the material under the subject the grant's
+    scope names, because the transmit gate checks the request's path against
+    that scope and a material outside it is refused rather than asked about.
+    The task and the source are recorded beside the workspace, as there, so
+    the fixtures that copy the template read both back and agree with the
+    copy rather than with a task of their own.
+    """
+    global SUGGEST_INGESTED_TEMPLATE_BUILDS
+    root = make_workspace(root)
+    created = run_cli(
+        "--workspace",
+        str(root),
+        "task",
+        "create",
+        "--title",
+        "Read the literature",
+        "--objective",
+        "Establish what the corpus says about the question.",
+        "--criterion",
+        "A cited answer, or an honest 'not established'.",
+        "--json",
+    )
+    assert created.returncode == 0, f"task create failed: {created.stderr}"
+    task_id = str(created.json()["task_id"])
+    material = root / "materials" / SUGGEST_MATERIAL_RELATIVE
+    material.parent.mkdir(parents=True, exist_ok=True)
+    material.write_text(SUGGEST_MATERIAL_TEXT, encoding="utf-8")
+    result = run_cli("--workspace", str(root), "sources", "ingest", "--json")
+    assert result.returncode == 0, f"sources ingest failed: {result.stderr}"
+    source_ids = result.json()["source_ids"]
+    assert len(source_ids) == 1, source_ids
+    (root.parent / f"{root.name}.source-id").write_text(str(source_ids[0]), encoding="utf-8")
+    (root.parent / f"{root.name}.task-id").write_text(task_id, encoding="utf-8")
+    SUGGEST_INGESTED_TEMPLATE_BUILDS += 1
+    return root
+
+
+def suggest_ingested_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A workspace with the suggest material ingested, built once per run.
+
+    The expensive part is the ``sources ingest`` subprocess, paid once here
+    and copied per test by :func:`copy_suggest_ingested_workspace`.
+    """
+    return _template(
+        tmp_path_factory, SUGGEST_INGESTED_TEMPLATE_NAME, make_suggest_ingested_workspace
+    )
+
+
+def copy_suggest_ingested_workspace(template: Path, target: Path) -> Path:
+    """*target*, a real copy of the suggest-ingested *template*.
+
+    ``shutil.copytree`` writes every byte under the target, database rows and
+    unpacked files alike, so a test that writes its own authorisation record
+    changes only its own tree. A hard link would be one file under two names,
+    and the first test that wrote would be writing into the next test's
+    workspace.
+    """
+    global SUGGEST_INGESTED_TEMPLATE_COPIES
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(template, target)
+    SUGGEST_INGESTED_TEMPLATE_COPIES += 1
+    return target
+
+
 def copy_ingested_workspace(template: Path, target: Path) -> Path:
     """*target*, a real copy of the ingested *template*.
 
@@ -317,6 +395,32 @@ def copy_ingested_workspace(template: Path, target: Path) -> Path:
     shutil.copytree(template, target)
     INGESTED_TEMPLATE_COPIES += 1
     return target
+
+
+#: The template the ``suggest`` witnesses run on: the ingested shape, but the
+#: material sits under the subject the grant's scope names, because the
+#: transmit gate checks the request's path against that scope.
+SUGGEST_INGESTED_TEMPLATE_NAME = "cli-suggest-ingested-workspace-template"
+
+#: The material the suggest witnesses ask about, relative to the source root.
+#: The bytes and the name are the ones ``test_cli_suggest`` writes, so the
+#: source id the ingestion mints is the one its tests already expect.
+SUGGEST_MATERIAL_RELATIVE = "proj-suggest/notes.txt"
+
+#: The material's own words. The same sentence
+#: ``test_cli_suggest.MATERIAL_TEXT`` holds, written here because this module
+#: must not import a test file: the rig serves the tests, not the other way.
+SUGGEST_MATERIAL_TEXT = "The pilot round read one copy of the paper and wrote a report about it.\n"
+
+#: How many suggest-ingested templates this process has built, and how many
+#: copies of one have been handed out. The witnesses in
+#: ``tests/test_cli_suggest.py`` read both: a fixture that ingested per test
+#: makes the first grow past one, and a copy that was not a real copy makes
+#: the second disagree with what a test can see in its own workspace. Kept
+#: apart from the ingested template's counters -- its witness asserts one
+#: build, and two files sharing one counter would turn it red spuriously.
+SUGGEST_INGESTED_TEMPLATE_BUILDS = 0
+SUGGEST_INGESTED_TEMPLATE_COPIES = 0
 
 
 # --------------------------------------------------------------------------- #

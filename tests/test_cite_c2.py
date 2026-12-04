@@ -30,6 +30,7 @@ import datetime as dt
 import hashlib
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pdfplumber
 import pytest
@@ -471,6 +472,8 @@ def test_a_quote_cited_to_an_unresolvable_locator_fails(ledger: Ledger) -> None:
     assert match.outcome is CheckOutcome.FAIL
     assert "does not resolve" in match.detail
     assert "Nothing is compared in its place" in match.detail
+    # The refusal names the address it could not resolve, not only the anchor.
+    assert "pdf: page 99" in match.detail
 
 
 def test_a_quotation_spanning_two_anchors_is_found(ledger: Ledger) -> None:
@@ -654,6 +657,9 @@ def test_a_quote_cited_to_an_unreadable_source_is_indeterminate(ledger: Ledger) 
     )
     assert match.outcome is CheckOutcome.INDETERMINATE
     assert "cannot be read" in match.detail or "no comparison was possible" in match.detail
+    # The refusal names which material could not be read, not only that some
+    # material could not.
+    assert "pdf: page 1" in match.detail
 
 
 # --------------------------------------------------------------------------- #
@@ -881,6 +887,8 @@ def test_a_quote_that_is_not_in_the_word_paragraph_is_refused(office: Ledger) ->
     assert match.profile is NormalizationProfile.WORD_BOUNDARIES_REMOVED
     assert "does not appear in any located span" in match.detail
     assert "word_boundaries_removed" in match.detail
+    # The refusal names where the quotation was looked for: anchor and address.
+    assert "a-doc-paragraph at docx: word/document.xml /w:body/w:p[3] (rejected)" in (match.detail)
 
 
 def test_editing_the_stored_word_paragraph_after_the_quote_breaks_it(office: Ledger) -> None:
@@ -946,6 +954,7 @@ def test_a_quote_that_is_not_in_the_cell_is_refused(office: Ledger) -> None:
     assert match.outcome is CheckOutcome.FAIL
     assert match.profile is NormalizationProfile.WORD_BOUNDARIES_REMOVED
     assert "does not appear in any located span" in match.detail
+    assert "a-xls-cell at xlsx: Data!C7" in match.detail
 
 
 def test_the_view_is_part_of_a_word_quotation(office: Ledger) -> None:
@@ -981,4 +990,41 @@ def test_the_view_is_part_of_a_word_quotation(office: Ledger) -> None:
         index=index,
     )
     assert match.outcome is CheckOutcome.FAIL
-    assert "anchor 'a-doc-accepted' does not resolve" in match.detail
+    assert (
+        "anchor 'a-doc-accepted' at docx: word/document.xml /w:body/w:p[3]"
+        " (accepted), chars 0-27 does not resolve" in match.detail
+    )
+
+
+class _IndexWithNoContent(LabCairnIndex):
+    """An index that registers anchors but locates nothing.
+
+    ``SourceIndex.locate`` is documented as returning ``None`` for an anchor
+    whose registration carries no located content, and the shipped
+    :class:`LabCairnIndex` never does: every anchor it is handed either
+    resolves or does not. The branch is therefore only reachable through
+    another implementation of the Protocol, and C2 must still say where it
+    looked.
+    """
+
+    def locate(self, anchor: Any) -> Any:
+        return None
+
+
+def test_an_anchor_that_yields_no_content_names_its_address(office: Ledger) -> None:
+    """Registered, and nothing located at its address: the refusal says where.
+
+    The anchor exists, so the record is not citing an invented id; the
+    address it names simply holds nothing the index can hand over. ``fail`` is
+    the honest answer -- the check did look and found nothing -- and the
+    detail must name the address, because "no content" without an address
+    leaves the reader nothing to check.
+    """
+    connection, _ = office
+    match = quotation_match(
+        _record("The original methods paragraph.", ("a-doc-paragraph",), source_hash=DOCX_SHA),
+        index=_IndexWithNoContent(connection),
+    )
+    assert match.outcome is CheckOutcome.FAIL
+    assert "is registered but yields no content" in match.detail
+    assert "docx: word/document.xml /w:body/w:p[3] (rejected), chars 0-27" in match.detail
