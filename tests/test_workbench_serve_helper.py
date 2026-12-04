@@ -28,12 +28,24 @@ service actually does with an event stream it was never given a source for — a
 refusal on the JSON read and a stream that opens with 200 and dies with nothing in
 it — because §4.7's second deliverable is the list of boundaries the run did not
 cover, with an evidence address for each.
+
+**The workspace is built once and copied, because it is a tree.** Every service
+and every test in this file wants the same shape — one workspace holding the
+one task the TASK names — and the init plus the task's create are the expensive
+part of it. So the run builds that shape once, into a template in its own base
+temp directory, and hands each test and each service a copy of it. Two
+witnesses at the foot of the file hold both ends: the template is built once
+and handed out as copies (a fixture that went back to init-ing per test makes
+it red), and a write into one copy is invisible to the next (a copy made of
+hard links makes it red — a new file would not catch that, so the write is an
+edit of the store the template already holds).
 """
 
 from __future__ import annotations
 
 import ast
 import re
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -49,6 +61,7 @@ from workbench_serve_support import (
 
 from labcairn.api.bind import BindRefusedError
 from labcairn.cli.commands import EXIT_REFUSED
+from labcairn.cli.workspace import CONFIG_DIR_NAME, CONFIG_FILE_NAME, locate
 
 pytestmark = pytest.mark.e2e
 
@@ -67,28 +80,6 @@ DEVELOPMENT_SERVER_PORT = 5173
 FOREIGN_ORIGIN = "http://labcairn.example.invalid"
 
 
-def _make_workspace(root: Path, *tasks: tuple[str, str, str]) -> Path:
-    """A workspace and its tasks, made by the CLI a person would use."""
-    made = run_cli("--workspace", str(root), "init")
-    assert made.returncode == 0, f"labcairn init refused: {made.stderr}"
-    for title, objective, criterion in tasks:
-        created = run_cli(
-            "--workspace",
-            str(root),
-            "task",
-            "create",
-            "--title",
-            title,
-            "--objective",
-            objective,
-            "--criterion",
-            criterion,
-            "--json",
-        )
-        assert created.returncode == 0, f"labcairn task create refused: {created.stderr}"
-    return root
-
-
 #: The read-only tests in this file read the same service, so one service is shared
 #: and only the tests that *change* something — a stop, a second port, a refused
 #: build — build their own. Starting the service costs the console script's whole
@@ -100,23 +91,113 @@ TASK: tuple[str, str, str] = (
     "Each read answered.",
 )
 
+#: The template's directory name, under the run's base temp directory. It sits
+#: in the base temp directory — the one pytest clears on the way in and every
+#: other test's `tmp_path` is cut from — rather than in one test's `tmp_path`,
+#: because it must outlive the test that first builds it: the other tests and
+#: the module's two services are handed copies of it, not siblings of it.
+WORKSPACE_TEMPLATE_NAME = "workbench-serve-workspace-template"
 
-def _fresh_service(root: Path, *, dist_dir: Path | None = None) -> ServedWorkbench:
-    """One service, in a directory of its own, in a workspace the CLI made."""
-    workspace = _make_workspace(root / "workspace", TASK)
+#: The template this run built, and how many of it and how many copies of it.
+#: The witness `test_the_workspace_template_is_built_once_and_handed_out_as_copies`
+#: reads both: a fixture that went back to building the shape per test grows
+#: the build count, and one that handed out the template itself, or a link to
+#: it, leaves the copy count where it was.
+_WORKSPACE_TEMPLATE: Path | None = None
+_WORKSPACE_TEMPLATE_BUILDS = 0
+_WORKSPACE_TEMPLATE_COPIES = 0
+
+
+def workspace_template_copies() -> int:
+    """How many copies of the template this run has handed out."""
+    return _WORKSPACE_TEMPLATE_COPIES
+
+
+def workspace_template_builds() -> int:
+    """How many times this run built the template; one is the most it may cost."""
+    return _WORKSPACE_TEMPLATE_BUILDS
+
+
+def _build_workspace(root: Path) -> Path:
+    """A workspace and its one task, made by the CLI a person would use."""
+    made = run_cli("--workspace", str(root), "init")
+    assert made.returncode == 0, f"labcairn init refused: {made.stderr}"
+    created = run_cli(
+        "--workspace",
+        str(root),
+        "task",
+        "create",
+        "--title",
+        TASK[0],
+        "--objective",
+        TASK[1],
+        "--criterion",
+        TASK[2],
+        "--json",
+    )
+    assert created.returncode == 0, f"labcairn task create refused: {created.stderr}"
+    return root
+
+
+def _workspace_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The workspace shape this file serves, built once for the run.
+
+    Never handed to a test: tests and services take a copy of it, so that a
+    write into one is invisible to the next. The build is the expensive part
+    — the init and the task's create, through the console script a person would
+    run — and the copy is a real copy, not a link.
+    """
+    global _WORKSPACE_TEMPLATE, _WORKSPACE_TEMPLATE_BUILDS
+    if _WORKSPACE_TEMPLATE is None:
+        root = tmp_path_factory.getbasetemp() / WORKSPACE_TEMPLATE_NAME
+        if not (root / CONFIG_DIR_NAME / CONFIG_FILE_NAME).exists():
+            shutil.rmtree(root, ignore_errors=True)
+            _build_workspace(root)
+            _WORKSPACE_TEMPLATE_BUILDS += 1
+        _WORKSPACE_TEMPLATE = root
+    return _WORKSPACE_TEMPLATE
+
+
+def _copy_workspace(target: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """`target`, a copy of the run's workspace template.
+
+    `shutil.copytree` writes every byte under the target, so a test or a
+    service that writes into its workspace changes only its own tree. A hard
+    link would be one file under two names, and the first one that wrote to
+    it would be writing to the next one's.
+    """
+    global _WORKSPACE_TEMPLATE_COPIES
+    shutil.copytree(_workspace_template(tmp_path_factory), target)
+    _WORKSPACE_TEMPLATE_COPIES += 1
+    return target
+
+
+def _fresh_service(
+    root: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    *,
+    dist_dir: Path | None = None,
+) -> ServedWorkbench:
+    """One service, in a directory of its own, in a copy of the run's workspace."""
+    workspace = _copy_workspace(root / "workspace", tmp_path_factory)
     return start_served_workbench(workspace=workspace, dist_dir=dist_dir)
 
 
 @pytest.fixture
-def workspace(tmp_path: Path) -> Path:
-    """One workspace, one task, made through the console script."""
-    return _make_workspace(tmp_path / "workspace", TASK)
+def workspace(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One workspace, one task: a copy of the run's template.
+
+    The template is built once per run — the init and the task's create,
+    through the console script — and each test is handed a copy of it, so a
+    write into this test's workspace is invisible to the next.
+    """
+    return _copy_workspace(tmp_path / "workspace", tmp_path_factory)
 
 
 @pytest.fixture(scope="module")
 def served(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ServedWorkbench]:
     """The service, running, and stopped at the end whatever the test asserted."""
-    service = _fresh_service(tmp_path_factory.mktemp("served"))
+    service = _fresh_service(tmp_path_factory.mktemp("served"), tmp_path_factory)
     try:
         yield service
     finally:
@@ -143,6 +224,7 @@ def test_the_helper_starts_the_console_script_and_the_service_answers_on_a_socke
 
 def test_the_helper_stops_the_service_when_asked_and_the_port_stops_answering(
     tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     """Stopping is a fact about the socket, not about a call the helper made.
 
@@ -150,7 +232,7 @@ def test_the_helper_stops_the_service_when_asked_and_the_port_stops_answering(
     lock into the next test. This project has already lost measurements that way
     twice, both times to a process that outlived the run that started it.
     """
-    service = _fresh_service(tmp_path)
+    service = _fresh_service(tmp_path, tmp_path_factory)
     assert service.alive()
     assert service.accepts_connections(), f"nothing was answering on {service.origin} while it ran"
 
@@ -273,7 +355,9 @@ def _require_build() -> None:
 def served_with_build(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ServedWorkbench]:
     """The service, with the built workbench on its own origin."""
     _require_build()
-    service = _fresh_service(tmp_path_factory.mktemp("served-build"), dist_dir=WEB_DIST_DIR)
+    service = _fresh_service(
+        tmp_path_factory.mktemp("served-build"), tmp_path_factory, dist_dir=WEB_DIST_DIR
+    )
     try:
         yield service
     finally:
@@ -577,4 +661,106 @@ def test_the_real_browser_fixture_skips_through_this_judgment() -> None:
         f"answer to pytest.skip (judged: {sorted(judged)}; skipped: {sorted(skipped)}), "
         "so the named skip the environment record expects would never reach a "
         "channel-less run"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# the copy, watched
+# --------------------------------------------------------------------------- #
+
+
+#: A file a workspace's write is watched for in its copy's neighbours.
+_ISOLATION_MARKER = "_workbench-serve-isolation-marker"
+
+
+def test_one_copy_s_writes_are_invisible_to_the_next(
+    workspace: Path,
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Two copies from one template, and a write into one is not in the other.
+
+    **This is the witness of the copy.** Two workspaces are taken from the
+    template inside one test, so the witness does not depend on the order the
+    rest of the file runs in: the first is written into, and the second — and
+    the template — are asked for what was written.
+
+    **Two writes, because there are two ways to copy wrong.** A new file
+    catches a fixture that hands out the template itself, or one directory to
+    both workspaces. An edit of the store — the file the template already
+    holds — catches a copy made of hard links, which a new file would not:
+    the link is the same file under two names, so the edit is visible through
+    both. The store is what a service writes into over the socket, so a
+    shared one would carry one service's session into the next.
+
+    The first is the ``workspace`` fixture's own copy; the second is a fresh
+    copy beside it.
+    """
+    second = _copy_workspace(tmp_path / "second-workspace", tmp_path_factory)
+    template = _workspace_template(tmp_path_factory)
+    store = locate(workspace).database_path
+    template_store = locate(template).database_path
+    second_store = locate(second).database_path
+    template_bytes = template_store.read_bytes()
+    second_bytes = second_store.read_bytes()
+
+    (workspace / _ISOLATION_MARKER).write_text("the first copy was here", encoding="utf-8")
+    store.write_bytes(store.read_bytes() + b"a byte the first copy wrote")
+
+    assert workspace != second
+    assert template != workspace
+    assert not (second / _ISOLATION_MARKER).exists(), "the first copy's write reached the second's"
+    assert not (template / _ISOLATION_MARKER).exists(), (
+        "a copy's write reached the template, so every later copy carries it"
+    )
+    assert template_store.read_bytes() == template_bytes, (
+        "the first copy's write reached the template's store"
+    )
+    assert second_store.read_bytes() == second_bytes, (
+        "the first copy's write reached the second's store"
+    )
+
+
+def test_the_workspace_template_is_built_once_and_handed_out_as_copies(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Asking for the template twice builds it once, and a workspace is a copy.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself: the first template call may build (an earlier test may
+    already have), the second must not, and asking the fixture for a
+    workspace must move the copy count and not the build count. So the
+    numbers it compares are deltas.
+
+    **Three ways back to the old shape turn it red.** A fixture that runs
+    ``init`` per test moves neither counter, and the copy count's growth is
+    what says the test was handed a copy at all. One that builds the
+    template per test moves it on the second call. One that hands out the
+    template instead of a copy returns the template itself, and the last
+    assertion says so.
+    """
+    builds_before = workspace_template_builds()
+    copies_before = workspace_template_copies()
+    first = _workspace_template(tmp_path_factory)
+    builds_after_first = workspace_template_builds()
+    second = _workspace_template(tmp_path_factory)
+
+    assert second == first
+    assert builds_after_first - builds_before <= 1, (
+        "asking for the template the first time built it more than once"
+    )
+    assert (workspace_template_builds(), workspace_template_copies()) == (
+        builds_after_first,
+        copies_before,
+    ), "asking for the template a second time built it again"
+
+    handed = request.getfixturevalue("workspace")
+    assert handed != first, "the fixture handed out the template itself, not a copy"
+    assert workspace_template_copies() - copies_before == 1, (
+        "the fixture did not hand out a copy of the template"
+    )
+    assert workspace_template_builds() == builds_after_first, (
+        "asking for a workspace built the template again: the fixture is building one per test"
     )
