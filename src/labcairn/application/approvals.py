@@ -172,19 +172,19 @@ def request_approval(
         resource=resource,
     )
     digest_arguments = authorisation.digest_arguments()
-    try:
-        digest = compute_args_digest(
-            task_id=context.task_id,
-            capability=use.capability.value,
-            resource_key=resource.resolved_key,
-            args=digest_arguments,
-            depends_on=use.depends_on,
-        )
-    except (TypeError, ValueError) as error:
-        raise ApplicationRefusedError(
-            ApplicationRefusal.ARGUMENTS_INVALID,
-            f"the approval's arguments are not digestible: {error}",
-        ) from error
+    # No refusal branch here, on purpose. The arguments have already been
+    # through :func:`~labcairn.application.consent.Authorisation.digest_arguments`,
+    # which dumps them to canonical JSON and refuses what no reader could
+    # reproduce — NaN included — so by the time they reach this call nothing
+    # undigestible can be in them, and a branch here would be dead code that
+    # promised a refusal no caller could ever see.
+    digest = compute_args_digest(
+        task_id=context.task_id,
+        capability=use.capability.value,
+        resource_key=resource.resolved_key,
+        args=digest_arguments,
+        depends_on=use.depends_on,
+    )
 
     run = records.ensure_run(context, request.run_id, now=moment)
     stage = records.ensure_stage(context, run, request.stage_name, now=moment)

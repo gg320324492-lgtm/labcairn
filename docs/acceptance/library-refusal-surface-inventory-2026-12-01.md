@@ -120,14 +120,38 @@ carried forward.
 
 ## Product findings (recorded, not changed)
 
-1. **An unreachable refusal branch.** `request_approval`'s sentence
-   "the approval's arguments are not digestible" is unreachable for
-   capabilities whose arguments pydantic validates first: a NaN argument
-   is refused *earlier*, inside `consent.decide`, as "the analysis.run
-   arguments are not usable", and the digest branch never runs. The
-   witness below therefore watches the reachable sentence. Whether the
-   unreachable branch should be removed is a product decision; this
-   inventory did not make it.
+1. **An unreachable refusal branch — removed on 2026-12-05.**
+   `request_approval`'s sentence "the approval's arguments are not
+   digestible" is unreachable for capabilities whose arguments pydantic
+   validates first: a NaN argument is refused *earlier*, inside
+   `consent.decide`, as "the analysis.run arguments are not usable", and
+   the digest branch never runs. The reachability was re-measured on
+   2026-12-05 (pydantic 2.14.1, Python 3.12.13) rather than carried
+   forward, and the measurement was finer than the inventory's claim:
+
+   - a NaN at a typed position (e.g. `parameters` itself a float) is
+     refused by pydantic before the digest is computed;
+   - a NaN one level deeper, inside `parameters`' `dict[str, Any]`, is
+     **accepted** by pydantic and washed to `null` by the canonical-JSON
+     dump in `consent.Authorisation.digest_arguments` — the request
+     succeeds, and no digest refusal appears, so the branch is still
+     unreachable from `request_approval`;
+   - only a caller that bypasses consent and hands
+     `compute_args_digest` a NaN payload directly reaches the digest's
+     own refusal, which `_reject_undigestible_args` raises as "args are
+     not JSON-representable".
+
+   The branch was removed (option A) in both places that carried it:
+   `approvals.request_approval` and `stages._args_digest` — the same
+   dead branch, same sentence shape, same pre-check. The witnesses are
+   `test_arguments_that_cannot_be_used_are_refused_by_name` (asserting
+   the earlier sentence **and** that the deleted one never appears) and
+   `test_a_nan_inside_the_parameters_never_reaches_the_digest` (a NaN
+   inside `parameters` is washed to `null` before the digest is computed;
+   recomputing the digest from the washed form matches the approval row).
+   Both were mutation-checked: restoring the deleted wording turns the
+   first red for that property, and switching the washing dump off turns
+   the second red. The digest algorithm itself was not touched.
 2. **A wording that drifts between layers.** The same state machine is
    worded three ways: once in `labcairn.guidance.rules` (the domain
    layer, driven directly by `test_guidance_rules.py`), once in the
