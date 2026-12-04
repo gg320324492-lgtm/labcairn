@@ -6,6 +6,8 @@
 **首发范围：** Windows 课题组内部使用  
 **计划状态：** 可据此拆分工作单，具体任务编号和负责人待开工时登记
 
+**Owner priority correction (2026-12-05).** The owner reaffirmed that Phase 4's central task is the Electron application body and a complete desktop UI. A browser page, a fixture-driven Web view, or a passing Web test suite is not sufficient evidence for this priority. See [`ROADMAP.md`](../ROADMAP.md), "Owner priority correction — Phase 4 is the desktop application, not a test-cost programme". New Phase 4 work cards must start from the packaged exe, native application chrome, and a complete working interface before returning to second-line work such as trial evidence or multi-source learning.
+
 ## 1. Phase 4 的建设目标
 
 Phase 4 将 Phase 3 已经验证的工程基础建设成课题组可以持续使用的科研工作台。首轮建设围绕论文改稿展开，同时启动多源研究学习的第二条工作线。
