@@ -43,13 +43,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from cli_workspace_templates import workspace as _template_workspace
 from docx_fixtures import Fixture, write_fixture
 from fastapi.testclient import TestClient
 from feedback_chain_fixtures import MOMENT, ChainEnv, a_comment, allow_all, build_chain
 from sqlalchemy import text as sql_text
 from store_support import StoreEnv
 from store_support import env as _shared_env
-from test_cli_support import workspace as _workspace_fixture
 
 from labcairn.api import create_app
 from labcairn.api.events import UnwiredEventSource
@@ -69,9 +69,12 @@ pytestmark = pytest.mark.integration
 
 env = _shared_env
 
-#: The workspace fixture is the CLI's own: a workspace the console script
-#: made, whose source root is the one ``sources ingest`` walks.
-workspace = _workspace_fixture
+#: The workspace fixture is the template's own: a workspace the console
+#: script made once per run and copied per test, whose source root is the
+#: one ``sources ingest`` walks. The task the ingest binds its sources to
+#: is made in the test's own body, because it is made with the manuscripts
+#: in place — a task the template holds would be one made before them.
+workspace = _template_workspace
 
 #: The service's own origin, spelled as the guard allows it.
 OWN_ORIGIN = "http://127.0.0.1:8000"
@@ -578,3 +581,101 @@ def test_sources_ingest_reports_a_refused_project_and_still_succeeds(
     assert plain.exit_code == 0, plain.output
     assert "proj-bare" in plain.stdout
     assert "chain_project_not_found" in plain.stdout
+
+
+# --------------------------------------------------------------------------- #
+# the workspace the tests share
+# --------------------------------------------------------------------------- #
+
+_ISOLATION_MARKER = "written-by-the-isolation-witness.txt"
+
+
+def test_each_test_gets_its_own_workspace_copy(
+    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """A write into one workspace is invisible to the template and the next.
+
+    **The witness of the copy.** The two CLI tests above run real CLI commands
+    against the workspace they ask for, and a workspace is a directory tree
+    the commands write to — so a copy that was one file under two names would
+    carry one test's task, sources and project rows into the next. The writes
+    here are the two shapes that catches: a new file, which a fixture that
+    hands out the template itself would fail, and an edit of the store, which
+    a hard-linked copy would fail — the link is the same file under two
+    names, so the edit is visible through both.
+    """
+    from cli_workspace_templates import copy_workspace, plain_template
+
+    first = copy_workspace(plain_template(tmp_path_factory), tmp_path / "first")
+    second = copy_workspace(plain_template(tmp_path_factory), tmp_path / "second")
+    template = plain_template(tmp_path_factory)
+
+    first_store = locate(first).database_path
+    template_store = locate(template).database_path
+    second_store = locate(second).database_path
+    template_bytes = template_store.read_bytes()
+    second_bytes = second_store.read_bytes()
+
+    (first / _ISOLATION_MARKER).write_text("the first test was here", encoding="utf-8")
+    first_store.write_bytes(first_store.read_bytes() + b"a byte the first workspace wrote")
+
+    assert first != second
+    assert template != first
+    assert not (second / _ISOLATION_MARKER).exists(), (
+        "the first workspace's write reached the second's"
+    )
+    assert not (template / _ISOLATION_MARKER).exists(), (
+        "a workspace's write reached the template, so every later copy carries it"
+    )
+    assert template_store.read_bytes() == template_bytes, (
+        "the first workspace's write reached the template's store"
+    )
+    assert second_store.read_bytes() == second_bytes, (
+        "the first workspace's write reached the second's store"
+    )
+
+
+def test_the_workspace_template_is_built_once_per_run(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Asking for a workspace leaves the template already built.
+
+    **The witness of the saving.** The ask is made inside the test's own
+    body — through ``request.getfixturevalue`` rather than as an argument,
+    because an argument is resolved before the body runs and the counter
+    would already have moved — and the template is asked for only after
+    it. With the template shape the ask copies a template that is already
+    there, so asking for the template afterwards adds nothing. With the old
+    shape — ``init`` per test — the ask runs the command directly and
+    builds nothing, so the template asked for afterwards is built here,
+    and the count moves.
+    """
+    from cli_workspace_templates import (
+        plain_template,
+        plain_template_copies,
+        template_builds,
+    )
+
+    builds_before = template_builds()
+    copies_before = plain_template_copies()
+    request.getfixturevalue("workspace")
+    builds_after_ask = template_builds()
+    copies_after_ask = plain_template_copies()
+
+    assert copies_after_ask > copies_before, (
+        "asking for the workspace fixture copied nothing: the fixture does "
+        "not hand out a copy of the template built once"
+    )
+    assert builds_after_ask == builds_before, (
+        "asking for the workspace fixture built the template: the fixture "
+        "runs init per test instead of copying one built once"
+    )
+
+    first = plain_template(tmp_path_factory)
+    builds_after_first = template_builds()
+    second = plain_template(tmp_path_factory)
+
+    assert second == first
+    assert builds_after_first == builds_after_ask, (
+        "asking for the template after a workspace built it again"
+    )
