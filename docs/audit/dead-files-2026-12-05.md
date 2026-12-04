@@ -94,15 +94,17 @@ Every entry below is ignored by git (`.gitignore` lines confirmed via
 | `.pytest_cache/` | 1.2 M | no | `.gitignore:32` | **Safe to delete** |
 | `web/dist/` | 477 K | no | `web/.gitignore:5` | **Safe to delete** — vite build output |
 | `__pycache__/` (root) | 24 K | no | `.gitignore:29` | **Safe to delete** |
+| `web/node_modules/` | 188 M | no | ignored; web dependency tree | **Safe to delete** — restore with the package manager |
+| `__pycache__/` (scattered under `src/`, `tests/`, `scripts/`) | 21 M | no | `.gitignore:29` | **Safe to delete** |
+| `.local/` | 5.9 G | no | carries its own `.gitignore`; holds the project's own files (CLAUDE.md records it as such) | **Needs human judgment** — project data, not cache; deleting it is a data decision, not a cleanup |
 
-Other `__pycache__` directories scattered under `src/`, `tests/` and `scripts/`
-exist on disk (all ignored); their combined total was still being measured at
-the time of writing and is small either way.
-
-**Reclaimable without touching anything the project needs: ≈ 983 MB**
-(`shell/build` + `shell/node_modules` + `.mypy_cache` + `.pytest_cache` +
-`web/dist` + `__pycache__`). With `.venv` included the figure is ≈ 1.5 GB,
-but `.venv` is not a candidate for routine cleanup.
+**Reclaimable without touching anything the project needs: ≈ 1.19 GB**
+(`shell/build` + `shell/node_modules` + `web/node_modules` + `.mypy_cache` +
+`.pytest_cache` + `web/dist` + `__pycache__`, root and scattered). With
+`.venv` included the figure is ≈ 1.7 GB, but `.venv` is not a candidate for
+routine cleanup. `.local/` at 5.9 G dwarfs everything else on disk but is
+**not** in this number: it is the project's own files, and only the owner
+knows what may be archived out of it.
 
 ---
 
@@ -201,8 +203,9 @@ is empty: **no untracked, non-ignored file** is hiding anywhere in the tree.
 1. The sixteen empty residue directories and two `.ccd-trash` directories in
    §1a (~64 KB total — hygiene, not recovery).
 2. `shell/build/` (370 M), `shell/node_modules/` (452 M),
-   `.mypy_cache/` (159 M), `.pytest_cache/` (1.2 M), `web/dist/` (477 K),
-   `__pycache__/` (24 K) — all ignored, all rebuildable. ≈ **983 MB**.
+   `web/node_modules/` (188 M), `.mypy_cache/` (159 M),
+   `.pytest_cache/` (1.2 M), `web/dist/` (477 K), `__pycache__/` root and
+   scattered (21 M) — all ignored, all rebuildable. ≈ **1.19 GB**.
 3. The registered detached scratch worktrees at
    `E:/labcairn-local/tmp/wt-base` and `wt-old` (outside the repository;
    `git worktree remove` is the clean way).
