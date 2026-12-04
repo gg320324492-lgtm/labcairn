@@ -33,8 +33,12 @@ leaving it to a list nobody re-reads.
   *directory* so that the gap is obvious before the file is.
 * ``test_the_type_checker_is_clean_over_its_scope`` — the checker itself,
   run the way the CI job runs it. It is the slowest witness in the file
-  and it is marked so, because it takes seconds and the other two take
-  milliseconds.
+  and it is marked so, because it takes seconds and the other three take
+  milliseconds. **It runs on Windows only**: on POSIX the reading it
+  would add is the ``lint`` job's (a required check, Ubuntu, the same
+  command over the same scope), and on Windows it is the only check in CI
+  that runs the checker at all — see the test's own docstring for the
+  measurement that says the two readings are not the same reading.
 
 **Why the scope is read from the configuration and not hard-coded here.**
 A witness that carries its own copy of the paths it watches cannot notice
@@ -52,6 +56,7 @@ excluded for the ordinary reason: they are not the repository's source.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -226,10 +231,11 @@ def test_the_scope_names_only_paths_that_exist(repo_root: Path) -> None:
 
 
 @pytest.mark.e2e
+@pytest.mark.skipif(os.name != "nt", reason="the Windows reading only, meaningless on POSIX")
 def test_the_type_checker_is_clean_over_its_scope(repo_root: Path) -> None:
-    """The checker itself, run the way the CI job runs it.
+    """The checker itself, run over the scope it is configured with.
 
-    **The way the CI job runs it**: ``uv run mypy`` with no path argument,
+    **The way the CI job runs it**: ``mypy --strict`` with no path argument,
     so the ``files`` list in ``pyproject.toml`` is what decides. A checker
     run over some other set of paths would pass whether or not the
     configured scope was clean, and then it would be a witness of nothing.
@@ -237,6 +243,41 @@ def test_the_type_checker_is_clean_over_its_scope(repo_root: Path) -> None:
     **Why it is marked e2e.** It takes seconds and the other three
     witnesses take milliseconds, and a witness that makes every run of the
     file slow is a witness people stop running.
+
+    **Why it is skipped on POSIX, and what that hand-over keeps watching.**
+    On Windows this is the *only* check in CI that runs the type checker:
+    the ``lint`` job (one job, no matrix, ``ubuntu-latest``) runs the same
+    command on Linux, and the two readings are not the same reading.
+
+    The tree records why, in ``src/labcairn/editing/evidence.py``: a
+    checker running on Linux constant-folds ``sys.platform`` and judges a
+    Windows-only import unreachable, so ``winreg``'s two-arm ``type:
+    ignore`` is *used* there and *unused* here. Measured on this machine,
+    2026-12-04: deleting the ``unused-ignore`` arm of that ignore turns
+    this test red in 2.38 s (``Unused "type: ignore" comment``) while the
+    same deletion stays invisible to the ``lint`` job's Linux reading —
+    typeshed's ``winreg.pyi`` is gated behind ``if sys.platform ==
+    "win32"``, so on Linux the import-unreachable arm is the one that
+    fires. **A reading that differs between the platforms is a reading the
+    Linux-only job cannot witness**, and this test is the witness of the
+    Windows one.
+
+    So the hand-over is not "the check moved to ``lint``" — it is: on POSIX,
+    ``lint`` (a required check) already runs this exact command over this
+    exact scope, and the reading it produces is the reading this test
+    would have produced; on Windows, nothing else runs the checker, so this
+    test stays. The three millisecond witnesses above are untouched either
+    way: they watch the *scope* (which files the checker is told about),
+    which is a property of ``pyproject.toml`` and not of the platform, and
+    this test watches the *reading* over that scope.
+
+    **What this costs, and what it saves.** The file cost 36.6 s of the
+    Ubuntu shard that holds it and 63.8 s of the Windows one, measured at
+    ``19057bb5``; this test was 57.80 s of the 58.06 s a local run of the
+    file spent on Windows, 2026-12-04. Skipping it on POSIX removes the
+    36.6 s from the Ubuntu shard and leaves the Windows shard's 63.8 s —
+    the wall clock of the required checks moves by less, because the
+    Windows shard is the slowest one either way.
     """
     result = subprocess.run(
         [sys.executable, "-m", "mypy", "--strict"],
