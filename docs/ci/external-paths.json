@@ -281,6 +281,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/audit/e-drive-layout-2026-12-05.md",
         "docs/audit/organisation-plan-2026-12-05.md"
       ]
     },
@@ -3994,6 +3995,18 @@
       ],
       "sites": [
         "docs/acceptance/the-remeasurement-measures-the-tree-it-is-named-2026-12-02.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/ui-prototype-2026-12-05",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/design/ui-spec-2026-12-05.md"
       ]
     },
     {
