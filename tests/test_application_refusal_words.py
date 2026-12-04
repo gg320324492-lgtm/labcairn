@@ -76,6 +76,7 @@ from labcairn.db.materials import put_source
 from labcairn.papers.versions import ConfirmationOutcome, EdgeSource
 from labcairn.roles.models import FORBIDDEN_ACTIONS
 from labcairn.runtime.lifecycle import TaskGoal
+from labcairn.runtime.operation import compute_args_digest
 from labcairn.security.approval import ApprovalLedger
 from labcairn.security.capabilities import CapabilityId
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
@@ -591,3 +592,65 @@ def test_arguments_that_cannot_be_used_are_refused_by_name(
             now=_MOMENT,
         )
     assert "the analysis.run arguments are not usable" in str(refused.value)
+    # The digest branch never runs for this refusal: the validation above
+    # happens first, so a caller that restored the deleted wording would be
+    # promising a sentence no NaN request can ever reach. What breaks it:
+    # the digest branch coming back as a live path.
+    assert "the approval's arguments are not digestible" not in str(refused.value)
+
+
+def test_a_nan_inside_the_parameters_never_reaches_the_digest(
+    context: ApplicationContext,
+) -> None:
+    """**A NaN a level deeper is washed to null before the digest is computed.**
+
+    ``parameters`` is typed ``dict[str, Any]``, so pydantic accepts a NaN
+    inside it — and the canonical-JSON dump that
+    :meth:`~labcairn.application.consent.Authorisation.digest_arguments`
+    performs coerces it to ``null`` rather than refusing it. The measurement
+    that settled this branch's removal (2026-12-05): a NaN at the top level
+    of ``parameters`` is refused as "not usable"; a NaN one level deeper
+    arrives at the digest already washed, so the digest's own refusal stays
+    unreachable from ``request_approval`` — only a caller that bypasses
+    consent and hands ``compute_args_digest`` a NaN payload directly can
+    reach it. The question is put, the approval is pending, and no digest
+    refusal appears. **What breaks it:** the digest branch becoming a live
+    path for this call, or the washing stopping.
+    """
+    asked = request_approval(
+        context,
+        ApprovalRequest(
+            use=ApprovalUse(
+                capability=CapabilityId.ANALYSIS_RUN,
+                arguments={
+                    "operator_id": "mean",
+                    "recipe": "recipe.json",
+                    "parameters": {"x": float("nan")},
+                },
+                root_id="source:0",
+                resource_key="one.csv",
+            ),
+            expires_at=_MOMENT.replace(hour=1),
+        ),
+        now=_MOMENT,
+    )
+    # The digest was computed over the washed arguments — recompute it from
+    # the null form and it matches the row. A NaN reaching the digest
+    # computation would have raised, so a matching digest is the proof that
+    # the washing happened before it.
+    resource = context.resource_in("source:0", "one.csv")
+    washed: dict[str, object] = {
+        "path": resource.declared_key,
+        "operator_id": "mean",
+        "recipe": "recipe.json",
+        "parameters": {"x": None},
+    }
+    assert (
+        compute_args_digest(
+            task_id=context.task_id,
+            capability=CapabilityId.ANALYSIS_RUN.value,
+            resource_key=resource.resolved_key,
+            args=washed,
+        )
+        == asked.approval.args_digest
+    )
