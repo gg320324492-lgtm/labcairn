@@ -48,29 +48,23 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from cli_workspace_templates import (
+    copy_ingested_workspace,
+    ingested_template,
+    ingested_template_builds,
+    ingested_template_copies,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from store_support import StoreEnv
 from store_support import env as _shared_env
 from test_application_evidence import _an_address, _context, _source_id, _write_the_material
-from test_cli_evidence_writer import _addresses, _ingest
+from test_cli_evidence_writer import _addresses
 from test_cli_support import (
     _context as _cli_context,
 )
 from test_cli_support import (
-    material as _material_fixture,
-)
-from test_cli_support import (
     run_cli,
-)
-from test_cli_support import (
-    source_id as _source_id_fixture,
-)
-from test_cli_support import (
-    task_id as _task_id_fixture,
-)
-from test_cli_support import (
-    workspace as _workspace_fixture,
 )
 
 from labcairn.api import create_app
@@ -98,10 +92,6 @@ from labcairn.evidence.store import load_record
 from labcairn.runtime.event import EventStreamPage, EventStreamRequest
 
 env = _shared_env
-material = _material_fixture
-source_id = _source_id_fixture
-task_id = _task_id_fixture
-workspace = _workspace_fixture
 
 #: This file drives the verify door through the console script and through the
 #: API, so it says so: the marker is the file's own statement of its class,
@@ -144,6 +134,50 @@ def workspace_root(tmp_path: Path) -> Path:
     root = tmp_path / "workspace"
     (root / "materials").mkdir(parents=True)
     return root
+
+
+@pytest.fixture
+def ingested(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """This test's own workspace, copied from the ingested template.
+
+    **The build is paid once per run and copied per test.** ``init``, ``task
+    create`` and the real ``sources ingest`` subprocess are the expensive part
+    of the two console tests below — measured on this machine on 2026-12-04 at
+    3.64 s, 1.88 s and 2.25 s — so the template is built once and each test is
+    handed a ``copytree`` of it. The copy is a real copy: a test that records
+    a claim or verifies one writes only into its own tree.
+    """
+    template = ingested_template(tmp_path_factory)
+    return copy_ingested_workspace(template, tmp_path / "workspace")
+
+
+@pytest.fixture
+def task_id(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The task the ingested template holds, read back from its sidecar.
+
+    Ingestion binds the source to the task that was current when it ran, so a
+    copy is only usable with *that* task; the sidecar the template wrote
+    beside itself carries the id, and the fixture reads it rather than
+    creating a task of its own.
+    """
+    from cli_workspace_templates import INGESTED_TEMPLATE_NAME
+
+    sidecar = tmp_path_factory.getbasetemp() / f"{INGESTED_TEMPLATE_NAME}.task-id"
+    return sidecar.read_text(encoding="utf-8").strip()
+
+
+@pytest.fixture
+def source_id(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The one source the template's ingestion minted, read back from its sidecar.
+
+    Location-derived, so every copy of the template carries the same id; the
+    sidecar the template wrote beside itself is where the fixture reads it,
+    so the id and the workspace it is used against agree.
+    """
+    from cli_workspace_templates import INGESTED_TEMPLATE_NAME
+
+    sidecar = tmp_path_factory.getbasetemp() / f"{INGESTED_TEMPLATE_NAME}.source-id"
+    return sidecar.read_text(encoding="utf-8").strip()
 
 
 def _a_numeric_claim(context: ApplicationContext) -> str:
@@ -405,7 +439,7 @@ def test_the_report_gate_cites_the_rule_verified_record_beside_the_attested_one(
 
 @pytest.mark.e2e
 def test_task_claim_verify_moves_the_claim_through_the_console(
-    workspace: Path, task_id: str, material: Path
+    ingested: Path, task_id: str, source_id: str
 ) -> None:
     """The whole path a person types: record, check, and the status with its verdict.
 
@@ -414,7 +448,7 @@ def test_task_claim_verify_moves_the_claim_through_the_console(
     bytes the API returns -- so the assertion on ``check`` and the log entry
     is an assertion on the product's contract, not on the command's wording.
     """
-    source_id = _ingest(workspace)
+    workspace = ingested
     address = next(item for item in _addresses(workspace, source_id) if item["text"].strip() == "2")
 
     claimed = run_cli(
@@ -460,7 +494,7 @@ def test_task_claim_verify_moves_the_claim_through_the_console(
 
 @pytest.mark.e2e
 def test_task_claim_verify_refuses_a_check_it_does_not_run(
-    workspace: Path, task_id: str, material: Path
+    ingested: Path, task_id: str, source_id: str
 ) -> None:
     """An unknown ``--check`` is the CLI's own refusal, and the record is untouched.
 
@@ -470,7 +504,7 @@ def test_task_claim_verify_refuses_a_check_it_does_not_run(
     operator's typo. The exit code and the reason are the CLI's, and the
     record's status proves nothing ran.
     """
-    source_id = _ingest(workspace)
+    workspace = ingested
     address = next(item for item in _addresses(workspace, source_id) if item["text"].strip() == "2")
     claimed = run_cli(
         "--workspace",
@@ -560,3 +594,54 @@ def test_the_verify_route_moves_the_record_the_layer_holds(
     fresh = load_record(context.store.session.connection(), evidence_id)
     assert fresh is not None
     assert fresh.status is VerificationStatus.VERIFIED_BY_RULE
+
+
+# --------------------------------------------------------------------------- #
+# the sharing is watched: one build per run, and every test's copy is its own
+# --------------------------------------------------------------------------- #
+
+
+def test_the_ingested_workspace_is_built_once_and_copied_per_test(
+    ingested: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The console tests' setup is one real build, not one per test.
+
+    ``init``, ``task create`` and the real ``sources ingest`` subprocess are
+    the expensive part of the two console tests — measured on this machine on
+    2026-12-04 at 3.64 s, 1.88 s and 2.25 s — so if the fixture went back to
+    building per test, the template would be built more than once and this
+    would go red. The copy counter is read beside it so a fixture that handed
+    out the template itself — no copy at all — is caught too.
+    """
+    assert ingested_template_builds() == 1, (
+        "the ingested workspace was built more than once; the build is "
+        "being paid per test rather than once per run"
+    )
+    assert ingested_template_copies() >= 1, (
+        "no copy of the ingested template was handed out; a test is being given the template itself"
+    )
+
+
+def test_a_write_into_one_tests_workspace_is_invisible_to_the_template(
+    ingested: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """A copy is a real copy: a write here does not reach the template.
+
+    The template is the next test's starting point, so if the copy were a
+    hard link — or the template itself — the write made here would be there
+    when the next test began. The sentinel is written over the material the
+    ingestion unpacked, because that is the file a test's own commands read
+    and write, and the template is read back to show it is unchanged.
+    """
+    sentinel = ingested / "materials" / "one.csv"
+    sentinel.write_text("a sentinel the next test must not see\n", encoding="utf-8")
+
+    template = ingested_template(tmp_path_factory)
+    template_material = template / "materials" / "one.csv"
+    assert template_material.is_file(), "the template lost its material"
+    assert "sentinel" not in template_material.read_text(encoding="utf-8"), (
+        "a write into one test's workspace reached the shared template; the "
+        "copy is a link, not a copy"
+    )
