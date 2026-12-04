@@ -73,7 +73,7 @@ Seven worktrees are properly registered (admiring-faraday-66a406,
 cranky-elion-6b3e1c, musing-jemison-99aea4, objective-dubinsky-0349ec,
 priceless-moore-ad4fdc, sweet-carson-6491d7 — ~30 MB and 1,240 files each,
 clean, at `e702efda`). They belong to sessions that are still linked; keep
-them. `E:/labcairn-local/tmp/wt-base` and `wt-old` are registered detached
+them. The detached scratch worktrees `wt-base` and `wt-old`, both under `labcairn-local/tmp`, are registered detached
 workouts outside the repository tree; they are scratch and may be removed at
 any time (`git worktree remove` handles them), but they are outside
 `E:\LabCairn` so they were measured only for the total.
@@ -207,7 +207,8 @@ is empty: **no untracked, non-ignored file** is hiding anywhere in the tree.
    `.pytest_cache/` (1.2 M), `web/dist/` (477 K), `__pycache__/` root and
    scattered (21 M) — all ignored, all rebuildable. ≈ **1.19 GB**.
 3. The registered detached scratch worktrees at
-   `E:/labcairn-local/tmp/wt-base` and `wt-old` (outside the repository;
+   the two detached scratch worktrees registered under `labcairn-local/tmp`
+   (`wt-base` and `wt-old`; outside the repository;
    `git worktree remove` is the clean way).
 
 ### Needs human judgment (live or ambiguous)

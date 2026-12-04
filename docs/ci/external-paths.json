@@ -31,6 +31,9 @@
         "docs/acceptance/LC-P4-PILOT-task-stage-closure-2026-11-26.md",
         "docs/acceptance/batch-14-review-2026-11-26.md",
         "docs/acceptance/branch-audit-2026-11-30.md",
+        "docs/audit/dead-files-2026-12-05.md",
+        "docs/audit/e-drive-layout-2026-12-05.md",
+        "docs/audit/organisation-plan-2026-12-05.md",
         "docs/changelog/phase-3.md",
         "docs/ci/external-path-presence.md",
         "docs/ci/external-path-reading.md",
@@ -116,6 +119,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/audit/dead-files-2026-12-05.md",
         "docs/changelog/phase-3.md",
         "docs/handoff/CURRENT.md",
         "docs/plans/PHASE_3-work-orders.md"
@@ -254,6 +258,54 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-02-text-box-not-admitted-by-the-schema-2026-11-19.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/archive",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/audit/organisation-plan-2026-12-05.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/archive/clones",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/audit/organisation-plan-2026-12-05.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/archive/clones/stale-clone-w-c",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/audit/organisation-plan-2026-12-05.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/archive/tmp-root-202612",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/audit/organisation-plan-2026-12-05.md"
       ]
     },
     {
@@ -2747,6 +2799,7 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-05-shell-skeleton-2026-11-10.md",
+        "docs/audit/electron-readiness-2026-12-05.md",
         "docs/ci/external-path-presence.md"
       ]
     },
@@ -2934,8 +2987,11 @@
         "docs/acceptance/batch-16-review-2026-11-27.md",
         "docs/acceptance/batch-19-review-2026-11-28.md",
         "docs/acceptance/branch-audit-2026-11-30.md",
+        "docs/acceptance/cli-workspace-built-once-2026-12-03.md",
         "docs/acceptance/deadline-sweep-2026-11-28.md",
         "docs/acceptance/history-rewrite-witness-runs-2026-11-30.md",
+        "docs/audit/dead-files-2026-12-05.md",
+        "docs/audit/e-drive-layout-2026-12-05.md",
         "docs/ci/external-path-presence.md",
         "docs/plans/LC-P1-13-evaluation-ci.md",
         "docs/plans/LC-P3-07-drill-matrix-design.md",

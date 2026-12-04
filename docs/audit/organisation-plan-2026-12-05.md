@@ -134,10 +134,10 @@ Nothing is deleted.
 | Path | Size | What it is | Proposal |
 |---|---:|---|---|
 | `E:\p2-09-t05-venv` | 524 M | an editable install whose `direct_url.json` points at `E:/LabCairn` | Delete or move to `labcairn-local/archive/`; it is a venv, regenerable |
-| `E:\w\c` | 176 M | a clone of this repo, detached at a 2026-10-22 commit, **3 commits not patch-equivalent to `main`** | **Do not delete.** Move to `labcairn-local/archive/stale-clone-w-c/` and report the three commits before anything else |
+| `E:\w\c` (moved to `labcairn-local/archive/clones/`) | 176 M | a clone of this repo, detached at a 2026-10-22 commit, **3 commits not patch-equivalent to `main`** | **Do not delete.** Move to `labcairn-local/archive/clones/stale-clone-w-c/` and report the three commits before anything else |
 | `E:\worktrees\lc-p1-03` | empty | only an empty `.claude` directory | Delete (empty) |
 | `E:\_displaced_temp_20261022` | 9 621 entries | Windows temp displaced in October; contains `lcp112-walk3/` and `lcverify/.labcairn` | **Mixed with other projects.** Leave alone; extract only the LabCairn-named items if the owner wants |
-| `E:\tmp` | 33 entries | **mixed**: about 12 are LabCairn's (`shard5_counts.json`, `per_file_tests.json`, `shards-before.json`, `versions/`, `lc-rater-b/`, `section3.md`, `table.json`, `outdated.json`, `msg.txt`, `patch_doc.py`, `scan_refs2.py`), the rest belong to other work | Move only the named twelve to `labcairn-local/archive/tmp-root-202612/`; leave the rest |
+| `E:\tmp` | 33 entries | **mixed**: about 12 are LabCairn's (`shard5_counts.json`, `per_file_tests.json`, `shards-before.json`, `versions/`, `lc-rater-b/`, `section3.md`, `table.json`, `outdated.json`, `msg.txt`, `patch_doc.py`, `scan_refs2.py`), the rest belong to other work | Move only the named twelve to the archive (`labcairn-local/archive/tmp-root-202612/`); leave the rest |
 
 **Not ours, no action:** `ui-libraries`, `ui-skills`, `tmp_skills_src` are
 general UI reference clones used by the design work, not project material;
