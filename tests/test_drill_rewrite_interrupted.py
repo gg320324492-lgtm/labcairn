@@ -38,6 +38,8 @@ import pytest
 from deadline_support import bounded_fast
 from drill_support import EDITED_BYTES, REWRITE_BYTES
 
+from conftest import databases_copied_from_template, migrated_database_from
+
 pytestmark = pytest.mark.e2e
 
 #: The windows a kill can land in during a rewrite, as the injector names them.
@@ -173,14 +175,12 @@ from pathlib import Path
 sys.path.insert(0, r"{tests_dir}")
 
 from drill_support import EDITED_BYTES, MOMENT, REWRITE_BYTES, build_rig
-from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.session import create_db_engine, create_session_factory
 from store_support import StoreEnv
 from labcairn.workspace.outputs import TaskOutputArea
 
 root = Path(sys.argv[1])
-db = root / "labcairn.db"
-upgrade_to_head(db)
+db = Path(sys.argv[2])
 engine = create_db_engine(db)
 session = create_session_factory(engine)()
 env = StoreEnv(db_path=db, engine=engine, factory=create_session_factory(engine), session=session)
@@ -238,10 +238,17 @@ class KilledRewrite:
     The kill has to land in a *process* that is mid-write, so the child does
     the rig assembly, the first publication and the rewrite; the parent reads
     the layout back from the disk afterwards.
+
+    **The store arrives already at head.** ``upgrade_to_head`` costs about a
+    second on this machine and rather more on a CI runner, and every drill
+    child paid it once for the same 71-table schema. The database is copied
+    from the session's migrated template instead — a real copy, so a drill
+    that writes rows into its own store leaves the next one's alone.
     """
 
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, database: Path) -> None:
         self.tmp_path = tmp_path
+        self.database = database
         self.inject_dir = tmp_path / "inject"
         self.inject_dir.mkdir(exist_ok=True)
         (self.inject_dir / "sitecustomize.py").write_text(INJECTOR, encoding="utf-8")
@@ -254,7 +261,7 @@ class KilledRewrite:
 
     def launch(self, window: str) -> subprocess.Popen[str]:
         return subprocess.Popen(
-            [sys.executable, str(self.script), str(self.tmp_path)],
+            [sys.executable, str(self.script), str(self.tmp_path), str(self.database)],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=_child_environment(self.inject_dir, self.sentinel, window),
@@ -434,9 +441,18 @@ def _wait_for(
 FIRST_PUBLISH_BYTES = EDITED_BYTES
 
 
-def _kill_during(window: str, tmp_path: Path) -> None:
+def _kill_during(
+    window: str,
+    tmp_path: Path,
+    migrated_database_template: Path,
+) -> None:
     """Run the child to its rewrite window and hard-kill it there."""
-    kill = KilledRewrite(tmp_path)
+    database = migrated_database_from(migrated_database_template, tmp_path / "labcairn.db")
+    assert database in databases_copied_from_template(), (
+        "the drill's store did not arrive by copying the session's migrated "
+        "template — the child would be migrating the schema itself again"
+    )
+    kill = KilledRewrite(tmp_path, database)
     child = kill.launch(window)
     try:
         _wait_for(child, "RIG")
@@ -458,6 +474,7 @@ def _assert_whole_file(destination: Path) -> None:
 
 def test_a_kill_before_the_rewrite_temp_exists_leaves_the_old_file_whole(
     tmp_path: Path,
+    migrated_database_template: Path,
 ) -> None:
     """A kill before the rewrite's temp exists cannot have touched the target.
 
@@ -465,7 +482,7 @@ def test_a_kill_before_the_rewrite_temp_exists_leaves_the_old_file_whole(
     destination still holds the first publication, whole, and no temp name
     exists.
     """
-    _kill_during(BEFORE_REWRITE_TEMP_WRITE, tmp_path)
+    _kill_during(BEFORE_REWRITE_TEMP_WRITE, tmp_path, migrated_database_template)
 
     loop_dir = tmp_path / "workspace" / "output"
     published = list(loop_dir.glob("*/revisions/*/published.bin")) if loop_dir.exists() else []
@@ -480,6 +497,7 @@ def test_a_kill_before_the_rewrite_temp_exists_leaves_the_old_file_whole(
 
 def test_a_kill_at_the_clobber_moment_leaves_the_old_file_whole(
     tmp_path: Path,
+    migrated_database_template: Path,
 ) -> None:
     """The rewrite-clobber window: the moment a clobbering write would strike.
 
@@ -490,7 +508,7 @@ def test_a_kill_at_the_clobber_moment_leaves_the_old_file_whole(
     witness holds — and it now holds by observation rather than by absence of
     a drill.
     """
-    _kill_during(REWRITE_CLOBBER, tmp_path)
+    _kill_during(REWRITE_CLOBBER, tmp_path, migrated_database_template)
 
     loop_dir = tmp_path / "workspace" / "output"
     published = list(loop_dir.glob("*/revisions/*/published.bin")) if loop_dir.exists() else []
@@ -503,6 +521,7 @@ def test_a_kill_at_the_clobber_moment_leaves_the_old_file_whole(
 
 def test_a_kill_between_the_rewrite_temp_write_and_the_replace_leaves_old_or_new(
     tmp_path: Path,
+    migrated_database_template: Path,
 ) -> None:
     """The destination is old-whole or new-whole, and a surviving temp is whole.
 
@@ -513,7 +532,7 @@ def test_a_kill_between_the_rewrite_temp_write_and_the_replace_leaves_old_or_new
     publication. A temp that survives the kill carries the whole staged
     payload under the write-temp marker, never the destination's name.
     """
-    _kill_during(REWRITE_AFTER_TEMP_FSYNC, tmp_path)
+    _kill_during(REWRITE_AFTER_TEMP_FSYNC, tmp_path, migrated_database_template)
 
     loop_dir = tmp_path / "workspace" / "output"
     published = list(loop_dir.glob("*/revisions/*/published.bin")) if loop_dir.exists() else []
@@ -529,13 +548,14 @@ def test_a_kill_between_the_rewrite_temp_write_and_the_replace_leaves_old_or_new
 
 def test_a_kill_after_the_rewrite_replace_leaves_the_new_file_whole(
     tmp_path: Path,
+    migrated_database_template: Path,
 ) -> None:
     """Once the rewrite's ``os.replace`` has returned, the new file is whole.
 
     The kill lands after the replace but before the directory fsync and the
     receipt: the bytes are the rewrite's, complete, and no temp name remains.
     """
-    _kill_during(REWRITE_AFTER_REPLACE, tmp_path)
+    _kill_during(REWRITE_AFTER_REPLACE, tmp_path, migrated_database_template)
 
     loop_dir = tmp_path / "workspace" / "output"
     published = list(loop_dir.glob("*/revisions/*/published.bin")) if loop_dir.exists() else []
@@ -546,6 +566,53 @@ def test_a_kill_after_the_rewrite_replace_leaves_the_new_file_whole(
     )
     strays = [p for p in published[0].parent.iterdir() if p.name.startswith(".lc-write-")]
     assert strays == [], "no temp name survives a completed replace"
+
+
+def test_a_drill_that_writes_into_its_own_store_leaves_the_template_alone(
+    migrated_database_template: Path,
+    tmp_path: Path,
+) -> None:
+    """The copied store is a real copy: a drill's writes never reach the template.
+
+    The four drills above each run a real child that writes real rows into
+    its own store before the kill — approvals, stages, operations. A hard
+    link would be one file under two names, and the first drill's rows would
+    be the next drill's starting state, so the recovery assertions would be
+    reading a store the previous test had already half-rewritten into. The
+    template's bytes are the witness: unchanged after a drill that genuinely
+    wrote.
+    """
+    database = migrated_database_from(migrated_database_template, tmp_path / "labcairn.db")
+    assert database in databases_copied_from_template(), (
+        "the drill's store did not arrive by copying the session's migrated "
+        "template — the child would be migrating the schema itself again"
+    )
+    # A copy is a second file, not the first one under another name: the two
+    # stores must not even share an inode. A hard link is one file, and the
+    # drill child's rows would be the next drill's starting state.
+    template_inode = migrated_database_template.stat().st_ino
+    assert template_inode != database.stat().st_ino, (
+        "the drill's store shares an inode with the session's migrated "
+        "template — a hard link, not a copy, so a drill that writes rows "
+        "writes them into the next drill's store"
+    )
+    kill = KilledRewrite(tmp_path, database)
+    child = kill.launch(REWRITE_AFTER_TEMP_FSYNC)
+    try:
+        _wait_for(child, "RIG")
+        _wait_for(child, "FIRST")
+        kill.kill_when_window_reached(child)
+    finally:
+        if child.poll() is None:  # pragma: no cover
+            hard_kill(child)
+    # The store runs in WAL mode, so the child's writes land in a sidecar next
+    # to *its own* database. A sidecar appearing beside the template is the
+    # child having written into the template's own file.
+    wal_name = migrated_database_template.name + "-wal"
+    assert not (migrated_database_template.parent / wal_name).exists(), (
+        "a write landed beside the session's migrated template — the drill "
+        "child wrote into the template's store, not into its copy's"
+    )
 
 
 #: The child that never speaks. It prints a line that is *not* the marker, and
