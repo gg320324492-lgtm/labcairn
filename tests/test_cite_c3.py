@@ -26,6 +26,7 @@ import datetime as dt
 import hashlib
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from sqlalchemy import text as sql_text
@@ -45,7 +46,7 @@ from labcairn.evidence.states import (
     VerificationStatus,
 )
 from labcairn.material.addressing import render_locator_key
-from labcairn.sources.locators import CsvLocator, DocxLocator, XlsxLocator
+from labcairn.sources.locators import CsvLocator, DocxLocator, PdfLocator, XlsxLocator
 
 pytestmark = pytest.mark.negative
 
@@ -203,6 +204,9 @@ def test_absent_tolerance_is_not_zero_tolerance(cells: Cells) -> None:
     assert undeclared.outcome is CheckOutcome.INDETERMINATE
     assert declared_zero.outcome is CheckOutcome.PASS
     assert "No tolerance was declared" in undeclared.detail
+    # The refusal names where it looked, not only which anchor: the reader has to
+    # be able to find the cell without guessing.
+    assert "csv: row 2, column 'latency_ms'" in undeclared.detail
 
 
 def test_a_declared_zero_tolerance_requires_exactness(cells: Cells) -> None:
@@ -666,7 +670,9 @@ def test_a_spreadsheet_cell_disagreeing_with_the_record_fails(office: Cells) -> 
         _numeric_record_on(3.5, "kg", 0.01, ("a-xls-cell",), XLSX_SHA), index=index
     )
     assert verdict.outcome is CheckOutcome.FAIL
-    assert "anchor 'a-xls-cell' reads 4.0 but the record claims 3.5" in verdict.detail
+    assert "anchor 'a-xls-cell' at xlsx: Data!C7 reads 4.0 but the record claims 3.5" in (
+        verdict.detail
+    )
     assert "exceeds the declared tolerance" in verdict.detail
 
 
@@ -693,7 +699,8 @@ def test_a_spreadsheet_cell_with_a_unit_the_record_does_not_declare_fails(office
     )
     assert verdict.outcome is CheckOutcome.FAIL
     unit_sentence = (
-        "anchor 'a-xls-cell' reads '3.5 kg', whose unit is 'kg', but the record declares 'g'"
+        "anchor 'a-xls-cell' at xlsx: Data!C7 reads '3.5 kg', whose unit is 'kg',"
+        " but the record declares 'g'"
     )
     assert unit_sentence in verdict.detail
     assert "does not convert between units" in verdict.detail
@@ -728,7 +735,9 @@ def test_editing_the_spreadsheet_cell_after_the_record_breaks_the_agreement(offi
         _numeric_record_on(3.5, "kg", 0.01, ("a-xls-cell",), XLSX_SHA), index=index
     )
     assert after.outcome is CheckOutcome.FAIL
-    assert "anchor 'a-xls-cell' reads 3.6 but the record claims 3.5" in after.detail
+    assert "anchor 'a-xls-cell' at xlsx: Data!C7 reads 3.6 but the record claims 3.5" in (
+        after.detail
+    )
     assert "exceeds the declared tolerance" in after.detail
 
 
@@ -748,7 +757,10 @@ def test_a_word_paragraph_is_prose_and_not_a_quantity(office: Cells) -> None:
         _numeric_record_on(3.5, "kg", 0.01, ("a-doc-paragraph",), DOCX_SHA), index=index
     )
     assert verdict.outcome is CheckOutcome.INDETERMINATE
-    assert "anchor 'a-doc-paragraph' holds 'The original methods paragraph.'" in verdict.detail
+    assert (
+        "anchor 'a-doc-paragraph' at docx: word/document.xml /w:body/w:p[3]"
+        " (rejected), chars 0-27 holds 'The original methods paragraph.'" in verdict.detail
+    )
     assert "not a single quantity" in verdict.detail
 
 
@@ -779,3 +791,98 @@ def test_a_word_paragraph_holding_a_bare_number_is_read_as_one(office: Cells) ->
     assert "value 3.5 matches every cited anchor within the declared tolerance of 0.01" in (
         verdict.detail
     )
+    # Even the pass names the address it read, so a reader can go look.
+    assert "docx: word/document.xml /w:body/w:p[3] (rejected), chars 0-27" in verdict.detail
+
+
+class _IndexWithNoContent(LabCairnIndex):
+    """An index that registers anchors but locates nothing.
+
+    ``SourceIndex.locate`` is documented as returning ``None`` for an anchor
+    whose registration carries no located content, and the shipped
+    :class:`LabCairnIndex` never does: every anchor it is handed either
+    resolves or does not. The branch is therefore only reachable through
+    another implementation of the Protocol, and C3 must still report the
+    address it could not read at.
+    """
+
+    def locate(self, anchor: Any) -> Any:
+        return None
+
+
+def test_an_anchor_that_yields_no_content_names_its_address(cells: Cells) -> None:
+    """Registered, and nothing located at its address: the refusal says where.
+
+    The anchor exists, so the record is not citing an invented id; the address
+    it names simply holds nothing the index can hand over. ``fail`` is the
+    honest answer -- the check did look and found nothing -- and the detail
+    must name the address, because "no content" without an address leaves the
+    reader nothing to check.
+    """
+    connection, _ = cells
+    index = _IndexWithNoContent(connection)
+    verdict = check_numeric_consistency(_numeric_record(3.5, "kg", 0.01), index=index)
+    assert verdict.outcome is CheckOutcome.FAIL
+    assert "is registered but yields no content" in verdict.detail
+    assert "csv: row 2, column 'latency_ms'" in verdict.detail
+
+
+def test_material_that_cannot_be_read_names_its_address(
+    migrated_database_template: Path, tmp_path: Path
+) -> None:
+    """A source present but unreadable: indeterminate, and the address named.
+
+    The scan is ingested and its OCR text is stored, but the source's
+    readability is not ``readable``, so LabCairn cannot address it. ADR-0004
+    A7: that is not a disagreement, it is a comparison that could not be
+    made. The refusal names the address anyway -- the reader deserves to
+    know *which* material could not be read.
+    """
+    target = tmp_path / "c3-scan.db"
+    migrated_database_from(migrated_database_template, target)
+    engine = create_db_engine(target)
+    connection = engine.connect()
+    locator = PdfLocator(page=1)
+    scan_sha = "e" * 64
+    with connection.begin():
+        connection.execute(
+            sql_text(
+                "INSERT INTO sources (source_id, owner_id, kind, display_name, relative_path,"
+                " content_sha256, size_bytes, readability, readability_disclosure, identifiers,"
+                " ingested_at, schema_version)"
+                " VALUES ('src-scan','local-user','pdf','scan.pdf','scan.pdf',:sha,1,"
+                "'unreadable_no_ocr','no extractable text layer','[]',:now,1)"
+            ),
+            {"sha": scan_sha, "now": NOW},
+        )
+        connection.execute(
+            sql_text(
+                "INSERT INTO source_texts (source_content_sha256, extraction_version,"
+                " locator_kind, locator_key, page, text, text_sha256, created_at)"
+                " VALUES (:sha,'v1','pdf',:key,1,:body,:tsha,:now)"
+            ),
+            {
+                "sha": scan_sha,
+                "key": render_locator_key(locator),
+                "body": "whatever the OCR produced",
+                "tsha": hashlib.sha256(b"ocr").hexdigest(),
+                "now": NOW,
+            },
+        )
+        connection.execute(
+            sql_text(
+                "INSERT INTO source_anchors (anchor_id, source_id, kind, locator_key,"
+                " bound_source_sha256, excerpt_sha256, created_at)"
+                " VALUES ('a-scan','src-scan','numeric',:key,:sha,NULL,:now)"
+            ),
+            {"key": render_locator_key(locator), "sha": scan_sha, "now": NOW},
+        )
+
+    verdict = check_numeric_consistency(
+        _numeric_record_on(3.5, "kg", 0.01, ("a-scan",), scan_sha),
+        index=LabCairnIndex(connection),
+    )
+    assert verdict.outcome is CheckOutcome.INDETERMINATE
+    assert "cannot be read" in verdict.detail
+    assert "pdf: page 1" in verdict.detail
+    engine.dispose()
