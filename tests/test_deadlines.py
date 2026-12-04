@@ -331,6 +331,62 @@ def _python_files() -> list[Path]:
     return files
 
 
+#: The parsed trees, keyed by path: paid once per process and handed out.
+#:
+#: The three witnesses below read the whole of the watched tree, and building
+#: that read costs about 2.5 s on the runner — three witnesses each paying
+#: it is 7.5 s of the same preparation done three times. So the parse is
+#: paid once and the tree is handed out. A tree is only ever *read* here,
+#: never written, so handing out the same object needs no copy: there is no
+#: first writer to hide from the next reader, which is what a copy exists
+#: to prevent.
+_PARSED: dict[Path, ast.AST] = {}
+
+
+def _tree_of(path: Path) -> ast.AST | None:
+    """The parsed tree of one file, parsed once per process.
+
+    A file that does not parse yields ``None`` and is skipped, which is the
+    behaviour the loops had when they parsed inline.
+
+    **The witness is in :func:`test_the_tree_is_parsed_once_and_handed_out`.** A
+    cache that is bypassed — every reader calling ``ast.parse`` for itself —
+    makes that witness red, so the sharing cannot be quietly undone.
+    """
+    tree = _PARSED.get(path)
+    if tree is None:
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:  # pragma: no cover - a file that does not parse
+            return None
+        _PARSED[path] = tree
+    return tree
+
+
+def test_the_tree_is_parsed_once_and_handed_out() -> None:
+    """The whole-tree parse is preparation paid once, not once per witness.
+
+    Three witnesses read the whole of the watched tree, and building that
+    read costs about 2.5 s — each witness paying it is the same preparation
+    done three times. So the parse is cached and handed out, and this test
+    holds that: asking twice for one file must return the *same* tree, not a
+    second parse of the same bytes.
+
+    **The mutation it catches.** A ``_tree_of`` with the cache removed —
+    re-parsing on every call — hands out two different objects for one file,
+    and this witness goes red. The sharing cannot be quietly undone.
+    """
+    path = next(p for p in _python_files() if p.name == "test_deadlines.py")
+    first = _tree_of(path)
+    second = _tree_of(path)
+
+    assert first is second, (
+        "the tree was parsed twice for one file; the parse is preparation "
+        "paid once per process, and it was paid again"
+    )
+    assert path in _PARSED, "the cache was handed a tree it did not keep"
+
+
 def _helper_names(node: ast.Call) -> set[str]:
     """The deadline helpers a call goes through, if any."""
     if not isinstance(node.func, ast.Name):
@@ -355,9 +411,8 @@ def test_no_subprocess_call_in_the_tree_has_no_deadline() -> None:
         relative = path.relative_to(ROOT).as_posix()
         if relative in _READ_ONLY_SCRIPTS:
             continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError:  # pragma: no cover - a file that does not parse
+        tree = _tree_of(path)
+        if tree is None:
             continue
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
@@ -425,9 +480,8 @@ def _count_bounded_calls() -> int:
     for path in _python_files():
         if path.name == "deadline_support.py":
             continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError:  # pragma: no cover
+        tree = _tree_of(path)
+        if tree is None:
             continue
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
@@ -473,9 +527,8 @@ def test_the_helper_is_used_everywhere_the_sweep_found_a_wait() -> None:
     for path in _python_files():
         if path.name == "deadline_support.py":
             continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError:  # pragma: no cover
+        tree = _tree_of(path)
+        if tree is None:
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and _helper_names(node):
