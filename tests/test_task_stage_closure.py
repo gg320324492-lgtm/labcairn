@@ -46,6 +46,7 @@ from feedback_chain_fixtures import ChainEnv, a_comment, build_chain
 from store_support import StoreEnv
 from store_support import env as _shared_env
 
+from labcairn.application import StageOutcome, StageRequest, create_task, run_stage
 from labcairn.application.approvals import grant_approval
 from labcairn.application.context import ApplicationContext
 from labcairn.application.events import read_events
@@ -68,10 +69,12 @@ from labcairn.providers.capabilities import (
 )
 from labcairn.roles.spec import FORBIDDEN_ACTIONS, define_role_spec
 from labcairn.runtime.event import EventType
-from labcairn.runtime.lifecycle import RunStatus, StageStatus
+from labcairn.runtime.lifecycle import RunStatus, StageStatus, TaskGoal
 from labcairn.runtime.operation import OperationState
+from labcairn.security.approval import ApprovalLedger
 from labcairn.security.capabilities import CapabilityId
 from labcairn.security.permissions import Grant
+from labcairn.security.policy import Permission, PermissionPolicy, Rule
 
 pytestmark = pytest.mark.integration
 
@@ -478,3 +481,162 @@ def test_an_answered_request_completes_the_stage_and_finishes_the_run(chain: Cha
     assert finished.transition is not None
     assert finished.transition.from_state == RunStatus.RUNNING.value
     assert finished.transition.to_state == RunStatus.FINISHED.value
+
+
+# --------------------------------------------------------------------------- #
+# the ordinary path: a stage that ran without an approval
+# --------------------------------------------------------------------------- #
+
+
+def _an_ordinary_context(env: StoreEnv, tmp_path: Path) -> ApplicationContext:
+    """A task under an allowing policy, built locally for the ordinary path.
+
+    The chain fixture's policy is the feedback chain's own; the ordinary path
+    has no approval to wait on, so the witness needs a task that merely runs —
+    and the repository's convention is that a builder is built locally and
+    visibly rather than shared behind another file's fixture.
+    """
+    workspace_root = tmp_path / "ordinary"
+    workspace_root.mkdir()
+    (workspace_root / "materials").mkdir()
+    store = env.store()
+    created = create_task(
+        store=store,
+        policy=PermissionPolicy.from_rules([Rule(effect=Permission.ALLOW, pattern="**")]),
+        workspace_root=workspace_root,
+        title="An ordinary stage run",
+        goal=TaskGoal(
+            objective="Establish the ordinary path's record.",
+            success_criterion="The run is finished, and the log says so.",
+        ),
+        source_dirs=(workspace_root / "materials",),
+    )
+    return ApplicationContext(
+        workspace=created.workspace,
+        store=store,
+        policy=PermissionPolicy.from_rules([Rule(effect=Permission.ALLOW, pattern="**")]),
+        ledger=ApprovalLedger(),
+    )
+
+
+def _a_work_that_succeeds(resource: object) -> StageOutcome:
+    """A stage's work that produced one output."""
+    del resource
+    return StageOutcome(output_hashes=("a" * 64,))
+
+
+def test_an_ordinary_stage_completion_finishes_its_run(env: StoreEnv, tmp_path: Path) -> None:
+    """**The ordinary path closes what it ran.**
+
+    The recorded gap: every normal ``run_stage`` completion wrote
+    ``stage_completed`` and never ``run_finished``, so the run stayed
+    ``running`` after its stage said it was done — and only the approval path
+    gained the finish. The ordinary path is the same fact: the work happened,
+    the stage completed, and the run that held it is finished.
+
+    **The rows and the log are read back, not inferred.** The run's status and
+    ``finished_at`` come from the store, and the closure comes from the event
+    log, so a fix that corrected the row and left the event unwritten fails
+    here rather than passing quietly.
+
+    Red by: removing ``run_to_finish=run`` from the ordinary path's
+    ``complete_operation`` call, which leaves the run ``running`` and the log
+    without ``run_finished`` — exactly the recorded gap.
+    """
+    context = _an_ordinary_context(env, tmp_path)
+    run_stage(
+        context,
+        StageRequest(
+            stage_name="analysis",
+            capability=CapabilityId.ANALYSIS_RUN,
+            arguments={"operator_id": "mean", "recipe": "recipe.json", "parameters": {}},
+            root_id="source:0",
+            resource_key="one.csv",
+        ),
+        _a_work_that_succeeds,
+        now=MOMENT,
+    )
+
+    # -- the rows are the facts the log claims ------------------------------- #
+    runs = list_runs(context.store.session, context.task_id)
+    assert len(runs) == 1, "the task holds more than one run"
+    run = runs[0]
+    assert run.status is RunStatus.FINISHED, (
+        "the run stayed running after its stage completed — the recorded gap"
+    )
+    assert run.finished_at == MOMENT, "the run carries no finish moment"
+    stages = list_stages(context.store.session, context.task_id)
+    assert [stage.status for stage in stages] == [StageStatus.COMPLETED], (
+        "the stage the ordinary path completed is not recorded as completed"
+    )
+    operations = list_operations(context.store.session, context.task_id)
+    assert [operation.state for operation in operations] == [OperationState.CONFIRMED], (
+        "the operation the ordinary path ran is not confirmed"
+    )
+
+    # -- the closure is in the log, in the order it happened ------------------ #
+    events = read_events(context).events
+    types = [event.type for event in events]
+    assert types[-3:] == [
+        EventType.OPERATION_CONFIRMED,
+        EventType.STAGE_COMPLETED,
+        EventType.RUN_FINISHED,
+    ], "the ordinary path's closure is missing from the end of the log, or is out of order"
+    finished = next(event for event in events if event.type is EventType.RUN_FINISHED)
+    assert finished.transition is not None
+    assert finished.transition.from_state == RunStatus.RUNNING.value
+    assert finished.transition.to_state == RunStatus.FINISHED.value
+
+
+def test_a_second_stage_in_one_run_does_not_finish_it_twice(env: StoreEnv, tmp_path: Path) -> None:
+    """**A run that holds two stages finishes once.**
+
+    A run can hold more than one stage: the CLI's ``task run`` continues the
+    task's current run, so two stage runs share one. When the second stage
+    completes, the run is already finished — and a second ``run_finished``
+    over a run that already finished is an event describing a movement that
+    did not happen. The finish is written once, for the first stage's
+    completion; the second writes ``stage_completed`` only.
+
+    Red by: removing the already-finished guard in ``complete_operation``,
+    which writes a second ``run_finished`` over a finished run.
+    """
+    context = _an_ordinary_context(env, tmp_path)
+    first = run_stage(
+        context,
+        StageRequest(
+            stage_name="analysis",
+            capability=CapabilityId.ANALYSIS_RUN,
+            arguments={"operator_id": "mean", "recipe": "recipe.json", "parameters": {}},
+            root_id="source:0",
+            resource_key="one.csv",
+        ),
+        _a_work_that_succeeds,
+        now=MOMENT,
+    )
+    # The second run continues the first one's run, the way the CLI's
+    # ``task run`` does: the run is named, not re-opened.
+    run_stage(
+        context,
+        StageRequest(
+            stage_name="analysis",
+            capability=CapabilityId.ANALYSIS_RUN,
+            arguments={"operator_id": "mean", "recipe": "recipe.json", "parameters": {}},
+            root_id="source:0",
+            resource_key="one.csv",
+            run_id=first.run.run_id,
+        ),
+        _a_work_that_succeeds,
+        now=MOMENT,
+    )
+
+    runs = list_runs(context.store.session, context.task_id)
+    assert len(runs) == 1, "two stage runs opened a second run"
+    assert runs[0].status is RunStatus.FINISHED, "the shared run did not finish"
+
+    events = read_events(context).events
+    assert [event.type for event in events].count(EventType.RUN_FINISHED) == 1, (
+        "the finish was written more than once for one run"
+    )
+    completed = [event for event in events if event.type is EventType.STAGE_COMPLETED]
+    assert len(completed) == 2, "the second stage's completion is not in the log"
