@@ -31,6 +31,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cli_workspace_templates import (
+    copy_workspace,
+    plain_template,
+)
+from cli_workspace_templates import (
+    inits as _template_inits,
+)
+from cli_workspace_templates import (
+    plain_template_copies as _template_copies,
+)
+from cli_workspace_templates import (
+    template_builds as _template_builds,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
@@ -84,12 +97,41 @@ def run_cli(
     )
 
 
+# --------------------------------------------------------------------------- #
+# the launch
+# --------------------------------------------------------------------------- #
+
+
+def _init(workspace: Path) -> subprocess.CompletedProcess[str]:
+    """``init`` at *workspace*, through this file's own launcher."""
+    return run_cli(workspace, "init")
+
+
+def _launched_fixture(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Path:
+    """A workspace the CLI itself made, copied from the run's template.
+
+    **The CLI still makes it -- once per run rather than once per test.** The
+    template is built by :func:`_init` and every test is handed a
+    ``shutil.copytree`` of it, so the five tests that want a workspace to
+    *exist* stop paying an ``init`` apiece. ``test_a_clean_workspace_launches``
+    is about the command and keeps running it.
+    """
+    template = plain_template(tmp_path_factory, build=_init)
+    return copy_workspace(template, tmp_path / "workspace")
+
+
+#: The workspace fixture: the CLI runs ``init`` once for the run and each test
+#: is handed a copy. See :func:`_launched_fixture`.
+launched = pytest.fixture(_launched_fixture)
+
+
 @pytest.fixture
-def launched(tmp_workspace: Path) -> Path:
-    """A workspace the CLI itself made."""
-    result = run_cli(tmp_workspace, "init")
-    assert result.returncode == 0, f"init failed: {result.stderr}"
-    return tmp_workspace
+def launched_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The template ``launched`` copies. Never handed to a test."""
+    return plain_template(tmp_path_factory, build=_init)
 
 
 @pytest.mark.integration
@@ -308,3 +350,107 @@ def _a_task(workspace: Path) -> TaskId:
     assert result.returncode == 0, result.stderr
     task: dict[str, Any] = json.loads(result.stdout)
     return TaskId(task["task_id"])
+
+
+# --------------------------------------------------------------------------- #
+# the template, and the isolation the copy buys
+# --------------------------------------------------------------------------- #
+
+#: The file one test writes and the other looks for. A name no product file
+#: uses, so finding it can only mean the first test's write reached the
+#: second test's workspace.
+_ISOLATION_MARKER = "written-by-the-isolation-witness.txt"
+
+
+def test_one_tests_writes_are_invisible_to_the_next(
+    launched: Path,
+    launched_template: Path,
+    tmp_path: Path,
+) -> None:
+    """Two workspaces from one template, and a write into one is not in the other.
+
+    **This is the witness of the copy.** Two workspaces are taken from the
+    template inside one test, so the witness does not depend on the order
+    the rest of the file runs in: the first is written into, and the second
+    — and the template — are asked for what was written.
+
+    **Two writes, because there are two ways to copy.** A new file catches a
+    fixture that hands out the template itself, or one directory to both
+    workspaces. An *edit of a file the template already holds* catches a copy
+    made of hard links, which a new file would not: the link is the same file
+    under two names, so the edit is visible through both. The file edited
+    here is the store, because the store is what a test's own CLI commands
+    write to — a shared one would carry one test's task into the next.
+
+    ``tmp_path`` is the first workspace; the second is a fresh directory
+    beside it.
+    """
+    second = copy_workspace(launched_template, tmp_path / "second-workspace")
+    store = locate(launched).database_path
+    template_store = locate(launched_template).database_path
+    second_store = locate(second).database_path
+    template_bytes = template_store.read_bytes()
+    second_bytes = second_store.read_bytes()
+
+    (launched / _ISOLATION_MARKER).write_text("the first test was here", encoding="utf-8")
+    store.write_bytes(store.read_bytes() + b"a byte the first workspace wrote")
+
+    assert launched != second
+    assert launched_template != launched
+    assert not (second / _ISOLATION_MARKER).exists(), (
+        "the first workspace's write reached the second's"
+    )
+    assert not (launched_template / _ISOLATION_MARKER).exists(), (
+        "a workspace's write reached the template, so every later copy carries it"
+    )
+    assert template_store.read_bytes() == template_bytes, (
+        "the first workspace's write reached the template's store"
+    )
+    assert second_store.read_bytes() == second_bytes, (
+        "the first workspace's write reached the second's store"
+    )
+
+
+def test_the_template_is_built_once_and_handed_out_as_copies(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Asking for the template twice builds it once, and a workspace is a copy.
+
+    **This is the witness of the saving, and it does not depend on the order
+    the file runs in.** The counters are read around the calls this test
+    makes itself: the first ``plain_template`` may build (an earlier test may
+    already have), the second must not, and asking the fixture for a
+    workspace must not either. So the numbers it compares are deltas, and a
+    template an earlier test built does not make it pass or fail.
+
+    **Three ways back to the old shape turn it red.** A fixture that runs
+    ``init`` per test moves the init count when the workspace is asked for.
+    One that builds the template per module moves it on the second call. One
+    that hands out the template instead of a copy returns the template
+    itself, and the copy count does not move.
+    """
+    inits_before, builds_before = _template_inits(), _template_builds()
+    copies_before = _template_copies()
+    first = plain_template(tmp_path_factory, build=_init)
+    inits_after_first, builds_after_first = _template_inits(), _template_builds()
+    second = plain_template(tmp_path_factory, build=_init)
+
+    assert second == first
+    assert inits_after_first - inits_before <= 1, (
+        "asking for the template the first time ran init more than once"
+    )
+    assert builds_after_first - builds_before <= 1, (
+        "asking for the template the first time built it more than once"
+    )
+    assert (inits_after_first, builds_after_first) == (_template_inits(), _template_builds()), (
+        "asking for the template a second time built it again"
+    )
+
+    handed = request.getfixturevalue("launched")
+    assert handed != first, "the fixture handed out the template itself, not a copy"
+    assert _template_copies() > copies_before, (
+        "asking for a workspace copied nothing: the fixture is building one per test again"
+    )
+    assert (_template_inits(), _template_builds()) == (inits_after_first, builds_after_first), (
+        "asking for a workspace ran init: the fixture is building one per test again"
+    )

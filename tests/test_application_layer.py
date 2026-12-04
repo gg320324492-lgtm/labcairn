@@ -33,7 +33,11 @@ import hashlib
 import inspect
 import json
 import re
+import subprocess
+import sys
+import threading
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -609,6 +613,109 @@ def test_the_capability_table_covers_every_operation_the_layer_exports() -> None
     )
 
 
+#: The import orders the guard walks, each in a process of its own. Module
+#: level so the coverage witness reads the very tuple the guard iterates.
+_IMPORT_ORDERS: tuple[tuple[str, ...], ...] = (
+    ("labcairn.roles.models", "labcairn.application"),
+    ("labcairn.application", "labcairn.roles.models"),
+    ("labcairn.roles.spec", "labcairn.guidance.distil"),
+    ("labcairn.guidance.distil", "labcairn.roles.spec"),
+    ("labcairn.roles.critique", "labcairn.roles.models"),
+    ("labcairn.roles.guidance", "labcairn.guidance.retrieval"),
+)
+
+#: The orders the guard is *supposed* to walk, written out a second time and
+#: deliberately not derived from :data:`_IMPORT_ORDERS`. A coverage witness
+#: whose expectation is computed from the thing it checks moves the goalposts
+#: with the code: swap one order in :data:`_IMPORT_ORDERS` for another and a
+#: derived expectation swaps with it, so the guard stays green while a corner
+#: of the graph goes unprobed. This literal is what that swap is measured
+#: against, which is why it is spelled out rather than reused.
+_EXPECTED_IMPORT_ORDERS: frozenset[str] = frozenset(
+    {
+        "labcairn.roles.models; labcairn.application",
+        "labcairn.application; labcairn.roles.models",
+        "labcairn.roles.spec; labcairn.guidance.distil",
+        "labcairn.guidance.distil; labcairn.roles.spec",
+        "labcairn.roles.critique; labcairn.roles.models",
+        "labcairn.roles.guidance; labcairn.guidance.retrieval",
+    }
+)
+
+#: The import orders actually probed, as ``"; ".join`` spelled them. Module
+#: level because the probes run in a thread pool: the record is what lets a
+#: witness show that every declared order was walked, not merely that the
+#: probes that ran all happened to pass.
+_PROBED_IMPORT_ORDERS: set[str] = set()
+_PROBED_IMPORT_ORDERS_LOCK = threading.Lock()
+
+
+def _import_order_label(order: tuple[str, ...]) -> str:
+    """How an order is spelled in the probe record and in a child's ``-c``."""
+    return "; ".join(order)
+
+
+def _record_probed_import_order(label: str) -> None:
+    """Note that *label* was probed, from any thread."""
+    with _PROBED_IMPORT_ORDERS_LOCK:
+        _PROBED_IMPORT_ORDERS.add(label)
+
+
+def _probed_import_orders() -> frozenset[str]:
+    """The import orders probed so far, as a snapshot safe to read mid-run."""
+    with _PROBED_IMPORT_ORDERS_LOCK:
+        return frozenset(_PROBED_IMPORT_ORDERS)
+
+
+def _probe_import_order(
+    repo_root: Path, order: tuple[str, ...]
+) -> subprocess.CompletedProcess[str]:
+    """Import *order* in a process of its own, record it, and hand back what it saw.
+
+    The order is recorded before it runs, so that *starting* an order is what
+    counts as probing it: an order whose probe hangs or fails is still an order
+    that was probed, and the coverage witness reads the record without waiting
+    on the subprocesses.
+    """
+    _record_probed_import_order(_import_order_label(order))
+    program = "; ".join(f"import {name}" for name in order)
+    return bounded_run(
+        [sys.executable, "-c", program],
+        capture_output=True,
+        text=True,
+        # **Both halves of the pipe are stated, and they agree.** The child
+        # is told to write UTF-8 and the parent decodes UTF-8. Pinning only
+        # the parent's half would turn the failure around rather than fix
+        # it: a child that writes the machine's code page (cp936 on this
+        # machine) read as UTF-8 fails the same way.
+        encoding=PYTHON_OUTPUT_ENCODING,
+        errors=CHILD_OUTPUT_ERRORS,
+        env=python_child_environment(),
+        cwd=repo_root,
+    )
+
+
+def _run_import_order_probes(
+    repo_root: Path, orders: tuple[tuple[str, ...], ...]
+) -> list[tuple[str, subprocess.CompletedProcess[str]]]:
+    """Probe every *order* in parallel, each in a process of its own.
+
+    **The orders are independent, so they run in parallel — and each is still a
+    process of its own.** A cycle is a property of the graph, not of the order
+    the probes happen to be started in: no order's probe imports another
+    order's modules, so starting them together cannot hide a cycle that
+    starting them apart would have found. What parallelism takes here is wall
+    clock and nothing else; measured on 2026-12-04 it took the guard below from
+    12.17s to about a third of that on this machine, and the guard it holds is
+    the same guard.
+    """
+    with ThreadPoolExecutor(max_workers=len(orders)) as pool:
+        finished = list(pool.map(lambda order: _probe_import_order(repo_root, order), orders))
+    return [
+        (_import_order_label(order), done) for order, done in zip(orders, finished, strict=True)
+    ]
+
+
 def test_the_layer_and_the_mentor_line_import_in_any_order(repo_root: Path) -> None:
     """The import graph has no cycle, and the order a process imports in does not decide it.
 
@@ -627,36 +734,32 @@ def test_the_layer_and_the_mentor_line_import_in_any_order(repo_root: Path) -> N
     the one that names the cycle: *"cannot import name ... from partially
     initialized module"*.
     """
-    import sys
-
-    orders = (
-        ("labcairn.roles.models", "labcairn.application"),
-        ("labcairn.application", "labcairn.roles.models"),
-        ("labcairn.roles.spec", "labcairn.guidance.distil"),
-        ("labcairn.guidance.distil", "labcairn.roles.spec"),
-        ("labcairn.roles.critique", "labcairn.roles.models"),
-        ("labcairn.roles.guidance", "labcairn.guidance.retrieval"),
+    results = _run_import_order_probes(repo_root, _IMPORT_ORDERS)
+    failures = [(order, finished) for order, finished in results if finished.returncode != 0]
+    assert not failures, (
+        "these import orders failed, which means the import graph has cycles that "
+        "these orders walk into:\n"
+        + "\n".join(
+            f"importing {order} failed:\n{finished.stderr.strip()}" for order, finished in failures
+        )
     )
-    for order in orders:
-        program = "; ".join(f"import {name}" for name in order)
-        finished = bounded_run(
-            [sys.executable, "-c", program],
-            capture_output=True,
-            text=True,
-            # **Both halves of the pipe are stated, and they agree.** The child
-            # is told to write UTF-8 and the parent decodes UTF-8. Pinning only
-            # the parent's half would turn the failure around rather than fix
-            # it: a child that writes the machine's code page (cp936 on this
-            # machine) read as UTF-8 fails the same way.
-            encoding=PYTHON_OUTPUT_ENCODING,
-            errors=CHILD_OUTPUT_ERRORS,
-            env=python_child_environment(),
-            cwd=repo_root,
-        )
-        assert finished.returncode == 0, (
-            f"importing {order} failed, which means the import graph has a cycle "
-            f"that this order walks into:\n{finished.stderr.strip()}"
-        )
+
+    # **And the guard walked every order it is supposed to, not merely some.**
+    # The loop above passes when the probes that ran all succeeded and says
+    # nothing about how many orders it walked: narrow ``_IMPORT_ORDERS`` to its
+    # first entry, or drop one, and the failure assertion stays green while
+    # whole corners of the graph go unprobed. The record the probes leave is
+    # compared **as a set, not a count** — a count is satisfied by swapping one
+    # order for another and leaving the total the same — and against
+    # :data:`_EXPECTED_IMPORT_ORDERS`, the hand-written list, rather than a set
+    # derived from ``_IMPORT_ORDERS``: a derived expectation would swap with the
+    # code and hide exactly that swap.
+    probed = _probed_import_orders()
+    missing = _EXPECTED_IMPORT_ORDERS - probed
+    assert not missing, (
+        "the guard never probed import orders it is supposed to, so a cycle only "
+        f"those orders would reach goes unseen: {sorted(missing)}"
+    )
 
 
 def _first_party_modules(repo_root: Path) -> list[str]:
