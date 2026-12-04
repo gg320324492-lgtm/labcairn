@@ -63,8 +63,8 @@ nothing**.
 
 | Family | Count | Size | Ledger references | Proposal |
 |---|---:|---|---:|---|
-| `ac6-vm/` | 1 | 20 G | 0 | **Do not move** — a running VM (`vmwp` pid 40308) uses `Virtual Hard Disks/LabCairn-AC6.vhdx` |
-| `ac6-vm-build-20261118/` | 1 | 18 G | 0 | Move to `archive/` only after the VM is shut down |
+| `ac6-vm/` | 1 | 20 G | 0 | **Deleted on the owner's instruction (2026-12-05).** The guest was never used by any drill: `LC-P3-05-clean-windows-drill-2026-11-20.md` records that it was abandoned because its evaluation licence had expired and its clock ran 16 hours ahead. Four configuration files (296 K) could not be removed — the Hyper-V worker process still holds them open — and are left in place |
+| `ac6-vm-build-20261118/` | 1 | 18 G | 0 | Moved to `archive/misc-202612/`; its 17 G of Windows evaluation ISOs were **deleted on the owner's instruction (2026-12-05)**. The 30 M of drill scripts, frame captures and the `ISO-SHA256.txt` manifest remain, so the images can be fetched again from the recorded URLs |
 | `outsider-*` | 18 | ~13 G | 2 | Archive all **except** `outsider-reviewer-2026-11-30` and `outsider-witness-2026-11-30` |
 | `basetemp-*` | 21 | small | 0 | Archive all — pytest scratch trees |
 | `checkout-*` | 6 | 240 M | 0 | Archive all — they are git clones (§2.3) |
@@ -173,7 +173,7 @@ E:\labcairn-local\
 ├── archive\
 │   ├── claude-sessions\  (existing)
 │   ├── scratch-scripts-20261121\ (existing)
-│   ├── vm\               ← ac6-vm-build-20261118 (after the VM stops)
+│   ├── misc-202612\       ← ac6-vm-build-20261118 and the other retired packs
 │   ├── probes\           ← outsider-*, basetemp-*, rewrite-*, bt-*, checklist44-*
 │   ├── clones\           ← checkout-*, publish-*, stale-clone-w-c
 │   ├── gate-records\     ← g4-*, blind*, ac6-* (unreferenced ones only)
