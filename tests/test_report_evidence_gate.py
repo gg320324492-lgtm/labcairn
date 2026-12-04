@@ -36,12 +36,6 @@ from cli_workspace_templates import (
     ingested_template,
 )
 from test_cli_support import _context, run_cli
-from test_cli_support import (
-    material as _material_fixture,
-)
-from test_cli_support import (
-    workspace as _workspace_fixture,
-)
 
 from labcairn.cli.commands import EXIT_REFUSED
 from labcairn.core.ids import new_id
@@ -55,10 +49,26 @@ from labcairn.evidence.states import (
 )
 from labcairn.evidence.store import advance, append_record
 
-workspace = _workspace_fixture
-material = _material_fixture
-
 pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture()
+def workspace(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """This test's own ingested workspace, copied once from the template.
+
+    The shared ``workspace`` fixture would first copy a task template here and
+    let ``ingested`` delete it and copy the ingested template over it -- two
+    ``copytree`` walks where one is enough. Every test in this file starts
+    from ingested material, so copy the right template directly; the source
+    is bound to that template's task, which the ``task_id`` fixture reads back.
+    """
+    return copy_ingested_workspace(ingested_template(tmp_path_factory), tmp_path / "workspace")
+
+
+@pytest.fixture()
+def material(workspace: Path) -> Path:
+    """The synthetic material in this test's copy of the workspace."""
+    return workspace / "materials" / "one.csv"
 
 
 # --------------------------------------------------------------------------- #
@@ -224,27 +234,17 @@ def task_id(tmp_path_factory: pytest.TempPathFactory) -> str:
 
 
 @pytest.fixture()
-def ingested(
-    workspace: Path,
-    material: Path,
-    tmp_path_factory: pytest.TempPathFactory,
-) -> str:
-    """A workspace with its material ingested and bound to the task.
+def ingested(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The source id of the material ingested in this test's workspace.
 
-    **The ingestion is paid once per process and copied per test.** A real
-    ``sources ingest`` subprocess costs about seven seconds on this machine,
-    and five of the six tests below want nothing more than an ingested
-    workspace to begin from; paying it per test was most of the file's
-    setup. So the ingested workspace is built once as a template and each
-    test is handed a ``copytree`` of it over its own ``workspace`` — database
-    rows and unpacked files alike. ``material`` is still requested for its
-    side effect, as before. The source id is location-derived and so is the
-    same in every copy; the one test that ingests *again* on purpose does its
-    own work over its own copy, so neither reaches the other.
+    The ingestion is paid once per process and the workspace fixture hands
+    every test a real copy of that template. This fixture only reads the
+    location-derived source id back from the template's sidecar; it no longer
+    copies over the workspace a second time. The one test that ingests again
+    on purpose does its own work over its own copy, so neither reaches the
+    other.
     """
-    del material
     template = ingested_template(tmp_path_factory)
-    copy_ingested_workspace(template, workspace)
     source_id_file = template.parent / f"{template.name}.source-id"
     return source_id_file.read_text(encoding="utf-8")
 
@@ -540,7 +540,6 @@ def test_the_ingested_workspace_is_built_once_and_copied_per_test(
 
 
 def test_a_write_into_one_tests_ingested_workspace_is_invisible_to_the_next(
-    ingested: str,
     workspace: Path,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
