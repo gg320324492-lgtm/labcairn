@@ -6,6 +6,10 @@
  * (ui-spec §5.4); a narrower window lets the three share what there is.
  */
 
+/* The three columns are the layout's constants and add up to the window's
+ * first width, so at 1200px they stand flush: no outer margin, no gap, and
+ * each column carries its own padding. A wider window gives the paper more
+ * margin rather than a longer line. */
 .review-desk {
   display: grid;
   grid-template-columns:
@@ -13,15 +17,16 @@
     var(--labcairn-col-manuscript)
     var(--labcairn-col-decision);
   justify-content: center;
-  gap: var(--labcairn-space-6);
   height: 100%;
   min-height: 0;
-  padding: var(--labcairn-space-6);
 }
 
-@media (max-width: 80rem) {
+/* A window narrower than the constants lets the three share what there is. */
+@media (max-width: 74.9rem) {
   .review-desk {
     grid-template-columns: minmax(13rem, 1fr) minmax(20rem, 1.5fr) minmax(17rem, 1.1fr);
+    gap: var(--labcairn-space-4);
+    padding: var(--labcairn-space-4);
   }
 }
 
@@ -31,6 +36,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  padding: var(--labcairn-space-5) var(--labcairn-space-4);
 }
 
 .review-desk__list-head {
@@ -226,15 +232,20 @@
 
 /* --- The manuscript -------------------------------------------------------- */
 
+/* The manuscript and the decision column are two panes of one surface,
+ * separated by a hairline: at the layout's own widths there is no room
+ * between them for a gap. */
 .review-desk__manuscript,
 .review-desk__decision {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border: 1px solid var(--labcairn-line);
-  border-radius: var(--labcairn-radius-md);
   background: var(--labcairn-surface);
-  box-shadow: var(--labcairn-shadow-card);
+}
+
+.review-desk__manuscript {
+  border-right: 1px solid var(--labcairn-line);
+  border-left: 1px solid var(--labcairn-line);
 }
 
 .review-desk__manuscript-head,
@@ -260,7 +271,7 @@
 .review-desk__pane {
   flex: 1;
   min-height: 0;
-  padding: var(--labcairn-space-6) var(--labcairn-space-8);
+  padding: var(--labcairn-space-5);
   overflow-y: auto;
 }
 
@@ -271,8 +282,7 @@
   position: relative;
   max-width: 640px;
   margin: 0 auto var(--labcairn-space-5);
-  padding: var(--labcairn-space-2) var(--labcairn-space-3) var(--labcairn-space-2)
-    var(--labcairn-space-8);
+  padding: var(--labcairn-space-2) var(--labcairn-space-8);
   border-left: 3px solid transparent;
   border-radius: var(--labcairn-radius-sm);
   font-size: var(--labcairn-text-body);
