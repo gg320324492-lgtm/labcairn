@@ -1307,6 +1307,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/labcairn-posix-src.tar.gz",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/posix-witnesses-2026-12-06.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/lc-p2-18-run",
       "expectation": "present",
       "kind": "pattern",
@@ -2256,6 +2268,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/second-corpus-absorption.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-ws/exports",
+      "expectation": "absent",
+      "kind": "pattern",
+      "presence": "not-applicable",
+      "replacement": null,
+      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "announcements": [],
+      "sites": [
+        "docs/plans/LC-P4-PILOT-feedback-form-template.md"
       ]
     },
     {
