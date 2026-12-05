@@ -298,6 +298,7 @@ export function Workbench(): JSX.Element {
           onClose={() => {
             setSettingsOpen(false)
           }}
+          externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
         />
       ) : null}
     </main>

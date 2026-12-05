@@ -159,12 +159,14 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     # own words, and their witnesses hold those words. The repository
     # around them stays English.
     "web/src/app/MotionPreference.test.tsx": 14,
+    "web/src/app/SettingsPopover.test.tsx": 58,
+    "web/src/app/SettingsPopover.tsx": 58,
     "web/src/app/TopBar.tsx": 4,
     "web/src/app/opinionStanding.test.ts": 8,
     "web/src/app/router.test.tsx": 4,
     "web/src/app/router.ts": 4,
     "web/src/app/strings.test.ts": 23,
-    "web/src/app/strings.ts": 1260,
+    "web/src/app/strings.ts": 1523,
     "web/src/styles/views/delivery.css": 5,
     "web/src/styles/views/manuscripts.css": 4,
     "web/src/styles/views/review-desk.css": 4,

@@ -45,6 +45,7 @@ import {
 import type { ApprovalGranted, ApprovalRequested, ReviewSuggestRun } from '../api/generated'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
+import { runnableSuggestionSource, useSuggestionSource } from '../app/suggestionSource'
 import type { ReviewRound } from '../app/useReviewRound'
 import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
@@ -647,7 +648,9 @@ export function ReviewDeskView({
   } | null>(null)
   const [undoStack, setUndoStack] = useState<readonly UndoEntry[]>([])
   const undoRef = useRef<readonly UndoEntry[]>([])
-  const [suggestMode, setSuggestMode] = useState<SuggestMode>('substitute')
+  // The source is the frame's, so the settings popover and the two buttons below are one choice.
+  const [suggestSource, setSuggestSource] = useSuggestionSource()
+  const suggestMode = runnableSuggestionSource(suggestSource, authorisation !== null)
   const [suggestRun, setSuggestRun] = useState<ReviewSuggestRun | null>(null)
   const [suggestFailure, setSuggestFailure] = useState<string | null>(null)
   const [suggestRefusal, setSuggestRefusal] = useState<string | null>(null)
@@ -1145,7 +1148,7 @@ export function ReviewDeskView({
             busy={suggesting}
             mode={suggestMode}
             realAsked={authorisation !== null}
-            onModeChange={setSuggestMode}
+            onModeChange={setSuggestSource}
             onRun={() => {
               onRunSuggestions(suggestMode)
             }}
@@ -1156,7 +1159,7 @@ export function ReviewDeskView({
               // Falling back to the placeholder is the way out of a failed
               // run, so it runs the placeholder there and then rather than
               // leaving the reader to press the button a second time.
-              setSuggestMode('substitute')
+              setSuggestSource('substitute')
               onRunSuggestions('substitute')
             }}
           />

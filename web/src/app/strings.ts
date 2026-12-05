@@ -83,6 +83,37 @@ export const TEXT = {
   settings: {
     title: '设置',
     close: '关闭',
+    // Said under a setting whose choice this browser would not remember.
+    notRemembered: '此浏览器拒绝记住该选择；关闭页面后失效。',
+    theme: {
+      label: '主题',
+      system: '跟随系统',
+      light: '浅色',
+      dark: '深色',
+    },
+    motion: {
+      label: '动态效果',
+      system: '跟随系统',
+      reduced: '降低',
+      // Which path decided is named, as the control's own sentence names it.
+      on: '动态效果已开启：系统没有要求减少，本页跟随系统。',
+      reducedByChoice: '动态效果已降低：你已要求本页收起过渡效果。',
+      reducedBySystem: '动态效果已降低：系统要求减少，本页跟随系统。',
+    },
+    english: {
+      label: '英文对照',
+      off: '关',
+      on: '开',
+      note: '英文对照暂未生效：启用后只覆盖新界面，不含记录里的面板。',
+    },
+    source: {
+      label: '建议来源',
+      placeholder: '本机占位',
+      external: '外部模型',
+      note: '外部模型：逐条批准后，把每条可定位意见的脱敏片段发给已授权的模型；本机占位：不调用模型、不外发，只在原文后追加意见。',
+      unavailable: '此工作区没有授权外部模型。',
+    },
+    glossary: '词汇表',
   },
   manuscripts: {
     title: '你的文稿',
@@ -247,3 +278,38 @@ export const TEXT = {
     actual: (value: string): string => `实际为 ${value}`,
   },
 } as const
+
+/**
+ * The interface's vocabulary: each word the reader meets, and what the
+ * record's English panels call it.
+ *
+ * **Why the glossary is here and always in English.** The panels reused
+ * behind 记录 keep their own English until the order of work reaches them
+ * (ui-spec §11, step 8), so a reader who opens the record sheet meets words
+ * this interface does not use. The glossary is the bridge: the Chinese word
+ * on the left, the English one the panels use on the right. It is the
+ * design's own list, verbatim (`docs/design/ui-spec-2026-12-05.md` §8).
+ */
+export const GLOSSARY: readonly (readonly [zh: string, en: string])[] = [
+  ['文稿', 'Manuscript'],
+  ['任务', 'Task'],
+  ['轮次', 'Round'],
+  ['意见', 'Opinion'],
+  ['定位', 'Locate'],
+  ['未定位', 'Unplaced'],
+  ['建议改文', 'Suggested rewrite'],
+  ['依据', 'Evidence'],
+  ['处理', 'Verdict'],
+  ['接受', 'Accepted'],
+  ['部分接受', 'Partly accepted'],
+  ['拒绝', 'Rejected'],
+  ['待补证据', 'Needs evidence'],
+  ['应用', 'Apply'],
+  ['预览', 'Preview'],
+  ['交付物', 'Deliverable'],
+  ['阶段', 'Phase'],
+  ['本机占位', 'Local placeholder'],
+  ['外部模型', 'External model'],
+  ['批准', 'Approval'],
+  ['工作区', 'Workspace'],
+]
