@@ -75,7 +75,9 @@ backend adds. Nothing is missing and nothing is extra.
 The fourteen root files are `.env.example`, `.gitattributes`, `.gitignore`,
 `.gitleaks.toml`, `.python-version`, `CLAUDE.md`, `CONTRIBUTING.md`,
 `LICENSE.PENDING.md`, `NOTICE`, `PKG-INFO`, `README.md`, `conftest.py`,
-`pyproject.toml`, `uv.lock`.
+`pyproject.toml`, `uv.lock`. *(Note 2026-12-06: this list is the sdist as
+built in 2026-10; `LICENSE.PENDING.md` was deleted 2026-11-06 at `94ffe70e`
+and the root `LICENSE` (MIT) replaced it.)*
 
 **There is no third-party source code in it.** Every member is a file of this
 repository. The only third-party *material* in the distribution is the three
@@ -94,6 +96,9 @@ labcairn-0.1.0.dist-info/entry_points.txt
 labcairn-0.1.0.dist-info/licenses/LICENSE.PENDING.md
 labcairn-0.1.0.dist-info/licenses/NOTICE
 ```
+*(Note 2026-12-06: the member list above is the wheel as built in 2026-10;
+`LICENSE.PENDING.md` was deleted 2026-11-06 at `94ffe70e` and the root
+`LICENSE` (MIT) is the licence of record.)*
 
 **The wheel carries no binary at all** — every package member is Python
 source or the type marker. So no font, no image and no archive can reach a
@@ -565,7 +570,7 @@ Stated without softening.
 
 | Item | Status |
 |---|---|
-| **The licence of LabCairn itself** | **Not established, and not establishable here.** `LICENSE.PENDING.md` says in its first line that it is not a licence. The NOTICE says so too and grants nothing: **no open-source claim is made anywhere in it.** The copyright and the root licence are the owner's to settle. |
+| **The licence of LabCairn itself** | **Not established, and not establishable here.** `LICENSE.PENDING.md` says in its first line that it is not a licence. The NOTICE says so too and grants nothing: **no open-source claim is made anywhere in it.** The copyright and the root licence are the owner's to settle. *(Overtaken 2026-12-06: `LICENSE.PENDING.md` was deleted 2026-11-06 at `94ffe70e`; the root `LICENSE` (MIT) is the licence of record.)* |
 | **The licence of `dsrom10`**, the one embedded font whose program carries no licence statement | **Undetermined.** It is a Computer Modern derivative generated from a MetaFont bitmap, and the bytes do not say. It travels inside a CC BY 4.0 paper, which is reproduced verbatim. |
 | **The `pdfcorefonts/` and `afm/` metric files' terms** | **Not stated by matplotlib.** Its licence inventory has no entry for either directory. The metrics carry no glyph outlines, and the NOTICE says what the inventory does and does not say rather than inventing a term. |
 | **The licences of the 171 distributions under their own licences' *terms*** | **Read, not assessed.** The licences are file-reading results; whether a term is satisfied in a given use is a legal question, and this record does not make one. |

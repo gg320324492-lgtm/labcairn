@@ -16,6 +16,8 @@ bundled fonts turn out to be the *easy* half. The hard half — **who owns the
 copyright and under what terms the work is released** — is not a question this
 repository can answer, and `LICENSE.PENDING.md` says so in its own first line:
 *"This file is not a license. It is a notice that no license has been granted."*
+*(Note 2026-12-06: `LICENSE.PENDING.md` was deleted 2026-11-06 at `94ffe70e`;
+the root `LICENSE` (MIT) is the licence of record — see `LICENSE`.)*
 
 ---
 
@@ -64,6 +66,8 @@ with. **The audit's factual half is that simple.**
   `LICENSE.PENDING.md` is a notice that no rights have been granted, and it
   says so on its own face. **No open-source claim may be made until it is
   replaced by an actual licence.**
+  *(Overtaken 2026-12-06: `LICENSE.PENDING.md` was deleted 2026-11-06 at
+  `94ffe70e`, and the root `LICENSE` (MIT) is now the actual licence.)*
 - **Which licence.** The repository's own language has been "intended to be
   released as open source once the copyright position is settled", and the
   PyMuPDF decision (ADR-0008) was made *on the assumption* of a permissive
@@ -107,7 +111,7 @@ and green again once the exporter was restored.
 
 | # | What | Whose |
 |---|---|---|
-| 1 | **Resolve the copyright ownership and choose the root licence**, and replace `LICENSE.PENDING.md` with the licence itself | **the owner's** — this is a legal position, not an engineering one |
+| 1 | **Resolve the copyright ownership and choose the root licence**, and replace `LICENSE.PENDING.md` with the licence itself | **the owner's** — this is a legal position, not an engineering one *(closed 2026-11-06 at `94ffe70e`: the root `LICENSE` (MIT) landed and `LICENSE.PENDING.md` was deleted)* |
 | 2 | Write the **NOTICE** that says which third-party notices travel with a distribution, and which fonts are named in it | LC-P1-14 |
 | 3 | Record the audit in the work-order board when LC-P1-14 starts | LC-P1-14 |
 | 4 | The `reference-exclusion` gate's own sdist/wheel member lists, so the release's contents are checked the way the reference tree's are | LC-P1-14 |

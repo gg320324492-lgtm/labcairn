@@ -329,6 +329,12 @@ When the review is done:
 1. Create `docs/acceptance/G1-G2-human-review.md` (this file's §3–§5 tables, with
    the verdict column filled, the commit named, the reviewer's eligibility
    stated, and every finding given the test that should have caught it).
+   *(Corrected 2026-12-06: no record was ever created under that name. The
+   review this file prepared was run and confirmed by the owner on 2026-11-05,
+   and its record is [`G1-G2-owner-review.md`](G1-G2-owner-review.md) — which
+   states that the run is **not** an independent review in this checklist's
+   sense, so the board's independence rule for G1 and G2 stays unmet and
+   steps 2–4 below were never discharged.)*
 2. Update the board's **Verification basis** block with a dated paragraph: the
    human review's verdict and commit, and the sentence *"the board's independence
    rule is discharged for G1 and G2 by a review at `<sha>` by `<who>`, which

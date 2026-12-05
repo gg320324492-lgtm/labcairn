@@ -75,7 +75,7 @@ absolute or installation-relative such as "backend/labcairn").
 (`launch-refusal-way2-absent.log`, captured twice: once through
 `Start-Process` and once with the three supply variables explicitly
 removed from the environment — identical refusal.) The asar was unpacked
-and the installed `src/config.mjs` and `src/main.mjs` were diffed against
+and the installed `shell/src/config.mjs` and `shell/src/main.mjs` were diffed against
 this tree at `e3d92b6`: **byte-identical** (the only differences are a
 leading blank line and a missing final newline — asar padding, not code).
 The installed resolver does read `resources/shell-env.json`

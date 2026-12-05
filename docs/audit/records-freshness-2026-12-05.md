@@ -1,5 +1,10 @@
 # Records freshness audit — `docs/` (2026-12-05)
 
+**Actions taken 2026-12-06:** A-1 through A-8 and A-11 were closed on
+2026-12-06; the per-item record is
+[`../acceptance/records-freshness-actions-2026-12-06.md`](../acceptance/records-freshness-actions-2026-12-06.md).
+A-9 and A-10 remain open (human judgment); A-12 was kept as written.
+
 **Type:** read-only audit. No existing document was modified; this file is
 the only write.
 

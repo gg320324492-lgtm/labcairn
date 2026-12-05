@@ -143,6 +143,13 @@ each one is a test rather than a reviewer's diligence:**
 arms, the split, the annotators, the denominators, the failure instances,
 the cost and the latency, **and the conclusion the numbers support — which
 may be that the gain is not significant.**
+*(Corrected 2026-12-06: no record was ever created under that name. The
+results landed instead in
+[`LC-P2-14-phase2-exit-gate.md`](../acceptance/LC-P2-14-phase2-exit-gate.md)
+— the exit gate's measured answer — with the machinery's record in
+[`LC-P2-14-rating-closeout.md`](../acceptance/LC-P2-14-rating-closeout.md)
+and the run's own
+[`LC-P2-14-unseen-material.md`](../acceptance/LC-P2-14-unseen-material.md).)*
 
 ## 8. What was prepared before the run
 

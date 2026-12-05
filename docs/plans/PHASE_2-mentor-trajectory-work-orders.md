@@ -256,7 +256,10 @@ sides**, not resolved by recency.
 **The results land in `docs/acceptance/LC-P2-14-acceptance.md`**, and that
 record does not exist. **This is the phase's exit gate**, so the phase
 cannot be closed until it is run — and it is the most expensive thing in
-the phase.
+the phase. *(Corrected 2026-12-06: no record was ever created under that
+name. The results landed instead in
+[`LC-P2-14-phase2-exit-gate.md`](../acceptance/LC-P2-14-phase2-exit-gate.md)
+— the exit gate's measured answer — which closed the phase.)*
 
 ### LC-P2-15 (optional, not a Phase 2 deliverable) — Strategy optimisation
 

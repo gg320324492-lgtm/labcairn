@@ -42,7 +42,9 @@ That was a decision, not a convenience. The repository's copyright position
 is unsettled — `LICENSE.PENDING.md` says in its first line that it *"is not
 a license"* and that *"no license has been granted"* — so the corpus could
 not have been released under a permissive licence of its own even if its
-material had been permissively licensed. Reproducing third-party material
+material had been permissively licensed. *(Note 2026-12-06: `LICENSE.PENDING.md`
+was deleted 2026-11-06 at `94ffe70e`; see the root `LICENSE` (MIT) — the
+decision recorded below was overtaken by the owner's ruling.)* Reproducing third-party material
 would have added a second, separate question (whose notice travels with the
 distribution) to a question that is already open and is the owner's to
 close.
@@ -51,7 +53,7 @@ close.
 |---|---|
 | **Material origin** | synthetic, authored for this corpus |
 | **Third-party material** | none — no attribution or notice obligation |
-| **Licence of the material** | the repository's own pending status; `LICENSE.PENDING.md` grants nothing yet |
+| **Licence of the material** | the repository's own pending status; `LICENSE.PENDING.md` grants nothing yet *(superseded 2026-12-06: the placeholder was deleted 2026-11-06 at `94ffe70e`; see the root `LICENSE`)* |
 | **How it is labelled** | every material file carries `SYNTHETIC MATERIAL` near its top; the CSVs carry it in a `material_origin` column on every row |
 | **Where the statement lives** | `MANIFEST.json`'s `notice` and `material_origin` fields, plus a test that reads both |
 

@@ -848,6 +848,10 @@ CI does **not** validate a LICENSE file in LC-P1-01.
   4. `LICENSE.PENDING.md` is deleted in the same commit that adds `LICENSE`.
 - **Verification now**: T12's check — no file named `LICENSE` is tracked.
 
+*(Note 2026-12-06: this decision block is the plan as written in 2026-10. The
+placeholder it prescribes was deleted 2026-11-06 at `94ffe70e`, and the root
+`LICENSE` (MIT) is the licence of record.)*
+
 ---
 
 ## 9. Execution order
@@ -873,7 +877,7 @@ ownership map in §2.
 | 1.4 | T08 | `from labcairn.core.providers.fake import FakeProvider` imports; `UsageValue` importable; no network-capable module imported |
 | 1.5 | T10 | `pnpm typecheck && pnpm lint && pnpm test && pnpm build` all green |
 | 1.6 | T11 | `scripts/check_repo_root.py` exits 0 in the repo and non-zero from `E:/` |
-| 1.7 | T12 | no tracked file named `LICENSE`; `LICENSE.PENDING.md` present |
+| 1.7 | T12 | no tracked file named `LICENSE`; `LICENSE.PENDING.md` present *(Overtaken 2026-12-06: the placeholder was deleted 2026-11-06 at `94ffe70e`; the root `LICENSE` (MIT) is the licence of record.)* |
 
 ### Wave 2 — parallel, 3 tasks
 `T05` · `T09` · `T07`(blocked on T12 for the license paragraph)
@@ -1042,7 +1046,7 @@ All must be true. Each is checkable.
 7. The secret scan runs in git mode; no workflow contains `--no-git`.
 8. `git ls-files` and both build artifacts contain no reference path, in any case variant.
 9. `scripts/check_repo_root.py` exits 0 in the repo and non-zero from a parent directory.
-10. No file named `LICENSE` is tracked; `LICENSE.PENDING.md` exists.
+10. No file named `LICENSE` is tracked; `LICENSE.PENDING.md` exists. *(Overtaken 2026-12-06: the placeholder was deleted 2026-11-06 at `94ffe70e`; the root `LICENSE` (MIT) is the licence of record.)*
 11. Every command in `README.md` resolves to a real target, or the README test fails.
 12. The FakeProvider runs a full transcript with sockets and HTTP transports patched to raise,
     and twice in a row produces byte-identical output.
