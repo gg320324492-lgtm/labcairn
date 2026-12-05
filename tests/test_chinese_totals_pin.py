@@ -176,6 +176,11 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "web/src/views/ReviewDeskView.tsx": 2,
     "web/src/views/StageFeedbackBar.test.tsx": 48,
     "web/src/views/reviewDeskModel.test.ts": 45,
+    # Two records quote the product's own Chinese as evidence: the built
+    # screens' strings against a live service, and the installed shell's
+    # menu labels in the walk.
+    "docs/acceptance/review-routes-live-answers-2026-12-06.md": 44,
+    "docs/acceptance/shell-theme-publishing-2026-12-06.md": 89,
 }
 
 

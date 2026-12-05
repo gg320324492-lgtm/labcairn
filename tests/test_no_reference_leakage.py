@@ -1578,6 +1578,11 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/views/ReviewDeskView.tsx": 2,
     "web/src/views/StageFeedbackBar.test.tsx": 8,
     "web/src/views/reviewDeskModel.test.ts": 8,
+    # Two records quote the product's own Chinese as evidence: the built
+    # screens' strings against a live service, and the installed shell's
+    # menu labels in the walk.
+    "docs/acceptance/review-routes-live-answers-2026-12-06.md": 8,
+    "docs/acceptance/shell-theme-publishing-2026-12-06.md": 6,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These
