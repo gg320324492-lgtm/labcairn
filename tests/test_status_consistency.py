@@ -2504,7 +2504,10 @@ _ANCHORED_EXCLUSIONS: Final[tuple[tuple[str, str], ...]] = (
     # would destroy the evidence the report exists to carry. The directory
     # arrived on 2026-12-05 with six read-only audits, two of which cite
     # carried files without declaring anchored pointers.
-    ("docs/audit/", "dated audit: keeps the pointers it read at its commit, gains a dated re-read instead"),
+    (
+        "docs/audit/",
+        "dated audit: keeps the pointers it read at its commit, gains a dated re-read instead",
+    ),
     ("docs/handoff/CURRENT.md", "dated log: every one of its pointers sits inside a dated entry"),
 )
 
