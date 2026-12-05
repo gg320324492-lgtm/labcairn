@@ -1,0 +1,218 @@
+/* 导入文稿 — the import screen.
+ *
+ * A heading and the one action, then the three steps as steps: each says
+ * what it does and where the file is. The first step's answer — the files
+ * that landed and the ones that did not — is drawn inside the step it
+ * belongs to, so a refusal is read beside the thing it refused.
+ *
+ * A step's state is carried by a word, not by its colour: the number's
+ * border changes with the state, and the word beside the name says which
+ * state it is.
+ */
+
+.import {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--labcairn-space-8) var(--labcairn-space-6) var(--labcairn-space-10);
+}
+
+.import__head {
+  margin-bottom: var(--labcairn-space-6);
+}
+
+.import__title {
+  font-size: var(--labcairn-text-screen);
+}
+
+.import__lead {
+  margin-top: var(--labcairn-space-3);
+  color: var(--labcairn-ink-2);
+}
+
+.import__choose {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-5);
+  margin-bottom: var(--labcairn-space-6);
+}
+
+.import__choose-button {
+  flex: 0 0 auto;
+}
+
+.import__types {
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-sm);
+}
+
+.import__notice {
+  margin-bottom: var(--labcairn-space-6);
+  padding: var(--labcairn-space-5) var(--labcairn-space-6);
+  border: 1px solid var(--labcairn-warn-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-warn-wash);
+  color: var(--labcairn-warn);
+}
+
+.import__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import__step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--labcairn-space-5);
+  padding: var(--labcairn-space-6);
+  border: 1px solid var(--labcairn-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-surface);
+}
+
+.import__step--working {
+  border-color: var(--labcairn-accent-line);
+  background: var(--labcairn-accent-wash);
+}
+
+.import__step--done {
+  border-color: var(--labcairn-ok-line);
+}
+
+.import__step--refused {
+  border-color: var(--labcairn-danger-line);
+}
+
+.import__step-number {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--labcairn-space-7);
+  height: var(--labcairn-space-7);
+  border: 1px solid var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  color: var(--labcairn-ink-2);
+  font-size: var(--labcairn-text-sm);
+  font-weight: var(--labcairn-weight-medium);
+}
+
+.import__step--working .import__step-number {
+  border-color: var(--labcairn-accent);
+  color: var(--labcairn-accent-ink);
+}
+
+.import__step--done .import__step-number {
+  border-color: var(--labcairn-ok);
+  color: var(--labcairn-ok);
+}
+
+.import__step--refused .import__step-number {
+  border-color: var(--labcairn-danger);
+  color: var(--labcairn-danger);
+}
+
+.import__step-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.import__step-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--labcairn-space-4);
+}
+
+.import__step-name {
+  font-size: var(--labcairn-text-lg);
+  font-weight: var(--labcairn-weight-medium);
+}
+
+.import__step-state {
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-sm);
+}
+
+.import__step--refused .import__step-state {
+  color: var(--labcairn-danger);
+}
+
+.import__step-does {
+  margin-top: var(--labcairn-space-2);
+  color: var(--labcairn-ink-2);
+}
+
+.import__step-where {
+  margin-top: var(--labcairn-space-2);
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-sm);
+}
+
+.import__outcome {
+  margin-top: var(--labcairn-space-5);
+  padding-top: var(--labcairn-space-5);
+  border-top: 1px solid var(--labcairn-line);
+}
+
+.import__result {
+  color: var(--labcairn-ink);
+}
+
+.import__result--refusal {
+  color: var(--labcairn-danger);
+}
+
+.import__files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  margin: var(--labcairn-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import__file {
+  color: var(--labcairn-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.import__file--renamed {
+  color: var(--labcairn-warn);
+}
+
+.import__refusals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-3);
+  margin: var(--labcairn-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import__refusal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-1);
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: 1px solid var(--labcairn-danger-line);
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--labcairn-danger-wash);
+}
+
+.import__refusal-name {
+  font-weight: var(--labcairn-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.import__refusal-reason {
+  color: var(--labcairn-danger);
+}
+
+.import__note {
+  margin-top: var(--labcairn-space-6);
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-sm);
+}

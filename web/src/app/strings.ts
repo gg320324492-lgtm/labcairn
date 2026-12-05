@@ -83,6 +83,95 @@ export const TEXT = {
   settings: {
     title: '设置',
     close: '关闭',
+    // Said under a setting whose choice this browser would not remember.
+    notRemembered: '此浏览器拒绝记住该选择；关闭页面后失效。',
+    theme: {
+      label: '主题',
+      system: '跟随系统',
+      light: '浅色',
+      dark: '深色',
+    },
+    motion: {
+      label: '动态效果',
+      system: '跟随系统',
+      reduced: '降低',
+      // Which path decided is named, as the control's own sentence names it.
+      on: '动态效果已开启：系统没有要求减少，本页跟随系统。',
+      reducedByChoice: '动态效果已降低：你已要求本页收起过渡效果。',
+      reducedBySystem: '动态效果已降低：系统要求减少，本页跟随系统。',
+    },
+    english: {
+      label: '英文对照',
+      off: '关',
+      on: '开',
+      note: '英文对照暂未生效：启用后只覆盖新界面，不含记录里的面板。',
+    },
+    source: {
+      label: '建议来源',
+      placeholder: '本机占位',
+      external: '外部模型',
+      note: '外部模型：逐条批准后，把每条可定位意见的脱敏片段发给已授权的模型；本机占位：不调用模型、不外发，只在原文后追加意见。',
+      unavailable: '此工作区没有授权外部模型。',
+    },
+    glossary: '词汇表',
+  },
+  import: {
+    title: '导入文稿',
+    lead: '选择文件后，应用会打开系统文件选择框，把文件拷入工作区的素材目录。同名文件不会被覆盖。',
+    types: '可导入的类型：Word、PowerPoint、Excel、Markdown、PDF。',
+    choose: '选择文件…',
+    choosing: '正在打开文件选择框…',
+    stepsLabel: '导入步骤',
+    steps: {
+      copy: { name: '拷入工作区', does: '把所选文件拷入工作区的素材目录。' },
+      parse: { name: '解析批注', does: '本地服务从素材目录读出段落与批注。' },
+      locate: { name: '定位意见', does: '本地服务把每条批注定位到它所在的段落。' },
+    },
+    state: {
+      waiting: '等待',
+      working: '进行中',
+      done: '已完成',
+      canceled: '已取消',
+      refused: '被拒绝',
+      service: '由本地服务完成',
+    },
+    bridgeAbsent: '这个页面没有连到应用外壳，打不开文件选择框。请在 LabCairn 桌面应用里打开导入。',
+    serviceSteps: '解析批注与定位意见由本地服务完成；本页只显示文件是否拷入，不显示这两步的结果。',
+    whereNotYet: '文件还没有拷入工作区的素材目录。',
+    whereWaiting: '文件拷入工作区的素材目录后开始。',
+    whereCopied: '位置：工作区的素材目录。',
+    whereToRead: (names: string): string => `读取位置：工作区的素材目录（${names}）。`,
+    copied: (count: number): string => `已拷入 ${count} 个文件。`,
+    copiedSome: (copied: number, refused: number): string =>
+      `已拷入 ${copied} 个文件，另有 ${refused} 个没有拷入。`,
+    copiedNone: '所选文件都没有拷入工作区的素材目录。',
+    canceled: '没有选择文件，工作区的素材目录没有变化。',
+    bridgeRefused: '应用拒绝了这次拷入：',
+    renamed: (name: string, target: string): string =>
+      `素材目录里已有 ${name}，没有覆盖，另存为 ${target}。`,
+    fileReasons: {
+      'unsupported-extension':
+        '不支持的文件类型：只接受 Word、PowerPoint、Excel、Markdown 和 PDF。',
+      'source-missing': '找不到这个文件，它可能已被移动或删除。',
+      'not-a-file': '这不是一个文件。',
+      'too-large': '文件超过大小上限：本地服务读不了更大的文件。',
+      'outside-source-root': '目标位置不在素材目录之内，应用没有写入。',
+      'name-exhausted': '素材目录里已有同名文件，应用找不到可用的新名字，没有覆盖已有文件。',
+      'copy-failed': '拷贝失败，文件没有拷入。',
+      unknown: '应用没有说明原因。',
+    },
+    bridgeRefusals: {
+      arguments: '页面传了参数；这个调用不接受任何参数。',
+      origin: '这次调用不是来自应用自己的页面。',
+      'workspace-unavailable': '找不到工作区，无法拷入文件。',
+      'workspace-config-unreadable': '读不了工作区的配置，无法确定素材目录。',
+      'source-root-missing': '工作区里没有素材目录，无法拷入文件。',
+      'source-root-outside-workspace': '工作区配置的素材目录不在工作区之内。',
+      'dialog-failed': '文件选择框没有打开。',
+      'invalid-response': '应用返回了无法识别的结果。',
+      'ipc-failed': '应用没有应答这次拷入。',
+    },
+    unrecognised: (code: string): string => `应用没有说明原因（${code}）。`,
   },
   manuscripts: {
     title: '你的文稿',
@@ -247,3 +336,38 @@ export const TEXT = {
     actual: (value: string): string => `实际为 ${value}`,
   },
 } as const
+
+/**
+ * The interface's vocabulary: each word the reader meets, and what the
+ * record's English panels call it.
+ *
+ * **Why the glossary is here and always in English.** The panels reused
+ * behind 记录 keep their own English until the order of work reaches them
+ * (ui-spec §11, step 8), so a reader who opens the record sheet meets words
+ * this interface does not use. The glossary is the bridge: the Chinese word
+ * on the left, the English one the panels use on the right. It is the
+ * design's own list, verbatim (`docs/design/ui-spec-2026-12-05.md` §8).
+ */
+export const GLOSSARY: readonly (readonly [zh: string, en: string])[] = [
+  ['文稿', 'Manuscript'],
+  ['任务', 'Task'],
+  ['轮次', 'Round'],
+  ['意见', 'Opinion'],
+  ['定位', 'Locate'],
+  ['未定位', 'Unplaced'],
+  ['建议改文', 'Suggested rewrite'],
+  ['依据', 'Evidence'],
+  ['处理', 'Verdict'],
+  ['接受', 'Accepted'],
+  ['部分接受', 'Partly accepted'],
+  ['拒绝', 'Rejected'],
+  ['待补证据', 'Needs evidence'],
+  ['应用', 'Apply'],
+  ['预览', 'Preview'],
+  ['交付物', 'Deliverable'],
+  ['阶段', 'Phase'],
+  ['本机占位', 'Local placeholder'],
+  ['外部模型', 'External model'],
+  ['批准', 'Approval'],
+  ['工作区', 'Workspace'],
+]

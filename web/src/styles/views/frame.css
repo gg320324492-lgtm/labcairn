@@ -264,6 +264,116 @@
   font-size: var(--labcairn-text-title);
 }
 
+/* The popover is taller than the window is when the glossary is open, so it
+ * scrolls inside its own box rather than running off the bottom of the
+ * page. */
+.popover {
+  max-height: calc(100vh - var(--labcairn-topbar-height) - var(--labcairn-space-8));
+  overflow-y: auto;
+}
+
+/* One setting: its name on the left, the choice on the right. */
+.popover__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-2) 0;
+}
+
+.popover__label {
+  font-size: var(--labcairn-text-body);
+  font-weight: var(--labcairn-weight-bold);
+  color: var(--labcairn-fg);
+}
+
+.popover__choice {
+  min-width: 7.5rem;
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+}
+
+/* What a row cannot show, said under it. */
+.popover__note {
+  margin: 0 0 var(--labcairn-space-3);
+  color: var(--labcairn-muted);
+  font-size: var(--labcairn-text-caption);
+  line-height: 1.5;
+}
+
+.popover__note--warn {
+  color: var(--labcairn-warn);
+}
+
+/* The motion preference is the tree's own control, drawn as the same row:
+ * the label and the choice above, the sentence that says what the page is
+ * doing under them. */
+.popover .motion {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--labcairn-space-1) var(--labcairn-space-4);
+  margin: 0 0 var(--labcairn-space-3);
+  color: var(--labcairn-muted);
+}
+
+.popover .motion__label {
+  font-size: var(--labcairn-text-body);
+}
+
+.popover .motion__choice {
+  min-width: 7.5rem;
+  color: var(--labcairn-fg);
+}
+
+.popover .motion__state,
+.popover .motion__note {
+  grid-column: 1 / -1;
+  font-size: var(--labcairn-text-caption);
+  line-height: 1.5;
+}
+
+.popover .motion__state {
+  color: var(--labcairn-muted);
+}
+
+/* The glossary: the Chinese word on the left, what the record's English
+ * panels call it on the right. */
+.popover__glossary {
+  margin-top: var(--labcairn-space-2);
+  padding-top: var(--labcairn-space-3);
+  border-top: var(--labcairn-border);
+}
+
+.popover__glossary-title {
+  color: var(--labcairn-fg);
+  font-size: var(--labcairn-text-body);
+  font-weight: var(--labcairn-weight-bold);
+  cursor: pointer;
+}
+
+.popover__glossary-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--labcairn-space-1) var(--labcairn-space-5);
+  margin: var(--labcairn-space-3) 0 0;
+  font-size: var(--labcairn-text-caption);
+}
+
+.popover__glossary-list dt {
+  color: var(--labcairn-fg);
+}
+
+.popover__glossary-list dd {
+  margin: 0;
+  color: var(--labcairn-muted);
+}
+
 @keyframes popover-in {
   from {
     opacity: 0;

@@ -31,39 +31,24 @@ import { useEffect, useId, useLayoutEffect, useState } from 'react'
 import type { ChangeEvent, JSX } from 'react'
 
 import {
+  MOTION_WORDS,
   applyMotionState,
   effectiveMotion,
   readMotionChoice,
   reducedMotionQuery,
   writeMotionChoice,
 } from './motionState'
-import type { MotionChoice, MotionState } from './motionState'
+import type { MotionChoice, MotionWords } from './motionState'
 
-/** What each choice is called on the control. */
-const CHOICE_LABELS: Readonly<Record<MotionChoice, string>> = {
-  system: 'Match the system',
-  reduced: 'Reduce motion',
+/** What the control is given. */
+export interface MotionPreferenceProps {
+  /** The words to draw it in. The control's own, when none are given. */
+  readonly words?: MotionWords
 }
 
-/**
- * The sentence that says what the workbench's motion is doing.
- *
- * **It says which path decided.** A reader who reduced the motion here and a
- * reader whose system asked for it are in the same state and did not get
- * there the same way, and the sentence names the way — otherwise the reader
- * would have to guess whether their choice was the one that took effect.
- */
-function stateSentence(choice: MotionChoice | null, state: MotionState): string {
-  if (state === 'full') {
-    return 'Motion is on — the system does not ask for less, and this page follows it.'
-  }
-  if (choice === 'reduced') {
-    return 'Motion is reduced — you asked this page to stand its transitions down.'
-  }
-  return 'Motion is reduced — the system asks for less, and this page follows it.'
-}
-
-export function MotionPreference(): JSX.Element {
+export function MotionPreference({
+  words = MOTION_WORDS,
+}: MotionPreferenceProps = {}): JSX.Element {
   const fieldId = useId()
   const [choice, setChoice] = useState<MotionChoice | null>(() => readMotionChoice())
   const [systemReduced, setSystemReduced] = useState<boolean>(
@@ -108,7 +93,7 @@ export function MotionPreference(): JSX.Element {
   return (
     <p className="motion">
       <label className="motion__label" htmlFor={fieldId}>
-        Motion
+        {words.label}
       </label>
       <select
         id={fieldId}
@@ -118,18 +103,14 @@ export function MotionPreference(): JSX.Element {
       >
         {(['system', 'reduced'] as const).map((option) => (
           <option key={option} value={option}>
-            {CHOICE_LABELS[option]}
+            {words.choices[option]}
           </option>
         ))}
       </select>
       <span className="motion__state" role="status">
-        {stateSentence(choice, state)}
+        {words.sentence(choice, state)}
       </span>
-      {remembered ? null : (
-        <span className="motion__note">
-          This browser refused to remember the choice; it lasts until this page is closed.
-        </span>
-      )}
+      {remembered ? null : <span className="motion__note">{words.notRemembered}</span>}
     </p>
   )
 }

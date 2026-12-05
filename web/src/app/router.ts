@@ -2,8 +2,9 @@
  * The screens, and the address each one answers to.
  *
  * **One screen at a time.** The frame draws the top bar and exactly one
- * screen: the manuscript list, the review desk or the apply screen. The
- * screen is named by the page's hash, so a reload, a bookmark and the
+ * screen: the import screen, the manuscript list, the review desk or the
+ * apply screen. The screen is named by the page's hash, so a reload, a
+ * bookmark and the
  * window's own back button all land on the screen the reader was on — and
  * a hash is an address that works from a file as well as from a server,
  * which is where the shell opens the built page.
@@ -20,13 +21,14 @@ import { useSyncExternalStore } from 'react'
 import type { WorkbenchPhase } from '../views/stageFeedback'
 
 /** The screens the frame routes between, in the order a round runs. */
-export const SCREENS = ['manuscripts', 'review', 'apply'] as const
+export const SCREENS = ['import', 'manuscripts', 'review', 'apply'] as const
 
 /** One of the screens the frame draws. */
 export type Screen = (typeof SCREENS)[number]
 
 /** The address each screen answers to. */
 export const SCREEN_HASHES: Readonly<Record<Screen, string>> = {
+  import: '#/import',
   manuscripts: '#/manuscripts',
   review: '#/review',
   apply: '#/apply',
@@ -40,16 +42,15 @@ export function screenFromHash(hash: string): Screen {
 /**
  * The screen whose work a phase is visible on.
  *
- * **导入 opens the manuscript list until the import screen exists.** The
- * design's rail sends 导入 to the import screen (ui-spec §3.1); that screen
- * is a later step of the order of work (§11, step 5), and a button that
- * led nowhere would be a broken promise, so the phase opens the list — the
- * screen a manuscript is brought in from — until its own screen lands.
+ * **导入 opens the import screen** (ui-spec §3.1), which step 5 of the order
+ * of work (§11) has now built. Until it existed the phase opened the
+ * manuscript list — the screen a manuscript is brought in from — because a
+ * button that led nowhere would have been a broken promise.
  */
 export function phaseScreen(phase: WorkbenchPhase): Screen {
   switch (phase) {
     case 'import':
-      return 'manuscripts'
+      return 'import'
     case 'locate':
     case 'suggest':
     case 'review':
