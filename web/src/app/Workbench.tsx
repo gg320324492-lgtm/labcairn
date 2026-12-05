@@ -54,6 +54,7 @@ import { EventsView } from '../views/EventsView'
 import { EvidenceView } from '../views/EvidenceView'
 import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
+import { ImportView } from '../views/ImportView'
 import { ManuscriptListView } from '../views/ManuscriptListView'
 import { PlanView } from '../views/PlanView'
 import { ReviewDeskView } from '../views/ReviewDeskView'
@@ -244,6 +245,8 @@ export function Workbench(): JSX.Element {
           />
         ) : screen === 'apply' ? (
           <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
+        ) : screen === 'import' ? (
+          <ImportView />
         ) : (
           <ManuscriptListView
             round={round}
