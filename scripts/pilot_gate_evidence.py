@@ -291,6 +291,17 @@ def _as_int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _as_number(value: Any) -> float | int | None:
+    """A number, or nothing -- a duration is measured, not counted."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        return float(value)
+    return None
+
+
 def _as_str(value: Any) -> str | None:
     """A string, or nothing."""
     return value if isinstance(value, str) else None
@@ -427,9 +438,16 @@ class Collector:
     ids, its digests and its counts before it reaches the record.
     """
 
-    def __init__(self, service: Service, queries: Sequence[str]) -> None:
+    def __init__(
+        self,
+        service: Service,
+        queries: Sequence[str],
+        *,
+        suggest_run_id: str | None = None,
+    ) -> None:
         self._service = service
         self._queries = tuple(queries)
+        self._suggest_run_id = suggest_run_id
         self._reads: list[Read] = []
         self._memo: dict[str, Any] = {}
         self._dossier: dict[str, Any] | None = None
@@ -742,6 +760,78 @@ class Collector:
         return {
             "opinion_count": len(rows),
             "opinion_ids": _ids(rows, "feedback_id"),
+        }
+
+    def authorisation(self) -> dict[str, Any]:
+        """Whether the workspace authorises a real-model suggestion run.
+
+        **The authorisation record is the slot's first piece of evidence,
+        and a route has served it since the desk needed it.**
+        ``GET /review/authorisation`` composes the workspace's
+        ``providers.json`` record and its provider entry's model name into
+        one answer; no credential and no provider setting is served.
+
+        **The answer is projected, and an unauthorised workspace is a fact
+        the record holds rather than a refusal.** An unauthorised workspace
+        answers ``authorised: false`` with every field null -- the same
+        shape either way, so the projection reads it the same way.
+        """
+        payload, _ = self._read("GET", "/review/authorisation")
+        if not isinstance(payload, Mapping):
+            return {}
+        provider = _as_str(payload.get("provider"))
+        model = _as_str(payload.get("model"))
+        return {
+            "authorised": _as_bool(payload.get("authorised")),
+            "provider": provider,
+            "model": model,
+            "expires_at": _as_str(payload.get("expires_at")),
+        }
+
+    def suggest_run(self, run_id: str) -> dict[str, Any]:
+        """One suggestion run's account, read back after the run finished.
+
+        **The account is keyed, so a run is read by the id its reader
+        names.** ``GET /review/suggest/runs/{run_id}`` serves the row the
+        run wrote -- the mode, the model id, the counts, the duration and
+        the stop reason -- and this projection keeps every field the slot
+        is about while dropping the ones it is not: the request entries'
+        ids, outcomes, attempts and durations are counts and numbers the
+        record may hold, and the entries' ``detail`` field is a class
+        name in the product's own vocabulary, but the projection still
+        reads the entries only as a tally, so a field the record's
+        allow-list does not name cannot reach it by being added to the
+        payload.
+
+        **The id comes from the operator, not from a route.** The run's id
+        is minted by its caller and carried only by ``POST /review/suggest``'s
+        answer -- a write -- so a read-only collector that did not run the
+        loop cannot name one out of the service's own reads. The operator
+        who ran step 3 holds it, and passes it here.
+        """
+        payload, _ = self._read("GET", f"/review/suggest/runs/{run_id}")
+        if not isinstance(payload, Mapping):
+            return {}
+        requests = payload.get("requests")
+        request_rows = requests if isinstance(requests, list) else []
+        return {
+            "run_id": _as_str(payload.get("run_id")),
+            "project_id": _as_str(payload.get("project_id")),
+            "version_id": _as_str(payload.get("version_id")),
+            "mode": _as_str(payload.get("mode")),
+            "model_id": _as_str(payload.get("model_id")),
+            "requests_made": _as_int(payload.get("requests_made")),
+            "tokens_estimated": _as_int(payload.get("tokens_estimated")),
+            "stopped_reason": _as_str(payload.get("stopped_reason")),
+            "suggestions_recorded": _as_int(payload.get("suggestions_recorded")),
+            "opinions_skipped": _as_int(payload.get("opinions_skipped")),
+            "started_at": _as_str(payload.get("started_at")),
+            "finished_at": _as_str(payload.get("finished_at")),
+            "duration_seconds": _as_number(payload.get("duration_seconds")),
+            "request_outcomes": _counted(request_rows, "outcome"),
+            "approvals_spent": sum(
+                1 for row in request_rows if isinstance(row, Mapping) and row.get("approval_spent")
+            ),
         }
 
     def trajectory(self, issue_keys: Sequence[str]) -> dict[str, Any]:
@@ -1450,12 +1540,19 @@ class Collector:
     def check_g2_3(self) -> SlotCheck:
         """G2-3: one real model generates suggestions within the authorised scope.
 
-        **The account exists; no route publishes it.** The mode, the model
-        id, the request count, the token estimate, the duration and the
-        stop reason are written by ``POST /review/suggest`` and held in
-        the ``model_suggestion_runs`` row, and nothing reads them back.
-        So the slot waits for a read-only route, and the slot says which
-        route is missing rather than blaming the workspace.
+        **The read exists; the id is what only the operator holds.**
+        ``GET /review/suggest/runs/{run_id}`` serves the account of one
+        suggestion run after it has finished -- the mode, the model id,
+        the request count, the token estimate, the duration and the stop
+        reason -- and the authorisation route says whether the real mode
+        is askable at all. But no read-only route *lists* the runs: the
+        id is minted by the run's caller and carried only by
+        ``POST /review/suggest``'s answer, which is a write, so the
+        collector cannot name a run out of its own reads. The operator
+        who drove the runbook's step 3 holds the id and passes it with
+        ``--suggest-run-id``; a collector run without one reads the
+        authorisation and the task's approvals, and says exactly why the
+        account itself was not read.
         """
         state = self.task_state()
         evidence: dict[str, Any] = {
@@ -1464,23 +1561,111 @@ class Collector:
             "approval_count": state.get("approval_count"),
             "approval_states": state.get("approval_states"),
         }
-        read_from = ("GET /task",)
-        reason = (
-            "no read-only route publishes a suggestion run's account -- the mode, "
-            "model id, request count, token estimate, duration and stop reason "
-            "are returned by POST /review/suggest and held in the "
-            "model_suggestion_runs row, and nothing reads them back; the "
-            "workspace holds no applied round either, so a run had nothing to "
-            "record"
+        read_from = ["GET /task", "GET /review/authorisation"]
+        authorisation = self.authorisation()
+        evidence["authorised"] = authorisation.get("authorised")
+        evidence["authorised_model"] = authorisation.get("model")
+
+        # **The account read is keyed, and the key has to come from
+        # somewhere.** Without a run id the slot says which read was not
+        # made and why -- a fact about the tool's inputs, not about a
+        # missing route -- and never the stale sentence about a read that
+        # does not exist. A workspace with no closed binding held no
+        # applied round, so no run was driven and there is nothing to
+        # name; a workspace with one may hold runs, and their ids are the
+        # operator's to carry.
+        run_id = self._suggest_run_id
+        if not run_id:
+            if self.dossier() is None:
+                reason = (
+                    "the workspace holds no suggestion run, so there was nothing to "
+                    "read -- GET /review/suggest/runs/{run_id} serves one run's "
+                    "account -- mode, model id, request count, token estimate, "
+                    "duration and stop reason -- but the read is keyed and the "
+                    "workspace holds no applied round, so no run was driven and no "
+                    "id exists to name"
+                )
+            else:
+                reason = (
+                    "no suggestion run's id was supplied, so the run's account was "
+                    "not read -- GET /review/suggest/runs/{run_id} serves one run's "
+                    "account -- mode, model id, request count, token estimate, "
+                    "duration and stop reason -- and the read is keyed: the id a "
+                    "run's caller minted is the operator's to carry with "
+                    "--suggest-run-id"
+                )
+            return SlotCheck(
+                "G2-3",
+                UNKNOWN,
+                reason,
+                evidence,
+                tuple(read_from),
+                requires=(PRECONDITION_APPLIED_ROUND,),
+                lacks=(PRECONDITION_APPLIED_ROUND,),
+                unreadable_routes=self._refused_routes(tuple(read_from)),
+            )
+
+        # **A named run is read, whatever it answers.** A refusal is a
+        # fact about the id, and the slot says which read was refused
+        # rather than pretending the account was read.
+        account = self.suggest_run(run_id)
+        read_from.append("GET /review/suggest/runs/{run_id}")
+        if not account:
+            return SlotCheck(
+                "G2-3",
+                UNKNOWN,
+                (
+                    "the suggestion run named by --suggest-run-id was asked for and "
+                    "the service refused the read; GET /review/suggest/runs/{run_id} "
+                    "serves a run's account -- mode, model id, request count, token "
+                    "estimate, duration and stop reason -- so the id, not the route, "
+                    "is what failed"
+                ),
+                evidence,
+                tuple(read_from),
+                requires=(PRECONDITION_APPLIED_ROUND,),
+                unreadable_routes=self._refused_routes(tuple(read_from)),
+            )
+        evidence.update(
+            {
+                "run_id": account.get("run_id"),
+                "project_id": account.get("project_id"),
+                "version_id": account.get("version_id"),
+                "mode": account.get("mode"),
+                "model_id": account.get("model_id"),
+                "requests_made": account.get("requests_made"),
+                "tokens_estimated": account.get("tokens_estimated"),
+                "stopped_reason": account.get("stopped_reason"),
+                "suggestions_recorded": account.get("suggestions_recorded"),
+                "opinions_skipped": account.get("opinions_skipped"),
+                "duration_seconds": account.get("duration_seconds"),
+                "request_outcomes": account.get("request_outcomes"),
+                "approvals_spent": account.get("approvals_spent"),
+            }
         )
+        verdict = PASS if account.get("mode") == "real" else UNKNOWN
+        if verdict == UNKNOWN:
+            reason = (
+                "the suggestion run's account was read, and its mode is "
+                f"{account.get('mode')!r}, not 'real' -- the slot's condition is one "
+                "real model's suggestions, so the read answers what the run cost and "
+                "why it stopped but does not decide the slot"
+            )
+        else:
+            reason = (
+                "the suggestion run's account was read back from "
+                "GET /review/suggest/runs/{run_id}: the mode, model id, request count, "
+                "token estimate, duration and stop reason are in the evidence"
+            )
         return SlotCheck(
             "G2-3",
-            UNKNOWN,
+            verdict,
             reason,
             evidence,
-            read_from,
+            tuple(read_from),
             requires=(PRECONDITION_APPLIED_ROUND,),
-            lacks=(PRECONDITION_APPLIED_ROUND,),
+            lacks=() if verdict == PASS else (PRECONDITION_APPLIED_ROUND,),
+            unreadable_routes=self._refused_routes(tuple(read_from)),
         )
 
     def check_g2_4(self) -> SlotCheck:
@@ -2377,6 +2562,15 @@ def build_parser() -> argparse.ArgumentParser:
             "the tool cannot tell a pilot paper's workspace from any other"
         ),
     )
+    parser.add_argument(
+        "--suggest-run-id",
+        default="",
+        help=(
+            "the id of one suggestion run to read the account of; the runbook's "
+            "step 3 mints it and its answer carries it, and no read-only route "
+            "lists the runs, so the operator who drove the run holds it"
+        ),
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--dry-run",
@@ -2419,7 +2613,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     service = Service(args.base_url, token)
     try:
-        collector = Collector(service, args.queries)
+        collector = Collector(service, args.queries, suggest_run_id=args.suggest_run_id or None)
         checks = collector.run()
         reads = collector.reads
     except httpx.HTTPError as error:
@@ -2435,6 +2629,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "--apply" if applying else "--dry-run",
         ]
         + [f"--query {query!r}" for query in args.queries]
+        + ([f"--suggest-run-id {args.suggest_run_id!r}"] if args.suggest_run_id else [])
         + ([f"--note {args.note!r}"] if args.note else [])
     )
     record = build_record(
