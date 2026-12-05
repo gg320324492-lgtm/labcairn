@@ -142,6 +142,8 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "tests/test_cli_json_forms.py": 2,
     "tests/test_repo_root_guard.py": 2,
     "shell/src/about.mjs": 37,
+    "shell/src/manuscript-import.mjs": 13,
+    "shell/test/manuscript-import.test.mjs": 4,
     "shell/src/menu.mjs": 58,
     "shell/src/preload.cjs": 29,
     "shell/test/about.test.mjs": 2,

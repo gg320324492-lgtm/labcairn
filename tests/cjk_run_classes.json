@@ -12359,6 +12359,41 @@
      "design-quotation"
     ]
    ]
+  },
+  "shell/src/manuscript-import.mjs": {
+   "reason": "the import bridge's Chinese dialog labels and the design step it implements",
+   "runs": [
+    [
+     "38bdd2f10a91e3ef",
+     5,
+     "design-quotation"
+    ],
+    [
+     "7c22025679d23ebf",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "576d81bb0631b165",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "f569701965e46ca0",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "shell/test/manuscript-import.test.mjs": {
+   "reason": "the import bridge's Chinese dialog labels and the design step it implements",
+   "runs": [
+    [
+     "7c22025679d23ebf",
+     4,
+     "product-vocabulary"
+    ]
+   ]
   }
  }
 }

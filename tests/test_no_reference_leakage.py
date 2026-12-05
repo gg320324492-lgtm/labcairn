@@ -1482,6 +1482,8 @@ def test_gitleaks_guard_still_accepts_the_repository_config(repo_root: Path) -> 
 #: class, in ``tests/test_chinese_run_classes.py`` and the registry it holds.
 CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "docs/design/ui-gap-table-2026-12-05.md": 8,
+    "shell/src/manuscript-import.mjs": 5,
+    "shell/test/manuscript-import.test.mjs": 4,
     "docs/design/ui-spec-2026-12-05.md": 22,
     "README.md": 29,
     "README.zh-CN.md": 29,
