@@ -207,11 +207,13 @@ from labcairn.application.roles_run import (
 )
 from labcairn.application.stages import StageRequest, StageWork
 from labcairn.application.trajectory import (
+    PaperProjectListed,
     ReviewRoundListed,
     TrajectoryHit,
     TrajectoryIngested,
     UsableRule,
     ingest_paper_trajectory,
+    list_paper_projects,
     list_review_rounds,
     search_trajectory,
     usable_guidance,
@@ -1243,6 +1245,34 @@ __all__ = ["router"]
 # --------------------------------------------------------------------------- #
 # the review workbench
 # --------------------------------------------------------------------------- #
+
+
+@router.get("/projects", response_model=list[PaperProjectListed], tags=["review"])
+def get_projects(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[PaperProjectListed]:
+    """The paper projects this workspace holds, **oldest first**.
+
+    **The listing the workbench and the ingest both needed, and neither
+    could reach.** ``list_paper_projects`` was the application layer's own
+    answer to *which projects can be asked about*, and the CLI's
+    ``sources ingest`` read it, but no route named it: a surface that
+    wanted a project had to be told one by something other than the
+    service. The gate's own records say what that cost — the slots that
+    needed to name an issue key could name none, because nothing exposed
+    the projects.
+
+    **The answer is addresses, not material.** A row here carries the
+    project's id, its workspace's id, the subject's pseudonym, the consent
+    reference and when the project was created; the paragraphs, the
+    comments and the files are reached through the reads that apply the
+    policy where each version's material is named.
+
+    **Nothing is asked of the policy here, because nothing is named.** The
+    chain's rows name no path of their own, so there is no resource for
+    the policy to refuse — the same rule the mentor line's routes follow.
+    """
+    return list(list_paper_projects(context))
 
 
 @router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])

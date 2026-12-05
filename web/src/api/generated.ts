@@ -581,6 +581,14 @@ export type OperationState =
   | 'failed'
   | 'uncertain'
 
+export type PaperProjectListed = {
+  project_id: string
+  workspace_id: string
+  subject_pseudonym: string
+  consent_ref: string | null
+  created_at: string
+}
+
 export type PlanStage = {
   stage: StageName
   status: StageStatus
