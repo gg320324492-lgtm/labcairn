@@ -151,3 +151,40 @@ G1-1 status `PENDING`; a sentence was added to that cell pointing here,
 recording that the `not_implemented` clause is superseded by this recheck.
 The status is not changed — the gate's conclusion still waits on the real
 trial.
+
+## Correction, later the same day: the G2-3 reason was stale, not the read
+
+**The recheck itself carried a second stale clause, and this section is
+the record of its correction.** The recheck's G2-3 slot said, in its own
+words, *"no read-only route publishes a suggestion run's account -- the
+mode, model id, request count, token estimate, duration and stop reason
+are returned by POST /review/suggest and held in the model_suggestion_runs
+row, and nothing reads them back"*. That sentence was written by the
+collector in commit `239696a9` (2026-11-25 10:02:54 +0800), and the read
+route it says is missing landed in commit `79f3a592` — the same commit that
+wired the event stream, **2 hours 47 minutes later the same day**
+(`src/labcairn/api/routes.py:1457`, `GET /review/suggest/runs/{run_id}`,
+answered by `read_suggestion_run`). The recheck reproduced the sentence
+because it re-ran the collector, not because the sentence was true.
+
+**What the correction changed.** The collector's `check_g2_3` now reads
+the authorisation route the slot's own evidence cell has always named
+(`GET /review/authorisation`), and — when the operator passes
+`--suggest-run-id`, the id the runbook's step 3 mints and its answer
+carries — reads the run's account itself and puts the mode, the model id,
+the request count, the token estimate, the duration and the stop reason
+into the slot's evidence. **No read-only route lists the runs**: the id is
+minted by the run's caller and carried only by `POST /review/suggest`'s
+answer, which is a write, so a collector without the id says exactly what
+is missing — a workspace with no applied round now reads *"the workspace
+holds no suggestion run, so there was nothing to read"*, and never the
+stale sentence about a read that exists.
+
+**The recheck's own record is not edited.** Like the first reading, this
+record is the historical reading of the tree it was taken on; the
+correction lives in the collector, its witnesses
+(`tests/test_pilot_runbook.py`: the account is read and projected when an
+id is carried; the no-id reason names the missing run and not a missing
+route; a refused id is named as refused), and in the skeleton's G2-3 cell.
+The slot stays `PENDING` — the gate's conclusion still waits on the real
+trial.

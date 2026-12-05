@@ -1227,6 +1227,12 @@ DOSSIER_ID: Final = "art-00000000-0000-7000-8000-000000000005"
 CLEAN_RECEIPT_ID: Final = "art-00000000-0000-7000-8000-000000000006"
 EDGE_ID: Final = "edg-00000000-0000-7000-8000-000000000007"
 
+#: The suggestion run the operator names for G2-3's keyed read. The run's
+#: id is minted by its caller and no read-only route lists the runs, so the
+#: collector takes it from the command line -- the same channel the trial's
+#: operator uses.
+SUGGEST_RUN_ID: Final = "sgr-00000000-0000-7000-8000-000000000008"
+
 
 def _the_trajectory(query: Mapping[str, list[str]]) -> dict[str, Any]:
     """The chain, under the issue keys the caller named.
@@ -1265,6 +1271,47 @@ def _the_trajectory(query: Mapping[str, list[str]]) -> dict[str, Any]:
     )
     responses = [{"feedback_id": "fbk-1", "states": ["applied"]}] if held else []
     return {"comments": held, "edits": edits, "responses": responses}
+
+
+def _the_suggest_run() -> dict[str, Any]:
+    """One suggestion run's account, as ``GET /review/suggest/runs`` serves it.
+
+    **The shape is the wire's own** -- the same fields
+    ``ReviewSuggestRun`` carries, with the canary in the one text field a
+    projection must not copy: the entries' ``detail`` is a class name in
+    the product's vocabulary, but the collector reads the entries only as
+    a tally, so the canary here must never reach the record.
+    """
+    return {
+        "run_id": SUGGEST_RUN_ID,
+        "project_id": PROJECT_ID,
+        "version_id": OUTPUT_VERSION_ID,
+        "mode": "substitute",
+        "model_id": "substitute-model",
+        "requests_made": 1,
+        "tokens_estimated": 4096,
+        "stopped_reason": None,
+        "suggestions_recorded": 1,
+        "opinions_skipped": 0,
+        "started_at": "2026-11-25T08:10:00+00:00",
+        "finished_at": "2026-11-25T08:10:05+00:00",
+        "duration_seconds": 5.0,
+        "requests": [
+            {
+                "feedback_id": "fbk-1",
+                "source": "substitute-model",
+                "outcome": "answered",
+                "attempts": 1,
+                "elapsed_s": 4.8,
+                "tokens_estimated": 4096,
+                "tokens_measured": 0,
+                "detail": CANARY,
+                "retryable": None,
+                "approval_id": None,
+                "approval_spent": False,
+            }
+        ],
+    }
 
 
 def _the_answers(
@@ -1338,6 +1385,14 @@ def _the_answers(
         "/health": health,
         # The selection answers with the binding, which is the health shape.
         "/task/select": health,
+        "/review/authorisation": {
+            "authorised": True,
+            "provider": "example-provider",
+            "model": "example-model",
+            "root_id": CANARY,
+            "resource_key": "sources/paper.pdf",
+            "expires_at": "2026-11-25T10:00:00+00:00",
+        },
         "/task": {
             "task": {"task_id": TASK_ID, "title": CANARY, "goal": CANARY},
             "runs": [
@@ -1370,6 +1425,7 @@ def _the_answers(
             ],
             "last_event_seq": 12,
         },
+        f"/review/suggest/runs/{SUGGEST_RUN_ID}": _the_suggest_run(),
         "/artifacts": [
             {
                 "receipt": {
@@ -2201,6 +2257,139 @@ def _read_matches(template: str, read: Mapping[str, Any]) -> bool:
     prefix, _, rest = path.partition("{")
     _, _, suffix = rest.partition("}")
     return actual_path.startswith(prefix) and actual_path.endswith(suffix)
+
+
+def test_g2_3_reads_the_run_account_the_operator_names(tmp_path: Path) -> None:
+    """A named run's account is read, and its fields land in the evidence.
+
+    **The stale sentence was the defect.** ``check_g2_3`` used to say
+    "no read-only route publishes a suggestion run's account", while
+    ``GET /review/suggest/runs/{run_id}`` served exactly that account --
+    the mode, the model id, the request count, the token estimate, the
+    duration and the stop reason -- and had since commit ``79f3a592``.
+    The slot now reads it, keyed by the id the operator carries, and the
+    witness holds the fields the slot is about in the record itself.
+
+    **The account is projected, not copied.** The answer's request entry
+    carries the canary in its ``detail`` field; a record that copied the
+    payload would carry the material, and the canary check would catch
+    it.
+    """
+    service = _ScriptedService(_the_answers())
+    try:
+        workspace = _a_workspace(tmp_path / "workspace")
+        skeleton = _a_skeleton(tmp_path)
+        record_path = tmp_path / "record.json"
+        result = _run_collector(
+            workspace,
+            service.origin,
+            skeleton,
+            record_path,
+            "--apply",
+            "--query",
+            "paper",
+            "--suggest-run-id",
+            SUGGEST_RUN_ID,
+        )
+        assert result.returncode == 0, f"the collector refused: {result.stderr}"
+        slots = _slots(json.loads(record_path.read_text(encoding="utf-8")))
+        g2_3 = slots["G2-3"]
+        evidence = g2_3["evidence"]
+        # **The fields the slot is about are in the record.** The mode,
+        # the model id, the request count, the token estimate, the
+        # duration and the stop reason are the six the stale sentence
+        # named as unreadable; every one of them is now read.
+        assert evidence["run_id"] == SUGGEST_RUN_ID
+        assert evidence["mode"] == "substitute"
+        assert evidence["model_id"] == "substitute-model"
+        assert evidence["requests_made"] == 1
+        assert evidence["tokens_estimated"] == 4096
+        assert evidence["duration_seconds"] == 5.0
+        assert evidence["stopped_reason"] is None
+        assert evidence["suggestions_recorded"] == 1
+        assert "GET /review/suggest/runs/{run_id}" in g2_3["read_from"]
+        assert "GET /review/authorisation" in g2_3["read_from"]
+        assert CANARY not in json.dumps(g2_3), "the record carries the run's own detail"
+        text = record_path.read_text(encoding="utf-8")
+        assert CANARY not in text, "the record carries the run's request entry"
+    finally:
+        service.stop()
+
+
+def test_g2_3_without_a_run_id_blames_no_missing_route(tmp_path: Path) -> None:
+    """A run without a named id says the id is missing, not that no route reads.
+
+    **The old reason named a route that exists.** The workspace under the
+    skeleton's G2-3 row held no applied round, so no run was driven, and
+    the honest sentence is that there was nothing to read -- never a
+    claim that the read does not exist. The slot says which read exists
+    and what it needs, and never the stale sentence.
+    """
+    service = _ScriptedService(_the_answers_without_a_closed_binding())
+    try:
+        workspace = _a_workspace(tmp_path / "workspace")
+        skeleton = _a_skeleton(tmp_path)
+        record_path = tmp_path / "record.json"
+        result = _run_collector(
+            workspace, service.origin, skeleton, record_path, "--apply", "--query", "paper"
+        )
+        assert result.returncode == 0, f"the collector refused: {result.stderr}"
+        slots = _slots(json.loads(record_path.read_text(encoding="utf-8")))
+        g2_3 = slots["G2-3"]
+        assert g2_3["verdict"] == "UNKNOWN", "no run id means the slot stays undecided"
+        reason = str(g2_3["reason"])
+        assert "the workspace holds no suggestion run, so there was nothing to read" in reason, (
+            f"the reason says what was missing: {reason}"
+        )
+        assert "no read-only route publishes" not in reason, (
+            f"the stale sentence about a read that exists is still there: {reason}"
+        )
+        assert "GET /review/suggest/runs/{run_id}" not in g2_3["read_from"], (
+            "the keyed read was never made, so the slot cannot claim it"
+        )
+        assert "GET /review/authorisation" in g2_3["read_from"], (
+            "the authorisation is read whether or not a run is named"
+        )
+    finally:
+        service.stop()
+
+
+def test_g2_3_with_a_refused_run_id_says_the_id_failed(tmp_path: Path) -> None:
+    """A run id the service does not hold is a fact about the id, not the route.
+
+    **The read exists, so a refusal is an answer.** A keyed read that
+    comes back refused means the id named no run the store holds; the
+    slot says so, and keeps the route in its list -- it was asked for,
+    and that is what a refusal is evidence of.
+    """
+    service = _ScriptedService(_the_answers())
+    try:
+        workspace = _a_workspace(tmp_path / "workspace")
+        skeleton = _a_skeleton(tmp_path)
+        record_path = tmp_path / "record.json"
+        result = _run_collector(
+            workspace,
+            service.origin,
+            skeleton,
+            record_path,
+            "--apply",
+            "--query",
+            "paper",
+            "--suggest-run-id",
+            "sgr-no-such-run",
+        )
+        assert result.returncode == 0, f"the collector refused: {result.stderr}"
+        slots = _slots(json.loads(record_path.read_text(encoding="utf-8")))
+        g2_3 = slots["G2-3"]
+        assert g2_3["verdict"] == "UNKNOWN", "a refused read does not decide the slot"
+        assert "GET /review/suggest/runs/{run_id}" in g2_3["unreadable_routes"], (
+            f"the refused read is named: {g2_3['reason']}"
+        )
+        assert "is what failed" in str(g2_3["reason"]), (
+            f"the reason blames the id, not the route: {g2_3['reason']}"
+        )
+    finally:
+        service.stop()
 
 
 def test_a_slot_that_needs_no_closed_binding_is_answered_without_one(
