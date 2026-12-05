@@ -54,8 +54,8 @@ import { EventsView } from '../views/EventsView'
 import { EvidenceView } from '../views/EvidenceView'
 import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
+import { ManuscriptListView } from '../views/ManuscriptListView'
 import { PlanView } from '../views/PlanView'
-import { ProjectsView } from '../views/ProjectsView'
 import { ReviewDeskView } from '../views/ReviewDeskView'
 import { ReviewView } from '../views/ReviewView'
 import { RevisionsView } from '../views/RevisionsView'
@@ -115,6 +115,10 @@ export function Workbench(): JSX.Element {
 
   const onOpenApply = useCallback((): void => {
     navigate('apply')
+  }, [])
+
+  const onOpenReview = useCallback((): void => {
+    navigate('review')
   }, [])
 
   const onGrant = useCallback(
@@ -237,11 +241,16 @@ export function Workbench(): JSX.Element {
         ) : screen === 'apply' ? (
           <DeliveryCenterView />
         ) : (
-          <ProjectsView
+          <ManuscriptListView
+            round={round}
+            plan={reads.plan}
+            state={reads.state}
             health={reads.health}
             tasks={reads.tasks}
-            onSelect={onSelectTask}
             selecting={action.selecting}
+            onSelectTask={onSelectTask}
+            onOpenReview={onOpenReview}
+            onOpenApply={onOpenApply}
           />
         )}
       </div>

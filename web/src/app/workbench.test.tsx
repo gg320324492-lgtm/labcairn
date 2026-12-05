@@ -58,18 +58,18 @@ describe('the frame', () => {
 
     // A first launch lands on the manuscript list, and nothing else is
     // stacked under it.
-    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
 
     navigate('review')
     expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: TEXT.manuscripts.title })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
 
     navigate('apply')
     expect(await screen.findByRole('heading', { name: 'Delivery centre' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Review desk' })).toBeNull()
+    expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
   })
 
   it('holds the reused panels in the record sheet', async () => {
@@ -113,16 +113,18 @@ describe('the views', () => {
   it('draws the task the service returned', async () => {
     render(<App />)
 
-    // The open manuscript is named in the top bar; its goal is on the
-    // manuscript list.
+    // The open manuscript is named in the top bar, and it is the list's
+    // card.
     expect(
       await screen.findByRole('button', {
         name: 'What the sediment record says about the winter',
       }),
     ).toBeInTheDocument()
     expect(
-      screen.getAllByText('Reconstruct the winter temperature from the sediment record.').length,
-    ).toBeGreaterThan(0)
+      within(screen.getByRole('article')).getByRole('heading', {
+        name: 'What the sediment record says about the winter',
+      }),
+    ).toBeInTheDocument()
 
     // The material, the plan and the stages are the record's.
     fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
@@ -625,7 +627,10 @@ describe('the selected project', () => {
     )
     expect(post?.body).toBe(JSON.stringify({ task_id: OTHER_TASK_ID }))
     expect(post?.headers['authorization']).toBe(`Bearer ${FAKE_TOKEN}`)
-    expect(await screen.findByText('selected')).toBeInTheDocument()
+    // The list's card is the manuscript the top bar names, read again.
+    expect(
+      await within(screen.getByRole('article')).findByRole('heading', { name: 'The second task' }),
+    ).toBeInTheDocument()
   })
 
   it('does not change the bound task when the service refuses the selection', async () => {
