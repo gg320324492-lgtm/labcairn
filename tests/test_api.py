@@ -355,6 +355,7 @@ def test_the_origin_check_covers_every_route(client: TestClient) -> None:
         "/session",
         "/task",
         "/tasks",
+        "/projects",
         "/plan",
         "/steps",
         "/sources",
