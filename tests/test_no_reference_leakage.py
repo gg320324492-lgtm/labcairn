@@ -1563,12 +1563,15 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/app/MotionPreference.test.tsx": 4,
     "web/src/app/SettingsPopover.test.tsx": 4,
     "web/src/app/SettingsPopover.tsx": 4,
+    "web/src/app/RecordSheet.tsx": 2,
     "web/src/app/TopBar.tsx": 4,
     "web/src/app/opinionStanding.test.ts": 5,
+    "web/src/app/reportVerdict.test.tsx": 2,
     "web/src/app/router.test.tsx": 2,
     "web/src/app/router.ts": 2,
     "web/src/app/strings.test.ts": 3,
     "web/src/app/strings.ts": 21,
+    "web/src/app/workbench.test.tsx": 2,
     "web/src/styles/views/delivery.css": 5,
     "web/src/styles/views/import.css": 4,
     "web/src/styles/views/manuscripts.css": 4,
@@ -1582,6 +1585,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/views/ManuscriptListView.tsx": 4,
     "web/src/views/ReviewDeskView.tsx": 2,
     "web/src/views/StageFeedbackBar.test.tsx": 8,
+    "web/src/views/VersionSelect.test.tsx": 2,
     "web/src/views/reviewDeskModel.test.ts": 8,
     # Two records quote the product's own Chinese as evidence: the built
     # screens' strings against a live service, and the installed shell's

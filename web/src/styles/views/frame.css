@@ -216,6 +216,51 @@
   font-size: var(--labcairn-text-title);
 }
 
+/* The four tabs (ui-spec §3.3): an underline names the one that is open, so
+ * the strip is a line the open tab sits on rather than a row of buttons. */
+.sheet__tabs {
+  display: flex;
+  gap: var(--labcairn-space-2);
+  padding: 0 var(--labcairn-space-6);
+  border-bottom: 1px solid var(--labcairn-line);
+}
+
+.sheet__tab {
+  position: relative;
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: 0;
+  background: none;
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-body);
+  transition: color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.sheet__tab:hover {
+  color: var(--labcairn-ink);
+}
+
+.sheet__tab[aria-selected='true'] {
+  color: var(--labcairn-ink);
+  font-weight: var(--labcairn-weight-bold);
+}
+
+.sheet__tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: var(--labcairn-space-5);
+  bottom: -1px;
+  left: var(--labcairn-space-5);
+  height: 2px;
+  background: var(--labcairn-ink);
+}
+
+/* A tab that is not showing is hidden, and stays in the page. `display: none`
+ * is what keeps it out of the tab order and out of the accessibility tree;
+ * a panel rule that sets a display of its own must not win against it. */
+.sheet__panel[hidden] {
+  display: none;
+}
+
 .sheet__body {
   flex: 1;
   min-height: 0;

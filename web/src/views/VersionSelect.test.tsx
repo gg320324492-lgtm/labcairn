@@ -58,6 +58,8 @@ async function theVersionPanel(): Promise<HTMLElement> {
   if (screen.queryByRole('dialog', { name: TEXT.sheet.title }) === null) {
     fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.record }))
   }
+  // The panel is under 产物.
+  fireEvent.click(screen.getByRole('tab', { name: TEXT.sheet.tabs.artefacts }))
   const heading = await screen.findByRole('heading', { name: 'Version select' })
   return heading.closest('section') as HTMLElement
 }
