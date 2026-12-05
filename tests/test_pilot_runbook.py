@@ -1314,6 +1314,32 @@ def _the_suggest_run() -> dict[str, Any]:
     }
 
 
+def _the_suggest_run_listing() -> list[dict[str, Any]]:
+    """The listing's shape: one run named by ids and counts, no entries.
+
+    **The listing must not carry the account.** It names the run -- the
+    id, the mode, the model, the counts and the timestamps -- and the
+    keyed read is what serves the per-request entries.
+    """
+    return [
+        {
+            "run_id": SUGGEST_RUN_ID,
+            "project_id": PROJECT_ID,
+            "version_id": OUTPUT_VERSION_ID,
+            "mode": "substitute",
+            "model_id": "substitute-model",
+            "requests_made": 1,
+            "tokens_estimated": 4096,
+            "stopped_reason": None,
+            "suggestions_recorded": 1,
+            "opinions_skipped": 0,
+            "started_at": "2026-11-25T08:10:00+00:00",
+            "finished_at": "2026-11-25T08:10:05+00:00",
+            "duration_seconds": 5.0,
+        }
+    ]
+
+
 def _the_answers(
     *,
     manifest_marked: str = MARKED_DIGEST,
@@ -1425,6 +1451,12 @@ def _the_answers(
             ],
             "last_event_seq": 12,
         },
+        # **The listing is empty by default.** The workspace's answer set
+        # is the one a collector reads when nobody names a run, and a
+        # listing with no run is what that workspace holds unless a test
+        # says otherwise; the keyed account below is still served, because
+        # the operator may carry its id.
+        "/review/suggest/runs": [],
         f"/review/suggest/runs/{SUGGEST_RUN_ID}": _the_suggest_run(),
         "/artifacts": [
             {
@@ -2387,6 +2419,57 @@ def test_g2_3_with_a_refused_run_id_says_the_id_failed(tmp_path: Path) -> None:
         )
         assert "is what failed" in str(g2_3["reason"]), (
             f"the reason blames the id, not the route: {g2_3['reason']}"
+        )
+    finally:
+        service.stop()
+
+
+def test_g2_3_names_the_run_the_listing_holds(tmp_path: Path) -> None:
+    """A collector with no id names the workspace's run out of the listing.
+
+    **The listing is what the id-less collector was missing.** The run's
+    id is minted by its caller and carried only by ``POST /review/suggest``'s
+    answer, so before the listing a collector that had not driven the run
+    could not name it. ``GET /review/suggest/runs`` lists the rows the
+    runs wrote, narrowed to the dossier's project, and the collector reads
+    the most recent one's account by the id the listing gave it.
+
+    **The listing is asked with the dossier's project.** The collector
+    knows the project from the closed binding's manifest; a listing asked
+    without it could pick another project's run, and the witness checks
+    the query the service received.
+    """
+    answers = _the_answers()
+    answers["/review/suggest/runs"] = _the_suggest_run_listing()
+    service = _ScriptedService(answers)
+    try:
+        workspace = _a_workspace(tmp_path / "workspace")
+        skeleton = _a_skeleton(tmp_path)
+        record_path = tmp_path / "record.json"
+        result = _run_collector(
+            workspace, service.origin, skeleton, record_path, "--apply", "--query", "paper"
+        )
+        assert result.returncode == 0, f"the collector refused: {result.stderr}"
+        slots = _slots(json.loads(record_path.read_text(encoding="utf-8")))
+        g2_3 = slots["G2-3"]
+        evidence = g2_3["evidence"]
+        assert evidence["run_id"] == SUGGEST_RUN_ID
+        assert evidence["mode"] == "substitute"
+        assert evidence["model_id"] == "substitute-model"
+        assert evidence["requests_made"] == 1
+        assert evidence["tokens_estimated"] == 4096
+        assert evidence["duration_seconds"] == 5.0
+        assert "GET /review/suggest/runs" in g2_3["read_from"]
+        assert "GET /review/suggest/runs/{run_id}" in g2_3["read_from"]
+        listing_reads = [
+            request for request in service.requests if request["path"] == "/review/suggest/runs"
+        ]
+        assert listing_reads, "the collector never asked the listing"
+        assert listing_reads[0]["query"].get("project_id") == [PROJECT_ID], (
+            "the listing is narrowed to the dossier's project"
+        )
+        assert CANARY not in record_path.read_text(encoding="utf-8"), (
+            "the listing's names carried the run's material"
         )
     finally:
         service.stop()

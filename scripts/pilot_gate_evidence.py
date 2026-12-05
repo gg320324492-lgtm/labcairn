@@ -834,6 +834,41 @@ class Collector:
             ),
         }
 
+    def suggest_runs(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        """The suggestion runs the workspace holds, most recent first.
+
+        **The listing is what lets the collector name a run it did not
+        drive.** ``GET /review/suggest/runs`` lists the rows the runs
+        wrote; a caller that wants a run's account reads it by the id this
+        projection keeps. Only the id and the run's identifying names and
+        timestamps are kept -- the account is the keyed read's to serve.
+
+        ``project_id`` narrows the listing to one project. The service
+        returns the runs most recent first; the projection sorts by
+        ``started_at`` as well, so a service that answered in another order
+        still hands the caller the most recent run first.
+        """
+        params: dict[str, Any] = {}
+        if project_id is not None:
+            params["project_id"] = project_id
+        payload, _ = self._read("GET", "/review/suggest/runs", params=params or None)
+        rows = payload if isinstance(payload, list) else []
+        projected = [
+            {
+                "run_id": _as_str(row.get("run_id")),
+                "project_id": _as_str(row.get("project_id")),
+                "version_id": _as_str(row.get("version_id")),
+                "mode": _as_str(row.get("mode")),
+                "model_id": _as_str(row.get("model_id")),
+                "started_at": _as_str(row.get("started_at")),
+                "finished_at": _as_str(row.get("finished_at")),
+            }
+            for row in rows
+            if isinstance(row, Mapping) and _as_str(row.get("run_id"))
+        ]
+        projected.sort(key=lambda run: str(run.get("started_at") or ""), reverse=True)
+        return projected
+
     def trajectory(self, issue_keys: Sequence[str]) -> dict[str, Any]:
         """The chain's comments under the named issue keys, and their answers.
 
@@ -1540,19 +1575,21 @@ class Collector:
     def check_g2_3(self) -> SlotCheck:
         """G2-3: one real model generates suggestions within the authorised scope.
 
-        **The read exists; the id is what only the operator holds.**
+        **The listing names a run; the keyed read accounts for it.**
         ``GET /review/suggest/runs/{run_id}`` serves the account of one
         suggestion run after it has finished -- the mode, the model id,
         the request count, the token estimate, the duration and the stop
-        reason -- and the authorisation route says whether the real mode
-        is askable at all. But no read-only route *lists* the runs: the
-        id is minted by the run's caller and carried only by
-        ``POST /review/suggest``'s answer, which is a write, so the
-        collector cannot name a run out of its own reads. The operator
-        who drove the runbook's step 3 holds the id and passes it with
-        ``--suggest-run-id``; a collector run without one reads the
-        authorisation and the task's approvals, and says exactly why the
-        account itself was not read.
+        reason -- and ``GET /review/suggest/runs`` lists the runs the
+        workspace holds, so the collector can name the most recent one
+        itself (narrowed to the dossier's project when there is one) and
+        read its account without the operator carrying an id. The
+        authorisation route says whether the real mode is askable at all.
+
+        **``--suggest-run-id`` still overrides the listing.** The operator
+        who drove the runbook's step 3 may want one particular run named;
+        when the id is supplied the listing is not asked, and the keyed
+        read is the one the operator named. A workspace the listing says
+        holds no run reads exactly that: there was nothing to read.
         """
         state = self.task_state()
         evidence: dict[str, Any] = {
@@ -1566,33 +1603,46 @@ class Collector:
         evidence["authorised"] = authorisation.get("authorised")
         evidence["authorised_model"] = authorisation.get("model")
 
-        # **The account read is keyed, and the key has to come from
-        # somewhere.** Without a run id the slot says which read was not
-        # made and why -- a fact about the tool's inputs, not about a
-        # missing route -- and never the stale sentence about a read that
-        # does not exist. A workspace with no closed binding held no
-        # applied round, so no run was driven and there is nothing to
-        # name; a workspace with one may hold runs, and their ids are the
-        # operator's to carry.
+        # **The listing names a run; the operator may override it.** When
+        # an id is supplied the listing is not asked -- the operator named
+        # the run they want read. Without one, the listing is asked, and
+        # narrowed to the dossier's project when the workspace has closed
+        # a binding, so the run read is the round's own. A listing that
+        # answers with no run says so; a listing the service refuses is a
+        # refused route, not an empty workspace.
         run_id = self._suggest_run_id
+        listing_asked = False
         if not run_id:
-            if self.dossier() is None:
+            listing_asked = True
+            read_from.append("GET /review/suggest/runs")
+            dossier = self.dossier()
+            project_id = dossier.get("project_id") if dossier else None
+            runs = self.suggest_runs(project_id if isinstance(project_id, str) else None)
+            if runs:
+                run_id = str(runs[0]["run_id"])
+
+        if not run_id:
+            listing_refused = listing_asked and bool(
+                self._refused_routes(("GET /review/suggest/runs",))
+            )
+            if listing_refused:
                 reason = (
-                    "the workspace holds no suggestion run, so there was nothing to "
-                    "read -- GET /review/suggest/runs/{run_id} serves one run's "
+                    "the suggestion-run listing was refused, so no run's id was "
+                    "read -- GET /review/suggest/runs lists the runs the workspace "
+                    "holds and GET /review/suggest/runs/{run_id} serves one run's "
                     "account -- mode, model id, request count, token estimate, "
-                    "duration and stop reason -- but the read is keyed and the "
-                    "workspace holds no applied round, so no run was driven and no "
-                    "id exists to name"
+                    "duration and stop reason -- so the listing, not the account, "
+                    "is what failed; an id carried with --suggest-run-id bypasses "
+                    "the listing"
                 )
             else:
                 reason = (
-                    "no suggestion run's id was supplied, so the run's account was "
-                    "not read -- GET /review/suggest/runs/{run_id} serves one run's "
+                    "the workspace holds no suggestion run, so there was nothing to "
+                    "read -- GET /review/suggest/runs lists the runs the workspace "
+                    "holds and GET /review/suggest/runs/{run_id} serves one run's "
                     "account -- mode, model id, request count, token estimate, "
-                    "duration and stop reason -- and the read is keyed: the id a "
-                    "run's caller minted is the operator's to carry with "
-                    "--suggest-run-id"
+                    "duration and stop reason -- but the listing is empty, so no run "
+                    "was driven to read"
                 )
             return SlotCheck(
                 "G2-3",
@@ -1615,11 +1665,11 @@ class Collector:
                 "G2-3",
                 UNKNOWN,
                 (
-                    "the suggestion run named by --suggest-run-id was asked for and "
-                    "the service refused the read; GET /review/suggest/runs/{run_id} "
-                    "serves a run's account -- mode, model id, request count, token "
-                    "estimate, duration and stop reason -- so the id, not the route, "
-                    "is what failed"
+                    "the suggestion run that was asked for was refused by the "
+                    "service; GET /review/suggest/runs/{run_id} serves a run's "
+                    "account -- mode, model id, request count, token estimate, "
+                    "duration and stop reason -- so the id, not the route, is what "
+                    "failed"
                 ),
                 evidence,
                 tuple(read_from),

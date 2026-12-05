@@ -180,6 +180,19 @@ is missing — a workspace with no applied round now reads *"the workspace
 holds no suggestion run, so there was nothing to read"*, and never the
 stale sentence about a read that exists.
 
+**A listing route now exists, and the id is no longer the operator's to
+carry.** The correction above said *"no read-only route lists the runs"*,
+and that was true of the tree it was taken on; it no longer is.
+`GET /review/suggest/runs` lists the runs the workspace holds, most recent
+first, narrowed by an optional `project_id`, and its summaries carry the
+run's ids, mode, model, counts and timestamps — never the per-request
+entries. The collector's `check_g2_3` now asks the listing with the
+dossier's project when the workspace has closed a binding, names the most
+recent run itself, and reads that run's account through the keyed route;
+`--suggest-run-id` remains an override for an operator who wants one
+particular run named. A listing the service refuses is a refused route,
+not an empty workspace, and the slot says which it was.
+
 **The recheck's own record is not edited.** Like the first reading, this
 record is the historical reading of the tree it was taken on; the
 correction lives in the collector, its witnesses
