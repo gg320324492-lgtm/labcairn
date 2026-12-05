@@ -33,11 +33,11 @@ function stubClient(answer: ReviewAuthorisation | null): {
 } {
   const paths: string[] = []
   const client = {
-    get: vi.fn(async (path: string) => {
+    get: vi.fn((path: string) => {
       paths.push(path)
-      return path === API_PATHS.reviewAuthorisation ? answer : null
+      return Promise.resolve(path === API_PATHS.reviewAuthorisation ? answer : null)
     }),
-    sessionPath: vi.fn(async () => '/session.json'),
+    sessionPath: vi.fn(() => Promise.resolve('/session.json')),
   } as unknown as LabCairnClient
   return { client, paths }
 }
