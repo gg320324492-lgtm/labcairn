@@ -1548,6 +1548,9 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "shell/scripts/rehearse-dev-vite.mjs": 3,
     "shell/scripts/rehearse-lifecycle.mjs": 6,
     "shell/scripts/rehearse-loop.mjs": 3,
+    # The install-drill record quotes the installed shell's own Chinese menu
+    # and status labels as evidence; the record around them is English.
+    "docs/acceptance/electron-install-drill-2026-12-05.md": 3,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These

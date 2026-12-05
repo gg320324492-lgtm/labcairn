@@ -5550,6 +5550,46 @@
     ]
    ]
   },
+  "docs/acceptance/electron-install-drill-2026-12-05.md": {
+   "reason": "the installed shell's Chinese menu and status labels, quoted as drill evidence",
+   "runs": [
+    [
+     "5be0323e8adcaeae",
+     3,
+     "machine-output"
+    ],
+    [
+     "39932f24fe11a6ba",
+     2,
+     "machine-output"
+    ],
+    [
+     "051836569928a9f9",
+     2,
+     "machine-output"
+    ],
+    [
+     "1c5c067138704dda",
+     2,
+     "machine-output"
+    ],
+    [
+     "9efe01f647d67d91",
+     2,
+     "machine-output"
+    ],
+    [
+     "a57cfcb8428da408",
+     2,
+     "machine-output"
+    ],
+    [
+     "5be0323e8adcaeae",
+     3,
+     "machine-output"
+    ]
+   ]
+  },
   "docs/acceptance/g5-review-records.md": {
    "reason": "the README's own Chinese headings and lines, quoted by the record that reviews them",
    "runs": [
