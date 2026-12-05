@@ -167,3 +167,48 @@ export function applyMotionState(state: MotionState, root?: HTMLElement | null):
   }
   element.setAttribute(MOTION_ATTRIBUTE, state)
 }
+
+/**
+ * The words the motion control is drawn in.
+ *
+ * **Why the words are handed in.** The interface is Chinese-primary (owner
+ * ruling, 2026-12-05) and the control is the tree's own component, reused
+ * where the reader looks for settings; the popover passes the interface's
+ * words, so the control draws the same pair and the same sentences in the
+ * language the rest of the interface is in. What the words say is the
+ * control's — the label, the two choices, and a sentence that names which
+ * path decided — and the state they describe is still held the way it was.
+ */
+export interface MotionWords {
+  /** The label the choice is made under. */
+  readonly label: string
+  /** What each choice is called on the control. */
+  readonly choices: Readonly<Record<MotionChoice, string>>
+  /** The sentence that says what the workbench's motion is doing. */
+  readonly sentence: (choice: MotionChoice | null, state: MotionState) => string
+  /** Said when the browser refused to remember the choice. */
+  readonly notRemembered: string
+}
+
+/**
+ * The control's own words, for a caller that hands it none.
+ *
+ * **It says which path decided.** A reader who reduced the motion here and a
+ * reader whose system asked for it are in the same state and did not get
+ * there the same way, and the sentence names the way — otherwise the reader
+ * would have to guess whether their choice was the one that took effect.
+ */
+export const MOTION_WORDS: MotionWords = {
+  label: 'Motion',
+  choices: { system: 'Match the system', reduced: 'Reduce motion' },
+  sentence: (choice, state) => {
+    if (state === 'full') {
+      return 'Motion is on — the system does not ask for less, and this page follows it.'
+    }
+    if (choice === 'reduced') {
+      return 'Motion is reduced — you asked this page to stand its transitions down.'
+    }
+    return 'Motion is reduced — the system asks for less, and this page follows it.'
+  },
+  notRemembered: 'This browser refused to remember the choice; it lasts until this page is closed.',
+}

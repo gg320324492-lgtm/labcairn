@@ -1561,12 +1561,14 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     # own words, and their witnesses hold those words. The repository
     # around them stays English.
     "web/src/app/MotionPreference.test.tsx": 4,
+    "web/src/app/SettingsPopover.test.tsx": 4,
+    "web/src/app/SettingsPopover.tsx": 4,
     "web/src/app/TopBar.tsx": 4,
     "web/src/app/opinionStanding.test.ts": 5,
     "web/src/app/router.test.tsx": 2,
     "web/src/app/router.ts": 2,
     "web/src/app/strings.test.ts": 3,
-    "web/src/app/strings.ts": 18,
+    "web/src/app/strings.ts": 21,
     "web/src/styles/views/delivery.css": 5,
     "web/src/styles/views/import.css": 4,
     "web/src/styles/views/manuscripts.css": 4,

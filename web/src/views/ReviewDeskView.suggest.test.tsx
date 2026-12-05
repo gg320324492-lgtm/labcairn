@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
+import { resetSuggestionSource } from '../app/suggestionSource'
 import { useReviewRound } from '../app/useReviewRound'
 import { FakeApi } from '../test/fakeApi'
 import { ReviewDeskView } from './ReviewDeskView'
@@ -27,6 +28,9 @@ beforeEach(() => {
   fake = new FakeApi()
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()
+  // The source is held for the life of the page, so each test starts from
+  // the desk's own default rather than from what the last one chose.
+  resetSuggestionSource()
 })
 
 afterEach(() => {
