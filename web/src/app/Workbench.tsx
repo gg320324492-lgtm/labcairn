@@ -237,7 +237,11 @@ export function Workbench(): JSX.Element {
 
       <div className="workbench__area">
         {screen === 'review' ? (
-          <ReviewDeskView round={round} onOpenApply={onOpenApply} />
+          <ReviewDeskView
+            round={round}
+            authorisation={suggestionAuthorisation(reads.authorisation.data)}
+            onOpenApply={onOpenApply}
+          />
         ) : screen === 'apply' ? (
           <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
         ) : (

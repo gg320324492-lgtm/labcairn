@@ -111,19 +111,21 @@ describe('the review desk suggestion loop', () => {
   })
 
   it('disables the real mode and says why when no authorisation reaches it', () => {
-    render(<ReviewDeskView />)
+    render(<Desk />)
 
-    expect(screen.getByRole('radio', { name: /real model/ })).toBeDisabled()
-    expect(screen.getByText(/the service does not authorise a real run/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }),
+    ).toBeDisabled()
+    expect(screen.getByText(TEXT.review.loopNoProvider)).toBeInTheDocument()
   })
 
   it('offers the real mode when the service reports an authorisation', () => {
-    render(<ReviewDeskView authorisation={AUTHORISATION} />)
+    render(<Desk authorisation={AUTHORISATION} />)
 
-    expect(screen.getByRole('radio', { name: /real model/ })).toBeEnabled()
     expect(
-      screen.queryByText(/the service does not authorise a real run/),
-    ).not.toBeInTheDocument()
+      screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }),
+    ).toBeEnabled()
+    expect(screen.queryByText(TEXT.review.loopNoProvider)).not.toBeInTheDocument()
   })
 
   it('draws the run record as counts and reasons, not request text', async () => {
