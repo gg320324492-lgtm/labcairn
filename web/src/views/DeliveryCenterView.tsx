@@ -1,72 +1,64 @@
 /**
- * The delivery centre: the panel where a round is committed and its four
- * deliverables are read out.
+ * 应用并导出 — the apply screen.
+ *
+ * **The one subject is what this round will produce, and what it produced.**
+ * The heading carries one sentence about what applying would do, and the
+ * one action; under it are the changes that would be written and the four
+ * deliverables. The whole page fits the work area at the window's first
+ * size, before the apply and after it.
  *
  * **The preview comes first, and the apply waits for it.** Before anything is
- * written, the centre measures the round — how many suggestions stand
+ * written, the screen measures the round — how many suggestions stand
  * approved, which paragraphs they touch, what each change says, and the
  * digests the committed apply will publish — and the apply button stands
  * down until that measure has landed. The order is the plan's own
  * (execution plan §3.2, read 2026-11-25: the preview must show the number
  * of changes, the paragraphs they affect and a summary of the output before
- * anything is modified),
- * not a layout preference: a round committed before its preview would be a
- * round the operator never saw coming.
+ * anything is modified), not a layout preference: a round committed before
+ * its preview would be a round the operator never saw coming.
  *
- * **The four deliverables are one round's four.** After the apply closes the
- * round, its answer names the dossier that binds the marked draft, the clean
- * draft, the response table and the quality report to one input version, one
- * output version and one edge. The centre asks for them by that dossier —
- * not for "the latest" — and each file carries its own digest, so a download
- * can be checked against the binding after it is saved.
+ * **A refusal is drawn as a refusal, and a fixture is labelled.** The
+ * preview has three honest outcomes — the service measured the round, the
+ * service refused to measure it, or the service was not there at all — and
+ * the third is the only one that leaves the sample fixture standing.
  *
- * **The fixture is a fallback, and it says so.** While the service's
- * `/review` routes do not answer, the centre draws the fixtures and labels
- * them; a note that hid itself would be a fixture that lied about being the
- * service.
- *
- * **And a refusal is drawn, not filed under the fixture.** The service's
- * refusal is an answer about the round — no decision stands for it, the
- * round was cancelled — and the centre says so, with the refusal's own
- * reason code beside its message, which is how the workbench draws a
- * refusal everywhere else. A preview that fell back on a refusal would draw
- * the sample's counts beside a note saying the service had not answered,
- * where the truth was that it had answered and declined.
- *
- * **The round is the service's, and the note says which round it is.** The
- * centre asks `GET /review/rounds` for the round it addresses, so the
- * pilot paper's round is the one the centre measures — and a reader is
- * told the round's ids and whether they came from the service or from the
- * sample, because a centre that measured a sample round without saying so
- * could not be believed about the pilot paper.
+ * **The round is the service's.** The addresses the apply needs are the
+ * ones the frame read from `GET /review/rounds`, so the pilot paper's round
+ * is the one this screen measures.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
 
 import type {
   DeliverableFileWire,
   DeliverablesExportWire,
+  PreviewEditSummary,
   ReviewPreview,
   RoundQualityReport,
 } from '../api/generated'
 import { describeError } from '../api/client'
 import type { ApiError } from '../api/client'
+import { cx } from '../app/classNames'
+import { TEXT } from '../app/strings'
+import type { ReviewRound } from '../app/useReviewRound'
 import {
   applyReview,
   cancelApplyReview,
   DELIVERABLE_KINDS,
-  DELIVERABLE_LABELS,
   downloadDeliverable,
   readDeliverables,
   readPreview,
   readQuality,
 } from './deliveryCenterClient'
-import { fixtureDeliverablesExport, fixturePreview } from './deliveryFixture'
-import { FIXTURE_APPLY_ROUND, readDeliveryRound } from './deliveryRound'
 import type { ApplyRound } from './deliveryCenterClient'
+import { fixturePreview } from './deliveryFixture'
+import { FIXTURE_APPLY_ROUND } from './deliveryRound'
+import type { ReviewOpinion } from './reviewContract'
+import { rewriteDiff, standingVerdict, suggestionSource } from './reviewDeskModel'
+import type { DeskAction } from './reviewDeskModel'
 
-/** What one round's commit did, as the centre's own record of it. */
+/** What one round's commit did, as the screen's own record of it. */
 interface ApplyOutcome {
   /** The version the apply published. */
   readonly outputVersionId: string
@@ -77,7 +69,7 @@ interface ApplyOutcome {
 }
 
 /**
- * What the preview read, as the centre draws it.
+ * What the preview read, as the screen draws it.
  *
  * **The refusal is a state of its own, not a missing answer.** The preview
  * has three honest outcomes — the service measured the round, the service
@@ -97,14 +89,7 @@ type PreviewState =
   /** The service refused to measure the round, and said why. */
   | { readonly kind: 'refused'; readonly refusal: ApiError }
 
-/**
- * What one check's verdict is, as the panel draws it.
- *
- * **The structured state is the service's, and the sentence is its own.**
- * A failing check is drawn with both: the `passed` flag is the machine's
- * verdict, and the facts' details are the sentences a person reads. A
- * panel that drew only one channel would be answering half the question.
- */
+/** What one check's verdict is, as the panel draws it. */
 function QualityCheckRow({
   check,
 }: {
@@ -112,16 +97,14 @@ function QualityCheckRow({
 }): JSX.Element {
   return (
     <li
-      className={
-        check.passed
-          ? 'delivery__quality-check'
-          : 'delivery__quality-check delivery__quality-check--failed'
-      }
+      className={cx('delivery__quality-check', !check.passed && 'delivery__quality-check--failed')}
       data-check={check.check}
       data-passed={check.passed}
     >
       <span className="delivery__quality-check-name">{check.check}</span>
-      <span className="delivery__quality-check-verdict">{check.passed ? 'passed' : 'FAILED'}</span>
+      <span className="delivery__quality-check-verdict">
+        {check.passed ? TEXT.apply.checkPassed : TEXT.apply.checkFailed}
+      </span>
       {(check.facts ?? []).length > 0 ? (
         <ul className="delivery__quality-facts">
           {(check.facts ?? []).map((fact, index) => (
@@ -129,16 +112,16 @@ function QualityCheckRow({
               <span className="delivery__quality-fact-detail">{fact.detail}</span>
               <span className="delivery__quality-fact-meta">
                 {fact.feedback_id !== null && fact.feedback_id !== undefined
-                  ? `opinion ${fact.feedback_id}`
+                  ? TEXT.apply.opinion(fact.feedback_id)
                   : null}
                 {fact.paragraph !== null && fact.paragraph !== undefined
-                  ? ` · paragraph ${fact.paragraph}`
+                  ? ` · ${TEXT.apply.paragraph(fact.paragraph)}`
                   : null}
                 {fact.expected !== null && fact.expected !== undefined
-                  ? ` · expected ${fact.expected}`
+                  ? ` · ${TEXT.apply.expected(fact.expected)}`
                   : null}
                 {fact.actual !== null && fact.actual !== undefined
-                  ? ` · actual ${fact.actual}`
+                  ? ` · ${TEXT.apply.actual(fact.actual)}`
                   : null}
               </span>
             </li>
@@ -152,42 +135,38 @@ function QualityCheckRow({
 /**
  * The round's six quality checks, drawn as the manifest names them.
  *
- * **The panel draws the report; it does not grade it.** The verdicts are
- * the service's own, and a failed check is highlighted — a failing check
- * drawn in the same grey as a passing one would be a report nobody read.
- * A report that never landed says so, in its own words, rather than
- * drawing a silence as if it were six green checks.
+ * **The report is the service's own measure, and it is not faked.** A
+ * refusal or a failure is drawn as a failed read: the deliverables a binding
+ * produced are one answer, and the checks' verdicts over the manifest that
+ * binds them are another. A fallback here would draw six green checks the
+ * service never ran, and a green report that nobody ran is a lie with a
+ * signature.
  */
 function QualityPanel({
   state,
 }: {
   readonly state:
-    | { readonly kind: 'idle' }
     | { readonly kind: 'pending' }
     | { readonly kind: 'done'; readonly report: RoundQualityReport }
     | { readonly kind: 'failed'; readonly message: string }
 }): JSX.Element {
   return (
-    <div className="delivery__quality" role="region" aria-label="Quality report">
-      <h3 className="delivery__section-title">Quality report</h3>
-      {state.kind === 'idle' ? (
-        <p className="panel__status">
-          The round has not been committed yet, so there is no manifest to measure.
-        </p>
-      ) : state.kind === 'pending' ? (
-        <p className="panel__pending" role="status">
-          Running the six checks…
+    <section className="apply-screen__card" role="region" aria-label={TEXT.apply.quality}>
+      <header className="apply-screen__card-head">
+        <h2 className="apply-screen__card-title">{TEXT.apply.quality}</h2>
+      </header>
+      {state.kind === 'pending' ? (
+        <p className="apply-screen__status" role="status">
+          {TEXT.apply.qualityPending}
         </p>
       ) : state.kind === 'failed' ? (
-        <p className="panel__error" role="alert">
-          The service did not answer the quality report: {state.message}
+        <p className="apply-screen__refusal" role="alert">
+          {TEXT.apply.qualityFailed}
+          {state.message}
         </p>
       ) : (
         <>
-          <p className="panel__note">
-            The six §7.4 checks over this round&rsquo;s dossier manifest — the manifest the four
-            deliverables bind. A failed check names the facts that made it fail.
-          </p>
+          <p className="apply-screen__status">{TEXT.apply.qualityNote}</p>
           <ul className="delivery__quality-checks">
             {state.report.checks.map((check) => (
               <QualityCheckRow key={check.check} check={check} />
@@ -195,23 +174,17 @@ function QualityPanel({
           </ul>
         </>
       )}
-    </div>
+    </section>
   )
 }
 
-/** The deliverable kinds the export carries but the contract's four are not. */
-function kindLabel(kind: string): string {
-  return DELIVERABLE_LABELS[kind] ?? kind
-}
-
 /**
- * What the centre says about the service's refusal.
+ * What the screen says about the service's refusal.
  *
  * **The code is drawn beside the message, because the code is what a reader
  * branches on.** The service's refusal carries two fields — a
  * machine-readable reason and a message for a person — and the workbench
- * draws both everywhere else it draws a refusal: the guidance rules, the
- * issues, and this centre's own quality panel. The apply banner was the
+ * draws both everywhere else it draws a refusal. The apply banner was the
  * one place that kept only the message, so a reader who had to tell
  * "nothing stands for this round" from "the round was cancelled" could not
  * do it from the banner.
@@ -223,123 +196,65 @@ function refusalText(refusal: ApiError): string {
   return refusal.reason === null ? refusal.message : `${refusal.reason} — ${refusal.message}`
 }
 
-/** One deliverable's row: its kind, its name, its size, and its download. */
+/** What one deliverable is called, and what it is for. */
+function deliverableKind(kind: string): { readonly name: string; readonly use: string } {
+  const known = TEXT.apply.kinds[kind as keyof typeof TEXT.apply.kinds]
+  return known ?? { name: kind, use: '' }
+}
+
+/** One deliverable's row: what it is, what it is for, its state and its export. */
 function DeliverableRow({
   deliverable,
+  outputVersionId,
   onDownload,
   busy,
 }: {
   readonly deliverable: DeliverableFileWire
+  readonly outputVersionId: string
   readonly onDownload: (deliverable: DeliverableFileWire) => void
   readonly busy: boolean
 }): JSX.Element {
   const [saved, setSaved] = useState(false)
+  const kind = deliverableKind(deliverable.kind)
   return (
-    <li className="delivery__deliverable" data-deliverable-kind={deliverable.kind}>
-      <span className="delivery__deliverable-kind">{kindLabel(deliverable.kind)}</span>
-      <span className="delivery__deliverable-name">{deliverable.relative_path}</span>
-      <span className="delivery__deliverable-meta">
-        {deliverable.size_bytes} bytes · sha256 {deliverable.sha256.slice(0, 12)}…
+    <li className="apply-screen__deliverable" data-deliverable-kind={deliverable.kind}>
+      <span className="apply-screen__deliverable-name">{kind.name}</span>
+      <span className="apply-screen__deliverable-use">{kind.use}</span>
+      <span className="apply-screen__deliverable-meta">
+        <code>{deliverable.relative_path}</code> · {TEXT.apply.bytes(deliverable.size_bytes)} ·
+        sha256 {deliverable.sha256.slice(0, 12)}… · <code>{outputVersionId}</code>
+      </span>
+      {/* An export leaves a state, not a flash: the row keeps 已导出 and the
+          button becomes 再次导出. */}
+      <span
+        className={cx(
+          'apply-screen__deliverable-state',
+          saved && 'apply-screen__deliverable-state--exported',
+        )}
+      >
+        {saved ? TEXT.apply.exported : TEXT.apply.toExport}
       </span>
       <button
         type="button"
-        className="button delivery__download"
+        className="button"
         disabled={busy}
         onClick={() => {
           onDownload(deliverable)
           setSaved(true)
         }}
       >
-        {busy ? 'Exporting…' : saved ? 'Saved' : 'Export'}
+        {busy ? '…' : saved ? TEXT.apply.exportAgain : TEXT.apply.export}
       </button>
     </li>
   )
 }
 
 /**
- * The preview, read as counts and changes: what the round would do.
- *
- * **A refused preview draws the refusal and no counts.** The service's own
- * preview refuses a round nobody reviewed — its own guard, mirrored from the
- * apply, so that a preview cannot say "nothing will change, you are clear to
- * apply" about a round the apply would refuse. When the centre answered
- * such a refusal with the sample fixture's counts, it drew a measurement the
- * service never made about a round the service never cleared. So the
- * refusal is drawn where the counts would be, in the refusal's own
- * vocabulary, and the counts are not drawn beside it.
- */
-function PreviewBlock({ state }: { readonly state: PreviewState }): JSX.Element {
-  if (state.kind === 'refused') {
-    return (
-      <div
-        className="delivery__preview delivery__preview--refused"
-        role="region"
-        aria-label="Apply preview"
-        data-refused="true"
-      >
-        <p className="panel__error" role="alert">
-          The service refused the preview: {refusalText(state.refusal)}
-        </p>
-      </div>
-    )
-  }
-  const preview = state.preview
-  return (
-    <div
-      className="delivery__preview"
-      role="region"
-      aria-label="Apply preview"
-      data-applied={preview.applied}
-      data-pending={preview.pending}
-      data-rejected={preview.rejected}
-    >
-      <p className="delivery__preview-counts">
-        <strong data-preview-count="applied">{preview.applied}</strong> applied ·{' '}
-        <strong data-preview-count="pending">{preview.pending}</strong> pending ·{' '}
-        <strong data-preview-count="rejected">{preview.rejected}</strong> rejected
-      </p>
-      <p className="delivery__preview-paragraphs">
-        {preview.affected_paragraphs.length === 0
-          ? 'No paragraphs are affected: the approved set is empty.'
-          : `Affected paragraphs: ${preview.affected_paragraphs.map((n) => `¶${n}`).join(', ')}`}
-      </p>
-      {preview.edits.length > 0 ? (
-        <ul className="delivery__edits">
-          {preview.edits.map((edit) => (
-            <li key={edit.feedback_id} className="delivery__edit">
-              <span className="delivery__edit-place">
-                {edit.part} · ¶{edit.paragraph}
-              </span>
-              <span className="delivery__edit-old">{edit.old_text}</span>
-              <span className="delivery__edit-new">{edit.new_text}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <dl className="delivery__digests">
-        <div>
-          <dt>original</dt>
-          <dd>{preview.original_sha256.slice(0, 16)}…</dd>
-        </div>
-        <div>
-          <dt>marked</dt>
-          <dd>{preview.marked_sha256.slice(0, 16)}…</dd>
-        </div>
-        <div>
-          <dt>clean</dt>
-          <dd>{preview.clean_sha256.slice(0, 16)}…</dd>
-        </div>
-      </dl>
-    </div>
-  )
-}
-
-/**
- * The note that says whose answer the centre is drawing.
+ * The note that says whose answer the screen is drawing.
  *
  * **A refusal is its own case, not a fixture.** The note's job is to tell a
  * reader whether the numbers on the screen are the workspace's or the
- * sample's. When the service *refused*, the centre is drawing neither — it
+ * sample's. When the service *refused*, the screen is drawing neither — it
  * is drawing the service's refusal — and saying "Fixture data" there would
  * be a note that answers a question nobody asked and hides the one that
  * was. So the refusal is named, and the sample is named only for the
@@ -412,8 +327,78 @@ function DataSourceNote({
   )
 }
 
-/** What the centre is showing, and what it can do. */
-export function DeliveryCenterView(): JSX.Element {
+/** One change the apply would write, marked the way the review screen marks a rewrite. */
+function ChangeRow({
+  edit,
+  opinion,
+  actions,
+}: {
+  readonly edit: PreviewEditSummary
+  readonly opinion: ReviewOpinion | undefined
+  readonly actions: readonly DeskAction[]
+}): JSX.Element {
+  const verdict = opinion === undefined ? null : standingVerdict(opinion, actions)
+  const whole = verdict?.verdict === 'accepted'
+  const part = verdict?.verdict === 'partly_accepted'
+  const source = suggestionSource(edit.author)
+  return (
+    <li className="apply-screen__change" data-feedback-id={edit.feedback_id}>
+      <span className="apply-screen__change-place">{TEXT.apply.paragraph(edit.paragraph)}</span>
+      {whole || part ? (
+        <span
+          className={cx(
+            'apply-screen__change-part',
+            whole ? 'apply-screen__change-part--whole' : 'apply-screen__change-part--part',
+          )}
+        >
+          {whole ? TEXT.apply.whole : TEXT.apply.part}
+        </span>
+      ) : null}
+      {source !== 'unknown' ? (
+        <span
+          className={cx(
+            'apply-screen__source',
+            source === 'external'
+              ? 'apply-screen__source--external'
+              : 'apply-screen__source--placeholder',
+          )}
+        >
+          {source === 'external' ? TEXT.review.sourceExternal : TEXT.review.sourcePlaceholder}
+        </span>
+      ) : null}
+      {/* An addition has no old text and a deletion has no new text; both are
+          read from the wire, so each is marked as what it is. */}
+      <p className="apply-screen__change-text">
+        {rewriteDiff(edit.old_text, edit.new_text).map((run, position) =>
+          run.kind === 'removed' ? (
+            <del key={position} className="apply-screen__removed">
+              {run.text}
+            </del>
+          ) : run.kind === 'added' ? (
+            <ins key={position} className="apply-screen__added">
+              {run.text}
+            </ins>
+          ) : (
+            <span key={position}>{run.text}</span>
+          ),
+        )}
+      </p>
+    </li>
+  )
+}
+
+/** What the screen is showing, and what it can do. */
+export interface DeliveryCenterViewProps {
+  /** The round the frame read: its address, its opinions and this page's record of their verdicts. */
+  readonly round: ReviewRound
+  /** Open the review screen, where the rest of the opinions are handled. */
+  readonly onOpenReview: () => void
+}
+
+export function DeliveryCenterView({
+  round: reviewRound,
+  onOpenReview,
+}: DeliveryCenterViewProps): JSX.Element {
   const [preview, setPreview] = useState<PreviewState>({
     kind: 'measured',
     preview: fixturePreview,
@@ -422,8 +407,6 @@ export function DeliveryCenterView(): JSX.Element {
   const [export_, setExport] = useState<DeliverablesExportWire | null>(null)
   const [exportFromService, setExportFromService] = useState<boolean | null>(null)
   const [previewLoading, setPreviewLoading] = useState(true)
-  const [round, setRound] = useState<ApplyRound>(FIXTURE_APPLY_ROUND)
-  const [roundFromService, setRoundFromService] = useState<boolean | null>(null)
   const [applying, setApplying] = useState(false)
   const [cancelPending, setCancelPending] = useState(false)
   const [cancelAsked, setCancelAsked] = useState(false)
@@ -438,24 +421,29 @@ export function DeliveryCenterView(): JSX.Element {
     | { readonly kind: 'done'; readonly report: RoundQualityReport }
     | { readonly kind: 'failed'; readonly message: string }
   >({ kind: 'idle' })
+  const [changesOpen, setChangesOpen] = useState(false)
 
-  // The preview is read once, before anything can be committed: the apply
-  // button stands down until this measure has landed. A committed round is
-  // re-read through its own dossier, so the four files the centre draws next
-  // are the four files that round bound — and the preview is asked again, the
-  // same rule the desk's verdicts follow: the service's answer is the record.
-  //
-  // **The round comes first.** The centre asks the service which round it
-  // holds, and the preview and the dossier are read against *that* round —
-  // so the pilot paper's round is the one the centre measures, and the
-  // sample's stands in only when the service does not answer.
-  const readRound = useCallback((dossierArtifactId: string | null): void => {
-    setPreviewLoading(true)
-    setRefusal(null)
-    void readDeliveryRound().then((roundRead) => {
-      setRound(roundRead.round)
-      setRoundFromService(roundRead.fromService)
-      void readPreview(roundRead.round)
+  // The addresses the apply needs are the round's own, and the sample
+  // binding's remaining arguments travel with them: a round names which
+  // paper and which revision of it, not what the output file shall be
+  // called nor how long the consent window shall run.
+  const projectId = reviewRound.round.projectId
+  const inputVersionId = reviewRound.round.versionId
+  const round = useMemo<ApplyRound>(
+    () => ({ ...FIXTURE_APPLY_ROUND, projectId, inputVersionId }),
+    [projectId, inputVersionId],
+  )
+
+  // The preview is read before anything can be committed: the apply button
+  // stands down until this measure has landed. A committed round is re-read
+  // through its own dossier, so the four files the screen draws next are the
+  // four files that round bound — and the preview is asked again, the same
+  // rule the desk's verdicts follow: the service's answer is the record.
+  const readRound = useCallback(
+    (dossierArtifactId: string | null): void => {
+      setPreviewLoading(true)
+      setRefusal(null)
+      void readPreview(round)
         .then((read) => {
           setPreview({ kind: 'measured', preview: read.data, fromService: read.fromService })
         })
@@ -463,19 +451,19 @@ export function DeliveryCenterView(): JSX.Element {
           // **The preview's refusal is the service's answer, and it is drawn
           // in the preview's own place rather than under the fixture.** The
           // preview used to fall back to the sample whatever the service
-          // said, so the centre drew the sample's counts beside a note
-          // saying the service did not answer — where the truth was that the
-          // service answered and declined. The service's own preview refuses
-          // a round nobody reviewed, so this is the answer it gives; the
-          // reason code is drawn with the message, like every other refusal
-          // the workbench draws.
+          // said, so the screen drew the sample's counts beside a note
+          // saying the service had not answered — where the truth was that
+          // the service answered and declined. The service's own preview
+          // refuses a round nobody reviewed, so this is the answer it gives;
+          // the reason code is drawn with the message, like every other
+          // refusal the workbench draws.
           setPreview({ kind: 'refused', refusal: describeError(error) })
         })
         .finally(() => {
           setPreviewLoading(false)
         })
       if (dossierArtifactId !== null) {
-        void readDeliverables(roundRead.round.projectId, dossierArtifactId)
+        void readDeliverables(round.projectId, dossierArtifactId)
           .then((read) => {
             setExport(read.data)
             setExportFromService(read.fromService)
@@ -490,7 +478,7 @@ export function DeliveryCenterView(): JSX.Element {
         // are its own: a report that fails to land does not unwrite the four
         // deliverables drawn beside it.
         setQuality({ kind: 'pending' })
-        void readQuality(roundRead.round.projectId, dossierArtifactId)
+        void readQuality(round.projectId, dossierArtifactId)
           .then((report) => {
             setQuality({ kind: 'done', report })
           })
@@ -507,17 +495,26 @@ export function DeliveryCenterView(): JSX.Element {
             })
           })
       }
-    })
-  }, [])
+    },
+    [round],
+  )
 
   useEffect(() => {
+    // **Nothing is asked of the service before the round is known.** The
+    // frame's round read has not landed on the first render, and the address
+    // that stands in until it does is the sample's; a preview asked for
+    // against the sample's address would be a request about a round this
+    // workspace may not hold.
+    if (!reviewRound.landed) {
+      return
+    }
     // The read itself is async: the states it sets land in the promise's
     // callbacks, not in the effect body, so the first render commits before
     // any state moves.
     void Promise.resolve().then(() => {
       readRound(null)
     })
-  }, [readRound])
+  }, [readRound, reviewRound.landed])
 
   /** Commit the round, and take the service's binding back as the answer. */
   const onApply = useCallback((): void => {
@@ -541,7 +538,7 @@ export function DeliveryCenterView(): JSX.Element {
         // **A cancelled round is a state, not a failure.** The service's
         // `apply_cancelled` refusal is the round stopping where the operator
         // asked it to — nothing further published, unspent approvals still
-        // granted — so the centre says that in its own voice instead of
+        // granted — so the screen says that in its own voice instead of
         // filing it under "the service refused that".
         const described = describeError(error)
         if (described.reason === 'apply_cancelled') {
@@ -560,7 +557,7 @@ export function DeliveryCenterView(): JSX.Element {
         setCancelPending(false)
         // The round is over — applied, cancelled or refused — so the notice
         // about a stop that is on its way is stale, and the outcome the
-        // round answered with is what the centre shows instead.
+        // round answered with is what the screen shows instead.
         setCancelNotice(null)
       })
   }, [readRound, round])
@@ -577,11 +574,7 @@ export function DeliveryCenterView(): JSX.Element {
         // one cancellation per round is what the operator means, and a
         // second press would be asking the same round twice.
         setCancelAsked(true)
-        setCancelNotice(
-          `Cancel accepted — it takes effect at the round's next checkpoint${
-            answer.accepted ? '' : ' (not accepted)'
-          }.`,
-        )
+        setCancelNotice(TEXT.apply.cancelAccepted(answer.accepted))
       })
       .catch((error: unknown) => {
         // The service refused the cancellation — no apply round is running,
@@ -607,7 +600,7 @@ export function DeliveryCenterView(): JSX.Element {
       // could not read them — so the banner carries the message alone.
       setRefusal({
         reason: null,
-        message: `could not decode ${deliverable.relative_path}: ${
+        message: `无法解码 ${deliverable.relative_path}：${
           error instanceof Error ? error.message : String(error)
         }`,
       })
@@ -616,91 +609,186 @@ export function DeliveryCenterView(): JSX.Element {
     }
   }, [])
 
-  const showDeliverables = outcome !== null || export_ !== null
-  const shownExport = export_ ?? (outcome === null ? fixtureDeliverablesExport : null)
+  const applied = outcome !== null
+  const measured = preview.kind === 'measured' ? preview.preview : null
+  const left = measured === null ? '' : TEXT.apply.left(measured.pending, measured.rejected)
+  const sentence = applying
+    ? TEXT.apply.applying
+    : outcome !== null
+      ? `已写入 ${outcome.appliedCount} 处修改，输出版本 ${outcome.outputVersionId}。${left}`
+      : preview.kind === 'refused'
+        ? `${TEXT.apply.previewRefused}${refusalText(preview.refusal)}`
+        : previewLoading || measured === null
+          ? TEXT.apply.measuring
+          : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
 
   return (
-    <section className="panel delivery" aria-label="Delivery centre">
-      <h2 className="panel__title">Delivery centre</h2>
-      <DataSourceNote
-        previewFromService={preview.kind === 'measured' && preview.fromService}
-        deliverablesFromService={exportFromService === true}
-        previewRefused={preview.kind === 'refused'}
-        round={round}
-        roundFromService={roundFromService === true}
-      />
+    <section className="apply-screen" aria-label={TEXT.apply.label}>
+      <header className="apply-screen__head">
+        <div className="apply-screen__heading">
+          <h1 className="apply-screen__title">{TEXT.apply.label}</h1>
+          <p className="apply-screen__sentence" role="status">
+            {sentence}
+          </p>
+        </div>
+        <div className="apply-screen__action">
+          {applying ? (
+            <>
+              <span
+                className="apply-screen__progress"
+                role="progressbar"
+                aria-label={TEXT.apply.applying}
+              />
+              <button
+                type="button"
+                className="button"
+                disabled={cancelPending || cancelAsked}
+                onClick={onCancelApply}
+              >
+                {TEXT.apply.cancel}
+              </button>
+            </>
+          ) : applied ? (
+            <>
+              <button type="button" className="apply-screen__primary" disabled>
+                {TEXT.apply.applied}
+              </button>
+              <code className="apply-screen__version" data-output-version={outcome.outputVersionId}>
+                {outcome.outputVersionId}
+              </code>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="apply-screen__primary"
+              disabled={previewLoading || measured === null}
+              onClick={onApply}
+            >
+              {TEXT.apply.apply}
+            </button>
+          )}
+        </div>
+      </header>
+
       {refusal !== null ? (
-        <p className="delivery__refusal" role="alert">
-          The service refused that: {refusalText(refusal)}
+        <p className="apply-screen__refusal" role="alert">
+          {TEXT.apply.refused}
+          {refusalText(refusal)}
         </p>
       ) : null}
       {cancelledRound ? (
-        <p className="delivery__cancelled" role="status" data-cancelled="true">
-          Round cancelled — the apply stopped at its publication checkpoint. Nothing further was
-          published, and the approvals it had not spent are still granted. Apply again to rerun the
-          round from the start.
+        <p className="apply-screen__cancelled" role="status" data-cancelled="true">
+          {TEXT.apply.cancelled}
+        </p>
+      ) : null}
+      {cancelNotice !== null ? (
+        <p className="apply-screen__notice" role="status">
+          {cancelNotice}
         </p>
       ) : null}
 
-      <div className="delivery__commit">
-        <h3 className="delivery__section-title">Apply the approved set</h3>
-        {previewLoading ? (
-          <p className="panel__pending" role="status">
-            Measuring the round…
+      {preview.kind === 'refused' ? (
+        <section
+          className="apply-screen__card apply-screen__card--refused"
+          role="region"
+          aria-label={TEXT.apply.preview}
+          data-refused="true"
+        >
+          <p className="apply-screen__refusal" role="alert">
+            {TEXT.apply.previewRefused}
+            {refusalText(preview.refusal)}
           </p>
-        ) : (
-          <PreviewBlock state={preview} />
-        )}
-        <div className="delivery__apply-row">
-          <button
-            type="button"
-            className="button delivery__apply"
-            disabled={previewLoading || applying}
-            onClick={onApply}
-          >
-            {applying ? 'Applying…' : outcome === null ? 'Apply the approved set' : 'Apply again'}
-          </button>
-          {applying ? (
-            <button
-              type="button"
-              className="button delivery__cancel"
-              disabled={cancelPending || cancelAsked}
-              onClick={onCancelApply}
-            >
-              {cancelPending ? 'Cancelling…' : 'Cancel'}
-            </button>
-          ) : null}
-        </div>
-        {cancelNotice !== null ? (
-          <p className="delivery__cancel-notice" role="status">
-            {cancelNotice}
-          </p>
-        ) : null}
-        {outcome !== null ? (
-          <p className="delivery__outcome" role="status" data-applied-count={outcome.appliedCount}>
-            Applied {outcome.appliedCount} suggestion{outcome.appliedCount === 1 ? '' : 's'} —
-            output version <code>{outcome.outputVersionId}</code>, bound by dossier{' '}
-            <code>{outcome.dossierArtifactId}</code>.
-          </p>
-        ) : null}
-      </div>
+        </section>
+      ) : (
+        <section
+          className="apply-screen__card"
+          role="region"
+          aria-label={applied ? TEXT.apply.written : TEXT.apply.preview}
+          data-applied={preview.preview.applied}
+          data-pending={preview.preview.pending}
+          data-rejected={preview.preview.rejected}
+        >
+          <header className="apply-screen__card-head">
+            <h2 className="apply-screen__card-title">
+              {applied ? TEXT.apply.written : TEXT.apply.preview}
+            </h2>
+            {applied ? (
+              <button
+                type="button"
+                className="apply-screen__link"
+                aria-expanded={changesOpen}
+                onClick={() => {
+                  setChangesOpen((open) => !open)
+                }}
+              >
+                {changesOpen ? TEXT.apply.hideChanges : TEXT.apply.showChanges}
+              </button>
+            ) : null}
+          </header>
+          {/* After the apply the reader's next act is exporting, so the list
+              folds into its own head and stays one click away. */}
+          {applied && !changesOpen ? null : preview.preview.edits.length === 0 ? (
+            <p className="apply-screen__status">{TEXT.apply.noChanges}</p>
+          ) : (
+            <ul className="apply-screen__changes">
+              {preview.preview.edits.map((edit) => (
+                <ChangeRow
+                  key={edit.feedback_id}
+                  edit={edit}
+                  opinion={reviewRound.opinions.opinions.find(
+                    (opinion) => opinion.feedback_id === edit.feedback_id,
+                  )}
+                  actions={reviewRound.actions}
+                />
+              ))}
+            </ul>
+          )}
+          {applied && !changesOpen ? null : (
+            <>
+              {!applied && (preview.preview.pending > 0 || preview.preview.rejected > 0) ? (
+                <button type="button" className="apply-screen__link" onClick={onOpenReview}>
+                  {TEXT.apply.backToReview}
+                </button>
+              ) : null}
+              <p className="apply-screen__digests">
+                <code>{preview.preview.marked_sha256.slice(0, 12)}…</code> ·{' '}
+                <code>{preview.preview.clean_sha256.slice(0, 12)}…</code>
+              </p>
+            </>
+          )}
+        </section>
+      )}
 
-      {showDeliverables && shownExport !== null ? (
-        <div className="delivery__export" aria-label="Deliverables">
-          <h3 className="delivery__section-title">The four deliverables</h3>
-          <p className="delivery__binding">
-            Task <code>{shownExport.task_id}</code> · input{' '}
-            <code>{shownExport.input_version_id}</code> · output{' '}
-            <code>{shownExport.output_version_id}</code> · edge <code>{shownExport.edge_id}</code>
-          </p>
-          <ul className="delivery__deliverables">
+      <section className="apply-screen__card" role="region" aria-label={TEXT.apply.deliverables}>
+        <header className="apply-screen__card-head">
+          <h2 className="apply-screen__card-title">{TEXT.apply.deliverables}</h2>
+        </header>
+        {export_ === null ? (
+          <>
+            <p className="apply-screen__status">{TEXT.apply.willProduce}</p>
+            <ul className="apply-screen__kinds">
+              {DELIVERABLE_KINDS.map((kind) => (
+                <li key={kind}>
+                  <span className="apply-screen__deliverable-name">
+                    {deliverableKind(kind).name}
+                  </span>
+                  <span className="apply-screen__deliverable-use">{deliverableKind(kind).use}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <ul className="apply-screen__deliverables">
             {DELIVERABLE_KINDS.map((kind) => {
-              const deliverable = shownExport.deliverables.find((file) => file.kind === kind)
+              const deliverable = export_.deliverables.find((file) => file.kind === kind)
               if (deliverable === undefined) {
                 return (
-                  <li key={kind} className="delivery__deliverable delivery__deliverable--missing">
-                    <span className="delivery__deliverable-kind">{kindLabel(kind)}</span>
-                    <span className="delivery__deliverable-meta">not in this binding</span>
+                  <li
+                    className="apply-screen__deliverable apply-screen__deliverable--missing"
+                    data-deliverable-kind={kind}
+                    key={kind}
+                  >
+                    {TEXT.apply.missing(deliverableKind(kind).name)}
                   </li>
                 )
               }
@@ -708,21 +796,25 @@ export function DeliveryCenterView(): JSX.Element {
                 <DeliverableRow
                   key={kind}
                   deliverable={deliverable}
+                  outputVersionId={export_.output_version_id}
                   onDownload={onDownload}
                   busy={downloadingKind === kind}
                 />
               )
             })}
           </ul>
-        </div>
-      ) : (
-        <p className="panel__note">
-          The four deliverables appear once a round is applied and bound. The service has not bound
-          one on this page yet.
-        </p>
-      )}
+        )}
+      </section>
 
-      <QualityPanel state={quality} />
+      {quality.kind === 'idle' ? null : <QualityPanel state={quality} />}
+
+      <DataSourceNote
+        previewFromService={preview.kind === 'measured' && preview.fromService}
+        deliverablesFromService={exportFromService === true}
+        previewRefused={preview.kind === 'refused'}
+        round={round}
+        roundFromService={reviewRound.roundFromService === true}
+      />
     </section>
   )
 }

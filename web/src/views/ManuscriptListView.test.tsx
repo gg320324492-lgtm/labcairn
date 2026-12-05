@@ -152,7 +152,7 @@ describe('the open manuscript', () => {
 
     fireEvent.click(within(card).getByRole('button', { name: TEXT.manuscripts.applyAndExport }))
 
-    expect(await screen.findByRole('heading', { name: 'Delivery centre' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: TEXT.apply.label })).toBeInTheDocument()
   })
 
   it('says a task failed in the service’s own words', async () => {

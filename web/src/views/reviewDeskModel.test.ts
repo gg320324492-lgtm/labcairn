@@ -12,7 +12,7 @@ import {
   suggestionSource,
   visibleOpinions,
 } from './reviewDeskModel'
-import type { DeskAction } from './reviewDeskModel'
+import type { DeskAction, DiffRun } from './reviewDeskModel'
 
 /**
  * What the review desk decides.
@@ -196,6 +196,59 @@ describe('what a rewrite changes', () => {
     expect(runs.filter((run) => run.kind === 'removed')).toEqual([
       { kind: 'removed', text: 'reconstructed ' },
     ])
+  })
+  it('carries a single shared word into both sides of the change around it', () => {
+    // "the" is in both texts, and keeping it between the two changes would
+    // leave one change drawn as two with a word standing between them that
+    // is marked as neither.
+    const runs = rewriteDiff(
+      'varve counting across the entire sequence.',
+      'varve counting for the counted intervals;',
+    )
+
+    expect(runs.filter((run) => run.kind === 'removed')).toEqual([
+      { kind: 'removed', text: 'across the entire sequence.' },
+    ])
+    expect(runs.filter((run) => run.kind === 'added')).toEqual([
+      { kind: 'added', text: 'for the counted intervals;' },
+    ])
+  })
+
+  it('keeps a phrase both texts share where it is', () => {
+    // Two words and more are a phrase, not a fragment: marking it changed
+    // would be a difference that is not there.
+    const runs = rewriteDiff('a mean temperature low', 'a mean temperature high')
+
+    expect(runs).toEqual([
+      { kind: 'same', text: 'a mean temperature ' },
+      { kind: 'removed', text: 'low' },
+      { kind: 'added', text: 'high' },
+    ])
+  })
+
+  it('reads back as the old text and as the new text, whatever the marks', () => {
+    const pairs: ReadonlyArray<readonly [string, string]> = [
+      ['the cold winter', 'the mild winter'],
+      ['冬季气温偏低。', '冬季气温明显偏低。'],
+      ['', 'a new sentence'],
+      ['a sentence that goes away', ''],
+      [
+        'for the basin, with a mean temperature reconstructed well below the average.',
+        'for the basin in the reconstructed series (core 04, table 3), with a mean temperature well below the average.',
+      ],
+      ['one two three', 'one four three'],
+      ['the same sentence', 'the same sentence'],
+    ]
+    for (const [oldText, newText] of pairs) {
+      const runs = rewriteDiff(oldText, newText)
+      const readBack = (kinds: readonly DiffRun['kind'][]): string =>
+        runs
+          .filter((run) => kinds.includes(run.kind))
+          .map((run) => run.text)
+          .join('')
+      expect(readBack(['same', 'removed'])).toBe(oldText)
+      expect(readBack(['same', 'added'])).toBe(newText)
+    }
   })
 })
 

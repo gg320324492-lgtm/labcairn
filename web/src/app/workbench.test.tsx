@@ -60,15 +60,15 @@ describe('the frame', () => {
     // stacked under it.
     expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
+    expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('review')
     expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: TEXT.manuscripts.title })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
+    expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('apply')
-    expect(await screen.findByRole('heading', { name: 'Delivery centre' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: TEXT.apply.label })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
   })
 

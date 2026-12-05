@@ -258,7 +258,84 @@ export function rewriteDiff(oldText: string, newText: string): DiffRun[] {
     }
   }
   between(oldAt, oldTokens.length, newAt, newTokens.length)
-  return runs
+  return absorbIslands(runs)
+}
+
+/**
+ * Take a small kept fragment out from between two changes.
+ *
+ * A word both texts share can fall between a removal and an addition —
+ * "across **the** entire sequence" against "for **the** counted intervals" —
+ * and keeping it there splits one change into two and leaves the fragment
+ * standing between them, where a reader sees a word that is in both texts
+ * marked as neither. A fragment of at most one word is therefore carried
+ * into both sides of the change: the removed side reads "across the entire
+ * sequence" and the added side reads "for the counted intervals", each as
+ * one piece.
+ *
+ * A fragment with more than one word is left where it is: "with a mean
+ * temperature" is a phrase both texts keep, and marking it changed would be
+ * a difference that is not there.
+ */
+function absorbIslands(runs: readonly DiffRun[]): DiffRun[] {
+  const out: DiffRun[] = []
+  const push = (kind: DiffRun['kind'], text: string): void => {
+    const last = out[out.length - 1]
+    if (last !== undefined && last.kind === kind) {
+      out[out.length - 1] = { kind, text: last.text + text }
+      return
+    }
+    out.push({ kind, text })
+  }
+  let index = 0
+  while (index < runs.length) {
+    const run = runs[index]
+    const after = runs[index + 1]
+    const before = out[out.length - 1]
+    const betweenChanges =
+      before !== undefined &&
+      after !== undefined &&
+      ((before.kind === 'removed' && after.kind === 'added') ||
+        (before.kind === 'added' && after.kind === 'removed'))
+    if (
+      run !== undefined &&
+      after !== undefined &&
+      run.kind === 'same' &&
+      betweenChanges &&
+      significantIndices(tokenize(run.text)).length <= 1
+    ) {
+      if (before.kind === 'removed') {
+        // removed | same | added — the removal before the fragment takes it,
+        // and the addition after it takes it too.
+        out[out.length - 1] = { kind: 'removed', text: before.text + run.text }
+        push('added', run.text + after.text)
+      } else {
+        // added | same | removed — the removal the fragment joins is the one
+        // that came before the addition, where there is one, so the removed
+        // text stays in reading order.
+        const removedText = run.text + after.text
+        const addedText = before.text + run.text
+        const lastRemoved = out.map((entry) => entry.kind).lastIndexOf('removed')
+        if (lastRemoved >= 0) {
+          out[lastRemoved] = {
+            kind: 'removed',
+            text: (out[lastRemoved]?.text ?? '') + removedText,
+          }
+          out[out.length - 1] = { kind: 'added', text: addedText }
+        } else {
+          out[out.length - 1] = { kind: 'removed', text: removedText }
+          push('added', addedText)
+        }
+      }
+      index += 2
+      continue
+    }
+    if (run !== undefined) {
+      push(run.kind, run.text)
+    }
+    index += 1
+  }
+  return out
 }
 
 /** Where in a paragraph an opinion's anchored text stands. */

@@ -108,6 +108,18 @@ function Desk(): JSX.Element {
   return <ReviewDeskView round={useReviewRound()} />
 }
 
+/** The apply screen under the frame: the frame reads the round, and hands it in. */
+function Centre(): JSX.Element {
+  return (
+    <DeliveryCenterView
+      round={useReviewRound()}
+      onOpenReview={() => {
+        /* the tests here do not leave the screen */
+      }}
+    />
+  )
+}
+
 describe('the round the workbench addresses', () => {
   it('asks the desk for the opinions of the round the service named', async () => {
     render(<Desk />)
@@ -127,7 +139,7 @@ describe('the round the workbench addresses', () => {
   })
 
   it('addresses the delivery centre at the round the service named', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
     await waitFor(() => {
       expect(posted.some((entry) => entry.path.startsWith('/review/preview'))).toBe(true)
     })
@@ -139,7 +151,7 @@ describe('the round the workbench addresses', () => {
   })
 
   it('tells the reader which round the delivery centre is looking at', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
     const note = await screen.findByText(/Fixture data/)
     expect(note.textContent).toContain(SERVICE_PROJECT_ID)
     expect(note.textContent).toContain(SERVICE_VERSION_ID)
@@ -159,7 +171,7 @@ describe('the round the service does not name', () => {
   })
 
   it('falls back to the sample round at the delivery centre too', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
     const note = await screen.findByText(/Fixture data/)
     expect(note.textContent).toContain(fixtureOpinions.project_id)
     expect(note.textContent).not.toContain(SERVICE_PROJECT_ID)

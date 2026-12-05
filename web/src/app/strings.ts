@@ -190,4 +190,60 @@ export const TEXT = {
     loopRetry: '重新生成',
     loopUsePlaceholder: '改用本机占位',
   },
+  apply: {
+    label: '应用并导出',
+    measuring: '正在测量这一轮将写入的修改…',
+    willWrite: (changes: number, paragraphs: number): string =>
+      `将写入 ${changes} 处修改，涉及 ${paragraphs} 个段落。`,
+    left: (pending: number, rejected: number): string =>
+      pending > 0 && rejected > 0
+        ? `另有 ${pending} 条意见未处理、${rejected} 条被拒绝。`
+        : pending > 0
+          ? `另有 ${pending} 条意见未处理。`
+          : rejected > 0
+            ? `另有 ${rejected} 条意见被拒绝。`
+            : '',
+    apply: '应用修改并生成交付物',
+    applying: '正在写入…',
+    cancel: '取消',
+    applied: '已应用',
+    cancelled:
+      '本轮已取消：在发布检查点停止，未再发布任何内容。尚未使用的批准仍然有效，可以从头重新应用。',
+    cancelAccepted: (accepted: boolean): string =>
+      `已接受取消——将在本轮的下一个检查点生效${accepted ? '' : '（未被接受）'}。`,
+    refused: '服务拒绝了这次应用：',
+    previewRefused: '服务拒绝测量这一轮：',
+    preview: '将写入',
+    written: '已写入',
+    showChanges: '查看修改',
+    hideChanges: '收起修改',
+    noChanges: '这一轮没有可写入的修改。',
+    paragraph: (index: number): string => `第 ${index} 段`,
+    whole: '整条接受',
+    part: '部分接受',
+    backToReview: '回到审阅台处理其余意见',
+    deliverables: '交付物',
+    willProduce: '应用后将生成四份交付物：',
+    kinds: {
+      marked: { name: '带批注稿', use: '保留每处修改的痕迹，供逐条核对。' },
+      clean: { name: '清洁稿', use: '已应用全部修改的成稿。' },
+      response_table: { name: '意见回复表', use: '逐条意见的回复。' },
+      quality_report: { name: '质量报告', use: '这一轮的质量核对结果。' },
+    },
+    toExport: '待导出',
+    exported: '已导出',
+    export: '导出',
+    exportAgain: '再次导出',
+    missing: (name: string): string => `服务没有返回${name}。`,
+    bytes: (size: number): string => `${size} 字节`,
+    quality: '质量核对',
+    qualityPending: '正在运行六项核对…',
+    qualityFailed: '服务未应答质量核对：',
+    qualityNote: '对本轮清单运行的六项核对；未通过的一项会列出使它未通过的事实。',
+    checkPassed: '通过',
+    checkFailed: '未通过',
+    opinion: (id: string): string => `意见 ${id}`,
+    expected: (value: string): string => `应为 ${value}`,
+    actual: (value: string): string => `实际为 ${value}`,
+  },
 } as const
