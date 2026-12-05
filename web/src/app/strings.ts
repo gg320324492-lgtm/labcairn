@@ -79,6 +79,13 @@ export const TEXT = {
   sheet: {
     title: '记录',
     close: '关闭',
+    tabsLabel: '记录的四个部分',
+    tabs: {
+      events: '事件',
+      plan: '计划',
+      artefacts: '产物',
+      approvals: '审批',
+    },
   },
   settings: {
     title: '设置',

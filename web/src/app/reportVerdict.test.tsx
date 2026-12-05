@@ -136,8 +136,9 @@ afterEach(() => {
 async function renderTheWorkbench(): Promise<void> {
   render(<App />)
   // The panels the verdict is drawn in are the record's, and the action
-  // that asks for a report is beside them.
+  // that asks for a report is beside them — under 产物.
   fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.record }))
+  fireEvent.click(screen.getByRole('tab', { name: TEXT.sheet.tabs.artefacts }))
   await screen.findByRole('button', { name: TEXT.frame.renderReport })
 }
 

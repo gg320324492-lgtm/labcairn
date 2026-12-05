@@ -9,7 +9,7 @@ import { apiUrl } from '../api/base'
 import type { AnalysisBody, ApprovalBody, Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { REPORT_FIRST_PASS_NOTICE } from '../report/firstPassNotice'
-import { ARTEFACT_CONTENT_MARKER, FakeApi, FAKE_TOKEN } from '../test/fakeApi'
+import { ARTEFACT_CONTENT_MARKER, FakeApi, FAKE_TOKEN, reportReceipt } from '../test/fakeApi'
 import { GuidanceView } from '../views/GuidanceView'
 import { ProposalsView } from '../views/ProposalsView'
 import { navigate } from './router'
@@ -46,10 +46,32 @@ afterEach(() => {
 })
 
 /** Render the page, and open the record sheet the reused panels are mounted in. */
-async function renderWithRecord(): Promise<RenderResult> {
+async function renderWithRecord(tab?: string): Promise<RenderResult> {
   const result = render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.record }))
+  if (tab !== undefined) {
+    openTab(tab)
+  }
   return result
+}
+
+/** Open one of the record sheet's four tabs. */
+function openTab(name: string): void {
+  fireEvent.click(screen.getByRole('tab', { name }))
+}
+
+/** The record sheet's tab a panel is read from, by the panel's own heading. */
+const TAB_OF_PANEL: Readonly<Record<string, string>> = {
+  Events: TEXT.sheet.tabs.events,
+  Plan: TEXT.sheet.tabs.plan,
+  Steps: TEXT.sheet.tabs.plan,
+  'Source anchors': TEXT.sheet.tabs.artefacts,
+  Evidence: TEXT.sheet.tabs.artefacts,
+  Artefacts: TEXT.sheet.tabs.artefacts,
+  Revisions: TEXT.sheet.tabs.artefacts,
+  'Version select': TEXT.sheet.tabs.artefacts,
+  Approval: TEXT.sheet.tabs.approvals,
+  Figure: TEXT.sheet.tabs.approvals,
 }
 
 describe('the frame', () => {
@@ -72,40 +94,133 @@ describe('the frame', () => {
     expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
   })
 
-  it('holds the reused panels in the record sheet', async () => {
+  it('holds each reused panel in the tab the design names, and in no other', async () => {
     await renderWithRecord()
 
-    for (const heading of [
-      'Events',
-      'Plan',
-      'Steps',
-      'Approval',
-      'Source anchors',
-      'Evidence',
-      'Artefacts',
-      'Revisions',
-      'Version select',
-    ]) {
-      // A heading may be drawn more than once — a panel names its sources in
-      // subsections beside the panels that own the names — so the assertion
-      // is that the panel is there, not that the word is alone on the page.
-      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    for (const tab of Object.values(TEXT.sheet.tabs)) {
+      openTab(tab)
+      const panel = screen.getByRole('tabpanel', { name: tab })
+
+      for (const [heading, home] of Object.entries(TAB_OF_PANEL)) {
+        // A heading may be drawn more than once — a panel names its sources in
+        // subsections beside the panels that own the names — so the assertion
+        // is that the panel is there, not that the word is alone on the page.
+        const found = within(panel).queryAllByRole('heading', { name: heading })
+        if (home === tab) {
+          expect(found.length).toBeGreaterThan(0)
+        } else {
+          expect(found).toHaveLength(0)
+        }
+      }
     }
   })
 
   it('does not draw the views that are not placed', async () => {
     await renderWithRecord()
 
-    for (const heading of [
-      'Trajectory',
-      'Multi-source search',
-      'Guidance',
-      'Issue record',
-      'Record an issue',
-      'Proposals',
-    ]) {
-      expect(screen.queryByRole('heading', { name: heading })).toBeNull()
+    // Asked of every tab: a view that is not placed is not in any of them.
+    for (const tab of Object.values(TEXT.sheet.tabs)) {
+      openTab(tab)
+      for (const heading of [
+        'Trajectory',
+        'Multi-source search',
+        'Guidance',
+        'Issue record',
+        'Record an issue',
+        'Proposals',
+      ]) {
+        expect(screen.queryByRole('heading', { name: heading })).toBeNull()
+      }
     }
+  })
+
+  it('leaves the top bar and the screen underneath usable while the sheet is open', async () => {
+    await renderWithRecord()
+
+    // The sheet is beside the work, not over it: the screen underneath
+    // changes when the address does, and the sheet is still there.
+    navigate('review')
+    expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeEnabled()
+  })
+})
+
+describe('the panel that reads for itself', () => {
+  const DOSSIER_ID = '0193f0a1-0000-7000-8000-00000000d001'
+
+  /** The dossier manifest the binding wrote, at the version named. */
+  function manifest(inputVersion: string): string {
+    return JSON.stringify({
+      input_version_id: inputVersion,
+      output_version_id: 'v-out',
+      marked_receipt_id: 'r-marked',
+      clean_receipt_id: 'r-clean',
+      opinions: [
+        {
+          feedback_id: 'fb-method',
+          location_state: 'located',
+          anchor_status: 'matched',
+          anchor_paragraph: 3,
+        },
+      ],
+      decisions: [
+        {
+          feedback_id: 'fb-method',
+          verdict: 'accepted',
+          operator: 'reviewer',
+          needs_evidence: false,
+        },
+      ],
+      unresolved: [],
+      handovers: [],
+    })
+  }
+
+  it('reads when its tab is opened, and again when the cycle turns', async () => {
+    // The binding's dossier is an artefact whose bytes the panel reads for
+    // itself, with the workbench's cycle. The panel is in 产物; the sheet
+    // opens on 事件.
+    fake.state.artifacts.push({
+      receipt: {
+        ...reportReceipt(),
+        receipt_id: DOSSIER_ID,
+        relative_path: 'reports/dossier.json',
+        producer_id: 'labcairn.papers.binding',
+        media_type: 'application/json',
+      },
+      resource_key: 'reports/dossier.json',
+    })
+    fake.state.artefactContent = manifest('v-in-1')
+    const { rerender } = await renderWithRecord()
+
+    // The panel has read while its tab is not the one showing: a tab that
+    // is not showing is hidden, not unmounted.
+    await waitFor(() => {
+      expect(fake.artefactContentReads).toBeGreaterThan(0)
+    })
+    const readsBefore = fake.artefactContentReads
+
+    // Open the tab: the panel is there, with the answer to the cycle it
+    // was given.
+    openTab(TEXT.sheet.tabs.artefacts)
+    const panel = screen.getByRole('tabpanel', { name: TEXT.sheet.tabs.artefacts })
+    expect(
+      await within(panel).findByRole('heading', { name: 'Binding review' }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText(/input v-in-1/)).toBeInTheDocument()
+    expect(within(panel).getByText('accepted, by reviewer')).toBeInTheDocument()
+
+    // The cycle turns — the workbench's answer has changed — and the panel
+    // asks its own question again, in the new cycle.
+    fake.state.task.task.title = 'A title the service changed to'
+    fake.state.artefactContent = manifest('v-in-2')
+    rerender(<App />)
+
+    await waitFor(() => {
+      expect(fake.artefactContentReads).toBeGreaterThan(readsBefore)
+    })
+    expect(within(panel).getByText(/input v-in-2/)).toBeInTheDocument()
   })
 })
 
@@ -126,10 +241,13 @@ describe('the views', () => {
       }),
     ).toBeInTheDocument()
 
-    // The material, the plan and the stages are the record's.
+    // The material, the plan and the stages are the record's: the material
+    // rests under 产物 and the plan is under 计划.
     fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
+    openTab(TEXT.sheet.tabs.artefacts)
     expect(await screen.findByText('Sediment core 04.pdf')).toBeInTheDocument()
     expect(screen.getByText('anchor key core-04.pdf')).toBeInTheDocument()
+    openTab(TEXT.sheet.tabs.plan)
     expect(screen.getByText(/Declared by research-report/)).toBeInTheDocument()
     expect(screen.getAllByText('retrieve').length).toBeGreaterThan(0)
   })
@@ -258,7 +376,7 @@ describe('the session token', () => {
 
 describe('the changes the workbench makes', () => {
   it('asks the service once, with the token in the header', async () => {
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.approvals)
     const button = await screen.findByRole('button', { name: 'Grant' })
 
     fireEvent.click(button)
@@ -278,7 +396,7 @@ describe('the changes the workbench makes', () => {
 
   it('does not mark the approval granted when the service refuses', async () => {
     fake.refuseGrants = true
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.approvals)
     const button = await screen.findByRole('button', { name: 'Grant' })
 
     fireEvent.click(button)
@@ -290,7 +408,7 @@ describe('the changes the workbench makes', () => {
 
   it('cannot be asked for twice while one is in flight', async () => {
     fake.grantDelayMs = 50
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.approvals)
     const button = await screen.findByRole('button', { name: 'Grant' })
 
     fireEvent.click(button)
@@ -362,7 +480,7 @@ describe('the panels that read for themselves', () => {
 
 describe('the artefact preview', () => {
   it('shows a figure as an image, and never as an inline SVG', async () => {
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.artefacts)
 
     // The figure belongs to the artefacts panel, and the claim is about that
     // panel: the frame's own icons are inline SVG and are not figures.
@@ -395,7 +513,7 @@ describe('the artefact preview', () => {
 
 describe("the report's own limit", () => {
   it('is on the screen when a report is shown', async () => {
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.artefacts)
 
     expect(await screen.findByText(REPORT_FIRST_PASS_NOTICE)).toBeInTheDocument()
   })
@@ -416,7 +534,7 @@ describe('where the workbench looks', () => {
 
 describe('the report the workbench asks for', () => {
   it('states the two claims the service takes no default for', async () => {
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.artefacts)
     const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
     const readsBefore = fake.requestsTo('/artifacts').length
 
@@ -448,7 +566,7 @@ describe('the report the workbench asks for', () => {
      * this test exists to catch.
      */
     fake.refuseReport = true
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.artefacts)
     const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
 
     fireEvent.click(button)
@@ -491,7 +609,7 @@ describe('the figure the workbench draws', () => {
      * the fields loose, or let the human paste a second selection, would ask
      * for a consent the run cannot match.
      */
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.approvals)
     await chooseMaterial()
 
     fireEvent.click(screen.getByRole('button', { name: 'Ask for consent' }))
@@ -528,7 +646,7 @@ describe('the figure the workbench draws', () => {
   })
 
   it('draws under the granted approval and shows the figure the service recorded', async () => {
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.approvals)
     await chooseMaterial()
     await askThenGrant()
 
@@ -561,7 +679,7 @@ describe('the figure the workbench draws', () => {
 
   it('shows the service’s refusal, because a refused run writes nothing', async () => {
     fake.refuseAnalysis = true
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.approvals)
     await chooseMaterial()
     await askThenGrant()
 
@@ -574,7 +692,7 @@ describe('the figure the workbench draws', () => {
 
   it('reports a result that is not a figure as no figure, rather than inventing one', async () => {
     fake.figureless = true
-    await renderWithRecord()
+    await renderWithRecord(TEXT.sheet.tabs.approvals)
     await chooseMaterial()
     await askThenGrant()
 

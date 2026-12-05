@@ -12425,192 +12425,27 @@
     ]
    ]
   },
-  "web/src/app/SettingsPopover.test.tsx": {
-   "reason": "the settings' own Chinese labels, held by the popover's witness",
+  "web/src/app/RecordSheet.tsx": {
+   "reason": "the record sheet's docstring names the four tabs the design gives it (ui-spec 3.3)",
    "runs": [
     [
-     "217cfe7db1e3d10a",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "bd6ad21243ffe523",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "217cfe7db1e3d10a",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "aa0819dfc4d8d782",
+     "c560201b331c5443",
      2,
      "product-vocabulary"
     ],
     [
-     "a6b75d0680322a61",
+     "0f6b1949b093e352",
      2,
      "product-vocabulary"
     ],
     [
-     "217cfe7db1e3d10a",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "c5ec0b489a769b41",
+     "faa3e87e26be0348",
      2,
      "product-vocabulary"
     ],
     [
-     "5d0ae622f61f8ebf",
-     1,
-     "product-vocabulary"
-    ],
-    [
-     "39eae64cfc41ef37",
-     1,
-     "product-vocabulary"
-    ],
-    [
-     "5d541b6bf3d32e8b",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "3bd00a7632749f47",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "bd6ad21243ffe523",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "788db1cfec2a3db5",
+     "64d021080a5fbcb3",
      2,
-     "product-vocabulary"
-    ],
-    [
-     "18704a278632121e",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "328e4a2571b91339",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "bd6ad21243ffe523",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "3bd00a7632749f47",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "3bd00a7632749f47",
-     4,
-     "product-vocabulary"
-    ]
-   ]
-  },
-  "web/src/app/SettingsPopover.tsx": {
-   "reason": "the design's four settings and their choices, named in the popover's header comment",
-   "runs": [
-    [
-     "788db1cfec2a3db5",
-     2,
-     "product-vocabulary"
-    ],
-    [
-     "217cfe7db1e3d10a",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "aa0819dfc4d8d782",
-     2,
-     "product-vocabulary"
-    ],
-    [
-     "a6b75d0680322a61",
-     2,
-     "product-vocabulary"
-    ],
-    [
-     "18704a278632121e",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "217cfe7db1e3d10a",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "c5ec0b489a769b41",
-     2,
-     "product-vocabulary"
-    ],
-    [
-     "328e4a2571b91339",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "5d0ae622f61f8ebf",
-     1,
-     "product-vocabulary"
-    ],
-    [
-     "39eae64cfc41ef37",
-     1,
-     "product-vocabulary"
-    ],
-    [
-     "bd6ad21243ffe523",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "5d541b6bf3d32e8b",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "3bd00a7632749f47",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "bd6ad21243ffe523",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "328e4a2571b91339",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "3bd00a7632749f47",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "bd6ad21243ffe523",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "3bd00a7632749f47",
-     4,
      "product-vocabulary"
     ]
    ]
@@ -12641,6 +12476,16 @@
     [
      "f0fdbd8a01d4dc2c",
      5,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/app/reportVerdict.test.tsx": {
+   "reason": "the gate's tests name the tab the action that asks for a report sits under",
+   "runs": [
+    [
+     "faa3e87e26be0348",
+     2,
      "product-vocabulary"
     ]
    ]
@@ -12920,6 +12765,31 @@
     ],
     [
      "3fd47edce45b3603",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "41e1afa7fb400d5d",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "c560201b331c5443",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "0f6b1949b093e352",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "faa3e87e26be0348",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "64d021080a5fbcb3",
      2,
      "product-vocabulary"
     ],
@@ -14545,6 +14415,31 @@
     ]
    ]
   },
+  "web/src/app/workbench.test.tsx": {
+   "reason": "the frame's tests name the record sheet's tabs, which the product must recognise",
+   "runs": [
+    [
+     "faa3e87e26be0348",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "c560201b331c5443",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "faa3e87e26be0348",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "0f6b1949b093e352",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "web/src/styles/views/delivery.css": {
    "reason": "the apply screen's own title, named in the stylesheet's header comment",
    "runs": [
@@ -14800,6 +14695,16 @@
     ],
     [
      "8deff6662fea2aad",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/views/VersionSelect.test.tsx": {
+   "reason": "the version panel's tests name the tab the panel sits under",
+   "runs": [
+    [
+     "faa3e87e26be0348",
      2,
      "product-vocabulary"
     ]
@@ -15095,58 +15000,208 @@
     ]
    ]
   },
-  "web/src/styles/views/import.css": {
-   "reason": "the import screen's own title, named in the stylesheet's header comment",
+  "web/src/app/SettingsPopover.test.tsx": {
+   "reason": "the interface's own Chinese strings (owner ruling: the interface is Chinese-primary, 2026-12-05)",
    "runs": [
     [
-     "7c22025679d23ebf",
+     "217cfe7db1e3d10a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "bd6ad21243ffe523",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "217cfe7db1e3d10a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "aa0819dfc4d8d782",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "a6b75d0680322a61",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "217cfe7db1e3d10a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "c5ec0b489a769b41",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "5d0ae622f61f8ebf",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "39eae64cfc41ef37",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "5d541b6bf3d32e8b",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3bd00a7632749f47",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "bd6ad21243ffe523",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "788db1cfec2a3db5",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "18704a278632121e",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "328e4a2571b91339",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "bd6ad21243ffe523",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3bd00a7632749f47",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3bd00a7632749f47",
      4,
      "product-vocabulary"
     ]
    ]
   },
-  "web/src/views/ImportView.tsx": {
-   "reason": "the import screen's own strings",
+  "web/src/app/SettingsPopover.tsx": {
+   "reason": "the interface's own Chinese strings (owner ruling: the interface is Chinese-primary, 2026-12-05)",
+   "runs": [
+    [
+     "788db1cfec2a3db5",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "217cfe7db1e3d10a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "aa0819dfc4d8d782",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "a6b75d0680322a61",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "18704a278632121e",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "217cfe7db1e3d10a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "c5ec0b489a769b41",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "328e4a2571b91339",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "5d0ae622f61f8ebf",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "39eae64cfc41ef37",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "bd6ad21243ffe523",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "5d541b6bf3d32e8b",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3bd00a7632749f47",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "bd6ad21243ffe523",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "328e4a2571b91339",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3bd00a7632749f47",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "bd6ad21243ffe523",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3bd00a7632749f47",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/styles/views/import.css": {
+   "reason": "the interface's own Chinese strings (owner ruling: the interface is Chinese-primary, 2026-12-05)",
    "runs": [
     [
      "7c22025679d23ebf",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "822fb37dba29381a",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "38bdd2f10a91e3ef",
-     5,
-     "product-vocabulary"
-    ],
-    [
-     "8441d45a95efdc04",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "91b5af249b7db0a2",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "8441d45a95efdc04",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "91b5af249b7db0a2",
      4,
      "product-vocabulary"
     ]
    ]
   },
   "web/src/views/ImportView.test.tsx": {
-   "reason": "the import screen's own strings, held by its witness",
+   "reason": "the interface's own Chinese strings (owner ruling: the interface is Chinese-primary, 2026-12-05)",
    "runs": [
     [
      "7c22025679d23ebf",
@@ -15231,6 +15286,46 @@
     [
      "acaaba4b3c940243",
      1,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/views/ImportView.tsx": {
+   "reason": "the interface's own Chinese strings (owner ruling: the interface is Chinese-primary, 2026-12-05)",
+   "runs": [
+    [
+     "7c22025679d23ebf",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "822fb37dba29381a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "38bdd2f10a91e3ef",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "8441d45a95efdc04",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "91b5af249b7db0a2",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8441d45a95efdc04",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "91b5af249b7db0a2",
+     4,
      "product-vocabulary"
     ]
    ]
