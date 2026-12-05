@@ -118,7 +118,7 @@ async function armRefusal() {
     )
     log(`refusal window state: ${JSON.stringify({ location: state.location, strip: state.stripStatus, bridge: state.bridgeStatus })}`)
     assert.equal(state.location, 'null', 'the refusal window is not on about:blank')
-    assert.match(state.stripLabel ?? '', /refused: the service did not start/, `the strip label was ${JSON.stringify(state.stripLabel)}`)
+    assert.match(state.stripLabel ?? '', /拒绝：服务未能启动/, `the strip label was ${JSON.stringify(state.stripLabel)}`)
     assert.match(state.stripDetail ?? '', /workspace_not_initialised/, 'the strip did not carry the refusal reason')
     assert.equal(state.bridgeStatus, 'failed', 'the bridge did not report the refusal')
     cdp.close()

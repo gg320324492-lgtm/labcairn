@@ -33,12 +33,16 @@
  */
 
 import path from 'node:path'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, Menu, dialog, ipcMain, nativeTheme, screen } from 'electron'
 
+import { aboutInfo, showAbout } from './about.mjs'
 import { classifyLaunchArguments, classifySecondInstanceArguments, refusalLine } from './command-line.mjs'
 import { resolveRunConfig } from './config.mjs'
 import { createGuardIpc } from './live-guard.mjs'
+import { buildMenuTemplate } from './menu.mjs'
 import { ServiceSupervisor, defaultLogPath } from './service-supervisor.mjs'
+import { THEME_CHANNEL, attachThemeSync, themeOf, windowBackgroundFor } from './theme.mjs'
+import { WINDOW_STATE_FILE, attachWindowStateTracking, readWindowState } from './window-state.mjs'
 import { createShellWindow } from './window.mjs'
 
 const state = {
@@ -52,6 +56,70 @@ const state = {
   refusals: [],
   dev: false,
   guard: 'not-run',
+  theme: 'light',
+  detachTheme: null,
+  windowTracker: null,
+  windowStatePath: null,
+}
+
+/**
+ * The displays' work areas, for the remembered window's reachability check.
+ *
+ * A window remembered on a monitor that is no longer attached is a window the
+ * user cannot find; `readWindowState` drops a position that intersects none
+ * of these and keeps the size.
+ */
+function workAreas() {
+  try {
+    return screen.getAllDisplays().map((display) => display.workArea)
+  } catch {
+    // A display query that fails is a shell that keeps its default window.
+    return null
+  }
+}
+
+/**
+ * The About dialog's facts: the build's own versions, read from Electron and
+ * the packaged manifest rather than written down here.
+ */
+function currentAboutInfo() {
+  return aboutInfo({
+    version: app.getVersion(),
+    electron: process.versions.electron ?? 'unknown',
+    chromium: process.versions.chrome ?? 'unknown',
+    node: process.versions.node ?? 'unknown',
+    platform: process.platform,
+    arch: process.arch,
+  })
+}
+
+function openAbout() {
+  const win = state.window !== null && !state.window.isDestroyed() ? state.window : null
+  void showAbout({ dialog, window: win, info: currentAboutInfo() })
+}
+
+/**
+ * The theme, published to the window and the renderer.
+ *
+ * The renderer learns the theme on `shell:theme`; the preload marks
+ * `documentElement` with it, and the workbench's palette (web tree) decides
+ * what that means. The window's own background is set here so a dark desktop
+ * does not flash white before the page paints.
+ */
+function publishTheme(theme) {
+  state.theme = theme
+  if (state.window === null || state.window.isDestroyed()) return
+  state.window.setBackgroundColor(windowBackgroundFor(theme))
+  state.window.webContents.send(THEME_CHANNEL, { theme })
+}
+
+/**
+ * Install the menu bar. The labels are Chinese (owner's 2026-12-05 ruling);
+ * the template lives in `menu.mjs` so a witness can read it.
+ */
+function installMenu() {
+  const menu = Menu.buildFromTemplate(buildMenuTemplate({ onAbout: openAbout }))
+  Menu.setApplicationMenu(menu)
 }
 
 function sendStatus(status, detail = '') {
@@ -104,6 +172,7 @@ async function boot() {
   })
   state.dev = config.dev
   installGuardIpc()
+  installMenu()
 
   const supervisor = new ServiceSupervisor({
     command: config.cliPath,
@@ -112,14 +181,21 @@ async function boot() {
   })
   state.supervisor = supervisor
 
+  const windowStatePath = path.join(app.getPath('userData'), WINDOW_STATE_FILE)
+  const remembered = readWindowState(windowStatePath, { workAreas: workAreas() })
   const { win, refusals } = createShellWindow({
     allowedOrigins: { get current() { return state.allowedOrigins } },
     // A refusal is printed, not only recorded: §5.2's "external navigation is
     // refused" is a claim a witness has to be able to see from outside.
     report: (entry) => process.stdout.write(`refused ${entry.kind} ${entry.url}\n`),
+    state: remembered,
+    theme: themeOf(nativeTheme),
   })
   state.window = win
   state.refusals = refusals
+  state.windowStatePath = windowStatePath
+  state.windowTracker = attachWindowStateTracking(win, { file: windowStatePath })
+  state.detachTheme = attachThemeSync({ nativeTheme, publish: publishTheme })
 
   // The preload registers its listener at document start, so a status sent
   // before the page existed never reached it. After every load finishes, the
@@ -128,6 +204,9 @@ async function boot() {
   // truth rather than the 'starting' they began with.
   win.webContents.on('did-finish-load', () => {
     sendStatus(state.status, state.detail)
+    // The theme is re-sent for the same reason the status is: a publish made
+    // before the page existed never reached the preload.
+    win.webContents.send(THEME_CHANNEL, { theme: state.theme })
     // T05's half-loop nudges the page on every load, connected or refused.
     // The nudge is not a permission: the page asks, and this process decides
     // by the sender's origin — which is how the diagnostic page on about:blank
@@ -195,6 +274,17 @@ async function boot() {
 async function shutdown() {
   if (state.stopping) return
   state.stopping = true
+  if (state.detachTheme !== null) state.detachTheme()
+  // A quit begun from the menu runs `before-quit` before the window's `close`
+  // event, `app.exit` skips the close event entirely, and a renderer's
+  // `window.close()` was measured on 2026-12-05 to destroy the contents
+  // without delivering the window's `close` at all. So the tracker keeps the
+  // last geometry it saw and this path writes that snapshot; the `close`
+  // listener stays for the real window-close path.
+  if (state.windowTracker !== null) {
+    state.windowTracker.save()
+    state.windowTracker.detach()
+  }
   if (state.supervisor !== null) {
     try {
       await state.supervisor.stop()

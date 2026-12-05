@@ -127,24 +127,34 @@ NODE_CASE: Final[re.Pattern[str]] = re.compile(r"(?m)^(?:test|it)\(")
 #: A development-machine count of *what the files declare*, not of duration:
 #: the job's runner cost is recorded separately, after its first runner run.
 SHELL_CASE_FLOORS: Final[dict[str, int]] = {
+    "about.test.mjs": 4,
     "command-line.test.mjs": 6,
     "config.test.mjs": 10,
     "shell-env.test.mjs": 19,
     "update-path.test.mjs": 6,
     "dependency-surface.test.mjs": 3,
-    "drain-witness.test.mjs": 5,
+    "drain-witness.test.mjs": 6,
     "installer-binaries.test.mjs": 9,
     "live-guard.test.mjs": 5,
+    "menu.test.mjs": 7,
     "native-surface.test.mjs": 6,
     "notice-licences.test.mjs": 7,
     "notice-scope.test.mjs": 8,
     "packaging-config.test.mjs": 19,
-    "preload-mount.test.mjs": 12,
+    "preload-mount.test.mjs": 13,
     "shell-tree-terms.test.mjs": 7,
+    "theme.test.mjs": 6,
     "web-tree-terms.test.mjs": 7,
+    "window-options.test.mjs": 5,
     "window-security.test.mjs": 4,
+    "window-state.test.mjs": 14,
 }
-CASE_FLOORS_MEASURED_AT: Final[str] = "ad4222fb5d468274558eba88c1a1f57b59b68303"
+#: The commit the floors above were counted at, and the commit whose own tree
+#: is asked. It is the native-surface commit of 2026-12-05, which added the five
+#: new witness files (`menu`, `about`, `theme`, `window-state`,
+#: `window-options`), the theme case in `preload-mount`, and the correction of
+#: `drain-witness`'s floor from five to the six it already declared.
+CASE_FLOORS_MEASURED_AT: Final[str] = "PENDING_NATIVE_SURFACE_COMMIT"
 
 
 # --------------------------------------------------------------------------

@@ -321,7 +321,7 @@ if (process.platform === 'win32') {
 
 const disconnected = await pollUntil(() => pageState(cdp), (state) => state.stripStatus === 'disconnected', 20_000, 'the strip reaching the disconnected state')
 log('dev disconnected state:', JSON.stringify(disconnected))
-assert.ok(disconnected.stripLabel.includes('disconnected'), `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
+assert.ok(disconnected.stripLabel.includes('已断开'), `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
 
 await cdp.send('Target.closeTarget', { targetId: pages[0].id })
 cdp.close()

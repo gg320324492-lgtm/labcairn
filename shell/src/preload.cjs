@@ -25,6 +25,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 const STATUS_CHANNEL = 'shell:status'
 const GUARD_REQUEST_CHANNEL = 'shell:guard-request'
 const GUARD_REPORT_CHANNEL = 'shell:guard-report'
+const THEME_CHANNEL = 'shell:theme'
 const ALLOWED_STATUSES = new Set(['starting', 'connected', 'disconnected', 'failed'])
 const DETAIL_CAP = 400
 const LIVE_GUARD_TASK_SELECT = '/task/select'
@@ -108,18 +109,21 @@ function renderStrip() {
     if (document.readyState === 'loading') scheduleMount()
     return
   }
+  // The interface is Chinese-primary (the owner's 2026-12-05 ruling); the
+  // machine-readable state stays on `data-shell-status` and `data-shell-guard`
+  // so a rehearsal reads the state, not a sentence.
   const words = {
-    starting: 'LabCairn — starting the service…',
-    connected: 'LabCairn — connected',
-    disconnected: 'LabCairn — disconnected: the service stopped',
-    failed: 'LabCairn — refused: the service did not start',
+    starting: 'LabCairn — 正在启动服务…',
+    connected: 'LabCairn — 已连接',
+    disconnected: 'LabCairn — 已断开：服务已停止',
+    failed: 'LabCairn — 拒绝：服务未能启动',
   }
   const label = strip.querySelector('[data-shell-label]')
   const detail = strip.querySelector('[data-shell-detail]')
   const guard = strip.querySelector('[data-shell-guard]')
   label.textContent = words[currentStatus] ?? words.starting
   detail.textContent = currentDetail
-  guard.textContent = `session guard: ${currentGuard}`
+  guard.textContent = `会话守卫：${currentGuard}`
   guard.setAttribute('data-shell-guard', currentGuard)
   strip.setAttribute('data-shell-status', currentStatus)
 }
@@ -247,6 +251,18 @@ ipcRenderer.on('shell:guard-verdict', (_event, payload) => {
   if (payload === null || typeof payload !== 'object' || typeof payload.guard !== 'string') return
   currentGuard = payload.guard
   renderStrip()
+})
+
+// The system theme, published by the main process. The shell marks the root
+// element so the workbench's own stylesheet can answer `[data-shell-theme]`;
+// the shell does not restyle the page itself.
+ipcRenderer.on(THEME_CHANNEL, (_event, payload) => {
+  if (payload === null || typeof payload !== 'object') return
+  if (payload.theme !== 'dark' && payload.theme !== 'light') return
+  const root = document.documentElement
+  if (root !== null && typeof root.setAttribute === 'function') {
+    root.setAttribute('data-shell-theme', payload.theme)
+  }
 })
 
 // The strip is mounted through the one rule, whatever page loads — including
