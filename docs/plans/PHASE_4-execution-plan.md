@@ -6,6 +6,8 @@
 **首发范围：** Windows 课题组内部使用  
 **计划状态：** 可据此拆分工作单，具体任务编号和负责人待开工时登记
 
+**Owner priority correction (2026-12-05).** The owner reaffirmed that Phase 4's central task is the Electron application body and a complete desktop UI. A browser page, a fixture-driven Web view, or a passing Web test suite is not sufficient evidence for this priority. See [`ROADMAP.md`](../ROADMAP.md), "Owner priority correction — Phase 4 is the desktop application, not a test-cost programme". New Phase 4 work cards must start from the packaged exe, native application chrome, and a complete working interface before returning to second-line work such as trial evidence or multi-source learning.
+
 ## 1. Phase 4 的建设目标
 
 Phase 4 将 Phase 3 已经验证的工程基础建设成课题组可以持续使用的科研工作台。首轮建设围绕论文改稿展开，同时启动多源研究学习的第二条工作线。
@@ -147,6 +149,7 @@ Phase 3 留给 Phase 4 的主要工作包括：
 - 失败状态显示原因，并提供重试或切换替身模型入口。
 - 应用修改前能够查看预览，应用后能够看到版本变化。
 - 四份交付物在统一交付中心显示状态、版本绑定和导出操作。
+- **界面语言为中文**（owner 2026-12-05）：用户能看到的全部文字——导航、按钮、面板标题、状态与错误提示、工作区显示文本——以中文为准，英文作为后续可选的第二层。代码、标识符、注释、提交信息与仓库文档仍按 `CLAUDE.md` 使用英文；两条规则面向不同表面，并不冲突。当前实测：`web/src` 99 个文件中含汉字的为 0，`shell/src` 8 个文件中为 0，即界面目前完全是英文，汉化是一项尚未开始的工作。
 
 ## 7. P4-CAP 关键能力补齐
 

@@ -2498,6 +2498,16 @@ _ANCHORED_EXCLUSIONS: Final[tuple[tuple[str, str], ...]] = (
     # live pointer even though the document declares no anchored line
     # pointers, and both shards went red on 2026-12-04.
     ("docs/ci/", "dated reading: keeps its pointers and gains a dated reading instead"),
+    # **An audit report is a dated reading of the tree at one commit.** Its
+    # file:line citations are evidence of what the auditor saw, not pointers a
+    # reader follows to current code; rewriting them to track a later edit
+    # would destroy the evidence the report exists to carry. The directory
+    # arrived on 2026-12-05 with six read-only audits, two of which cite
+    # carried files without declaring anchored pointers.
+    (
+        "docs/audit/",
+        "dated audit: keeps the pointers it read at its commit, gains a dated re-read instead",
+    ),
     ("docs/handoff/CURRENT.md", "dated log: every one of its pointers sits inside a dated entry"),
 )
 
@@ -2544,6 +2554,7 @@ def _exclusion_reason(name: str) -> str | None:
 #: requires a **declaration**, not a conversion of every citation in the tree.
 ANCHORED_LIVE_DOCUMENTS: Final[tuple[Path, ...]] = (
     Path("docs/PHASE_1_WORKORDERS.md"),
+    Path("docs/design/ui-spec-2026-12-05.md"),
     Path("docs/RELEASE-NOTES.md"),
     Path("docs/REVIEW-DOSSIER.md"),
     Path("docs/ROADMAP.md"),

@@ -292,7 +292,7 @@ def complete_operation(
     output_hashes: tuple[str, ...],
     now: datetime,
     run_to_finish: Run | None = None,
-) -> tuple[Operation, Stage]:
+) -> tuple[Operation, Stage, Run | None]:
     """The operation confirmed, the stage completed and the artefacts recorded.
 
     One transaction, because they are one fact: the work happened, here is
@@ -308,12 +308,20 @@ def complete_operation(
     is finished, or the log says a run is still going after its last stage
     said it was done. The Run's own transition is written after the
     operation's and the stage's, in the order they happened.
+
+    **The finish is idempotent on an already-finished run.** A run that holds
+    more than one stage — the CLI's ``task run`` continues the task's current
+    run, so two stage runs can share one — must not have the transition
+    written twice: a second ``run_finished`` over a run that already finished
+    is an event describing a movement that did not happen. The run is
+    returned in its finished shape either way, so the caller's reading of it
+    agrees with the store.
     """
     confirmed = operation.model_copy(update={"state": OperationState.CONFIRMED})
     completed = _finished(stage, StageStatus.COMPLETED, output_hashes)
     finished: Run | None = None
     run_from_state: RunStatus | None = None
-    if run_to_finish is not None:
+    if run_to_finish is not None and run_to_finish.status is not RunStatus.FINISHED:
         finished = Run.model_validate(
             {
                 **run_to_finish.model_dump(),
@@ -322,6 +330,8 @@ def complete_operation(
             }
         )
         run_from_state = run_to_finish.status
+    elif run_to_finish is not None:
+        finished = run_to_finish
     with context.store.unit(context.task_id) as work:
         work.emit(
             EventType.OPERATION_CONFIRMED,
@@ -362,7 +372,7 @@ def complete_operation(
         work.put_stage(completed)
         if finished is not None:
             work.put_run(finished)
-    return confirmed, completed
+    return confirmed, completed, finished
 
 
 def complete_consumed_approval(
@@ -448,7 +458,7 @@ def complete_consumed_approval(
             f"operation {operation.operation_id} is {operation.state.value}, and only "
             "an authorised operation has a stage to complete",
         )
-    return complete_operation(
+    confirmed, completed, _finished_run = complete_operation(
         context,
         operation,
         stage,
@@ -458,6 +468,7 @@ def complete_consumed_approval(
         now=now,
         run_to_finish=run,
     )
+    return confirmed, completed
 
 
 def record_role_abstention(

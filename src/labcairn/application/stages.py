@@ -318,7 +318,12 @@ def run_stage(
         ) from error
 
     # -- the outcome --------------------------------------------------------- #
-    confirmed, completed = records.complete_operation(
+    # **The run is finished with the stage.** The ordinary path writes
+    # ``run_finished`` when its stage completes, the same way the approval
+    # path's closure does: a run that still reads ``running`` after its stage
+    # said it was done is the gap this closes, and it is the same fact whether
+    # the stage waited on an approval or not.
+    confirmed, completed, finished = records.complete_operation(
         context,
         operation,
         stage,
@@ -326,7 +331,10 @@ def run_stage(
         run_id=run.run_id,
         output_hashes=outcome.output_hashes,
         now=moment,
+        run_to_finish=run,
     )
+    assert finished is not None, "a run_to_finish was given, so the run is returned"
+    run = finished
     return StageRun(
         run=run,
         stage=completed,

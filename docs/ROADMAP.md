@@ -16,6 +16,23 @@ owner's decisions of 2026-11-08 and 2026-11-09; §§8–13 carry the later
 ground-truth revision published 2026-11-10. The phases after Phase 3 remain
 strategic targets.
 
+## Owner priority correction — Phase 4 is the desktop application, not a test-cost programme (2026-12-05)
+
+**Owner's statement.** Phase 4's central task is the Electron application itself and its complete UI. After reviewing the current screen, the owner judged the present interface too simple to count as the intended desktop software. The requirement is a native Windows exe with a complete operating UI, not a Web page shown in a browser and not a collection of records about tests.
+
+**Current gap.** The tree contains an Electron shell and a large React workbench, but the shell is a single `BrowserWindow` loading the Web bundle. It has no native menu bar, native side navigation, native toolbar, native status surface, or window-level application chrome. The screen shown to the owner came from the Vite dev server, was in fixture fallback because the service answered 404, and therefore demonstrated neither the packaged application nor a live-data workflow. The Web views are real components and the three-column review desk exists, but the product still lacks the complete desktop UI language required by the owner, and the Phase 4 gates remain open because the evidence slots still require a real trial on an authorised, desensitised paper.
+
+**Consequence for planning.** CI optimisation, test-fixture sharing, witness maintenance, and refusal-text cleanups remain valid supporting work, but they are no longer the main line. New work cards must prioritise:
+
+1. the Electron application body — window chrome, native menu, navigation, lifecycle, and packaged build;
+2. the complete UI — first screen with recent tasks and pending summary, three-column paper workbench, original/suggestion comparison, evidence and approval, stage feedback, and a delivery centre showing the four deliverables;
+3. proof that the UI works on live service data and then in the packaged executable;
+4. only after that, the trial gates and the multi-source learning line.
+
+**Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
+
+**Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
+
 ## Current position
 
 **Delivery pointer (2026-11-06, re-read 2026-11-08). Phase 2 administrative

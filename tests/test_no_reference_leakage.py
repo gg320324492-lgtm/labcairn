@@ -1481,6 +1481,8 @@ def test_gitleaks_guard_still_accepts_the_repository_config(repo_root: Path) -> 
 #: added it re-measuring it here. What each run *is* is pinned separately, by
 #: class, in ``tests/test_chinese_run_classes.py`` and the registry it holds.
 CJK_RUN_CEILINGS: Final[dict[str, int]] = {
+    "docs/design/ui-gap-table-2026-12-05.md": 5,
+    "docs/design/ui-spec-2026-12-05.md": 18,
     "README.md": 29,
     "README.zh-CN.md": 29,
     "docs/research/upstream-study/openreview-py.md": 23,
@@ -1535,6 +1537,22 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "tests/test_artifact_ledger_persistence.py": 2,
     "tests/test_repo_root_guard.py": 2,
     "tests/test_skill_quality.py": 2,
+    # The desktop shell's user-facing strings: the owner ruled the interface
+    # Chinese-primary on 2026-12-05, so the menu, the About dialog, the status
+    # strip and the rehearsals that assert the strip's text carry the product's
+    # own words. The repository around them stays English.
+    "shell/src/about.mjs": 14,
+    "shell/src/menu.mjs": 6,
+    "shell/src/preload.cjs": 6,
+    "shell/test/about.test.mjs": 2,
+    "shell/test/menu.test.mjs": 2,
+    "shell/test/preload-mount.test.mjs": 3,
+    "shell/scripts/rehearse-dev-vite.mjs": 3,
+    "shell/scripts/rehearse-lifecycle.mjs": 6,
+    "shell/scripts/rehearse-loop.mjs": 3,
+    # The install-drill record quotes the installed shell's own Chinese menu
+    # and status labels as evidence; the record around them is English.
+    "docs/acceptance/electron-install-drill-2026-12-05.md": 3,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These

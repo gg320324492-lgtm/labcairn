@@ -152,14 +152,44 @@ carried forward.
    Both were mutation-checked: restoring the deleted wording turns the
    first red for that property, and switching the washing dump off turns
    the second red. The digest algorithm itself was not touched.
-2. **A wording that drifts between layers.** The same state machine is
-   worded three ways: once in `labcairn.guidance.rules` (the domain
-   layer, driven directly by `test_guidance_rules.py`), once in the
-   application layer's wrappers, and once through the CLI's console
-   rendering. The CLI's rendering quotes the domain layer's words; the
-   application layer's wrappers write their own. A reader of the
-   console and a caller of the layer read two different sentences for
-   one refusal, and only the layer's was unwatched.
+2. **A wording that drifts between layers — closed on 2026-12-05.**
+   The drift was real when this inventory was written, and it is gone
+   now, closed by two commits rather than by this record. Measured on
+   the current tree (`c68e177c`, Windows, Python 3.12) rather than
+   carried forward:
+
+   - **The layer move closed the drift itself.** Commit `dc141304`
+     (2026-10-31, *the mentor line's reads and writes move into the
+     application layer*) deleted the domain layer's three
+     ``TRANSITION_NOT_POSSIBLE`` sites and gave the state machine to
+     `application/guidance.py`. The division is now by *subject*: the
+     domain layer raises the rules about words and people — the closed
+     vocabulary, the empty fields, the source binding, the second
+     reader, the reason a resolution must carry (nine reasons); the
+     layer raises the state machine and the not-found refusals (five
+     reasons). One refusal is raised in both layers,
+     ``CHECK_NOT_CONFIRMED``, and both sites carry the **same**
+     sentence — *the check {x} is in state {x}, and a rule may name only
+     a check a person has confirmed* — so even the shared reason does
+     not drift.
+   - **The witnessing commit closed the unwatched half.** Commit
+     `e268690e` (2026-12-01, this inventory's own) added
+     `tests/test_application_refusal_words.py`, which quotes the layer's
+     sentences verbatim — *a rule in state 'confirmed' cannot be
+     confirmed; only a candidate can* and its seven siblings. The
+     console and the API render ``error.to_payload()["message"]``
+     byte for byte (`cli/commands.py`'s ``_refusals``, the API's
+     refusal handler), so a caller of the layer and a reader of the
+     console read one sentence, and both are watched.
+
+   **What the measurement still shows, recorded rather than fixed.**
+   Three sites' words no test quotes — `application/guidance.py:332`
+   (*the rule is already withdrawn, for {x}*), `:646` (*a withdrawn rule
+   names no check*) and `:820` (*no check carries the id {x}*). These
+   are residual sentences of reasons that **are** watched, not
+   cross-layer drift, so they are out of this finding's subject; the
+   inventory's own rule (a value that can change is re-measured) is
+   what would catch them next.
 
 ## What this inventory itself might have missed
 
