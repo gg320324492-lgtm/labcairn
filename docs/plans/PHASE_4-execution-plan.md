@@ -361,3 +361,42 @@ Phase 4 采用两类版本：
 2. 音频、PPT 和论文材料的保存期限、撤回方式和共享边界。
 3. Phase 4 首个可运行版本和首轮试用的目标日期。
 
+## 13. Owner decisions, 2026-12-06
+
+Four decisions were taken on 2026-12-06. Each is recorded with what it
+settles and what it leaves open; none of them closes a gate.
+
+**D-4 — the local stand-in stays, labelled, for the first trial.** The
+question was whether a product for readers should offer the substitute
+run at all. It stays, and every suggestion carries the source the wire
+reports (外部模型 / 本机占位), as `ui-spec-2026-12-05.md` §7.10 specifies.
+The reason it stays is that a default install has no `providers.json`, so
+the stand-in is the only path that produces a suggestion at all, and the
+first trial needs a runnable loop more than it needs the stand-in absent.
+**The decision is revisited after the trial**: if the trial's users accept
+placeholder text, or find it misleading even when labelled, that reading
+is the evidence for keeping or removing it. Until then the label is the
+control, and the English template's being written into a Chinese
+manuscript on acceptance is recorded here as the known cost.
+
+**D-5 — the ask/spend gap is fixed now.** `ui-spec` §7.11 measured that
+the desk's external-model run cannot succeed: it mints approvals and
+spends them with no grant in between, and a run may spend only a granted
+approval. The fix splits the path into ask and spend with a grant step,
+and carries a test of the refusal — the tree holds none today, because
+the probe ran outside it. **Order matters:** the wiring branch that reads
+`providers.json` must not hand the desk its authorisation record before
+this split lands, or 设置 offers an option that fails on every run.
+
+**D-6 — the trial's target date waits for the interface baseline.** D-3
+recorded 2026-11-24, which has passed. A new date is set once steps 1–4
+of `ui-spec` §11 are implemented and the ask/spend fix is in — that is
+the first point at which a trial on the pilot paper would exercise the
+product rather than the scaffolding. The date is the owner's to name; the
+record says only what it waits for.
+
+**D-7 — the next work is the interface, steps 1–4.** The order is
+`ui-spec` §11's: the frame, the review screen, the manuscript list, the
+apply screen. None of the four needs a new service route. Step 2 also
+carries D-5's split and the suggestion source label.
+

@@ -1,5 +1,10 @@
 # Records freshness audit — `docs/` (2026-12-05)
 
+**Actions taken 2026-12-06:** A-1 through A-8 and A-11 were closed on
+2026-12-06; the per-item record is
+[`../acceptance/records-freshness-actions-2026-12-06.md`](../acceptance/records-freshness-actions-2026-12-06.md).
+A-9 and A-10 remain open (human judgment); A-12 was kept as written.
+
 **Type:** read-only audit. No existing document was modified; this file is
 the only write.
 
@@ -174,7 +179,7 @@ section exists so a future reader does not re-run the same scan and
 | A-6 | `LC-P4-PILOT-attest-refuses-dangling-source-2026-11-27.md:127` | **Update** — `report/` → `reports/` | §4.1 |
 | A-7 | `LC-P1-13-14-task-breakdown.md:442`, `LC-P2-14-ablation-protocol.md:142`, `PHASE_2-mentor-trajectory-work-orders.md:256` | **Update** — the named acceptance records were never created; point to the records that do exist or mark the slot as retired | §4.2 |
 | A-8 | `G1-G2-human-review-checklist.md:329` | **Update** — `G1-G2-human-review.md` was never created; the checklist and `G1-G2-owner-review.md` are what exist | §4.2 |
-| A-9 | `LC-P1-13-baseline.md:143`, `LC-P1-13-evaluation.md:525`, `LC-P4-PILOT-analysis-pipeline-coupling-2026-11-28.md:372` | **Needs human judgment** — decide whether the named tests/scripts were renamed or never existed | §4.2 |
-| A-10 | POSIX-witness claims (C-2, C-3) | **Needs human judgment** — POSIX CI exists; no record closes the specific claims | §3 |
+| A-9 | `LC-P1-13-baseline.md:143`, `LC-P1-13-evaluation.md:525`, `LC-P4-PILOT-analysis-pipeline-coupling-2026-11-28.md:372` | **Needs human judgment** — decide whether the named tests/scripts were renamed or never existed. **Resolved 2026-12-06:** one never existed in this repository (external clone path), one names the bug's own output and needs no action, one never existed and was never renamed — see [`../acceptance/records-freshness-a9-2026-12-06.md`](../acceptance/records-freshness-a9-2026-12-06.md) | §4.2 |
+| A-10 | POSIX-witness claims (C-2, C-3) | **Needs human judgment** — POSIX CI exists; no record closes the specific claims. Measured 2026-12-06: the seven `@requires_posix` witnesses ran 9/9 passed on WSL Ubuntu 24.04 at `151c0e1b`, see [posix-witnesses-2026-12-06.md](../acceptance/posix-witnesses-2026-12-06.md) (C-2's whole-suite-count clause is not addressed) | §3 |
 | A-11 | `EVALUATION.md` header "Updated: 2026-10-15" | **Update** — header date predates the file's own last commit (2026-11-06) | §1 |
 | A-12 | `batch-19-review-2026-11-28.md:187` | **Keep as written** — the record already flags its own dangling reference | §4.2 |

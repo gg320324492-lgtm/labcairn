@@ -67,7 +67,7 @@ from cli_workspace_templates import (
 )
 from refusal_witnesses import compared_texts
 
-from labcairn.cli.commands import EXIT_REFUSED, PROVIDERS_FILE_NAME
+from labcairn.cli.commands import EXIT_REFUSED
 from labcairn.cli.workspace import (
     CONFIG_DIR_NAME,
     CONFIG_FILE_NAME,
@@ -78,6 +78,7 @@ from labcairn.cli.workspace import (
     read_config,
     source_paths,
 )
+from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
 
 pytestmark = pytest.mark.negative
 

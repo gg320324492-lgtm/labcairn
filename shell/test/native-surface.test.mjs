@@ -139,15 +139,24 @@ test('every child the shell spawns is the service or the recorded group kill', (
   )
 })
 
-test('the preload exposes only the two read-only getters (the enumerable surface)', () => {
+test('the preload exposes two read-only getters and the one import action (the enumerable surface)', () => {
   const preload = fs.readFileSync(path.join(SRC, 'preload.cjs'), 'utf8')
   const exposed = preload.match(/exposeInMainWorld\('labcairnShell',\s*\{([\s\S]*?)\n\}\)/)
   assert.ok(exposed !== null, 'the preload no longer exposes a labcairnShell object — the scan shape changed')
-  const keys = [...exposed[1].matchAll(/^ {2}([A-Za-z]+):/gm)].map((m) => m[1])
-  assert.deepEqual(keys, ['status', 'guard'], `the exposed surface is ${JSON.stringify(keys)}`)
-  for (const key of keys) {
+  const keys = [...exposed[1].matchAll(/^ {2}([A-Za-z]+)[:,]/gm)].map((m) => m[1])
+  assert.deepEqual(
+    keys,
+    ['status', 'guard', 'importManuscript'],
+    `the exposed surface is ${JSON.stringify(keys)}`,
+  )
+  for (const key of ['status', 'guard']) {
     assert.match(exposed[1], new RegExp(`^ {2}${key}: \\(\\) =>`, 'm'), `${key} is not a nullary getter`)
   }
+  // The import action is the third name, and it is a nullary function: the
+  // dialog is its input, so a call carrying an argument is refused in the
+  // preload before the main process is asked. `preload-mount.test.mjs` drives
+  // that refusal; this line holds the shape.
+  assert.match(exposed[1], /^ {2}importManuscript,$/m, 'importManuscript is not exposed by name')
 })
 
 test('a real DOCX-host call in the surface reddens the scan (AC-8 positive control)', () => {

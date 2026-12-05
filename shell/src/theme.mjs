@@ -18,6 +18,19 @@
 export const THEME_CHANNEL = 'shell:theme'
 
 /**
+ * The channel the preload asks the current theme on, synchronously, at
+ * document start.
+ *
+ * The first `shell:theme` publication is made when the main process starts
+ * following the system, which is before the page exists; the re-send on
+ * `did-finish-load` arrives after the page's own stylesheets have applied.
+ * So the preload asks directly, and the answer is on the root before the
+ * first stylesheet runs. A synchronous request is the only one whose result
+ * is available to a preload at document start.
+ */
+export const THEME_REQUEST_CHANNEL = 'shell:theme:request'
+
+/**
  * The theme a `nativeTheme` object reports.
  *
  * @param {{ shouldUseDarkColors?: boolean } | null} nativeTheme

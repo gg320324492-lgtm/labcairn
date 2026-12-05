@@ -124,6 +124,10 @@ NODE_CASE: Final[re.Pattern[str]] = re.compile(r"(?m)^(?:test|it)\(")
 #: the page rather than the strip. The anchor below moved to the tree they
 #: were measured in, because the anchor check asks the revision it names
 #: for every file the floors name.
+#: `manuscript-import.test.mjs` arrived on 2026-12-05 with the import bridge
+#: (design §7.4): its twenty cases watch the dialog's five extensions, the
+#: containment and non-overwriting rules, the per-file refusals and the closed
+#: vocabularies the preload reads back.
 #: A development-machine count of *what the files declare*, not of duration:
 #: the job's runner cost is recorded separately, after its first runner run.
 SHELL_CASE_FLOORS: Final[dict[str, int]] = {
@@ -136,6 +140,7 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
     "drain-witness.test.mjs": 6,
     "installer-binaries.test.mjs": 9,
     "live-guard.test.mjs": 5,
+    "manuscript-import.test.mjs": 20,
     "menu.test.mjs": 7,
     "native-surface.test.mjs": 6,
     "notice-licences.test.mjs": 7,
@@ -150,11 +155,14 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
     "window-state.test.mjs": 14,
 }
 #: The commit the floors above were counted at, and the commit whose own tree
-#: is asked. It is the native-surface commit of 2026-12-05, which added the five
-#: new witness files (`menu`, `about`, `theme`, `window-state`,
-#: `window-options`), the theme case in `preload-mount`, and the correction of
-#: `drain-witness`'s floor from five to the six it already declared.
-CASE_FLOORS_MEASURED_AT: Final[str] = "3cb2b5e4cdd3da6d5873f00d70f05a1d78b4db69"
+#: is asked. It is the manuscript-import commit of 2026-12-05, which added
+#: `manuscript-import.test.mjs` and its twenty cases; every other floor in the
+#: table was re-counted at that tree and still holds, which is why the anchor
+#: moved rather than the table being re-stated. The previous anchor was the
+#: native-surface commit of the same day, which added five witness files
+#: (`menu`, `about`, `theme`, `window-state`, `window-options`), the theme case
+#: in `preload-mount`, and the correction of `drain-witness`'s floor.
+CASE_FLOORS_MEASURED_AT: Final[str] = "76a8f8f89069bc6bc14c193da3d091a151a90ae0"
 
 
 # --------------------------------------------------------------------------

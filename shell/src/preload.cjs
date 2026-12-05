@@ -1,12 +1,17 @@
 // The shell's preload: the only renderer-side code the shell itself owns,
-// and it is deliberately tiny (plan §2: "No framework inside the renderer",
-// and this window's task: the renderer does nothing but show the connection
-// status).
+// and it is deliberately tiny (plan §2: "No framework inside the renderer").
+// It shows the connection status, and it carries the one action the page has
+// on the shell: `importManuscript()`, which asks the main process to open the
+// system dialog and copy the chosen files into the workspace's source root
+// (design §4.2 and §7.4 — the service has no route that accepts bytes).
 //
 // **The surface (§5.4).** An enumerable, argument-validated surface that
 // carries no session token, no raw `ipcRenderer`, and no general-purpose
-// fetch proxy. The token stays in the page's own module state; this script
-// neither reads the token file nor relays requests.
+// fetch proxy. The import action takes no arguments and names no path: the
+// destination comes from the workspace config in the main process, and the
+// page receives a closed summary of names and codes. The token stays in the
+// page's own module state; this script neither reads the token file nor
+// relays requests.
 //
 // **What it displays.** A fixed status strip in the loaded page's DOM, kept
 // out of the workbench's own `#root`, updated only by the main process's
@@ -26,7 +31,39 @@ const STATUS_CHANNEL = 'shell:status'
 const GUARD_REQUEST_CHANNEL = 'shell:guard-request'
 const GUARD_REPORT_CHANNEL = 'shell:guard-report'
 const THEME_CHANNEL = 'shell:theme'
+// The synchronous request the preload makes at document start. Kept as a
+// literal because a sandboxed preload cannot import a sibling module;
+// `test/theme.test.mjs` holds the literal and `theme.mjs`'s export to the
+// same name.
+const THEME_REQUEST_CHANNEL = 'shell:theme:request'
+const IMPORT_MANUSCRIPT_CHANNEL = 'shell:import-manuscript'
 const ALLOWED_STATUSES = new Set(['starting', 'connected', 'disconnected', 'failed'])
+const IMPORT_STATUSES = new Set(['imported', 'partial', 'refused', 'canceled'])
+// Kept as literals because a sandboxed preload cannot import a sibling module.
+// `test/manuscript-import.test.mjs` reads both sides back and fails when these
+// and `manuscript-import.mjs`'s exported vocabulary stop agreeing — a copy
+// nobody watches is a copy that drifts (the lesson `live-guard.mjs` records).
+const IMPORT_REFUSAL_REASONS = new Set([
+  'arguments',
+  'origin',
+  'workspace-unavailable',
+  'workspace-config-unreadable',
+  'source-root-missing',
+  'source-root-outside-workspace',
+  'dialog-failed',
+  'invalid-response',
+  'ipc-failed',
+])
+const FILE_REFUSAL_REASONS = new Set([
+  'unsupported-extension',
+  'source-missing',
+  'not-a-file',
+  'too-large',
+  'outside-source-root',
+  'name-exhausted',
+  'copy-failed',
+  'unknown',
+])
 const DETAIL_CAP = 400
 const LIVE_GUARD_TASK_SELECT = '/task/select'
 const LIVE_GUARD_TASK_ID = '00000000-0000-7000-8000-000000000000'
@@ -256,14 +293,106 @@ ipcRenderer.on('shell:guard-verdict', (_event, payload) => {
 // The system theme, published by the main process. The shell marks the root
 // element so the workbench's own stylesheet can answer `[data-shell-theme]`;
 // the shell does not restyle the page itself.
-ipcRenderer.on(THEME_CHANNEL, (_event, payload) => {
-  if (payload === null || typeof payload !== 'object') return
-  if (payload.theme !== 'dark' && payload.theme !== 'light') return
+function themeOf(payload) {
+  if (payload === null || typeof payload !== 'object') return null
+  if (payload.theme !== 'dark' && payload.theme !== 'light') return null
+  return payload.theme
+}
+
+/** @returns {boolean} whether the root existed and was marked. */
+function markRootTheme(theme) {
   const root = document.documentElement
-  if (root !== null && typeof root.setAttribute === 'function') {
-    root.setAttribute('data-shell-theme', payload.theme)
-  }
+  if (root === null || typeof root.setAttribute !== 'function') return false
+  root.setAttribute('data-shell-theme', theme)
+  return true
+}
+
+// Ask now, synchronously, so the answer is in hand before the page parses.
+// The main process's own publication is sent before the page exists, and its
+// re-send on `did-finish-load` arrives after the first stylesheet has run.
+let firstTheme = null
+try {
+  firstTheme = themeOf(ipcRenderer.sendSync(THEME_REQUEST_CHANNEL))
+} catch {
+  // No handler (a preload run outside the shell): the async path still works.
+}
+
+// At document start the root element does not exist yet — measured on
+// 2026-12-06 on Windows: `documentElement` is null in the preload and the
+// parser inserts `<html>` one task later. Mark it as soon as it appears; the
+// observer's callback runs before the parser's next script and before its
+// first stylesheet, so the page applies its dark styles on the first pass.
+if (firstTheme !== null && !markRootTheme(firstTheme)) {
+  const observer = new MutationObserver(() => {
+    if (markRootTheme(firstTheme)) observer.disconnect()
+  })
+  observer.observe(document, { childList: true })
+}
+
+ipcRenderer.on(THEME_CHANNEL, (_event, payload) => {
+  const theme = themeOf(payload)
+  if (theme !== null) markRootTheme(theme)
 })
+
+/**
+ * The import action: ask the main process to open the system file dialog and
+ * copy the chosen files into the workspace's source root (design §7.4).
+ *
+ * **One nullary function is the whole surface.** It takes no arguments — the
+ * dialog is the input — so a call that carries any is refused here, before the
+ * main process is asked. The reply is rebuilt rather than relayed: the page
+ * receives a closed shape of names and codes, an unknown status is a refusal,
+ * and an unknown per-file reason becomes `unknown`. What the page can do with
+ * this bridge is exactly one thing: bring manuscripts in.
+ */
+function importManuscript() {
+  if (arguments.length !== 0) return Promise.resolve(importRefusal('arguments'))
+  return Promise.resolve()
+    .then(() => ipcRenderer.invoke(IMPORT_MANUSCRIPT_CHANNEL))
+    .then(readImportSummary, () => importRefusal('ipc-failed'))
+}
+
+/** The refusal shape every failed import answers with. */
+function importRefusal(reason) {
+  return { status: 'refused', refusal: reason, imported: [], refused: [] }
+}
+
+/**
+ * Validate and rebuild the main process's summary.
+ *
+ * A summary is trusted only for its shape: the closed status vocabulary, an
+ * optional refusal code from the closed set, and two arrays rebuilt entry by
+ * entry. Extra fields the main process might carry do not reach the page.
+ */
+function readImportSummary(payload) {
+  if (payload === null || typeof payload !== 'object') return importRefusal('invalid-response')
+  if (!IMPORT_STATUSES.has(payload.status)) return importRefusal('invalid-response')
+  let refusal
+  if (payload.refusal !== undefined) {
+    if (!IMPORT_REFUSAL_REASONS.has(payload.refusal)) return importRefusal('invalid-response')
+    refusal = payload.refusal
+  }
+  const imported = Array.isArray(payload.imported)
+    ? payload.imported
+        .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.name === 'string')
+        .map((entry) => ({
+          name: entry.name,
+          targetName: typeof entry.targetName === 'string' ? entry.targetName : entry.name,
+          renamed: entry.renamed === true,
+        }))
+    : []
+  const refused = Array.isArray(payload.refused)
+    ? payload.refused
+        .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.name === 'string')
+        .map((entry) => ({
+          name: entry.name,
+          reason: FILE_REFUSAL_REASONS.has(entry.reason) ? entry.reason : 'unknown',
+        }))
+    : []
+  const summary = { status: payload.status, imported, refused }
+  if (refusal !== undefined) summary.refusal = refusal
+  return summary
+}
 
 // The strip is mounted through the one rule, whatever page loads — including
 // about:blank on a startup refusal, which is the page that must show the
@@ -284,4 +413,5 @@ if (typeof document !== 'undefined') {
 contextBridge.exposeInMainWorld('labcairnShell', {
   status: () => currentStatus,
   guard: () => currentGuard,
+  importManuscript,
 })

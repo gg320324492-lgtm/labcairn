@@ -143,7 +143,7 @@ Writes outside that path, in the whole of `src/`:
 | **matplotlib config + font cache** | `src/labcairn/analysis/chart/render.py:590-607` (the pinned directory), `src/labcairn/analysis/chart/render.py:1070-1097` (the font cache), `src/labcairn/analysis/chart/render.py:1100-1157` (the settings file) | **Outside the workspace, in the system temp directory** — `MPL_CONFIG_DIR` is `Path(tempfile.gettempdir()) / "labcairn-matplotlib"` (`src/labcairn/analysis/chart/render.py:267` — `MPL_CONFIG_DIR: Final[Path] = Path(tempfile.gettempdir()) / "labcairn-matplotlib"`). Pinned rather than ambient: an ambient `matplotlibrc` or font cache is an unrecorded input, and an unrecorded input is an input the reproducibility claim cannot cover. |
 | **Workspace config + policy** | `src/labcairn/cli/workspace.py:284-304` | The user's own configuration, written by `labcairn init`. |
 | **The task store** — `labcairn.db` | `src/labcairn/cli/workspace.py:85` — `DATABASE_NAME = "labcairn.db"`, `src/labcairn/cli/workspace.py:190-191` (where the file is named), `src/labcairn/db/session.py:144` — `engine = create_engine(` (the engine call; the read-only engine built from it refuses writes at SQLite), `src/labcairn/db/migrations.py:132` — `engine = create_engine(_as_url(db_path))` (where it is opened), `src/labcairn/db/migrations.py:108` — `engine = create_engine(_as_url(db_path))` (the engine that writes the store's file header, setting its journal mode when the store is built) | The SQLite file at the workspace root, written by the store. It is the **task authority** — the canonical state, not an artefact — and it is the one file in the workspace root that LabCairn writes on every run. **The API's evidence routes write through it** — `POST /claims`, `POST /claims/extract` and `POST /records/{evidence_id}/accept` — so a record's write is the store's transaction, not a file a route names. |
-| **The workspace directories** | `src/labcairn/cli/commands.py:473-477`, `src/labcairn/workspace/roots.py:104` — `output_dir.mkdir(parents=True, exist_ok=True)` | `labcairn init` creates the workspace, its materials directory and its output directory; binding a task creates that task's own output directory, inside the output root it has just bound. Directories, not files — but they are created before any policy is in force, which is why `init` is the one command that may make a directory that did not exist. |
+| **The workspace directories** | `src/labcairn/cli/commands.py:422-426`, `src/labcairn/workspace/roots.py:104` — `output_dir.mkdir(parents=True, exist_ok=True)` | `labcairn init` creates the workspace, its materials directory and its output directory; binding a task creates that task's own output directory, inside the output root it has just bound. Directories, not files — but they are created before any policy is in force, which is why `init` is the one command that may make a directory that did not exist. |
 | **TypeScript contract** | `src/labcairn/api/typescript.py:380-381` | A build-time generator, not a runtime path. |
 
 **This section is an enumeration, and it is checked.** Every write in
@@ -414,7 +414,7 @@ OpenAPI document at `/openapi.json` — is generated locally and is served.
 | Path | Destination | Evidence |
 |---|---|---|
 | Model request | The configured provider's `base_url` | `src/labcairn/providers/pydantic_models.py:122` — `return httpx.AsyncClient(transport=transport, timeout=settings.timeout_s, limits=limits)` — the only place an `httpx.AsyncClient` is **constructed** in the tree. (The other mention, `src/labcairn/providers/usage_capture.py:235` — `client = httpx.AsyncClient(transport=HttpxUsageSniffer(inner))`, is an example inside a docstring, not code.) |
-| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3438` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
+| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3353` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
 
 **There is no telemetry, no update check, no CDN fetch, no analytics, no
 font download.** `src/labcairn/sources/`, `src/labcairn/material/`,
@@ -663,7 +663,7 @@ carry no browser at all.
 **The component tests still stop at the `fetch` boundary; the browser
 witnesses no longer have to.** `web/src/test/fakeApi.ts`
 is a fake that answers `fetch`, and the workbench's own tests stub the global
-(`web/src/app/workbench.test.tsx:25` — `vi.stubGlobal('fetch', fake.fetch)`, `web/src/api/client.test.ts:18` — `vi.stubGlobal('fetch', fake.fetch)`). The
+(`web/src/app/workbench.test.tsx:38` — `vi.stubGlobal('fetch', fake.fetch)`, `web/src/api/client.test.ts:18` — `vi.stubGlobal('fetch', fake.fetch)`). The
 fake's own docstring says the point is that *the component, the client, the
 paths and the session scheme are all exercised exactly as they are in the
 browser* — which is true of the code between the screen and the wire, and
@@ -914,7 +914,7 @@ capability is still unmeasured, not absent.
 **Phase 1 is local single-user.** The service binds loopback, which keeps a
 network peer out — it does not keep a **local process** out. The workspace
 files, the session token file, and the SQLite database are readable by
-whatever runs as the same user. `docs/PHASE_1_WORKORDERS.md:183` — `User-level identity and future multiuser scope explicit, though Phase 1 is local single user.` records that
+whatever runs as the same user. `docs/PHASE_1_WORKORDERS.md:186` — `User-level identity and future multiuser scope explicit, though Phase 1 is local single user.` records that
 user-level identity and future multiuser scope are explicit, and Phase 1 is
 local single user.
 

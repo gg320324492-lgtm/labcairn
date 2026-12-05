@@ -18,13 +18,21 @@
  * **The switch is disabled while one is in flight**, for the same reason
  * every other button is: a second click would be a second selection, and the
  * two could land in either order.
+ *
+ * **A row carries what the service said about a manuscript it is not bound
+ * to, and nothing else.** The round's opinions belong to the open
+ * manuscript; the service names no opinions for a task that is not the bound
+ * one, so a row does not claim a count, a verdict or a progress bar it was
+ * never told. Opening a manuscript is what turns it into the card.
  */
 
 import type { JSX } from 'react'
 
-import type { ApiRead } from '../app/useWorkbench'
 import type { Health, Task } from '../api/generated'
-import { Panel, RecordList } from './Panel'
+import { TEXT } from '../app/strings'
+import type { ApiRead } from '../app/useWorkbench'
+import { Panel } from './Panel'
+import { lastChanged } from './taskChanged'
 
 interface ProjectsViewProps {
   /** What the service is, and where it listens. */
@@ -45,48 +53,41 @@ export function ProjectsView({
 }: ProjectsViewProps): JSX.Element {
   const bound = health.data?.task_id ?? null
   return (
-    <Panel title="Projects" read={tasks}>
-      {(data) => (
-        <>
-          {health.data !== null ? (
-            <p className="panel__note">
-              The service is listening on {health.data.host}:{health.data.port} and is bound to one
-              task. Choosing another one moves the selection the CLI reads as well, so both surfaces
-              stay about the same task. It answers to{' '}
-              {health.data.origins.join(', ') || 'no other origin'}.
-            </p>
-          ) : null}
-          <RecordList>
-            {data.map((task) => {
-              const taskId = task.task_id
+    <Panel title={TEXT.manuscripts.others} read={tasks}>
+      {(data) => {
+        const others = data.filter((task) => task.task_id !== undefined && task.task_id !== bound)
+        if (others.length === 0) {
+          return <p className="manuscripts__none">{TEXT.manuscripts.noneOthers}</p>
+        }
+        return (
+          <ul className="manuscripts__rows">
+            {others.map((task) => {
+              const taskId = task.task_id ?? ''
+              const changed = lastChanged(task)
               return (
-                <li className="record" key={taskId ?? task.title}>
-                  <span className="record__name">{task.title}</span>
-                  {taskId !== undefined ? <span className="record__key">{taskId}</span> : null}
-                  {taskId !== undefined && taskId === bound ? (
-                    <span className="record__flag">selected</span>
-                  ) : taskId !== undefined ? (
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={selecting}
-                      onClick={() => {
-                        onSelect(taskId)
-                      }}
-                    >
-                      Select
-                    </button>
+                <li className="manuscripts__row" key={taskId}>
+                  <span className="manuscripts__row-name">{task.title}</span>
+                  {changed !== null ? (
+                    <span className="manuscripts__row-meta">
+                      {TEXT.manuscripts.lastChanged(changed)}
+                    </span>
                   ) : null}
-                  <span className="record__detail">{task.goal.objective}</span>
-                  {task.revision !== undefined ? (
-                    <span className="record__detail">revision {task.revision}</span>
-                  ) : null}
+                  <button
+                    className="button"
+                    type="button"
+                    disabled={selecting}
+                    onClick={() => {
+                      onSelect(taskId)
+                    }}
+                  >
+                    {TEXT.manuscripts.open}
+                  </button>
                 </li>
               )
             })}
-          </RecordList>
-        </>
-      )}
+          </ul>
+        )
+      }}
     </Panel>
   )
 }

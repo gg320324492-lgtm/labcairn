@@ -1,9 +1,12 @@
 # LC-P4-G0 — Phase 4 baseline freeze
 
 **Ticket:** LC-P4-G0 (Phase 4 G0)
-**Status:** `IN PROGRESS — the real-model authorisation closed on
-2026-11-24 (§5); one completion condition is still open: the tagged
-baseline record (§3)`
+**Status:** `CLOSED — the tagged baseline record landed on
+2026-12-06
+([docs/releases/phase-4-baseline-record-2026-12-06.md](../releases/phase-4-baseline-record-2026-12-06.md)):
+every installer this machine holds is measured, its identity traced to
+the record that named it, and the fields no record carries are stated
+(§4 of that record). The closure basis is its §5.`
 **Source plan:** [`PHASE_4-execution-plan.md`](PHASE_4-execution-plan.md) §5
 (P4-G0 baseline freeze), opened after Phase 3's exit decision was signed
 2026-11-22 (`PASS WITH NOTES`).

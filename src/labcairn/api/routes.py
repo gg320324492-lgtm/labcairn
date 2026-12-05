@@ -74,6 +74,7 @@ from labcairn.api.contracts import (
     ReviewSuggestBody,
     ReviewSuggestionBody,
     ReviewSuggestRun,
+    ReviewSuggestRunSummary,
     RoleRunBody,
     SessionInfo,
     StageBody,
@@ -157,10 +158,14 @@ from labcairn.application.model_suggestions import (
     MODEL_SUGGESTION_MODE_REAL,
     ModelSuggestionBackend,
     ModelSuggestionRunData,
+    ModelSuggestionRunSummary,
+    ReviewAuthorisation,
     SuggestionLoopConfig,
+    list_suggestion_runs,
     parse_approval_ids,
     read_suggestion_run,
     suggest_for_version,
+    suggestion_material_address,
 )
 from labcairn.application.ppt_deck import PptDeckIngested, PptHit, ingest_ppt_deck, search_ppt_deck
 from labcairn.application.quality_checks import RoundQualityReport, run_round_quality_checks
@@ -205,11 +210,13 @@ from labcairn.application.roles_run import (
 )
 from labcairn.application.stages import StageRequest, StageWork
 from labcairn.application.trajectory import (
+    PaperProjectListed,
     ReviewRoundListed,
     TrajectoryHit,
     TrajectoryIngested,
     UsableRule,
     ingest_paper_trajectory,
+    list_paper_projects,
     list_review_rounds,
     search_trajectory,
     usable_guidance,
@@ -223,6 +230,8 @@ from labcairn.guidance.rules import (
     publish_rule_to_group,
     retract_rule_from_group,
 )
+from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
+from labcairn.providers.credentials import load_providers_config
 from labcairn.roles.guidance import CardClaim
 from labcairn.runtime.event import EventStreamPage, EventStreamRequest
 from labcairn.runtime.lifecycle import Task
@@ -1241,6 +1250,34 @@ __all__ = ["router"]
 # --------------------------------------------------------------------------- #
 
 
+@router.get("/projects", response_model=list[PaperProjectListed], tags=["review"])
+def get_projects(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[PaperProjectListed]:
+    """The paper projects this workspace holds, **oldest first**.
+
+    **The listing the workbench and the ingest both needed, and neither
+    could reach.** ``list_paper_projects`` was the application layer's own
+    answer to *which projects can be asked about*, and the CLI's
+    ``sources ingest`` read it, but no route named it: a surface that
+    wanted a project had to be told one by something other than the
+    service. The gate's own records say what that cost — the slots that
+    needed to name an issue key could name none, because nothing exposed
+    the projects.
+
+    **The answer is addresses, not material.** A row here carries the
+    project's id, its workspace's id, the subject's pseudonym, the consent
+    reference and when the project was created; the paragraphs, the
+    comments and the files are reached through the reads that apply the
+    policy where each version's material is named.
+
+    **Nothing is asked of the policy here, because nothing is named.** The
+    chain's rows name no path of their own, so there is no resource for
+    the policy to refuse — the same rule the mentor line's routes follow.
+    """
+    return list(list_paper_projects(context))
+
+
 @router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])
 def get_review_rounds(
     context: Annotated[ApplicationContext, Depends(_context)],
@@ -1264,6 +1301,81 @@ def get_review_rounds(
     version is not in the answer — the same rule the ingest follows.
     """
     return list(list_review_rounds(context))
+
+
+@router.get("/review/authorisation", response_model=ReviewAuthorisation, tags=["review"])
+def get_review_authorisation(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> ReviewAuthorisation:
+    """Whether this workspace authorises a real-model suggestion run.
+
+    **The desk's real mode used to be unreachable, and this is the read that
+    ends that.** The authorisation record lives in the workspace's
+    ``providers.json``; the CLI reads it to wire the real backend, and no
+    route served it, so ``ReviewDeskView`` was handed nothing and drew the
+    real mode as unaskable. A settings option that cannot complete is worse
+    than no option, so the record is served here and the desk offers the
+    mode only when this answer says it may.
+
+    **The material is the most recent round's, because that is the round the
+    desk draws.** An approval's digest covers the material's declared key,
+    so the ask has to name the same resource the loop will spend it on. The
+    workbench addresses ``GET /review/rounds``'s first row, and this route
+    resolves that row's material to the same root and key.
+
+    **No secret is served.** Only the record's provider and expiry, the
+    provider entry's model name, and the material's address are composed
+    here; the entry's ``credential_env`` / ``credential_file`` are never
+    read into the answer.
+
+    **An unauthorised workspace gets an explicit shape, not a 404.** No
+    record, a draft record, a provider the file does not configure, or no
+    round whose material can be named: the answer is ``authorised: false``
+    with every field null, so a caller reads one field instead of a status
+    code that looks like a broken route.
+    """
+    return _review_authorisation(context)
+
+
+def _review_authorisation(context: ApplicationContext) -> ReviewAuthorisation:
+    """Compose the authorisation answer, or the explicit unauthorised shape."""
+    path = context.workspace.selected_root / PROVIDERS_FILE_NAME
+    record = read_authorisation_record(path)
+    if record is None:
+        return ReviewAuthorisation(authorised=False)
+
+    try:
+        providers = load_providers_config(path)
+    except (OSError, ValueError, RuntimeError):
+        # The record was readable a line ago, so this is a provider entry
+        # the file configures wrongly. It authorises nothing a run could
+        # ask, and the refusal path already says so.
+        return ReviewAuthorisation(authorised=False)
+    settings = providers.get(record["provider"])
+    if settings is None:
+        return ReviewAuthorisation(authorised=False)
+
+    try:
+        rounds = list_review_rounds(context)
+    except ApplicationRefusedError:
+        rounds = ()
+    if not rounds:
+        return ReviewAuthorisation(authorised=False)
+
+    newest = rounds[0]
+    try:
+        root_id, resource_key = suggestion_material_address(context, newest.version_id)
+    except ApplicationRefusedError:
+        return ReviewAuthorisation(authorised=False)
+
+    return ReviewAuthorisation(
+        authorised=True,
+        provider=record["provider"],
+        model=settings.model,
+        root_id=root_id,
+        resource_key=resource_key,
+        expires_at=record.get("expires_at"),
+    )
 
 
 @router.get("/review/opinions", response_model=ReviewOpinions, tags=["review"])
@@ -1375,6 +1487,33 @@ def post_review_suggest(
     return _suggest_run_wire(run)
 
 
+@router.get(
+    "/review/suggest/runs",
+    response_model=list[ReviewSuggestRunSummary],
+    tags=["review"],
+)
+def get_review_suggest_runs(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    project_id: str | None = None,
+) -> list[ReviewSuggestRunSummary]:
+    """The suggestion runs the workspace holds, most recent first.
+
+    **The listing is what lets a reader name a run it did not drive.** A
+    run's id is minted by its caller and carried only by
+    ``POST /review/suggest``'s answer — a write — so a read-only reader
+    that did not run the loop had no way to learn an id. This route lists
+    the rows the runs wrote, so a caller can pick one and read its account
+    through ``GET /review/suggest/runs/{run_id}``.
+
+    **The projection stops at the account's names.** A run's per-request
+    entries are not listed; the keyed route is what serves the account.
+
+    ``project_id`` narrows the list to one project; omitted, every run the
+    workspace holds is listed.
+    """
+    return [_suggest_run_summary_wire(run) for run in list_suggestion_runs(context, project_id)]
+
+
 @router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])
 def get_review_suggest_run(
     run_id: str,
@@ -1421,6 +1560,31 @@ def _suggest_run_wire(run: ModelSuggestionRunData) -> ReviewSuggestRun:
         finished_at=run.finished_at.isoformat(),
         duration_seconds=run.duration_seconds,
         requests=run.requests,
+    )
+
+
+def _suggest_run_summary_wire(run: ModelSuggestionRunSummary) -> ReviewSuggestRunSummary:
+    """One listed run, as the wire spells it.
+
+    **The listing and the keyed read are two shapes on purpose.** The
+    listing names the run; the keyed read accounts for it. Their fields
+    that overlap are spelled here once, so a reader that picked a run out
+    of the listing and then read its account sees the same values.
+    """
+    return ReviewSuggestRunSummary(
+        run_id=run.run_id,
+        project_id=run.project_id,
+        version_id=run.version_id,
+        mode=run.mode,
+        model_id=run.model_id,
+        requests_made=run.requests_made,
+        tokens_estimated=run.tokens_estimated,
+        stopped_reason=run.stopped_reason,
+        suggestions_recorded=run.suggestions_recorded,
+        opinions_skipped=run.opinions_skipped,
+        started_at=run.started_at.isoformat(),
+        finished_at=run.finished_at.isoformat(),
+        duration_seconds=run.duration_seconds,
     )
 
 

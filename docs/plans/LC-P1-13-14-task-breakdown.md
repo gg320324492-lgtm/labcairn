@@ -118,7 +118,9 @@ is not a licence. **Nothing in this repository is licensed to anyone.** The
 PyMuPDF decision (ADR-0008) was made *on the assumption* of a permissive root
 licence, and the README says the project is *"intended to be released as open
 source once the copyright position is settled"*. That position is not
-settled.
+settled. *(Overtaken 2026-12-06: `LICENSE.PENDING.md` was deleted 2026-11-06
+at `94ffe70e`; the root `LICENSE` (MIT) is the licence of record — see
+`LICENSE`.)*
 
 **The font half of this is measured and it is not the obstacle** — the
 [font audit](../acceptance/LC-P1-14-font-licence-audit.md) shows that no
@@ -439,7 +441,7 @@ says so in its text rather than reaching for it.**
 | **T01** | **The evaluation harness** — one command that runs the protocol's five gate classes and writes the results with their denominators | `EVALUATION.md` | `tests/evaluation/`, `docs/acceptance/LC-P1-13-evaluation.md` |
 | **T02** | **The fault injection through the surfaces** — the matrix, run end to end, plus the two stale exit demonstrations | §2.3 | `tests/test_recovery_crash_matrix.py`, `tests/test_earlier_exit_demos.py` |
 | **T03** | **The outsider's script** — a clean clone, the README's commands, a task, a report, a revision, a restart | the first protocol blocker | `scripts/outsider_path.py`, `docs/acceptance/LC-P1-14-outsider-path.md` |
-| **T04** | **The real-provider smoke** — one provider, declared, with its cost recorded | §1.4.2 | `tests/test_real_provider_smoke.py`, `docs/acceptance/LC-P1-14-real-provider.md` |
+| **T04** | **The real-provider smoke** — one provider, declared, with its cost recorded | §1.4.2 | `tests/test_real_provider_smoke.py`, `docs/acceptance/LC-P1-14-real-provider.md` *(Corrected 2026-12-06: no record was ever created under that name; the smoke's measured results are recorded in [`G5-acceptance.md`](../acceptance/G5-acceptance.md)'s protocol gate-class row 5 and in [`LC-P2-26-ci-provider-secret.md`](../acceptance/LC-P2-26-ci-provider-secret.md).)* |
 | **T05** | **The threat model** — what the product protects, from what, and what it does not claim | the work order's "threat model" | `docs/THREAT-MODEL.md` |
 | **T06** | **The documents** — the bilingual README, the quickstart, the example task, the contribution guide, the CHANGELOG, the release notes with known limitations | the work order's document list | `README.md`, `README.zh-CN.md`, `docs/QUICKSTART.md`, `CONTRIBUTING.md`, `CHANGELOG.md` |
 | **T07** | **The release's own contents** — the NOTICE, the dependency and security checks, the sdist/wheel member lists | the font audit's items 2 and 4 | `NOTICE`, `.github/workflows/release.yml`, `docs/acceptance/LC-P1-14-release-contents.md` |
@@ -452,7 +454,11 @@ following README"*, and T03 is what proves it. **The two are one piece of
 work**: the README that T03 follows is the README T06 writes.
 
 **T04 waits on the owner's answer** (§1.4.2) — the real-provider smoke needs a
-provider, a declared model, and a credential, and none exists. **T09 did not
+provider, a declared model, and a credential, and none exists. *(Corrected
+2026-12-06: the owner's answer did come — the smoke ran twice on a supplied
+credential and its results are recorded in
+[`G5-acceptance.md`](../acceptance/G5-acceptance.md) row 5; the record named in
+T04's row was never written.)* **T09 did not
 wait: it was built to Option C of §1.4.3 — no external comparison — on five
 checked facts, and it says what was measured and what was not and prints no
 ranking. That choice is the work's, not the owner's, and §1.4.3 is still the

@@ -111,57 +111,6 @@ EXIT_REFUSED = 3
 #: The exit code a usage error carries. Click's own.
 EXIT_USAGE = 2
 
-#: The file a workspace's model providers are configured in.
-#:
-#: The product's own format — :func:`labcairn.providers.credentials.
-#: load_providers_config` reads it — so the CLI does not invent a second one.
-PROVIDERS_FILE_NAME = "providers.json"
-
-#: The key of the real-model suggestion authorisation record, at the top
-#: level of ``providers.json``.
-#:
-#: The record is the owner's answer to the fields
-#: ``docs/plans/LC-P4-PILOT-model-authorisation-draft.md`` lays out — which
-#: provider, which destination, whose project, who granted it and when. The
-#: credential itself is **not** here: it stays in the provider entry's
-#: ``credential_env`` / ``credential_file`` sources, so no secret sits beside
-#: the authorisation it is spent under.
-MODEL_SUGGESTIONS_KEY = "model_suggestions"
-
-#: The field value that means "the owner has not answered yet". An
-#: authorisation record still carrying it is a draft, and a draft authorises
-#: nothing: the service starts, and a real run is refused for want of a
-#: provider rather than sent under an unfilled field.
-TBD_BY_OWNER = "TBD by owner"
-
-#: The fields an authorisation record must carry before a real-model backend
-#: is wired. **Closed**: an unknown field is refused rather than ignored, on
-#: the same standard ``ProviderSettings.from_mapping`` applies — a misspelled
-#: field is a field that silently does not apply.
-MODEL_SUGGESTIONS_FIELDS: Final[frozenset[str]] = frozenset(
-    {
-        "provider",
-        "destination",
-        "subject_ref",
-        "granted_by",
-        "granted_at",
-        "expires_at",
-        "scope",
-        "grant_id",
-    }
-)
-
-#: The fields that must hold a filled, non-placeholder value. The rest are
-#: optional refinements (``expires_at``, ``scope``, ``grant_id``); an
-#: absent optional field is narrowed to the value recorded here.
-MODEL_SUGGESTIONS_REQUIRED: Final[tuple[str, ...]] = (
-    "provider",
-    "destination",
-    "subject_ref",
-    "granted_by",
-    "granted_at",
-)
-
 #: The purpose a suggestion's transmit is granted for.
 #:
 #: **One of :data:`labcairn.security.permissions.PURPOSES`, and the one the
@@ -1143,6 +1092,7 @@ def _keep_probe_record(database_path: Path | None, record: ProbeRecord) -> str |
 def _provider_settings(location: WorkspaceLocation) -> Mapping[str, ProviderSettings]:
     """The workspace's configured model providers."""
     from labcairn.cli.workspace import WorkspaceSetupError
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import ProviderSettings
 
     path = location.root / PROVIDERS_FILE_NAME
@@ -2952,6 +2902,7 @@ def model_suggestion_backend(context: ApplicationContext) -> ModelSuggestionBack
     (or rolled back and re-raised, on a store that refuses), so a wired
     backend starts a service that can still write.
     """
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import load_credential, load_providers_config
 
     path = context.workspace.selected_root / PROVIDERS_FILE_NAME
@@ -2986,52 +2937,16 @@ def model_suggestion_backend(context: ApplicationContext) -> ModelSuggestionBack
 
 
 def _model_suggestions_record(path: Path) -> Mapping[str, str] | None:
-    """The authorisation record, or ``None`` when it does not authorise.
+    """The shared reader, under the CLI's own private name.
 
-    A record that is not a mapping, that carries an unknown field, that
-    leaves a required field empty or placeholder, or whose ``granted_at``
-    is not a timestamp, authorises nothing. The refusals here are silent
-    by design: the record's own fill state is the operator's to check, and
-    a service that logged one line per missing field would turn every
-    unauthorised start-up into a warning about the one feature the record
-    does not cover.
+    **One reader, two surfaces.** The API serves this same record to the
+    workbench, and a second copy here would be a second spelling of what
+    "authorised" means. See
+    :func:`labcairn.providers.authorisation.read_authorisation_record`.
     """
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(raw, Mapping):
-        return None
-    record = raw.get(MODEL_SUGGESTIONS_KEY)
-    if not isinstance(record, Mapping):
-        return None
+    from labcairn.providers.authorisation import read_authorisation_record
 
-    fields = set(record)
-    if not fields <= set(MODEL_SUGGESTIONS_FIELDS):
-        return None
-    values: dict[str, str] = {}
-    for field in MODEL_SUGGESTIONS_FIELDS:
-        value = record.get(field)
-        if value is None:
-            if field in MODEL_SUGGESTIONS_REQUIRED:
-                return None
-            continue
-        if not isinstance(value, str) or not value.strip():
-            return None
-        if value.strip() == TBD_BY_OWNER:
-            return None
-        values[field] = value.strip()
-
-    try:
-        datetime.fromisoformat(values["granted_at"])
-    except (KeyError, ValueError):
-        return None
-    if "expires_at" in values:
-        try:
-            datetime.fromisoformat(values["expires_at"])
-        except ValueError:
-            return None
-    return values
+    return read_authorisation_record(path)
 
 
 def _real_suggestion_backend(
@@ -3828,6 +3743,7 @@ def role_run_backend(context: ApplicationContext) -> RoleRunBackend | None:
     """
     from labcairn.application.probe_records import SqliteProbeCache
     from labcairn.application.roles_run import RoleRunBackend
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import load_credential, load_providers_config
 
     path = context.workspace.selected_root / PROVIDERS_FILE_NAME
@@ -4621,6 +4537,7 @@ def _the_provider_wiring(
     conditions the layer has no operation for.
     """
     from labcairn.application.probe_records import SqliteProbeCache
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import load_credential, load_providers_config
 
     path = context.workspace.selected_root / PROVIDERS_FILE_NAME

@@ -623,6 +623,10 @@ Stated plainly, because a dossier that lists only its strengths is a brochure.
    whether LabCairn *may* be released permissively must read
    `docs/acceptance/LC-P1-14-font-licence-audit.md` and
    `docs/plans/LC-P1-13-14-task-breakdown.md` §1.4.1.
+   *(Note 2026-12-06: this item is stale — `LICENSE.PENDING.md` was deleted
+   2026-11-06 at `94ffe70e` and the root `LICENSE` (MIT) is now the licence of
+   record; see `LICENSE` and the carried note in
+   `docs/PHASE_1_WORKORDERS.md`.)*
 5. **The claims here are about a tree, not about the product.** Everything is
    stated at `55011c3`. A later change can make this document wrong, and the
    project rule applies to it as to everything else: *a value that can change is
@@ -648,11 +652,11 @@ Stated plainly, because a dossier that lists only its strengths is a brochure.
    additions to it, which are what closed the evidence gaps the gates had: the
    consent gate a capability probe goes through, and the routes that name a
    workspace's rounds
-   (`src/labcairn/api/routes.py:1244` — `@router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])`),
+   (`src/labcairn/api/routes.py:1281` — `@router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])`),
    read a suggestion run's account
-   (`src/labcairn/api/routes.py:1378` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`)
+   (`src/labcairn/api/routes.py:1517` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`)
    and answer the event stream
-   (`src/labcairn/api/routes.py:906` — `@router.get("/events", response_model=EventStreamPage, tags=["events"])`).
+   (`src/labcairn/api/routes.py:915` — `@router.get("/events", response_model=EventStreamPage, tags=["events"])`).
    **Nothing above establishes anything about any of that.** Phase 4's four
    exit gates `P4-G1`–`P4-G4` are **open**: all **18** of their evidence slots
    are `PENDING` in the exit skeleton

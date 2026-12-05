@@ -9,9 +9,16 @@
  */
 
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import test from 'node:test'
 
-import { THEME_CHANNEL, attachThemeSync, themeOf, windowBackgroundFor } from '../src/theme.mjs'
+import {
+  THEME_CHANNEL,
+  THEME_REQUEST_CHANNEL,
+  attachThemeSync,
+  themeOf,
+  windowBackgroundFor,
+} from '../src/theme.mjs'
 
 /** A `nativeTheme` whose `updated` event the case fires itself. */
 function fakeNativeTheme({ dark = false } = {}) {
@@ -78,4 +85,32 @@ test('the theme travels on the channel the preload listens to', () => {
   // The preload reads `shell:theme`; a main process publishing on a different
   // name would be a theme nobody receives. Both sides are read here.
   assert.equal(THEME_CHANNEL, 'shell:theme')
+})
+
+test('the first-paint request travels on the channel both sides name', () => {
+  // The preload asks synchronously at document start, and the main process
+  // answers. The preload cannot import this module (a sandboxed preload
+  // requires only `electron`), so the literal in `preload.cjs` is read here
+  // against the export, and `main.mjs` is read for the handler registration.
+  assert.equal(THEME_REQUEST_CHANNEL, 'shell:theme:request')
+
+  const preload = fs.readFileSync(new URL('../src/preload.cjs', import.meta.url), 'utf8')
+  assert.match(
+    preload,
+    /const THEME_REQUEST_CHANNEL = 'shell:theme:request'/,
+    'the preload asks on a name `theme.mjs` does not export',
+  )
+  assert.match(preload, /sendSync\(THEME_REQUEST_CHANNEL\)/, 'the preload never asks for the theme')
+
+  const main = fs.readFileSync(new URL('../src/main.mjs', import.meta.url), 'utf8')
+  assert.match(
+    main,
+    /ipcMain\.on\(THEME_REQUEST_CHANNEL,/,
+    'the main process never answers the preload, so the first paint waits for did-finish-load',
+  )
+  assert.match(
+    main,
+    /^ {2}installThemeIpc\(\)$/m,
+    'the answer is defined but not installed before the window loads',
+  )
 })

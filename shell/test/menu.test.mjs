@@ -67,6 +67,41 @@ test('the audit’s missing shortcuts are all declared, and no two share a chord
   assert.deepEqual([...APP_ACCELERATORS].sort(), [...declared].sort())
 })
 
+test('the menu reaches no product state — every role is a window or editing command', () => {
+  // Design §7.5 keeps the shell's menu to window commands. A `click` that
+  // opened a URL, called the service or changed product state would be a
+  // second way into the workbench, outside the page's own surface. The
+  // roles below are the measured set; the only `click` is About, which opens
+  // a dialog the main process supplies.
+  const windowCommands = new Set([
+    'close',
+    'quit',
+    'undo',
+    'redo',
+    'cut',
+    'copy',
+    'paste',
+    'selectAll',
+    'reload',
+    'forceReload',
+    'resetZoom',
+    'zoomIn',
+    'zoomOut',
+    'togglefullscreen',
+    'toggleDevTools',
+    'minimize',
+  ])
+  const items = menuItems(buildMenuTemplate({ onAbout: noopAbout }))
+  for (const item of items) {
+    if (typeof item.role === 'string') {
+      assert.ok(windowCommands.has(item.role), `${item.role} is not a window or editing command`)
+    }
+  }
+  const clicks = items.filter((item) => typeof item.click === 'function')
+  assert.equal(clicks.length, 1, 'a second click item is a second surface the shell owns')
+  assert.equal(clicks[0].label, ABOUT_ITEM_LABEL)
+})
+
 test('every leaf item is a role Electron handles or a click the shell supplies', () => {
   const template = buildMenuTemplate({ onAbout: noopAbout })
   const leaves = []

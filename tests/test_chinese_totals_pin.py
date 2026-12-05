@@ -87,7 +87,7 @@ def _han(n: int) -> str:
 CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "docs/design/ui-gap-table-2026-12-05.md": 125,
     "docs/design/ui-spec-2026-12-05.md": 1103,
-    "docs/plans/PHASE_4-execution-plan.md": 4325,
+    "docs/plans/PHASE_4-execution-plan.md": 4335,
     "README.md": 3593,
     "README.zh-CN.md": 3432,
     "tests/test_readme_accuracy.py": 354,
@@ -142,6 +142,8 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "tests/test_cli_json_forms.py": 2,
     "tests/test_repo_root_guard.py": 2,
     "shell/src/about.mjs": 37,
+    "shell/src/manuscript-import.mjs": 13,
+    "shell/test/manuscript-import.test.mjs": 4,
     "shell/src/menu.mjs": 58,
     "shell/src/preload.cjs": 29,
     "shell/test/about.test.mjs": 2,
@@ -151,6 +153,34 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "shell/scripts/rehearse-lifecycle.mjs": 8,
     "shell/scripts/rehearse-loop.mjs": 3,
     "docs/acceptance/electron-install-drill-2026-12-05.md": 16,
+    # The web interface's own Chinese strings: the owner ruled the
+    # interface Chinese-primary on 2026-12-05, so the screen, the stage
+    # bar, the manuscript list and the apply screen carry the product's
+    # own words, and their witnesses hold those words. The repository
+    # around them stays English.
+    "web/src/app/MotionPreference.test.tsx": 14,
+    "web/src/app/TopBar.tsx": 4,
+    "web/src/app/opinionStanding.test.ts": 8,
+    "web/src/app/router.test.tsx": 4,
+    "web/src/app/router.ts": 4,
+    "web/src/app/strings.test.ts": 23,
+    "web/src/app/strings.ts": 1260,
+    "web/src/styles/views/delivery.css": 5,
+    "web/src/styles/views/manuscripts.css": 4,
+    "web/src/styles/views/review-desk.css": 4,
+    "web/src/styles/views/stage-bar.css": 2,
+    "web/src/views/DeliveryCenterView.test.tsx": 30,
+    "web/src/views/DeliveryCenterView.tsx": 26,
+    "web/src/views/ManuscriptListView.test.tsx": 10,
+    "web/src/views/ManuscriptListView.tsx": 8,
+    "web/src/views/ReviewDeskView.tsx": 2,
+    "web/src/views/StageFeedbackBar.test.tsx": 48,
+    "web/src/views/reviewDeskModel.test.ts": 45,
+    # Two records quote the product's own Chinese as evidence: the built
+    # screens' strings against a live service, and the installed shell's
+    # menu labels in the walk.
+    "docs/acceptance/review-routes-live-answers-2026-12-06.md": 44,
+    "docs/acceptance/shell-theme-publishing-2026-12-06.md": 89,
 }
 
 

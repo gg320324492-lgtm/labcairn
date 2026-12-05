@@ -5,6 +5,7 @@ import { App } from '../App'
 import { apiUrl } from '../api/base'
 import type { ArtifactView } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
+import { TEXT } from '../app/strings'
 import { FakeApi, reportReceipt } from '../test/fakeApi'
 
 /**
@@ -51,6 +52,12 @@ function secondRevision(): ArtifactView {
 
 /** The version panel's own section, found by its heading. */
 async function theVersionPanel(): Promise<HTMLElement> {
+  // The version surface is one of the record's panels, so the record sheet
+  // is opened first — unless it is already open, which a re-render leaves
+  // it.
+  if (screen.queryByRole('dialog', { name: TEXT.sheet.title }) === null) {
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.record }))
+  }
   const heading = await screen.findByRole('heading', { name: 'Version select' })
   return heading.closest('section') as HTMLElement
 }

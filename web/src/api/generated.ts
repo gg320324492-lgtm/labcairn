@@ -581,6 +581,14 @@ export type OperationState =
   | 'failed'
   | 'uncertain'
 
+export type PaperProjectListed = {
+  project_id: string
+  workspace_id: string
+  subject_pseudonym: string
+  consent_ref: string | null
+  created_at: string
+}
+
 export type PlanStage = {
   stage: StageName
   status: StageStatus
@@ -727,6 +735,15 @@ export type ReviewApplyResult = {
   quality?: RoundQualityReport | null
 }
 
+export type ReviewAuthorisation = {
+  authorised: boolean
+  provider?: string | null
+  model?: string | null
+  root_id?: string | null
+  resource_key?: string | null
+  expires_at?: string | null
+}
+
 export type ReviewDecisionBody = {
   project_id: string
   feedback_id: string
@@ -834,6 +851,22 @@ export type ReviewSuggestRun = {
   finished_at: string
   duration_seconds: number
   requests?: SuggestionRequestEntry[]
+}
+
+export type ReviewSuggestRunSummary = {
+  run_id: string
+  project_id: string
+  version_id: string
+  mode: string
+  model_id: string
+  requests_made: number
+  tokens_estimated: number
+  stopped_reason: string | null
+  suggestions_recorded: number
+  opinions_skipped: number
+  started_at: string
+  finished_at: string
+  duration_seconds: number
 }
 
 export type ReviewSuggestionBody = {

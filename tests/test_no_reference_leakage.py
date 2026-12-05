@@ -1482,6 +1482,8 @@ def test_gitleaks_guard_still_accepts_the_repository_config(repo_root: Path) -> 
 #: class, in ``tests/test_chinese_run_classes.py`` and the registry it holds.
 CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "docs/design/ui-gap-table-2026-12-05.md": 8,
+    "shell/src/manuscript-import.mjs": 5,
+    "shell/test/manuscript-import.test.mjs": 4,
     "docs/design/ui-spec-2026-12-05.md": 22,
     "README.md": 29,
     "README.zh-CN.md": 29,
@@ -1553,6 +1555,34 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     # The install-drill record quotes the installed shell's own Chinese menu
     # and status labels as evidence; the record around them is English.
     "docs/acceptance/electron-install-drill-2026-12-05.md": 3,
+    # The web interface's own Chinese strings: the owner ruled the
+    # interface Chinese-primary on 2026-12-05, so the screen, the stage
+    # bar, the manuscript list and the apply screen carry the product's
+    # own words, and their witnesses hold those words. The repository
+    # around them stays English.
+    "web/src/app/MotionPreference.test.tsx": 4,
+    "web/src/app/TopBar.tsx": 4,
+    "web/src/app/opinionStanding.test.ts": 5,
+    "web/src/app/router.test.tsx": 2,
+    "web/src/app/router.ts": 2,
+    "web/src/app/strings.test.ts": 3,
+    "web/src/app/strings.ts": 17,
+    "web/src/styles/views/delivery.css": 5,
+    "web/src/styles/views/manuscripts.css": 4,
+    "web/src/styles/views/review-desk.css": 2,
+    "web/src/styles/views/stage-bar.css": 2,
+    "web/src/views/DeliveryCenterView.test.tsx": 11,
+    "web/src/views/DeliveryCenterView.tsx": 5,
+    "web/src/views/ManuscriptListView.test.tsx": 6,
+    "web/src/views/ManuscriptListView.tsx": 4,
+    "web/src/views/ReviewDeskView.tsx": 2,
+    "web/src/views/StageFeedbackBar.test.tsx": 8,
+    "web/src/views/reviewDeskModel.test.ts": 8,
+    # Two records quote the product's own Chinese as evidence: the built
+    # screens' strings against a live service, and the installed shell's
+    # menu labels in the walk.
+    "docs/acceptance/review-routes-live-answers-2026-12-06.md": 8,
+    "docs/acceptance/shell-theme-publishing-2026-12-06.md": 6,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These

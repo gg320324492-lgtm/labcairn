@@ -477,6 +477,16 @@ reportlab bundles does not attach to what a user receives
 the owner's, and until it is settled no open-source claim may be made
 anywhere.**
 
+**Amended 2026-12-06 — the paragraph above is the record as G5 wrote it, and
+its opening clause no longer describes the tree.** The root `LICENSE` (MIT,
+`Copyright (c) 2026 Tonghe Du`) landed on 2026-11-06 at `94ffe70e`
+together with the deletion of `LICENSE.PENDING.md`; `git cat-file -e
+HEAD:LICENSE.PENDING.md` now exits 128. The decision G5 measured was the
+owner's ruling on 2026-11-05 — MIT, an individual copyright holder, the
+year 2026 — which the Phase 2 closeout then carried into the tree. The
+paragraph stays because it is what G5 measured, and this amendment is
+what closed it.
+
 ### 2 — Which provider, and whose credential, for the real smoke (§1.4.2,
 with §1.4.1b)
 

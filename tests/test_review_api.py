@@ -1080,6 +1080,70 @@ def test_the_suggest_run_record_is_readable_back_after_the_run(
     assert EDITABLE_TEXT not in read.text
 
 
+def test_the_suggestion_runs_are_listed_without_a_token(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """The runs are listed, and the listing names a run without accounting for it.
+
+    **A listing is what lets a reader name a run it did not drive.** The
+    run's id exists only in the write's answer, so a read-only reader had
+    nothing to name; the listing is that reader's source of ids. It is a
+    read, and it asks for no token.
+
+    **The listing's shape stops at the name.** A summary carries no
+    ``requests`` entry, so a caller that wants the account still reads it
+    by the id. And the project filter is the caller's: another project's
+    listing is empty.
+    """
+    _record_comments(fixture)
+    wired, token = client
+    started = wired.post(
+        "/review/suggest",
+        json={
+            "project_id": fixture.project_id,
+            "version_id": fixture.version_id,
+            "mode": "substitute",
+        },
+        headers=_headers(token),
+    )
+    assert started.status_code == 201, started.text
+    run = started.json()
+
+    listing = wired.get("/review/suggest/runs")
+    assert listing.status_code == 200, listing.text
+    rows = listing.json()
+    assert [row["run_id"] for row in rows] == [run["run_id"]]
+    summary = rows[0]
+    assert summary["project_id"] == fixture.project_id
+    assert summary["mode"] == "substitute"
+    assert summary["model_id"] == run["model_id"]
+    assert summary["requests_made"] == run["requests_made"]
+    assert summary["duration_seconds"] == run["duration_seconds"]
+    assert "requests" not in summary, "the listing carried the account"
+    assert PARAGRAPH_TEXT not in listing.text
+    assert EDITABLE_TEXT not in listing.text
+
+    narrowed = wired.get("/review/suggest/runs", params={"project_id": "another-project"})
+    assert narrowed.status_code == 200, narrowed.text
+    assert narrowed.json() == []
+
+
+def test_a_workspace_that_holds_no_run_lists_nothing(
+    client: tuple[TestClient, str],
+) -> None:
+    """An empty workspace answers an empty listing, not a refusal.
+
+    **No run is a fact about the workspace, not a failure of the read.**
+    A listing that refused would leave a reader unable to tell "there are
+    no runs" from "the route is broken", which is the distinction the
+    collector's G2-3 reason rests on.
+    """
+    wired, _token = client
+    listing = wired.get("/review/suggest/runs")
+    assert listing.status_code == 200, listing.text
+    assert listing.json() == []
+
+
 def test_the_record_of_a_run_that_never_happened_is_refused(
     client: tuple[TestClient, str],
 ) -> None:

@@ -39,7 +39,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -53,7 +53,7 @@ from store_support import env as _shared_env
 
 from labcairn.api import create_app
 from labcairn.api.events import UnwiredEventSource
-from labcairn.application import ApplicationContext
+from labcairn.application import ApplicationContext, create_task
 from labcairn.cli.workspace import (
     bind_workspace,
     locate,
@@ -63,7 +63,9 @@ from labcairn.core.ids import TaskId
 from labcairn.db import create_db_engine, create_session_factory, session_scope
 from labcairn.db.models import PaperProjectRow, PaperVersionRow, VersionEdgeRow
 from labcairn.db.repository import TaskStore
+from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.approval import ApprovalLedger
+from labcairn.security.policy import Permission, PermissionPolicy, Rule
 
 pytestmark = pytest.mark.integration
 
@@ -294,9 +296,124 @@ def _auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}", "Origin": OWN_ORIGIN}
 
 
+def _deny_all() -> PermissionPolicy:
+    """A policy that denies everything, for a route that should ask nothing."""
+    return PermissionPolicy.from_rules([Rule(effect=Permission.DENY, pattern="**")])
+
+
+@pytest.fixture
+def empty_api(env: StoreEnv, tmp_path: Path) -> Iterator[tuple[TestClient, str]]:
+    """The service over a task whose workspace holds no paper project.
+
+    **A task, because the service serves a task, and nothing else.** The
+    workspace is made the way ``create_task`` makes one, with a materials
+    directory in it; no material is ingested and no chain is written, so
+    the projects listing has nothing to name.
+    """
+    workspace_root = tmp_path / "empty-workspace"
+    (workspace_root / "materials").mkdir(parents=True)
+    store = env.store()
+    created = create_task(
+        store=store,
+        policy=allow_all(),
+        workspace_root=workspace_root,
+        title="A workspace with no paper project",
+        goal=TaskGoal(
+            objective="Serve a listing with nothing in it.",
+            success_criterion="An empty answer, not an error.",
+        ),
+        source_dirs=(workspace_root / "materials",),
+    )
+    context = ApplicationContext(
+        workspace=created.workspace,
+        store=store,
+        policy=allow_all(),
+        ledger=ApprovalLedger(),
+    )
+    app = create_app(context, event_source=UnwiredEventSource())
+    with TestClient(app) as wired:
+        yield wired, wired.get("/session").json()["token"]
+
+
 # --------------------------------------------------------------------------- #
 # the API route
 # --------------------------------------------------------------------------- #
+
+
+def test_the_projects_route_lists_the_project_the_chain_holds(
+    chain: ChainEnv, api: tuple[TestClient, str]
+) -> None:
+    """``GET /projects`` answers with the layer's own listing, oldest first.
+
+    **The row is the layer's row**, field for field: the ids that address
+    the project, the subject's pseudonym, the consent reference and the
+    time the project was created. A route that answered with a shape of
+    its own would be a second spelling of ``PaperProjectListed``.
+    """
+    client, token = api
+    response = client.get("/projects", headers=_auth(token))
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [row["project_id"] for row in body] == [chain.project_id]
+    assert set(body[0]) == {
+        "project_id",
+        "workspace_id",
+        "subject_pseudonym",
+        "consent_ref",
+        "created_at",
+    }
+    assert body[0]["workspace_id"] == "ws-1"
+    assert body[0]["subject_pseudonym"] == "subject-1"
+    assert body[0]["consent_ref"] is None
+
+
+def test_the_projects_route_is_empty_when_the_workspace_holds_no_project(
+    empty_api: tuple[TestClient, str],
+) -> None:
+    """An empty workspace answers with an empty list, not a refusal."""
+    client, token = empty_api
+    response = client.get("/projects", headers=_auth(token))
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
+def test_the_projects_route_carries_no_material(
+    chain: ChainEnv, api: tuple[TestClient, str]
+) -> None:
+    """The listing names addresses, never the words the project holds.
+
+    **The materials are in the store; none of them is in the answer.** The
+    chain's comment, its paragraph and the manuscript's file name are all
+    recorded against the project, and the response carries none of them —
+    and its fields are exactly the five the layer's row has, so there is
+    no field a material could arrive in either.
+    """
+    client, token = api
+    response = client.get("/projects", headers=_auth(token))
+    assert response.status_code == 200, response.text
+    for material in (COMMENT_TEXT, PARAGRAPH, chain.manuscript.name):
+        assert material not in response.text
+    assert all(len(row) == 5 for row in response.json())
+
+
+def test_the_projects_route_names_no_resource_so_the_policy_refuses_nothing(
+    chain: ChainEnv,
+) -> None:
+    """A deny-all policy still answers, because nothing is asked of it.
+
+    **A guard here would be a guard on the wrong question.** The chain's
+    rows name no path of their own, so the permission that governs what a
+    reader may be shown belongs to each version's material and is asked
+    where the material is named — not on the listing that addresses the
+    project.
+    """
+    denied = replace(chain.context, policy=_deny_all())
+    app = create_app(denied, event_source=UnwiredEventSource())
+    with TestClient(app) as refused:
+        token = refused.get("/session").json()["token"]
+        response = refused.get("/projects", headers=_auth(token))
+    assert response.status_code == 200, response.text
+    assert [row["project_id"] for row in response.json()] == [chain.project_id]
 
 
 def test_the_api_indexes_a_project_and_answers_a_search(

@@ -527,7 +527,7 @@ main process validates the report's sender origin before printing and echoing
 the verdict; the status strip and the enumerable bridge both show
 `401 session_required`. Witnessed three ways: `test/live-guard.test.mjs` (5
 tests over the request the page actually builds and both IPC decisions),
-`scripts/rehearse-live-guard.mjs` (the real window, read over CDP: strip,
+`shell/scripts/rehearse-live-guard.mjs` (the real window, read over CDP: strip,
 bridge and the main process's own line), and the counter-mutations below.
 No main-process `net.fetch` is involved (ADR-0023's out-of-shape list), the
 token never crosses the boundary, and no shell-added origin appears in

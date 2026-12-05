@@ -1,29 +1,38 @@
 # LC-P4-PILOT — pilot execution runbook
 
 **Ticket:** LC-P4-PILOT (pilot execution)
-**Status:** `DRAFT — the operating manual for the pilot; every step's
-evidence slot is PENDING until the trial fills it`
+**Status:** `READY FOR THE TRIAL — steps 1–11 are executable as
+written; step 12 waits for the advisor's confirmation signature on the
+feedback form (the form's own How-to-confirm names where it lands);
+the evidence slots stay PENDING until the trial fills them, and §5
+names the steps that wait for the pilot's real material`
 **Source plan:** [`PHASE_4-execution-plan.md`](PHASE_4-execution-plan.md)
 §9 (the trial), §3.2 (the loop's ground rules), §7.2 (the real-model loop).
 **Prerequisite records:** the three pilot-preparation documents —
 [`LC-P4-PILOT-desensitisation-checklist.md`](LC-P4-PILOT-desensitisation-checklist.md),
 [`LC-P4-PILOT-model-authorisation-draft.md`](LC-P4-PILOT-model-authorisation-draft.md),
 [`LC-P4-PILOT-feedback-form-template.md`](LC-P4-PILOT-feedback-form-template.md)
-— whose states are **not** the same. The model-authorisation record is
-signed (`AUTHORISED`, `owner / 2026-11-24`); the desensitisation
-checklist and the feedback-form template are still `DRAFT`, so the steps
-they gate — importing the desensitised copy (step 1) and collecting the
-participants' quality conclusions (step 12) — stay closed until the owner
-signs them. **The checklist's registration record**
-(`docs/pilot/registrations/`, the format in
-[`../pilot/README.md`](../pilot/README.md)) does not exist yet, because
-the copy it would register has not been chosen — that choice is the
-owner's (G0 §4) — and nothing is signed until a copy is registered and
-the owner signs the result (D-6). The owner-decisions form
+— two of the three are signed or confirmed, and the third has moved out
+of its `DRAFT` shape into its final form. The model-authorisation record
+is signed (`AUTHORISED`, `owner / 2026-11-24`); the desensitisation
+checklist is confirmed (`CONFIRMED — the owner signed item D-6 on
+2026-11-25`, on the copy registered as `pilot-paper-002`); and the
+feedback-form template is structurally complete (its scales, its
+Part 2 → Issue mapping and its examples are final as written) — its
+advisor's confirmation signature is the one gate still outstanding,
+and step 12 stays closed until it is given (the form's own How-to-confirm
+section names where it lands). **The checklist's registration record**
+(`docs/pilot/registrations/pilot-paper-002.json`, the format in
+[`../pilot/README.md`](../pilot/README.md)) exists and is signed: it
+registers the desensitised copy at
+`E:/trial-material/pilot/LC-P4-PILOT/desensitised-copy/pilot-paper-002.docx`
+with its digest and metadata counts, so step 1 can run its registration
+check against a real record. The owner-decisions form
 ([`LC-P4-PILOT-owner-decisions.md`](LC-P4-PILOT-owner-decisions.md))
 carries plan §12's three decisions, decided and signed on 2026-11-24, and
-a release record under `docs/releases/` is required for the version the
-pilot runs on (plan §10; §0 below).
+the version the pilot runs on carries its release record
+([`../releases/phase-4-baseline-record-2026-12-06.md`](../releases/phase-4-baseline-record-2026-12-06.md),
+plan §10; §0 below).
 **Format precedent:** the Phase 3 trial's protocol and record pair
 ([`../acceptance/LC-P3-08-trial-protocol-2026-11-14.md`](../acceptance/LC-P3-08-trial-protocol-2026-11-14.md),
 [`../acceptance/LC-P3-08-trial-record-2026-11-22.md`](../acceptance/LC-P3-08-trial-record-2026-11-22.md)).
@@ -47,8 +56,9 @@ date), and the owner-decisions form
 ([`LC-P4-PILOT-owner-decisions.md`](LC-P4-PILOT-owner-decisions.md)) is
 where they are filled and signed. **All three were decided and signed on
 2026-11-24**, so the flows they gated are open against the recorded
-answers. A decision still marked `TBD — owner to fill` keeps the flow it
-gates blocked, and the form names which.
+answers. The form's answer fields no longer carry the `TBD — owner to
+fill` marker that an unfilled decision carries; a decision that is later
+superseded is re-signed on the form, not edited in place.
 
 **The first runnable version must carry a release record.** Plan §10
 requires every version to have one structured record under
@@ -58,7 +68,12 @@ requires every version to have one structured record under
 version the pilot runs on (G0 §3's frozen baseline, and decision D-3's
 first runnable version) is no exception: **if `docs/releases/` holds no
 record for it, the pilot does not open on it.** The version line in that
-record is also where skeleton decision D-3's answer lands.
+record is also where skeleton decision D-3's answer lands. **That record
+exists** —
+[`../releases/phase-4-baseline-record-2026-12-06.md`](../releases/phase-4-baseline-record-2026-12-06.md)
+carries the baseline installer identities this machine holds — so the
+version-record boundary is met on this machine as of 2026-12-06; on any
+other machine the check is re-run before the pilot opens there.
 
 ## 1. Standing boundaries (read before any step)
 
@@ -94,8 +109,11 @@ fallback) is the only model work an unfilled record permits.
 enters the pilot has passed every checklist item, and the import step
 re-verifies the digest (D-4) and the metadata counts (D-3) on its side.
 The pilot does not re-desensitise; it refuses a copy that fails either
-re-check. The checklist is still `DRAFT`, so no copy has entered the
-pilot yet and step 1 stays closed until the owner signs it.
+re-check. The checklist is confirmed (`CONFIRMED`, the owner signed item
+D-6 on 2026-11-25) on the copy registered as `pilot-paper-002`, so step
+1's registration check can run against that record — and it still
+re-verifies the digest and counts on its side, because a confirmed
+checklist is a claim about one copy, and the import refuses any other.
 
 **The vocabulary for every problem (plan §9.4, as the code spells it).**
 Severity: `blocker`, `serious`, `minor`, `suggestion`. Type:
@@ -188,6 +206,18 @@ root refuses with `PATH_REFUSED`; re-run `task create` with a valid
 `--source-dir`. Record any refusal as an issue (`POST /issues`, step 12's
 channel) with severity `blocker` if it stops the trial, type `function`.
 
+**Who runs it, and what success looks like.** The **advisor** runs the
+registration check — it is the signed-record gate, and only the advisor
+holds the signature's authority; a check that exits non-zero stops the
+step before any import runs. A **student operator** then runs `init`,
+`doctor` and `task create` under the advisor's direction. Success is the
+check exiting 0 and the `task create` JSON printing `bound_source_ids`
+that name the registered copy — the trial record then carries the task
+id, the bound source ids and a digest-match `true`.
+
+**Gate slot this step fills:** G2-1 and G4-2 — the task exists and its
+source is bound, the first link of the trace the gates walk.
+
 **Evidence slot:** PENDING — task id, source ids, digest match result.
 
 ### Step 2 — Check the original file's digest and version information
@@ -224,6 +254,16 @@ with new measurements (C-4: one desensitisation pass, one copy; a changed
 copy restarts the checklist), and the signed result it carries is bound to
 the digest of the copy that was signed. Record the mismatch as an issue,
 severity `blocker`, type `function`.
+
+**Who runs it, and what success looks like.** The **advisor** runs it —
+the comparison is against the owner's signed registration record, and
+the advisor is the record's owner. Success is the measured digest
+matching the record's `copy.sha256` and the counts matching its
+`metadata` — the trial record then carries the input version id and a
+fingerprint table (file, role, bytes, sha256) with no content.
+
+**Gate slot this step fills:** G2-1 and G4-2 — the input version the
+trace starts from.
 
 **Evidence slot:** PENDING — digest comparison, counts comparison,
 input version id.
@@ -329,6 +369,18 @@ failure or budget stop ends the real run; record it as an issue,
 severity `serious` (the loop continues on the substitute) or `blocker`
 (no model path remains), type `model`.
 
+**Who runs it, and what success looks like.** The **student operators**
+run the loop under the advisor's direction — the advisor's consent was
+granted before the loop (ask, grant, spend); the operator's job is to
+pair each opinion's `feedback_id` with its granted approval and run the
+request. Success is the loop returning a run account — run id, mode
+`real`, model id, request count, tokens, durations, stop reason — with
+the per-opinion outcomes recorded (spent / unauthorised / refused). The
+run account is the evidence, not the suggestions' text.
+
+**Gate slot this step fills:** G2-3 — one real model generating
+suggestions within the authorised scope.
+
 **Evidence slot:** PENDING — run id, mode, model id, requests, tokens,
 durations, stop reason (or substitute-fallback note).
 
@@ -363,6 +415,18 @@ inconvenience with a workaround → `minor`; an improvement idea →
 `suggestion`. Type by where it happened: `function`, `interface`,
 `performance`, `model` or `documentation`.
 
+**Who runs it, and what success looks like.** The **advisor and the
+students watch together** — plan §9.2 step 4 is the advisor's and
+students' observation step, not an operator's command. Success is every
+stage of the loop reporting an outcome in the event stream — import,
+suggest, review, preview, apply, deliverables — each with a timestamp,
+read from `GET /events` at trial time and preserved by reference. The
+event stream is the system's own record; nobody narrates it into the
+record.
+
+**Gate slot this step fills:** G1-3 — task stages and manuscript changes
+give evident, comprehensible feedback.
+
 **Evidence slot:** PENDING — stage outcomes, event-stream reference.
 
 ### Step 5 — Read each opinion with its evidence, one by one
@@ -396,6 +460,18 @@ points at the wrong text, is recorded as an issue — severity `serious`
 content) or `function` (the locating). These observations are the
 raw material of step 12's quality conclusions.
 
+**Who runs it, and what success looks like.** The **advisor and the
+students read together** — plan §9.2 step 5 is a joint reading, each
+opinion taken one by one: the comment, the suggestion, the evidence it
+cites, before anyone decides. Success is every opinion carrying a
+review note — read or unread, whether the suggestion matched the
+comment's intent, whether the evidence located correctly — recorded as
+ids and verdicts, not prose.
+
+**Gate slot this step fills:** G1-2 — the opinion location and the
+three-column workbench on real data; and §9.3's coverage and
+evidence-localisation measures.
+
 **Evidence slot:** PENDING — opinion count, per-opinion review notes
 (ids and verdicts), evidence-localisation observations.
 
@@ -425,6 +501,16 @@ loop's determinism, severity `serious`, type `function`.
 named) is a normal refusal — fix the precondition, not the tool. A
 preview that succeeds but disagrees with the later apply is recorded as
 an issue and investigated before the round continues.
+
+**Who runs it, and what success looks like.** The **student operator**
+runs the preview against the approved set (the advisor's decisions are
+already recorded); the **advisor reviews the preview's output** before
+anything is applied. Success is the preview returning an edit count, an
+affected-paragraph list and the output digests — and nothing written: no
+file, no store row.
+
+**Gate slot this step fills:** G2-4 — the preview half of the
+preview/apply digest equality the loop's determinism rests on.
 
 **Evidence slot:** PENDING — preview digest set, edit count, affected
 paragraphs.
@@ -456,6 +542,16 @@ Approval record carries).
 id, stale round) is refused by name; re-read `/review/opinions` and
 decide against the current state. Record a lost or duplicated decision
 as an issue, severity `serious`, type `function`.
+
+**Who runs it, and what success looks like.** The **advisor** decides —
+the verdicts come from the reviewer, not from the model and not from
+another participant; students may read alongside but do not decide on the
+advisor's behalf. Success is every suggestion carrying a verdict —
+accepted, partially accepted, rejected, or evidence-requested — recorded
+by the person who made it.
+
+**Gate slot this step fills:** G2-4 — the per-item approval half of the
+preview/apply pair; and §9.3's decision-count measure.
 
 **Evidence slot:** PENDING — decision counts, per-suggestion verdict
 ids.
@@ -493,6 +589,16 @@ failure that looks wrong (a duplicate refused that is not one, a consent
 refused that was granted) is an issue, severity `serious`, type
 `function`.
 
+**Who runs it, and what success looks like.** The **student operator**
+runs the apply (it reads the stored decisions, so no verdict is passed as
+an argument); the **advisor watches the apply's progress** and confirms
+the published output. Success is the apply returning receipt ids, the
+output version id and the published drafts' digests — and those digests
+equaling step 6's preview.
+
+**Gate slot this step fills:** G2-4 — the apply/publish half of the
+digest equality; and G2-1's closed binding.
+
 **Evidence slot:** PENDING — apply result, receipt ids, output version
 id, dossier artifact id, preview/apply digest equality.
 
@@ -529,6 +635,16 @@ corrupt deliverable. Record any mismatch as an issue, severity
 `blocker` (the deliverable is untrustworthy until re-exported), type
 `function`.
 
+**Who runs it, and what success looks like.** The **student operator**
+runs the export (it reads the closed binding's manifest); the **advisor
+checks the four files** — marked draft, clean draft, response table,
+quality report — against what the round produced. Success is all four
+kinds present, each digest equal to the manifest's binding, all four
+bound to the one task, input version and output version.
+
+**Gate slot this step fills:** G2-2 — the four deliverables generated
+and consistently bound.
+
 **Evidence slot:** PENDING — four deliverable digests, dossier binding
 check results.
 
@@ -556,6 +672,17 @@ operator did) is observed for gate P4-G1's usability rows.
 interrupted) reports which file failed; the resume path re-lands it.
 A file lock held by Word/WPS is cleared by closing the host; the trial
 records the interruption and the recovery (this is §7.3's evidence).
+
+**Who runs it, and what success looks like.** The **student operator**
+exports the full package from the delivery centre; the **advisor signs
+off the export record** (what was exported, when, to which paths). Success
+is the export writing all four files into the task's output area, each
+hashing to its manifest digest — and the delivery-centre interaction
+itself observed, since that observation is gate P4-G1's usability
+evidence.
+
+**Gate slot this step fills:** G1-1 — the walked path's last leg, from
+apply to the delivery centre in one workspace.
 
 **Evidence slot:** PENDING — export paths, per-file digest check,
 interruption/recovery notes if any.
@@ -589,6 +716,17 @@ the checklist this walk verifies.
 version, a suggestion without its opinion) is an issue, severity
 `serious`, type `function` — the trace is the product's own promise.
 
+**Who runs it, and what success looks like.** The **student operator**
+walks the trace at the end of the session — no manual record-keeping
+happens during the loop, this step is the verification that the records
+exist and bind. Success is every link resolving: from input version to
+output version, through the opinions and decisions, to the four
+deliverables and every issue — all by id. A gap names an issue; it is
+not papered over.
+
+**Gate slot this step fills:** G2-1 and G4-2 — the completed trace the
+gates are judged on.
+
 **Evidence slot:** PENDING — trace-walk result (ids resolved, gaps if
 any).
 
@@ -597,9 +735,11 @@ any).
 **What.** The participants record what the system cannot: subjective
 experience, problem descriptions, improvement suggestions — through the
 unified feedback form, and through the system's issue record for
-anything that names a concrete defect. The form is still `DRAFT`, so
-until the owner signs it the form must not be handed to participants and
-this step does not run.
+anything that names a concrete defect. The form is structurally
+complete (`READY FOR THE TRIAL` as its shape), but its advisor
+confirmation signature is still outstanding — until it is recorded on
+the pilot ticket's preparation record, the form must not be handed to
+participants and this step does not run.
 
 **Entry points.** The feedback form
 ([`LC-P4-PILOT-feedback-form-template.md`](LC-P4-PILOT-feedback-form-template.md)):
@@ -633,6 +773,20 @@ vocabulary, missing project) is corrected and re-submitted — the
 refusal names the word. A form item that cannot map to an Issue (Part
 3's experience items) stays a form item; it is not forced into the
 system record.
+
+**Who runs it, and what success looks like.** Every **participant**
+records their own findings — nobody records on another's behalf. The
+advisor files the concrete defects through the system's issue record
+(`POST /issues`); the advisor and the students fill the feedback form
+(Part 1 once each, Part 2 one item per problem, Part 3 per session), and
+the advisor triages (Part 4). Success is the completed forms ingested
+through `scripts/pilot_feedback_ingest.py` — every Part 2 item mapped to
+one Issue row with the closed vocabularies — and every `blocker` and
+`serious` row carrying a triage outcome.
+
+**Gate slot this step fills:** G4-3 — the efficiency, quality and
+traceability measures assembled; G4-4 and G4-5 — the blocker and serious
+issue lists triaged.
 
 **Evidence slot:** PENDING — forms collected, issue rows written,
 triage outcomes.
@@ -678,3 +832,58 @@ student-1, …) or by a pseudonym they choose; no real names, no
 affiliations, no project numbers anywhere in any record this trial
 writes — the same rule the desensitisation checklist applies to the
 paper, applied to the trial's own records.
+
+## 5. What this runbook can execute now, and what waits for the pilot's
+material
+
+**The runbook's steps are executable as written — the commands, routes,
+preconditions and failure paths are all real surfaces this tree carries.
+What the steps cannot do is run against the pilot's own bytes, and the
+steps below are the ones that wait for them.** This is the honest split:
+a step that needs a command and a step that needs material are different
+kinds of "ready", and the trial opens on the first while the second
+waits.
+
+**Waits for material on disk.**
+
+- **Step 1** waits for the desensitised copy to sit at the registered
+  path (`E:/trial-material/pilot/LC-P4-PILOT/desensitised-copy/pilot-paper-002.docx`).
+  The registration record and its signature exist; the file the record
+  measures must be there for the import to bind it. A missing file fails
+  step 1's registration check, and that failure is a material-supply
+  event, not a tool defect.
+- **Step 2** waits on step 1's output — the input version the import
+  creates. Its checks are executable the moment step 1 has run.
+
+**Waits for the advisor's signature, material supply and the
+participants.**
+
+- **Step 12** waits first for the advisor's confirmation signature on
+  the feedback form: the form is structurally complete, but until the
+  signature is recorded on the pilot ticket's preparation record the
+  handout stays closed and step 12 does not run. The signature is the
+  advisor's act, named in the form's own How-to-confirm section.
+- **Steps 4, 5, 12** wait for the session itself: the stage observations,
+  the per-opinion readings and the quality conclusions are the
+  participants' own observations, produced by people at the desk, not by
+  commands. The runbook fixes what each observation records; the
+  observations themselves are the trial.
+- **Step 3** waits additionally for the workspace's own authorisation
+  configuration (`model_suggestions` in `providers.json`, the record the
+  authorisation record names) — the signed authorisation record permits
+  the request, but the provider and model the request goes to must be
+  configured in the workspace. A default install has no `providers.json`,
+  so the loop's substitute path is the only runnable one until the
+  advisor's configuration lands; the substitute run is labelled as such
+  and never recorded as a real-model result (plan §3.2, decision D-4).
+
+**Waits for nothing but the trial's own execution.** Steps 6–11 are
+tool-driven end to end: the preview, the decisions, the apply, the four
+deliverables, the export and the trace walk all run against whatever
+workspace step 1 has built, and their evidence slots fill as the steps
+complete.
+
+**Nothing in this section is a `TBD`.** Every wait here names what it
+waits for — a file, a session, a configuration — and none of them is a
+decision somebody still owes. A step that waits on an undecided thing
+would be written with the owner's name beside it; no step is.

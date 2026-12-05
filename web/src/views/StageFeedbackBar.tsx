@@ -1,127 +1,131 @@
 /**
- * The stage feedback bar: the workbench's phases, drawn as they truly are.
+ * The phase rail: the workbench's six phases, drawn in the top bar.
  *
- * **The bar draws the service's plan, and nothing else.** The stages it shows
- * are the declared workflow's own — `GET /plan`'s steps, in the order the
- * service declared them, with each one's status read from the same answer.
- * A stage the service has not declared is not invented here, and a status the
- * service has not written is not decorated: the bar is a reading of state,
- * and a bar that moved on its own would be an animation pretending to be
+ * **The rail draws the service's plan, and nothing else.** Which phase is
+ * done, which is running and which is waiting is read from the declared
+ * workflow's own steps and the task's runtime stages; the mapping from those
+ * stages to the six phases is `stageFeedback.ts`'s and is not restated here.
+ * A rail that moved on its own would be an animation pretending to be
  * information.
  *
- * **The workbench's phases and the plan's stages are not the same words.**
- * The product's phases — import, locate, suggest, review, apply, deliver —
- * are what a reader of the workbench follows; the plan's stages are what the
- * service runs. The mapping lives in `stageFeedback.ts`, and the bar says
- * it: every bar segment carries its `data-stage` phase, and the live region
- * names the phase and its evidence. What a reader cannot do is mistake the
- * bar's motion for a change the service never made.
+ * **A phase's state is carried by its glyph, never by colour alone.** A tick
+ * when it is done, an ellipsis while it is working, its number when it is
+ * waiting — and the state is also said in words for a reader who does not
+ * see the glyph, in the button's own name and in the live region. The words
+ * that explain what each phase does live in the record, where there is room
+ * for them.
  *
- * **Every state is said twice: in text and in structure.** The current phase
- * is announced in an `aria-live` region and marked with `data-stage` on the
- * bar; a phase is never communicated by colour or motion alone, so a reader
- * who cannot see the animation still knows where the work stands. The
- * transition itself is CSS, and it stands down under
- * `prefers-reduced-motion: reduce` — the motion is the decoration; the text
- * and the attributes are the information.
+ * **Every phase is a button.** Each one opens the screen its work is visible
+ * on, so the rail is the reader's way between the review desk and the apply
+ * screen as well as the place they read where the task stands.
  */
 
 import { useMemo } from 'react'
 import type { JSX } from 'react'
 
 import type { TaskPlan, TaskState } from '../api/generated'
-import { currentPhase, phaseSegments } from './stageFeedback'
+import { cx } from '../app/classNames'
+import { PHASE_NAMES, PHASE_STATES, TEXT } from '../app/strings'
+import { currentPhase, phaseSegments, WORKBENCH_PHASES } from './stageFeedback'
 import type { PhaseStatus, WorkbenchPhase } from './stageFeedback'
 
-/** What one phase is called on the bar. */
-const PHASE_LABELS: Readonly<Record<WorkbenchPhase, string>> = {
-  import: 'Import',
-  locate: 'Locate',
-  suggest: 'Suggest',
-  review: 'Review',
-  apply: 'Apply',
-  deliver: 'Deliver',
+/** What the rail is given. */
+export interface StageFeedbackBarProps {
+  /** The declared workflow, as the service answers it. */
+  readonly plan: TaskPlan | null
+  /** The task's runtime stages. */
+  readonly state: TaskState | null
+  /** Open the screen a phase's work is visible on. */
+  readonly onOpenPhase: (phase: WorkbenchPhase) => void
 }
 
-/** How a status is said, in text a reader can act on. */
-const STATUS_LABELS: Readonly<Record<PhaseStatus, string>> = {
-  pending: 'waiting',
-  active: 'in progress',
-  completed: 'done',
+/** The glyph a phase's state is carried by, drawn as a character. */
+function phaseGlyph(index: number, status: PhaseStatus | 'unknown'): string {
+  if (status === 'completed') {
+    return '✓'
+  }
+  if (status === 'active') {
+    return '…'
+  }
+  return String(index + 1)
+}
+
+/** The words a phase's state is said in. */
+function phaseState(status: PhaseStatus | 'unknown'): string {
+  return status === 'unknown' ? PHASE_STATES.unknown : PHASE_STATES[status]
 }
 
 /**
- * The stage feedback bar, drawn from the service's own plan and task state.
+ * The phase rail, drawn from the service's own plan and task state.
  *
- * Both reads arrive as the workbench's `ApiRead`: a read that has not landed
- * or failed leaves the bar without a claim to make, and the bar says that —
- * it does not draw a phase the service has not answered with.
+ * Both reads arrive as the workbench's answers: a read that has not landed
+ * leaves the rail without a claim to make, and every phase is drawn as
+ * unclaimed — the rail says so rather than showing six phases as waiting
+ * when the service has named none.
  */
-export function StageFeedbackBar({
-  plan,
-  state,
-}: {
-  readonly plan: TaskPlan | null
-  readonly state: TaskState | null
-}): JSX.Element {
+export function StageFeedbackBar({ plan, state, onOpenPhase }: StageFeedbackBarProps): JSX.Element {
   const segments = useMemo(() => phaseSegments(plan, state), [plan, state])
   const active = currentPhase(segments)
   const hasPlan = plan !== null || (state?.stages.length ?? 0) > 0
-
-  if (!hasPlan) {
-    return (
-      <div className="stage-bar stage-bar--empty" data-stage={active ?? 'none'}>
-        <p className="stage-bar__status" role="status">
-          Stage feedback waits for the service&rsquo;s plan — no phase is claimed yet.
-        </p>
-      </div>
-    )
-  }
+  const statusOf = (phase: WorkbenchPhase): PhaseStatus | 'unknown' =>
+    hasPlan ? (segments.find((segment) => segment.phase === phase)?.status ?? 'pending') : 'unknown'
 
   return (
-    <div
-      className="stage-bar"
-      role="group"
-      aria-label="Workbench stage feedback"
-      data-stage={active ?? 'none'}
-    >
-      <p
-        className="stage-bar__status"
-        role="status"
-        aria-live="polite"
-        data-stage={active ?? 'none'}
-      >
-        {active === null
-          ? 'No phase is active yet — the service has not started a stage.'
-          : `Current phase: ${PHASE_LABELS[active]} (${
-              STATUS_LABELS[segments.find((s) => s.phase === active)?.status ?? 'pending']
-            })`}
-      </p>
-      <ol className="stage-bar__phases">
-        {segments.map((segment) => (
-          <li
-            key={segment.phase}
-            className={`stage-bar__phase stage-bar__phase--${segment.status}`}
-            data-stage={segment.phase}
-            data-status={segment.status}
-            aria-current={segment.phase === active ? 'step' : undefined}
-          >
-            <span className="stage-bar__phase-label">{PHASE_LABELS[segment.phase]}</span>
-            <span className="stage-bar__phase-status">{STATUS_LABELS[segment.status]}</span>
-            {segment.stageNames.length > 0 ? (
-              <span className="stage-bar__phase-stages">
-                {segment.stageNames.map((name) => (
-                  <code key={name}>{name}</code>
-                ))}
-              </span>
-            ) : (
-              <span className="stage-bar__phase-stages stage-bar__phase-stages--absent">
-                no declared stage
-              </span>
-            )}
-          </li>
-        ))}
+    <nav className="phase-rail" aria-label={TEXT.rail.label} data-stage={active ?? 'none'}>
+      <ol className="phase-rail__phases">
+        {WORKBENCH_PHASES.map((phase, index) => {
+          const status = statusOf(phase)
+          const segment = segments.find((entry) => entry.phase === phase)
+          const done = status === 'completed'
+          return (
+            <li
+              key={phase}
+              className={cx(
+                'phase-rail__phase',
+                phase === 'review' && 'phase-rail__phase--handover',
+              )}
+            >
+              <button
+                type="button"
+                className={cx(
+                  'phase-rail__step',
+                  status === 'active' && 'phase-rail__step--active',
+                  status === 'completed' && 'phase-rail__step--completed',
+                )}
+                data-phase={phase}
+                data-status={status}
+                data-stages={segment?.stageNames.join(' ') ?? ''}
+                aria-current={phase === active ? 'step' : undefined}
+                onClick={() => {
+                  onOpenPhase(phase)
+                }}
+              >
+                <span className="phase-rail__glyph" aria-hidden="true">
+                  {phaseGlyph(index, status)}
+                </span>
+                <span className="phase-rail__name">{PHASE_NAMES[phase]}</span>
+                <span className="phase-rail__state">{phaseState(status)}</span>
+              </button>
+              {index < WORKBENCH_PHASES.length - 1 ? (
+                <span
+                  className={cx('phase-rail__connector', done && 'phase-rail__connector--done')}
+                  aria-hidden="true"
+                />
+              ) : null}
+            </li>
+          )
+        })}
       </ol>
-    </div>
+      <p className="phase-rail__status" role="status" aria-live="polite">
+        {active === null
+          ? TEXT.rail.none
+          : TEXT.rail.current(
+              PHASE_NAMES[active],
+              PHASE_STATES[
+                segments.find((segment) => segment.phase === active)?.status ?? 'pending'
+              ],
+            )}
+      </p>
+    </nav>
   )
 }

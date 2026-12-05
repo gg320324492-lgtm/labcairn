@@ -1,103 +1,131 @@
-/* The stage feedback bar.
+/* The phase rail.
  *
- * The bar of stages a task has been through, each with its own state.
+ * Six phases in the top bar, each a button that opens the screen its work
+ * is visible on. A phase's state is carried by its glyph — a tick, an
+ * ellipsis, its number — so no state is left to colour; the words that
+ * explain each phase live in the record, where there is room for them.
  */
 
-.stage-bar {
-  margin-bottom: var(--labcairn-space-7);
-  padding: var(--labcairn-space-4) var(--labcairn-space-5);
-  border: var(--labcairn-border);
-  border-radius: var(--labcairn-radius-md);
+.phase-rail {
+  min-width: 0;
 }
 
-.stage-bar__status {
-  margin: 0 0 var(--labcairn-space-4);
-  font-size: var(--labcairn-text-md);
-  font-weight: var(--labcairn-weight-bold);
-}
-
-.stage-bar__phases {
+.phase-rail__phases {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--labcairn-space-3);
+  align-items: center;
+  justify-content: center;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.stage-bar__phase {
+.phase-rail__phase {
   display: flex;
-  flex-direction: column;
-  gap: var(--labcairn-space-1);
-  padding: var(--labcairn-space-3) var(--labcairn-space-4);
-  border: var(--labcairn-border);
-  border-radius: var(--labcairn-radius-sm);
-  font-size: var(--labcairn-text-sm);
-  opacity: 0.65;
-  transition:
-    opacity var(--labcairn-duration) var(--labcairn-easing),
-    border-color var(--labcairn-duration) var(--labcairn-easing),
-    background-color var(--labcairn-duration) var(--labcairn-easing);
+  align-items: center;
+  min-width: 0;
 }
 
-.stage-bar__phase--active {
-  opacity: 1;
-  border-color: var(--labcairn-fg);
-  background: var(--labcairn-wash-stage);
-  font-weight: var(--labcairn-weight-bold);
+/* The wider gap before 审阅 is where the machine hands the task to the
+ * reader. */
+.phase-rail__phase--handover {
+  margin-left: var(--labcairn-space-6b);
 }
 
-.stage-bar__phase--completed {
-  opacity: 0.9;
-  border-style: solid;
-}
-
-.stage-bar__phase-label {
-  font-weight: var(--labcairn-weight-bold);
-}
-
-.stage-bar__phase-status {
-  color: var(--labcairn-muted);
-}
-
-.stage-bar__phase-stages {
-  display: flex;
-  flex-wrap: wrap;
+.phase-rail__step {
+  display: inline-flex;
+  align-items: center;
   gap: var(--labcairn-space-2);
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: 0;
+  border-radius: var(--labcairn-radius-pill);
+  background: transparent;
+  color: var(--labcairn-ink-3);
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--labcairn-duration-1) var(--labcairn-ease),
+    color var(--labcairn-duration-1) var(--labcairn-ease);
 }
 
-.stage-bar__phase-stages code {
-  font-size: var(--labcairn-text-xs);
-  color: var(--labcairn-muted);
+.phase-rail__step:hover {
+  background: var(--labcairn-fill-2);
+  color: var(--labcairn-ink);
 }
 
-.stage-bar__phase-stages--absent {
-  font-style: italic;
+.phase-rail__step--completed {
+  color: var(--labcairn-ink-2);
 }
 
-.stage-bar--empty {
-  color: var(--labcairn-muted);
+.phase-rail__step--active {
+  background: var(--labcairn-accent-wash);
+  color: var(--labcairn-accent-ink);
+  font-weight: var(--labcairn-weight-bold);
 }
 
-/* The same rule, from the application side.
- *
- * The media query above is how the system asks for less motion. This is how
- * the workbench asks for it: a reader whose system does not ask can still
- * ask from inside the product, and the plan's §6.3 requires that there be
- * such an entry point.
- *
- * **The two paths stand down the same motion.** A selector the media query
- * covers and this rule does not would be motion that one path could not
- * turn off, and the two would disagree about what "reduced" means — so the
- * selector lists are the same, and `app/motionStyles.test.ts` watches that
- * they stay the same.
- *
- * The attribute is on the document root, so the rule covers the whole page
- * and not only the part of it that is under the workbench's header. */
-[data-motion='reduced'] .stage-bar__phase,
-[data-motion='reduced'] .delivery__deliverable,
-[data-motion='reduced'] .delivery__apply,
-[data-motion='reduced'] .delivery__download {
-  transition: none;
-  animation: none;
+.phase-rail__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  font-size: var(--labcairn-text-caption);
+  line-height: 1;
+}
+
+.phase-rail__step--completed .phase-rail__glyph {
+  border-color: var(--labcairn-ok-line);
+  color: var(--labcairn-ok);
+}
+
+.phase-rail__step--active .phase-rail__glyph {
+  border-color: var(--labcairn-accent);
+  background: var(--labcairn-accent);
+  color: var(--labcairn-on-accent);
+}
+
+/* The state in words, and the live region that names the current phase.
+ * Both are drawn for a reader who does not see the glyphs and are hidden
+ * from a reader who does, so the rail stays six names and six marks. */
+.phase-rail__state,
+.phase-rail__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A window narrower than the six names' full width keeps the six marks and
+ * drops the names; the names stay in the rail for a reader who does not see
+ * the marks. */
+@media (max-width: 70rem) {
+  .phase-rail__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The line between two phases, which fills when the phase before it is
+ * done. */
+.phase-rail__connector {
+  flex: none;
+  width: 24px;
+  height: 1px;
+  background: var(--labcairn-line-2);
+  transition: background-color var(--labcairn-duration-3) var(--labcairn-ease);
+}
+
+.phase-rail__connector--done {
+  background: var(--labcairn-accent);
 }

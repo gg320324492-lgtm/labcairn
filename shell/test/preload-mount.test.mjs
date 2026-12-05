@@ -67,6 +67,9 @@ function makeNode(tagName) {
     setAttribute(name, value) {
       this.attributes[name] = value
     },
+    getAttribute(name) {
+      return this.attributes[name] ?? null
+    },
     append(...children) {
       for (const child of children) {
         child.parentNode = this
@@ -105,18 +108,32 @@ function makeNode(tagName) {
  * would leave the preload waiting for a body that never comes, and the wait
  * would look like a hang rather than a refusal.
  */
-function makeDocument({ bodyExists = false, readyState = 'loading' } = {}) {
-  const documentElement = makeNode('HTML')
+function makeDocument({ bodyExists = false, readyState = 'loading', rootExists = true } = {}) {
+  let documentElement = rootExists ? makeNode('HTML') : null
   let body = bodyExists ? makeNode('BODY') : null
-  if (body !== null) documentElement.append(body)
+  if (body !== null && documentElement !== null) documentElement.append(body)
   const listeners = Object.create(null)
   const document = {
     readyState,
-    documentElement,
+    get documentElement() {
+      return documentElement
+    },
     get body() {
       return body
     },
+    /**
+     * The parser inserts `<html>`. At document start the root does not exist
+     * (measured 2026-12-06); this is how the stub reaches the state the
+     * preload's observer waits for.
+     */
+    buildRoot() {
+      if (documentElement !== null) throw new Error('the stub already has a root')
+      documentElement = makeNode('HTML')
+      if (body !== null) documentElement.append(body)
+      return documentElement
+    },
     getElementById(id) {
+      if (documentElement === null) return null
       const search = (node) => {
         if (node.id === id) return node
         for (const child of node.children) {
@@ -171,9 +188,12 @@ function makeDocument({ bodyExists = false, readyState = 'loading' } = {}) {
  *   bridge's exposed surface, and a `send` that delivers an event to the
  *   preload as the main process would
  */
-function runPreload(document) {
+function runPreload(document, { importResult, themeReply, themeSyncThrows = false } = {}) {
   const ipcListeners = Object.create(null)
   const sent = []
+  const invoked = []
+  const synced = []
+  const observers = []
   const context = {
     document,
     module: { exports: {} },
@@ -181,6 +201,19 @@ function runPreload(document) {
     fetch: () => Promise.reject(new Error('the guard probe is not exercised by this witness')),
     setTimeout,
     clearTimeout,
+    MutationObserver: class {
+      constructor(callback) {
+        this.callback = callback
+        this.disconnected = false
+      }
+      observe(target) {
+        this.target = target
+        observers.push(this)
+      }
+      disconnect() {
+        this.disconnected = true
+      }
+    },
     require(specifier) {
       assert.equal(
         specifier,
@@ -202,6 +235,15 @@ function runPreload(document) {
           send(channel, payload) {
             sent.push({ channel, payload })
           },
+          sendSync(channel) {
+            synced.push({ channel })
+            if (themeSyncThrows) throw new Error('no handler registered')
+            return themeReply
+          },
+          invoke(channel, ...args) {
+            invoked.push({ channel, args })
+            return Promise.resolve(importResult)
+          },
         },
       }
     },
@@ -216,6 +258,9 @@ function runPreload(document) {
     },
     exposed: () => context.__exposed,
     sent,
+    invoked,
+    synced,
+    observers,
     listenersFor: (channel) => ipcListeners[channel] ?? [],
   }
 }
@@ -392,15 +437,69 @@ test('the strip is mounted once, not once per event', () => {
   assert.equal(strips.length, 1, 'the strip was mounted more than once')
 })
 
-test('the exposed surface is still the two read-only getters', () => {
-  // The fix must not widen the preload's surface: the strip's mount is an
-  // implementation detail and nothing may reach the renderer through it.
+test('the exposed surface is the two read-only getters and the one import action', () => {
+  // The strip's mount is an implementation detail and nothing may reach the
+  // renderer through it. The surface is enumerated, so a fourth name is a
+  // decision someone has to make here, not a side effect of a refactor.
   const document = makeDocument({ bodyExists: true, readyState: 'complete' })
   const preload = runPreload(document)
   const exposed = preload.exposed()
   assert.ok(exposed !== undefined, 'the preload exposed no labcairnShell surface')
   assert.equal(exposed.name, 'labcairnShell')
-  assert.deepEqual(Object.keys(exposed.surface).sort(), ['guard', 'status'])
+  assert.deepEqual(Object.keys(exposed.surface).sort(), ['guard', 'importManuscript', 'status'])
+})
+
+// --------------------------------------------------------------------------
+// The import action: one nullary function, one round trip, a rebuilt reply.
+// --------------------------------------------------------------------------
+
+test('the import action asks the main process once, with no arguments, and rebuilds the reply', async () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document, {
+    importResult: {
+      status: 'partial',
+      imported: [
+        { name: 'draft.docx', targetName: 'draft (1).docx', renamed: true, path: 'C:\\secret\\draft.docx' },
+      ],
+      refused: [{ name: 'notes.txt', reason: 'unsupported-extension', path: 'C:\\secret\\notes.txt' }],
+      extra: 'not part of the contract',
+    },
+  })
+
+  const result = await preload.exposed().surface.importManuscript()
+
+  // The preload runs in its own realm, so its objects do not share the test's
+  // prototypes; the round trip compares the contract's data, not the realm.
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    status: 'partial',
+    imported: [{ name: 'draft.docx', targetName: 'draft (1).docx', renamed: true }],
+    refused: [{ name: 'notes.txt', reason: 'unsupported-extension' }],
+  })
+  assert.deepEqual(preload.invoked, [{ channel: 'shell:import-manuscript', args: [] }])
+})
+
+test('the import action refuses arguments without asking the main process', async () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+
+  const result = await preload.exposed().surface.importManuscript('C:\\Windows\\notepad.exe')
+
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    status: 'refused',
+    refusal: 'arguments',
+    imported: [],
+    refused: [],
+  })
+  assert.deepEqual(preload.invoked, [], 'an argument was relayed to the main process')
+})
+
+test('a reply outside the closed vocabulary is refused as invalid-response', async () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document, { importResult: { status: 'done' } })
+
+  const result = JSON.parse(JSON.stringify(await preload.exposed().surface.importManuscript()))
+
+  assert.deepEqual(result, { status: 'refused', refusal: 'invalid-response', imported: [], refused: [] })
 })
 
 test('the system theme marks the root element, and an unknown theme is ignored', () => {
@@ -422,4 +521,48 @@ test('the system theme marks the root element, and an unknown theme is ignored',
   )
   preload.emit('shell:theme', null)
   assert.equal(document.documentElement.attributes['data-shell-theme'], 'light')
+})
+
+test('the theme is asked for before the page parses, not only published to it', () => {
+  // Measured on 2026-12-06: the main process's first `shell:theme` is sent
+  // before the page exists, and its `did-finish-load` re-send lands after the
+  // first stylesheet — the page opened light on a dark desktop for ~14 ms.
+  // The preload therefore asks synchronously at document start.
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document, { themeReply: { theme: 'dark' } })
+  assert.deepEqual(preload.synced, [{ channel: 'shell:theme:request' }])
+  assert.equal(
+    document.documentElement.attributes['data-shell-theme'],
+    'dark',
+    'the root was not marked from the synchronous answer, so first paint misses the theme',
+  )
+})
+
+test('at document start the root is not there yet, and the theme lands when it is', () => {
+  // The preload runs before the parser inserts `<html>` (measured 2026-12-06:
+  // `documentElement` is null in the preload, `<html>` arrives one task
+  // later). Writing once at preload time writes into nothing; the observer
+  // waits for the root, and its callback runs before the page's first
+  // stylesheet.
+  const document = makeDocument({ bodyExists: false, readyState: 'loading', rootExists: false })
+  const preload = runPreload(document, { themeReply: { theme: 'dark' } })
+  assert.equal(document.documentElement, null, 'the stub must start without a root')
+  assert.equal(preload.observers.length, 1, 'no observer was waiting for the root')
+
+  document.buildRoot()
+  preload.observers[0].callback()
+  assert.equal(
+    document.documentElement.attributes['data-shell-theme'],
+    'dark',
+    'the root appeared and the theme was not written to it',
+  )
+  assert.equal(preload.observers[0].disconnected, true, 'the observer outlived the root it was waiting for')
+})
+
+test('a refused synchronous request costs the first paint, not the live update', () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document, { themeSyncThrows: true })
+  assert.equal(document.documentElement.attributes['data-shell-theme'], undefined)
+  preload.emit('shell:theme', { theme: 'dark' })
+  assert.equal(document.documentElement.attributes['data-shell-theme'], 'dark')
 })

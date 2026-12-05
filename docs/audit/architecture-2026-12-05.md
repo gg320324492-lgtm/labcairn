@@ -1,5 +1,13 @@
 # Architecture audit — LabCairn
 
+> **Correction notice (2026-12-06).** §3.1's dead-code verdicts were rechecked
+> read-only in `architecture-recheck-2026-12-06.md`, with the commands that
+> reproduce each finding. One verdict was wrong (`consent.decide` *is* called
+> by `application/stages.py:204`) and one row's evidence was misattributed
+> (`binding.py:479` calls `papers.feedback.record_feedback`, not
+> `application/chain.record_feedback`). This report is left as the reading it
+> was taken at; the recheck record is the correction.
+
 **Date:** 2026-12-05
 **Type:** read-only audit. No code, test or document was changed to produce it;
 the only file written is this one. No suite was run (the owner's instruction for
