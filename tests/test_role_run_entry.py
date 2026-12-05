@@ -84,11 +84,7 @@ from labcairn.application.roles_run import (
     run_role_run_service,
 )
 from labcairn.cli import commands
-from labcairn.cli.commands import (
-    MODEL_SUGGESTIONS_KEY,
-    PROVIDERS_FILE_NAME,
-    role_run_backend,
-)
+from labcairn.cli.commands import role_run_backend
 from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
 from labcairn.core.providers.protocol import ModelRequest
 from labcairn.core.providers.usage import Known
@@ -97,6 +93,7 @@ from labcairn.guidance.rules import confirm_rule, propose_rule, record_counterex
 from labcairn.papers.feedback import record_feedback, set_issue_key
 from labcairn.papers.responses import record_response
 from labcairn.providers.adapter import ExchangeRecord, OutboundDisclosure, prompt_digest
+from labcairn.providers.authorisation import MODEL_SUGGESTIONS_KEY, PROVIDERS_FILE_NAME
 from labcairn.providers.capabilities import (
     ALL_CAPABILITIES,
     Capability,

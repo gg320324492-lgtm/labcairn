@@ -46,14 +46,14 @@ from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
 from labcairn.application.model_suggestions import ModelSuggestionBackend
-from labcairn.cli.commands import (
+from labcairn.cli.commands import model_suggestion_backend
+from labcairn.core.providers.protocol import ModelRequest
+from labcairn.papers.feedback import record_feedback
+from labcairn.providers.authorisation import (
     MODEL_SUGGESTIONS_KEY,
     PROVIDERS_FILE_NAME,
     TBD_BY_OWNER,
-    model_suggestion_backend,
 )
-from labcairn.core.providers.protocol import ModelRequest
-from labcairn.papers.feedback import record_feedback
 
 pytestmark = pytest.mark.integration
 

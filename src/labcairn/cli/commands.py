@@ -62,24 +62,6 @@ from urllib.parse import urlsplit
 import typer
 
 from labcairn.api.bind import DEFAULT_BIND_HOST, DEFAULT_BIND_PORT
-from labcairn.providers.authorisation import (
-    MODEL_SUGGESTIONS_FIELDS as MODEL_SUGGESTIONS_FIELDS,
-)
-from labcairn.providers.authorisation import (
-    MODEL_SUGGESTIONS_KEY as MODEL_SUGGESTIONS_KEY,
-)
-from labcairn.providers.authorisation import (
-    MODEL_SUGGESTIONS_REQUIRED as MODEL_SUGGESTIONS_REQUIRED,
-)
-from labcairn.providers.authorisation import (
-    PROVIDERS_FILE_NAME as PROVIDERS_FILE_NAME,
-)
-from labcairn.providers.authorisation import (
-    TBD_BY_OWNER as TBD_BY_OWNER,
-)
-from labcairn.providers.authorisation import (
-    read_authorisation_record,
-)
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -1110,6 +1092,7 @@ def _keep_probe_record(database_path: Path | None, record: ProbeRecord) -> str |
 def _provider_settings(location: WorkspaceLocation) -> Mapping[str, ProviderSettings]:
     """The workspace's configured model providers."""
     from labcairn.cli.workspace import WorkspaceSetupError
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import ProviderSettings
 
     path = location.root / PROVIDERS_FILE_NAME
@@ -2919,6 +2902,7 @@ def model_suggestion_backend(context: ApplicationContext) -> ModelSuggestionBack
     (or rolled back and re-raised, on a store that refuses), so a wired
     backend starts a service that can still write.
     """
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import load_credential, load_providers_config
 
     path = context.workspace.selected_root / PROVIDERS_FILE_NAME
@@ -2960,6 +2944,8 @@ def _model_suggestions_record(path: Path) -> Mapping[str, str] | None:
     "authorised" means. See
     :func:`labcairn.providers.authorisation.read_authorisation_record`.
     """
+    from labcairn.providers.authorisation import read_authorisation_record
+
     return read_authorisation_record(path)
 
 
@@ -3757,6 +3743,7 @@ def role_run_backend(context: ApplicationContext) -> RoleRunBackend | None:
     """
     from labcairn.application.probe_records import SqliteProbeCache
     from labcairn.application.roles_run import RoleRunBackend
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import load_credential, load_providers_config
 
     path = context.workspace.selected_root / PROVIDERS_FILE_NAME
@@ -4550,6 +4537,7 @@ def _the_provider_wiring(
     conditions the layer has no operation for.
     """
     from labcairn.application.probe_records import SqliteProbeCache
+    from labcairn.providers.authorisation import PROVIDERS_FILE_NAME
     from labcairn.providers.credentials import load_credential, load_providers_config
 
     path = context.workspace.selected_root / PROVIDERS_FILE_NAME
