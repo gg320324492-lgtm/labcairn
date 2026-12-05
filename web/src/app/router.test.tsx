@@ -40,7 +40,6 @@ describe('the address of a screen', () => {
     // which is the screen a reader can act from.
     expect(screenFromHash('')).toBe('manuscripts')
     expect(screenFromHash('#/')).toBe('manuscripts')
-    expect(screenFromHash('#/import')).toBe('manuscripts')
     expect(screenFromHash('#/nonsense')).toBe('manuscripts')
   })
 })
@@ -54,10 +53,11 @@ describe('the screen a phase opens', () => {
     expect(phaseScreen('deliver')).toBe('apply')
   })
 
-  it('is the manuscript list for 导入 until the import screen exists', () => {
-    // The design sends 导入 to the import screen; that screen is a later
-    // step, and a button that led nowhere would be a broken promise.
-    expect(phaseScreen('import')).toBe('manuscripts')
+  it('is the import screen for 导入, since that screen exists', () => {
+    // The design sends 导入 to the import screen (ui-spec §3.1); step 5 of
+    // the order of work built it.
+    expect(phaseScreen('import')).toBe('import')
+    expect(SCREEN_HASHES.import).toBe('#/import')
   })
 
   it('is defined for every phase the rail draws', () => {
