@@ -1015,6 +1015,30 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/dist/native-surface-20261205",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/electron-install-drill-2026-12-05.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/dist/native-surface-20261205/LabCairn Setup 0.1.0.exe",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/electron-install-drill-2026-12-05.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/dist/v0.1.0",
       "expectation": "present",
       "kind": "material",

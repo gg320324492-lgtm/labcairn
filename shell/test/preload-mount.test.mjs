@@ -301,7 +301,7 @@ test('a status arriving while the parser is running is shown once the document i
   const label = found.strip.querySelector('[data-shell-label]')
   assert.equal(
     label.textContent,
-    'LabCairn — connected',
+    'LabCairn — 已连接',
     'the deferred mount did not carry the status that arrived before it',
   )
 })
@@ -401,4 +401,25 @@ test('the exposed surface is still the two read-only getters', () => {
   assert.ok(exposed !== undefined, 'the preload exposed no labcairnShell surface')
   assert.equal(exposed.name, 'labcairnShell')
   assert.deepEqual(Object.keys(exposed.surface).sort(), ['guard', 'status'])
+})
+
+test('the system theme marks the root element, and an unknown theme is ignored', () => {
+  // The shell publishes the theme on `shell:theme`; the preload marks the
+  // root element so the workbench's stylesheet can answer. The shell does
+  // not restyle the page, and a payload outside the two values is dropped
+  // rather than written into an attribute.
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  preload.emit('shell:theme', { theme: 'dark' })
+  assert.equal(document.documentElement.attributes['data-shell-theme'], 'dark')
+  preload.emit('shell:theme', { theme: 'light' })
+  assert.equal(document.documentElement.attributes['data-shell-theme'], 'light')
+  preload.emit('shell:theme', { theme: 'sepia' })
+  assert.equal(
+    document.documentElement.attributes['data-shell-theme'],
+    'light',
+    'an unknown theme overwrote the root marker',
+  )
+  preload.emit('shell:theme', null)
+  assert.equal(document.documentElement.attributes['data-shell-theme'], 'light')
 })

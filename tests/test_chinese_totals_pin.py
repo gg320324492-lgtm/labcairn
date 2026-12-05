@@ -141,6 +141,16 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "tests/test_artifact_ledger_persistence.py": 2,
     "tests/test_cli_json_forms.py": 2,
     "tests/test_repo_root_guard.py": 2,
+    "shell/src/about.mjs": 37,
+    "shell/src/menu.mjs": 58,
+    "shell/src/preload.cjs": 29,
+    "shell/test/about.test.mjs": 2,
+    "shell/test/menu.test.mjs": 10,
+    "shell/test/preload-mount.test.mjs": 3,
+    "shell/scripts/rehearse-dev-vite.mjs": 3,
+    "shell/scripts/rehearse-lifecycle.mjs": 8,
+    "shell/scripts/rehearse-loop.mjs": 3,
+    "docs/acceptance/electron-install-drill-2026-12-05.md": 16,
 }
 
 

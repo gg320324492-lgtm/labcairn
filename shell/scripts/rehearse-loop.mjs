@@ -291,7 +291,7 @@ const disconnected = await pollUntil(
   'the strip reaching the disconnected state',
 )
 log('act 1 disconnected state:', JSON.stringify(disconnected))
-assert.ok(disconnected.stripLabel.includes('disconnected'), `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
+assert.ok(disconnected.stripLabel.includes('已断开'), `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
 
 cdpOne.close()
 await waitForExit(shellOne.child, 15_000) || (shellOne.child.kill(), await waitForExit(shellOne.child, 8_000))
