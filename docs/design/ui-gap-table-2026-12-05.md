@@ -1,11 +1,14 @@
 # The desktop interface against the product as it stands — a gap table
 
-**Written:** 2026-12-05.
-**For:** the session that implements the desktop UI, the shell session, and the owner.
+**Written:** 2026-12-05. **Rewritten:** 2026-12-05, second version.
+**Revised:** 2026-12-06, for the suggestion loop's two sources (ui-spec
+§7.10, §7.11).
+**For:** the session that implements the desktop UI, the shell session, and
+the owner.
 **Scope:** what the design in
 [`ui-spec-2026-12-05.md`](ui-spec-2026-12-05.md) reuses, what it rebuilds, and
 what it builds new — file by file, against the tree as it stands.
-**Measured at:** worktree `claude/infallible-cerf-2d6af7`, at `5329c506`.
+**Measured at:** worktree `labcairn-ui-corrections`, at `7afcafeb`.
 **Companion documents:**
 [`docs/audit/ui-inventory-2026-12-05.md`](../audit/ui-inventory-2026-12-05.md)
 is the audit this table answers;
@@ -33,57 +36,76 @@ Three columns say what the change costs:
 
 ## 2. The twenty-two views
 
-Every one of the 22 non-test view files under `web/src/views/` is mounted in
-`Workbench.tsx` today, in source order, one after another. The design places
-them like this.
+`web/src/views/` holds 22 non-test `.tsx` files. `Workbench.tsx` mounts 20
+of them in source order, one after another; the other two are drawn by views
+that are mounted (`ArtifactPreview` by `ArtefactsView` and `VersionSelect`,
+`Panel` by nearly all of them). The design places them like this.
 
 | File | Verdict | Where it goes | Logic | Styles | Service |
 |---|---|---|---|---|---|
-| `Panel.tsx` | **Reuse** | The frame every screen's section draws in. It keeps drawing pending, error and empty states. | — | tokens | — |
-| `ProjectsView.tsx` | **Rebuild** | 首屏's task list, as cards. `GET /tasks` and the bind stay. | — | new | — |
-| `EventsView.tsx` | **Reuse** | 记录 → 事件流. Same SSE stream, same connection status. | — | tokens | — |
-| `ReviewDeskView.tsx` | **Rebuild** | 改稿工作台. The three columns, scroll-sync, click-to-locate, the four verdicts, the suggestion loop and its failure panel are all kept; the columns move into the frame, the grounds move under the paragraph, the left column gains structure and version. | — | new | §7.1 |
-| `DeliveryCenterView.tsx` | **Rebuild** | 交付中心. The preview gate, the apply, the cancel and the four downloads are kept; the preview gains a per-change list. | — | new | — |
-| `PlanView.tsx` | **Reuse** | 记录 → 计划与步骤, as the first half of one tab. | — | tokens | — |
-| `StepsView.tsx` | **Reuse** | 记录 → 计划与步骤, as the second half. | — | tokens | — |
-| `ApprovalView.tsx` | **Reuse** | 记录 → 审批. | — | tokens | — |
+| `Panel.tsx` | **Reuse** | The frame every section draws in. It keeps drawing pending, error and empty states. | — | tokens | — |
+| `ProjectsView.tsx` | **Rebuild** | The manuscript list's rows. `GET /health`, `GET /tasks` and the bind stay. | — | new | — |
+| `EventsView.tsx` | **Reuse** | 记录 → 事件. Same stream, same connection status. | — | tokens | — |
+| `ReviewDeskView.tsx` | **Rebuild** | 处理意见. The three columns, scroll-sync, click-to-locate, the four verdicts and the retry are kept; the columns move into the frame, the evidence block moves under the comment, the decision is pinned, the opinion list loses its second set of verdict buttons, and the suggestion loop is rebuilt around the service's two sources: every suggestion labelled with its author, the external path split into ask and spend. | **yes** — the external path | new | §7.1, §7.8, §7.10, §7.11 |
+| `DeliveryCenterView.tsx` | **Rebuild** | 应用并导出. The preview gate, the apply, the cancel and the four downloads are kept; the preview gains a per-change list. | — | new | — |
+| `PlanView.tsx` | **Reuse** | 记录 → 计划, as the first half of one tab. | — | tokens | — |
+| `StepsView.tsx` | **Reuse** | 记录 → 计划, as the second half. | — | tokens | — |
+| `ApprovalView.tsx` | **Reuse** | 记录 → 审批. It is where an external run's asks are answered: the view already grants a pending approval, and the rebuilt desk waits for that answer before it runs (ui-spec §7.11). | — | tokens | — |
 | `FigureView.tsx` | **Reuse** | 记录 → 审批, beside the approvals. | — | tokens | — |
-| `SourcesView.tsx` | **Reuse** | 依据, as the material section. | — | tokens | — |
-| `EvidenceView.tsx` | **Reuse** | 依据, as the gate's verdict. | — | tokens | — |
-| `ArtefactsView.tsx` | **Reuse** | 记录 → 产物与版本. | — | tokens | — |
-| `VersionSelect.tsx` | **Reuse** | 改稿工作台's left column, as the version selector. §6.1 of the plan puts it there. | — | tokens | — |
-| `RevisionsView.tsx` | **Reuse** | 记录 → 产物与版本, as the revision rows. | — | tokens | — |
-| `ReviewView.tsx` | **Reuse** | 记录 → 产物与版本, as the dossier manifest. | — | tokens | — |
+| `SourcesView.tsx` | **Reuse** | 记录 → 产物, as the material section. | — | tokens | — |
+| `EvidenceView.tsx` | **Reuse** | 记录 → 产物, as the gate's verdict. | — | tokens | — |
+| `ArtefactsView.tsx` | **Reuse** | 记录 → 产物. | — | tokens | — |
+| `ArtifactPreview.tsx` | **Reuse** | Inside 记录 → 产物, with the views that draw it. | — | tokens | — |
+| `VersionSelect.tsx` | **Reuse** | 记录 → 产物. It selects which **revision of a report** the page shows, and says so on its own panel; it is not the manuscript's version picker. | — | tokens | — |
+| `RevisionsView.tsx` | **Reuse** | 记录 → 产物, as the revision rows. | — | tokens | — |
+| `ReviewView.tsx` | **Reuse** | 记录 → 产物, as the dossier manifest. | — | tokens | — |
 | `TrajectoryView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
 | `MultiSourceSearchView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
 | `GuidanceView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
 | `IssuesView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
 | `ProposalsView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
+| `StageFeedbackBar.tsx` | **Rebuild** | The phase rail in the top bar. Its mapping from the plan's stages to the six phases is kept; its bar is replaced. | — | new | §7.2 |
 
-**Twenty-two views: 2 rebuilt, 15 reused in place, 5 not placed.** No view is
+**Twenty-two views: 4 rebuilt, 13 reused in place, 5 not placed.** No view is
 deleted, and no view's reads or writes are rewritten.
 
-### 2.1 The two that are rebuilt, and what "rebuilt" means
+### 2.1 What "rebuilt" means, file by file
 
-**`ReviewDeskView.tsx` — the desk.** What is kept, because it is witnessed and
+**`ReviewDeskView.tsx` — 处理意见.** What is kept, because it is witnessed and
 §6-conformant: the scroll-sync rule (`reviewContract.ts`'s `paragraphInView`
 and `opinionAnchoredAt`), click-to-locate, one opinion emphasised, the paired
-texts, the four verdicts, the suggestion loop with its retry and its substitute
-switch, the fixture-fallback note. What changes:
+texts, the four verdicts, the retry, the switch to the local stand-in, the
+fixture-fallback note. What changes:
 
 | Change | Why |
 |---|---|
 | The three columns fill the work area and scroll individually | Today they are a grid inside a 62rem page that scrolls as one. |
-| The grounds move from the right column to under the active paragraph | Measured at 1200 × 800: the right column's body is 627px and its three blocks come to 626px, so a fourth block could not be seen without scrolling. |
-| The left column gains the manuscript's structure and the version selector | §6.1 asks for both in the left column. |
-| A re-render keeps the three scroll positions | A redrawn column starts at the top; without this a reader scrolling the manuscript is thrown back to its first paragraph. |
-| The verdict foot is pinned to the bottom of the right column | The four verdicts must be reachable without scrolling at the smallest window. |
+| The evidence block moves from the right column's own list to under the comment | The plan's §6.4 asks for the original, the rewrite, the grounds and the verdict to be visible together; the wire carries no grounds, so the block shows the citations and the anchor's state (ui-spec §7.8). |
+| The decision is pinned to the bottom of the right column | 接受 and 拒绝 must be reachable without scrolling at the smallest window, and must not move between opinions. |
+| The opinion list loses its second set of verdict buttons | Two identical sets of four buttons on one screen was the first version's second review finding; the owner asked for an interface that does not look complicated. ui-spec §7.9 records the departure from the plan's wording. |
+| A decision can be taken back | The service allows a verdict to be revised: the row is written again under the same id (`record_review_decision`, "A verdict that stands is one row"). The interface offers 撤销 for six seconds and the U key. |
+| A re-render keeps the three scroll positions and the focus | A redrawn column starts at the top; without this a reader scrolling the manuscript is thrown back to its first paragraph, and a keyboard user is dropped onto the document. |
+| Every suggestion carries its author | The wire's `ReviewSuggestionData.author` is `model:<id>` or `substitute-model`, and a stand-in's text must not be readable as the model's answer (ui-spec §7.10). |
+| The external path is split into ask and spend | The shipped desk asks and runs in one gesture, and the service refuses a run whose approvals are not granted (ui-spec §7.11). This is the one place the rebuild changes logic. |
 
-**`DeliveryCenterView.tsx` — the centre.** What is kept: the preview gate that
-holds the apply button until the preview has landed, the apply, the cancel, the
-four downloads, the six quality checks. What changes: the preview draws one row
-per change with its kind — 新增 / 删除 / 替换 — and the difference between the
-old text and the new.
+**`DeliveryCenterView.tsx` — 应用并导出.** What is kept: the preview gate,
+the apply, the cancel and the four downloads. What changes: the preview gains
+a per-change list drawn from `ReviewPreview.edits`; the four deliverables
+become rows with their format and output version; the download button answers
+in place. **The cancel stays what it is in the shipped centre** — a request to
+stop at the round's next checkpoint, not an abort — and the prototype's
+"已取消。没有写入任何修改" is what a round that was cancelled before its
+checkpoint reports, not what a click before the apply starts does.
+
+**`ProjectsView.tsx` — the manuscript list.** `GET /health`, `GET /tasks` and
+the bind stay. The rows become cards with the six-phase bar; the open
+manuscript's card is the list's first element rather than a second panel.
+
+**`StageFeedbackBar.tsx` — the phase rail.** `stageFeedback.ts` is kept whole:
+the six phases, the mapping from the plan's stages, and the rule that a phase
+the plan declares no stage for says so. The bar's markup is replaced by six
+buttons in the top bar. The `aria-live` status it carries is kept — the rail
+is where a phase change is announced.
 
 ---
 
@@ -93,26 +115,33 @@ Nothing in the tree does any of these.
 
 | New | What it is | Logic | Styles | Service |
 |---|---|---|---|---|
-| **The router and the frame** | Seven screens behind a router; the menu bar, the task header, the primary navigation and the status bar around them. | new | new | — |
-| **首屏** | 继续处理, 待处理摘要 and 最近任务. The audit's §6.1 row 1 is *partial* today: the task title is in the header, the pending count is inside the Approval panel, recent activity inside Events, errors as banner paragraphs, and no screen gathers them. | new | new | — |
-| **导入** | The whole import surface. The audit's §6.4 row 4 records that no file is ever handed to the service from the web surface. | new | new | **§7.4** |
-| **The task header with the stage rail** | The six stages, their states as words, and 阶段详情. `StageFeedbackBar`'s mapping is reused; its bar is replaced. | new | new | — |
-| **The stage-detail panel** | Each stage, the service stages behind it, and its state. | new | new | — |
-| **设置** | Theme, motion, the vocabulary, the English second layer. `MotionPreference` is reused inside it. | new | new | — |
+| **The router and the frame** | Four screens behind a router; the top bar with the manuscript switcher and the phase rail around them. | new | new | — |
+| **你的文稿** | The list, the open manuscript's card and the two summary counts. The audit's §6.1 row 1 is *partial* today: the task title is in the header, the pending count is inside the Approval panel, recent activity inside Events, errors as banner paragraphs, and no screen gathers them. | new | new | — |
+| **导入文稿** | The whole import surface. The audit's §6.4 row 4 records that no file is ever handed to the service from the web surface. | new | new | **§7.4** |
+| **The undo** | A decision taken back, in the interface and on the U key. The service allows the revision; nothing in the tree offers it. | new | new | — |
+| **记录 as a sheet, 设置 as a popover** | Two overlays under the top bar. The tree has a `MotionPreference` component, reused inside 设置. | new | new | — |
 | **The Chinese interface** | Every string a reader sees. Measured today: 0 of 99 files under `web/src` carry a Han character. | new | — | — |
 | **The English second layer** | Off by default; stacked under the Chinese, never beside it. | new | new | — |
+| **The suggestion loop's source** | The label on every suggestion, the panel that says what the stand-in wrote and offers the external model's run, and the expiry of an ask. Nothing in the tree names the source of a suggestion. | new | new | §7.10, §7.11 |
 
-### 3.1 The shell's share of the frame
+### 3.1 The shell's share
 
-Layer 1 of the frame is the shell's, and the shell has none of it today
-(`electron-readiness` §2: no `Menu`, no `Tray`, no `nativeTheme`, no window
-state memory).
+The audit found the shell had one of ten native capabilities. Since then it
+has gained the application menu, the About dialog, the system theme,
+window-state memory and window construction, each with a witness
+([`docs/acceptance/electron-install-drill-2026-12-05.md`](../acceptance/electron-install-drill-2026-12-05.md),
+§1). This design asks the shell for nothing further, and asks the page to do
+two things with what the shell now publishes:
 
-| New, in `shell/` | What it is |
+| In `web/src/` | What it is |
 |---|---|
-| The application menu | `Menu.setApplicationMenu` with the five menus of ui-spec §3.1 and their accelerators. |
-| Window state memory | Size, position and maximised state survive a restart. Today every launch opens the same fixed 1200 × 800 window. |
-| Theme sync | `nativeTheme` following the OS, so the page's default is the system's answer. |
+| Read `data-shell-theme` | The preload writes it on the document root. The page should treat it as the system's answer, so a page told the system is dark opens dark. |
+| Keep the shell's menu to window commands | The shell's five menus are 文件 · 编辑 · 视图 · 窗口 · 帮助, every leaf an Electron role or the About dialog. The page adds no application commands to them: ui-spec §3.1 removes the page-level menu bar, and that is not a reason to grow the shell's. |
+
+The window's minimum is 960 × 640 (`shell/src/window-state.mjs`), below the
+1200 × 800 this design was measured at. The review screen was measured at
+960 × 640 as well: the three columns are 236 / 348 / 336px, nothing overflows
+horizontally, and the two decision buttons stay inside the window.
 
 ---
 
@@ -123,18 +152,26 @@ design keeps the three layers and changes the view files as follows.
 
 | File | Verdict | Note |
 |---|---|---|
-| `styles/tokens.css` | **Extend** | 52 tokens stay. Added: one accent, five status hues, a chrome surface, a three-step elevation ladder, the motion scale with its reduced arm. The two smallest type steps rise to the 13px floor. |
+| `styles/tokens.css` | **Extend** | The 52 distinct tokens stay. Added: one accent with its on-accent colour, four status hues with their on-colours, a glass surface, a three-step elevation ladder, the motion scale with its reduced arm, a 15px body step, and the type steps raised to the 13px floor. |
 | `styles/base.css` | **Extend** | The window and its frame; the reduced-motion arm gains the application's own choice alongside the system's. |
-| `styles/components.css` | **Extend** | New shared components: the status chip, the progress meter, the segmented control, the toast. A class here must be used by more than one view, or the design-system witness fails. |
-| `styles/views/workbench.css` | **Rebuild** | The 62rem single column becomes the four-layer frame. |
-| `styles/views/review-desk.css` | **Rebuild** | The three columns fill the work area; the grounds move; the verdict foot is pinned. |
+| `styles/components.css` | **Extend** | New shared components: the status chip, the progress bar, the segmented control, the phase rail, the popover, the sheet. A class here must be used by more than one view, or the design-system witness fails. |
+| `styles/views/workbench.css` | **Rebuild** | The 62rem single column becomes the top bar and the work area. |
+| `styles/views/review-desk.css` | **Rebuild** | The three columns fill the work area; the evidence block moves; the decision is pinned. |
 | `styles/views/delivery.css` | **Rebuild** | The preview's change list; the deliverable rows. |
-| `styles/views/stage-bar.css` | **Rebuild** | The bar becomes the rail in the task header. |
-| `styles/views/version-select.css` | **Reuse** | Moved into the desk's left column. |
-| `styles/views/artefacts.css`, `proposals.css`, `revisions.css` | **Reuse** | Behind 记录's tabs. |
+| `styles/views/stage-bar.css` | **Rebuild** | The bar becomes the phase rail in the top bar. |
+| `styles/views/artefacts.css` | **Reuse** | Behind 记录's 产物 tab. |
+| `styles/views/version-select.css` | **Reuse** | Behind 记录's 产物 tab. |
+| `styles/views/revisions.css` | **Reuse** | Behind 记录's 产物 tab. |
+| `styles/views/proposals.css` | **Reuse** | Not placed in the first release; unchanged. |
 
 **What the design does not change:** no inline styles, no raw colours, only
-declared tokens. `web/src/app/designSystem.test.ts` watches all three.
+declared tokens. `web/src/app/designSystem.test.ts` watches all three, and
+also that every class the markup produces has a rule and every rule is drawn
+by something. Two of its rules constrain this design's numbers: a spacing
+property may only take a spacing token, zero or a percentage, and a font size
+must be a type token. The prototype's 20px gap has no token today (the ten
+spacing steps are 2, 4, 6, 8, 12, 16, 24, 32, 40 and 64px), so the
+implementing session adds one rather than writes the length.
 
 ---
 
@@ -142,11 +179,11 @@ declared tokens. `web/src/app/designSystem.test.ts` watches all three.
 
 | Layer | Files touched | What changes |
 |---|---|---|
-| `web/src/app/` | `Workbench.tsx` rewritten; a router added | The page stops being a stack of twenty panels and becomes a frame with one screen at a time. |
-| `web/src/views/` | 2 rebuilt, 15 moved, 5 untouched | No view's reads or writes are rewritten. |
-| `web/src/styles/` | 3 extended, 4 rebuilt, 3 reused | All within the token layer's rules. |
+| `web/src/app/` | `Workbench.tsx` rewritten; a router added | The page stops being a stack of twenty panels and becomes a frame with one screen at a time. It also hands the desk the workspace's authorisation record, which needs what §7.11 names. |
+| `web/src/views/` | 4 rebuilt, 13 moved, 5 untouched | No view's reads or writes are rewritten, except the desk's external-model path, which is split into ask and spend (§7.11). |
+| `web/src/styles/` | 3 extended, 4 rebuilt, 4 reused | All within the token layer's rules. |
 | `web/src/api/` | none | The clients stay as they are. |
-| `shell/src/` | 3 additions | Menu, window state, theme sync. |
+| `shell/src/` | none | The shell has what the design needs; §3.1 lists what the page does with it. |
 | `src/labcairn/` | none for steps 1–4 | See §7. |
 
 ---
@@ -156,10 +193,13 @@ declared tokens. `web/src/app/designSystem.test.ts` watches all three.
 From `ui-inventory` §6.4, restated as things this work must leave alone:
 
 1. The desk's witnessed behaviour — scroll-sync, click-to-locate, one opinion
-   emphasised, paired texts, four verdicts, preview-before-apply,
-   retry-and-substitute on failure.
+   emphasised, paired texts, four verdicts, preview-before-apply, retry on
+   failure and the switch to the local stand-in. The suggestion loop's two
+   sources are the exception: ui-spec §7.10 and §7.11 record what is not
+   witnessed there.
 2. The fixture-fallback note on the desk and the centre. It is an honesty
-   witness; a dismissible badge loses it.
+   witness; a dismissible badge loses it. The two rebuilt views keep drawing
+   `review-desk__fixture-note` and `delivery__fixture-note`.
 3. The accessibility floor — `aria-live` phases, `aria-current` rows,
    `role="alert"` refusals, keyboard reach, reduced motion honoured and
    user-togglable.
@@ -175,10 +215,13 @@ what the design does in the meantime.
 
 | # | Gap | Blocks | What would close it |
 |---|---|---|---|
-| 7.1 | `GET /review/manuscript` returns a flat paragraph list, with no headings or sections | The left column's structure is a list of paragraphs with opinions rather than a document outline | The route returning a heading level per paragraph, or a separate structure read |
-| 7.2 | Three different lists of "the six phases" exist, and 应用 has no service stage behind it | The stage rail's labels are the code's six, not the plan's | The owner naming one list; a service stage for 应用 if it is to be a phase |
+| 7.1 | `GET /review/manuscript` returns a flat paragraph list, with no headings or sections | Nothing in this version: the left column is the opinion list, not an outline | The route returning a heading level per paragraph, or a separate structure read |
+| 7.2 | Three different lists of "the six phases" exist, and 应用 has no service stage behind it | The phase rail's labels are the code's six, not the plan's | The owner naming one list; a service stage for 应用 if it is to be a phase |
 | 7.3 | Scroll-sync follows a paragraph with no opinion | A reader scrolling back to the top keeps the last opinion | A rule that walks forward to the next paragraph carrying an opinion — a behaviour change, and it needs its own witness |
 | 7.4 | No route accepts a file, and the source root is read-only to the service | The import screen | The shell copying chosen files into the source root through a bridge the page can call, or a service route that accepts the file and writes it through a capability that is not `SOURCE_READ` |
+| 7.8 | `ReviewOpinion` carries no grounds for a suggestion | The 依据 block shows citations and anchor state rather than a reason | The suggestion carrying a grounds field, or a role-run card joined to the opinion |
+| 7.10 | The `substitute` mode is a deterministic stand-in, not a model: it appends the comment to the passage, and its template is English | The label every suggestion carries; the owner's decision whether readers may generate with the stand-in at all | A decision by the owner; if the stand-in stays, a template in the interface's language; if it goes, the service refusing a substitute run from a reader's account |
+| 7.11 | The shipped desk's external-model run cannot succeed: it asks for approvals and runs without waiting for a grant, and the workbench hands the desk no authorisation record | The external model cannot be offered in the first release | The desk splitting the path into ask and spend, and a route — or a shell bridge — that serves the workspace's `providers.json` record |
 
 ---
 
@@ -189,5 +232,31 @@ what the design does in the meantime.
   sample round.
 - It does not say the multi-source line is unimportant. It says the first
   release's navigation does not place it.
+- It does not say the suggestion loop's external path was exercised against a
+  live model. The probes measured the service's refusals; no external model
+  was called.
 - It does not measure the implementation. It is a plan of what changes, and the
   implementation is what will show whether it was right.
+
+---
+
+## 9. What the first version of this table got wrong
+
+The first version, written earlier the same day, is superseded by this one.
+Four of its statements were wrong, and are corrected here:
+
+1. It said "Every one of the 22 non-test view files under `web/src/views/` is
+   mounted in `Workbench.tsx`". Twenty are; `ArtifactPreview.tsx` and
+   `Panel.tsx` are drawn by other views.
+2. It listed 20 rows and then summed them as "2 rebuilt, 15 reused in place,
+   5 not placed". The table listed three rebuilds.
+3. It placed `VersionSelect.tsx` in the review desk's left column as "the
+   version selector". The component selects which revision of a report the
+   page shows, and says on its own panel that the service stores no such
+   selection.
+4. It said the stylesheet for `VersionSelect` and the one for artefacts were
+   "moved into the desk's left column". Neither was; both are reused where
+   their views are.
+
+The revision of 2026-12-06 added the suggestion loop's two sources; none of
+the four statements above changed.
