@@ -33,7 +33,7 @@ packages = ["src/labcairn"]
 1. Fix ADR-0003's event seq and Task/Run ID contracts as described in the formal review, **before** generating persistent schemas.
 2. Fix and test the reference checkout helper's invalid JSON and checkout-root guard.
 3. Retain tracked-file secrets scanning with no broad excluded-path allowlist.
-4. No PyMuPDF dependency or publication under MIT without a documented licensing/ownership decision. A placeholder such as `LICENSE.PENDING.md` **does not grant open-source rights**.
+4. No PyMuPDF dependency or publication under MIT without a documented licensing/ownership decision. A placeholder such as `LICENSE.PENDING.md` **does not grant open-source rights**. *(Note 2026-12-06: the placeholder was deleted 2026-11-06 at `94ffe70e`; the root `LICENSE` (MIT) is the licence of record.)*
 5. Existing `cee774d` is already the initial commit. Do not repeat T01's first-commit step.
 6. Verify that clean build/CI does not require the sibling `labcairn-upstreams` checkout; FakeProvider-only behavior must not be presented as real-provider evidence.
 

@@ -216,7 +216,8 @@ fix, listed with what each one costs if they keep being inherited.
 
 - **The licence and copyright ownership.** The owner's, blocked on nothing in the
   code, and it gates any open-source claim rather than any feature
-  (`LICENSE.PENDING.md` grants no rights).
+  (`LICENSE.PENDING.md` grants no rights). *(Overtaken 2026-12-06: `LICENSE.PENDING.md`
+  was deleted 2026-11-06 at `94ffe70e`; the root `LICENSE` (MIT) is the licence of record.)*
 - **Spending money on a provider.** Always the owner's authorisation, expressed
   as the four `LABCAIRN_PROVIDER_SMOKE_*` variables the CI job holds, and nothing else. (A fifth, `..._RECORD`, exists and is optional: it writes the probe's record outside the checkout.)
 - **A sixth gate.** Phase 1 ran G0–G5; which of these tickets a gate closes

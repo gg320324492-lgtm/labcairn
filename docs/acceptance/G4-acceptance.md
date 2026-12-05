@@ -3665,6 +3665,15 @@ from every section of the record. **This is that list.**
   carried **to** the next gate rather than beyond this one — and the
   repository says so on its own face in `LICENSE.PENDING.md`.
 
+  **Amended 2026-12-06 — the sentence above is the record as G4 wrote it, and
+  its second clause no longer describes the tree.** The root `LICENSE`
+  (MIT, `Copyright (c) 2026 Tonghe Du`) landed on 2026-11-06 at `94ffe70e`
+  together with the deletion of `LICENSE.PENDING.md`; `git cat-file -e
+  HEAD:LICENSE.PENDING.md` now exits 128. The carried obligation itself was
+  discharged by the owner's ruling, not by this gate — the paragraph above
+  stays because it is what G4 measured, and this amendment is what closed
+  it.
+
 **And one of G3's seven this gate touched, though it did not close it**:
 **source provenance preserved through report generation** — the report's model
 carries a provenance field (`src/labcairn/reports/model.py`), but that field

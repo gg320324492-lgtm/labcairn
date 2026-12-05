@@ -124,7 +124,7 @@ witness, and got the same five red and two green.
 ## What the fix does not cover
 
 * **The report face is unchanged and already refuses.** The builder's C1
-  re-verification (`src/labcairn/report/build.py`) refused a record citing a
+  re-verification (`src/labcairn/reports/build.py`) refused a record citing a
   taken-back source before this change, naming the source; this record does not
   touch it. The fix closes the *attestation* door, through which a record could
   reach the citable set with nothing having asked.
