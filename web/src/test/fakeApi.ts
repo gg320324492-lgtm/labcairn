@@ -1046,6 +1046,19 @@ export class FakeApi {
   suggestionRuns = 0
 
   /**
+   * How many real suggestion runs were refused for presenting an approval the
+   * service never granted.
+   *
+   * **This is the service's `approval_refused`, counted.** The rule is in
+   * `src/labcairn/runtime/operation.py`: a run may spend only a granted
+   * approval. A desk that asks and then runs without granting between gets
+   * one refusal per opinion and records nothing — measured against the
+   * service at `7afcafeb` — and this counter is what a test reads to see that
+   * the desk no longer does that.
+   */
+  refusedApprovalRuns = 0
+
+  /**
    * What the suggestion loop answers with, as the service would.
    *
    * `'run'` answers with `suggestionRun`; `'no_provider'` is the route's own
@@ -1578,8 +1591,33 @@ export class FakeApi {
     // are read back through `/review/opinions`.
     if (method === 'POST' && path === '/review/suggest') {
       this.suggestionRuns += 1
-      const body = JSON.parse(init?.body as string) as { mode?: string }
+      const body = JSON.parse(init?.body as string) as {
+        mode?: string
+        approval_ids?: Record<string, string>
+      }
       const mode = body.mode ?? 'substitute'
+      // **The service's own rule, enforced here so a test can catch a desk
+      // that skips it.** A real run may spend only an approval that is
+      // granted (`src/labcairn/runtime/operation.py` — `if self.state is not
+      // ApprovalState.GRANTED`). An id that is pending, denied, expired or
+      // unknown is refused with `approval_refused` and records nothing. A
+      // fake that answered anyway would let a desk that never grants pass.
+      if (mode === 'real') {
+        const ids = Object.values(body.approval_ids ?? {})
+        const ungranted = ids.filter((approvalId) => {
+          const held = this.state.task.approvals.find((item) => item.approval_id === approvalId)
+          return held === undefined || held.state !== 'granted'
+        })
+        if (ungranted.length > 0) {
+          this.refusedApprovalRuns += 1
+          return jsonResponse(403, {
+            reason: 'approval_refused',
+            message:
+              `the run may spend only a granted approval, and ${ungranted.length} ` +
+              'of the ids presented are not granted.',
+          })
+        }
+      }
       if (this.suggestionOutcome === 'no_provider' && mode === 'real') {
         return jsonResponse(403, {
           reason: 'model_suggestion_no_provider',

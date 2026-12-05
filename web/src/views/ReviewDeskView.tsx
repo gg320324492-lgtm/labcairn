@@ -39,11 +39,12 @@ import type { JSX } from 'react'
 import { api, ApiRefusal } from '../api/client'
 import {
   APPROVAL_REQUEST_PATH,
+  approvalGrantPath,
   REVIEW_SUGGESTION_WINDOW_MINUTES,
   SUGGESTION_PURPOSE,
   suggestionApprovalBody,
 } from '../api/paths'
-import type { ApprovalRequested } from '../api/generated'
+import type { ApprovalGranted, ApprovalRequested } from '../api/generated'
 import {
   REVIEW_OPERATOR,
   readManuscript,
@@ -745,7 +746,17 @@ export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): J
           purpose: SUGGESTION_PURPOSE,
         }),
       )
-      asked[opinion.feedback_id] = requested.approval.approval_id ?? ''
+      const approvalId = requested.approval.approval_id ?? ''
+      // **The grant comes between the ask and the run, and it is the
+      // reader's act.** A run may spend only an approval that is granted
+      // (`src/labcairn/runtime/operation.py` — `if self.state is not
+      // ApprovalState.GRANTED`), so an id handed straight to
+      // `POST /review/suggest` is refused for every opinion and records
+      // nothing. The desk asked for the reader's consent in the ask; this
+      // records the answer, and a refusal here stops the walk the same way a
+      // refused ask does — no opinion runs on a consent nobody gave.
+      await api.post<ApprovalGranted>(approvalGrantPath(approvalId))
+      asked[opinion.feedback_id] = approvalId
     }
     return asked
   }, [opinions, authorisation])

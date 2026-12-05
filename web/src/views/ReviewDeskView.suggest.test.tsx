@@ -164,6 +164,21 @@ describe('the review desk suggestion loop', () => {
     expect(approvalBodies()[0]?.capability).toBe('model.request')
     expect(approvalBodies()[0]?.resource_key).toBe(AUTHORISATION.resourceKey)
     expect(approvalBodies()[0]?.expires_at).not.toBe('')
+
+    // **The grant sits between the ask and the run, and the run spends a
+    // granted approval.** This is the property the shipped desk lacked: it
+    // asked, then handed the ids straight to the run, and a run may spend
+    // only a granted approval — so every opinion was refused with
+    // `approval_refused` and nothing was recorded. The fake enforces the
+    // service's rule, so a desk that skips the grant is refused here; this
+    // assertion says the run was not refused, and the grant is in the
+    // request stream before the run.
+    expect(fake.refusedApprovalRuns).toBe(0)
+    const grants = fake.requests.filter(
+      (request) => request.method === 'POST' && request.url.endsWith('/grant'),
+    )
+    expect(grants).toHaveLength(LOCATABLE_IDS.length)
+    expect(fake.requests.indexOf(grants[0]!)).toBeLessThan(fake.requests.indexOf(ran!))
   })
 
   it('asks for nothing on a substitute run, which spends nothing', async () => {
