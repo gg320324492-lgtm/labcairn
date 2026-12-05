@@ -91,11 +91,19 @@ samp {
 /*
  * The reduced-motion contract.
  *
- * **The two paths stand down the same motion.** The media query above is
+ * **The two paths stand down the same motion.** The media query below is
  * how the system asks for less motion; the attribute rule is how the
  * workbench asks for it, for a reader whose system does not ask. A
  * selector the media query covers and the attribute rule does not would be
  * motion that one path could turn off and the other could not.
+ *
+ * **The rule covers everything, because the design's promise is that every
+ * duration becomes zero** (ui-spec §6.4). Naming the animated classes one
+ * by one was a list that a new animation could be added to without being
+ * added to; the universal selector cannot be left behind that way. The
+ * state a motion carried is still said in words — the rail's live region,
+ * the verdict chips, the progress steps — because the motion was never the
+ * information.
  *
  * The two rules are kept together, and they are kept identical, because
  * `app/motionStyles.test.ts` reads this stylesheet and asserts that they
@@ -103,12 +111,15 @@ samp {
  * rather than as two rules in two places.
  */
 @media (prefers-reduced-motion: reduce) {
-  .stage-bar__phase,
-  .delivery__deliverable,
-  .delivery__apply,
-  .delivery__download {
-    transition: none;
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -119,10 +130,13 @@ samp {
  * stylesheet: the module writes `data-motion` on the document root, and
  * this rule keys off it.
  */
-[data-motion='reduced'] .stage-bar__phase,
-[data-motion='reduced'] .delivery__deliverable,
-[data-motion='reduced'] .delivery__apply,
-[data-motion='reduced'] .delivery__download {
-  transition: none;
-  animation: none;
+[data-motion='reduced'] *,
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
 }

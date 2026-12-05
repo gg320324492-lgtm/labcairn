@@ -1,42 +1,144 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { JSX } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { forgetSessionToken } from '../api/session'
+import { TEXT } from '../app/strings'
+import { useReviewRound } from '../app/useReviewRound'
+import { FakeApi } from '../test/fakeApi'
 import { ReviewDeskView } from './ReviewDeskView'
+import type { ReviewDeskViewProps } from './ReviewDeskView'
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
-import type { ReviewOpinion, ReviewOpinions } from './reviewContract'
-import { opinionAnchoredAt, opinionSummary } from './reviewContract'
+import type { ReviewOpinion } from './reviewContract'
+import { opinionAnchoredAt, opinionSummary, paragraphInView } from './reviewContract'
 
 /**
- * The review desk, drawn from the fixtures the contract names.
+ * The review desk, drawn from the round the frame reads.
  *
  * **What is checked here is the desk's own behaviour, and each property is
  * checked by exercising it**: the three columns draw; a click selects the
- * opinion and highlights its paragraph; scrolling the manuscript moves the
- * active opinion by the paragraph-equality the contract promises; and a
- * verdict click is recorded here and marked unsynced, because the service's
- * `/review` routes do not answer yet. The fixture note is part of the
- * surface: a reader must be able to tell the desk's data from the service's
- * answer.
+ * opinion and marks its paragraph and its anchored text, and nothing else;
+ * scrolling the manuscript moves the current opinion by the
+ * paragraph-equality the contract promises; each of the four verdicts is
+ * posted with the body the service's own shape names; and a decision can be
+ * taken back, from the strip and from the U key.
+ *
+ * **The service's answers are the fake's.** The fake answers `fetch`, so
+ * the client, the paths and the session scheme are the real thing. Where
+ * the round's routes do not answer — which is what the fake does until a
+ * test asks — the desk stands on the sample round and says so, and a verdict
+ * lives on this page only.
  */
 
-/** The opinions' list, as the left column shows it. */
+let fake: FakeApi
+
+beforeEach(() => {
+  fake = new FakeApi()
+  vi.stubGlobal('fetch', fake.fetch)
+  forgetSessionToken()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+/** The desk under the frame: the frame reads the round, and hands it in. */
+function Desk(props: Omit<ReviewDeskViewProps, 'round'> = {}): JSX.Element {
+  return <ReviewDeskView round={useReviewRound()} {...props} />
+}
+
+/** The opinion list, as the left column shows it. */
 function opinionList(): HTMLElement {
-  return screen.getByRole('navigation', { name: 'Opinions' })
+  return screen.getByRole('navigation', { name: TEXT.review.opinions })
 }
 
-/** The verdict column, as the right column shows it. */
+/** The manuscript column. */
+function manuscriptColumn(): HTMLElement {
+  return screen.getByRole('article', { name: TEXT.review.manuscript })
+}
+
+/** The decision column. */
 function verdictColumn(): HTMLElement {
-  return screen.getByLabelText('Verdict')
+  return screen.getByRole('complementary', { name: TEXT.review.decision })
 }
 
-/** The paragraphs' pane, as the middle column shows it. */
-function manuscriptPane(): HTMLElement {
-  return screen.getByLabelText('Manuscript')
+/** The row of the opinion at a position in the sample round. */
+function rowAt(position: number): HTMLElement {
+  const button = within(opinionList())
+    .getByText(opinionSummary(opinionAt(position)))
+    .closest('button')
+  if (button === null) {
+    throw new Error(`the list draws no row for the opinion at position ${position}`)
+  }
+  return button
 }
 
-/** The one paragraph the desk marks, by its index attribute. */
-function markedParagraphs(): Element[] {
-  return [...document.querySelectorAll('.review-desk__paragraph--active')]
+/** The paragraph the desk marks, by its index attribute. */
+function markedParagraph(): HTMLElement | null {
+  return manuscriptColumn().querySelector('.review-desk__paragraph--active')
+}
+
+/** The anchored text the desk marks, and only that. */
+function markedAnchors(): Element[] {
+  return [...manuscriptColumn().querySelectorAll('mark.review-desk__anchor')]
+}
+
+/** The undo strip. */
+function undoStrip(): HTMLElement {
+  return within(verdictColumn()).getByRole('status')
+}
+
+/**
+ * Wait for the desk's last request to settle.
+ *
+ * The buttons stand down while a verdict is on its way to the service, so a
+ * second press made before the first has landed is not a press the desk takes.
+ */
+async function settled(): Promise<void> {
+  await waitFor(() => {
+    expect(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject })).toBeEnabled()
+  })
+}
+
+/** The bodies the client sent to `/review/decision`, in the order sent. */
+function decisionBodies(): Array<Record<string, unknown>> {
+  return fake.requests
+    .filter((request) => request.method === 'POST' && request.url.includes('/review/decision'))
+    .map((request) => JSON.parse(request.body ?? '{}') as Record<string, unknown>)
+}
+
+/**
+ * Lay the manuscript out for a test, and say how to put it back.
+ *
+ * jsdom lays nothing out, so a paragraph's box is given here: every
+ * paragraph is 100 tall, and the reader has scrolled to the paragraph
+ * `topIndex` — the paragraphs before it are above the pane's top edge.
+ */
+function scrolledTo(topIndex: number): () => void {
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect')
+  Object.defineProperty(Element.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: function (this: Element): DOMRect {
+      const index = this instanceof HTMLElement ? this.dataset.paragraphIndex : undefined
+      const top = index === undefined ? 0 : (Number(index) - topIndex) * 100
+      return {
+        top,
+        bottom: top + 100,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 100,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      }
+    },
+  })
+  return () => {
+    if (original !== undefined) {
+      Object.defineProperty(Element.prototype, 'getBoundingClientRect', original)
+    }
+  }
 }
 
 /** An opinion by its position, asserted present — the fixture is fixed. */
@@ -48,18 +150,21 @@ function opinionAt(position: number): ReviewOpinion {
   return opinion
 }
 
-describe('the review desk', () => {
-  it('draws the three columns, and says the data is a fixture', () => {
-    render(<ReviewDeskView />)
+/** The ids the sample round's opinions carry, in order. */
+const IDS = fixtureOpinions.opinions.map((opinion) => opinion.feedback_id)
 
-    expect(screen.getByRole('navigation', { name: 'Opinions' })).toBeInTheDocument()
-    expect(manuscriptPane()).toBeInTheDocument()
+describe('the review desk', () => {
+  it('draws the three columns, and says the data is a fixture', async () => {
+    render(<Desk />)
+
+    expect(opinionList()).toBeInTheDocument()
+    expect(manuscriptColumn()).toBeInTheDocument()
     expect(verdictColumn()).toBeInTheDocument()
-    expect(screen.getByText(/Fixture data/)).toBeInTheDocument()
+    expect(await screen.findByText(/Fixture data/)).toBeInTheDocument()
   })
 
-  it('draws every opinion with its number, its summary and its state', () => {
-    render(<ReviewDeskView />)
+  it('draws every opinion with its number, its summary, its verdict and its place', () => {
+    render(<Desk />)
 
     const list = within(opinionList())
     fixtureOpinions.opinions.forEach((opinion, position) => {
@@ -68,190 +173,507 @@ describe('the review desk', () => {
     })
     // The first opinion's anchor is placed; the fourth is explicitly not.
     expect(list.getByText('¶2')).toBeInTheDocument()
-    expect(list.getByText('unplaced')).toBeInTheDocument()
+    expect(list.getByText(TEXT.review.unplaced)).toBeInTheDocument()
+    // Two opinions are waiting; the other three carry the service's verdicts.
+    expect(list.getAllByText(TEXT.review.chips.open)).toHaveLength(2)
+    expect(list.getByText(TEXT.review.chips.partly_accepted)).toBeInTheDocument()
+    expect(list.getByText(TEXT.review.chips.accepted)).toBeInTheDocument()
+    expect(list.getByText(TEXT.review.chips.rejected)).toBeInTheDocument()
   })
 
   it('draws the manuscript in document order, 1-based', () => {
-    render(<ReviewDeskView />)
+    render(<Desk />)
 
-    const manuscript = within(manuscriptPane())
     for (const paragraph of fixtureManuscript.paragraphs) {
-      expect(manuscript.getByText(paragraph.text)).toBeInTheDocument()
+      const row = manuscriptColumn().querySelector(`[data-paragraph-index="${paragraph.index}"]`)
+      expect(row).not.toBeNull()
+      expect(row).toHaveTextContent(paragraph.text)
     }
   })
 
-  it('starts with the first opinion on the desk, and its paragraph highlighted', () => {
-    render(<ReviewDeskView />)
+  it('starts with the first opinion on the desk, and marks only its paragraph and its anchored text', () => {
+    render(<Desk />)
 
-    const first = opinionAt(0)
-    const active = document.querySelector('.review-desk__opinion-button--active')
+    const active = opinionList().querySelector('[aria-current="true"]')
     expect(active).not.toBeNull()
-    expect(active?.getAttribute('aria-current')).toBe('true')
-    expect(markedParagraphs()).toHaveLength(1)
-    expect(markedParagraphs()[0]?.getAttribute('data-paragraph-index')).toBe(
-      String(first.anchor_paragraph),
-    )
+    expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
+    expect(markedParagraph()?.getAttribute('data-paragraph-index')).toBe('2')
+    // One mark, and it is the first opinion's own anchored text.
+    expect(markedAnchors()).toHaveLength(1)
+    expect(markedAnchors()[0]).toHaveTextContent(opinionAt(0).anchor_text ?? '')
   })
 
-  it("puts the chosen opinion's paragraph at the top of the pane", () => {
-    render(<ReviewDeskView />)
+  it('moves the mark to the opinion that is chosen, and takes it off every other', () => {
+    render(<Desk />)
 
-    const third = opinionAt(2)
-    const buttons = within(opinionList()).getAllByRole('button')
-    fireEvent.click(buttons[2] ?? buttons[0]!)
+    fireEvent.click(rowAt(2))
 
-    // The paragraph is the one the desk marks, and the pane holds it.
-    const pane = manuscriptPane()
-    expect(pane.scrollTop).toBeGreaterThanOrEqual(0)
-    expect(markedParagraphs()).toHaveLength(1)
-    expect(markedParagraphs()[0]?.getAttribute('data-paragraph-index')).toBe(
-      String(third.anchor_paragraph),
-    )
+    const active = opinionList().querySelector('[aria-current="true"]')
+    expect(active).toHaveTextContent(opinionSummary(opinionAt(2)))
+    expect(markedParagraph()?.getAttribute('data-paragraph-index')).toBe('7')
+    expect(markedAnchors()).toHaveLength(1)
+    expect(markedAnchors()[0]).toHaveTextContent(opinionAt(2).anchor_text ?? '')
   })
 
-  it('records a verdict on the desk, and says it is not yet with the service', () => {
-    render(<ReviewDeskView />)
+  it('puts the chosen opinion’s paragraph at the top of the pane', () => {
+    // jsdom lays nothing out, so the paragraphs' offsets are given here: a
+    // paragraph's offset from the top of the document is its index times 100.
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+      configurable: true,
+      get(this: HTMLElement): number {
+        const index = this.dataset.paragraphIndex
+        return index === undefined ? 0 : Number(index) * 100
+      },
+    })
+    try {
+      render(<Desk />)
+      const pane = manuscriptColumn().querySelector('.review-desk__pane')
 
-    fireEvent.click(within(verdictColumn()).getAllByRole('button', { name: 'Reject' })[0]!)
+      fireEvent.click(rowAt(2))
 
-    const status = screen.getByText(/Recorded here/)
-    expect(status).toBeInTheDocument()
-    expect(status).toHaveTextContent('rejected')
-    expect(screen.getByText(/not yet with the service/)).toBeInTheDocument()
-  })
-
-  it('keeps the desk record per opinion, and carries the evidence flag', () => {
-    render(<ReviewDeskView />)
-
-    const verdict = within(verdictColumn())
-    fireEvent.click(verdict.getAllByRole('button', { name: 'Accept' })[0]!)
-    fireEvent.click(verdict.getByLabelText('needs evidence'))
-    const status = screen.getByText(/Recorded here/)
-    expect(status).toHaveTextContent(/needs evidence/)
-
-    // Choosing another opinion leaves the record where it was, and the new
-    // desk shows no unsynced line of its own.
-    fireEvent.click(within(opinionList()).getAllByRole('button')[3]!)
-    expect(screen.queryByText(/Recorded here/)).toBeNull()
-  })
-
-  it("shows the suggestion's two texts side by side, never merged", () => {
-    render(<ReviewDeskView />)
-
-    const first = opinionAt(0)
-    const suggestion = first.suggestion
-    if (suggestion === null) {
-      throw new Error('the first fixture opinion carries a suggestion')
-    }
-    expect(screen.getByText('Current text')).toBeInTheDocument()
-    expect(screen.getByText('Proposed text')).toBeInTheDocument()
-    // The old text also stands in the manuscript, so the pair is read inside
-    // the verdict column's own pair, not off the whole screen.
-    const pair = within(screen.getByLabelText('Suggested rewrite, current and proposed'))
-    expect(pair.getByText(suggestion.old_text)).toBeInTheDocument()
-    expect(pair.getByText(suggestion.new_text)).toBeInTheDocument()
-  })
-
-  it('says when the opinion on the desk carries no suggestion', () => {
-    render(<ReviewDeskView />)
-
-    // The fourth opinion has no suggestion; bring it to the desk.
-    fireEvent.click(within(opinionList()).getAllByRole('button')[3]!)
-    expect(screen.getByText(/carries no suggested rewrite yet/)).toBeInTheDocument()
-  })
-
-  it('shows where an unplaced opinion stands instead of inventing a paragraph', () => {
-    render(<ReviewDeskView />)
-
-    fireEvent.click(within(opinionList()).getAllByRole('button')[3]!)
-    expect(screen.getByText(/not placed in this version/)).toBeInTheDocument()
-  })
-
-  it('shows the ground of a placed opinion: the paragraph and the span', () => {
-    render(<ReviewDeskView />)
-
-    const first = opinionAt(0)
-    expect(
-      screen.getByText(new RegExp(`Anchored to paragraph ${first.anchor_paragraph}`)),
-    ).toBeInTheDocument()
-    // The span itself is the paragraph under the eye, already marked.
-    expect(markedParagraphs()[0]).toHaveTextContent('The winter of 1542 stands as the coldest')
-  })
-})
-
-describe('the suggestion evidence entry', () => {
-  it('draws the evidence the suggestion rests on, beside the paired texts', () => {
-    render(<ReviewDeskView />)
-
-    const column = verdictColumn()
-    const entry = within(column).getByLabelText('Evidence the suggestion rests on')
-    expect(entry).toBeInTheDocument()
-    // The first opinion's suggestion cites one reference; the fixture is
-    // fixed, so the entry shows exactly the reference the contract carries.
-    expect(within(entry).getByText('ev-dossier-04')).toBeInTheDocument()
-  })
-
-  it('says when a suggestion cites no evidence, rather than a blank', () => {
-    render(<ReviewDeskView />)
-
-    // The second opinion's suggestion cites none; the note names that state
-    // instead of leaving a gap where a citation would have been.
-    fireEvent.click(within(opinionList()).getAllByRole('button')[1] ?? opinionList())
-    expect(verdictColumn()).toHaveTextContent(/cites no evidence/)
-  })
-
-  it('renders nothing for an opinion that carries no suggestion yet', () => {
-    render(<ReviewDeskView />)
-
-    // The fourth opinion has no suggestion; its evidence entry is absent
-    // rather than a note about nothing.
-    fireEvent.click(within(opinionList()).getAllByRole('button')[3] ?? opinionList())
-    expect(within(verdictColumn()).queryByLabelText('Evidence the suggestion rests on')).toBeNull()
-    expect(verdictColumn()).not.toHaveTextContent(/cites no evidence/)
-  })
-
-  it('carries the evidence the contract names, in the suggestion it names', () => {
-    // The witness the fixture is the contract: a fixture whose suggestions
-    // drifted from the contract's shape would teach the desk a shape the
-    // service never sends, and the cast in reviewFixture would fail at
-    // compile time rather than mislead a reader.
-    const citing = fixtureOpinions.opinions.find(
-      (opinion) => opinion.suggestion?.evidence_refs.length === 1,
-    )
-    expect(citing?.suggestion?.evidence_refs).toEqual(['ev-dossier-04'])
-    const silent = fixtureOpinions.opinions.find(
-      (opinion) => opinion.suggestion?.evidence_refs.length === 0,
-    )
-    expect(silent?.suggestion?.evidence_refs).toEqual([])
-  })
-})
-
-describe('the paragraph join', () => {
-  it("joins an opinion to its paragraph by equality, the contract's promise", () => {
-    const opinions: ReviewOpinions = fixtureOpinions
-    for (const opinion of opinions.opinions) {
-      if (opinion.anchor_paragraph === null) {
-        expect(opinionAnchoredAt(opinions.opinions, -1)).toBeNull()
-        continue
+      expect(pane?.scrollTop).toBe(700)
+    } finally {
+      if (original !== undefined) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetTop', original)
       }
-      expect(opinionAnchoredAt(opinions.opinions, opinion.anchor_paragraph)?.feedback_id).toBe(
-        opinion.feedback_id,
-      )
     }
   })
 
-  it('answers null when no opinion is anchored to the paragraph', () => {
-    expect(opinionAnchoredAt(fixtureOpinions.opinions, 999)).toBeNull()
+  it('follows the reader’s eye: scrolling to a paragraph makes its opinion the current one', () => {
+    // The reader has scrolled to paragraph 4: paragraphs 1 to 3 are above
+    // the pane's top edge and paragraph 4 is the first one on screen.
+    const restore = scrolledTo(4)
+    try {
+      render(<Desk />)
+      const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
+
+      fireEvent.scroll(pane)
+
+      const active = opinionList().querySelector('[aria-current="true"]')
+      expect(active).toHaveTextContent(opinionSummary(opinionAt(1)))
+    } finally {
+      restore()
+    }
   })
 
-  it('summarises a long comment at the limit, and keeps a short one whole', () => {
-    const long = opinionAt(0)
-    const summary = opinionSummary(long)
-    expect(summary.length).toBeLessThanOrEqual(96)
-    expect(summary.endsWith('…')).toBe(true)
-    // The fourth opinion's text is short, and it is drawn whole.
-    const short = opinionAt(3)
-    expect(opinionSummary(short).length).toBeLessThanOrEqual(96)
-    expect(opinionSummary(short)).toBe(opinionSummary(short).trimEnd())
+  it('leaves the current opinion alone when the paragraph under the eye carries none', () => {
+    // Paragraph 5 has no opinion anchored to it, and the hand stays where
+    // it was: the reader scrolling past a paragraph nobody commented on
+    // should not lose the opinion they were deciding.
+    const restore = scrolledTo(5)
+    try {
+      render(<Desk />)
+      const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
+
+      fireEvent.scroll(pane)
+
+      const active = opinionList().querySelector('[aria-current="true"]')
+      expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
+    } finally {
+      restore()
+    }
+  })
+
+  it('shows the rewrite as what it removes and what it adds, and says who wrote it', () => {
+    render(<Desk />)
+
+    const column = within(verdictColumn())
+    const removed = column.getAllByText((_content, element) => element?.tagName === 'DEL')
+    const added = column.getAllByText((_content, element) => element?.tagName === 'INS')
+    // The sample's first opinion: the word "reconstructed" moves from before
+    // "well below" into a new clause naming the core and the table.
+    expect(removed.map((element) => element.textContent).join('')).toContain('reconstructed')
+    expect(added.map((element) => element.textContent).join('')).toContain('(core 04, table 3)')
+    expect(column.getByText(TEXT.review.legendRemoved)).toBeInTheDocument()
+    expect(column.getByText(TEXT.review.legendAdded)).toBeInTheDocument()
+    // The suggestion's author is the wire's own: `model:…` is the authorised
+    // model.
+    expect(column.getByText(TEXT.review.sourceExternal)).toBeInTheDocument()
+  })
+
+  it('never lets the placeholder’s text pass for the model’s', async () => {
+    fake.reviewReadsAnswer = true
+    const first = fake.reviewOpinions.opinions[0]
+    if (first === undefined || first.suggestion === null) {
+      throw new Error('the sample round’s first opinion carries a suggestion')
+    }
+    first.suggestion.author = 'substitute-model'
+    render(<Desk />)
+
+    const column = within(verdictColumn())
+    expect(await column.findByText(TEXT.review.sourcePlaceholder)).toBeInTheDocument()
+    expect(column.queryByText(TEXT.review.sourceExternal)).toBeNull()
+    // A stand-in cites nothing, and the block says so rather than leaving a
+    // blank where a citation would have been.
+    expect(column.getByText(TEXT.review.citesPlaceholder)).toBeInTheDocument()
+  })
+
+  it('says when an opinion carries no suggested rewrite', () => {
+    render(<Desk />)
+
+    fireEvent.click(rowAt(3))
+
+    expect(within(verdictColumn()).getByText(TEXT.review.rewriteUnplaced)).toBeInTheDocument()
+  })
+
+  it('shows where an opinion is anchored, and the material a suggestion cites', () => {
+    render(<Desk />)
+
+    const column = within(verdictColumn())
+    expect(column.getByText(TEXT.review.anchorLocated(2))).toBeInTheDocument()
+    expect(column.getByText(TEXT.review.cites(1))).toBeInTheDocument()
+    expect(column.getByText('ev-dossier-04')).toBeInTheDocument()
+  })
+
+  it('says a model’s suggestion cites nothing when it cites nothing', () => {
+    render(<Desk />)
+
+    fireEvent.click(rowAt(1))
+
+    expect(within(verdictColumn()).getByText(TEXT.review.citesNone)).toBeInTheDocument()
+  })
+})
+
+describe('the filter', () => {
+  it('answers what is left without scrolling', () => {
+    render(<Desk />)
+
+    const filters = within(opinionList()).getByRole('group', { name: TEXT.review.filter })
+    expect(within(filters).getByRole('button', { name: TEXT.review.all })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(
+      within(filters).getByRole('button', { name: TEXT.review.openCount(2) }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(within(filters).getByRole('button', { name: TEXT.review.openCount(2) }))
+
+    expect(within(opinionList()).getAllByRole('listitem')).toHaveLength(2)
+    expect(rowAt(0)).toBeInTheDocument()
+    expect(rowAt(3)).toBeInTheDocument()
+  })
+
+  it('drops an opinion as soon as it is decided', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+    fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+
+    await waitFor(() => {
+      expect(within(opinionList()).getAllByRole('listitem')).toHaveLength(1)
+    })
+    expect(
+      within(opinionList()).getByRole('button', { name: TEXT.review.openCount(1) }),
+    ).toBeInTheDocument()
+  })
+
+  it('says so when nothing is left, and offers no live verdict buttons', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+    await waitFor(() => {
+      expect(
+        within(opinionList()).getByRole('button', { name: TEXT.review.openCount(1) }),
+      ).toBeInTheDocument()
+    })
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+    await waitFor(() => {
+      expect(
+        within(opinionList()).getByRole('button', { name: TEXT.review.openCount(0) }),
+      ).toBeInTheDocument()
+    })
+
+    fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(0) }))
+
+    expect(within(opinionList()).getByText(TEXT.review.noneOpen)).toBeInTheDocument()
+    expect(within(opinionList()).getByText(TEXT.review.noneOpenWhy(5))).toBeInTheDocument()
+    expect(
+      within(opinionList()).getByRole('button', { name: TEXT.review.applyAndExport }),
+    ).toBeInTheDocument()
+    expect(
+      within(opinionList()).getByRole('button', { name: TEXT.review.showAll }),
+    ).toBeInTheDocument()
+    // No opinion is on screen, so nothing is live to be decided.
+    for (const name of [
+      TEXT.review.accept,
+      TEXT.review.reject,
+      TEXT.review.partly,
+      TEXT.review.needsEvidence,
+    ]) {
+      expect(within(verdictColumn()).getByRole('button', { name })).toBeDisabled()
+    }
+  })
+})
+
+describe('the keyboard', () => {
+  it('walks the rows the list shows, and only those', () => {
+    render(<Desk />)
+    fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
+    const rows = within(opinionList()).getAllByRole('listitem')
+
+    fireEvent.keyDown(rows[0] as HTMLElement, { key: 'j' })
+    expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+      opinionSummary(opinionAt(3)),
+    )
+    expect(document.activeElement).toBe(rowAt(3))
+
+    fireEvent.keyDown(rows[1] as HTMLElement, { key: 'k' })
+    expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+      opinionSummary(opinionAt(0)),
+    )
+    // The decided opinions are not in the filtered list, and J does not walk
+    // onto them: a decision cannot be taken on an opinion the reader cannot
+    // see.
+    fireEvent.keyDown(rows[0] as HTMLElement, { key: 'k' })
+    expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+      opinionSummary(opinionAt(0)),
+    )
+  })
+})
+
+describe('the four verdicts', () => {
+  it('are posted with the body the service’s own shape names', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+
+    expect(decisionBodies()[0]).toEqual({
+      project_id: 'proj-lc-p4-cap',
+      feedback_id: IDS[0],
+      verdict: 'accepted',
+      operator: 'user',
+      needs_evidence: false,
+    })
+    // The round is read again, and the chip is the service's row rather than
+    // this page's note of the click.
+    await waitFor(() => {
+      expect(within(rowAt(0)).getByText(TEXT.review.chips.accepted)).toBeInTheDocument()
+    })
+  })
+
+  it('mark an opinion as waiting on evidence with the contract’s pending verdict', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+
+    fireEvent.click(
+      within(verdictColumn()).getByRole('button', { name: TEXT.review.needsEvidence }),
+    )
+
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+    expect(decisionBodies()[0]).toMatchObject({ verdict: 'pending', needs_evidence: true })
+    await waitFor(() => {
+      expect(within(rowAt(0)).getByText(TEXT.review.chips.needs_evidence)).toBeInTheDocument()
+    })
+  })
+
+  it('do not offer to accept a rewrite nobody made', () => {
+    render(<Desk />)
+
+    fireEvent.click(rowAt(3))
+
+    const column = within(verdictColumn())
+    expect(column.getByRole('button', { name: TEXT.review.accept })).toBeDisabled()
+    expect(column.getByRole('button', { name: TEXT.review.partly })).toBeDisabled()
+    expect(column.getByRole('button', { name: TEXT.review.reject })).toBeEnabled()
+    expect(column.getByText(TEXT.review.meanNoSuggestion)).toBeInTheDocument()
+  })
+
+  it('hand the position to the next opinion still waiting', () => {
+    render(<Desk />)
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+
+    expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+      opinionSummary(opinionAt(3)),
+    )
+  })
+
+  it('are kept per opinion while the service holds none, and say where they live', async () => {
+    render(<Desk />)
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+    await settled()
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+    await settled()
+
+    expect(within(rowAt(0)).getByText(TEXT.review.chips.accepted)).toBeInTheDocument()
+    expect(within(rowAt(3)).getByText(TEXT.review.chips.rejected)).toBeInTheDocument()
+    // The opinion on the desk now is the rejected one, and the tray says
+    // what that means and where the record is.
+    const column = within(verdictColumn())
+    expect(column.getByText(TEXT.review.meanRejected)).toBeInTheDocument()
+    expect(column.getByText(TEXT.review.heldHere)).toBeInTheDocument()
+  })
+
+  it('are withdrawn when the service refuses the verdict, and the refusal is shown', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+    // The store no longer holds the opinion the row names.
+    fake.reviewOpinions.opinions = fake.reviewOpinions.opinions.filter(
+      (opinion) => opinion.feedback_id !== IDS[0],
+    )
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+
+    const alert = await within(verdictColumn()).findByRole('alert')
+    expect(alert).toHaveTextContent('feedback_not_found')
+    // The opinion's stored verdict stands: nothing, and the chip says so.
+    expect(within(rowAt(0)).getByText(TEXT.review.chips.open)).toBeInTheDocument()
+    // A verdict that was never made is not on offer to be taken back.
+    expect(undoStrip()).toHaveTextContent('')
+  })
+})
+
+describe('taking a decision back', () => {
+  it('is offered under the buttons, and writes the previous verdict again', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+    expect(undoStrip()).toHaveTextContent(TEXT.review.undoStrip(TEXT.review.chips.accepted, 1))
+    expect(within(undoStrip()).getByRole('button', { name: TEXT.review.undo })).toBeInTheDocument()
+
+    fireEvent.click(within(undoStrip()).getByRole('button', { name: TEXT.review.undo }))
+
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(2)
+    })
+    // There was no verdict before, so the opinion goes back to waiting.
+    expect(decisionBodies()[1]).toMatchObject({
+      feedback_id: IDS[0],
+      verdict: 'pending',
+      needs_evidence: false,
+    })
+    await waitFor(() => {
+      expect(within(rowAt(0)).getByText(TEXT.review.chips.open)).toBeInTheDocument()
+    })
+    expect(
+      within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }),
+    ).toBeInTheDocument()
+  })
+
+  it('puts the opinion the decision was on back on the desk', async () => {
+    render(<Desk />)
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+    await settled()
+
+    fireEvent.click(within(undoStrip()).getByRole('button', { name: TEXT.review.undo }))
+
+    expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+      opinionSummary(opinionAt(0)),
+    )
+    expect(within(rowAt(0)).getByText(TEXT.review.chips.open)).toBeInTheDocument()
+  })
+
+  it('answers the U key as well as the strip', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+
+    fireEvent.keyDown(screen.getByRole('region', { name: TEXT.review.label }), { key: 'u' })
+
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(2)
+    })
+    expect(undoStrip()).toHaveTextContent('')
+  })
+
+  it('are not offered once the seconds have passed', () => {
+    vi.useFakeTimers()
+    try {
+      render(<Desk />)
+      fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+      expect(undoStrip()).toHaveTextContent(TEXT.review.undoStrip(TEXT.review.chips.rejected, 1))
+
+      act(() => {
+        vi.advanceTimersByTime(6000)
+      })
+
+      expect(undoStrip()).toHaveTextContent('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is not on offer while the verdict is still on its way to the service', () => {
+    // The strip is there, and its button stands down with the others until
+    // the request has landed: a second write while the first is in flight
+    // would be a second verdict.
+    render(<Desk />)
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+
+    expect(within(undoStrip()).getByRole('button', { name: TEXT.review.undo })).toBeDisabled()
+  })
+
+  it('does not move the buttons: the strip keeps its place when there is nothing to take back', () => {
+    render(<Desk />)
+
+    const accept = within(verdictColumn()).getByRole('button', { name: TEXT.review.accept })
+    const before = accept.getBoundingClientRect()
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+
+    const after = within(verdictColumn())
+      .getByRole('button', { name: TEXT.review.reject })
+      .getBoundingClientRect()
+    expect(after.height).toBe(before.height)
+  })
+})
+
+describe('the list keeps its place', () => {
+  it('when a decision redraws it', () => {
+    render(<Desk />)
+    const list = opinionList().querySelector('.review-desk__opinions') as HTMLElement
+    list.scrollTop = 40
+
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
+
+    expect(list.scrollTop).toBe(40)
+  })
+})
+
+describe('the contract’s join', () => {
+  it('is the paragraph equality, so the two columns meet', () => {
+    const opinion = opinionAt(0)
+    expect(opinionAnchoredAt(fixtureOpinions.opinions, opinion.anchor_paragraph ?? 0)).toBe(opinion)
+    expect(opinionAnchoredAt(fixtureOpinions.opinions, 5)).toBeNull()
+  })
+
+  it('reads the first paragraph still on screen, and nothing when none is', () => {
+    const boxes = [
+      { index: 1, top: -200, bottom: -100 },
+      { index: 2, top: -100, bottom: 0 },
+      { index: 3, top: 0, bottom: 100 },
+      { index: 4, top: 100, bottom: 200 },
+    ]
+    expect(paragraphInView(boxes)).toBe(3)
+    expect(
+      paragraphInView([
+        { index: 1, top: -200, bottom: -100 },
+        { index: 2, top: -100, bottom: 0 },
+      ]),
+    ).toBeNull()
   })
 })

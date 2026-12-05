@@ -133,6 +133,81 @@
   /* --- The monospace face, for a hash or an identifier ------------ */
 
   --labcairn-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* --- The desktop frame ------------------------------------------
+   *
+   * What a window needs and a page never had: a ground for the work
+   * area, three inks, one accent for where the reader is, the washes and
+   * lines the status hues are drawn with, a glass surface for the top bar
+   * and an elevation ladder of three. The roles and their values are the
+   * design's own (`docs/design/ui-spec-2026-12-05.md` §5.2), measured on
+   * the prototype at version 5 in both themes.
+   *
+   * **The four status hues are not restated.** `ok`, `warn`, `danger` and
+   * `muted` already exist above; the desktop adds the washes and lines they
+   * are drawn with and refers to the hues by the names they already have.
+   */
+  --labcairn-canvas: #f4f4f2;
+  --labcairn-surface: #ffffff;
+  --labcairn-glass: rgb(255 255 255 / 76%);
+  --labcairn-fill: #f6f6f4;
+  --labcairn-fill-2: #ededeb;
+  --labcairn-line: #e3e3df;
+  --labcairn-line-2: #d0d0ca;
+  --labcairn-ink: #17171a;
+  --labcairn-ink-2: #4b4b53;
+  --labcairn-ink-3: #6b6b74;
+  --labcairn-on-ink: #ffffff;
+
+  --labcairn-accent: #2f55d4;
+  --labcairn-accent-ink: #2545b4;
+  --labcairn-accent-wash: #e9eefc;
+  --labcairn-accent-line: #b7c6f4;
+  --labcairn-on-accent: #ffffff;
+
+  --labcairn-ok-wash: #e7f4ec;
+  --labcairn-ok-line: #b2dbc1;
+  --labcairn-warn-wash: #fdf1df;
+  --labcairn-warn-line: #eecb95;
+  --labcairn-danger-wash: #fdeceb;
+  --labcairn-danger-line: #f2bab5;
+
+  --labcairn-shadow-card: 0 1px 2px rgb(17 17 20 / 5%);
+  --labcairn-shadow-popover:
+    0 10px 28px -8px rgb(17 17 20 / 14%), 0 2px 6px -1px rgb(17 17 20 / 6%);
+  --labcairn-shadow-sheet:
+    0 28px 60px -16px rgb(17 17 20 / 24%), 0 6px 16px -4px rgb(17 17 20 / 10%);
+
+  /* The motion scale: three durations, one easing, one spring for the two
+   * things that may overshoot (ui-spec §6.3). */
+  --labcairn-duration-1: 120ms;
+  --labcairn-duration-2: 220ms;
+  --labcairn-duration-3: 360ms;
+  --labcairn-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --labcairn-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+
+  /* Type: the three steps the desktop adds (ui-spec §5.3). `body` is the
+   * manuscript and the comment at 15px; `title` is a section heading at
+   * 20px; `screen` is a screen's title at 24px. `caption` is the 13px
+   * floor Chinese glyphs need, which the page's two smallest steps sit
+   * under. */
+  --labcairn-text-caption: 0.8125rem;
+  --labcairn-text-body: 0.9375rem;
+  --labcairn-text-title: 1.25rem;
+  --labcairn-text-screen: 1.5rem;
+
+  /* Space: 20px, the one step the design's upper four hold that the
+   * ten-step scale did not (ui-spec §5.4). */
+  --labcairn-space-6b: 1.25rem;
+
+  /* The layout's constants: the top bar's height and the widths of the
+   * review columns, the sheet and the popover (ui-spec §5.4). */
+  --labcairn-topbar-height: 56px;
+  --labcairn-col-opinions: 280px;
+  --labcairn-col-manuscript: 540px;
+  --labcairn-col-decision: 380px;
+  --labcairn-sheet-width: 440px;
+  --labcairn-popover-width: 344px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -149,5 +224,38 @@
     --labcairn-info: #7fb2d9;
 
     --labcairn-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+
+    /* The desktop frame's roles, dark scheme. The accent and the danger
+     * colour are pale here, so the text on the accent is the dark ground
+     * and not white: white on `#8fa8ff` is 2.3:1 and `#111113` on it is
+     * 8.5:1 (ui-spec §5.2). */
+    --labcairn-canvas: #111113;
+    --labcairn-surface: #19191c;
+    --labcairn-glass: rgb(25 25 28 / 78%);
+    --labcairn-fill: #202024;
+    --labcairn-fill-2: #28282d;
+    --labcairn-line: #2c2c31;
+    --labcairn-line-2: #3c3c44;
+    --labcairn-ink: #ececea;
+    --labcairn-ink-2: #b9b9b6;
+    --labcairn-ink-3: #9a9a98;
+    --labcairn-on-ink: #111113;
+
+    --labcairn-accent: #8fa8ff;
+    --labcairn-accent-ink: #a9bcff;
+    --labcairn-accent-wash: #1b2340;
+    --labcairn-accent-line: #33427a;
+    --labcairn-on-accent: #111113;
+
+    --labcairn-ok-wash: #14261c;
+    --labcairn-ok-line: #254a35;
+    --labcairn-warn-wash: #2b2110;
+    --labcairn-warn-line: #57411d;
+    --labcairn-danger-wash: #2f1a18;
+    --labcairn-danger-line: #5e2c27;
+
+    --labcairn-shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+    --labcairn-shadow-popover: 0 10px 28px -8px rgb(0 0 0 / 55%), 0 2px 6px -1px rgb(0 0 0 / 40%);
+    --labcairn-shadow-sheet: 0 28px 60px -16px rgb(0 0 0 / 70%), 0 6px 16px -4px rgb(0 0 0 / 50%);
   }
 }

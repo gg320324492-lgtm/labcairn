@@ -1,0 +1,192 @@
+/* 你的文稿 — the manuscript list.
+ *
+ * A heading with the counts that need attention, the open manuscript as one
+ * card, and one row for each of the other manuscripts. The card's body is
+ * the advisor's next undecided comment, because that is the first thing the
+ * reader wants: what the advisor said.
+ */
+
+.manuscripts {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--labcairn-space-8) var(--labcairn-space-6) var(--labcairn-space-10);
+}
+
+.manuscripts__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  margin-bottom: var(--labcairn-space-6);
+}
+
+.manuscripts__title {
+  font-size: var(--labcairn-text-screen);
+}
+
+.manuscripts__summary {
+  display: flex;
+  gap: var(--labcairn-space-3);
+}
+
+/* A count that needs attention is a button: it takes the reader to the
+ * thing it counts. */
+.manuscripts__count {
+  padding: var(--labcairn-space-2) var(--labcairn-space-4);
+  border: 1px solid var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--labcairn-surface);
+  color: var(--labcairn-ink-2);
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  cursor: pointer;
+  transition:
+    border-color var(--labcairn-duration-1) var(--labcairn-ease),
+    color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.manuscripts__count:hover {
+  border-color: var(--labcairn-accent);
+  color: var(--labcairn-accent-ink);
+}
+
+.manuscripts__count--danger {
+  border-color: var(--labcairn-danger-line);
+  background: var(--labcairn-danger-wash);
+  color: var(--labcairn-danger);
+}
+
+.manuscripts__card {
+  padding: var(--labcairn-space-7);
+  border: 1px solid var(--labcairn-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-surface);
+  box-shadow: var(--labcairn-shadow-card);
+}
+
+.manuscripts__card-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--labcairn-space-4);
+}
+
+.manuscripts__card-name {
+  font-size: var(--labcairn-text-lg);
+}
+
+.manuscripts__card-meta {
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-sm);
+}
+
+.manuscripts__card-chip {
+  margin-left: auto;
+  padding: 0 var(--labcairn-space-3);
+  border: 1px solid var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  color: var(--labcairn-ink-2);
+  font-size: var(--labcairn-text-caption);
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.manuscripts__card-chip--danger {
+  border-color: var(--labcairn-danger-line);
+  background: var(--labcairn-danger-wash);
+  color: var(--labcairn-danger);
+}
+
+.manuscripts__card-reason {
+  margin-top: var(--labcairn-space-4);
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border-left: 3px solid var(--labcairn-danger);
+  background: var(--labcairn-danger-wash);
+  font-size: var(--labcairn-text-sm);
+}
+
+.manuscripts__card-comment-label {
+  margin-top: var(--labcairn-space-5);
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
+.manuscripts__card-comment {
+  margin: var(--labcairn-space-2) 0 0;
+  padding-left: var(--labcairn-space-4);
+  border-left: 3px solid var(--labcairn-accent-line);
+  font-size: var(--labcairn-text-lg);
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.manuscripts__card-note,
+.manuscripts__status {
+  margin-top: var(--labcairn-space-5);
+  color: var(--labcairn-ink-2);
+  font-size: var(--labcairn-text-sm);
+}
+
+.manuscripts__primary {
+  height: 42px;
+  margin-top: var(--labcairn-space-6);
+  padding: 0 var(--labcairn-space-7);
+  border: 1px solid var(--labcairn-ink);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-ink);
+  color: var(--labcairn-on-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-body);
+  font-weight: var(--labcairn-weight-bold);
+  cursor: pointer;
+  transition: background-color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.manuscripts__primary:hover {
+  background: var(--labcairn-ink-2);
+}
+
+.manuscripts__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manuscripts__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-4) 0;
+  border-bottom: 1px solid var(--labcairn-line);
+}
+
+.manuscripts__row-name {
+  font-size: var(--labcairn-text-md);
+}
+
+.manuscripts__row-meta {
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
+.manuscripts__row .button {
+  margin-left: auto;
+}
+
+.manuscripts__none {
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-sm);
+}
+
+/* The other manuscripts are a section of this list, not a boxed panel: the
+ * frame every section is drawn in still says when its read is pending, has
+ * failed or is empty. */
+.manuscripts .panel {
+  margin: var(--labcairn-space-8) 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.manuscripts .panel__title {
+  font-size: var(--labcairn-text-title);
+}

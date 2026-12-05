@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TEXT } from '../app/strings'
+import { useReviewRound } from '../app/useReviewRound'
 import { QUALITY_REPORT_FIXTURE } from '../test/fakeApi'
 import { DeliveryCenterView } from './DeliveryCenterView'
 import { fixtureDeliverablesExport, fixturePreview } from './deliveryFixture'
@@ -41,6 +44,10 @@ let cancelAnswer: unknown = {
  */
 let holdApply = false
 let releaseApply: (() => void) | null = null
+/** The paths the screen asked for, in order. */
+let asked: string[] = []
+/** What the screen says when a cancellation has been accepted. */
+const CANCEL_ACCEPTED = new RegExp(TEXT.apply.cancelAccepted(true))
 /** The refusal body a non-200 apply answers with; unset means the plain one. */
 let applyRefusalBody: { reason: string; message: string } | null = null
 
@@ -96,6 +103,7 @@ beforeEach(() => {
   }
   holdApply = false
   releaseApply = null
+  asked = []
   applyRefusalBody = null
   vi.stubGlobal(
     'fetch',
@@ -104,6 +112,7 @@ beforeEach(() => {
       const url = (
         typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       ).replace(/^\/api/, '')
+      asked.push(url)
       if (url.startsWith('/review/preview')) {
         return jsonResponse(previewStatus, previewAnswer)
       }
@@ -137,70 +146,113 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The screen under the frame: the frame reads the round, and hands it in. */
+function Centre(): JSX.Element {
+  return (
+    <DeliveryCenterView
+      round={useReviewRound()}
+      onOpenReview={() => {
+        /* the tests here do not leave the screen */
+      }}
+    />
+  )
+}
+
+/** The apply button. */
+function applyButton(): HTMLElement {
+  return screen.getByRole('button', { name: TEXT.apply.apply })
+}
+
+/**
+ * Wait for the round to be known and the preview to have been measured.
+ *
+ * The screen asks the service for nothing until the frame's round read has
+ * landed, so the preview's own read comes after it; the apply button
+ * standing up is the measure that both have happened.
+ */
+async function measured(): Promise<void> {
+  await waitFor(() => {
+    expect(applyButton()).toBeEnabled()
+  })
+}
+
 /** Commit the round, the way the desk's operator does. */
 async function applyTheRound(): Promise<void> {
-  await screen.findByRole('region', { name: 'Apply preview' })
-  fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
-  await screen.findByText(/bound by dossier/)
+  await measured()
+  fireEvent.click(applyButton())
+  // The apply's answer names the version it published, and that version is
+  // drawn beside the button it has disabled.
+  await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
 }
 
 describe('the delivery centre', () => {
   it('draws the preview first: counts, affected paragraphs, edits and digests', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    const preview = await screen.findByRole('region', { name: 'Apply preview' })
+    const preview = await screen.findByRole('region', { name: TEXT.apply.preview })
+    await measured()
     expect(preview.getAttribute('data-applied')).toBe('3')
     expect(preview.getAttribute('data-pending')).toBe('1')
     expect(preview.getAttribute('data-rejected')).toBe('1')
-    expect(screen.getByText(/Affected paragraphs: ¶2, ¶4, ¶7/)).toBeInTheDocument()
-    // The two texts of one change stand side by side, never merged.
-    expect(screen.getByText(/varve counting across the entire/)).toBeInTheDocument()
-    expect(screen.getByText(/the 1823–1826 interval is interpolated/)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(TEXT.apply.willWrite(3, 3)))).toBeInTheDocument()
+    // The change is marked as what it removes and what it adds; the two
+    // texts are never merged into one unmarked sentence. Reading the marks
+    // back gives the old text, and reading the additions gives the new one.
+    const second = preview.querySelectorAll('.apply-screen__change-text')[1]
+    const marked = (selector: string): string =>
+      [...(second?.querySelectorAll(selector) ?? [])].map((element) => element.textContent).join('')
+    expect(marked('span, del')).toBe(fixturePreview.edits[1]?.old_text)
+    expect(marked('span, ins')).toBe(fixturePreview.edits[1]?.new_text)
     // The digests the committed apply will publish are named up front.
-    expect(screen.getByText(`${fixturePreview.marked_sha256.slice(0, 16)}…`)).toBeInTheDocument()
+    expect(screen.getByText(`${fixturePreview.marked_sha256.slice(0, 12)}…`)).toBeInTheDocument()
   })
 
   it('stands the apply button down until the preview has landed', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     // While the measure is in flight, the button is disabled — a round is
     // never committed before its preview.
-    const apply = screen.getByRole('button', { name: 'Apply the approved set' })
+    const apply = applyButton()
     expect(apply).toBeDisabled()
-    await screen.findByRole('region', { name: 'Apply preview' })
+    await measured()
     expect(apply).toBeEnabled()
   })
 
   it('commits the round with the service and names the binding it got back', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     await applyTheRound()
 
-    expect(screen.getByText(/output version/)).toHaveTextContent('ver-applied-05')
-    expect(screen.getByText(/bound by dossier/)).toHaveTextContent('dossier-1')
+    expect(
+      screen.getByText('ver-applied-05', { selector: '[data-output-version]' }),
+    ).toBeInTheDocument()
 
     // The four deliverables appear once the round is bound, addressed by the
     // dossier the apply named.
     await waitFor(() => {
-      expect(screen.getByLabelText('Deliverables')).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: TEXT.apply.deliverables })).toHaveTextContent(
+        'deliverables/binding-sample-marked.docx',
+      )
     })
-    expect(screen.getByText(/dossier-1/)).toBeInTheDocument()
+    expect(
+      asked.some((url) => url.startsWith('/review/deliverables') && url.includes('dossier-1')),
+    ).toBe(true)
   })
 
   it('shows the service refusal when the apply is declined', async () => {
     applyStatus = 403
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    await screen.findByRole('region', { name: 'Apply preview' })
-    fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
+    await measured()
+    fireEvent.click(applyButton())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/The service refused that/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(new RegExp(TEXT.apply.refused))
     // The service's own sentence, not the centre's summary of it: that no
     // review decision stands is the fact a reader acts on.
     expect(screen.getByRole('alert')).toHaveTextContent(
       /no review decision stands for this round\./,
     )
-    expect(screen.queryByText(/bound by dossier/)).toBeNull()
+    expect(screen.queryByText('ver-applied-05', { selector: '[data-output-version]' })).toBeNull()
   })
 
   it('draws the apply refusal’s reason code beside its message', async () => {
@@ -209,10 +261,10 @@ describe('the delivery centre', () => {
       reason: 'arguments_invalid',
       message: 'no review decision stands for this round.',
     }
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    await screen.findByRole('region', { name: 'Apply preview' })
-    fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
+    await measured()
+    fireEvent.click(applyButton())
 
     // **The code is drawn, because the code is what a reader branches on.**
     // The service's refusal carries two fields — a machine-readable reason
@@ -235,11 +287,11 @@ describe('the delivery centre', () => {
       message: 'no apply round for this project is running, so there is nothing to cancel.',
     }
     holdApply = true
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    await screen.findByRole('region', { name: 'Apply preview' })
-    fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
-    const cancel = await screen.findByRole('button', { name: 'Cancel' })
+    await measured()
+    fireEvent.click(applyButton())
+    const cancel = await screen.findByRole('button', { name: TEXT.apply.cancel })
     fireEvent.click(cancel)
 
     // The same rule as the apply's own refusal: the code is drawn beside the
@@ -256,7 +308,7 @@ describe('the delivery centre', () => {
       reason: 'arguments_invalid',
       message: 'no review decision stands for this round.',
     }
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     // **The refusal reaches the screen.** The preview used to fall back to
     // the sample whatever the service said, so the centre drew the sample's
@@ -264,8 +316,11 @@ describe('the delivery centre', () => {
     // truth was that the service answered and declined. The service's own
     // preview refuses a round nobody reviewed, so this is a real answer it
     // gives.
-    const preview = await screen.findByRole('region', { name: 'Apply preview' })
-    expect(preview).toHaveTextContent(/The service refused the preview:/)
+    const preview = await screen.findByRole('region', { name: TEXT.apply.preview })
+    await waitFor(() => {
+      expect(preview).toHaveAttribute('data-refused', 'true')
+    })
+    expect(preview).toHaveTextContent(new RegExp(TEXT.apply.previewRefused))
     expect(preview).toHaveTextContent(/no review decision stands for this round\./)
     // The reason code is drawn with the message, the way the workbench draws
     // a refusal everywhere else: a reader who has to tell this refusal from
@@ -279,17 +334,19 @@ describe('the delivery centre', () => {
       reason: 'arguments_invalid',
       message: 'no review decision stands for this round.',
     }
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    const preview = await screen.findByRole('region', { name: 'Apply preview' })
+    const preview = await screen.findByRole('region', { name: TEXT.apply.preview })
+    await waitFor(() => {
+      expect(preview).toHaveAttribute('data-refused', 'true')
+    })
     // **A refused preview draws the refusal and no counts.** The sample's
     // counts are a measurement the service never made about a round it never
     // cleared — and the service says so itself: a preview that answered
     // "nothing will change, you are clear to apply" about a round the apply
     // would refuse would be a preview that lied by omission.
-    expect(preview).not.toHaveTextContent('3 applied')
+    expect(screen.queryByText(new RegExp(TEXT.apply.willWrite(3, 3)))).toBeNull()
     expect(preview.getAttribute('data-applied')).toBeNull()
-    expect(screen.queryByText(/Affected paragraphs/)).toBeNull()
     // The note does not claim the fixture either: the service refused, so the
     // centre is drawing neither live data nor a sample measurement.
     expect(screen.queryByText(/Live data/)).toBeNull()
@@ -304,45 +361,44 @@ describe('the delivery centre', () => {
     // centre's note tells them apart.
     previewStatus = 500
     previewAnswer = { detail: 'the service is not answering on this port.' }
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     // The failure is not a refusal, so it carries no reason code — and the
     // sample's counts stand in for the measurement nobody could make.
-    const preview = await screen.findByRole('region', { name: 'Apply preview' })
-    expect(preview).toHaveTextContent('3 applied')
+    const preview = await screen.findByRole('region', { name: TEXT.apply.preview })
+    await measured()
+    expect(screen.getByText(new RegExp(TEXT.apply.willWrite(3, 3)))).toBeInTheDocument()
     expect(preview.getAttribute('data-applied')).toBe('3')
     expect(screen.getByText(/Fixture data/)).toBeInTheDocument()
   })
 
   it('shows the cancel button only while the apply is running, and it asks the route', async () => {
     holdApply = true
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     // Before the round runs, there is nothing to cancel: the button is not
     // on the page at all, and its absence is the honest answer.
-    await screen.findByRole('region', { name: 'Apply preview' })
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    await measured()
+    expect(screen.queryByRole('button', { name: TEXT.apply.cancel })).toBeNull()
 
     // While the apply runs, the operator can ask it to stop — the click is
     // the cancellation request, and it names the apply's own route.
-    const apply = screen.getByRole('button', { name: 'Apply the approved set' })
+    const apply = applyButton()
     fireEvent.click(apply)
-    const cancel = await screen.findByRole('button', { name: 'Cancel' })
+    const cancel = await screen.findByRole('button', { name: TEXT.apply.cancel })
     expect(cancel).toBeEnabled()
     fireEvent.click(cancel)
 
     // The answer is about the request: the stop takes effect at the round's
     // next checkpoint, and the centre says so rather than staying quiet.
-    expect(
-      await screen.findByText(/takes effect at the round's next checkpoint/),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(await screen.findByText(CANCEL_ACCEPTED)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.apply.cancel })).toBeDisabled()
 
     // The round's own answer still lands, and the window closes with it.
     releaseApply?.()
-    await screen.findByText(/bound by dossier/)
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
-    expect(screen.queryByText(/takes effect at the round's next checkpoint/)).toBeNull()
+    await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
+    expect(screen.queryByRole('button', { name: TEXT.apply.cancel })).toBeNull()
+    expect(screen.queryByText(CANCEL_ACCEPTED)).toBeNull()
   })
 
   it('shows a cancelled round as cancelled, not failed', async () => {
@@ -358,26 +414,26 @@ describe('the delivery centre', () => {
         'had not spent remain granted.',
     }
     holdApply = true
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    await screen.findByRole('region', { name: 'Apply preview' })
-    fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
+    await measured()
+    fireEvent.click(applyButton())
 
     // The cancellation rides along with the apply's own refusal — a page
     // asks for the stop while the round is out, and the round answers that
     // it stopped, in the service's own `apply_cancelled`.
-    const cancel = await screen.findByRole('button', { name: 'Cancel' })
+    const cancel = await screen.findByRole('button', { name: TEXT.apply.cancel })
     fireEvent.click(cancel)
-    await screen.findByText(/takes effect at the round's next checkpoint/)
+    await screen.findByText(CANCEL_ACCEPTED)
     releaseApply?.()
-    await screen.findByText(/Round cancelled/)
+    await screen.findByText(new RegExp(TEXT.apply.cancelled))
 
     // The apply's answer lands as the cancellation state — its own voice,
     // not the "the service refused that" failure line.
-    expect(screen.getByText(/stopped at its publication checkpoint/)).toBeInTheDocument()
-    expect(screen.getByText(/approvals it had not spent are still granted/)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp('在发布检查点停止'))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp('尚未使用的批准仍然有效'))).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByText(/bound by dossier/)).toBeNull()
+    expect(screen.queryByText('ver-applied-05', { selector: '[data-output-version]' })).toBeNull()
   })
 
   it('shows the service refusal of a cancel with nothing to cancel', async () => {
@@ -390,21 +446,21 @@ describe('the delivery centre', () => {
         'standing order for the next one.',
     }
     holdApply = true
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    await screen.findByRole('region', { name: 'Apply preview' })
-    fireEvent.click(screen.getByRole('button', { name: 'Apply the approved set' }))
-    const cancel = await screen.findByRole('button', { name: 'Cancel' })
+    await measured()
+    fireEvent.click(applyButton())
+    const cancel = await screen.findByRole('button', { name: TEXT.apply.cancel })
     fireEvent.click(cancel)
 
     // The refusal is the answer, and the round's own state is unchanged.
     expect(await screen.findByRole('alert')).toHaveTextContent(/no apply round/)
-    expect(screen.queryByText(/takes effect at the round's next checkpoint/)).toBeNull()
+    expect(screen.queryByText(CANCEL_ACCEPTED)).toBeNull()
     releaseApply?.()
   })
 
   it('says when the data is a fixture, and says what that costs', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     expect(await screen.findByText(/Fixture data/)).toBeInTheDocument()
     expect(screen.getByText(/save fixture bytes/)).toBeInTheDocument()
@@ -413,28 +469,28 @@ describe('the delivery centre', () => {
 
 describe('the four deliverables', () => {
   it('draw all four kinds with their paths, sizes and digests', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     await applyTheRound()
-    const exportPanel = await screen.findByLabelText('Deliverables')
+    const exportPanel = await screen.findByRole('region', { name: TEXT.apply.deliverables })
 
     for (const kind of ['marked', 'clean', 'response_table', 'quality_report']) {
       const row = exportPanel.querySelector(`[data-deliverable-kind="${kind}"]`)
       expect(row).not.toBeNull()
-      expect(row?.className).not.toContain('delivery__deliverable--missing')
+      expect(row?.className).not.toContain('apply-screen__deliverable--missing')
     }
     expect(
       within(exportPanel).getByText('deliverables/binding-sample-marked.docx'),
     ).toBeInTheDocument()
     expect(within(exportPanel).getByText('deliverables/response-table.md')).toBeInTheDocument()
-    expect(within(exportPanel).getAllByText(/bytes · sha256/)).toHaveLength(4)
+    expect(within(exportPanel).getAllByText(/字节 · sha256/)).toHaveLength(4)
   })
 
   it('export by decoding the wire bytes and handing them to the browser', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     await applyTheRound()
-    const exportPanel = await screen.findByLabelText('Deliverables')
+    const exportPanel = await screen.findByRole('region', { name: TEXT.apply.deliverables })
 
     const anchors: { download: string; href: string }[] = []
     const revoked: string[] = []
@@ -459,14 +515,16 @@ describe('the four deliverables', () => {
     document.body.removeChild = <T extends Node>(node: T): T => realRemove(node)
 
     try {
-      fireEvent.click(within(exportPanel).getAllByRole('button', { name: 'Export' })[0]!)
+      fireEvent.click(within(exportPanel).getAllByRole('button', { name: TEXT.apply.export })[0]!)
 
       // The download is the wire's base64, decoded, named by the path's tail.
       expect(anchors).toHaveLength(1)
       expect(anchors[0]?.download).toBe('binding-sample-marked.docx')
       expect(anchors[0]?.href).toContain('blob:fixture')
       expect(revoked).toEqual(['blob:fixture'])
-      expect(within(exportPanel).getAllByRole('button', { name: 'Saved' })[0]).toBeInTheDocument()
+      expect(
+        within(exportPanel).getAllByRole('button', { name: TEXT.apply.exportAgain })[0],
+      ).toBeInTheDocument()
     } finally {
       URL.createObjectURL = (blob: Blob): string => URL.createObjectURL(blob)
       URL.revokeObjectURL = (url: string): void => URL.revokeObjectURL(url)
@@ -489,22 +547,22 @@ describe('the four deliverables', () => {
  */
 describe('the quality report', () => {
   it('draws nothing measured before a round is applied', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
-    await screen.findByRole('region', { name: 'Apply preview' })
+    await screen.findByRole('region', { name: TEXT.apply.preview })
 
-    const panel = screen.getByRole('region', { name: 'Quality report' })
-    expect(within(panel).getByText(/no manifest to measure/)).toBeInTheDocument()
-    // Six verdicts were never drawn, because none were asked for.
-    expect(within(panel).queryAllByRole('listitem')).toHaveLength(0)
+    // Nothing has been committed, so there is no manifest to measure — and
+    // the screen draws no quality panel rather than one whose only content
+    // is that nothing was measured.
+    expect(screen.queryByRole('region', { name: TEXT.apply.quality })).toBeNull()
   })
 
   it('asks the six checks by the dossier the apply named and draws each verdict', async () => {
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     await applyTheRound()
 
-    const panel = await screen.findByRole('region', { name: 'Quality report' })
+    const panel = await screen.findByRole('region', { name: TEXT.apply.quality })
     // One <li> per check, plus the failing check's fact rows. The check
     // rows carry their names; the fact rows are nested inside them.
     const checks = within(panel)
@@ -523,7 +581,7 @@ describe('the quality report', () => {
     ])
     // The failing check is marked as failing, twice over: the structured
     // flag and the text a person reads.
-    const failed = within(panel).getAllByText('FAILED')
+    const failed = within(panel).getAllByText(TEXT.apply.checkFailed)
     expect(failed).toHaveLength(1)
     const failingRow = checks[2] as HTMLElement
     expect(failingRow.getAttribute('data-passed')).toBe('false')
@@ -532,10 +590,10 @@ describe('the quality report', () => {
     expect(
       within(failingRow).getByText(/An edit landed outside the paragraphs/),
     ).toBeInTheDocument()
-    expect(within(failingRow).getByText(/opinion fb-method/)).toBeInTheDocument()
-    expect(within(failingRow).getByText(/paragraph 9/)).toBeInTheDocument()
-    expect(within(failingRow).getByText(/expected 4/)).toBeInTheDocument()
-    expect(within(failingRow).getByText(/actual 9/)).toBeInTheDocument()
+    expect(within(failingRow).getByText(/意见 fb-method/)).toBeInTheDocument()
+    expect(within(failingRow).getByText(/第 9 段/)).toBeInTheDocument()
+    expect(within(failingRow).getByText(/应为 4/)).toBeInTheDocument()
+    expect(within(failingRow).getByText(/实际为 9/)).toBeInTheDocument()
     // The passing checks carry no facts, and the panel draws none.
     const passingRow = checks[0] as HTMLElement
     expect(passingRow.getAttribute('data-passed')).toBe('true')
@@ -548,14 +606,12 @@ describe('the quality report', () => {
       reason: 'chain_project_not_found',
       message: 'the store holds no paper project with the id "proj-lc-p4-cap".',
     }
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     await applyTheRound()
 
-    const panel = await screen.findByRole('region', { name: 'Quality report' })
-    expect(within(panel).getByRole('alert')).toHaveTextContent(
-      /The service did not answer the quality report:/,
-    )
+    const panel = await screen.findByRole('region', { name: TEXT.apply.quality })
+    expect(within(panel).getByRole('alert')).toHaveTextContent(new RegExp(TEXT.apply.qualityFailed))
     expect(within(panel).getByRole('alert')).toHaveTextContent(/chain_project_not_found/)
     // A refused report draws no verdicts: six green checks nobody ran
     // would be a lie with a signature.
@@ -572,13 +628,13 @@ describe('the quality report', () => {
       reason: 'artifact_not_found',
       message: 'no artefact carries the id "dossier-1".',
     }
-    render(<DeliveryCenterView />)
+    render(<Centre />)
 
     await applyTheRound()
 
     // The deliverables stand; the report's failure is its own.
-    expect(screen.getByLabelText('Deliverables')).toBeInTheDocument()
-    const panel = await screen.findByRole('region', { name: 'Quality report' })
+    expect(screen.getByRole('region', { name: TEXT.apply.deliverables })).toBeInTheDocument()
+    const panel = await screen.findByRole('region', { name: TEXT.apply.quality })
     expect(within(panel).getByRole('alert')).toHaveTextContent(/artifact_not_found/)
   })
 })

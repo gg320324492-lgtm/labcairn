@@ -1,14 +1,14 @@
 /**
- * The review desk: the three-column surface where a person answers the
+ * The review desk: the three-column screen where a person answers the
  * advisor's opinions against the manuscript.
  *
  * **The three columns are one job, seen from three sides.** The left column
  * is the opinions' navigation; the middle is the manuscript as paragraphs;
  * the right is the opinion on the desk, its suggested rewrite, its ground,
  * and the four verdicts a person may record. What the desk holds is where
- * the reader is — which opinion is up, and which paragraph is under their
- * eye — and not the material itself: the material is the service's answer,
- * and it is the contract's shape.
+ * the reader is — which opinion is up, which filter the list shows, what
+ * can be taken back — and not the material itself: the material is the
+ * round's answer, and the round is read by the frame and handed in.
  *
  * **The two columns meet at the paragraph.** The contract promises that an
  * opinion's `anchor_paragraph` and a manuscript paragraph's `index` are the
@@ -19,22 +19,20 @@
  * from either side.
  *
  * **The verdict is the person's, and the service holds it.** A click posts
- * `POST /review/decision` and the service's answer is the record — the desk
- * does not keep its own copy and call it saved. While the round is in
- * flight the buttons stand down, and a refusal is shown as what it is: the
- * service declined, and the desk says so.
+ * `POST /review/decision` and the round is read again, so the desk's next
+ * draw is the service's state rather than a merge of it. Where the service
+ * holds no row for the opinion, the desk's own record is what the screen
+ * shows, and the screen says that this is so. A verdict the service refused
+ * is withdrawn from that record, because the opinion's stored verdict stands.
  *
- * **The round the desk draws is the one the service names.** The service
- * holds the workspace's rounds, and `GET /review/rounds` says which they
- * are; the desk asks for that first and draws the opinions and the
- * manuscript of the round it was given. The sample fixture stands in when
- * the service does not answer — and the desk says which one it is looking
- * at either way, because a desk that draws a sample round without saying
- * so cannot be believed about the pilot paper.
+ * **A decision can be taken back.** The service lets a later verdict
+ * overwrite the standing one, so the desk offers 撤销 for a few seconds and
+ * on the U key: the previous verdict is written again, or — where there was
+ * none — the opinion goes back to waiting.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { JSX } from 'react'
+import type { JSX, KeyboardEvent } from 'react'
 
 import { api, ApiRefusal } from '../api/client'
 import {
@@ -44,53 +42,33 @@ import {
   SUGGESTION_PURPOSE,
   suggestionApprovalBody,
 } from '../api/paths'
-import type { ApprovalGranted, ApprovalRequested } from '../api/generated'
-import {
-  REVIEW_OPERATOR,
-  readManuscript,
-  readOpinions,
-  recordDecision,
-  runSuggestionLoop,
-} from './reviewClient'
-import type { ReviewData } from './reviewClient'
-import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
+import type { ApprovalGranted, ApprovalRequested, ReviewSuggestRun } from '../api/generated'
+import { cx } from '../app/classNames'
+import { TEXT } from '../app/strings'
+import type { ReviewRound } from '../app/useReviewRound'
+import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
-import type {
-  ReviewManuscript,
-  ReviewOpinion,
-  ReviewOpinions,
-  ReviewVerdict,
-} from './reviewContract'
-import type { ReviewSuggestRun } from '../api/generated'
+import type { ReviewOpinion, ReviewVerdict } from './reviewContract'
+import { opinionAnchoredAt, opinionSummary, paragraphInView } from './reviewContract'
 import {
-  REVIEW_VERDICTS,
-  opinionAnchoredAt,
-  opinionSummary,
-  paragraphInView,
-} from './reviewContract'
-import { FIXTURE_ROUND, readWorkbenchRound } from './rounds'
+  anchorRange,
+  nextOpenOpinion,
+  rewriteDiff,
+  standingVerdict,
+  suggestionSource,
+  visibleOpinions,
+} from './reviewDeskModel'
+import type { DeskAction, OpinionFilter, StandingVerdict } from './reviewDeskModel'
+import { FIXTURE_ROUND } from './rounds'
 import type { WorkbenchRound } from './rounds'
 
-/** What a verdict click left behind, in the desk's own record. */
-interface DeskAction {
-  /** The opinion the click was on. */
-  readonly feedbackId: string
-  /** The verdict the person chose. */
-  readonly verdict: ReviewVerdict
-  /** Whether the verdict is flagged as waiting on evidence. */
-  readonly needsEvidence: boolean
-}
-
-/** The labels the four verdicts carry on their buttons, in contract order. */
+/** The labels the four verdicts carry on their buttons. */
 const VERDICT_LABELS: Readonly<Record<ReviewVerdict, string>> = {
-  accepted: 'Accept',
-  partly_accepted: 'Partly accept',
-  rejected: 'Reject',
-  pending: 'Hold as pending',
+  accepted: TEXT.review.accept,
+  partly_accepted: TEXT.review.partly,
+  rejected: TEXT.review.reject,
+  pending: TEXT.review.needsEvidence,
 }
-
-/** The verdicts, in the order the desk offers them. */
-const VERDICTS: readonly ReviewVerdict[] = REVIEW_VERDICTS
 
 /** The two answerers the suggestion loop may ask, in the mode's own words. */
 type SuggestMode = 'real' | 'substitute'
@@ -147,44 +125,44 @@ function locatable(opinion: ReviewOpinion): boolean {
  * are `skipped`, not lost, and the desk says so in words.
  */
 const STOP_LABELS: Readonly<Record<string, string>> = {
-  request_budget: 'request budget reached',
-  token_budget: 'token budget reached',
-  consecutive_failures: 'an opinion failed too many times in a row',
+  request_budget: TEXT.review.loopStopRequestBudget,
+  token_budget: TEXT.review.loopStopTokenBudget,
+  consecutive_failures: TEXT.review.loopStopFailures,
 }
 
 /** A run's own account, drawn as counts and reasons — never request text. */
 function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
   return (
-    <dl className="review-desk__run" aria-label="Suggestion run record">
+    <dl className="review-desk__run" aria-label={TEXT.review.loopRecord}>
       <div className="review-desk__run-item">
-        <dt>Mode</dt>
+        <dt>{TEXT.review.loopMode}</dt>
         <dd>{run.mode}</dd>
       </div>
       <div className="review-desk__run-item">
-        <dt>Model</dt>
+        <dt>{TEXT.review.loopModel}</dt>
         <dd>{run.model_id}</dd>
       </div>
       <div className="review-desk__run-item">
-        <dt>Requests made</dt>
+        <dt>{TEXT.review.loopRequests}</dt>
         <dd>{run.requests_made}</dd>
       </div>
       <div className="review-desk__run-item">
-        <dt>Tokens estimated</dt>
+        <dt>{TEXT.review.loopTokens}</dt>
         <dd>{run.tokens_estimated}</dd>
       </div>
       <div className="review-desk__run-item">
-        <dt>Suggestions recorded</dt>
+        <dt>{TEXT.review.loopRecorded}</dt>
         <dd>{run.suggestions_recorded}</dd>
       </div>
       <div className="review-desk__run-item">
-        <dt>Opinions skipped</dt>
+        <dt>{TEXT.review.loopSkipped}</dt>
         <dd>{run.opinions_skipped}</dd>
       </div>
       <div className="review-desk__run-item">
-        <dt>Stopped by</dt>
+        <dt>{TEXT.review.loopStoppedBy}</dt>
         <dd>
           {run.stopped_reason === null
-            ? 'nothing — every pending opinion was walked'
+            ? TEXT.review.loopStoppedNone
             : (STOP_LABELS[run.stopped_reason] ?? run.stopped_reason)}
         </dd>
       </div>
@@ -193,12 +171,12 @@ function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
 }
 
 /**
- * The suggestion loop's panel: the desk's door to the model.
+ * The suggestion loop's panel: the desk's door to the two sources.
  *
- * **The substitute is the default, because it costs nothing.** A
- * substitute run sends nothing out of the machine and spends nothing, so
- * the desk starts there; the real model is one switch away and the
- * service's consent layer decides whether the switch may be thrown.
+ * **The placeholder is the default, because it costs nothing.** A substitute
+ * run sends nothing out of the machine and spends nothing, so the desk starts
+ * there; the real model is one switch away and the workspace's authorisation
+ * record decides whether the switch may be thrown.
  *
  * **The real mode asks before it runs.** Selecting it and pressing the run
  * button asks one consent question per locatable opinion first — the page
@@ -231,23 +209,16 @@ function SuggestionLoopPanel({
 }): JSX.Element {
   const noProvider = refusedReason === 'model_suggestion_no_provider'
   return (
-    <div className="review-desk__suggest" aria-label="Suggestion loop">
-      <h3 className="review-desk__column-title">Suggestion loop</h3>
-      <p className="panel__note">
-        Ask a model to propose rewrites for this version&rsquo;s pending opinions. The substitute
-        answers locally and spends nothing; the real model sends the desensitised span and needs its
-        authorisation in place.
-      </p>
+    <section className="review-desk__loop" aria-label={TEXT.review.loop}>
+      <h3 className="review-desk__block-title">{TEXT.review.loop}</h3>
+      <p className="review-desk__note">{TEXT.review.loopNote}</p>
       {!realAsked ? (
-        <p className="panel__note" role="note">
-          The real model cannot be asked for from this desk: the service does not authorise a real
-          run for this workspace — no record naming a provider and model, or no round whose
-          material it can name. An ask that names no provider would be a consent question about
-          nothing. Fill the record in the workspace&rsquo;s providers.json to offer the real mode.
+        <p className="review-desk__note" role="note">
+          {TEXT.review.loopNoProvider}
         </p>
       ) : null}
-      <div className="review-desk__suggest-controls">
-        <label className="review-desk__suggest-mode">
+      <div className="review-desk__loop-controls">
+        <label className="review-desk__loop-mode">
           <input
             type="radio"
             name="suggestion-mode"
@@ -258,9 +229,9 @@ function SuggestionLoopPanel({
               onModeChange('substitute')
             }}
           />
-          substitute (local, spends nothing)
+          {TEXT.review.loopModePlaceholder}
         </label>
-        <label className="review-desk__suggest-mode">
+        <label className="review-desk__loop-mode">
           <input
             type="radio"
             name="suggestion-mode"
@@ -271,69 +242,84 @@ function SuggestionLoopPanel({
               onModeChange('real')
             }}
           />
-          real model (authorised, spends approvals)
+          {TEXT.review.loopModeExternal}
         </label>
         <button type="button" className="button" disabled={busy} onClick={onRun}>
-          {busy ? 'Asking…' : 'Run suggestion loop'}
+          {busy ? TEXT.review.loopRunning : TEXT.review.loopRun}
         </button>
       </div>
       {run !== null ? <RunRecord run={run} /> : null}
       {failure !== null ? (
-        <div className="review-desk__suggest-failure" role="alert">
+        <div className="review-desk__loop-failure" role="alert">
           <p className="review-desk__refusal">
-            {noProvider ? 'The service refused the real run' : 'The suggestion run failed'}
+            {noProvider ? TEXT.review.loopRefused : TEXT.review.loopFailed}
             {refusedReason !== null ? ` (${refusedReason})` : ''}: {failure}
           </p>
-          <div className="review-desk__buttons">
+          <div className="review-desk__loop-actions">
             {!noProvider ? (
               <button type="button" className="button" disabled={busy} onClick={onRetry}>
-                Retry
+                {TEXT.review.loopRetry}
               </button>
             ) : null}
             <button type="button" className="button" disabled={busy} onClick={onSwitchToSubstitute}>
-              Switch to substitute
+              {TEXT.review.loopUsePlaceholder}
             </button>
           </div>
         </div>
       ) : null}
-    </div>
+    </section>
   )
 }
 
-/** A badge for the decision an opinion already carries, or its placement. */
-function OpinionBadge({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
-  const decision = opinion.decision
-  if (decision !== null) {
-    return (
-      <span className={`review-desk__flag review-desk__flag--${decision.verdict}`}>
-        {decision.verdict}
-        {decision.needs_evidence ? ' · needs evidence' : ''}
-      </span>
-    )
-  }
-  if (opinion.location_state === 'uncertain_location') {
-    return <span className="review-desk__flag review-desk__flag--unplaced">unplaced</span>
-  }
-  return <span className="review-desk__flag review-desk__flag--open">open</span>
+/** The chip that says which verdict stands for an opinion, or that none does. */
+function VerdictChip({ standing }: { readonly standing: StandingVerdict | null }): JSX.Element {
+  const key =
+    standing === null
+      ? 'open'
+      : standing.verdict === 'pending'
+        ? standing.needsEvidence
+          ? 'needs_evidence'
+          : 'open'
+        : standing.verdict
+  const label = key === 'open' ? TEXT.review.chips.open : TEXT.review.chips[key]
+  return (
+    <span
+      className={cx(
+        'review-desk__chip',
+        key === 'accepted' && 'review-desk__chip--accepted',
+        key === 'partly_accepted' && 'review-desk__chip--partly_accepted',
+        key === 'rejected' && 'review-desk__chip--rejected',
+        key === 'needs_evidence' && 'review-desk__chip--needs_evidence',
+      )}
+    >
+      {label}
+    </span>
+  )
 }
 
-/** One row of the left column: the opinion's name, its state, and its place. */
+/** One row of the opinion list. */
 function OpinionRow({
   opinion,
   ordinal,
   active,
+  standing,
   onSelect,
 }: {
   readonly opinion: ReviewOpinion
   readonly ordinal: number
   readonly active: boolean
+  readonly standing: StandingVerdict | null
   readonly onSelect: () => void
 }): JSX.Element {
   return (
     <li className="review-desk__opinion">
       <button
         type="button"
-        className={`review-desk__opinion-button${active ? ' review-desk__opinion-button--active' : ''}`}
+        className={cx(
+          'review-desk__opinion-button',
+          active && 'review-desk__opinion-button--active',
+          standing !== null && 'review-desk__opinion-button--decided',
+        )}
         aria-current={active ? 'true' : undefined}
         onClick={onSelect}
       >
@@ -341,14 +327,11 @@ function OpinionRow({
         <span className="review-desk__opinion-body">
           <span className="review-desk__opinion-summary">{opinionSummary(opinion)}</span>
           <span className="review-desk__opinion-meta">
-            <OpinionBadge opinion={opinion} />
-            {opinion.location_state !== 'located' ? (
-              <span className="review-desk__flag review-desk__flag--state">
-                {opinion.location_state}
-              </span>
-            ) : null}
+            <VerdictChip standing={standing} />
             <span className="review-desk__opinion-place">
-              {opinion.anchor_paragraph === null ? 'unplaced' : `¶${opinion.anchor_paragraph}`}
+              {opinion.anchor_paragraph === null
+                ? TEXT.review.unplaced
+                : `¶${opinion.anchor_paragraph}`}
             </span>
           </span>
         </span>
@@ -357,122 +340,160 @@ function OpinionRow({
   )
 }
 
-/** One manuscript paragraph, marked when it is the one on the desk. */
+/**
+ * One manuscript paragraph, marked when it is the one on the desk.
+ *
+ * **The mark belongs to the current opinion and to no other.** Only the
+ * paragraph the current opinion is anchored to carries a number and only its
+ * anchored text is marked, so a mark on every opinion is not a thing that can
+ * happen by accident.
+ */
 function ParagraphRow({
   index,
   text,
   active,
+  range,
   measured,
 }: {
   readonly index: number
   readonly text: string
   readonly active: boolean
+  readonly range: { readonly start: number; readonly end: number } | null
   readonly measured: (element: HTMLParagraphElement | null) => void
 }): JSX.Element {
   return (
     <p
       ref={measured}
       data-paragraph-index={index}
-      className={`review-desk__paragraph${active ? ' review-desk__paragraph--active' : ''}`}
+      className={cx('review-desk__paragraph', active && 'review-desk__paragraph--active')}
     >
       <span className="review-desk__paragraph-number">{index}</span>
-      {text}
+      {active && range !== null ? (
+        <>
+          {text.slice(0, range.start)}
+          <mark className="review-desk__anchor">{text.slice(range.start, range.end)}</mark>
+          {text.slice(range.end)}
+        </>
+      ) : (
+        text
+      )}
     </p>
   )
 }
 
 /**
- * The right column's paired texts: what the run says, and what it would say.
+ * The suggested rewrite, marked the way a word processor marks a tracked
+ * change.
  *
- * **The two are drawn side by side and never merged.** The old text is the
- * run's own words and the new text is the model's proposal; a reader who saw
- * one blended text could not tell whose words they were reading.
+ * **The two texts are never blended.** What the rewrite removes is struck
+ * through and what it adds is underlined, so the difference between them is
+ * carried by the mark's shape; the legend says what the two marks mean.
  */
-function SuggestionPair({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
+function RewriteBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
   const suggestion = opinion.suggestion
   if (suggestion === null) {
     return (
-      <p className="panel__note">
-        This opinion carries no suggested rewrite yet. The verdict waits for a suggestion to answer,
-        and the desk does not invent one.
-      </p>
+      <section className="review-desk__block">
+        <h3 className="review-desk__block-title">{TEXT.review.rewrite}</h3>
+        <p className="review-desk__rewrite review-desk__rewrite--empty">
+          {opinion.anchor_paragraph === null
+            ? TEXT.review.rewriteUnplaced
+            : TEXT.review.rewriteNone}
+        </p>
+      </section>
     )
   }
+  const source = suggestionSource(suggestion.author)
   return (
-    <div className="review-desk__pair" aria-label="Suggested rewrite, current and proposed">
-      <div className="review-desk__pair-side">
-        <h4 className="review-desk__pair-title">Current text</h4>
-        <blockquote className="review-desk__text review-desk__text--old">
-          {suggestion.old_text}
-        </blockquote>
-      </div>
-      <div className="review-desk__pair-side">
-        <h4 className="review-desk__pair-title">Proposed text</h4>
-        <blockquote className="review-desk__text review-desk__text--new">
-          {suggestion.new_text}
-        </blockquote>
-      </div>
-    </div>
+    <section className="review-desk__block">
+      <h3 className="review-desk__block-title">
+        {TEXT.review.rewrite}
+        {source === 'unknown' ? (
+          <code className="review-desk__source">{suggestion.author}</code>
+        ) : (
+          <span
+            className={cx(
+              'review-desk__source',
+              source === 'external'
+                ? 'review-desk__source--external'
+                : 'review-desk__source--placeholder',
+            )}
+          >
+            {source === 'external' ? TEXT.review.sourceExternal : TEXT.review.sourcePlaceholder}
+          </span>
+        )}
+      </h3>
+      <p className="review-desk__rewrite">
+        {rewriteDiff(suggestion.old_text, suggestion.new_text).map((run, position) =>
+          run.kind === 'removed' ? (
+            <del key={position} className="review-desk__removed">
+              {run.text}
+            </del>
+          ) : run.kind === 'added' ? (
+            <ins key={position} className="review-desk__added">
+              {run.text}
+            </ins>
+          ) : (
+            <span key={position}>{run.text}</span>
+          ),
+        )}
+      </p>
+      <p className="review-desk__legend">
+        <span className="review-desk__legend-removed">{TEXT.review.legendRemoved}</span>
+        <span className="review-desk__legend-added">{TEXT.review.legendAdded}</span>
+      </p>
+    </section>
   )
 }
 
 /**
- * The evidence the suggestion rests on — plan §6.2's "evidence entry".
+ * What the suggestion rests on: where the opinion is anchored, and the
+ * material the suggestion cites.
  *
- * **The advice and the evidence it rests on travel together** (ADR-0018 D3:
- * the advice's typed output carries `evidence_refs`). The references are the
- * chain's own opaque strings — "what decided it: the evidence rows, the check
- * log, or the person" (ADR-0017 D5) — so this surface shows them as they were
- * recorded and interprets none of them. A suggestion with no evidence says so
- * rather than leaving a blank where a citation would have been: an empty entry
- * is the proposal standing on its own words.
+ * **The wire carries no reason a suggestion holds**, so the block shows what
+ * the wire does carry — the identifiers the suggestion cites and the anchor's
+ * state — and says so when a model's suggestion cites nothing. The row about
+ * citations is drawn only where a model wrote a suggestion: before a run
+ * there is nothing to cite, and a stand-in's placeholder cites nothing
+ * (ui-spec §7.8).
  */
-function EvidenceNote({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
+function GroundsBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
   const suggestion = opinion.suggestion
-  if (suggestion === null) {
-    return <></>
-  }
-  if (suggestion.evidence_refs.length === 0) {
-    return (
-      <p className="panel__note" role="note">
-        This suggestion cites no evidence. The proposal stands on its own words; nothing backs it
-        yet.
-      </p>
-    )
-  }
+  const source = suggestion === null ? null : suggestionSource(suggestion.author)
+  const anchor =
+    opinion.anchor_paragraph === null
+      ? TEXT.review.anchorUnplaced
+      : opinion.location_state === 'uncertain_location'
+        ? TEXT.review.anchorUncertain
+        : TEXT.review.anchorLocated(opinion.anchor_paragraph)
   return (
-    <div
-      className="review-desk__evidence-entry"
-      role="note"
-      aria-label="Evidence the suggestion rests on"
-    >
-      <p className="review-desk__evidence-title">Evidence</p>
-      <ul className="review-desk__evidence-list">
-        {suggestion.evidence_refs.map((reference) => (
-          <li key={reference} className="review-desk__evidence-item">
-            <code>{reference}</code>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-/** Where the desk says an opinion's anchor was found. */
-function GroundNote({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
-  if (opinion.anchor_status === 'unknown' || opinion.anchor_paragraph === null) {
-    return (
-      <p className="panel__note">
-        This opinion is not placed in this version
-        {opinion.anchor_reason === null ? '.' : `: ${opinion.anchor_reason}`}
-      </p>
-    )
-  }
-  return (
-    <p className="panel__note">
-      Anchored to paragraph {opinion.anchor_paragraph}
-      {opinion.anchor_text !== null ? ' (see the span shown below)' : ''}.
-    </p>
+    <section className="review-desk__block">
+      <h3 className="review-desk__block-title">{TEXT.review.grounds}</h3>
+      <p className="review-desk__grounds">{anchor}</p>
+      {opinion.anchor_reason !== null ? (
+        <p className="review-desk__grounds">{opinion.anchor_reason}</p>
+      ) : null}
+      {suggestion !== null && source === 'external' ? (
+        suggestion.evidence_refs.length === 0 ? (
+          <p className="review-desk__grounds">{TEXT.review.citesNone}</p>
+        ) : (
+          <>
+            <p className="review-desk__grounds">
+              {TEXT.review.cites(suggestion.evidence_refs.length)}
+            </p>
+            <ul className="review-desk__citations">
+              {suggestion.evidence_refs.map((reference) => (
+                <li key={reference}>
+                  <code>{reference}</code>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      ) : suggestion !== null && source === 'placeholder' ? (
+        <p className="review-desk__grounds">{TEXT.review.citesPlaceholder}</p>
+      ) : null}
+    </section>
   )
 }
 
@@ -528,6 +549,12 @@ function DataSourceNote({
 /** What the desk is showing, and what it can do. */
 export interface ReviewDeskViewProps {
   /**
+   * The round, as the frame read it: its address, its opinions, its
+   * manuscript, this page's record of the verdicts the service does not
+   * hold, and the way to ask for the round again.
+   */
+  readonly round: ReviewRound
+  /**
    * What the workspace's authorisation record authorises a real suggestion run
    * to send — the provider, the model, and the material's address.
    *
@@ -539,72 +566,110 @@ export interface ReviewDeskViewProps {
    * nobody authorised is a question about nothing.
    */
   readonly authorisation?: SuggestionAuthorisation | null
+  /** Open the apply screen, where what applying would do is measured. */
+  readonly onOpenApply?: () => void
 }
 
-export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): JSX.Element {
-  const [opinions, setOpinions] = useState<ReviewOpinions>(fixtureOpinions)
-  const [manuscript, setManuscript] = useState<ReviewManuscript>(fixtureManuscript)
-  const [fromService, setFromService] = useState<boolean | null>(null)
-  const [round, setRound] = useState<WorkbenchRound>(FIXTURE_ROUND)
-  const [roundFromService, setRoundFromService] = useState<boolean | null>(null)
-  const [activeId, setActiveId] = useState<string | null>(
-    fixtureOpinions.opinions[0]?.feedback_id ?? null,
-  )
-  const [actions, setActions] = useState<readonly DeskAction[]>([])
+/** One decision that can still be taken back. */
+interface UndoEntry {
+  /** The opinion the decision was on. */
+  readonly feedbackId: string
+  /** The opinion's number in the round's order. */
+  readonly ordinal: number
+  /** The verdict that stood before the decision, or none. */
+  readonly previous: StandingVerdict | null
+  /** The verdict the decision wrote. */
+  readonly made: StandingVerdict
+}
+
+/** How long a decision stays on offer to be taken back. */
+const UNDO_SECONDS = 6
+
+/**
+ * The reasons a refusal is about the verdict itself.
+ *
+ * A refusal that names one of these means the service declined this verdict
+ * and the opinion's stored verdict stands, so the page's own record of the
+ * click is withdrawn. Any other failure — the service was not there, or has
+ * no route for the write on this machine — is not a refusal of the verdict,
+ * and the page's record is kept with a note saying where it lives.
+ */
+const VERDICT_REFUSALS: ReadonlySet<string> = new Set(['arguments_invalid', 'feedback_not_found'])
+
+/** This page's record with one opinion's verdict put back as it stood. */
+function withRestored(
+  held: readonly DeskAction[],
+  feedbackId: string,
+  previous: StandingVerdict | null,
+): readonly DeskAction[] {
+  const rest = held.filter((entry) => entry.feedbackId !== feedbackId)
+  return previous === null
+    ? rest
+    : [...rest, { feedbackId, verdict: previous.verdict, needsEvidence: previous.needsEvidence }]
+}
+
+/** What the sentence under the buttons says about the current opinion. */
+function traySentence(
+  standing: StandingVerdict | null,
+  canAccept: boolean,
+): { readonly text: string; readonly warn: boolean } {
+  if (standing === null) {
+    return canAccept
+      ? { text: TEXT.review.meanOpen, warn: false }
+      : { text: TEXT.review.meanNoSuggestion, warn: true }
+  }
+  switch (standing.verdict) {
+    case 'accepted':
+      return { text: TEXT.review.meanAccepted, warn: false }
+    case 'partly_accepted':
+      return { text: TEXT.review.meanPartly, warn: false }
+    case 'rejected':
+      return { text: TEXT.review.meanRejected, warn: false }
+    case 'pending':
+      return standing.needsEvidence
+        ? { text: TEXT.review.meanNeedsEvidence, warn: false }
+        : { text: TEXT.review.meanOpen, warn: false }
+  }
+}
+
+export function ReviewDeskView({
+  round,
+  authorisation = null,
+  onOpenApply,
+}: ReviewDeskViewProps): JSX.Element {
+  const { opinions, manuscript, actions, setActions } = round
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [filter, setFilter] = useState<OpinionFilter>('all')
   const [posting, setPosting] = useState(false)
-  const [refusal, setRefusal] = useState<string | null>(null)
+  const [refusal, setRefusal] = useState<{
+    readonly reason: string
+    readonly message: string
+  } | null>(null)
+  const [undoStack, setUndoStack] = useState<readonly UndoEntry[]>([])
+  const undoRef = useRef<readonly UndoEntry[]>([])
   const [suggestMode, setSuggestMode] = useState<SuggestMode>('substitute')
   const [suggestRun, setSuggestRun] = useState<ReviewSuggestRun | null>(null)
   const [suggestFailure, setSuggestFailure] = useState<string | null>(null)
   const [suggestRefusal, setSuggestRefusal] = useState<string | null>(null)
   const [suggesting, setSuggesting] = useState(false)
   const paneRef = useRef<HTMLDivElement | null>(null)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const listRef = useRef<HTMLOListElement | null>(null)
   const rowsRef = useRef<Map<number, HTMLParagraphElement>>(new Map())
   const programmaticScroll = useRef(false)
+  const undoTimer = useRef<number | null>(null)
 
-  // The round is read first, from the service, and the desk's reads follow
-  // it: the opinions and the manuscript belong to a round, so the round has
-  // to be known before they are asked for. The sample round stands while
-  // the service does not answer, and the note says which one is drawn.
-  //
-  // The read is not the workbench's cycle because the desk's question
-  // carries no parameter the cycle moves: one round, read once, and re-read
-  // only when a verdict changes it.
-  useEffect(() => {
-    let live = true
-    const load = async (): Promise<void> => {
-      const roundRead = await readWorkbenchRound()
-      if (!live) {
-        return
-      }
-      setRound(roundRead.round)
-      setRoundFromService(roundRead.fromService)
-      const [opinionsRead, manuscriptRead] = await Promise.all([
-        readOpinions(roundRead.round.projectId, roundRead.round.versionId),
-        readManuscript(roundRead.round.projectId, roundRead.round.versionId),
-      ])
-      if (!live) {
-        return
-      }
-      setOpinions(opinionsRead.data)
-      setManuscript(manuscriptRead.data)
-      setFromService(opinionsRead.fromService && manuscriptRead.fromService)
-      setActiveId((current) =>
-        opinionsRead.data.opinions.some((opinion) => opinion.feedback_id === current)
-          ? current
-          : (opinionsRead.data.opinions[0]?.feedback_id ?? null),
-      )
-    }
-    void load()
-    return () => {
-      live = false
-    }
-  }, [])
-
-  const active = useMemo(
-    () => opinions.opinions.find((opinion) => opinion.feedback_id === activeId) ?? null,
-    [opinions, activeId],
+  const visible = useMemo(
+    () => visibleOpinions(opinions.opinions, actions, filter),
+    [opinions, actions, filter],
   )
+  const active = visible.find((opinion) => opinion.feedback_id === activeId) ?? visible[0] ?? null
+  const activeStanding = active === null ? null : standingVerdict(active, actions)
+  const openCount = useMemo(
+    () => visibleOpinions(opinions.opinions, actions, 'open').length,
+    [opinions, actions],
+  )
+  const allDecided = opinions.opinions.length > 0 && openCount === 0
 
   /** Put the opinion's paragraph at the top of the pane. */
   const scrollToOpinion = useCallback((opinion: ReviewOpinion): void => {
@@ -623,13 +688,23 @@ export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): J
     programmaticScroll.current = false
   }, [])
 
-  const onSelect = useCallback(
+  /** Make an opinion the current one, and bring its paragraph into view. */
+  const select = useCallback(
     (opinion: ReviewOpinion): void => {
       setActiveId(opinion.feedback_id)
       scrollToOpinion(opinion)
     },
     [scrollToOpinion],
   )
+
+  // The decision column starts at its top when the opinion on the desk
+  // changes, so a reader meets the comment before the buttons.
+  useEffect(() => {
+    const body = bodyRef.current
+    if (body !== null) {
+      body.scrollTop = 0
+    }
+  }, [active?.feedback_id])
 
   /** The eye's paragraph, read off the pane's own boxes. */
   const onScroll = useCallback((): void => {
@@ -653,69 +728,150 @@ export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): J
       return
     }
     const anchored = opinionAnchoredAt(opinions.opinions, seen)
-    if (anchored !== null && anchored.feedback_id !== activeId) {
+    // An opinion the filtered list does not show leaves the current one
+    // alone, as a paragraph with no opinion already does.
+    if (
+      anchored !== null &&
+      anchored.feedback_id !== active?.feedback_id &&
+      visible.some((opinion) => opinion.feedback_id === anchored.feedback_id)
+    ) {
       setActiveId(anchored.feedback_id)
     }
-  }, [opinions, activeId])
+  }, [opinions, active?.feedback_id, visible])
+
+  const measure = useCallback((index: number, element: HTMLParagraphElement | null): void => {
+    if (element === null) {
+      rowsRef.current.delete(index)
+    } else {
+      rowsRef.current.set(index, element)
+    }
+  }, [])
 
   /**
-   * Record the verdict with the service, and take the service's word back.
+   * Replace the stack of decisions that can be taken back.
    *
-   * **The service's answer is the record.** The read is asked again after a
-   * write — the same rule the workbench's own writes follow — so the desk's
-   * next draw is the service's state, not a merge of it. A refusal is shown,
-   * and the opinion's stored verdict stands.
+   * **The ref is what a handler reads.** A reader may press a verdict and
+   * the U key faster than React re-renders; a handler that read the state
+   * from the render it was drawn in would find the stack it had before the
+   * press, and the decision would not be taken back.
    */
-  const onDecide = useCallback(
-    (opinion: ReviewOpinion, verdict: ReviewVerdict): void => {
-      const held = actions.find((entry) => entry.feedbackId === opinion.feedback_id)
-      setActions((previous) => {
-        const next: DeskAction = {
-          feedbackId: opinion.feedback_id,
-          verdict,
-          needsEvidence: held?.needsEvidence ?? false,
-        }
-        return [...previous.filter((entry) => entry.feedbackId !== opinion.feedback_id), next]
-      })
+  const setUndo = useCallback((next: readonly UndoEntry[]): void => {
+    undoRef.current = next
+    setUndoStack(next)
+  }, [])
+
+  /** Keep the offer to take a decision back for a few seconds. */
+  const armUndo = useCallback((): void => {
+    if (undoTimer.current !== null) {
+      window.clearTimeout(undoTimer.current)
+    }
+    undoTimer.current = window.setTimeout(() => {
+      setUndo([])
+      undoTimer.current = null
+    }, UNDO_SECONDS * 1000)
+  }, [setUndo])
+
+  useEffect(
+    () => () => {
+      if (undoTimer.current !== null) {
+        window.clearTimeout(undoTimer.current)
+      }
+    },
+    [],
+  )
+
+  /** Record one verdict, and hand the position to the next opinion waiting. */
+  const decide = useCallback(
+    (opinion: ReviewOpinion, made: StandingVerdict): void => {
+      const previous = standingVerdict(opinion, actions)
+      const ordinal = opinions.opinions.indexOf(opinion) + 1
+      const entry: DeskAction = {
+        feedbackId: opinion.feedback_id,
+        verdict: made.verdict,
+        needsEvidence: made.needsEvidence,
+      }
+      const nextActions = [...actions.filter((held) => held.feedbackId !== entry.feedbackId), entry]
+      // The record is written from the record itself, so a second decision
+      // pressed before the first one has been drawn does not replace it.
+      setActions((held) => [
+        ...held.filter((other) => other.feedbackId !== entry.feedbackId),
+        entry,
+      ])
+      setUndo([...undoRef.current, { feedbackId: entry.feedbackId, ordinal, previous, made }])
+      armUndo()
       setPosting(true)
       setRefusal(null)
-      void recordDecision(round.projectId, {
-        feedback_id: opinion.feedback_id,
-        verdict,
+      const following = nextOpenOpinion(opinions.opinions, nextActions, entry.feedbackId)
+      if (following !== null) {
+        select(following)
+      }
+      void recordDecision(round.round.projectId, {
+        feedback_id: entry.feedbackId,
+        verdict: entry.verdict,
         operator: REVIEW_OPERATOR,
-        needs_evidence: held?.needsEvidence ?? false,
+        needs_evidence: entry.needsEvidence,
       })
-        .then(() => readOpinions(round.projectId, round.versionId))
-        .then((read: ReviewData<ReviewOpinions>) => {
-          setOpinions(read.data)
-          setFromService(read.fromService)
+        .then(() => {
+          round.readAgain()
         })
         .catch((error: unknown) => {
-          setRefusal(error instanceof Error ? error.message : String(error))
+          if (error instanceof ApiRefusal && VERDICT_REFUSALS.has(error.reason)) {
+            // The service declined this verdict: the opinion's stored verdict
+            // stands, so this page's record of the click is withdrawn and the
+            // decision is no longer on offer to be taken back.
+            setActions((held) => withRestored(held, entry.feedbackId, previous))
+            setUndo(
+              undoRef.current.filter(
+                (undo) => undo.feedbackId !== entry.feedbackId || undo.made !== made,
+              ),
+            )
+            setRefusal({ reason: error.reason, message: error.message })
+          }
         })
         .finally(() => {
           setPosting(false)
         })
     },
-    [actions, round],
+    [actions, armUndo, opinions, round, select, setActions, setUndo],
   )
 
-  /** Toggle the evidence flag on the desk's own record of the verdict. */
-  const onToggleEvidence = useCallback((opinion: ReviewOpinion): void => {
-    setActions((previous) => {
-      const held = previous.find((entry) => entry.feedbackId === opinion.feedback_id)
-      if (held === undefined) {
-        return [
-          ...previous,
-          { feedbackId: opinion.feedback_id, verdict: 'pending', needsEvidence: true },
-        ]
-      }
-      return [
-        ...previous.filter((entry) => entry.feedbackId !== opinion.feedback_id),
-        { ...held, needsEvidence: !held.needsEvidence },
-      ]
+  /** Take the last decision back. */
+  const undo = useCallback((): void => {
+    const stack = undoRef.current
+    const entry = stack[stack.length - 1]
+    if (entry === undefined || posting) {
+      return
+    }
+    setUndo(stack.slice(0, -1))
+    armUndo()
+    setActions((held) => withRestored(held, entry.feedbackId, entry.previous))
+    setRefusal(null)
+    const opinion = opinions.opinions.find((held) => held.feedback_id === entry.feedbackId)
+    if (opinion !== undefined) {
+      select(opinion)
+    }
+    // The service lets a later verdict overwrite the standing one, so the
+    // previous verdict is written again; where there was none, the opinion
+    // goes back to waiting.
+    const restored = entry.previous ?? { verdict: 'pending' as const, needsEvidence: false }
+    setPosting(true)
+    void recordDecision(round.round.projectId, {
+      feedback_id: entry.feedbackId,
+      verdict: restored.verdict,
+      operator: REVIEW_OPERATOR,
+      needs_evidence: restored.needsEvidence,
     })
-  }, [])
+      .then(() => {
+        round.readAgain()
+      })
+      .catch(() => {
+        // Nothing to show here: the page's own record already says what
+        // stands, and the opinion's row says whether the service holds it.
+      })
+      .finally(() => {
+        setPosting(false)
+      })
+  }, [armUndo, opinions, posting, round, select, setActions, setUndo])
 
   /**
    * Ask for one approval per locatable opinion, and return the ids the service
@@ -748,14 +904,11 @@ export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): J
         }),
       )
       const approvalId = requested.approval.approval_id ?? ''
-      // **The grant comes between the ask and the run, and it is the
-      // reader's act.** A run may spend only an approval that is granted
-      // (`src/labcairn/runtime/operation.py` — `if self.state is not
-      // ApprovalState.GRANTED`), so an id handed straight to
-      // `POST /review/suggest` is refused for every opinion and records
-      // nothing. The desk asked for the reader's consent in the ask; this
-      // records the answer, and a refusal here stops the walk the same way a
-      // refused ask does — no opinion runs on a consent nobody gave.
+      // **The grant comes between the ask and the run.** A run may spend only
+      // an approval that is granted (`src/labcairn/runtime/operation.py`), so
+      // an id handed straight to `POST /review/suggest` is refused for every
+      // opinion and records nothing. A refusal here stops the walk the same
+      // way a refused ask does — no opinion runs on a consent nobody gave.
       await api.post<ApprovalGranted>(approvalGrantPath(approvalId))
       asked[opinion.feedback_id] = approvalId
     }
@@ -771,25 +924,23 @@ export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): J
         mode === 'real'
           ? askApprovals().then((approvalIds) =>
               runSuggestionLoop({
-                project_id: round.projectId,
-                version_id: round.versionId,
+                project_id: round.round.projectId,
+                version_id: round.round.versionId,
                 mode,
                 approval_ids: approvalIds,
               }),
             )
           : runSuggestionLoop({
-              project_id: round.projectId,
-              version_id: round.versionId,
+              project_id: round.round.projectId,
+              version_id: round.round.versionId,
               mode,
             })
       void run
-        .then((run: ReviewSuggestRun) => {
-          setSuggestRun(run)
-          return readOpinions(round.projectId, round.versionId)
-        })
-        .then((read: ReviewData<ReviewOpinions>) => {
-          setOpinions(read.data)
-          setFromService(read.fromService)
+        .then((result: ReviewSuggestRun) => {
+          setSuggestRun(result)
+          // The run's answer is one opinion's record; the list the desk draws
+          // is the round read again, by the frame.
+          round.readAgain()
         })
         .catch((error: unknown) => {
           setSuggestRun(null)
@@ -808,48 +959,185 @@ export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): J
     [round, askApprovals],
   )
 
-  const measure = useCallback((index: number, element: HTMLParagraphElement | null): void => {
-    if (element === null) {
-      rowsRef.current.delete(index)
-    } else {
-      rowsRef.current.set(index, element)
+  /** J and K walk the rows the list shows, and only those. */
+  const onListKeyDown = (event: KeyboardEvent<HTMLOListElement>): void => {
+    if (event.key !== 'j' && event.key !== 'k') {
+      return
     }
-  }, [])
+    const index = visible.findIndex((opinion) => opinion.feedback_id === active?.feedback_id)
+    const next =
+      event.key === 'j' ? Math.min(index + 1, visible.length - 1) : Math.max(index - 1, 0)
+    const target = visible[next]
+    if (target === undefined) {
+      return
+    }
+    event.preventDefault()
+    select(target)
+    listRef.current?.querySelectorAll('button')[next]?.focus()
+  }
 
-  const deskAction =
-    active === null ? undefined : actions.find((entry) => entry.feedbackId === active.feedback_id)
+  /** U takes the last decision back, wherever the reader's focus is. */
+  const onDeskKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (
+      (event.key !== 'u' && event.key !== 'U') ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    ) {
+      return
+    }
+    const target = event.target
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement
+    ) {
+      return
+    }
+    event.preventDefault()
+    undo()
+  }
+
+  /** Show the rows a filter names, and put the first of them on the desk. */
+  const showFilter = (next: OpinionFilter): void => {
+    setFilter(next)
+    const first = visibleOpinions(opinions.opinions, actions, next)[0]
+    if (first !== undefined) {
+      select(first)
+    }
+  }
+
+  const latestUndo = undoStack[undoStack.length - 1]
+  const canAccept = active !== null && active.suggestion !== null
+  const sentence = traySentence(activeStanding, canAccept)
+  const heldHere = active !== null && activeStanding !== null && active.decision === null
+  const activeOrdinal = active === null ? 0 : opinions.opinions.indexOf(active) + 1
   const activeParagraph =
     active === null || active.anchor_paragraph === null ? null : active.anchor_paragraph
 
   return (
-    <section className="panel review-desk" aria-label="Review desk">
-      <h2 className="panel__title">Review desk</h2>
-      <DataSourceNote
-        round={round}
-        roundFromService={roundFromService === true}
-        fromService={fromService === true}
-      />
-      {refusal !== null ? (
-        <p className="review-desk__refusal" role="alert">
-          The service refused that verdict: {refusal}
-        </p>
-      ) : null}
-      <div className="review-desk__columns">
-        <nav className="review-desk__column review-desk__column--opinions" aria-label="Opinions">
-          <h3 className="review-desk__column-title">Opinions</h3>
-          <ul className="review-desk__opinion-list">
-            {opinions.opinions.map((opinion, position) => (
+    <section className="review-desk" aria-label={TEXT.review.label} onKeyDown={onDeskKeyDown}>
+      <nav className="review-desk__list" aria-label={TEXT.review.opinions}>
+        <header className="review-desk__list-head">
+          <h2 className="review-desk__title">
+            {TEXT.review.opinions}
+            <span className="review-desk__count">
+              {TEXT.review.count(opinions.opinions.length)}
+            </span>
+          </h2>
+          <div className="review-desk__filters" role="group" aria-label={TEXT.review.filter}>
+            <button
+              type="button"
+              className={cx('review-desk__filter', filter === 'all' && 'review-desk__filter--on')}
+              aria-pressed={filter === 'all'}
+              onClick={() => {
+                showFilter('all')
+              }}
+            >
+              {TEXT.review.all}
+            </button>
+            <button
+              type="button"
+              className={cx('review-desk__filter', filter === 'open' && 'review-desk__filter--on')}
+              aria-pressed={filter === 'open'}
+              onClick={() => {
+                showFilter('open')
+              }}
+            >
+              {TEXT.review.openCount(openCount)}
+            </button>
+          </div>
+        </header>
+
+        {visible.length === 0 ? (
+          <div className="review-desk__none">
+            <p className="review-desk__none-title">
+              {opinions.opinions.length === 0 ? TEXT.review.noOpinions : TEXT.review.noneOpen}
+            </p>
+            {allDecided ? (
+              <p className="review-desk__none-why">
+                {TEXT.review.noneOpenWhy(opinions.opinions.length)}
+              </p>
+            ) : null}
+            <div className="review-desk__none-actions">
+              {allDecided ? (
+                <button type="button" className="button" onClick={onOpenApply}>
+                  {TEXT.review.applyAndExport}
+                </button>
+              ) : null}
+              {filter === 'open' ? (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    showFilter('all')
+                  }}
+                >
+                  {TEXT.review.showAll}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <ol className="review-desk__opinions" ref={listRef} onKeyDown={onListKeyDown}>
+            {visible.map((opinion) => (
               <OpinionRow
                 key={opinion.feedback_id}
                 opinion={opinion}
-                ordinal={position + 1}
-                active={opinion.feedback_id === activeId}
+                ordinal={opinions.opinions.indexOf(opinion) + 1}
+                active={opinion.feedback_id === active?.feedback_id}
+                standing={standingVerdict(opinion, actions)}
                 onSelect={() => {
-                  onSelect(opinion)
+                  select(opinion)
                 }}
               />
             ))}
-          </ul>
+          </ol>
+        )}
+
+        <DataSourceNote
+          round={round.round}
+          roundFromService={round.roundFromService === true}
+          fromService={round.fromService === true}
+        />
+      </nav>
+
+      <article className="review-desk__manuscript" aria-label={TEXT.review.manuscript}>
+        <header className="review-desk__manuscript-head">
+          <h2 className="review-desk__title">{TEXT.review.manuscript}</h2>
+          <span className="review-desk__readonly">{TEXT.review.readOnly}</span>
+          <code className="review-desk__version">{round.round.versionId}</code>
+        </header>
+        <div className="review-desk__pane" ref={paneRef} onScroll={onScroll}>
+          {manuscript.paragraphs.map((paragraph) => (
+            <ParagraphRow
+              key={paragraph.index}
+              index={paragraph.index}
+              text={paragraph.text}
+              active={paragraph.index === activeParagraph}
+              range={
+                paragraph.index === activeParagraph && active !== null
+                  ? anchorRange(active, paragraph.text)
+                  : null
+              }
+              measured={(element) => {
+                measure(paragraph.index, element)
+              }}
+            />
+          ))}
+        </div>
+      </article>
+
+      <aside className="review-desk__decision" aria-label={TEXT.review.decision}>
+        <header className="review-desk__decision-head">
+          <h2 className="review-desk__title">
+            {active === null
+              ? TEXT.review.opinions
+              : TEXT.review.opinionAt(activeOrdinal, opinions.opinions.length)}
+          </h2>
+        </header>
+
+        <div className="review-desk__decision-body" ref={bodyRef}>
           <SuggestionLoopPanel
             run={suggestRun}
             failure={suggestFailure}
@@ -865,88 +1153,109 @@ export function ReviewDeskView({ authorisation = null }: ReviewDeskViewProps): J
               onRunSuggestions(suggestMode)
             }}
             onSwitchToSubstitute={() => {
+              // Falling back to the placeholder is the way out of a failed
+              // run, so it runs the placeholder there and then rather than
+              // leaving the reader to press the button a second time.
               setSuggestMode('substitute')
               onRunSuggestions('substitute')
             }}
           />
-        </nav>
 
-        <div
-          className="review-desk__column review-desk__column--manuscript"
-          aria-label="Manuscript"
-          onScroll={onScroll}
-          ref={paneRef}
-        >
-          <h3 className="review-desk__column-title">Manuscript</h3>
-          <div className="review-desk__paragraphs">
-            {manuscript.paragraphs.map((paragraph) => (
-              <ParagraphRow
-                key={paragraph.index}
-                index={paragraph.index}
-                text={paragraph.text}
-                active={paragraph.index === activeParagraph}
-                measured={(element) => {
-                  measure(paragraph.index, element)
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="review-desk__column review-desk__column--verdict" aria-label="Verdict">
-          <h3 className="review-desk__column-title">Verdict</h3>
-          {active === null ? (
-            <p className="panel__note">Choose an opinion from the left; the desk has none up.</p>
-          ) : (
-            <div className="review-desk__verdict">
-              <p className="review-desk__comment">
-                <span className="review-desk__comment-author">
-                  {active.author ?? 'The advisor'}
-                </span>
-                {active.comment_text}
-              </p>
-              <SuggestionPair opinion={active} />
-              <EvidenceNote opinion={active} />
-              <GroundNote opinion={active} />
-              <div className="review-desk__buttons" role="group" aria-label="Record a verdict">
-                {VERDICTS.map((verdict) => (
-                  <button
-                    key={verdict}
-                    type="button"
-                    disabled={posting}
-                    className={`button review-desk__button${
-                      deskAction?.verdict === verdict ? ' review-desk__button--chosen' : ''
-                    }`}
-                    onClick={() => {
-                      onDecide(active, verdict)
-                    }}
-                  >
-                    {posting && deskAction?.verdict === verdict
-                      ? 'Recording…'
-                      : VERDICT_LABELS[verdict]}
-                  </button>
-                ))}
-                <label className="review-desk__evidence">
-                  <input
-                    type="checkbox"
-                    checked={deskAction?.needsEvidence ?? false}
-                    onChange={() => {
-                      onToggleEvidence(active)
-                    }}
-                  />
-                  needs evidence
-                </label>
-              </div>
-              {deskAction !== undefined && refusal === null ? (
-                <p className="review-desk__unsynced" role="status">
-                  Recorded here: <strong>{deskAction.verdict}</strong>
-                  {deskAction.needsEvidence ? ' · needs evidence' : ''} — not yet with the service.
-                </p>
-              ) : null}
+          {allDecided ? (
+            <div className="review-desk__done">
+              <span>{TEXT.review.allDecided(opinions.opinions.length)}</span>
+              <button type="button" className="button" onClick={onOpenApply}>
+                {TEXT.review.applyAndExport}
+              </button>
             </div>
+          ) : null}
+
+          {active === null ? null : (
+            <>
+              <section className="review-desk__block">
+                <h3 className="review-desk__block-title">{TEXT.review.comment}</h3>
+                <blockquote className="review-desk__comment">{active.comment_text}</blockquote>
+              </section>
+              <RewriteBlock opinion={active} />
+              <GroundsBlock opinion={active} />
+            </>
           )}
         </div>
-      </div>
+
+        <footer className="review-desk__tray">
+          {refusal !== null ? (
+            <p className="review-desk__refusal" role="alert">
+              {TEXT.review.refused}
+              {refusal.reason}: {refusal.message}
+            </p>
+          ) : null}
+          <p
+            className={cx(
+              'review-desk__tray-note',
+              sentence.warn && 'review-desk__tray-note--warn',
+            )}
+          >
+            {sentence.text}
+          </p>
+          {heldHere ? <p className="review-desk__held">{TEXT.review.heldHere}</p> : null}
+          <div className="review-desk__verdicts">
+            {(['accepted', 'rejected'] as const).map((verdict) => (
+              <button
+                key={verdict}
+                type="button"
+                className="review-desk__verdict"
+                disabled={active === null || posting || (verdict === 'accepted' && !canAccept)}
+                onClick={() => {
+                  if (active !== null) {
+                    decide(active, { verdict, needsEvidence: false })
+                  }
+                }}
+              >
+                {VERDICT_LABELS[verdict]}
+              </button>
+            ))}
+          </div>
+          <div className="review-desk__verdict-links">
+            {(['partly_accepted', 'pending'] as const).map((verdict) => (
+              <button
+                key={verdict}
+                type="button"
+                className="review-desk__verdict-link"
+                disabled={
+                  active === null || posting || (verdict === 'partly_accepted' && !canAccept)
+                }
+                onClick={() => {
+                  if (active !== null) {
+                    decide(active, { verdict, needsEvidence: verdict === 'pending' })
+                  }
+                }}
+              >
+                {VERDICT_LABELS[verdict]}
+              </button>
+            ))}
+          </div>
+          <p className="review-desk__undo" role="status">
+            {latestUndo === undefined ? null : (
+              <>
+                {TEXT.review.undoStrip(
+                  latestUndo.made.verdict === 'pending'
+                    ? TEXT.review.chips.needs_evidence
+                    : TEXT.review.chips[latestUndo.made.verdict],
+                  latestUndo.ordinal,
+                )}
+                <button
+                  type="button"
+                  className="review-desk__undo-button"
+                  disabled={posting}
+                  onClick={undo}
+                >
+                  {TEXT.review.undo}
+                </button>
+              </>
+            )}
+          </p>
+        </footer>
+      </aside>
     </section>
   )
 }

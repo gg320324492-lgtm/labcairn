@@ -1,75 +1,63 @@
-/* The workbench shell and the motion preference.
+/* The frame: the top bar, the work area and the two overlays.
  *
- * The workbench is the frame around every panel: the task's title,
- * its goal, its success criterion, and the footer. It is not a view — no
- * panel owns it — so it lives here rather than in a view's file.
+ * The frame is the window's own chrome — a fixed top bar and a work area
+ * that takes the rest of the height — so it is not a view and no panel
+ * owns it. The top bar's own parts and the two overlays are in frame.css;
+ * this file is the root, the notices under the bar, and the pieces the
+ * record sheet holds that are not a panel of their own.
  */
 
 .workbench {
-  max-width: var(--labcairn-measure);
-  margin: 0 auto;
-  padding: var(--labcairn-space-8) var(--labcairn-space-6) var(--labcairn-space-10);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--labcairn-canvas);
+  color: var(--labcairn-ink);
 }
 
-.workbench__header {
-  margin-bottom: var(--labcairn-space-8);
-}
-
-.workbench__title {
-  margin: 0 0 var(--labcairn-space-3);
-  font-size: var(--labcairn-text-xl);
-  letter-spacing: var(--labcairn-track-tight);
-}
-
-.workbench__goal {
+/*
+ * A notice the frame draws under the top bar: the service did not answer,
+ * or it refused what was asked. It is the frame's own, because it is about
+ * the page rather than about any one screen.
+ */
+.workbench__notice {
   margin: 0;
-  color: var(--labcairn-muted);
-}
-
-.workbench__criterion {
-  display: block;
-  font-size: var(--labcairn-text-md);
-}
-
-.workbench__banner {
-  margin: var(--labcairn-space-5) 0 0;
-  padding: var(--labcairn-space-4) var(--labcairn-space-5);
-  border: var(--labcairn-border);
-  border-radius: var(--labcairn-radius-md);
+  padding: var(--labcairn-space-3) var(--labcairn-space-6);
+  border-bottom: 1px solid var(--labcairn-warn-line);
+  background: var(--labcairn-warn-wash);
   color: var(--labcairn-warn);
+  font-size: var(--labcairn-text-sm);
 }
 
-/*
- * A banner that carries a refusal.
- *
- * **It was unstyled before this.** The markup produced
- * `workbench__banner--refusal` and no rule matched it, so a refusal was
- * drawn exactly like an ordinary banner — the one place in the product
- * where the difference between "here is something" and "the service
- * declined" was carried by the wording alone.
- */
-.workbench__banner--refusal {
+.workbench__notice--refusal {
+  border-bottom-color: var(--labcairn-danger-line);
+  background: var(--labcairn-danger-wash);
   color: var(--labcairn-danger);
-  border-color: var(--labcairn-danger);
 }
 
 /*
- * The row of controls the shell draws when the workbench has an action to
- * offer — the reload button, for instance.
- *
- * **It was unstyled before this**, for the same reason the events panel's
- * own row of controls was: the class was produced by markup and no rule
- * matched it.
+ * The work area: one screen at a time, and the only thing that scrolls
+ * when a screen is taller than the window.
  */
+.workbench__area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The row of controls the record sheet draws for an action the workbench
+ * offers — rendering the report, for instance. */
 .workbench__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--labcairn-space-3);
   align-items: center;
-  margin: var(--labcairn-space-4) 0 0;
+  margin: var(--labcairn-space-6) 0 0;
 }
 
-/* The motion preference, in the workbench's header: the control that reduces
+/* The motion preference, in the settings popover: the control that reduces
  * the page's motion, the sentence that says what the page is doing, and the
  * note a browser that refuses to remember the choice earns. */
 .motion {
@@ -77,7 +65,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--labcairn-space-3) var(--labcairn-space-4);
-  margin: var(--labcairn-space-6) 0 0;
   font-size: var(--labcairn-text-sm);
   color: var(--labcairn-muted);
 }
@@ -97,14 +84,7 @@
   color: inherit;
 }
 
-/*
- * The sentence that says which motion the page is running.
- *
- * **It was unstyled before this.** The markup produced `motion__state`
- * and no rule matched it, so the state the reader had just chosen was
- * drawn in the same muted grey as the label beside it, and a reader who
- * had asked for less motion was told so as quietly as the surroundings.
- */
+/* The sentence that says which motion the page is running. */
 .motion__state {
   color: var(--labcairn-fg);
 }
@@ -114,6 +94,7 @@
   color: var(--labcairn-warn);
 }
 
+/* The closing note of the record sheet: what this page is and is not. */
 .workbench__footer {
   margin-top: var(--labcairn-space-9);
   padding-top: var(--labcairn-space-6);

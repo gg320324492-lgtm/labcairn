@@ -5,6 +5,7 @@ import type { PlanStage, Stage, StageStatus, TaskPlan, TaskState } from '../api/
 import { StageFeedbackBar } from '../views/StageFeedbackBar'
 import { MotionPreference } from './MotionPreference'
 import { MOTION_ATTRIBUTE, MOTION_STORAGE_KEY, REDUCED_MOTION_QUERY } from './motionState'
+import { TEXT } from './strings'
 
 /**
  * The motion preference, on the screen.
@@ -238,7 +239,13 @@ describe('the motion preference', () => {
       render(
         <>
           <MotionPreference />
-          <StageFeedbackBar plan={PLAN} state={STATE} />
+          <StageFeedbackBar
+            plan={PLAN}
+            state={STATE}
+            onOpenPhase={() => {
+              /* the rail is not asked to open anything here */
+            }}
+          />
         </>,
       )
 
@@ -246,17 +253,15 @@ describe('the motion preference', () => {
       expect(document.documentElement.getAttribute(MOTION_ATTRIBUTE)).toBe('reduced')
 
       // The phase is said in the live region...
-      const bar = screen.getByRole('group', { name: 'Workbench stage feedback' })
-      expect(within(bar).getByRole('status')).toHaveTextContent(
-        'Current phase: Locate (in progress)',
-      )
+      const bar = screen.getByRole('navigation', { name: TEXT.rail.label })
+      expect(within(bar).getByRole('status')).toHaveTextContent('当前阶段：定位（进行中）')
 
-      // ...and said in the structure, on the segment itself.
-      const locate = bar.querySelector('.stage-bar__phase[data-stage="locate"]')
+      // ...and said in the structure, on the step itself.
+      const locate = bar.querySelector('[data-phase="locate"]')
       expect(locate).not.toBeNull()
       expect(locate?.getAttribute('data-status')).toBe('active')
-      expect(locate).toHaveTextContent('Locate')
-      expect(locate).toHaveTextContent('in progress')
+      expect(locate).toHaveTextContent('定位')
+      expect(locate).toHaveTextContent('进行中')
     } finally {
       media.restore()
     }
