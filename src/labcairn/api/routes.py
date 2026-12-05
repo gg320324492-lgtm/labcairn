@@ -74,6 +74,7 @@ from labcairn.api.contracts import (
     ReviewSuggestBody,
     ReviewSuggestionBody,
     ReviewSuggestRun,
+    ReviewSuggestRunSummary,
     RoleRunBody,
     SessionInfo,
     StageBody,
@@ -157,8 +158,10 @@ from labcairn.application.model_suggestions import (
     MODEL_SUGGESTION_MODE_REAL,
     ModelSuggestionBackend,
     ModelSuggestionRunData,
+    ModelSuggestionRunSummary,
     ReviewAuthorisation,
     SuggestionLoopConfig,
+    list_suggestion_runs,
     parse_approval_ids,
     read_suggestion_run,
     suggest_for_version,
@@ -1484,6 +1487,33 @@ def post_review_suggest(
     return _suggest_run_wire(run)
 
 
+@router.get(
+    "/review/suggest/runs",
+    response_model=list[ReviewSuggestRunSummary],
+    tags=["review"],
+)
+def get_review_suggest_runs(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    project_id: str | None = None,
+) -> list[ReviewSuggestRunSummary]:
+    """The suggestion runs the workspace holds, most recent first.
+
+    **The listing is what lets a reader name a run it did not drive.** A
+    run's id is minted by its caller and carried only by
+    ``POST /review/suggest``'s answer — a write — so a read-only reader
+    that did not run the loop had no way to learn an id. This route lists
+    the rows the runs wrote, so a caller can pick one and read its account
+    through ``GET /review/suggest/runs/{run_id}``.
+
+    **The projection stops at the account's names.** A run's per-request
+    entries are not listed; the keyed route is what serves the account.
+
+    ``project_id`` narrows the list to one project; omitted, every run the
+    workspace holds is listed.
+    """
+    return [_suggest_run_summary_wire(run) for run in list_suggestion_runs(context, project_id)]
+
+
 @router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])
 def get_review_suggest_run(
     run_id: str,
@@ -1530,6 +1560,31 @@ def _suggest_run_wire(run: ModelSuggestionRunData) -> ReviewSuggestRun:
         finished_at=run.finished_at.isoformat(),
         duration_seconds=run.duration_seconds,
         requests=run.requests,
+    )
+
+
+def _suggest_run_summary_wire(run: ModelSuggestionRunSummary) -> ReviewSuggestRunSummary:
+    """One listed run, as the wire spells it.
+
+    **The listing and the keyed read are two shapes on purpose.** The
+    listing names the run; the keyed read accounts for it. Their fields
+    that overlap are spelled here once, so a reader that picked a run out
+    of the listing and then read its account sees the same values.
+    """
+    return ReviewSuggestRunSummary(
+        run_id=run.run_id,
+        project_id=run.project_id,
+        version_id=run.version_id,
+        mode=run.mode,
+        model_id=run.model_id,
+        requests_made=run.requests_made,
+        tokens_estimated=run.tokens_estimated,
+        stopped_reason=run.stopped_reason,
+        suggestions_recorded=run.suggestions_recorded,
+        opinions_skipped=run.opinions_skipped,
+        started_at=run.started_at.isoformat(),
+        finished_at=run.finished_at.isoformat(),
+        duration_seconds=run.duration_seconds,
     )
 
 

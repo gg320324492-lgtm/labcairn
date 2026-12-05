@@ -658,6 +658,35 @@ class ReviewSuggestRun(Result):
     requests: tuple[SuggestionRequestEntry, ...] = ()
 
 
+class ReviewSuggestRunSummary(Result):
+    """One suggestion run as a listing names it, not as the run accounts for it.
+
+    **The listing's question is "which runs does this workspace hold?"**,
+    and the answer is each run's ids, mode, model, counts and timestamps —
+    never its per-request entries. A caller that wants the account reads
+    the run by its id through ``GET /review/suggest/runs/{run_id}``.
+
+    The application layer's own
+    :class:`~labcairn.application.model_suggestions.ModelSuggestionRunSummary`
+    is the model; this is the same fields, validated the same way.
+    """
+
+    run_id: str
+    project_id: str
+    version_id: str
+    mode: str
+    model_id: str
+    requests_made: int
+    tokens_estimated: int
+    stopped_reason: str | None
+    suggestions_recorded: int
+    opinions_skipped: int
+    started_at: str
+    finished_at: str
+    #: How long the run took, in seconds — the row's own two timestamps.
+    duration_seconds: float
+
+
 class ApplyReviewBody(Result):
     """What the apply step needs, as the API accepts it.
 
@@ -934,6 +963,7 @@ __all__ = [
     "ReviewOpinionsQuery",
     "ReviewSuggestBody",
     "ReviewSuggestRun",
+    "ReviewSuggestRunSummary",
     "ReviewSuggestionBody",
     "RoleClaimJudgement",
     "RoleCritiqueJudgement",

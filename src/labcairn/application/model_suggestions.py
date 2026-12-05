@@ -66,6 +66,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final, Protocol, runtime_checkable
 
+from sqlalchemy import select
+
 from labcairn.application import consent
 from labcairn.application.approvals import ApprovalUse
 from labcairn.application.context import ApplicationContext, store_refusals
@@ -649,6 +651,37 @@ class ModelSuggestionRunData:
         return (self.finished_at - self.started_at).total_seconds()
 
 
+@dataclass(frozen=True, slots=True)
+class ModelSuggestionRunSummary:
+    """One loop run's identity, as a listing names it.
+
+    **The listing names runs; the keyed read accounts for one.** A listing
+    that carried each run's per-request entries would serve the whole
+    ledger to a question that only asked "which runs does this workspace
+    hold?" — so the summary is the ids, the mode, the model, the counts
+    and the timestamps, and a caller that wants the account reads the run
+    by its id.
+    """
+
+    run_id: str
+    project_id: str
+    version_id: str
+    mode: str
+    model_id: str
+    requests_made: int
+    tokens_estimated: int
+    stopped_reason: str | None
+    suggestions_recorded: int
+    opinions_skipped: int
+    started_at: datetime
+    finished_at: datetime
+
+    @property
+    def duration_seconds(self) -> float:
+        """How long the run took, in seconds — the row's own two timestamps."""
+        return (self.finished_at - self.started_at).total_seconds()
+
+
 #: The outcomes that mean a request was made — and therefore, in a real run,
 #: that an approval was consumed to make it. The gate consumes the approval
 #: *before* the model is asked (ADR-0015 D3's order), so a request that
@@ -833,6 +866,65 @@ def read_suggestion_run(context: ApplicationContext, run_id: str) -> ModelSugges
         started_at=row.started_at,
         finished_at=row.finished_at,
         requests=entries,
+    )
+
+
+def list_suggestion_runs(
+    context: ApplicationContext,
+    project_id: str | None = None,
+) -> tuple[ModelSuggestionRunSummary, ...]:
+    """The suggestion runs the workspace holds, most recent first.
+
+    **The listing is what lets a reader name a run it did not drive.** A
+    run's id is minted by its caller and carried only by
+    ``POST /review/suggest``'s answer — a write — so a read-only reader
+    that did not run the loop had no way to learn an id, and had to be
+    handed one. The rows are the durable half, and this operation lists
+    them.
+
+    **The permission is the task's own area, the same question
+    :func:`read_suggestion_run` asks.** A run is the task's own fact, and
+    listing the runs is reading the task's own record.
+
+    **The projection stops at the account's names.** A run's per-request
+    entries are not listed; a caller that wants them reads the run by the
+    id this returns.
+
+    :param project_id: when given, only that project's runs; omitted,
+        every run the workspace holds.
+    """
+    area = context.task_area()
+    consent.evaluate(
+        context,
+        capability=CapabilityId.FS_READ,
+        arguments={"path": area.declared_key},
+        resource=area,
+    )
+    statement = select(ModelSuggestionRunRow)
+    if project_id is not None:
+        statement = statement.where(ModelSuggestionRunRow.project_id == project_id)
+    statement = statement.order_by(
+        ModelSuggestionRunRow.started_at.desc(),
+        ModelSuggestionRunRow.run_id.desc(),
+    )
+    with store_refusals():
+        rows = context.store.session.execute(statement).scalars().all()
+    return tuple(
+        ModelSuggestionRunSummary(
+            run_id=row.run_id,
+            project_id=row.project_id,
+            version_id=row.version_id,
+            mode=row.mode,
+            model_id=row.model_id,
+            requests_made=row.requests_made,
+            tokens_estimated=row.tokens_estimated,
+            stopped_reason=row.stopped_reason,
+            suggestions_recorded=row.suggestions_recorded,
+            opinions_skipped=row.opinions_skipped,
+            started_at=row.started_at,
+            finished_at=row.finished_at,
+        )
+        for row in rows
     )
 
 

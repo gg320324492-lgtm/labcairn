@@ -853,6 +853,22 @@ export type ReviewSuggestRun = {
   requests?: SuggestionRequestEntry[]
 }
 
+export type ReviewSuggestRunSummary = {
+  run_id: string
+  project_id: string
+  version_id: string
+  mode: string
+  model_id: string
+  requests_made: number
+  tokens_estimated: number
+  stopped_reason: string | null
+  suggestions_recorded: number
+  opinions_skipped: number
+  started_at: string
+  finished_at: string
+  duration_seconds: number
+}
+
 export type ReviewSuggestionBody = {
   project_id: string
   version_id: string
