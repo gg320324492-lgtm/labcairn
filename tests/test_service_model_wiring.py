@@ -568,3 +568,109 @@ def test_an_expired_authorisation_still_wires_and_the_gate_stops_it(
     grant = next(iter(backend.grants))
     assert not grant.is_in_force(MOMENT), "the expired grant is not in force"
     assert Grant is not None
+
+
+# --------------------------------------------------------------------------- #
+# the read the desk uses to offer the real mode
+# --------------------------------------------------------------------------- #
+
+
+def _get_authorisation(client: TestClient, token: str) -> dict[str, Any]:
+    response = client.get(
+        "/review/authorisation",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
+def test_the_route_serves_the_authorisation_and_no_credential(
+    fixture: Any, workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The desk's real mode is offered only from the record the CLI reads.
+
+    The route answers with the provider, the provider entry's model, the
+    material the newest round was made from, and the record's own expiry.
+    **The credential is not in the answer**, and neither is the provider
+    entry that names where it lives: the response is composed from the
+    record and the model name, never from the settings object.
+    """
+    from labcairn.papers.chain import material_relative_path
+
+    monkeypatch.setenv(CREDENTIAL_ENV, FAKE_KEY)
+    record = _authorisation(expires_at="2027-01-01T00:00:00+00:00")
+    _write_providers(workspace, _providers_file(record))
+    context = fixture.context
+
+    relative = material_relative_path(context.store.session, fixture.version_id)
+    assert relative is not None, "the fixture's version names its material"
+    expected = context.resource_for(relative)
+    # The read above opened a transaction on the fixture's session; the
+    # request owns a fork of its own and would otherwise wait on this one.
+    context.store.session.commit()
+
+    app = create_app(context)
+    with TestClient(app) as client:
+        token = client.get("/session").json()["token"]
+        response = client.get(
+            "/review/authorisation",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        body = dict(response.json())
+
+    assert response.status_code == 200, response.text
+    assert body == {
+        "authorised": True,
+        "provider": PROVIDER,
+        "model": "pilot-model",
+        "root_id": expected.root_id,
+        "resource_key": expected.declared_key,
+        "expires_at": "2027-01-01T00:00:00+00:00",
+    }
+    assert FAKE_KEY not in response.text, "no credential is served"
+    assert CREDENTIAL_ENV not in response.text, "not even the credential's variable name is served"
+
+
+def test_the_route_says_unauthorised_when_no_record_lives(fixture: Any, workspace: Path) -> None:
+    """No record is a shape, not a 404 and not an empty object.
+
+    The desk reads one field — ``authorised`` — and every other field is
+    null. A caller that had to tell a missing record from a broken route
+    would be reading a status code for a fact the answer can state.
+    """
+    app = create_app(fixture.context)
+    with TestClient(app) as client:
+        token = client.get("/session").json()["token"]
+        response = client.get(
+            "/review/authorisation",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        body = dict(response.json())
+
+    assert response.status_code == 200, response.text
+    assert body == {
+        "authorised": False,
+        "provider": None,
+        "model": None,
+        "root_id": None,
+        "resource_key": None,
+        "expires_at": None,
+    }
+
+
+def test_the_route_says_unauthorised_for_a_draft_record(fixture: Any, workspace: Path) -> None:
+    """A draft names a provider the owner has not answered for.
+
+    ``TBD by owner`` is a field nobody filled; the service starts and the
+    real mode is not offered, because there is no provider a real run could
+    legally name.
+    """
+    _write_providers(workspace, _providers_file(_authorisation(provider="TBD by owner")))
+
+    app = create_app(fixture.context)
+    with TestClient(app) as client:
+        token = client.get("/session").json()["token"]
+        body = _get_authorisation(client, token)
+
+    assert body["authorised"] is False
+    assert body["provider"] is None

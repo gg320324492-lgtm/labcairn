@@ -102,8 +102,9 @@ type SuggestMode = 'real' | 'substitute'
  * **The ask needs these and the desk cannot derive them.** The approval's
  * digest covers the provider, the model, the material's key and the excerpt
  * (`src/labcairn/application/model_suggestions.py:837`), and the provider and
- * the model live in the workspace's `providers.json` — a file the CLI reads and
- * no route serves. So the workbench hands them in rather than guessing them:
+ * the model live in the workspace's `providers.json` — which the service now
+ * serves through `GET /review/authorisation`. So the workbench hands them in
+ * rather than guessing them:
  * a consent asked about a provider nobody named would be a question about
  * nothing, and a guessed provider would be minted consent for a request the
  * record does not authorise. When this is `null` the desk says the real mode
@@ -239,10 +240,10 @@ function SuggestionLoopPanel({
       </p>
       {!realAsked ? (
         <p className="panel__note" role="note">
-          The real model cannot be asked for from this desk: the workspace&rsquo;s authorisation
-          record — the provider and model a real run would send — is handed to the workbench by its
-          owner, and none was. An ask that names no provider would be a consent question about
-          nothing.
+          The real model cannot be asked for from this desk: the service does not authorise a real
+          run for this workspace — no record naming a provider and model, or no round whose
+          material it can name. An ask that names no provider would be a consent question about
+          nothing. Fill the record in the workspace&rsquo;s providers.json to offer the real mode.
         </p>
       ) : null}
       <div className="review-desk__suggest-controls">
@@ -531,11 +532,11 @@ export interface ReviewDeskViewProps {
    * to send — the provider, the model, and the material's address.
    *
    * **Optional, and the desk says so when it is absent.** The record lives in
-   * the workspace's `providers.json`, which the CLI reads and no route serves,
-   * so the workbench cannot read it over the API it already speaks; the
-   * workbench hands it in. When it is `null` the desk draws the real mode as
-   * unaskable rather than sending an ask that names no provider — an approval
-   * about a request nobody authorised is a question about nothing.
+   * the workspace's `providers.json`; the service serves it through
+   * `GET /review/authorisation`, and the workbench passes that answer here.
+   * When it is `null` the desk draws the real mode as unaskable rather than
+   * sending an ask that names no provider — an approval about a request
+   * nobody authorised is a question about nothing.
    */
   readonly authorisation?: SuggestionAuthorisation | null
 }

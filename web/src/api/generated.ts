@@ -727,6 +727,15 @@ export type ReviewApplyResult = {
   quality?: RoundQualityReport | null
 }
 
+export type ReviewAuthorisation = {
+  authorised: boolean
+  provider?: string | null
+  model?: string | null
+  root_id?: string | null
+  resource_key?: string | null
+  expires_at?: string | null
+}
+
 export type ReviewDecisionBody = {
   project_id: string
   feedback_id: string
