@@ -59,11 +59,11 @@ describe('the frame', () => {
     // A first launch lands on the manuscript list, and nothing else is
     // stacked under it.
     expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Review desk' })).toBeNull()
+    expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
 
     navigate('review')
-    expect(await screen.findByRole('heading', { name: 'Review desk' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
 

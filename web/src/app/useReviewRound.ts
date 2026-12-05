@@ -24,12 +24,14 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 
 import { readManuscript, readOpinions } from '../views/reviewClient'
 import { fixtureManuscript, fixtureOpinions } from '../views/reviewFixture'
 import { FIXTURE_ROUND, readWorkbenchRound } from '../views/rounds'
 import type { WorkbenchRound } from '../views/rounds'
 import type { ReviewManuscript, ReviewOpinions } from '../views/reviewContract'
+import type { DeskAction } from '../views/reviewDeskModel'
 
 /** What one read of the round answered with. */
 interface RoundAnswer {
@@ -51,6 +53,17 @@ interface RoundAnswer {
 export interface ReviewRound extends RoundAnswer {
   /** Read the round again on the next render. */
   readonly readAgain: () => void
+  /**
+   * The verdicts recorded on this page while the service holds none.
+   *
+   * This is the desk's own record, kept only where the round's routes do
+   * not answer; it is held by the frame rather than by the review screen so
+   * that the switcher and the manuscript list count the same verdicts the
+   * review screen shows.
+   */
+  readonly actions: readonly DeskAction[]
+  /** Record, replace or withdraw a verdict in this page's own record. */
+  readonly setActions: Dispatch<SetStateAction<readonly DeskAction[]>>
 }
 
 /** What the hook holds before any read has landed: the sample, unmarked. */
@@ -74,6 +87,7 @@ const UNREAD: RoundAnswer = {
  */
 export function useReviewRound(): ReviewRound {
   const [answer, setAnswer] = useState<RoundAnswer>(UNREAD)
+  const [actions, setActions] = useState<readonly DeskAction[]>([])
   const [cycle, setCycle] = useState(0)
 
   const readAgain = useCallback((): void => {
@@ -109,5 +123,5 @@ export function useReviewRound(): ReviewRound {
     }
   }, [cycle])
 
-  return { ...answer, readAgain }
+  return { ...answer, actions, setActions, readAgain }
 }

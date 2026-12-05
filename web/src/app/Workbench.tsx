@@ -113,6 +113,10 @@ export function Workbench(): JSX.Element {
     navigate(next)
   }, [])
 
+  const onOpenApply = useCallback((): void => {
+    navigate('apply')
+  }, [])
+
   const onGrant = useCallback(
     (approvalId: string) => {
       setAction({ ...IDLE, granting: true })
@@ -188,7 +192,7 @@ export function Workbench(): JSX.Element {
 
   const task = reads.state.data?.task ?? null
   const boundTaskId = reads.health.data?.task_id ?? null
-  const openFact = standingFact(round.opinions.opinions)
+  const openFact = standingFact(round.opinions.opinions, round.actions)
 
   return (
     <main className="workbench">
@@ -229,7 +233,7 @@ export function Workbench(): JSX.Element {
 
       <div className="workbench__area">
         {screen === 'review' ? (
-          <ReviewDeskView />
+          <ReviewDeskView round={round} onOpenApply={onOpenApply} />
         ) : screen === 'apply' ? (
           <DeliveryCenterView />
         ) : (

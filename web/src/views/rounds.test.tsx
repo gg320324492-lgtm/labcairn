@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useReviewRound } from '../app/useReviewRound'
 import { DeliveryCenterView } from './DeliveryCenterView'
 import { ReviewDeskView } from './ReviewDeskView'
 import { fixturePreview } from './deliveryFixture'
@@ -101,9 +103,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The desk under the frame: the frame reads the round, and hands it in. */
+function Desk(): JSX.Element {
+  return <ReviewDeskView round={useReviewRound()} />
+}
+
 describe('the round the workbench addresses', () => {
   it('asks the desk for the opinions of the round the service named', async () => {
-    render(<ReviewDeskView />)
+    render(<Desk />)
     await waitFor(() => {
       expect(asked.some((path) => path.startsWith('/review/opinions'))).toBe(true)
     })
@@ -113,7 +120,7 @@ describe('the round the workbench addresses', () => {
   })
 
   it('tells the reader which round the desk is looking at', async () => {
-    render(<ReviewDeskView />)
+    render(<Desk />)
     const note = await screen.findByText(/Live data/)
     expect(note.textContent).toContain(SERVICE_PROJECT_ID)
     expect(note.textContent).toContain(SERVICE_VERSION_ID)
@@ -145,7 +152,7 @@ describe('the round the service does not name', () => {
   })
 
   it('falls back to the sample round, and says which round that is', async () => {
-    render(<ReviewDeskView />)
+    render(<Desk />)
     const note = await screen.findByText(/Fixture data/)
     expect(note.textContent).toContain(fixtureOpinions.project_id)
     expect(note.textContent).toContain(fixtureOpinions.version_id)
