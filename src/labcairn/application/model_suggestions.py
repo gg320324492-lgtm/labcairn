@@ -96,6 +96,7 @@ __all__ = [
     "ModelSuggestionSource",
     "ModelSuggestionTransport",
     "ProviderSuggestionSource",
+    "ReviewAuthorisation",
     "SourceAccounting",
     "SubstituteSuggestionSource",
     "SubstituteTransport",
@@ -106,6 +107,7 @@ __all__ = [
     "read_suggestion_run",
     "suggest_for_version",
     "suggestion_approval_use",
+    "suggestion_material_address",
 ]
 
 #: The two modes a suggestion run may take. ``real`` asks the authorised
@@ -887,6 +889,49 @@ def _version_resource(context: ApplicationContext, version_id: str) -> Canonical
             "approval about nothing.",
         )
     return context.resource_for(relative_path)
+
+
+def suggestion_material_address(context: ApplicationContext, version_id: str) -> tuple[str, str]:
+    """The root id and material key an approval about this version must name.
+
+    **The desk cannot derive these, and guessing them is a consent about
+    nothing.** The approval's digest is computed over the material's
+    declared key, so the ask the workbench posts has to name the same
+    resource the loop will spend it on. This is that address, in the two
+    spellings the approval body carries.
+    """
+    resource = _version_resource(context, version_id)
+    return resource.root_id, resource.declared_key
+
+
+class ReviewAuthorisation(Result):
+    """What the workspace's authorisation record lets a real run ask.
+
+    **The service's answer to "may this desk offer the real model?", and the
+    fields are the whole answer.** ``provider`` and ``model`` are what the
+    record and the provider entry it names authorise; ``root_id`` and
+    ``resource_key`` are the material the most recent round was made from, so
+    the desk can post an approval about the same resource the loop will spend
+    it on; ``expires_at`` is the record's own optional boundary.
+
+    **No credential is here, and no provider setting is either.** The route
+    that serves this composes the fields below from the record and the
+    provider entry's model name; the entry's ``credential_env`` and
+    ``credential_file`` never reach the wire.
+
+    **``authorised`` is false when any of the four askable fields is
+    absent** — no record, a draft record, a provider the file does not
+    configure, or no round whose material can be named. The desk reads that
+    as "the real mode cannot be asked for" rather than sending an ask that
+    names nothing.
+    """
+
+    authorised: bool
+    provider: str | None = None
+    model: str | None = None
+    root_id: str | None = None
+    resource_key: str | None = None
+    expires_at: str | None = None
 
 
 class ModelSuggestionBackend:

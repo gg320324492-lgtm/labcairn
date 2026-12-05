@@ -42,6 +42,7 @@ import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 
 import { api, describeError } from '../api/client'
+import { suggestionAuthorisation } from './authorisation'
 import type { ApprovalGranted, Health, ReportRendered } from '../api/generated'
 import {
   API_PATHS,
@@ -213,7 +214,7 @@ export function Workbench(): JSX.Element {
         selecting={action.selecting}
       />
       {boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
-      <ReviewDeskView />
+      <ReviewDeskView authorisation={suggestionAuthorisation(reads.authorisation.data)} />
       <DeliveryCenterView />
       <PlanView plan={reads.plan} />
       <StepsView steps={reads.steps} />

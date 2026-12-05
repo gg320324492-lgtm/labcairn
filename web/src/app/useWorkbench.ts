@@ -42,6 +42,7 @@ import type { ApiError, LabCairnClient } from '../api/client'
 import type {
   ArtifactView,
   Health,
+  ReviewAuthorisation,
   SourceView,
   Task,
   TaskPlan,
@@ -81,6 +82,16 @@ export interface WorkbenchReads {
   readonly sources: ApiRead<SourceView[]>
   /** The artefacts this task has produced. */
   readonly artifacts: ApiRead<ArtifactView[]>
+  /**
+   * Whether the workspace authorises a real-model suggestion run.
+   *
+   * **The desk draws the real mode from this answer, not from a prop its
+   * caller guessed.** The record lives in the workspace's `providers.json`,
+   * which the CLI reads and the service now serves; a desk that cannot read
+   * the answer says the real mode is unaskable rather than sending an ask
+   * that names nothing.
+   */
+  readonly authorisation: ApiRead<ReviewAuthorisation>
 }
 
 /** The workbench's reads, and the way to ask for them again. */
@@ -152,6 +163,7 @@ function emptyReads(): WorkbenchReads {
     steps: empty<TaskStep[]>(),
     sources: empty<SourceView[]>(),
     artifacts: empty<ArtifactView[]>(),
+    authorisation: empty<ReviewAuthorisation>(),
   }
 }
 
@@ -174,17 +186,19 @@ async function settle<T>(read: () => Promise<T>): Promise<ApiRead<T>> {
  * stands.
  */
 async function readEverything(client: LabCairnClient): Promise<WorkbenchReads> {
-  const [health, session, tasks, state, plan, steps, sources, artifacts] = await Promise.all([
-    settle(() => client.get<Health>(API_PATHS.health)),
-    settle(() => client.sessionPath()),
-    settle(() => client.get<Task[]>(API_PATHS.tasks)),
-    settle(() => client.get<TaskState>(API_PATHS.task)),
-    settle(() => client.get<TaskPlan>(API_PATHS.plan)),
-    settle(() => client.get<TaskStep[]>(API_PATHS.steps)),
-    settle(() => client.get<SourceView[]>(API_PATHS.sources)),
-    settle(() => client.get<ArtifactView[]>(API_PATHS.artifacts)),
-  ])
-  return { health, session, tasks, state, plan, steps, sources, artifacts }
+  const [health, session, tasks, state, plan, steps, sources, artifacts, authorisation] =
+    await Promise.all([
+      settle(() => client.get<Health>(API_PATHS.health)),
+      settle(() => client.sessionPath()),
+      settle(() => client.get<Task[]>(API_PATHS.tasks)),
+      settle(() => client.get<TaskState>(API_PATHS.task)),
+      settle(() => client.get<TaskPlan>(API_PATHS.plan)),
+      settle(() => client.get<TaskStep[]>(API_PATHS.steps)),
+      settle(() => client.get<SourceView[]>(API_PATHS.sources)),
+      settle(() => client.get<ArtifactView[]>(API_PATHS.artifacts)),
+      settle(() => client.get<ReviewAuthorisation>(API_PATHS.reviewAuthorisation)),
+    ])
+  return { health, session, tasks, state, plan, steps, sources, artifacts, authorisation }
 }
 
 /**

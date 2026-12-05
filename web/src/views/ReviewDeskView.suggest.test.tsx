@@ -87,6 +87,22 @@ describe('the review desk suggestion loop', () => {
     expect(body.version_id).toBe('ver-baseline-04')
   })
 
+  it('disables the real mode and says why when no authorisation reaches it', () => {
+    render(<ReviewDeskView />)
+
+    expect(screen.getByRole('radio', { name: /real model/ })).toBeDisabled()
+    expect(screen.getByText(/the service does not authorise a real run/)).toBeInTheDocument()
+  })
+
+  it('offers the real mode when the service reports an authorisation', () => {
+    render(<ReviewDeskView authorisation={AUTHORISATION} />)
+
+    expect(screen.getByRole('radio', { name: /real model/ })).toBeEnabled()
+    expect(
+      screen.queryByText(/the service does not authorise a real run/),
+    ).not.toBeInTheDocument()
+  })
+
   it('draws the run record as counts and reasons, not request text', async () => {
     render(<ReviewDeskView />)
 
