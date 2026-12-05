@@ -31,6 +31,11 @@ const STATUS_CHANNEL = 'shell:status'
 const GUARD_REQUEST_CHANNEL = 'shell:guard-request'
 const GUARD_REPORT_CHANNEL = 'shell:guard-report'
 const THEME_CHANNEL = 'shell:theme'
+// The synchronous request the preload makes at document start. Kept as a
+// literal because a sandboxed preload cannot import a sibling module;
+// `test/theme.test.mjs` holds the literal and `theme.mjs`'s export to the
+// same name.
+const THEME_REQUEST_CHANNEL = 'shell:theme:request'
 const IMPORT_MANUSCRIPT_CHANNEL = 'shell:import-manuscript'
 const ALLOWED_STATUSES = new Set(['starting', 'connected', 'disconnected', 'failed'])
 const IMPORT_STATUSES = new Set(['imported', 'partial', 'refused', 'canceled'])
@@ -288,13 +293,45 @@ ipcRenderer.on('shell:guard-verdict', (_event, payload) => {
 // The system theme, published by the main process. The shell marks the root
 // element so the workbench's own stylesheet can answer `[data-shell-theme]`;
 // the shell does not restyle the page itself.
-ipcRenderer.on(THEME_CHANNEL, (_event, payload) => {
-  if (payload === null || typeof payload !== 'object') return
-  if (payload.theme !== 'dark' && payload.theme !== 'light') return
+function themeOf(payload) {
+  if (payload === null || typeof payload !== 'object') return null
+  if (payload.theme !== 'dark' && payload.theme !== 'light') return null
+  return payload.theme
+}
+
+/** @returns {boolean} whether the root existed and was marked. */
+function markRootTheme(theme) {
   const root = document.documentElement
-  if (root !== null && typeof root.setAttribute === 'function') {
-    root.setAttribute('data-shell-theme', payload.theme)
-  }
+  if (root === null || typeof root.setAttribute !== 'function') return false
+  root.setAttribute('data-shell-theme', theme)
+  return true
+}
+
+// Ask now, synchronously, so the answer is in hand before the page parses.
+// The main process's own publication is sent before the page exists, and its
+// re-send on `did-finish-load` arrives after the first stylesheet has run.
+let firstTheme = null
+try {
+  firstTheme = themeOf(ipcRenderer.sendSync(THEME_REQUEST_CHANNEL))
+} catch {
+  // No handler (a preload run outside the shell): the async path still works.
+}
+
+// At document start the root element does not exist yet — measured on
+// 2026-12-06 on Windows: `documentElement` is null in the preload and the
+// parser inserts `<html>` one task later. Mark it as soon as it appears; the
+// observer's callback runs before the parser's next script and before its
+// first stylesheet, so the page applies its dark styles on the first pass.
+if (firstTheme !== null && !markRootTheme(firstTheme)) {
+  const observer = new MutationObserver(() => {
+    if (markRootTheme(firstTheme)) observer.disconnect()
+  })
+  observer.observe(document, { childList: true })
+}
+
+ipcRenderer.on(THEME_CHANNEL, (_event, payload) => {
+  const theme = themeOf(payload)
+  if (theme !== null) markRootTheme(theme)
 })
 
 /**

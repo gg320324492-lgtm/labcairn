@@ -46,7 +46,7 @@ import {
 } from './manuscript-import.mjs'
 import { buildMenuTemplate } from './menu.mjs'
 import { ServiceSupervisor, defaultLogPath } from './service-supervisor.mjs'
-import { THEME_CHANNEL, attachThemeSync, themeOf, windowBackgroundFor } from './theme.mjs'
+import { THEME_CHANNEL, THEME_REQUEST_CHANNEL, attachThemeSync, themeOf, windowBackgroundFor } from './theme.mjs'
 import { WINDOW_STATE_FILE, attachWindowStateTracking, readWindowState } from './window-state.mjs'
 import { createShellWindow } from './window.mjs'
 
@@ -117,6 +117,22 @@ function publishTheme(theme) {
   if (state.window === null || state.window.isDestroyed()) return
   state.window.setBackgroundColor(windowBackgroundFor(theme))
   state.window.webContents.send(THEME_CHANNEL, { theme })
+}
+
+/**
+ * Answer the preload's synchronous request for the current theme.
+ *
+ * The preload asks at document start, before the page's own stylesheets run,
+ * so the synchronously delivered `shell:theme` publication is not enough: it
+ * was sent before the page existed, and its re-send on `did-finish-load`
+ * arrives after the first stylesheet. The answer here is `state.theme`, which
+ * `publishTheme` keeps current — a reload after a live system change gets the
+ * live value, not the one the window was opened with.
+ */
+function installThemeIpc() {
+  ipcMain.on(THEME_REQUEST_CHANNEL, (event) => {
+    event.returnValue = { theme: state.theme }
+  })
 }
 
 /**
@@ -205,6 +221,7 @@ async function boot() {
   state.workspace = config.workspace
   installGuardIpc()
   installImportIpc()
+  installThemeIpc()
   installMenu()
 
   const supervisor = new ServiceSupervisor({
