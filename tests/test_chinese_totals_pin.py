@@ -87,7 +87,7 @@ def _han(n: int) -> str:
 CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "docs/design/ui-gap-table-2026-12-05.md": 125,
     "docs/design/ui-spec-2026-12-05.md": 1103,
-    "docs/plans/PHASE_4-execution-plan.md": 4325,
+    "docs/plans/PHASE_4-execution-plan.md": 4335,
     "README.md": 3593,
     "README.zh-CN.md": 3432,
     "tests/test_readme_accuracy.py": 354,
