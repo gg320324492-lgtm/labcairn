@@ -152,7 +152,29 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "shell/scripts/rehearse-dev-vite.mjs": 3,
     "shell/scripts/rehearse-lifecycle.mjs": 8,
     "shell/scripts/rehearse-loop.mjs": 3,
-    "docs/acceptance/electron-install-drill-2026-12-05.md": 16,
+    "docs/acceptance/electron-install-drill-2026-12-05.md": 16,    # The web interface's own Chinese strings: the owner ruled the
+    # interface Chinese-primary on 2026-12-05, so the screen, the stage
+    # bar, the manuscript list and the apply screen carry the product's
+    # own words, and their witnesses hold those words. The repository
+    # around them stays English.
+    "web/src/app/MotionPreference.test.tsx": 14,
+    "web/src/app/TopBar.tsx": 4,
+    "web/src/app/opinionStanding.test.ts": 8,
+    "web/src/app/router.test.tsx": 4,
+    "web/src/app/router.ts": 4,
+    "web/src/app/strings.test.ts": 23,
+    "web/src/app/strings.ts": 1260,
+    "web/src/styles/views/delivery.css": 5,
+    "web/src/styles/views/manuscripts.css": 4,
+    "web/src/styles/views/review-desk.css": 4,
+    "web/src/styles/views/stage-bar.css": 2,
+    "web/src/views/DeliveryCenterView.test.tsx": 30,
+    "web/src/views/DeliveryCenterView.tsx": 26,
+    "web/src/views/ManuscriptListView.test.tsx": 10,
+    "web/src/views/ManuscriptListView.tsx": 8,
+    "web/src/views/ReviewDeskView.tsx": 2,
+    "web/src/views/StageFeedbackBar.test.tsx": 48,
+    "web/src/views/reviewDeskModel.test.ts": 45,
 }
 
 

@@ -1554,7 +1554,29 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "shell/scripts/rehearse-loop.mjs": 3,
     # The install-drill record quotes the installed shell's own Chinese menu
     # and status labels as evidence; the record around them is English.
-    "docs/acceptance/electron-install-drill-2026-12-05.md": 3,
+    "docs/acceptance/electron-install-drill-2026-12-05.md": 3,    # The web interface's own Chinese strings: the owner ruled the
+    # interface Chinese-primary on 2026-12-05, so the screen, the stage
+    # bar, the manuscript list and the apply screen carry the product's
+    # own words, and their witnesses hold those words. The repository
+    # around them stays English.
+    "web/src/app/MotionPreference.test.tsx": 4,
+    "web/src/app/TopBar.tsx": 4,
+    "web/src/app/opinionStanding.test.ts": 5,
+    "web/src/app/router.test.tsx": 2,
+    "web/src/app/router.ts": 2,
+    "web/src/app/strings.test.ts": 3,
+    "web/src/app/strings.ts": 17,
+    "web/src/styles/views/delivery.css": 5,
+    "web/src/styles/views/manuscripts.css": 4,
+    "web/src/styles/views/review-desk.css": 2,
+    "web/src/styles/views/stage-bar.css": 2,
+    "web/src/views/DeliveryCenterView.test.tsx": 11,
+    "web/src/views/DeliveryCenterView.tsx": 5,
+    "web/src/views/ManuscriptListView.test.tsx": 6,
+    "web/src/views/ManuscriptListView.tsx": 4,
+    "web/src/views/ReviewDeskView.tsx": 2,
+    "web/src/views/StageFeedbackBar.test.tsx": 8,
+    "web/src/views/reviewDeskModel.test.ts": 8,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These
