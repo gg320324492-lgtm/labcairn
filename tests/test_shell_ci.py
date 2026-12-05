@@ -154,7 +154,7 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
 #: new witness files (`menu`, `about`, `theme`, `window-state`,
 #: `window-options`), the theme case in `preload-mount`, and the correction of
 #: `drain-witness`'s floor from five to the six it already declared.
-CASE_FLOORS_MEASURED_AT: Final[str] = "PENDING_NATIVE_SURFACE_COMMIT"
+CASE_FLOORS_MEASURED_AT: Final[str] = "3cb2b5e4cdd3da6d5873f00d70f05a1d78b4db69"
 
 
 # --------------------------------------------------------------------------
