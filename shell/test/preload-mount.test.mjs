@@ -171,9 +171,10 @@ function makeDocument({ bodyExists = false, readyState = 'loading' } = {}) {
  *   bridge's exposed surface, and a `send` that delivers an event to the
  *   preload as the main process would
  */
-function runPreload(document) {
+function runPreload(document, { importResult } = {}) {
   const ipcListeners = Object.create(null)
   const sent = []
+  const invoked = []
   const context = {
     document,
     module: { exports: {} },
@@ -202,6 +203,10 @@ function runPreload(document) {
           send(channel, payload) {
             sent.push({ channel, payload })
           },
+          invoke(channel, ...args) {
+            invoked.push({ channel, args })
+            return Promise.resolve(importResult)
+          },
         },
       }
     },
@@ -216,6 +221,7 @@ function runPreload(document) {
     },
     exposed: () => context.__exposed,
     sent,
+    invoked,
     listenersFor: (channel) => ipcListeners[channel] ?? [],
   }
 }
@@ -392,15 +398,69 @@ test('the strip is mounted once, not once per event', () => {
   assert.equal(strips.length, 1, 'the strip was mounted more than once')
 })
 
-test('the exposed surface is still the two read-only getters', () => {
-  // The fix must not widen the preload's surface: the strip's mount is an
-  // implementation detail and nothing may reach the renderer through it.
+test('the exposed surface is the two read-only getters and the one import action', () => {
+  // The strip's mount is an implementation detail and nothing may reach the
+  // renderer through it. The surface is enumerated, so a fourth name is a
+  // decision someone has to make here, not a side effect of a refactor.
   const document = makeDocument({ bodyExists: true, readyState: 'complete' })
   const preload = runPreload(document)
   const exposed = preload.exposed()
   assert.ok(exposed !== undefined, 'the preload exposed no labcairnShell surface')
   assert.equal(exposed.name, 'labcairnShell')
-  assert.deepEqual(Object.keys(exposed.surface).sort(), ['guard', 'status'])
+  assert.deepEqual(Object.keys(exposed.surface).sort(), ['guard', 'importManuscript', 'status'])
+})
+
+// --------------------------------------------------------------------------
+// The import action: one nullary function, one round trip, a rebuilt reply.
+// --------------------------------------------------------------------------
+
+test('the import action asks the main process once, with no arguments, and rebuilds the reply', async () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document, {
+    importResult: {
+      status: 'partial',
+      imported: [
+        { name: 'draft.docx', targetName: 'draft (1).docx', renamed: true, path: 'C:\\secret\\draft.docx' },
+      ],
+      refused: [{ name: 'notes.txt', reason: 'unsupported-extension', path: 'C:\\secret\\notes.txt' }],
+      extra: 'not part of the contract',
+    },
+  })
+
+  const result = await preload.exposed().surface.importManuscript()
+
+  // The preload runs in its own realm, so its objects do not share the test's
+  // prototypes; the round trip compares the contract's data, not the realm.
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    status: 'partial',
+    imported: [{ name: 'draft.docx', targetName: 'draft (1).docx', renamed: true }],
+    refused: [{ name: 'notes.txt', reason: 'unsupported-extension' }],
+  })
+  assert.deepEqual(preload.invoked, [{ channel: 'shell:import-manuscript', args: [] }])
+})
+
+test('the import action refuses arguments without asking the main process', async () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+
+  const result = await preload.exposed().surface.importManuscript('C:\\Windows\\notepad.exe')
+
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    status: 'refused',
+    refusal: 'arguments',
+    imported: [],
+    refused: [],
+  })
+  assert.deepEqual(preload.invoked, [], 'an argument was relayed to the main process')
+})
+
+test('a reply outside the closed vocabulary is refused as invalid-response', async () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document, { importResult: { status: 'done' } })
+
+  const result = JSON.parse(JSON.stringify(await preload.exposed().surface.importManuscript()))
+
+  assert.deepEqual(result, { status: 'refused', refusal: 'invalid-response', imported: [], refused: [] })
 })
 
 test('the system theme marks the root element, and an unknown theme is ignored', () => {

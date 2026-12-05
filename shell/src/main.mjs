@@ -39,6 +39,11 @@ import { aboutInfo, showAbout } from './about.mjs'
 import { classifyLaunchArguments, classifySecondInstanceArguments, refusalLine } from './command-line.mjs'
 import { resolveRunConfig } from './config.mjs'
 import { createGuardIpc } from './live-guard.mjs'
+import {
+  IMPORT_MANUSCRIPT_CHANNEL,
+  createImportIpcHandler,
+  importDialogOptions,
+} from './manuscript-import.mjs'
 import { buildMenuTemplate } from './menu.mjs'
 import { ServiceSupervisor, defaultLogPath } from './service-supervisor.mjs'
 import { THEME_CHANNEL, attachThemeSync, themeOf, windowBackgroundFor } from './theme.mjs'
@@ -48,6 +53,7 @@ import { createShellWindow } from './window.mjs'
 const state = {
   window: null,
   supervisor: null,
+  workspace: null,
   allowedOrigins: new Set(),
   childExitSeen: false,
   stopping: false,
@@ -162,6 +168,31 @@ function installGuardIpc() {
   ipcMain.on('shell:guard-report', handleGuardReport)
 }
 
+/**
+ * The import bridge's Electron adapter (design §7.4).
+ *
+ * The decision — origin, extension, size, containment, the non-overwriting
+ * name — lives in `manuscript-import.mjs`, which a witness drives with a fake
+ * dialog. This function only supplies the window, the dialog and the workspace
+ * the supervisor was given. The dialog is attached to the window when one
+ * exists; before the window is created no page can be calling this, and the
+ * no-window branch keeps the handler total rather than throwing.
+ */
+function installImportIpc() {
+  const handle = createImportIpcHandler({
+    allowedOrigins: () => state.allowedOrigins,
+    senderOf: (event) => ({ origin: event.senderFrame?.origin ?? null }),
+    chooseFiles: () => {
+      const options = importDialogOptions()
+      const win = state.window !== null && !state.window.isDestroyed() ? state.window : null
+      return win === null ? dialog.showOpenDialog(options) : dialog.showOpenDialog(win, options)
+    },
+    workspace: () => state.workspace,
+    log: (line) => process.stdout.write(`${line}\n`),
+  })
+  ipcMain.handle(IMPORT_MANUSCRIPT_CHANNEL, handle)
+}
+
 async function boot() {
   const config = resolveRunConfig(process.env, {
     packaged: app.isPackaged,
@@ -171,7 +202,9 @@ async function boot() {
     resourcesDir: app.isPackaged ? process.resourcesPath : null,
   })
   state.dev = config.dev
+  state.workspace = config.workspace
   installGuardIpc()
+  installImportIpc()
   installMenu()
 
   const supervisor = new ServiceSupervisor({
