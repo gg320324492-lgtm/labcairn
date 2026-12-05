@@ -260,28 +260,42 @@ export function Workbench(): JSX.Element {
       </div>
 
       {sheetOpen ? (
-        <RecordSheet onClose={closeSheet}>
-          {boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
-          <PlanView plan={reads.plan} />
-          <StepsView steps={reads.steps} />
-          <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
-          <FigureView sources={reads.sources} onChanged={readAgain} />
-          <SourcesView sources={reads.sources} />
-          <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
-          <p className="workbench__actions">
-            <button
-              className="button"
-              type="button"
-              disabled={action.rendering}
-              onClick={onRenderReport}
-            >
-              {action.rendering ? TEXT.frame.renderingReport : TEXT.frame.renderReport}
-            </button>
-          </p>
-          <ArtefactsView artifacts={reads.artifacts} />
-          <VersionSelect artifacts={reads.artifacts} />
-          <RevisionsView artifacts={reads.artifacts} />
-          <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
+        <RecordSheet
+          onClose={closeSheet}
+          events={boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
+          plan={
+            <>
+              <PlanView plan={reads.plan} />
+              <StepsView steps={reads.steps} />
+            </>
+          }
+          artefacts={
+            <>
+              <SourcesView sources={reads.sources} />
+              <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
+              <p className="workbench__actions">
+                <button
+                  className="button"
+                  type="button"
+                  disabled={action.rendering}
+                  onClick={onRenderReport}
+                >
+                  {action.rendering ? TEXT.frame.renderingReport : TEXT.frame.renderReport}
+                </button>
+              </p>
+              <ArtefactsView artifacts={reads.artifacts} />
+              <VersionSelect artifacts={reads.artifacts} />
+              <RevisionsView artifacts={reads.artifacts} />
+              <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
+            </>
+          }
+          approvals={
+            <>
+              <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
+              <FigureView sources={reads.sources} onChanged={readAgain} />
+            </>
+          }
+        >
           <footer className="workbench__footer">
             <p>
               {TEXT.frame.sessionToken}
