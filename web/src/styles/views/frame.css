@@ -1,0 +1,277 @@
+/* The top bar and the two overlays.
+ *
+ * The top bar is the only chrome the frame draws: the open manuscript on
+ * the left, the phase rail in the middle, the record and the settings on
+ * the right. The switcher's list, the record sheet and the settings
+ * popover are drawn over the work area, under the top bar, so the six
+ * phases stay readable while one of them is open.
+ */
+
+/* The icon every inline drawing in the frame shares. */
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.top-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--labcairn-space-6);
+  height: var(--labcairn-topbar-height);
+  padding: 0 var(--labcairn-space-6);
+  border-bottom: 1px solid var(--labcairn-line);
+  background: var(--labcairn-glass);
+  backdrop-filter: blur(12px);
+}
+
+.top-bar__left {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  min-width: 0;
+}
+
+/* The product's mark. It carries no meaning a reader needs, so it is
+ * hidden from assistive technology in the markup. */
+.top-bar__mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--labcairn-ink);
+}
+
+.top-bar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+}
+
+.top-bar__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+  height: 32px;
+  padding: 0 var(--labcairn-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: var(--labcairn-ink-2);
+  font: inherit;
+  font-size: var(--labcairn-text-md);
+  cursor: pointer;
+  transition:
+    background-color var(--labcairn-duration-1) var(--labcairn-ease),
+    color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.top-bar__button:hover,
+.top-bar__button[aria-expanded='true'] {
+  background: var(--labcairn-fill-2);
+  color: var(--labcairn-ink);
+}
+
+.top-bar__button--icon {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+
+/* --- The manuscript switcher ------------------------------------------------ */
+
+.switcher {
+  position: relative;
+  min-width: 0;
+}
+
+.switcher__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+  max-width: 320px;
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: var(--labcairn-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-md);
+  font-weight: var(--labcairn-weight-bold);
+  cursor: pointer;
+  transition: background-color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.switcher__button:hover {
+  background: var(--labcairn-fill-2);
+}
+
+.switcher__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher__list {
+  position: absolute;
+  top: calc(100% + var(--labcairn-space-2));
+  left: 0;
+  z-index: 20;
+  width: 320px;
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--labcairn-space-2);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--labcairn-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-surface);
+  box-shadow: var(--labcairn-shadow-popover);
+}
+
+.switcher__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  width: 100%;
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: 0;
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--labcairn-text-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.switcher__item:hover:not(:disabled) {
+  background: var(--labcairn-fill-2);
+}
+
+.switcher__item[aria-current='true'] {
+  background: var(--labcairn-accent-wash);
+  color: var(--labcairn-accent-ink);
+}
+
+.switcher__item:disabled {
+  color: var(--labcairn-ink-3);
+  cursor: progress;
+}
+
+.switcher__item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher__item-fact {
+  flex: none;
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
+.switcher__empty {
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-sm);
+}
+
+.switcher__command {
+  margin-top: var(--labcairn-space-2);
+  padding-top: var(--labcairn-space-2);
+  border-top: 1px solid var(--labcairn-line);
+}
+
+/* --- The record sheet ------------------------------------------------------- */
+
+.sheet {
+  position: absolute;
+  top: var(--labcairn-topbar-height);
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: var(--labcairn-sheet-width);
+  border-left: 1px solid var(--labcairn-line);
+  background: var(--labcairn-surface);
+  box-shadow: var(--labcairn-shadow-sheet);
+  animation: sheet-in var(--labcairn-duration-3) var(--labcairn-ease);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-5) var(--labcairn-space-6);
+  border-bottom: 1px solid var(--labcairn-line);
+}
+
+.sheet__title {
+  font-size: var(--labcairn-text-title);
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--labcairn-space-6);
+  overflow-y: auto;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- The settings popover --------------------------------------------------- */
+
+.popover {
+  position: absolute;
+  top: calc(var(--labcairn-topbar-height) + var(--labcairn-space-2));
+  right: var(--labcairn-space-6);
+  z-index: 20;
+  width: var(--labcairn-popover-width);
+  padding: var(--labcairn-space-5) var(--labcairn-space-6);
+  border: 1px solid var(--labcairn-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-surface);
+  box-shadow: var(--labcairn-shadow-popover);
+  transform-origin: top right;
+  animation: popover-in var(--labcairn-duration-2) var(--labcairn-ease);
+}
+
+.popover__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  margin-bottom: var(--labcairn-space-4);
+}
+
+.popover__title {
+  font-size: var(--labcairn-text-title);
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

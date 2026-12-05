@@ -1,0 +1,285 @@
+/**
+ * The top bar: the open manuscript, the six phases, and the two overlays.
+ *
+ * **Three regions and nothing else.** The left names the open manuscript and
+ * switches between them; the middle is the phase rail; the right opens the
+ * record sheet and the settings popover. There is no menu bar, no side
+ * navigation and no status bar: each command sits where the thing it acts
+ * on is (ui-spec §2).
+ *
+ * **The switcher is a list of what the service holds.** Every manuscript in
+ * the workspace's store is a row; the open one carries the one fact the
+ * review round can answer about it — how many opinions are still waiting —
+ * and no other row claims a fact the service has not been asked for. Choosing
+ * a row asks the service to bind itself to that manuscript; the page does
+ * not decide the selection.
+ */
+
+import { useEffect, useId, useRef, useState } from 'react'
+import type { JSX, RefObject } from 'react'
+
+import type { Task, TaskPlan, TaskState } from '../api/generated'
+import type { ApiRead } from './useWorkbench'
+import type { Screen } from './router'
+import { TEXT } from './strings'
+import { useEscape } from './useEscape'
+import { StageFeedbackBar } from '../views/StageFeedbackBar'
+import type { WorkbenchPhase } from '../views/stageFeedback'
+
+/** The chevron that says the manuscript's name opens a list. */
+function ChevronIcon(): JSX.Element {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5.5 7.5 10 12l4.5-4.5" />
+    </svg>
+  )
+}
+
+/** The clock the record is drawn with. */
+function ClockIcon(): JSX.Element {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 6v4l2.6 1.6" />
+    </svg>
+  )
+}
+
+/** The cog the settings are drawn with. */
+function CogIcon(): JSX.Element {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="10" cy="10" r="2.6" />
+      <path d="M10 2.8v1.9M10 15.3v1.9M2.8 10h1.9M15.3 10h1.9M4.9 4.9l1.3 1.3M13.8 13.8l1.3 1.3M4.9 15.1l1.3-1.3M13.8 6.2l1.3-1.3" />
+    </svg>
+  )
+}
+
+/** What the top bar is given. */
+export interface TopBarProps {
+  /** Every manuscript in this workspace's store. */
+  readonly tasks: ApiRead<Task[]>
+  /** The manuscript the service is bound to. */
+  readonly boundTaskId: string | null
+  /** The open manuscript's name, once the service has answered. */
+  readonly openTitle: string | null
+  /** The one fact the round can answer about the open manuscript. */
+  readonly openFact: string | null
+  /** The declared workflow, as the service answers it. */
+  readonly plan: TaskPlan | null
+  /** The task's runtime stages. */
+  readonly state: TaskState | null
+  /** Whether a binding request is on its way to the service. */
+  readonly selecting: boolean
+  /** Ask the service to bind itself to another manuscript. */
+  readonly onSelectTask: (taskId: string) => void
+  /** Go to the screen a phase's work is visible on. */
+  readonly onOpenPhase: (phase: WorkbenchPhase) => void
+  /** Go to a screen. */
+  readonly onOpenScreen: (screen: Screen) => void
+  /** Whether the record sheet is open. */
+  readonly sheetOpen: boolean
+  /** Open or close the record sheet. */
+  readonly onToggleSheet: () => void
+  /** Whether the settings popover is open. */
+  readonly settingsOpen: boolean
+  /** Open or close the settings popover. */
+  readonly onToggleSettings: () => void
+  /** The record button, so a closing sheet can return focus to it. */
+  readonly recordButton: RefObject<HTMLButtonElement | null>
+}
+
+/** The open manuscript's name, and the list it opens. */
+function ManuscriptSwitcher({
+  tasks,
+  boundTaskId,
+  openTitle,
+  openFact,
+  selecting,
+  onSelectTask,
+  onOpenScreen,
+}: Pick<
+  TopBarProps,
+  'tasks' | 'boundTaskId' | 'openTitle' | 'openFact' | 'selecting' | 'onSelectTask' | 'onOpenScreen'
+>): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement | null>(null)
+  const listId = useId()
+
+  const close = (): void => {
+    setOpen(false)
+  }
+  useEscape(open, close)
+
+  // A press anywhere outside the switcher closes the list. It is heard on the
+  // document because the press that lands on another control has to close
+  // this one before that control acts.
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const onPress = (event: MouseEvent): void => {
+      const target = event.target
+      if (root.current !== null && target instanceof Node && !root.current.contains(target)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onPress)
+    return () => {
+      document.removeEventListener('mousedown', onPress)
+    }
+  }, [open])
+
+  return (
+    <div className="switcher" ref={root}>
+      <button
+        type="button"
+        className="switcher__button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => {
+          setOpen((current) => !current)
+        }}
+      >
+        <span className="switcher__name">{openTitle ?? 'LabCairn'}</span>
+        <ChevronIcon />
+      </button>
+      {open ? (
+        <ul className="switcher__list" id={listId} aria-label={TEXT.topBar.switcher}>
+          {tasks.error !== null ? (
+            <li className="switcher__empty">
+              {TEXT.frame.serviceUnanswered}
+              {tasks.error.message}
+            </li>
+          ) : tasks.data === null ? (
+            <li className="switcher__empty">正在读取…</li>
+          ) : (
+            tasks.data.map((task) => {
+              const taskId = task.task_id
+              const isOpen = taskId !== undefined && taskId === boundTaskId
+              return (
+                <li key={taskId ?? task.title}>
+                  <button
+                    type="button"
+                    className="switcher__item"
+                    aria-current={isOpen ? 'true' : undefined}
+                    disabled={selecting}
+                    onClick={() => {
+                      close()
+                      if (taskId !== undefined) {
+                        onSelectTask(taskId)
+                      }
+                    }}
+                  >
+                    <span className="switcher__item-name">{task.title}</span>
+                    {isOpen && openFact !== null ? (
+                      <span className="switcher__item-fact">{openFact}</span>
+                    ) : null}
+                  </button>
+                </li>
+              )
+            })
+          )}
+          <li className="switcher__command">
+            <button
+              type="button"
+              className="switcher__item"
+              onClick={() => {
+                close()
+                onOpenScreen('manuscripts')
+              }}
+            >
+              <span className="switcher__item-name">{TEXT.topBar.allManuscripts}</span>
+            </button>
+          </li>
+        </ul>
+      ) : null}
+    </div>
+  )
+}
+
+/** The top bar, drawn. */
+export function TopBar({
+  tasks,
+  boundTaskId,
+  openTitle,
+  openFact,
+  plan,
+  state,
+  selecting,
+  onSelectTask,
+  onOpenPhase,
+  onOpenScreen,
+  sheetOpen,
+  onToggleSheet,
+  settingsOpen,
+  onToggleSettings,
+  recordButton,
+}: TopBarProps): JSX.Element {
+  return (
+    <header className="top-bar">
+      <div className="top-bar__left">
+        <span className="top-bar__mark" aria-hidden="true" />
+        <ManuscriptSwitcher
+          tasks={tasks}
+          boundTaskId={boundTaskId}
+          openTitle={openTitle}
+          openFact={openFact}
+          selecting={selecting}
+          onSelectTask={onSelectTask}
+          onOpenScreen={onOpenScreen}
+        />
+      </div>
+      <StageFeedbackBar plan={plan} state={state} onOpenPhase={onOpenPhase} />
+      <div className="top-bar__right">
+        <button
+          type="button"
+          className="top-bar__button"
+          ref={recordButton}
+          aria-expanded={sheetOpen}
+          onClick={onToggleSheet}
+        >
+          <ClockIcon />
+          {TEXT.topBar.record}
+        </button>
+        <button
+          type="button"
+          className="top-bar__button top-bar__button--icon"
+          aria-label={TEXT.topBar.settings}
+          aria-expanded={settingsOpen}
+          onClick={onToggleSettings}
+        >
+          <CogIcon />
+        </button>
+      </div>
+    </header>
+  )
+}

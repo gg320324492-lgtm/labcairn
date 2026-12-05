@@ -55,6 +55,8 @@ import { App } from '../App'
 import type { Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { FakeApi } from '../test/fakeApi'
+import { ProposalsView } from '../views/ProposalsView'
+import { TEXT } from './strings'
 
 /** The ids the fake's gate judges, and the ids it does not. */
 const JUDGED_ID = 'rec-judged-by-the-gate'
@@ -133,24 +135,37 @@ afterEach(() => {
 /** Render the workbench and wait for the button that asks for a report. */
 async function renderTheWorkbench(): Promise<void> {
   render(<App />)
-  await screen.findByRole('button', { name: 'Render the report' })
+  // The panels the verdict is drawn in are the record's, and the action
+  // that asks for a report is beside them.
+  fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.record }))
+  await screen.findByRole('button', { name: TEXT.frame.renderReport })
 }
 
 /** Ask for a report and wait for the workbench to settle afterwards. */
 async function askForTheReport(): Promise<void> {
-  const button = await screen.findByRole('button', { name: 'Render the report' })
+  const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
   const artefactsBefore = fake.requestsTo('/artifacts').length
   fireEvent.click(button)
   await waitFor(() => expect(fake.reportRenders).toBe(1))
   await waitFor(() => {
     expect(fake.requestsTo('/artifacts').length).toBeGreaterThan(artefactsBefore)
-    expect(screen.getByRole('button', { name: 'Render the report' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: TEXT.frame.renderReport })).toBeEnabled()
   })
 }
 
 describe("the ledger's view of one record", () => {
   it('puts a rule-verified record on the screen with its status and its logged verdict', async () => {
-    await renderTheWorkbench()
+    // The ledger's panel is not part of this release's navigation, so the
+    // frame does not mount it; the property is the panel's own, and it is
+    // checked through the same network boundary.
+    render(
+      <ProposalsView
+        cycle={0}
+        onChanged={() => {
+          /* nothing else reads for itself in this test */
+        }}
+      />,
+    )
 
     const record = (await screen.findByText('record rec-rule')).closest('li')
     expect(record).not.toBeNull()
@@ -266,7 +281,7 @@ describe('a report the gate refused', () => {
     fake.reportRefusal = GATE_REFUSAL
     await renderTheWorkbench()
 
-    const button = await screen.findByRole('button', { name: 'Render the report' })
+    const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
     fireEvent.click(button)
 
     expect(await screen.findByText(/the evidence gate refused the report/)).toBeInTheDocument()
@@ -284,7 +299,7 @@ describe('a report the gate refused', () => {
     fake.reportRefusal = GATE_REFUSAL
     await renderTheWorkbench()
 
-    const button = await screen.findByRole('button', { name: 'Render the report' })
+    const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
     fireEvent.click(button)
 
     // The service sent a refusal and no body, so the page has no verdict to
@@ -314,7 +329,18 @@ describe("the panel's own sentence", () => {
     expect(document.body.textContent).not.toContain('exposes no evidence records')
 
     // And the records really are on the screen, so the claim would have been
-    // false rather than merely stale.
+    // false rather than merely stale. The ledger's panel is not part of this
+    // release's navigation; it is drawn here beside the page, so that the
+    // claim the sentence makes — that the records are on this screen — is
+    // still the thing that is checked.
+    render(
+      <ProposalsView
+        cycle={0}
+        onChanged={() => {
+          /* nothing else reads for itself in this test */
+        }}
+      />,
+    )
     expect(await screen.findByText('record rec-rule')).toBeInTheDocument()
   })
 })

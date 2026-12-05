@@ -1,0 +1,113 @@
+/**
+ * The review round, read once and drawn by every screen.
+ *
+ * **Why this is one hook and not a read per screen.** The top bar's
+ * switcher, the manuscript list, the review screen and the apply screen all
+ * count the same opinions. When each of them asked for the round on its
+ * own, two screens could hold two different answers to "how many are
+ * waiting" at the same moment — and the list's count would not move when a
+ * verdict was recorded, because the list never heard about the verdict. So
+ * the round is read once, by the frame, and every screen draws that one
+ * answer.
+ *
+ * **What is held is the service's answer, verbatim.** Nothing here merges,
+ * derives or decides: the round the service named, the opinions it answered
+ * with and the manuscript it returned are kept as they arrived, and a
+ * change is a read again rather than an edit. That is what makes a reload
+ * show the database's state rather than a copy of it.
+ *
+ * **The fixture stands in when the service does not answer, and the caller
+ * says which.** `fromService` is `null` until the first read lands, then
+ * the service's own word. A screen that draws the sample round says so; a
+ * fallback that hid itself would be a fixture that lied about being the
+ * service.
+ */
+
+import { useCallback, useEffect, useState } from 'react'
+
+import { readManuscript, readOpinions } from '../views/reviewClient'
+import { fixtureManuscript, fixtureOpinions } from '../views/reviewFixture'
+import { FIXTURE_ROUND, readWorkbenchRound } from '../views/rounds'
+import type { WorkbenchRound } from '../views/rounds'
+import type { ReviewManuscript, ReviewOpinions } from '../views/reviewContract'
+
+/** What one read of the round answered with. */
+interface RoundAnswer {
+  /** The round the workbench addresses. */
+  readonly round: WorkbenchRound
+  /** Whether the service named the round, rather than the sample. */
+  readonly roundFromService: boolean | null
+  /** The opinions of that round. */
+  readonly opinions: ReviewOpinions
+  /** The manuscript of that round. */
+  readonly manuscript: ReviewManuscript
+  /** Whether the service answered the two reads, rather than the fixtures. */
+  readonly fromService: boolean | null
+  /** Whether the first read has landed. */
+  readonly landed: boolean
+}
+
+/** The round the frame draws, and the way to ask for it again. */
+export interface ReviewRound extends RoundAnswer {
+  /** Read the round again on the next render. */
+  readonly readAgain: () => void
+}
+
+/** What the hook holds before any read has landed: the sample, unmarked. */
+const UNREAD: RoundAnswer = {
+  round: FIXTURE_ROUND,
+  roundFromService: null,
+  opinions: fixtureOpinions,
+  manuscript: fixtureManuscript,
+  fromService: null,
+  landed: false,
+}
+
+/**
+ * Read the round the workbench addresses.
+ *
+ * The round is read first and the desk's two reads follow it, because the
+ * opinions and the manuscript belong to a round and the round has to be
+ * known before they are asked for. One effect, three requests, one state
+ * update: the screen renders the whole answer at once rather than three
+ * times on the way in.
+ */
+export function useReviewRound(): ReviewRound {
+  const [answer, setAnswer] = useState<RoundAnswer>(UNREAD)
+  const [cycle, setCycle] = useState(0)
+
+  const readAgain = useCallback((): void => {
+    setCycle((current) => current + 1)
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    const load = async (): Promise<void> => {
+      const roundRead = await readWorkbenchRound()
+      if (!live) {
+        return
+      }
+      const [opinionsRead, manuscriptRead] = await Promise.all([
+        readOpinions(roundRead.round.projectId, roundRead.round.versionId),
+        readManuscript(roundRead.round.projectId, roundRead.round.versionId),
+      ])
+      if (!live) {
+        return
+      }
+      setAnswer({
+        round: roundRead.round,
+        roundFromService: roundRead.fromService,
+        opinions: opinionsRead.data,
+        manuscript: manuscriptRead.data,
+        fromService: opinionsRead.fromService && manuscriptRead.fromService,
+        landed: true,
+      })
+    }
+    void load()
+    return () => {
+      live = false
+    }
+  }, [cycle])
+
+  return { ...answer, readAgain }
+}

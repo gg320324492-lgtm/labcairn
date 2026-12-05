@@ -1,4 +1,7 @@
+import { useState } from 'react'
+import type { JSX } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { RenderResult } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
@@ -7,15 +10,25 @@ import type { AnalysisBody, ApprovalBody, Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { REPORT_FIRST_PASS_NOTICE } from '../report/firstPassNotice'
 import { ARTEFACT_CONTENT_MARKER, FakeApi, FAKE_TOKEN } from '../test/fakeApi'
+import { GuidanceView } from '../views/GuidanceView'
+import { ProposalsView } from '../views/ProposalsView'
+import { navigate } from './router'
+import { TEXT } from './strings'
 
 /**
- * The workbench, tested against a fake of the local API at the network
+ * The frame, tested against a fake of the local API at the network
  * boundary.
  *
  * The fake answers `fetch`, so everything between the screen and the wire is
  * the real thing: the client, the paths, the session scheme and the views.
  * What is being checked is the properties the work order states, and each
  * one is checked by breaking it — see the mutation table in the report.
+ *
+ * **Where the panels are.** The frame draws one screen at a time, and the
+ * panels the task's record is read from are mounted in the record sheet;
+ * a test about one of those opens the sheet first. The five views that are
+ * not part of this release's navigation are not mounted by the frame at all,
+ * so a test about one of those draws the view itself.
  */
 
 let fake: FakeApi
@@ -28,14 +41,41 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  // The address is the browser's; one test's screen is not the next test's.
+  window.history.replaceState(null, '', '/')
 })
 
-describe('the views', () => {
-  it('draws every one the work order names', async () => {
+/** Render the page, and open the record sheet the reused panels are mounted in. */
+async function renderWithRecord(): Promise<RenderResult> {
+  const result = render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.record }))
+  return result
+}
+
+describe('the frame', () => {
+  it('draws the one screen the address names, and no other', async () => {
     render(<App />)
 
+    // A first launch lands on the manuscript list, and nothing else is
+    // stacked under it.
+    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Review desk' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
+
+    navigate('review')
+    expect(await screen.findByRole('heading', { name: 'Review desk' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Delivery centre' })).toBeNull()
+
+    navigate('apply')
+    expect(await screen.findByRole('heading', { name: 'Delivery centre' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Review desk' })).toBeNull()
+  })
+
+  it('holds the reused panels in the record sheet', async () => {
+    await renderWithRecord()
+
     for (const heading of [
-      'Projects',
       'Events',
       'Plan',
       'Steps',
@@ -44,34 +84,49 @@ describe('the views', () => {
       'Evidence',
       'Artefacts',
       'Revisions',
+      'Version select',
+    ]) {
+      // A heading may be drawn more than once — a panel names its sources in
+      // subsections beside the panels that own the names — so the assertion
+      // is that the panel is there, not that the word is alone on the page.
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    }
+  })
+
+  it('does not draw the views that are not placed', async () => {
+    await renderWithRecord()
+
+    for (const heading of [
       'Trajectory',
-      'Version graph',
       'Multi-source search',
       'Guidance',
       'Issue record',
       'Record an issue',
       'Proposals',
     ]) {
-      // A heading may be drawn more than once — the search panel names its
-      // sources in subsections beside the panels that own the names — so
-      // the assertion is that the panel is there, not that the word is
-      // alone on the page.
-      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: heading })).toBeNull()
     }
   })
+})
 
+describe('the views', () => {
   it('draws the task the service returned', async () => {
     render(<App />)
 
+    // The open manuscript is named in the top bar; its goal is on the
+    // manuscript list.
     expect(
-      await screen.findByRole('heading', {
+      await screen.findByRole('button', {
         name: 'What the sediment record says about the winter',
       }),
     ).toBeInTheDocument()
     expect(
       screen.getAllByText('Reconstruct the winter temperature from the sediment record.').length,
     ).toBeGreaterThan(0)
-    expect(screen.getByText('Sediment core 04.pdf')).toBeInTheDocument()
+
+    // The material, the plan and the stages are the record's.
+    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
+    expect(await screen.findByText('Sediment core 04.pdf')).toBeInTheDocument()
     expect(screen.getByText('anchor key core-04.pdf')).toBeInTheDocument()
     expect(screen.getByText(/Declared by research-report/)).toBeInTheDocument()
     expect(screen.getAllByText('retrieve').length).toBeGreaterThan(0)
@@ -105,19 +160,19 @@ describe('the views', () => {
 
     expect(
       await screen.findByText(
-        'The local service did not answer: the service is not answering on this port.',
+        `${TEXT.frame.serviceUnanswered}the service is not answering on this port.`,
       ),
     ).toBeInTheDocument()
     // The rest of the page is the service's answer where it has one.
     expect(
-      await screen.findByRole('heading', {
+      await screen.findByRole('button', {
         name: 'What the sediment record says about the winter',
       }),
     ).toBeInTheDocument()
   })
 
   it('reads the event stream, and says how it is connected', async () => {
-    render(<App />)
+    await renderWithRecord()
 
     // The work order's carried limitation was that the service offered a
     // stream and the workbench read none of it. The panel is the answer: it
@@ -134,33 +189,33 @@ describe('the views', () => {
 describe('the UI holds no state', () => {
   it('shows what the service says, even when the service changes its mind', async () => {
     const { rerender } = render(<App />)
-    await screen.findByText('Sediment core 04.pdf')
+    await screen.findByRole('button', { name: 'What the sediment record says about the winter' })
 
     fake.state.task.task.title = 'A title the service changed to'
     rerender(<App />)
 
     expect(
-      await screen.findByRole('heading', { name: 'A title the service changed to' }),
+      await screen.findByRole('button', { name: 'A title the service changed to' }),
     ).toBeInTheDocument()
   })
 
   it("shows the database's state after a reload, not a cached one", async () => {
     const { unmount } = render(<App />)
-    await screen.findByText('Sediment core 04.pdf')
+    await screen.findByRole('button', { name: 'What the sediment record says about the winter' })
 
     fake.state.task.task.title = 'A title that only the reload can show'
     unmount()
     render(<App />)
 
     expect(
-      await screen.findByRole('heading', { name: 'A title that only the reload can show' }),
+      await screen.findByRole('button', { name: 'A title that only the reload can show' }),
     ).toBeInTheDocument()
   })
 })
 
 describe('the session token', () => {
   it('is never in the DOM', async () => {
-    render(<App />)
+    await renderWithRecord()
     await screen.findByText('Sediment core 04.pdf')
 
     expect(document.body.innerHTML).not.toContain(FAKE_TOKEN)
@@ -168,7 +223,7 @@ describe('the session token', () => {
   })
 
   it("is never in the browser's storage", async () => {
-    render(<App />)
+    await renderWithRecord()
     await screen.findByText('Sediment core 04.pdf')
 
     expect(localStorage.length).toBe(0)
@@ -183,14 +238,14 @@ describe('the session token', () => {
       })
     }
 
-    render(<App />)
+    await renderWithRecord()
     await screen.findByText('Sediment core 04.pdf')
 
     expect(JSON.stringify(said)).not.toContain(FAKE_TOKEN)
   })
 
   it('is never in a URL', async () => {
-    render(<App />)
+    await renderWithRecord()
     await screen.findByText('Sediment core 04.pdf')
 
     for (const request of fake.requests) {
@@ -201,7 +256,7 @@ describe('the session token', () => {
 
 describe('the changes the workbench makes', () => {
   it('asks the service once, with the token in the header', async () => {
-    render(<App />)
+    await renderWithRecord()
     const button = await screen.findByRole('button', { name: 'Grant' })
 
     fireEvent.click(button)
@@ -221,19 +276,19 @@ describe('the changes the workbench makes', () => {
 
   it('does not mark the approval granted when the service refuses', async () => {
     fake.refuseGrants = true
-    render(<App />)
+    await renderWithRecord()
     const button = await screen.findByRole('button', { name: 'Grant' })
 
     fireEvent.click(button)
 
-    expect(await screen.findByText(/The service refused that/)).toBeInTheDocument()
+    expect(await screen.findByText(new RegExp(TEXT.frame.serviceRefused))).toBeInTheDocument()
     expect(screen.queryByText('granted')).toBeNull()
     expect(screen.getByRole('button', { name: 'Grant' })).toBeInTheDocument()
   })
 
   it('cannot be asked for twice while one is in flight', async () => {
     fake.grantDelayMs = 50
-    render(<App />)
+    await renderWithRecord()
     const button = await screen.findByRole('button', { name: 'Grant' })
 
     fireEvent.click(button)
@@ -257,9 +312,31 @@ describe('the changes the workbench makes', () => {
 })
 
 describe('the panels that read for themselves', () => {
+  /**
+   * The two panels beside the workbench: each takes the cycle it is handed,
+   * and either may ask for it to turn.
+   */
+  function PanelsWithCycle(): JSX.Element {
+    const [cycle, setCycle] = useState(0)
+    const onChanged = (): void => {
+      setCycle((current) => current + 1)
+    }
+    return (
+      <>
+        <GuidanceView cycle={cycle} onChanged={onChanged} />
+        <ProposalsView cycle={cycle} onChanged={onChanged} />
+      </>
+    )
+  }
+
   it('read again when the workbench reads again', async () => {
-    render(<App />)
-    await screen.findByText('Sediment core 04.pdf')
+    // Neither panel is part of this release's navigation, so the frame does
+    // not mount them. The property is the panels' own: each takes the cycle
+    // the workbench hands every panel that reads for itself, and each reads
+    // again when that cycle turns.
+    render(<PanelsWithCycle />)
+    // The panel's first read has landed when a rule it read is on the screen.
+    await screen.findByText('Name the method before its result.')
     const readsBefore = fake.requestsTo('/records').length
 
     // A rule confirmed is a write the task's own state does not carry, so
@@ -283,18 +360,21 @@ describe('the panels that read for themselves', () => {
 
 describe('the artefact preview', () => {
   it('shows a figure as an image, and never as an inline SVG', async () => {
-    render(<App />)
+    await renderWithRecord()
 
-    const image = await screen.findByRole('img')
+    // The figure belongs to the artefacts panel, and the claim is about that
+    // panel: the frame's own icons are inline SVG and are not figures.
+    const panel = (await screen.findByRole('heading', { name: 'Artefacts' })).closest('section')
+    const image = await within(panel as HTMLElement).findByRole('img')
     expect(image).toHaveAttribute(
       'src',
       apiUrl('/artifacts/0193f0a1-0000-7000-8000-0000000000a1/content'),
     )
-    expect(document.querySelector('svg')).toBeNull()
+    expect((panel as HTMLElement).querySelector('svg')).toBeNull()
   })
 
   it('shows the report in a frame that can run nothing', async () => {
-    render(<App />)
+    await renderWithRecord()
 
     const frame = await screen.findByTitle('Preview of reports/report.html')
     expect(frame.tagName).toBe('IFRAME')
@@ -303,7 +383,7 @@ describe('the artefact preview', () => {
   })
 
   it("never reads an artefact's bytes into the page", async () => {
-    render(<App />)
+    await renderWithRecord()
     await screen.findByText('Sediment core 04.pdf')
 
     expect(fake.artefactContentReads).toBe(0)
@@ -313,7 +393,7 @@ describe('the artefact preview', () => {
 
 describe("the report's own limit", () => {
   it('is on the screen when a report is shown', async () => {
-    render(<App />)
+    await renderWithRecord()
 
     expect(await screen.findByText(REPORT_FIRST_PASS_NOTICE)).toBeInTheDocument()
   })
@@ -321,7 +401,7 @@ describe("the report's own limit", () => {
 
 describe('where the workbench looks', () => {
   it('asks only for paths on its own origin', async () => {
-    render(<App />)
+    await renderWithRecord()
     await screen.findByText('Sediment core 04.pdf')
 
     expect(fake.requests.length).toBeGreaterThan(0)
@@ -334,8 +414,8 @@ describe('where the workbench looks', () => {
 
 describe('the report the workbench asks for', () => {
   it('states the two claims the service takes no default for', async () => {
-    render(<App />)
-    const button = await screen.findByRole('button', { name: 'Render the report' })
+    await renderWithRecord()
+    const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
     const readsBefore = fake.requestsTo('/artifacts').length
 
     fireEvent.click(button)
@@ -355,7 +435,7 @@ describe('the report the workbench asks for', () => {
     await waitFor(() => {
       expect(fake.requestsTo('/artifacts').length).toBeGreaterThan(readsBefore)
     })
-    expect(screen.queryByText(/The service refused that/)).toBeNull()
+    expect(screen.queryByText(new RegExp(TEXT.frame.serviceRefused))).toBeNull()
   })
 
   it('shows the service’s refusal when the task has nothing to carry', async () => {
@@ -366,16 +446,16 @@ describe('the report the workbench asks for', () => {
      * this test exists to catch.
      */
     fake.refuseReport = true
-    render(<App />)
-    const button = await screen.findByRole('button', { name: 'Render the report' })
+    await renderWithRecord()
+    const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
 
     fireEvent.click(button)
 
-    expect(await screen.findByText(/The service refused that/)).toBeInTheDocument()
+    expect(await screen.findByText(new RegExp(TEXT.frame.serviceRefused))).toBeInTheDocument()
     expect(screen.getByText(/nothing a report may carry/)).toBeInTheDocument()
     expect(fake.reportRenders).toBe(1)
     // The button comes back: a refusal is not a broken page.
-    const again = await screen.findByRole('button', { name: 'Render the report' })
+    const again = await screen.findByRole('button', { name: TEXT.frame.renderReport })
     expect(again).toBeEnabled()
   })
 })
@@ -409,7 +489,7 @@ describe('the figure the workbench draws', () => {
      * the fields loose, or let the human paste a second selection, would ask
      * for a consent the run cannot match.
      */
-    render(<App />)
+    await renderWithRecord()
     await chooseMaterial()
 
     fireEvent.click(screen.getByRole('button', { name: 'Ask for consent' }))
@@ -446,7 +526,7 @@ describe('the figure the workbench draws', () => {
   })
 
   it('draws under the granted approval and shows the figure the service recorded', async () => {
-    render(<App />)
+    await renderWithRecord()
     await chooseMaterial()
     await askThenGrant()
 
@@ -479,7 +559,7 @@ describe('the figure the workbench draws', () => {
 
   it('shows the service’s refusal, because a refused run writes nothing', async () => {
     fake.refuseAnalysis = true
-    render(<App />)
+    await renderWithRecord()
     await chooseMaterial()
     await askThenGrant()
 
@@ -492,7 +572,7 @@ describe('the figure the workbench draws', () => {
 
   it('reports a result that is not a figure as no figure, rather than inventing one', async () => {
     fake.figureless = true
-    render(<App />)
+    await renderWithRecord()
     await chooseMaterial()
     await askThenGrant()
 
@@ -528,11 +608,16 @@ describe('the selected project', () => {
     vi.stubGlobal('fetch', fake.fetch)
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+    // The switcher is the page's way between manuscripts: it lists what the
+    // service holds, and choosing one asks the service to bind itself.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'What the sediment record says about the winter' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'The second task' }))
 
-    // The page asked the service, and the heading is the service's answer
-    // read again — not a class the page put on a row.
-    expect(await screen.findByRole('heading', { name: 'The second task' })).toBeInTheDocument()
+    // The page asked the service, and the name in the top bar is the
+    // service's answer read again — not a class the page put on a row.
+    expect(await screen.findByRole('button', { name: 'The second task' })).toBeInTheDocument()
     expect(fake.state.health.task_id).toBe(OTHER_TASK_ID)
     const post = fake.requests.find(
       (request) =>
@@ -547,16 +632,18 @@ describe('the selected project', () => {
     fake = withSecondTask()
     vi.stubGlobal('fetch', fake.fetch)
     render(<App />)
-    await screen.findByRole('button', { name: 'Select' })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'What the sediment record says about the winter' }),
+    )
 
     // The row is stale: the store no longer holds the task it names.
     fake.taskStates.delete(OTHER_TASK_ID)
-    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(screen.getByRole('button', { name: 'The second task' }))
 
-    expect(await screen.findByText(/The service refused that/)).toBeInTheDocument()
+    expect(await screen.findByText(new RegExp(TEXT.frame.serviceRefused))).toBeInTheDocument()
     expect(screen.getByText(/no Task row for/)).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'What the sediment record says about the winter' }),
+      screen.getByRole('button', { name: 'What the sediment record says about the winter' }),
     ).toBeInTheDocument()
   })
 })

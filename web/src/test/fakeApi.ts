@@ -46,6 +46,11 @@ import type {
   ProposalSettled,
   RefusalBody,
   ReportRendered,
+  ReviewDecisionBody,
+  ReviewDecisionData,
+  ReviewManuscript,
+  ReviewOpinions,
+  ReviewRoundListed,
   ReviewSuggestRun,
   RoundQualityReport,
   Selection,
@@ -60,7 +65,63 @@ import type {
   TrajectoryHit,
   UsableRule,
 } from '../api/generated'
-import { fixtureDeliverablesExport, fixturePreview } from '../views/deliveryFixture'
+import {
+  fixtureDeliverablesExport,
+  fixturePreview,
+  FIXTURE_INPUT_VERSION_ID,
+  FIXTURE_PROJECT_ID,
+} from '../views/deliveryFixture'
+import { fixtureManuscript, fixtureOpinions } from '../views/reviewFixture'
+
+/**
+ * The sample round's opinions, in the wire's own shape.
+ *
+ * **Built from the generated type, not cast to it.** The sample is the
+ * review fixture, whose own type is the workbench's contract; this copy is
+ * the service's answer, so it is written out field by field and checked
+ * against `ReviewOpinions` at compile time — a model that changed would
+ * break this line rather than quietly produce an answer the page misreads.
+ */
+function wireOpinions(): ReviewOpinions {
+  return {
+    project_id: fixtureOpinions.project_id,
+    version_id: fixtureOpinions.version_id,
+    opinions: fixtureOpinions.opinions.map((opinion) => ({
+      feedback_id: opinion.feedback_id,
+      issue_key: opinion.issue_key,
+      version_id: opinion.version_id,
+      comment_text: opinion.comment_text,
+      author: opinion.author,
+      anchor_status: opinion.anchor_status,
+      anchor_reason: opinion.anchor_reason,
+      anchor_paragraph: opinion.anchor_paragraph,
+      anchor_start: opinion.anchor_start,
+      anchor_end: opinion.anchor_end,
+      anchor_text: opinion.anchor_text,
+      comment_locator: opinion.comment_locator,
+      location_state: opinion.location_state,
+      suggestion:
+        opinion.suggestion === null
+          ? null
+          : { ...opinion.suggestion, evidence_refs: [...opinion.suggestion.evidence_refs] },
+      decision: opinion.decision === null ? null : { ...opinion.decision },
+      response_states: [...opinion.response_states],
+    })),
+  }
+}
+
+/** The sample round's manuscript, in the wire's own shape. */
+function wireManuscript(): ReviewManuscript {
+  return {
+    project_id: fixtureManuscript.project_id,
+    version_id: fixtureManuscript.version_id,
+    sha256: fixtureManuscript.sha256,
+    paragraphs: fixtureManuscript.paragraphs.map((paragraph) => ({
+      index: paragraph.index,
+      text: paragraph.text,
+    })),
+  }
+}
 
 /** The token the fake service mints. */
 export const FAKE_TOKEN = 'fake-session-token-2f4a9c'
@@ -1014,6 +1075,36 @@ export class FakeApi {
   /** How many report renders the service has been asked for. */
   reportRenders = 0
 
+  /**
+   * Whether the fake answers the round's reads and its verdict.
+   *
+   * **`/review/rounds`, `/review/opinions`, `/review/manuscript` and
+   * `/review/decision` are off until a test asks for them**, and the reason
+   * is the machine this product runs on: those four routes do not answer
+   * there yet, which is what every surface's fixture fallback is witnessed
+   * against. A test that exercises the service's own answers turns them on;
+   * a test that exercises the fallback leaves them off.
+   */
+  reviewReadsAnswer = false
+
+  /** The rounds the workspace holds, newest first. */
+  reviewRounds: ReviewRoundListed[] = [
+    {
+      project_id: FIXTURE_PROJECT_ID,
+      version_id: FIXTURE_INPUT_VERSION_ID,
+      created_at: '2026-11-23T08:00:00+00:00',
+    },
+  ]
+
+  /** The opinions the round answers with, each carrying its standing verdict. */
+  reviewOpinions: ReviewOpinions = wireOpinions()
+
+  /** The manuscript the round answers with. */
+  reviewManuscript: ReviewManuscript = wireManuscript()
+
+  /** How many verdicts the service has been asked to record. */
+  reviewDecisions = 0
+
   /** How many review previews the service has been asked to measure. */
   reviewPreviews = 0
 
@@ -1523,6 +1614,96 @@ export class FakeApi {
 
     if (method === 'POST' && path.startsWith('/guidance/rules/') && path.endsWith('/retract')) {
       return this.retractTheRule(path)
+    }
+
+    // The review round's own reads and its verdict. They answer only when a
+    // test has asked for them (`reviewReadsAnswer`); until then a request
+    // falls through to the route table and is answered 404, which is what
+    // the machine's service does with them today.
+    if (this.reviewReadsAnswer) {
+      if (method === 'GET' && path === '/review/rounds') {
+        return jsonResponse(200, this.reviewRounds)
+      }
+
+      if (method === 'GET' && path.startsWith('/review/opinions')) {
+        const query = new URLSearchParams(path.split('?')[1] ?? '')
+        const round = `${query.get('project_id') ?? ''}/${query.get('version_id') ?? ''}`
+        const held = `${this.reviewOpinions.project_id}/${this.reviewOpinions.version_id}`
+        if (round !== held) {
+          return jsonResponse(404, {
+            reason: 'chain_project_not_found',
+            message: `the fake service holds no round at ${round}.`,
+          })
+        }
+        return jsonResponse(200, this.reviewOpinions)
+      }
+
+      if (method === 'GET' && path.startsWith('/review/manuscript')) {
+        const query = new URLSearchParams(path.split('?')[1] ?? '')
+        const round = `${query.get('project_id') ?? ''}/${query.get('version_id') ?? ''}`
+        const held = `${this.reviewManuscript.project_id}/${this.reviewManuscript.version_id}`
+        if (round !== held) {
+          return jsonResponse(404, {
+            reason: 'chain_project_not_found',
+            message: `the fake service holds no round at ${round}.`,
+          })
+        }
+        return jsonResponse(200, this.reviewManuscript)
+      }
+
+      if (method === 'POST' && path === '/review/decision') {
+        this.reviewDecisions += 1
+        const body = JSON.parse(init?.body as string) as ReviewDecisionBody
+        // **The service's own four refusals, enforced here rather than
+        // assumed.** A verdict names the reviewer, is one of the four, is
+        // about an opinion the chain holds, and accepts nothing that was
+        // never proposed (`record_review_decision`, read 2026-12-06).
+        if (!body.operator) {
+          return jsonResponse(403, {
+            reason: 'arguments_invalid',
+            message: 'a decision names the reviewer; the operator handle was empty.',
+          })
+        }
+        if (!['accepted', 'partly_accepted', 'rejected', 'pending'].includes(body.verdict)) {
+          return jsonResponse(403, {
+            reason: 'arguments_invalid',
+            message: `${JSON.stringify(body.verdict)} is not one of the four review verdicts.`,
+          })
+        }
+        const opinion = this.reviewOpinions.opinions.find(
+          (entry) => entry.feedback_id === body.feedback_id,
+        )
+        if (opinion === undefined || body.project_id !== this.reviewOpinions.project_id) {
+          return jsonResponse(404, {
+            reason: 'feedback_not_found',
+            message:
+              `the chain holds no comment with the id ${JSON.stringify(body.feedback_id)}. ` +
+              'A verdict is about an opinion, and a verdict about an opinion nobody holds ' +
+              'decides nothing.',
+          })
+        }
+        if (
+          (body.verdict === 'accepted' || body.verdict === 'partly_accepted') &&
+          opinion.suggestion === null
+        ) {
+          return jsonResponse(403, {
+            reason: 'arguments_invalid',
+            message:
+              `the opinion ${JSON.stringify(body.feedback_id)} carries no stored suggestion, ` +
+              `so there is nothing for the verdict ${JSON.stringify(body.verdict)} to accept.`,
+          })
+        }
+        // A verdict that stands is one row: a later verdict overwrites the
+        // standing one, and the answer is the row as it now stands.
+        const decision: ReviewDecisionData = {
+          verdict: body.verdict,
+          needs_evidence: body.needs_evidence ?? false,
+          operator: body.operator,
+          decided_at: '2026-12-06T09:00:00+00:00',
+        }
+        opinion.decision = decision
+        return jsonResponse(200, decision)
+      }
     }
 
     // The review round's preview, apply and deliverables — the delivery

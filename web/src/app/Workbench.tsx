@@ -1,34 +1,30 @@
 /**
- * The workbench: the task, drawn.
+ * The frame: one top bar, one work area, the two overlays.
  *
- * **What state this holds.** Four things, and none of them is a decision
- * about the task: the API's last answer, the outcome of the last request the
- * page made, whether a request is in flight, and **the gate's verdict over
- * the last report this page rendered**. What is on the screen is the
- * database's state, read again on every render — so a reload recovers that
- * state rather than a copy of it. The verdict is the exception, and the
+ * **What state this holds.** Four things about the page, and none of them is
+ * a decision about the task: the API's last answer, the outcome of the last
+ * request the page made, whether a request is in flight, and **the gate's
+ * verdict over the last report this page rendered**. What is on the screen
+ * is the database's state, read again on every render — so a reload recovers
+ * that state rather than a copy of it. The verdict is the exception, and the
  * exception is the service's own answer to the write that produced it:
  * **the gate's verdict is not persisted**, so no read can recover it, and the
  * only honest place for it is beside the answer it came in.
  *
- * **What it changes.** Four things, and each is a write the service asks the
- * session token for: granting a pending approval, asking for the consent an
- * analysis needs, rendering a report, and moving the service's selection to
- * another task. The figure's run is the fifth, and it spends the consent the
- * Figure panel asked for. The token goes in a header the client builds — this
- * component never holds it and never shows it. Every button is disabled while
- * its request is in flight, because the plan's rule is that the operation that
- * follows is applied **once**: a double click that sent two grants would be
- * two operations, and one of them would be a grant nobody asked for.
+ * **What it changes.** Three things, and each is a write the service asks the
+ * session token for: granting a pending approval, rendering a report, and
+ * moving the service's selection to another task. The figure's run is the
+ * fourth, and it spends the consent the Figure panel asked for. The token
+ * goes in a header the client builds — this component never holds it and
+ * never shows it. Every button is disabled while its request is in flight,
+ * because the plan's rule is that the operation that follows is applied
+ * **once**: a double click that sent two grants would be two operations, and
+ * one of them would be a grant nobody asked for.
  *
- * **What it does not do.** It does not decide whether a report is ready, and
- * it does not draw the report's wording. The report says what it says; the
- * workbench shows the artefacts and their preview. It does not decide whether
- * a figure may be drawn either: the Figure panel asks, the Approval panel
- * answers, and the service's refusal is what the screen shows. **It does not
- * decide what the gate concluded either** — it draws the gate's own verdict,
- * over the records the gate judged and the records it did not, exactly as the
- * service answered it.
+ * **One screen at a time.** The work area draws the screen the page's hash
+ * names, and the record sheet holds the panels the task's record is read
+ * from. The views that are not part of this release's navigation are not
+ * mounted here; they stay in the tree and keep their own tests.
  *
  * **And the panels that read for themselves read with it.** The mentor's
  * panels hold their own answers, because their questions carry parameters
@@ -39,7 +35,7 @@
  */
 
 import type { JSX } from 'react'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import { api, describeError } from '../api/client'
 import { suggestionAuthorisation } from './authorisation'
@@ -52,27 +48,29 @@ import {
   taskSelectBody,
 } from '../api/paths'
 import { DeliveryCenterView } from '../views/DeliveryCenterView'
-import { StageFeedbackBar } from '../views/StageFeedbackBar'
 import { ApprovalView } from '../views/ApprovalView'
 import { ArtefactsView } from '../views/ArtefactsView'
 import { EventsView } from '../views/EventsView'
 import { EvidenceView } from '../views/EvidenceView'
 import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
-import { GuidanceView } from '../views/GuidanceView'
-import { IssuesView } from '../views/IssuesView'
-import { MultiSourceSearchView } from '../views/MultiSourceSearchView'
 import { PlanView } from '../views/PlanView'
-import { ProposalsView } from '../views/ProposalsView'
 import { ProjectsView } from '../views/ProjectsView'
 import { ReviewDeskView } from '../views/ReviewDeskView'
 import { ReviewView } from '../views/ReviewView'
 import { RevisionsView } from '../views/RevisionsView'
 import { SourcesView } from '../views/SourcesView'
 import { StepsView } from '../views/StepsView'
-import { TrajectoryView } from '../views/TrajectoryView'
 import { VersionSelect } from '../views/VersionSelect'
-import { MotionPreference } from './MotionPreference'
+import type { WorkbenchPhase } from '../views/stageFeedback'
+import { RecordSheet } from './RecordSheet'
+import { navigate, phaseScreen, useScreen } from './router'
+import type { Screen } from './router'
+import { SettingsPopover } from './SettingsPopover'
+import { standingFact } from './opinionStanding'
+import { TEXT } from './strings'
+import { TopBar } from './TopBar'
+import { useReviewRound } from './useReviewRound'
 import { useWorkbench } from './useWorkbench'
 
 /** What the last request did, and whether one is in flight. */
@@ -91,8 +89,29 @@ const IDLE: ActionState = { granting: false, rendering: false, selecting: false,
 
 export function Workbench(): JSX.Element {
   const { reads, readAgain, readCycle } = useWorkbench(api)
+  const round = useReviewRound()
+  const screen = useScreen()
   const [action, setAction] = useState<ActionState>(IDLE)
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const recordButton = useRef<HTMLButtonElement | null>(null)
+
+  const closeSheet = useCallback((): void => {
+    setSheetOpen(false)
+    // The sheet took the focus when it opened; putting it away gives the
+    // focus back to the button that opened it, so a keyboard reader is not
+    // dropped at the top of the page.
+    recordButton.current?.focus()
+  }, [])
+
+  const onOpenPhase = useCallback((phase: WorkbenchPhase): void => {
+    navigate(phaseScreen(phase))
+  }, [])
+
+  const onOpenScreen = useCallback((next: Screen): void => {
+    navigate(next)
+  }, [])
 
   const onGrant = useCallback(
     (approvalId: string) => {
@@ -135,11 +154,10 @@ export function Workbench(): JSX.Element {
       (error: unknown) => {
         // A refused report writes nothing, so the only thing worth showing is
         // the service's own reason — including the common one, that this task
-        // holds no record a report may carry.
-        setAction({ ...IDLE, refusal: describeError(error).message })
-        // A refused render judged nothing, so there is no verdict to show and
-        // the panel says the refusal is the service's own sentence.
+        // holds no record a report may carry. The panel says the refusal is
+        // the service's own sentence.
         setVerdict({ kind: 'refused' })
+        setAction({ ...IDLE, refusal: describeError(error).message })
       },
     )
   }, [readAgain])
@@ -170,84 +188,101 @@ export function Workbench(): JSX.Element {
 
   const task = reads.state.data?.task ?? null
   const boundTaskId = reads.health.data?.task_id ?? null
+  const openFact = standingFact(round.opinions.opinions)
 
   return (
     <main className="workbench">
-      <header className="workbench__header">
-        <h1 className="workbench__title">{task?.title ?? 'LabCairn'}</h1>
-        {task !== null ? (
-          <p className="workbench__goal">
-            {task.goal.objective}
-            <span className="workbench__criterion">Success: {task.goal.success_criterion}</span>
-          </p>
-        ) : null}
-        {reads.health.error !== null ? (
-          <p className="workbench__banner" role="status">
-            The local service did not answer: {reads.health.error.message}
-          </p>
-        ) : null}
-        {action.refusal !== null ? (
-          <p className="workbench__banner workbench__banner--refusal" role="status">
-            The service refused that: {action.refusal}
-          </p>
-        ) : null}
-        <MotionPreference />
-      </header>
-
-      <StageFeedbackBar plan={reads.plan.data} state={reads.state.data} />
-
-      <p className="workbench__actions">
-        <button
-          className="button"
-          type="button"
-          disabled={action.rendering}
-          onClick={onRenderReport}
-        >
-          {action.rendering ? 'Rendering…' : 'Render the report'}
-        </button>
-      </p>
-
-      <ProjectsView
-        health={reads.health}
+      <TopBar
         tasks={reads.tasks}
-        onSelect={onSelectTask}
+        boundTaskId={boundTaskId}
+        openTitle={task?.title ?? null}
+        openFact={openFact}
+        plan={reads.plan.data}
+        state={reads.state.data}
         selecting={action.selecting}
+        onSelectTask={onSelectTask}
+        onOpenPhase={onOpenPhase}
+        onOpenScreen={onOpenScreen}
+        sheetOpen={sheetOpen}
+        onToggleSheet={() => {
+          setSheetOpen((current) => !current)
+        }}
+        settingsOpen={settingsOpen}
+        onToggleSettings={() => {
+          setSettingsOpen((current) => !current)
+        }}
+        recordButton={recordButton}
       />
-      {boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
-      <ReviewDeskView authorisation={suggestionAuthorisation(reads.authorisation.data)} />
-      <DeliveryCenterView />
-      <PlanView plan={reads.plan} />
-      <StepsView steps={reads.steps} />
-      <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
-      <FigureView sources={reads.sources} onChanged={readAgain} />
-      <SourcesView sources={reads.sources} />
-      <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
-      <ArtefactsView artifacts={reads.artifacts} />
-      <VersionSelect artifacts={reads.artifacts} />
-      <RevisionsView artifacts={reads.artifacts} />
-      <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
-      <TrajectoryView cycle={readCycle} />
-      <MultiSourceSearchView cycle={readCycle} onChanged={readAgain} />
-      <GuidanceView cycle={readCycle} onChanged={readAgain} />
-      <IssuesView cycle={readCycle} onChanged={readAgain} />
-      <ProposalsView cycle={readCycle} onChanged={readAgain} />
 
-      <footer className="workbench__footer">
-        <p>
-          The session token is held in this page&rsquo;s memory and is presented as a header. It is
-          not in the URL, not in the DOM and not in any log.
-          {reads.session.data !== null ? ` The service wrote it to ${reads.session.data}.` : ''}
+      {reads.health.error !== null ? (
+        <p className="workbench__notice" role="status">
+          {TEXT.frame.serviceUnanswered}
+          {reads.health.error.message}
         </p>
-        <p>
-          This page talks to the local API and to nothing else. It loads no remote font, no remote
-          script and no analytics.
+      ) : null}
+      {action.refusal !== null ? (
+        <p className="workbench__notice workbench__notice--refusal" role="status">
+          {TEXT.frame.serviceRefused}
+          {action.refusal}
         </p>
-        <p>
-          The Events panel reads the service&rsquo;s event stream and says whether it is connected;
-          everything else on this page shows the task as the service says it stands, read again when
-          something changes.
-        </p>
-      </footer>
+      ) : null}
+
+      <div className="workbench__area">
+        {screen === 'review' ? (
+          <ReviewDeskView />
+        ) : screen === 'apply' ? (
+          <DeliveryCenterView />
+        ) : (
+          <ProjectsView
+            health={reads.health}
+            tasks={reads.tasks}
+            onSelect={onSelectTask}
+            selecting={action.selecting}
+          />
+        )}
+      </div>
+
+      {sheetOpen ? (
+        <RecordSheet onClose={closeSheet}>
+          {boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
+          <PlanView plan={reads.plan} />
+          <StepsView steps={reads.steps} />
+          <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
+          <FigureView sources={reads.sources} onChanged={readAgain} />
+          <SourcesView sources={reads.sources} />
+          <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
+          <p className="workbench__actions">
+            <button
+              className="button"
+              type="button"
+              disabled={action.rendering}
+              onClick={onRenderReport}
+            >
+              {action.rendering ? TEXT.frame.renderingReport : TEXT.frame.renderReport}
+            </button>
+          </p>
+          <ArtefactsView artifacts={reads.artifacts} />
+          <VersionSelect artifacts={reads.artifacts} />
+          <RevisionsView artifacts={reads.artifacts} />
+          <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
+          <footer className="workbench__footer">
+            <p>
+              {TEXT.frame.sessionToken}
+              {reads.session.data !== null ? TEXT.frame.sessionTokenPath(reads.session.data) : ''}
+            </p>
+            <p>{TEXT.frame.localOnly}</p>
+            <p>{TEXT.frame.readAgain}</p>
+          </footer>
+        </RecordSheet>
+      ) : null}
+
+      {settingsOpen ? (
+        <SettingsPopover
+          onClose={() => {
+            setSettingsOpen(false)
+          }}
+        />
+      ) : null}
     </main>
   )
 }
