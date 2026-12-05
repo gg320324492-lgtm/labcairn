@@ -152,7 +152,8 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "shell/scripts/rehearse-dev-vite.mjs": 3,
     "shell/scripts/rehearse-lifecycle.mjs": 8,
     "shell/scripts/rehearse-loop.mjs": 3,
-    "docs/acceptance/electron-install-drill-2026-12-05.md": 16,    # The web interface's own Chinese strings: the owner ruled the
+    "docs/acceptance/electron-install-drill-2026-12-05.md": 16,
+    # The web interface's own Chinese strings: the owner ruled the
     # interface Chinese-primary on 2026-12-05, so the screen, the stage
     # bar, the manuscript list and the apply screen carry the product's
     # own words, and their witnesses hold those words. The repository
