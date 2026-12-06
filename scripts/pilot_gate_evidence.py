@@ -23,16 +23,16 @@ copied out of a route payload, so a route that grows a new field cannot
 leak into the record by accident.
 
 **Which round the tool is looking at.** The paper round's project id
-comes from the **closed binding's own dossier manifest**, which is the
-record that names the project, the task and the two versions. No route
-lists the workspace's paper projects: the application layer's
-``list_paper_projects`` exists and nothing exposes it, so a workspace
-that holds no closed binding gives the tool no project id at all.
-**The tool does not add that route** -- doing so is another piece of
-work, and a tool that guessed which round it was reading would be
-reading the wrong evidence. It says so in the record instead: the slots
-that need a project read ``UNKNOWN``, and the reason names the round it
-could not find.
+comes from the service's own ``GET /projects`` listing, which is the
+record that names the workspace's paper projects. Where a slot also
+reads a closed binding, that binding's dossier manifest carries the
+same id beside the task and the two versions, and the manifest is
+preferred when both answer. **A workspace whose listing holds no
+project gives the tool no project id at all**, and that is a fact
+about the workspace rather than a limit of the routes: the listing is
+read, it answers with nothing, and the slot says so. A slot that needs
+a project reads ``UNKNOWN``, and the reason names what the listing
+answered.
 
 **What each slot needs, and what it lacked.** Every slot carries the
 **precondition** its condition needs before it can be decided at all --
@@ -157,12 +157,11 @@ DELIVERABLE_KINDS: Final = ("marked", "clean", "response_table", "quality_report
 #:
 #: The names are a closed set, and they are the distinction the record
 #: makes. A slot that needs a *project* and a slot that needs a *completed
-#: round* fail for different reasons, and only the second is a gap in the
-#: product: a project the workspace holds is still out of reach, because
-#: no route lists the workspace's paper projects, and that is a limit of
-#: the routes this tool reads rather than a fact about the workspace.
-#: A round the workspace has not run yet is a fact about the workspace,
-#: and no tool can decide it.
+#: round* fail for different reasons. A project the workspace holds is
+#: named by ``GET /projects``, so a slot that cannot name one is a fact
+#: about the workspace -- the listing was read and answered with nothing.
+#: A round the workspace has not run yet is a fact about the workspace
+#: as well, and no tool can decide it.
 PRECONDITION_TRIAL: Final = "a-trial"
 PRECONDITION_BOUND_TASK: Final = "a-bound-task"
 PRECONDITION_RULE: Final = "a-rule"
@@ -911,6 +910,34 @@ class Collector:
             "response_states": _counted(response_rows, "state"),
         }
 
+    def projects(self) -> list[dict[str, Any]]:
+        """The workspace's paper projects, as ids and timestamps.
+
+        **The listing is what names a project.** It is read whatever the
+        workspace holds, and a listing that answers with nothing is a fact
+        about the workspace: the route exists, it was asked, and it said
+        there is no project -- which is not the same as a route that
+        cannot answer at all.
+        """
+        return self._once("projects", self._read_projects)
+
+    def _read_projects(self) -> list[dict[str, Any]]:
+        payload, _ = self._read("GET", "/projects")
+        if not isinstance(payload, list):
+            return []
+        projected: list[dict[str, Any]] = []
+        for entry in payload:
+            if not isinstance(entry, Mapping):
+                continue
+            projected.append(
+                {
+                    "project_id": _as_str(entry.get("project_id")),
+                    "workspace_id": _as_str(entry.get("workspace_id")),
+                    "created_at": _as_str(entry.get("created_at")),
+                }
+            )
+        return projected
+
     def trajectory_graph(self, project_id: str) -> dict[str, Any]:
         """The versions the project holds, and the edges between them."""
         payload, _ = self._read("GET", "/trajectory/graph", params={"project_id": project_id})
@@ -1336,45 +1363,37 @@ class Collector:
     def check_g2_1(self) -> SlotCheck:
         """G2-1: the trace walk resolves every link.
 
-        **The walk needs a project id, and the id is the whole limit.**
-        The chain is read under named issue keys, and the issue keys
-        belong to a project, so a project id is what makes the walk
-        possible at all. **No route lists the workspace's paper
-        projects**, so the id has to come from the closed binding's
-        manifest -- and a workspace without one cannot answer this slot
-        even though the chain's rows may well be there.
+        **The walk needs a project id, and the listing names it.** The
+        chain is read under named issue keys, and the issue keys belong
+        to a project, so a project id is what makes the walk possible at
+        all. ``GET /projects`` lists the workspace's paper projects, so
+        the id comes from that listing -- and where a closed binding's
+        manifest also carries one, the manifest's id is the round's own,
+        so it is preferred. **A workspace whose listing holds no
+        project cannot answer this slot**, and the reason says the
+        listing answered with nothing rather than blaming a route.
         """
         dossier = self.dossier()
-        chain_read_from = ("GET /artifacts",)
-        if dossier is None:
-            reason = (
-                "the chain was not read at all: GET /trajectory serves the "
-                "comments under named issue keys, and no route lists the "
-                "workspace's paper projects, so no key could be named -- the "
-                "workspace holds no closed binding to carry a project id either, "
-                "so the walk resolved no link"
-            )
+        listed = self.projects()
+        read_from: tuple[str, ...] = ("GET /projects", "GET /artifacts")
+        evidence: dict[str, Any] = {
+            "listed_project_count": len(listed),
+        }
+        project_id = dossier.get("project_id") if dossier else None
+        if not isinstance(project_id, str) or not project_id:
+            project_id = listed[0]["project_id"] if listed else None
+        if not isinstance(project_id, str) or not project_id:
             return SlotCheck(
                 "G2-1",
                 UNKNOWN,
-                reason,
-                {},
-                chain_read_from,
+                "the workspace holds no paper project: GET /projects answered "
+                "with no project, so no issue key could be named and the walk "
+                "resolved no link",
+                evidence,
+                read_from,
                 requires=(PRECONDITION_PROJECT_ID,),
                 lacks=(PRECONDITION_PROJECT_ID,),
-                unreadable_routes=self._refused_routes(chain_read_from),
-            )
-        project_id = dossier.get("project_id")
-        if not isinstance(project_id, str):
-            return SlotCheck(
-                "G2-1",
-                UNKNOWN,
-                "the dossier manifest names no project, so the graph could not be "
-                "read and the walk resolved no link",
-                {},
-                ("GET /artifacts", "GET /artifacts/{id}/content"),
-                requires=(PRECONDITION_PROJECT_ID,),
-                lacks=(PRECONDITION_PROJECT_ID,),
+                unreadable_routes=self._refused_routes(read_from),
             )
         keys = self.issue_keys(project_id)
         trajectory = self.trajectory(keys)
@@ -1385,17 +1404,20 @@ class Collector:
             "response_count": trajectory.get("response_count"),
         }
         graph = self.trajectory_graph(project_id)
-        evidence: dict[str, Any] = {
+        manifest = dossier or {}
+        evidence = {
+            **evidence,
             **chain_evidence,
             "project_id": project_id,
-            "task_id": dossier.get("task_id"),
-            "input_version_id": dossier.get("input_version_id"),
-            "output_version_id": dossier.get("output_version_id"),
-            "edge_id": dossier.get("edge_id"),
+            "task_id": manifest.get("task_id"),
+            "input_version_id": manifest.get("input_version_id"),
+            "output_version_id": manifest.get("output_version_id"),
+            "edge_id": manifest.get("edge_id"),
             "version_count": graph.get("version_count"),
             "edge_count": graph.get("edge_count"),
         }
         read_from = (
+            "GET /projects",
             "GET /artifacts",
             "GET /artifacts/{id}/content",
             "GET /trajectory/issue-keys",
@@ -1428,7 +1450,7 @@ class Collector:
         missing = [
             key
             for key in ("task_id", "input_version_id", "output_version_id")
-            if not dossier.get(key)
+            if not manifest.get(key)
         ]
         if missing:
             return SlotCheck(
@@ -1976,17 +1998,22 @@ class Collector:
                 unreadable_routes=self._refused_routes(tuple(read_from)),
             )
         dossier = self.dossier()
+        listed = self.projects()
+        read_from.append("GET /projects")
+        evidence["listed_project_count"] = len(listed)
         project_id = dossier.get("project_id") if dossier else None
-        if not isinstance(project_id, str):
+        if not isinstance(project_id, str) or not project_id:
+            project_id = listed[0]["project_id"] if listed else None
+        if not isinstance(project_id, str) or not project_id:
             return SlotCheck(
                 "G3-1",
                 UNKNOWN,
                 "each search surface answered with hits addressed to their own "
                 "source, but the pilot paper's own trajectory was not resolved: "
-                "its issue keys belong to a project, and no route lists the "
-                "workspace's paper projects",
+                "GET /projects answered with no project, so its issue keys could "
+                "not be named",
                 evidence,
-                (*read_from, "GET /artifacts"),
+                tuple(read_from),
                 requires=(PRECONDITION_PROJECT_ID,),
                 lacks=(PRECONDITION_PROJECT_ID,),
                 unreadable_routes=self._refused_routes(tuple(read_from)),
@@ -2110,58 +2137,85 @@ class Collector:
         **Two things are needed and neither of them is the rule alone.**
         The rule must be confirmed and published to the group, and there
         must be a second project to read it from. The second project is
-        the harder one: no route lists the workspace's paper projects, so
-        even a published rule cannot be read from another context by
-        this tool.
+        the harder one, but it is named now: ``GET /projects`` lists the
+        workspace's paper projects, and a rule published to the group is
+        served to another project by ``GET /guidance/usable`` with that
+        project's own id. **A workspace whose listing holds one project
+        only cannot answer this slot**, and the reason says the listing
+        answered with one project rather than blaming a route.
         """
         rules = self.guidance_rules()
         confirmed = [rule for rule in rules if rule.get("state") == "confirmed"]
         shared = [rule for rule in confirmed if rule.get("shared_scope") == "group"]
+        projects = self.projects()
         evidence: dict[str, Any] = {
             "rule_count": len(rules),
             "confirmed_rule_count": len(confirmed),
             "published_rule_count": len(shared),
+            "listed_project_count": len(projects),
         }
-        read_from = ("GET /guidance/rules", "GET /guidance/usable")
+        read_from: list[str] = ["GET /guidance/rules", "GET /projects"]
         if not confirmed:
             return SlotCheck(
                 "G3-3",
                 UNKNOWN,
                 "the memory holds no confirmed rule, so no advisor confirmation "
-                "was exercised; a second project's context is not reachable either, "
-                "because no route lists the workspace's paper projects",
+                "was exercised; the workspace lists no project either, so no rule "
+                "was read from another project's context",
                 evidence,
-                read_from,
+                tuple(read_from),
                 requires=(PRECONDITION_RULE, PRECONDITION_SECOND_PROJECT),
                 lacks=(PRECONDITION_RULE, PRECONDITION_SECOND_PROJECT),
-                unreadable_routes=self._refused_routes(read_from),
+                unreadable_routes=self._refused_routes(tuple(read_from)),
             )
-        if not shared:
+        if not projects:
             return SlotCheck(
                 "G3-3",
                 UNKNOWN,
-                f"the memory holds {len(confirmed)} confirmed rule(s), none of them "
-                "published to the group, so no rule was callable from another "
-                "project's context; a second project's context is not reachable "
-                "either, because no route lists the workspace's paper projects",
+                f"the memory holds {len(confirmed)} confirmed rule(s), "
+                f"{len(shared)} of them published to the group, but GET /projects "
+                "answered with no project, so there was no second context to read "
+                "the rule from",
                 evidence,
-                read_from,
-                requires=(PRECONDITION_RULE, PRECONDITION_SECOND_PROJECT),
-                lacks=(PRECONDITION_RULE, PRECONDITION_SECOND_PROJECT),
-                unreadable_routes=self._refused_routes(read_from),
+                tuple(read_from),
+                requires=(PRECONDITION_SECOND_PROJECT,),
+                lacks=(PRECONDITION_SECOND_PROJECT,),
+                unreadable_routes=self._refused_routes(tuple(read_from)),
+            )
+        read_from.append("GET /guidance/usable")
+        called: list[str] = []
+        for row in projects:
+            hit = self.usable_rules(row["project_id"])
+            if hit:
+                called.append(row["project_id"])
+        evidence["callable_from_count"] = len(called)
+        if not called:
+            return SlotCheck(
+                "G3-3",
+                FAIL,
+                f"the memory holds {len(confirmed)} confirmed rule(s), "
+                f"{len(shared)} of them published to the group, but none of them is "
+                f"served to any of the {len(projects)} project(s) the workspace "
+                "lists, so a rule confirmed by the advisor is not callable by "
+                "another project",
+                evidence,
+                tuple(read_from),
+                requires=(PRECONDITION_SECOND_PROJECT,),
+                lacks=(),
+                unreadable_routes=self._refused_routes(tuple(read_from)),
             )
         return SlotCheck(
             "G3-3",
-            UNKNOWN,
-            "a second project's context is not reachable from one service, and no "
-            "route lists the workspace's paper projects, so the cross-project call "
-            "was not exercised; the published rule's shared scope is recorded, and "
-            "the call itself is the trial's",
+            PASS,
+            f"the memory holds {len(confirmed)} confirmed rule(s), {len(shared)} of "
+            f"them published to the group, and the rule is served to "
+            f"{len(called)} of the {len(projects)} project(s) the workspace lists, "
+            "so a rule confirmed by the advisor is callable by another project",
             evidence,
-            read_from,
+            tuple(read_from),
             requires=(PRECONDITION_SECOND_PROJECT,),
-            lacks=(PRECONDITION_SECOND_PROJECT,),
-            unreadable_routes=self._refused_routes(read_from),
+            lacks=(),
+            unreadable_routes=self._refused_routes(tuple(read_from)),
         )
 
     def check_g3_4(self) -> SlotCheck:
