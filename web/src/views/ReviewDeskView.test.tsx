@@ -10,7 +10,12 @@ import { ReviewDeskView } from './ReviewDeskView'
 import type { ReviewDeskViewProps } from './ReviewDeskView'
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
 import type { ReviewOpinion } from './reviewContract'
-import { opinionAnchoredAt, opinionSummary, paragraphInView } from './reviewContract'
+import {
+  opinionAnchoredAt,
+  opinionParagraphInView,
+  opinionSummary,
+  paragraphInView,
+} from './reviewContract'
 
 /**
  * The review desk, drawn from the round the frame reads.
@@ -115,7 +120,23 @@ function decisionBodies(): Array<Record<string, unknown>> {
  * `topIndex` — the paragraphs before it are above the pane's top edge.
  */
 function scrolledTo(topIndex: number): () => void {
+  const reader = readerScroll()
+  reader.to(topIndex)
+  return reader.restore
+}
+
+/**
+ * The same layout, for a reader who scrolls more than once.
+ *
+ * `to` moves the pane's top edge to a paragraph without redrawing anything,
+ * so a test can scroll, read the current opinion, and scroll again.
+ */
+function readerScroll(): {
+  readonly to: (topIndex: number) => void
+  readonly restore: () => void
+} {
   const original = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect')
+  let topIndex = 1
   Object.defineProperty(Element.prototype, 'getBoundingClientRect', {
     configurable: true,
     value: function (this: Element): DOMRect {
@@ -134,10 +155,15 @@ function scrolledTo(topIndex: number): () => void {
       }
     },
   })
-  return () => {
-    if (original !== undefined) {
-      Object.defineProperty(Element.prototype, 'getBoundingClientRect', original)
-    }
+  return {
+    to: (next: number): void => {
+      topIndex = next
+    },
+    restore: (): void => {
+      if (original !== undefined) {
+        Object.defineProperty(Element.prototype, 'getBoundingClientRect', original)
+      }
+    },
   }
 }
 
@@ -257,10 +283,11 @@ describe('the review desk', () => {
     }
   })
 
-  it('leaves the current opinion alone when the paragraph under the eye carries none', () => {
-    // Paragraph 5 has no opinion anchored to it, and the hand stays where
-    // it was: the reader scrolling past a paragraph nobody commented on
-    // should not lose the opinion they were deciding.
+  it('walks forward when the paragraph under the eye carries no opinion', () => {
+    // Paragraph 5 has no opinion anchored to it, and the hand goes to the
+    // opinion at paragraph 7 — the next paragraph that carries one. The
+    // shipped rule left the current opinion where it was; ui-spec §7.3
+    // replaces it with the walk, so this is red on the shipped rule.
     const restore = scrolledTo(5)
     try {
       render(<Desk />)
@@ -269,7 +296,97 @@ describe('the review desk', () => {
       fireEvent.scroll(pane)
 
       const active = opinionList().querySelector('[aria-current="true"]')
+      expect(active).toHaveTextContent(opinionSummary(opinionAt(2)))
+    } finally {
+      restore()
+    }
+  })
+
+  it('walks forward from the end of the manuscript back to its top', () => {
+    // The measured defect of ui-spec §7.3. The reader has scrolled to the
+    // end, so the opinion at paragraph 9 is the current one, and then
+    // scrolls back to the top, where paragraph 1 carries no opinion. This is
+    // red on the shipped rule because `onScroll` handed the top-of-pane
+    // paragraph alone to `opinionAnchoredAt` and returned when that
+    // paragraph carried none, so the current opinion stayed on the last one.
+    const reader = readerScroll()
+    try {
+      render(<Desk />)
+      const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
+
+      reader.to(9)
+      fireEvent.scroll(pane)
+      expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+        opinionSummary(opinionAt(4)),
+      )
+
+      reader.to(1)
+      fireEvent.scroll(pane)
+
+      expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+        opinionSummary(opinionAt(0)),
+      )
+    } finally {
+      reader.restore()
+    }
+  })
+
+  it('leaves the current opinion alone when no paragraph from the eye to the end carries one', () => {
+    // Paragraph 10 is the last one, and nothing anchored to it or after it
+    // can be found: the hand stays where it was, as it does for a pane that
+    // shows no paragraph at all.
+    const restore = scrolledTo(10)
+    try {
+      render(<Desk />)
+      const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
+
+      fireEvent.scroll(pane)
+
+      const active = opinionList().querySelector('[aria-current="true"]')
       expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
+    } finally {
+      restore()
+    }
+  })
+
+  it('leaves the current opinion alone when the pane shows no paragraph', () => {
+    // The reader has scrolled past the end: every paragraph's bottom edge is
+    // above the pane's top edge, and an empty pane is not an answer.
+    const restore = scrolledTo(11)
+    try {
+      render(<Desk />)
+      const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
+
+      fireEvent.scroll(pane)
+
+      const active = opinionList().querySelector('[aria-current="true"]')
+      expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
+    } finally {
+      restore()
+    }
+  })
+
+  it('leaves the current opinion alone when the opinion the walk reaches is filtered out', async () => {
+    // The open filter hides the opinion at paragraph 4, and shows the one at
+    // paragraph 7. The walk stops at the first paragraph that carries an
+    // opinion, and an opinion the filtered list does not show leaves the
+    // current one alone — it does not reach past it to the one at
+    // paragraph 7.
+    fake.reviewReadsAnswer = true
+    fake.reviewOpinions.opinions = fake.reviewOpinions.opinions.map((opinion, position) =>
+      position === 2 ? { ...opinion, decision: null } : opinion,
+    )
+    const restore = scrolledTo(3)
+    try {
+      render(<Desk />)
+      await screen.findByText(/Live data/)
+      fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(3) }))
+
+      fireEvent.scroll(manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement)
+
+      const active = opinionList().querySelector('[aria-current="true"]')
+      expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
+      expect(active).not.toHaveTextContent(opinionSummary(opinionAt(2)))
     } finally {
       restore()
     }
@@ -675,5 +792,61 @@ describe('the contract’s join', () => {
         { index: 2, top: -100, bottom: 0 },
       ]),
     ).toBeNull()
+  })
+})
+
+describe('the walk forward to an opinion', () => {
+  /** Paragraphs 100 tall each, the pane's top edge at `topIndex`. */
+  function boxesAt(
+    topIndex: number,
+    count = 5,
+  ): Array<{ index: number; top: number; bottom: number }> {
+    return Array.from({ length: count }, (_, at) => {
+      const index = at + 1
+      const top = (index - topIndex) * 100
+      return { index, top, bottom: top + 100 }
+    })
+  }
+
+  /** An opinion anchored to `paragraph`, or to no paragraph at all. */
+  function anchoredAt(paragraph: number | null): ReviewOpinion {
+    return {
+      ...opinionAt(0),
+      feedback_id: `walk-${String(paragraph)}`,
+      anchor_paragraph: paragraph,
+    }
+  }
+
+  it('answers the paragraph under the eye when it carries an opinion', () => {
+    const opinions = [anchoredAt(2), anchoredAt(4)]
+
+    expect(opinionParagraphInView(boxesAt(2), opinions)).toBe(2)
+  })
+
+  it('answers the next paragraph when the one under the eye carries none', () => {
+    const opinions = [anchoredAt(2), anchoredAt(4)]
+
+    expect(opinionParagraphInView(boxesAt(1), opinions)).toBe(2)
+  })
+
+  it('walks past a run of paragraphs that carry none', () => {
+    const opinions = [anchoredAt(5)]
+
+    expect(opinionParagraphInView(boxesAt(1), opinions)).toBe(5)
+  })
+
+  it('answers nothing when no paragraph from the eye to the end carries one', () => {
+    // The opinion at paragraph 2 is above the eye, and an opinion anchored
+    // to no paragraph is carried by none: the walk goes forward only.
+    const opinions = [anchoredAt(2), anchoredAt(null)]
+
+    expect(opinionParagraphInView(boxesAt(3), opinions)).toBeNull()
+  })
+
+  it('answers nothing when the pane shows no paragraph', () => {
+    const opinions = [anchoredAt(2), anchoredAt(4)]
+
+    expect(opinionParagraphInView(boxesAt(6), opinions)).toBeNull()
+    expect(opinionParagraphInView([], opinions)).toBeNull()
   })
 })
