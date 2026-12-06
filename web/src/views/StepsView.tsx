@@ -11,6 +11,7 @@ import type { JSX } from 'react'
 
 import type { ApiRead } from '../app/useWorkbench'
 import type { TaskStep } from '../api/generated'
+import { usePanelWords } from '../app/englishState'
 import { Panel, RecordList } from './Panel'
 
 interface StepsViewProps {
@@ -19,13 +20,12 @@ interface StepsViewProps {
 }
 
 export function StepsView({ steps }: StepsViewProps): JSX.Element {
+  const words = usePanelWords().steps
   return (
-    <Panel title="Steps" read={steps}>
+    <Panel title={words.title} read={steps}>
       {(data) => (
         <>
-          <p className="panel__note">
-            What actually ran. Each step belongs to a run and to that run&rsquo;s attempt.
-          </p>
+          <p className="panel__note">{words.note}</p>
           <RecordList>
             {data.map((step) => (
               <li
@@ -36,8 +36,8 @@ export function StepsView({ steps }: StepsViewProps): JSX.Element {
                 <span className={`record__flag record__flag--${step.stage.status ?? 'unknown'}`}>
                   {step.stage.status ?? 'unknown'}
                 </span>
-                <span className="record__detail">attempt {step.attempt}</span>
-                <span className="record__detail">run {step.stage.run_id}</span>
+                <span className="record__detail">{words.attempt(step.attempt)}</span>
+                <span className="record__detail">{words.run(step.stage.run_id)}</span>
                 {step.stage.blocked_reason !== undefined && step.stage.blocked_reason !== null ? (
                   <span className="record__detail">{step.stage.blocked_reason}</span>
                 ) : null}

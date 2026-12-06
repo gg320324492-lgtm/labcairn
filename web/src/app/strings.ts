@@ -11,12 +11,18 @@
  * (`scripts/cjk_ceilings.py`), so the words a reader sees are held where
  * that accounting can see all of them at once.
  *
- * **What is not here.** The reused panels keep their own English strings
- * until the order of work reaches them (ui-spec §11, step 8); they are not
- * translated piecemeal, because a half-translated screen reads worse than
- * either language whole. Fixed strings that come from the service —
- * identifiers, hashes, version ids, route names — are shown as they are and
- * are not translated anywhere.
+ * **The reused panels' words are here too, in two tables.** Step 8 of the
+ * order of work (ui-spec §11) reached them: `PANELS` is their Chinese, and
+ * `PANELS_EN` is the English second layer beside it (§3.3, off by default).
+ * Both are typed against one shape, `PanelWords`, so a key one table carries
+ * and the other lacks is a compile error rather than a sentence a reader
+ * never sees.
+ *
+ * **What is not translated anywhere.** Fixed strings that come from the
+ * service — identifiers, hashes, version ids, route names, the status and
+ * severity vocabularies a route answers with — are shown as they are. So is
+ * a refusal in the service's own words: the reason and the message a route
+ * answered with are quoted, and a quotation is not the layer's to rewrite.
  */
 
 import type { WorkbenchPhase } from '../views/stageFeedback'
@@ -111,7 +117,7 @@ export const TEXT = {
       label: '英文对照',
       off: '关',
       on: '开',
-      note: '英文对照暂未生效：启用后只覆盖新界面，不含记录里的面板。',
+      note: '开启后，记录里的面板显示英文；主界面始终是中文，服务原话照录。',
     },
     source: {
       label: '建议来源',
@@ -349,11 +355,11 @@ export const TEXT = {
  * record's English panels call it.
  *
  * **Why the glossary is here and always in English.** The panels reused
- * behind 记录 keep their own English until the order of work reaches them
- * (ui-spec §11, step 8), so a reader who opens the record sheet meets words
- * this interface does not use. The glossary is the bridge: the Chinese word
- * on the left, the English one the panels use on the right. It is the
- * design's own list, verbatim (`docs/design/ui-spec-2026-12-05.md` §8).
+ * behind 记录 answer in English when the second layer is on (§3.3), and the
+ * service's own words stay English in both modes. The glossary is the
+ * bridge: the Chinese word on the left, the English one the reader meets on
+ * the right. It is the design's own list, verbatim
+ * (`docs/design/ui-spec-2026-12-05.md` §8).
  */
 export const GLOSSARY: readonly (readonly [zh: string, en: string])[] = [
   ['文稿', 'Manuscript'],
@@ -378,3 +384,1261 @@ export const GLOSSARY: readonly (readonly [zh: string, en: string])[] = [
   ['批准', 'Approval'],
   ['工作区', 'Workspace'],
 ]
+
+/**
+ * The words the reused panels draw: one shape, two tables.
+ *
+ * **How the two tables are keyed.** `PANELS` (Chinese) and `PANELS_EN`
+ * (English) are both annotated `PanelWords`, so the shape is written once
+ * and each table is checked against it: a key the English table lacks is a
+ * compile error, and so is a key it carries that the Chinese table does
+ * not. A panel asks for the table it should draw with `usePanelWords()`,
+ * which reads `data-english` on the document root — so the choice the
+ * settings popover writes takes effect on the panels that are mounted,
+ * without a reload, and no panel holds a language of its own.
+ *
+ * **Which is the default.** Chinese. English is the optional second layer
+ * (ui-spec §3.3), and the four screens of steps 1–7 do not have one: their
+ * words are `TEXT`, and they stay Chinese whichever way the switch stands.
+ *
+ * **What is quoted, not translated.** A refusal in the service's own words
+ * is drawn as it arrives in both modes: the `reason` and the `message` a
+ * route answered with, the schema's own `loc` and `msg` lines, and the
+ * first-pass notice the report renderer wrote. The labels around them —
+ * "the service refused that", "this panel did not send that" — are the
+ * panels' own and are translated. So are the panels' own refusals, which
+ * are the panel's sentences about a request that never left the page.
+ *
+ * **What else stays as the service wrote it.** Identifiers, hashes, version
+ * ids, route names, and the closed vocabularies a route answers with — a
+ * step's `status`, an approval's `state`, an issue's `severity`, the
+ * figure's missing-cell policy — are values, not sentences, and are shown
+ * as they are.
+ */
+export interface PanelWords {
+  frame: {
+    didNotAnswer: string
+    reading: string
+  }
+  preview: {
+    of: (path: string) => string
+    open: (path: string) => string
+  }
+  events: {
+    title: string
+    note: string
+    connecting: string
+    liveNone: string
+    live: (last: number) => string
+    interrupted: (attempt: number, message: string) => string
+    resumingFromStart: string
+    resumingAfter: (last: number) => string
+    disconnected: (attempt: number, message: string) => string
+    noneBeforeLost: string
+    stillShown: (count: number, last: number) => string
+    reconnect: string
+    noEvent: string
+  }
+  approval: {
+    title: string
+    nothingWaiting: string
+    argumentsDigest: (digest: string) => string
+    expires: (at: string) => string
+    grant: string
+    alreadyAnswered: string
+  }
+  artefacts: {
+    title: string
+    note: string
+    nothing: string
+    sha256: (hash: string) => string
+    bytes: (size: number) => string
+    revision: (revision: number) => string
+    madeBy: (producer: string, id: string) => string
+  }
+  versionSelect: {
+    title: string
+    note: string
+    noReport: string
+    revision: (revision: number) => string
+    shown: string
+    show: string
+    files: (count: number) => string
+    sha256: (hash: string) => string
+    previewLabel: (revision: number, path: string) => string
+  }
+  revisions: {
+    title: string
+    note: string
+    nothing: string
+    revision: (revision: number) => string
+    sha256: (hash: string) => string
+    bytes: (size: number) => string
+    made: (at: string) => string
+  }
+  review: {
+    title: string
+    unparsed: (receiptId: string) => string
+    notReviewed: string
+    needsEvidence: (verdict: string) => string
+    location: (state: string, anchor: string) => string
+    locationParagraph: (state: string, anchor: string, paragraph: number) => string
+    by: (operator: string) => string
+    unresolved: (reason: string, detail: string) => string
+    handedTo: (reason: string, handover: string) => string
+    binding: string
+    inputOutput: (input: string, output: string) => string
+    markedDraft: (receiptId: string) => string
+    cleanDraft: (receiptId: string) => string
+    noUnresolved: string
+    unresolvedCount: (count: number) => string
+    dossierManifest: string
+    binds: (path: string) => string
+  }
+  evidence: {
+    title: string
+    note: string
+    declaredStage: string
+    stageIs: string
+    noEvidenceStage: string
+    runtimeStages: string
+    attempt: (attempt: number) => string
+    refused: string
+    noRender: string
+    gateVerdict: string
+    gateSubject: string
+    passed: string
+    didNotPass: string
+    gateOver: (count: number) => string
+    judged: string
+    unjudged: string
+    findings: string
+    none: string
+  }
+  figure: {
+    title: string
+    note: string
+    noMaterial: string
+    material: string
+    chooseSource: string
+    sourceRoot: string
+    columns: string
+    firstRow: string
+    lastRow: string
+    missingCells: string
+    operator: string
+    recipe: string
+    parameters: string
+    asking: string
+    askForConsent: string
+    drawing: string
+    drawTheFigure: string
+    pendingBefore: string
+    pendingAfter: string
+    refused: string
+    noFigure: string
+    derivation: (path: string) => string
+    notJson: (error: string) => string
+    notObject: string
+    carriesSelection: string
+    nameColumn: string
+    rowsWhole: string
+    askFirst: string
+  }
+  trajectory: {
+    issuesTitle: string
+    issuesNote: string
+    issuesOrderNote: string
+    noProjectNamed: string
+    trajectoryTitle: string
+    trajectoryNote: string
+    trajectoryOrderNote: string
+    issueKey: string
+    projectId: string
+    listTheIssues: string
+    drawTheTrajectory: string
+    noIssueNamed: string
+    graphTitle: string
+    graphNote: string
+    nothingAsked: string
+    noProjectForVersions: string
+    noVersionNamed: string
+    keysFor: (project: string) => string
+    noKeyedComment: string
+    keyLabel: string
+    drawThisIssue: string
+    grade: (grade: string) => string
+    edge: (edge: string) => string
+    edit: (edit: string) => string
+    comments: string
+    noComment: string
+    comment: (id: string) => string
+    issue: (key: string) => string
+    version: (version: string) => string
+    anchor: (text: string) => string
+    states: (states: string) => string
+    noStates: string
+    noEditAnswers: string
+    looseChanges: string
+    askedAbout: (versions: string) => string
+    versions: string
+    holdsNone: string
+    acceptedEdges: string
+    noEdge: string
+    edgeArrow: (parent: string, child: string) => string
+  }
+  guidance: {
+    labels: {
+      panel: string
+      service: string
+      schema: string
+      failure: string
+    }
+    counterexampleIssue: (key: string) => string
+    counterexampleUnnamed: string
+    recordedBy: (by: string, at: string) => string
+    usableTitle: string
+    usableDidNotAnswer: string
+    usableReading: string
+    usableNote: string
+    usableNone: string
+    scope: (scope: string) => string
+    ruleVersion: (id: string, version: number) => string
+    sources: (sources: string) => string
+    none: string
+    namePerson: string
+    disputeReason: string
+    nameMentor: string
+    title: string
+    note: string
+    whoseWord: string
+    disputeReasonLabel: string
+    noRule: string
+    issueType: (type: string) => string
+    context: (context: string) => string
+    example: (example: string) => string
+    proposedBy: (by: string, at: string) => string
+    confirmedBy: (by: string, at: string) => string
+    nobody: string
+    never: string
+    reason: (reason: string) => string
+    shared: (scope: string) => string
+    private: string
+    sharedBy: (by: string | undefined, at: string) => string
+    unrecordedMoment: string
+    noCase: string
+    confirm: string
+    dispute: string
+    publish: string
+    retract: string
+  }
+  multiSource: {
+    idle: string
+    searching: string
+    sourceFailed: string
+    noMatch: string
+    noText: string
+    separator: string
+    comment: string
+    commentId: (id: string) => string
+    issue: (key: string) => string
+    anchored: (text: string) => string
+    anchoredParagraph: (text: string, paragraph: number) => string
+    edit: string
+    editId: (id: string) => string
+    at: (locator: string) => string
+    slide: (slide: number) => string
+    position: (position: number) => string
+    aKind: (kind: string) => string
+    record: string
+    aFormat: (format: string) => string
+    recordIndex: (index: number) => string
+    projectId: string
+    rootId: string
+    resourceKey: string
+    nothingIndexed: string
+    requestSent: string
+    ingestRefused: string
+    deckSummary: (
+      objects: number,
+      title: number,
+      body: number,
+      notes: number,
+      table: number,
+      image: number,
+      limitations: number,
+    ) => string
+    meetingSummary: (
+      records: number,
+      entries: number,
+      paragraphs: number,
+      limitations: number,
+    ) => string
+    title: string
+    note: string
+    searchFor: string
+    searchTheSources: string
+    nothingAsked: string
+    trajectoryTitle: string
+    trajectoryNote: string
+    decksTitle: string
+    decksNote: string
+    meetingsTitle: string
+    meetingsNote: string
+    indexTitle: string
+    indexNote: string
+    ingestDeck: string
+    ingestDeckButton: string
+    indexingDeck: string
+    ingestMeeting: string
+    ingestMeetingButton: string
+    indexingMeeting: string
+  }
+  proposals: {
+    theModel: string
+    thePerson: string
+    theRule: string
+    citable: string
+    notCitable: string
+    checkedBy: (id: string, at: string) => string
+    writtenBy: (id: string) => string
+    status: (status: string) => string
+    kind: (kind: string) => string
+    record: (id: string) => string
+    text: (text: string) => string
+    value: (value: number) => string
+    unit: (unit: string) => string
+    tolerance: (tolerance: number) => string
+    anchors: (anchors: string) => string
+    none: string
+    span: (span: string) => string
+    createdAt: (at: string) => string
+    supersededBy: (id: string) => string
+    namePerson: string
+    disputeNeedsNote: string
+    title: string
+    note: string
+    yourName: string
+    selfReported: string
+    noteLabel: string
+    noProposals: string
+    proposal: (id: string) => string
+    answer: (who: string) => string
+    verdict: (who: string) => string
+    whoseRecord: (who: string) => string
+    noSuperseding: string
+    supersededMissing: string
+    confirmAsIs: string
+    dispute: string
+    notProposals: string
+  }
+  issues: {
+    labels: {
+      panel: string
+      service: string
+      schema: string
+      failure: string
+    }
+    issue: (id: string) => string
+    project: (project: string) => string
+    severityType: (severity: string, type: string) => string
+    step: (step: string) => string
+    durationNotRecorded: string
+    duration: (seconds: number) => string
+    retriesNotRecorded: string
+    retries: (count: number) => string
+    task: (id: string) => string
+    version: (version: string) => string
+    feedback: (id: string) => string
+    absent: string
+    reportedBy: (by: string, at: string) => string
+    fixedIn: (version: string) => string
+    regressionNote: (note: string) => string
+    fixedInVersion: string
+    markFixed: string
+    mark: (status: string) => string
+    closed: string
+    nameProjectToList: string
+    nameProject: string
+    nameStep: string
+    sayWhatWasSeen: string
+    nameWhoSawIt: string
+    fixedNamesVersion: string
+    recordTitle: string
+    recordNote: string
+    projectId: string
+    statusFilter: string
+    severityFilter: string
+    any: string
+    listTheIssues: string
+    notAsked: string
+    reading: string
+    didNotAnswer: string
+    emptyList: (project: string) => string
+    withStatus: (status: string) => string
+    withSeverity: (severity: string) => string
+    withBoth: (status: string, severity: string) => string
+    emptyFact: string
+    formTitle: string
+    formNote: string
+    projectAbout: string
+    stepLabel: string
+    whatWasSeen: string
+    severity: string
+    type: string
+    taskId: string
+    versionId: string
+    feedbackId: string
+    durationSeconds: string
+    retryCount: string
+    whoSawIt: string
+    recording: string
+    recordTheIssue: string
+  }
+  plan: {
+    title: string
+    note: (skill: string, digest: string) => string
+  }
+  steps: {
+    title: string
+    note: string
+    attempt: (attempt: number) => string
+    run: (run: string) => string
+  }
+  sources: {
+    title: string
+    note: string
+    anchorKey: (key: string) => string
+    path: (path: string) => string
+    sha256: (hash: string) => string
+    bytes: (size: number) => string
+    readability: (readability: string) => string
+  }
+}
+
+/** The reused panels' words, in Chinese: what a reader sees by default. */
+export const PANELS: PanelWords = {
+  frame: {
+    didNotAnswer: '服务未应答这一项：',
+    reading: '正在读取…',
+  },
+  preview: {
+    of: (path) => `预览：${path}`,
+    open: (path) => `打开 ${path}`,
+  },
+  events: {
+    title: '事件',
+    note: '服务对本次任务经过的自主记述，从它的事件流读出。事件流只携带事件，从不携带命令，所以重新连接只会请求漏掉的内容，不能要求做任何事。',
+    connecting: '正在连接事件流…',
+    liveNone: '事件流已连接；服务尚未为本任务发送任何事件。',
+    live: (last) => `事件流已连接；读到的最后一条事件是 #${last}。`,
+    interrupted: (attempt, message) => `事件流中断（第 ${attempt} 次尝试）：${message} `,
+    resumingFromStart: '从头开始续读日志。',
+    resumingAfter: (last) => `从事件 #${last} 之后续读。`,
+    disconnected: (attempt, message) => `事件流在 ${attempt} 次尝试后断开：${message} `,
+    noneBeforeLost: '断开前没有读到任何事件。',
+    stillShown: (count, last) => `读到的 ${count} 条事件（至 #${last}）仍然显示，列表不再更新。`,
+    reconnect: '重新连接',
+    noEvent: '服务尚未报告本任务的任何事件。',
+  },
+  approval: {
+    title: '审批',
+    nothingWaiting: '没有待答复的请求。',
+    argumentsDigest: (digest) => `参数摘要 ${digest}`,
+    expires: (at) => `到期 ${at}`,
+    grant: '批准',
+    alreadyAnswered: '已答复',
+  },
+  artefacts: {
+    title: '产物',
+    note: '本任务已产出的内容。预览显示的是产物自身的字节，由本地服务提供。',
+    nothing: '尚未产出任何内容。',
+    sha256: (hash) => `sha256 ${hash}`,
+    bytes: (size) => `${size} 字节`,
+    revision: (revision) => `修订 ${revision}`,
+    madeBy: (producer, id) => `由 ${producer} ${id} 产出`,
+  },
+  versionSelect: {
+    title: '版本选择',
+    note: '报告的各个修订，按服务持有的回执逐一列出。选择其中一个只改变本页显示的内容；服务自身不保存「当前版本」，选择不会写入任何内容。',
+    noReport: '本任务尚未产出报告。',
+    revision: (revision) => `修订 ${revision}`,
+    shown: '当前显示',
+    show: '显示',
+    files: (count) => `${count} 个文件`,
+    sha256: (hash) => `sha256 ${hash}`,
+    previewLabel: (revision, path) => `修订 ${revision}：${path}`,
+  },
+  revisions: {
+    title: '修订历史',
+    note: '每个路径经历了什么。每次重新渲染都是一个新修订；早先的修订不会被改动。',
+    nothing: '尚未产出任何内容。',
+    revision: (revision) => `修订 ${revision}`,
+    sha256: (hash) => `sha256 ${hash}`,
+    bytes: (size) => `${size} 字节`,
+    made: (at) => `生成于 ${at}`,
+  },
+  review: {
+    title: '绑定审阅',
+    unparsed: (receiptId) =>
+      `位于 ${receiptId} 的档案清单无法解析为一份清单。绑定的记录就是该回执的字节，本面板不另行转述。`,
+    notReviewed: '未审阅',
+    needsEvidence: (verdict) => `${verdict} — 待补证据`,
+    location: (state, anchor) => `${state}（锚点 ${anchor}）`,
+    locationParagraph: (state, anchor, paragraph) =>
+      `${state}（锚点 ${anchor}，第 ${paragraph} 段）`,
+    by: (operator) => `，审阅人 ${operator}`,
+    unresolved: (reason, detail) => `未解决 — ${reason}：${detail}`,
+    handedTo: (reason, handover) => `已转交人工 — ${reason}：${handover}`,
+    binding: '绑定',
+    inputOutput: (input, output) => `输入 ${input} → 输出 ${output}`,
+    markedDraft: (receiptId) => `带批注稿 ${receiptId}`,
+    cleanDraft: (receiptId) => `清洁稿 ${receiptId}`,
+    noUnresolved: '没有未解决的意见：本轮每条有依据的意见都已答复。',
+    unresolvedCount: (count) =>
+      `${count} 条意见作为明确的任务保留未解决——上方的各行写明了还欠什么。`,
+    dossierManifest: '档案清单',
+    binds: (path) => `绑定 ${path}`,
+  },
+  evidence: {
+    title: '依据',
+    note: '本任务依据工作的现状：声明的工作流在依据阶段走到了哪一步，以及运行时名为 evidence 的阶段记录了什么。',
+    declaredStage: '声明的阶段',
+    stageIs: '状态为',
+    noEvidenceStage: '声明的工作流没有依据阶段。',
+    runtimeStages: '运行时名为 evidence 的阶段',
+    attempt: (attempt) => `第 ${attempt} 次尝试`,
+    refused: '上一次渲染报告被拒绝，因此原因就是服务自己的那句话，没有判定被送达。',
+    noRender: '本页尚未渲染过报告，因此没有可显示的关卡判定。',
+    gateVerdict: '关卡对上一份报告的判定',
+    gateSubject: '依据关卡',
+    passed: '通过',
+    didNotPass: '未通过',
+    gateOver: (count) => `，共 ${count} 条记录。`,
+    judged: '已判定',
+    unjudged: '未判定',
+    findings: '发现',
+    none: '（无）',
+  },
+  figure: {
+    title: '图表',
+    note: '图表是一个同意问题加一次运行：先询问，在审批面板里批准，再绘制。批准覆盖素材、算子、参数以及配方的路径。',
+    noMaterial: '本任务没有绑定任何素材。',
+    material: '素材',
+    chooseSource: '选择素材',
+    sourceRoot: '素材根',
+    columns: '列',
+    firstRow: '起始行',
+    lastRow: '结束行',
+    missingCells: '缺失单元格',
+    operator: '算子',
+    recipe: '配方',
+    parameters: '算子参数（JSON，不含 selection）',
+    asking: '正在询问…',
+    askForConsent: '请求同意',
+    drawing: '正在绘制…',
+    drawTheFigure: '绘制图表',
+    pendingBefore: '批准',
+    pendingAfter: '正在等待答复。请在审批面板里批准，然后绘制。',
+    refused: '服务拒绝了这次请求：',
+    noFigure: '— 没有图表（算子的结果不是图表）',
+    derivation: (path) => `推导过程记录在 ${path} 中。`,
+    notJson: (error) => `算子参数不是 JSON：${error}`,
+    notObject: '算子参数必须是一个 JSON 对象',
+    carriesSelection: '参数里不能带 selection：它由上面的字段给出',
+    nameColumn: '至少填写一列',
+    rowsWhole: '行号必须是整数，起始行至少为 1，结束行不小于起始行',
+    askFirst: '请先请求同意：图表在批准之下才能运行',
+  },
+  trajectory: {
+    issuesTitle: '问题',
+    issuesNote:
+      '链为所指定项目持有的问题键：可以查看的内容。键只是名字——一个键说明是哪个问题，而不是导师写了什么——所以这份列表不包含任何批注的原文。',
+    issuesOrderNote:
+      '顺序是服务给的。链的行不带时间也不带次序，所以列表按服务应答的顺序排列，本面板照此绘制，不自行编排。',
+    noProjectNamed: '尚未指定项目，因此没有列出任何问题键。',
+    trajectoryTitle: '轨迹',
+    trajectoryNote:
+      '导师的批注、回应这些批注的修改，以及答复的状态。链的问题键列在上方：在下面填入其中一个，或者查询所指定项目的问题，看看有哪些内容。',
+    trajectoryOrderNote:
+      '链的行不带时间也不带次序，所以本面板也不显示：批注按服务应答的顺序排列，契约里唯一的顺序是已接受的边。',
+    issueKey: '问题键',
+    projectId: '项目 ID',
+    listTheIssues: '列出问题',
+    drawTheTrajectory: '绘制轨迹',
+    noIssueNamed: '尚未指定问题，因此没有发起任何查询。',
+    graphTitle: '版本图',
+    graphNote:
+      '项目的各个版本以及它们之间已接受的边。契约把版本作为一个集合给出，所以下面的顺序是显示的顺序而不是项目的顺序：契约里唯一的顺序是边的顺序。',
+    nothingAsked: '尚未查询任何内容。',
+    noProjectForVersions: '没有指定项目，因此不绘制版本。',
+    noVersionNamed: '批注没有提到任何版本，因此没有向项目发起查询。',
+    keysFor: (project) => `链为项目 ${project} 持有的问题键。`,
+    noKeyedComment: '链没有为该项目持有带键的批注。',
+    keyLabel: '问题键',
+    drawThisIssue: '绘制这个问题',
+    grade: (grade) => `等级 ${grade}`,
+    edge: (edge) => `边 ${edge}`,
+    edit: (edit) => `修改 ${edit}`,
+    comments: '批注',
+    noComment: '链在所指定的问题下没有批注。',
+    comment: (id) => `批注 ${id}`,
+    issue: (key) => `问题 ${key}`,
+    version: (version) => `版本 ${version}`,
+    anchor: (text) => `锚点：${text}`,
+    states: (states) => `状态：${states}`,
+    noStates: '未记录',
+    noEditAnswers: '没有修改回应这条批注',
+    looseChanges: '答复未关联到任何批注的修改',
+    askedAbout: (versions) => `查询了 ${versions}。`,
+    versions: '版本',
+    holdsNone: '项目没有持有被指定的任何版本。',
+    acceptedEdges: '已接受的边',
+    noEdge: '没有已接受的边连接被指定的版本。',
+    edgeArrow: (parent, child) => `${parent} → ${child}`,
+  },
+  guidance: {
+    labels: {
+      panel: '本面板没有发出这次请求：',
+      service: '服务拒绝了这次请求：',
+      schema: '服务没有接受请求体：',
+      failure: '服务未应答：',
+    },
+    counterexampleIssue: (key) => `问题 ${key}`,
+    counterexampleUnnamed: '没有链上素材指明它',
+    recordedBy: (by, at) => `由 ${by} 记录于 ${at}`,
+    usableTitle: '可引用的规则',
+    usableDidNotAnswer: '服务未应答这一项：',
+    usableReading: '正在读取…',
+    usableNote:
+      '卡片可以引用的规则：经导师确认、未被撤回，并且仍然适用于链。这是检索给出的结果——候选规则不会出现在这里，被记忆撤回的规则也不在这里。',
+    usableNone: '目前没有可以引用的规则：记忆里存有规则，但没有一条已确认且仍然有效。',
+    scope: (scope) => `范围 ${scope}`,
+    ruleVersion: (id, version) => `规则 ${id} 版本 ${version}`,
+    sources: (sources) => `来源 ${sources}`,
+    none: '无',
+    namePerson: '请填写这句话是谁说的。',
+    disputeReason: '争议必须填写理由。',
+    nameMentor: '请填写发布是哪位导师的意思。',
+    title: '指导',
+    note: '记忆持有的规则，各自带状态、范围、反例，以及背后的两个人：提出它的人和裁定它的人。从案例中提炼的规则在有人确认之前只是候选，服务会拒绝提出者自己给出的确认。',
+    whoseWord: '这句话是谁说的',
+    disputeReasonLabel: '争议的理由',
+    noRule: '记忆里没有任何规则。',
+    issueType: (type) => `问题类型 ${type}`,
+    context: (context) => `语境 ${context}`,
+    example: (example) => `示例 ${example}`,
+    proposedBy: (by, at) => `由 ${by} 提出于 ${at}`,
+    confirmedBy: (by, at) => `由 ${by} 确认于 ${at}`,
+    nobody: '无人',
+    never: '从未',
+    reason: (reason) => `理由 ${reason}`,
+    shared: (scope) => `共享范围 ${scope}`,
+    private: '私有',
+    sharedBy: (by, at) => `由 ${by} 发布于 ${at}`,
+    unrecordedMoment: '未记录的时间',
+    noCase: '记忆里没有针对这条规则的案例',
+    confirm: '确认',
+    dispute: '提出争议',
+    publish: '发布',
+    retract: '撤回',
+  },
+  multiSource: {
+    idle: '尚未发起任何查询。',
+    searching: '正在搜索…',
+    sourceFailed: '服务未应答这个来源：',
+    noMatch: '这个索引里没有匹配的内容。',
+    noText: '一条没有文本的条目',
+    separator: ' — ',
+    comment: '批注',
+    commentId: (id) => `批注 ${id}`,
+    issue: (key) => `问题 ${key}`,
+    anchored: (text) => `锚定于「${text}」`,
+    anchoredParagraph: (text, paragraph) => `锚定于「${text}」（第 ${paragraph} 段）`,
+    edit: '修改',
+    editId: (id) => `修改 ${id}`,
+    at: (locator) => `位于 ${locator}`,
+    slide: (slide) => `幻灯片 ${slide}`,
+    position: (position) => `位置 ${position}`,
+    aKind: (kind) => `一个 ${kind}`,
+    record: '记录',
+    aFormat: (format) => `一个 ${format}`,
+    recordIndex: (index) => `记录 ${index}`,
+    projectId: '项目 ID',
+    rootId: '根 ID',
+    resourceKey: '资源键',
+    nothingIndexed: '这个表单还没有索引过任何内容。',
+    requestSent: '请求已发出。',
+    ingestRefused: '服务拒绝了这次索引：',
+    deckSummary: (objects, title, body, notes, table, image, limitations) =>
+      `已从这份演示文稿索引 ${objects} 个对象（标题 ${title}，正文 ${body}，备注 ${notes}，表格 ${table}，图片 ${image}）；记录了 ${limitations} 项限制。`,
+    meetingSummary: (records, entries, paragraphs, limitations) =>
+      `已从这个容器索引 ${records} 条记录（条目 ${entries}，段落 ${paragraphs}）；记录了 ${limitations} 项限制。`,
+    title: '多来源搜索',
+    note: '一个问题，向服务持有的每个索引同时提出：导师的轨迹、幻灯片演示文稿和会议文本。每个来源各自作答，给出它匹配到的文本以及说明出处的定位符——因此一条命中可以追溯到它的版本、幻灯片或记录，而不必离开本页。',
+    searchFor: '搜索内容',
+    searchTheSources: '搜索这些来源',
+    nothingAsked: '尚未发起任何查询：请填写要搜索的内容。',
+    trajectoryTitle: '轨迹',
+    trajectoryNote: '导师说了什么，以及据此改了什么，各自在链上都有自己的地址。',
+    decksTitle: '幻灯片演示文稿',
+    decksNote: '某张幻灯片或其备注说了什么，位于它在演示文稿中的页码和位置。',
+    meetingsTitle: '会议文本',
+    meetingsNote: '某条转录条目或某个整理好的段落说了什么，位于它在容器中的记录。',
+    indexTitle: '索引新素材',
+    indexNote:
+      '请服务从工作区读取一份演示文稿或一个会议容器，并把其中的对象写入搜索索引。请求体指明从哪里读取；字节来自工作区，经过每个读取者都要经过的同一道关卡。',
+    ingestDeck: '索引一份幻灯片演示文稿',
+    ingestDeckButton: '索引这份演示文稿',
+    indexingDeck: '正在索引演示文稿…',
+    ingestMeeting: '索引一份会议文本',
+    ingestMeetingButton: '索引这份会议文本',
+    indexingMeeting: '正在索引会议文本…',
+  },
+  proposals: {
+    theModel: '模型',
+    thePerson: '本人',
+    theRule: '规则',
+    citable: '报告可以引用这一条：这些话是一个人的',
+    notCitable: '报告不能引用这一条：这些话是模型的',
+    checkedBy: (id, at) => `由 ${id} 核对于 ${at}`,
+    writtenBy: (id) => `由 ${id} 撰写`,
+    status: (status) => `状态 ${status}`,
+    kind: (kind) => `种类 ${kind}`,
+    record: (id) => `记录 ${id}`,
+    text: (text) => `文本 ${text}`,
+    value: (value) => `数值 ${value}`,
+    unit: (unit) => `单位 ${unit}`,
+    tolerance: (tolerance) => `容差 ${tolerance}`,
+    anchors: (anchors) => `锚点 ${anchors}`,
+    none: '无',
+    span: (span) => `片段 ${span}`,
+    createdAt: (at) => `创建于 ${at}`,
+    supersededBy: (id) => `被 ${id} 取代`,
+    namePerson: '请填写这句话是谁说的。没有人署名的证明不算证明。',
+    disputeNeedsNote: '争议必须写明争议的是什么。',
+    title: '提案',
+    note: '账本里的记录，每条都标明是谁的话。报告可以引用本人的记录，不能引用模型的提案：服务把提案作为「曾如此主张」的记录保留，本人自己的记录并列在旁。提案只裁定一次，不会被提升；接受就是原样接受。',
+    yourName: '你的名字',
+    selfReported: '自报：本产品不保存账户，也不核验身份',
+    noteLabel: '备注（提出争议时必填）',
+    noProposals: '账本里没有模型的提案。',
+    proposal: (id) => `提案 ${id}`,
+    answer: (who) => `${who}的答复`,
+    verdict: (who) => `${who}的裁定`,
+    whoseRecord: (who) => `${who}的记录`,
+    noSuperseding: '没有记录取代这条提案，因此没有本人的话并列在旁。',
+    supersededMissing: '取代这条提案的记录不在服务返回的记录之中。',
+    confirmAsIs: '原样确认',
+    dispute: '提出争议',
+    notProposals: '不是提案的记录',
+  },
+  issues: {
+    labels: {
+      panel: '本面板没有发出这次请求：',
+      service: '服务拒绝了这次请求：',
+      schema: '服务没有接受请求体：',
+      failure: '服务未应答：',
+    },
+    issue: (id) => `问题 ${id}`,
+    project: (project) => `项目 ${project}`,
+    severityType: (severity, type) => `严重程度 ${severity}，类型 ${type}`,
+    step: (step) => `步骤 ${step}`,
+    durationNotRecorded: '未记录耗时',
+    duration: (seconds) => `耗时 ${seconds} 秒`,
+    retriesNotRecorded: '未记录重试次数',
+    retries: (count) => `重试 ${count} 次`,
+    task: (id) => `任务 ${id}`,
+    version: (version) => `版本 ${version}`,
+    feedback: (id) => `意见 ${id}`,
+    absent: '—',
+    reportedBy: (by, at) => `由 ${by} 报告于 ${at}`,
+    fixedIn: (version) => `修复于 ${version}`,
+    regressionNote: (note) => `回归备注 ${note}`,
+    fixedInVersion: '修复版本',
+    markFixed: '标记为已修复',
+    mark: (status) => `标记为 ${status}`,
+    closed: '这个问题已关闭；它的状态是逐步走过来的，不能直接设定',
+    nameProjectToList: '请填写要列出哪个项目的问题。',
+    nameProject: '请填写项目。',
+    nameStep: '请填写步骤。',
+    sayWhatWasSeen: '请填写看到了什么。',
+    nameWhoSawIt: '请填写是谁看到的。',
+    fixedNamesVersion: '标记为已修复时必须填写修复它的版本。没有发出任何请求。',
+    recordTitle: '问题记录',
+    recordNote:
+      '试运行的问题记录：试用中遇到的问题，按当时看到的样子记录。记录写明它发生在哪个步骤、试用给它标上的严重程度和类型，以及它测得的两个数字——任何一个都可能缺失，缺失的数字不是零。',
+    projectId: '项目 ID',
+    statusFilter: '状态筛选',
+    severityFilter: '严重程度筛选',
+    any: '任意',
+    listTheIssues: '列出问题',
+    notAsked:
+      '尚未指定项目，因此没有发起任何查询。服务按项目列出问题，而问题是针对某个项目记录的。',
+    reading: '正在读取…',
+    didNotAnswer: '服务未应答这一项：',
+    emptyList: (project) => `服务没有列出项目 ${project} 的任何问题`,
+    withStatus: (status) => `（状态为 ${status}）`,
+    withSeverity: (severity) => `（严重程度为 ${severity}）`,
+    withBoth: (status, severity) => `（状态为 ${status}、严重程度为 ${severity}）`,
+    emptyFact: '。空的结果是关于这个项目的事实，不是失败。',
+    formTitle: '记录一个问题',
+    formNote:
+      '试用中遇到的一个问题，按当时看到的样子记录。记录下来的问题是「open」；之后的状态由列表里的按钮逐步走。严重程度和类型是封闭词汇表，服务会拒绝不在其中的词。一次写入遇到了什么，显示在上方的列表旁边。',
+    projectAbout: '这条记录所属的项目',
+    stepLabel: '步骤',
+    whatWasSeen: '看到了什么',
+    severity: '严重程度',
+    type: '类型',
+    taskId: '任务 ID（如果有）',
+    versionId: '版本 ID（如果有）',
+    feedbackId: '意见 ID（如果有）',
+    durationSeconds: '耗时（秒，如果测过）',
+    retryCount: '重试次数（如果数过）',
+    whoSawIt: '是谁看到的',
+    recording: '正在记录…',
+    recordTheIssue: '记录这个问题',
+  },
+  plan: {
+    title: '计划',
+    note: (skill, digest) =>
+      `由 ${skill} 声明（摘要 ${digest}）。这是声明，不是记录：实际运行了什么在「步骤」里。`,
+  },
+  steps: {
+    title: '步骤',
+    note: '实际运行了什么。每个步骤属于一次运行，以及那次运行的第几次尝试。',
+    attempt: (attempt) => `第 ${attempt} 次尝试`,
+    run: (run) => `运行 ${run}`,
+  },
+  sources: {
+    title: '素材锚点',
+    note: '本任务绑定的素材。任务按内容哈希绑定，而不是按路径：路径会移动，内容哈希不会。',
+    anchorKey: (key) => `锚点键 ${key}`,
+    path: (path) => `路径 ${path}`,
+    sha256: (hash) => `sha256 ${hash}`,
+    bytes: (size) => `${size} 字节`,
+    readability: (readability) => `可读性 ${readability}`,
+  },
+}
+
+/**
+ * The reused panels' words, in English: the optional second layer.
+ *
+ * **These are the panels' own sentences, moved here unchanged.** Every
+ * string below is the one the panel drew before step 8, so the panels'
+ * tests — which read the English layer — hold the English table the way
+ * they held the literals.
+ */
+export const PANELS_EN: PanelWords = {
+  frame: {
+    didNotAnswer: 'The service did not answer this: ',
+    reading: 'Reading…',
+  },
+  preview: {
+    of: (path) => `Preview of ${path}`,
+    open: (path) => `Open ${path}`,
+  },
+  events: {
+    title: 'Events',
+    note: 'The service’s own account of what happened to this task, read from its event stream. The stream carries events and never commands, so a reconnect asks for what it missed and cannot ask for anything to be done.',
+    connecting: 'Connecting to the event stream…',
+    liveNone: 'The event stream is live; the service has sent no event for this task yet.',
+    live: (last) => `The event stream is live; the last event read is #${last}.`,
+    interrupted: (attempt, message) =>
+      `The event stream was interrupted (attempt ${attempt}): ${message} `,
+    resumingFromStart: 'Resuming from the beginning of the log.',
+    resumingAfter: (last) => `Resuming after event #${last}.`,
+    disconnected: (attempt, message) =>
+      `The event stream is disconnected after ${attempt} attempts: ${message} `,
+    noneBeforeLost: 'No event was read before the connection was lost.',
+    stillShown: (count, last) =>
+      `The ${count} event(s) read up to #${last} are still shown, and the list is not being updated.`,
+    reconnect: 'Reconnect',
+    noEvent: 'The service has reported no event for this task.',
+  },
+  approval: {
+    title: 'Approval',
+    nothingWaiting: 'Nothing is waiting on an answer.',
+    argumentsDigest: (digest) => `arguments digest ${digest}`,
+    expires: (at) => `expires ${at}`,
+    grant: 'Grant',
+    alreadyAnswered: 'Already answered',
+  },
+  artefacts: {
+    title: 'Artefacts',
+    note: 'What this task has produced. The preview is the artefact’s own bytes, served by the local service.',
+    nothing: 'Nothing has been produced yet.',
+    sha256: (hash) => `sha256 ${hash}`,
+    bytes: (size) => `${size} bytes`,
+    revision: (revision) => `revision ${revision}`,
+    madeBy: (producer, id) => `made by ${producer} ${id}`,
+  },
+  versionSelect: {
+    title: 'Version select',
+    note: 'The report’s revisions, each listed by the receipts the service holds. Choosing one changes what this page shows; the service holds no “current version” of its own, and nothing is written by choosing.',
+    noReport: 'The task has produced no report yet.',
+    revision: (revision) => `revision ${revision}`,
+    shown: 'shown',
+    show: 'Show',
+    files: (count) => `${count} file${count === 1 ? '' : 's'}`,
+    sha256: (hash) => `sha256 ${hash}`,
+    previewLabel: (revision, path) => `Revision ${revision}: ${path}`,
+  },
+  revisions: {
+    title: 'Revisions',
+    note: 'What each path has been through. A re-rendering is a new revision; an earlier revision is never altered.',
+    nothing: 'Nothing has been produced yet.',
+    revision: (revision) => `revision ${revision}`,
+    sha256: (hash) => `sha256 ${hash}`,
+    bytes: (size) => `${size} bytes`,
+    made: (at) => `made ${at}`,
+  },
+  review: {
+    title: 'Binding review',
+    unparsed: (receiptId) =>
+      `The dossier manifest at ${receiptId} did not parse as one. The binding's record is that receipt's bytes, and this panel draws no second spelling of them.`,
+    notReviewed: 'not reviewed',
+    needsEvidence: (verdict) => `${verdict} — needs evidence`,
+    location: (state, anchor) => `${state} (anchor ${anchor})`,
+    locationParagraph: (state, anchor, paragraph) =>
+      `${state} (anchor ${anchor}, paragraph ${paragraph})`,
+    by: (operator) => `, by ${operator}`,
+    unresolved: (reason, detail) => `unresolved — ${reason}: ${detail}`,
+    handedTo: (reason, handover) => `handed to a person — ${reason}: ${handover}`,
+    binding: 'Binding',
+    inputOutput: (input, output) => `input ${input} → output ${output}`,
+    markedDraft: (receiptId) => `marked draft ${receiptId}`,
+    cleanDraft: (receiptId) => `clean draft ${receiptId}`,
+    noUnresolved: 'No unresolved opinions: every supported opinion is answered in this round.',
+    unresolvedCount: (count) =>
+      `${count} opinion(s) stay unresolved as explicit tasks — the rows above name what is owed.`,
+    dossierManifest: 'Dossier manifest',
+    binds: (path) => `binds ${path}`,
+  },
+  evidence: {
+    title: 'Evidence',
+    note: 'The status of the task’s evidence work: how far the declared workflow has got through its evidence stage, and what the runtime stages named evidence recorded.',
+    declaredStage: 'Declared stage',
+    stageIs: 'is',
+    noEvidenceStage: 'The declared workflow has no evidence stage.',
+    runtimeStages: 'Runtime stages named evidence',
+    attempt: (attempt) => `attempt ${attempt}`,
+    refused:
+      'The last report render was refused, so the service’s own sentence is the reason and no verdict was sent.',
+    noRender:
+      'No report has been rendered from this page yet, so there is no gate verdict to show.',
+    gateVerdict: 'The gate’s verdict on the last report',
+    gateSubject: 'The evidence gate',
+    passed: 'passed',
+    didNotPass: 'did not pass',
+    gateOver: (count) => `over ${count} record(s).`,
+    judged: 'judged',
+    unjudged: 'unjudged',
+    findings: 'findings',
+    none: '(none)',
+  },
+  figure: {
+    title: 'Figure',
+    note: 'A figure is a consent question and a run: ask, grant it in the Approval panel, then draw. The approval covers the material, the operator, its parameters and the recipe’s path.',
+    noMaterial: 'This task is bound to no material.',
+    material: 'Material',
+    chooseSource: 'Choose a source',
+    sourceRoot: 'Source root',
+    columns: 'Columns',
+    firstRow: 'First row',
+    lastRow: 'Last row',
+    missingCells: 'Missing cells',
+    operator: 'Operator',
+    recipe: 'Recipe',
+    parameters: 'Operator parameters (JSON, without the selection)',
+    asking: 'Asking…',
+    askForConsent: 'Ask for consent',
+    drawing: 'Drawing…',
+    drawTheFigure: 'Draw the figure',
+    pendingBefore: 'Approval',
+    pendingAfter: 'is pending. Grant it in the Approval panel, then draw.',
+    refused: 'The service refused that: ',
+    noFigure: '— no figure (the operator’s result is not one)',
+    derivation: (path) => `The derivation is recorded in ${path}.`,
+    notJson: (error) => `the operator's parameters are not JSON: ${error}`,
+    notObject: "the operator's parameters must be one JSON object",
+    carriesSelection: 'the parameters must not carry a selection: the fields above state it',
+    nameColumn: 'name at least one column',
+    rowsWhole: 'the rows must be whole numbers with start at least 1 and end at least start',
+    askFirst: 'ask for consent first: a figure runs under an approval',
+  },
+  trajectory: {
+    issuesTitle: 'Issues',
+    issuesNote:
+      'The issue keys the chain holds for the project named: what there is to look at. The keys are names — a key says which problem, not what the advisor wrote — so this list carries no comment’s words.',
+    issuesOrderNote:
+      'The order is the service’s. The chain’s rows carry no time and no sequence, so the list comes in the order the service answered it, and this panel draws that order and invents none of its own.',
+    noProjectNamed: 'No project has been named, so no issue key is listed.',
+    trajectoryTitle: 'Trajectory',
+    trajectoryNote:
+      'The advisor’s comments, the edits that answered them, and the states of the responses. The chain’s issue keys are listed above: name one of them below, or ask for the issues of the project named to see what there is.',
+    trajectoryOrderNote:
+      'The chain’s rows carry no time and no sequence, so this panel shows none: the comments come in the order the service answered, and the only order in the contract is the accepted edges’.',
+    issueKey: 'Issue key',
+    projectId: 'Project id',
+    listTheIssues: 'List the issues',
+    drawTheTrajectory: 'Draw the trajectory',
+    noIssueNamed: 'No issue has been named, so nothing has been asked.',
+    graphTitle: 'Version graph',
+    graphNote:
+      'The project’s versions and the accepted edges between them. The contract carries the versions as a set, so the order below is the display’s and not the project’s: the only order in the contract is the edges’.',
+    nothingAsked: 'Nothing has been asked for yet.',
+    noProjectForVersions: 'No project is named, so no versions are drawn.',
+    noVersionNamed: 'The comments name no version, so the project was not asked about.',
+    keysFor: (project) => `The chain’s issue keys for project ${project}.`,
+    noKeyedComment: 'The chain holds no keyed comment for this project.',
+    keyLabel: 'issue key',
+    drawThisIssue: 'Draw this issue',
+    grade: (grade) => `grade ${grade}`,
+    edge: (edge) => `edge ${edge}`,
+    edit: (edit) => `edit ${edit}`,
+    comments: 'Comments',
+    noComment: 'The chain holds no comment under the issue named.',
+    comment: (id) => `comment ${id}`,
+    issue: (key) => `issue ${key}`,
+    version: (version) => `version ${version}`,
+    anchor: (text) => `anchor: ${text}`,
+    states: (states) => `states: ${states}`,
+    noStates: 'none recorded',
+    noEditAnswers: 'no edit answers this comment',
+    looseChanges: 'Changes the answer ties to no comment',
+    askedAbout: (versions) => `Asked about ${versions}.`,
+    versions: 'Versions',
+    holdsNone: 'The project holds none of the versions named.',
+    acceptedEdges: 'Accepted edges',
+    noEdge: 'No accepted edge joins the versions named.',
+    edgeArrow: (parent, child) => `${parent} → ${child}`,
+  },
+  guidance: {
+    labels: {
+      panel: 'This panel did not send that: ',
+      service: 'The service refused that: ',
+      schema: 'The service did not accept the body: ',
+      failure: 'The service did not answer: ',
+    },
+    counterexampleIssue: (key) => `issue ${key}`,
+    counterexampleUnnamed: 'no chain material names it',
+    recordedBy: (by, at) => `recorded by ${by} at ${at}`,
+    usableTitle: 'Usable rules',
+    usableDidNotAnswer: 'The service did not answer this: ',
+    usableReading: 'Reading…',
+    usableNote:
+      'The rules a card may cite: confirmed by a mentor, not withdrawn, and still standing against the chain. This is what the retrieval serves — a candidate is never here, and a rule the memory withdrew is gone from here too.',
+    usableNone:
+      'No rule may be cited yet: the memory holds rules, but none is confirmed and standing.',
+    scope: (scope) => `scope ${scope}`,
+    ruleVersion: (id, version) => `rule ${id} version ${version}`,
+    sources: (sources) => `sources ${sources}`,
+    none: 'none',
+    namePerson: 'name the person whose word it is.',
+    disputeReason: 'a dispute needs its reason.',
+    nameMentor: 'name the mentor whose word the publication is.',
+    title: 'Guidance',
+    note: 'The rules the memory holds, each with its state, its scope, its counterexamples, and the two people behind it: the one who proposed it and the one who settled it. A rule distilled from cases is a candidate until a person confirms it, and the service refuses a confirmation the proposer gave themselves.',
+    whoseWord: 'Whose word is it',
+    disputeReasonLabel: 'The reason, for a dispute',
+    noRule: 'The memory holds no rule.',
+    issueType: (type) => `issue type ${type}`,
+    context: (context) => `context ${context}`,
+    example: (example) => `example ${example}`,
+    proposedBy: (by, at) => `proposed by ${by} at ${at}`,
+    confirmedBy: (by, at) => `confirmed by ${by} at ${at}`,
+    nobody: 'nobody',
+    never: 'never',
+    reason: (reason) => `reason ${reason}`,
+    shared: (scope) => `shared ${scope}`,
+    private: 'private',
+    sharedBy: (by, at) => `by ${by} at ${at}`,
+    unrecordedMoment: 'an unrecorded moment',
+    noCase: 'the memory holds no case against this rule',
+    confirm: 'Confirm',
+    dispute: 'Dispute',
+    publish: 'Publish',
+    retract: 'Retract',
+  },
+  multiSource: {
+    idle: 'No question has been asked yet.',
+    searching: 'Searching…',
+    sourceFailed: 'The service did not answer this source: ',
+    noMatch: 'Nothing in this index matched.',
+    noText: 'an entry with no text',
+    separator: ' — ',
+    comment: 'comment',
+    commentId: (id) => `comment ${id}`,
+    issue: (key) => `issue ${key}`,
+    anchored: (text) => `anchored at "${text}"`,
+    anchoredParagraph: (text, paragraph) => `anchored at "${text}" (paragraph ${paragraph})`,
+    edit: 'edit',
+    editId: (id) => `edit ${id}`,
+    at: (locator) => `at ${locator}`,
+    slide: (slide) => `slide ${slide}`,
+    position: (position) => `position ${position}`,
+    aKind: (kind) => `a ${kind}`,
+    record: 'record',
+    aFormat: (format) => `a ${format}`,
+    recordIndex: (index) => `record ${index}`,
+    projectId: 'Project id',
+    rootId: 'Root id',
+    resourceKey: 'Resource key',
+    nothingIndexed: 'Nothing has been indexed from this form yet.',
+    requestSent: 'The request has been sent.',
+    ingestRefused: 'The service refused this ingest: ',
+    deckSummary: (objects, title, body, notes, table, image, limitations) =>
+      `Indexed ${objects} objects (${title} title, ${body} body, ${notes} notes, ${table} table, ${image} image) from the deck; ${limitations} limitation(s) recorded.`,
+    meetingSummary: (records, entries, paragraphs, limitations) =>
+      `Indexed ${records} records (${entries} entries, ${paragraphs} paragraphs) from the container; ${limitations} limitation(s) recorded.`,
+    title: 'Multi-source search',
+    note: 'One question, asked of every index the service holds: the advisor’s trajectory, the slide decks and the meeting texts. Each source answers for itself, with the text it matched and the locator that says where it came from — so a hit can be traced to its version, its slide or its record without leaving the page.',
+    searchFor: 'Search for',
+    searchTheSources: 'Search the sources',
+    nothingAsked: 'Nothing has been asked yet: name what to search for.',
+    trajectoryTitle: 'Trajectory',
+    trajectoryNote:
+      'What the advisor said and what changed in answer, each at its own address in the chain.',
+    decksTitle: 'Slide decks',
+    decksNote: 'What a slide or its notes say, at its slide and position in the deck.',
+    meetingsTitle: 'Meeting texts',
+    meetingsNote:
+      'What a transcript entry or an organised paragraph says, at its record in the container.',
+    indexTitle: 'Index new material',
+    indexNote:
+      'Ask the service to read a deck or a meeting container from the workspace and write its objects into the search index. The body names where to read; the bytes come from the workspace, through the same gate every reader uses.',
+    ingestDeck: 'Ingest a slide deck',
+    ingestDeckButton: 'Ingest the deck',
+    indexingDeck: 'Indexing the deck…',
+    ingestMeeting: 'Ingest a meeting text',
+    ingestMeetingButton: 'Ingest the meeting text',
+    indexingMeeting: 'Indexing the meeting text…',
+  },
+  proposals: {
+    theModel: 'the model',
+    thePerson: 'the person',
+    theRule: 'the rule',
+    citable: 'a report may cite this one: the words are a person’s',
+    notCitable: 'a report may not cite this one: the words are a model’s',
+    checkedBy: (id, at) => `by ${id} at ${at}`,
+    writtenBy: (id) => `written by ${id}`,
+    status: (status) => `status ${status}`,
+    kind: (kind) => `kind ${kind}`,
+    record: (id) => `record ${id}`,
+    text: (text) => `text ${text}`,
+    value: (value) => `value ${value}`,
+    unit: (unit) => `unit ${unit}`,
+    tolerance: (tolerance) => `tolerance ${tolerance}`,
+    anchors: (anchors) => `anchors ${anchors}`,
+    none: 'none',
+    span: (span) => `span ${span}`,
+    createdAt: (at) => `created at ${at}`,
+    supersededBy: (id) => `superseded by ${id}`,
+    namePerson:
+      'Name the person whose word it is. An attestation nobody signs is not an attestation.',
+    disputeNeedsNote: 'A dispute must say what is disputed.',
+    title: 'Proposals',
+    note: 'The ledger’s records, each labelled with whose words it is. A report may cite a person’s record and not a model’s proposal: the service keeps the proposal as the record of what was claimed, and the person’s own record stands beside it. A proposal is settled once and is not promoted; acceptance is as-is.',
+    yourName: 'Your name',
+    selfReported: 'self-reported: the product keeps no accounts and checks no identity',
+    noteLabel: 'Note (required to dispute)',
+    noProposals: 'The ledger holds no model’s proposal.',
+    proposal: (id) => `Proposal ${id}`,
+    answer: (who) => `${who}’s answer`,
+    verdict: (who) => `${who}’s verdict`,
+    whoseRecord: (who) => `${who}’s record`,
+    noSuperseding: 'No record supersedes this proposal, so no person’s word stands beside it.',
+    supersededMissing:
+      'The record this proposal was superseded by is not among the records the service returned.',
+    confirmAsIs: 'Confirm as-is',
+    dispute: 'Dispute',
+    notProposals: 'Records that are not proposals',
+  },
+  issues: {
+    labels: {
+      panel: 'This panel did not send that: ',
+      service: 'The service refused that: ',
+      schema: 'The service did not accept the body: ',
+      failure: 'The service did not answer: ',
+    },
+    issue: (id) => `issue ${id}`,
+    project: (project) => `project ${project}`,
+    severityType: (severity, type) => `severity ${severity}, type ${type}`,
+    step: (step) => `step ${step}`,
+    durationNotRecorded: 'duration not recorded',
+    duration: (seconds) => `duration ${seconds}s`,
+    retriesNotRecorded: 'retries not recorded',
+    retries: (count) => `${count} retries`,
+    task: (id) => `task ${id}`,
+    version: (version) => `version ${version}`,
+    feedback: (id) => `feedback ${id}`,
+    absent: '—',
+    reportedBy: (by, at) => `reported by ${by} at ${at}`,
+    fixedIn: (version) => `fixed in ${version}`,
+    regressionNote: (note) => `regression note ${note}`,
+    fixedInVersion: 'Fixed in version ',
+    markFixed: 'Mark fixed',
+    mark: (status) => `Mark ${status}`,
+    closed: 'this issue is closed; its states are walked, not set',
+    nameProjectToList: 'name the project whose issues to list.',
+    nameProject: 'name the project.',
+    nameStep: 'name the step.',
+    sayWhatWasSeen: 'say what was seen.',
+    nameWhoSawIt: 'name who saw it.',
+    fixedNamesVersion: 'a fixed issue names the version that fixed it. No request was sent.',
+    recordTitle: 'Issue record',
+    recordNote:
+      'The pilot’s issue record: the problems the trial met, as they were seen. The record names the step it happened at, the severity and type the trial tagged it with, and the two numbers it measured — either may be absent, and an absent number is not a zero.',
+    projectId: 'Project id',
+    statusFilter: 'Status filter',
+    severityFilter: 'Severity filter',
+    any: 'any',
+    listTheIssues: 'List the issues',
+    notAsked:
+      'No project has been named, so nothing has been asked. The service lists a project’s issues, and an issue is recorded about a project.',
+    reading: 'Reading…',
+    didNotAnswer: 'The service did not answer this: ',
+    emptyList: (project) => `The service lists no issue for project ${project}`,
+    withStatus: (status) => ` with status ${status}`,
+    withSeverity: (severity) => ` and severity ${severity}`,
+    withBoth: (status, severity) => ` with status ${status} and severity ${severity}`,
+    emptyFact: '. An empty answer is a fact about the project, not a failure.',
+    formTitle: 'Record an issue',
+    formNote:
+      'One problem the trial met, recorded as it was seen. A recorded issue is “open”; the states after that are the listing’s buttons to walk. The severity and the type are closed vocabularies, and the service refuses a word outside either. What a write met is drawn beside the listing, above.',
+    projectAbout: 'Project the record is about',
+    stepLabel: 'Step',
+    whatWasSeen: 'What was seen',
+    severity: 'Severity',
+    type: 'Type',
+    taskId: 'Task id, when there is one',
+    versionId: 'Version id, when there is one',
+    feedbackId: 'Feedback id, when there is one',
+    durationSeconds: 'Duration in seconds, when measured',
+    retryCount: 'Retry count, when counted',
+    whoSawIt: 'Who saw it',
+    recording: 'Recording…',
+    recordTheIssue: 'Record the issue',
+  },
+  plan: {
+    title: 'Plan',
+    note: (skill, digest) =>
+      `Declared by ${skill} (digest ${digest}). A declaration, not a record: what actually ran is under Steps.`,
+  },
+  steps: {
+    title: 'Steps',
+    note: 'What actually ran. Each step belongs to a run and to that run’s attempt.',
+    attempt: (attempt) => `attempt ${attempt}`,
+    run: (run) => `run ${run}`,
+  },
+  sources: {
+    title: 'Source anchors',
+    note: 'The material this task is bound to. A task binds by content hash, not by path: a path moves, a content hash does not.',
+    anchorKey: (key) => `anchor key ${key}`,
+    path: (path) => `path ${path}`,
+    sha256: (hash) => `sha256 ${hash}`,
+    bytes: (size) => `${size} bytes`,
+    readability: (readability) => `readability ${readability}`,
+  },
+}

@@ -50,18 +50,20 @@ import type { ApiRead } from '../app/useWorkbench'
 import { api, describeError } from '../api/client'
 import type { EvidenceRecord, ProposalSettled, VerificationRecord } from '../api/generated'
 import { API_PATHS, proposalAcceptPath } from '../api/paths'
+import { usePanelWords } from '../app/englishState'
+import type { PanelWords } from '../app/strings'
 import { Panel, RecordList } from './Panel'
 import { asApiRead, usePanelRead } from './usePanelRead'
 
 /** What a record is called, by whose words it is. */
-function whoseWords(record: EvidenceRecord): string {
+function whoseWords(record: EvidenceRecord, words: PanelWords['proposals']): string {
   if (record.created_by === 'model_proposal') {
-    return 'the model'
+    return words.theModel
   }
   if (record.created_by === 'user') {
-    return 'the person'
+    return words.thePerson
   }
-  return 'the rule'
+  return words.theRule
 }
 
 /**
@@ -72,33 +74,24 @@ function whoseWords(record: EvidenceRecord): string {
  * record and not the model's proposal. The panel says this only where the
  * record's own creator settles it, and says nothing where it does not.
  */
-function citability(record: EvidenceRecord): JSX.Element | null {
+function citability(record: EvidenceRecord, words: PanelWords['proposals']): JSX.Element | null {
   if (record.created_by === 'user') {
-    return (
-      <span className="record__detail">
-        a report may cite this one: the words are a person&rsquo;s
-      </span>
-    )
+    return <span className="record__detail">{words.citable}</span>
   }
   if (record.created_by === 'model_proposal') {
-    return (
-      <span className="record__detail">
-        a report may not cite this one: the words are a model&rsquo;s
-      </span>
-    )
+    return <span className="record__detail">{words.notCitable}</span>
   }
   return null
 }
 
 /** One verification entry, as the ledger recorded it. */
 function VerificationRow({ entry }: { readonly entry: VerificationRecord }): JSX.Element {
+  const words = usePanelWords().proposals
   return (
     <li className="record">
       <span className="record__name">{entry.check}</span>
       <span className={`record__flag record__flag--${entry.outcome}`}>{entry.outcome}</span>
-      <span className="record__detail">
-        by {entry.checker_id} at {entry.checked_at}
-      </span>
+      <span className="record__detail">{words.checkedBy(entry.checker_id, entry.checked_at)}</span>
       <span className="record__detail">{entry.detail}</span>
     </li>
   )
@@ -113,37 +106,40 @@ function RecordBody({
   /** What the panel calls this record, by whose words it is. */
   readonly label: string
 }): JSX.Element {
+  const words = usePanelWords().proposals
   const log = record.verification_log ?? []
   const anchors = record.anchor_ids ?? []
   return (
     <li className="record record--artefact">
       <span className="record__name">{label}</span>
       <span className="record__flag">{record.created_by}</span>
-      <span className="record__detail">written by {record.created_by_id}</span>
-      <span className="record__detail">status {record.status}</span>
-      <span className="record__detail">kind {record.kind}</span>
-      <span className="record__detail">record {record.evidence_id}</span>
-      {record.text !== null ? <span className="record__detail">text {record.text}</span> : null}
+      <span className="record__detail">{words.writtenBy(record.created_by_id)}</span>
+      <span className="record__detail">{words.status(record.status)}</span>
+      <span className="record__detail">{words.kind(record.kind)}</span>
+      <span className="record__detail">{words.record(record.evidence_id)}</span>
+      {record.text !== null ? (
+        <span className="record__detail">{words.text(record.text)}</span>
+      ) : null}
       {record.value !== undefined && record.value !== null ? (
-        <span className="record__detail">value {record.value}</span>
+        <span className="record__detail">{words.value(record.value)}</span>
       ) : null}
       {record.unit !== undefined && record.unit !== null ? (
-        <span className="record__detail">unit {record.unit}</span>
+        <span className="record__detail">{words.unit(record.unit)}</span>
       ) : null}
       {record.tolerance !== undefined && record.tolerance !== null ? (
-        <span className="record__detail">tolerance {record.tolerance}</span>
+        <span className="record__detail">{words.tolerance(record.tolerance)}</span>
       ) : null}
       <span className="record__detail">
-        anchors {anchors.length === 0 ? 'none' : anchors.join(', ')}
+        {words.anchors(anchors.length === 0 ? words.none : anchors.join(', '))}
       </span>
       {record.extracted_span !== undefined && record.extracted_span !== null ? (
-        <span className="record__detail">span {record.extracted_span}</span>
+        <span className="record__detail">{words.span(record.extracted_span)}</span>
       ) : null}
-      <span className="record__detail">created at {record.created_at}</span>
+      <span className="record__detail">{words.createdAt(record.created_at)}</span>
       {record.superseded_by !== undefined && record.superseded_by !== null ? (
-        <span className="record__detail">superseded by {record.superseded_by}</span>
+        <span className="record__detail">{words.supersededBy(record.superseded_by)}</span>
       ) : null}
-      {citability(record)}
+      {citability(record, words)}
       {log.length === 0 ? null : (
         <RecordList>
           {log.map((entry) => (
@@ -226,17 +222,17 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
   const [note, setNote] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<ActOutcome | null>(null)
+  const words = usePanelWords().proposals
 
   async function settle(proposalId: string, verdict: 'confirmed' | 'disputed'): Promise<void> {
     if (person.trim() === '') {
       setOutcome({
-        message:
-          'Name the person whose word it is. An attestation nobody signs is not an attestation.',
+        message: words.namePerson,
       })
       return
     }
     if (verdict === 'disputed' && note.trim() === '') {
-      setOutcome({ message: 'A dispute must say what is disputed.' })
+      setOutcome({ message: words.disputeNeedsNote })
       return
     }
     setPending(`${proposalId}:${verdict}`)
@@ -259,29 +255,22 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
   }
 
   return (
-    <Panel title="Proposals" read={panel}>
+    <Panel title={words.title} read={panel}>
       {(data) => {
         const { proposals, others } = split(data)
         const byId = new Map(data.map((record) => [record.evidence_id, record]))
         return (
           <>
-            <p className="panel__note">
-              The ledger&rsquo;s records, each labelled with whose words it is. A report may cite a
-              person&rsquo;s record and not a model&rsquo;s proposal: the service keeps the proposal
-              as the record of what was claimed, and the person&rsquo;s own record stands beside it.
-              A proposal is settled once and is not promoted; acceptance is as-is.
-            </p>
+            <p className="panel__note">{words.note}</p>
             <div className="proposal__act">
-              <label htmlFor={personId}>Your name</label>
+              <label htmlFor={personId}>{words.yourName}</label>
               <input
                 id={personId}
                 onChange={(event) => setPerson(event.target.value)}
                 value={person}
               />
-              <span className="record__detail">
-                self-reported: the product keeps no accounts and checks no identity
-              </span>
-              <label htmlFor={noteId}>Note (required to dispute)</label>
+              <span className="record__detail">{words.selfReported}</span>
+              <label htmlFor={noteId}>{words.noteLabel}</label>
               <input id={noteId} onChange={(event) => setNote(event.target.value)} value={note} />
             </div>
             {outcome === null ? null : (
@@ -289,26 +278,25 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
                 {outcome.message}
               </p>
             )}
-            {proposals.length === 0 ? (
-              <p className="panel__status">The ledger holds no model&rsquo;s proposal.</p>
-            ) : null}
+            {proposals.length === 0 ? <p className="panel__status">{words.noProposals}</p> : null}
             {proposals.map((proposal) => {
               const superseded = proposal.superseded_by ?? null
               const verdict = superseded === null ? null : (byId.get(superseded) ?? null)
               return (
                 <div key={proposal.evidence_id}>
-                  <h3 className="panel__subtitle">Proposal {proposal.evidence_id}</h3>
+                  <h3 className="panel__subtitle">{words.proposal(proposal.evidence_id)}</h3>
                   <ul className="records proposals__pair">
-                    <RecordBody label={`${whoseWords(proposal)}\u2019s answer`} record={proposal} />
+                    <RecordBody
+                      label={words.answer(whoseWords(proposal, words))}
+                      record={proposal}
+                    />
                     {verdict === null ? (
                       <li className="panel__status">
-                        {superseded === null
-                          ? 'No record supersedes this proposal, so no person\u2019s word stands beside it.'
-                          : 'The record this proposal was superseded by is not among the records the service returned.'}
+                        {superseded === null ? words.noSuperseding : words.supersededMissing}
                       </li>
                     ) : (
                       <RecordBody
-                        label={`${whoseWords(verdict)}\u2019s verdict`}
+                        label={words.verdict(whoseWords(verdict, words))}
                         record={verdict}
                       />
                     )}
@@ -320,14 +308,14 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
                         onClick={() => void settle(proposal.evidence_id, 'confirmed')}
                         type="button"
                       >
-                        Confirm as-is
+                        {words.confirmAsIs}
                       </button>
                       <button
                         disabled={pending !== null}
                         onClick={() => void settle(proposal.evidence_id, 'disputed')}
                         type="button"
                       >
-                        Dispute
+                        {words.dispute}
                       </button>
                     </div>
                   ) : null}
@@ -336,12 +324,12 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
             })}
             {others.length === 0 ? null : (
               <>
-                <h3 className="panel__subtitle">Records that are not proposals</h3>
+                <h3 className="panel__subtitle">{words.notProposals}</h3>
                 <RecordList>
                   {others.map((record) => (
                     <RecordBody
                       key={record.evidence_id}
-                      label={`${whoseWords(record)}\u2019s record`}
+                      label={words.whoseRecord(whoseWords(record, words))}
                       record={record}
                     />
                   ))}

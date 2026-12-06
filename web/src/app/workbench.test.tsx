@@ -9,6 +9,7 @@ import { apiUrl } from '../api/base'
 import type { AnalysisBody, ApprovalBody, Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { REPORT_FIRST_PASS_NOTICE } from '../report/firstPassNotice'
+import { englishLayerOn } from '../test/englishLayer'
 import { ARTEFACT_CONTENT_MARKER, FakeApi, FAKE_TOKEN, reportReceipt } from '../test/fakeApi'
 import { GuidanceView } from '../views/GuidanceView'
 import { ProposalsView } from '../views/ProposalsView'
@@ -32,6 +33,8 @@ import { TEXT } from './strings'
  */
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
 import type { Event } from '../api/generated'
+import { englishLayerOn } from '../test/englishLayer'
 import { eventPage, FakeApi, sseFrame, TASK_ID } from '../test/fakeApi'
 import { EventsView } from './EventsView'
 
@@ -16,6 +17,8 @@ import { EventsView } from './EventsView'
  */
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()

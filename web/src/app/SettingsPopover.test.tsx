@@ -23,9 +23,10 @@ import {
  * The theme lands on the document root and is remembered; 跟随系统 reads the
  * shell's published attribute before the media query; the motion control is
  * the tree's own and stores what it always stored; the English layer is
- * remembered, writes its attribute, and says in its own line that it is not
- * in effect yet; 建议来源 is the desk's choice rather than a second copy of
- * it; and the popover closes on Escape and on its own button.
+ * remembered, writes its attribute, and says in its own line what the
+ * layer covers and what it does not; 建议来源 is the desk's choice rather
+ * than a second copy of it; and the popover closes on Escape and on its
+ * own button.
  */
 
 const root = document.documentElement
@@ -214,7 +215,7 @@ describe('英文对照', () => {
     expect(root.getAttribute(ENGLISH_ATTRIBUTE)).toBe('off')
   })
 
-  it('says in one line that it is not in effect yet, and what it will cover', () => {
+  it('says in one line what the layer covers, and what it does not', () => {
     renderPopover()
     expect(screen.getByText(TEXT.settings.english.note)).toBeInTheDocument()
   })

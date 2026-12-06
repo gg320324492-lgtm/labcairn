@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
+import { englishLayerOn } from '../test/englishLayer'
 import { FakeApi, RULE_ID, urlOf } from '../test/fakeApi'
 import { GuidanceView } from './GuidanceView'
 
@@ -19,6 +20,8 @@ import { GuidanceView } from './GuidanceView'
  */
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()

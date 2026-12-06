@@ -18,6 +18,7 @@ import type { JSX } from 'react'
 
 import type { ApiRead } from '../app/useWorkbench'
 import type { SourceView } from '../api/generated'
+import { usePanelWords } from '../app/englishState'
 import { Panel, RecordList } from './Panel'
 
 interface SourcesViewProps {
@@ -26,25 +27,25 @@ interface SourcesViewProps {
 }
 
 export function SourcesView({ sources }: SourcesViewProps): JSX.Element {
+  const words = usePanelWords().sources
   return (
-    <Panel title="Source anchors" read={sources}>
+    <Panel title={words.title} read={sources}>
       {(data) => (
         <>
-          <p className="panel__note">
-            The material this task is bound to. A task binds by content hash, not by path: a path
-            moves, a content hash does not.
-          </p>
+          <p className="panel__note">{words.note}</p>
           <RecordList>
             {data.map((view) => (
               <li className="record" key={view.source.source_id}>
                 <span className="record__name">{view.source.display_name}</span>
                 <span className="record__flag">{view.source.kind}</span>
-                <span className="record__detail">anchor key {view.resource_key}</span>
-                <span className="record__detail">path {view.source.relative_path}</span>
-                <span className="record__detail">sha256 {view.source.content_sha256}</span>
-                <span className="record__detail">{view.source.size_bytes} bytes</span>
+                <span className="record__detail">{words.anchorKey(view.resource_key)}</span>
+                <span className="record__detail">{words.path(view.source.relative_path)}</span>
+                <span className="record__detail">{words.sha256(view.source.content_sha256)}</span>
+                <span className="record__detail">{words.bytes(view.source.size_bytes)}</span>
                 {view.source.readability !== undefined ? (
-                  <span className="record__detail">readability {view.source.readability}</span>
+                  <span className="record__detail">
+                    {words.readability(view.source.readability)}
+                  </span>
                 ) : null}
                 {view.source.readability_disclosure !== undefined &&
                 view.source.readability_disclosure !== null ? (

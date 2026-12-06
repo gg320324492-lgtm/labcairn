@@ -6,6 +6,7 @@ import { apiUrl } from '../api/base'
 import type { ArtifactView } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
+import { englishLayerOn } from '../test/englishLayer'
 import { FakeApi, reportReceipt } from '../test/fakeApi'
 
 /**
@@ -23,6 +24,8 @@ import { FakeApi, reportReceipt } from '../test/fakeApi'
  */
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()

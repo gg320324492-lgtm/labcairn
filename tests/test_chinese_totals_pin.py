@@ -155,20 +155,21 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "docs/acceptance/electron-install-drill-2026-12-05.md": 16,
     # The web interface's own Chinese strings: the owner ruled the
     # interface Chinese-primary on 2026-12-05, so the screen, the stage
-    # bar, the manuscript list and the apply screen carry the product's
-    # own words, and their witnesses hold those words. The repository
-    # around them stays English.
+    # bar, the manuscript list, the apply screen and the record sheet's
+    # reused panels carry the product's own words, and their witnesses
+    # hold those words. The repository around them stays English.
     "web/src/app/MotionPreference.test.tsx": 14,
     "web/src/app/SettingsPopover.test.tsx": 58,
-    "web/src/app/SettingsPopover.tsx": 58,
+    "web/src/app/SettingsPopover.tsx": 60,
     "web/src/app/RecordSheet.tsx": 8,
     "web/src/app/TopBar.tsx": 4,
     "web/src/app/opinionStanding.test.ts": 8,
+    "web/src/app/panelWords.test.tsx": 68,
     "web/src/app/reportVerdict.test.tsx": 2,
     "web/src/app/router.test.tsx": 4,
     "web/src/app/router.ts": 2,
-    "web/src/app/strings.test.ts": 23,
-    "web/src/app/strings.ts": 2138,
+    "web/src/app/strings.test.ts": 27,
+    "web/src/app/strings.ts": 5366,
     "web/src/app/workbench.test.tsx": 8,
     "web/src/styles/views/delivery.css": 5,
     "web/src/styles/views/import.css": 4,
@@ -177,13 +178,16 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "web/src/styles/views/stage-bar.css": 2,
     "web/src/views/DeliveryCenterView.test.tsx": 30,
     "web/src/views/DeliveryCenterView.tsx": 26,
+    "web/src/views/EventsView.tsx": 4,
     "web/src/views/ImportView.test.tsx": 20,
     "web/src/views/ImportView.tsx": 29,
     "web/src/views/ManuscriptListView.test.tsx": 10,
     "web/src/views/ManuscriptListView.tsx": 8,
+    "web/src/views/Panel.tsx": 4,
     "web/src/views/ReviewDeskView.tsx": 2,
     "web/src/views/StageFeedbackBar.test.tsx": 48,
     "web/src/views/VersionSelect.test.tsx": 2,
+    "web/src/views/panelRefusal.test.tsx": 40,
     "web/src/views/reviewDeskModel.test.ts": 45,
     # Two records quote the product's own Chinese as evidence: the built
     # screens' strings against a live service, and the installed shell's

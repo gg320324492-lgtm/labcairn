@@ -2,13 +2,13 @@
  * The English layer's state: whether the reader has asked for English
  * beside the Chinese.
  *
- * **What this is, today.** A choice the page remembers and an attribute it
- * writes, and nothing else: the words the second layer would show are not
- * written yet. The order of work reaches them at step 8 (ui-spec §11), and
- * until then the popover says so in its own line rather than letting a
- * switch imply a layer the screens do not carry. What is kept here is the
- * state step 8 reads: the stored choice, and `data-english` on the
- * document root, which is where a stylesheet or a component will look.
+ * **What this is, today.** The choice the page remembers, the attribute it
+ * writes, and the hook that reads that attribute back. Step 8 of the order
+ * of work (ui-spec §11) wrote the words: `PANELS_EN` in `strings.ts` is the
+ * second layer, `PANELS` the Chinese a reader sees by default, and
+ * `usePanelWords()` below is what a panel asks for the table it should
+ * draw. The layer is for the reused panels the record sheet mounts; the
+ * four screens do not have one, and the popover's line says so.
  *
  * **It is a display preference, and it is held the way the others are.**
  * Not a secret, grants nothing, names no task; it lives in the browser's
@@ -16,7 +16,10 @@
  * after a reload, and only a choice the reader actually made is written.
  */
 
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+
+import { PANELS, PANELS_EN } from './strings'
+import type { PanelWords } from './strings'
 
 /** What a reader has chosen about the English layer. */
 export type EnglishChoice = 'off' | 'on'
@@ -101,4 +104,56 @@ export function useEnglishChoice(): {
     setRemembered(writeEnglishChoice(next))
   }
   return { choice: shown, setChoice, remembered }
+}
+
+/** Whether the attribute says the layer is on, read from the document root. */
+function layerIsOn(): boolean {
+  if (typeof document === 'undefined') {
+    return false
+  }
+  return document.documentElement.getAttribute(ENGLISH_ATTRIBUTE) === 'on'
+}
+
+/** Call back whenever the attribute changes. */
+function watchLayer(onChange: () => void): () => void {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+    return () => {}
+  }
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: [ENGLISH_ATTRIBUTE],
+  })
+  return () => {
+    observer.disconnect()
+  }
+}
+
+/**
+ * Whether the English layer is on, as the document root says.
+ *
+ * **The attribute is the switch, and this reads it rather than the
+ * popover's state.** The popover is the only control that writes it, but it
+ * is not mounted while it is closed, so a panel that asked the popover
+ * would lose the answer the moment the reader put the popover away. Reading
+ * the attribute also makes a change take effect where it is seen: the
+ * observer fires, every mounted panel re-reads, and no reload is needed.
+ * An absent attribute reads as off, which is what the frame's own
+ * `applyEnglishChoice` never leaves it without.
+ */
+export function useEnglishLayer(): boolean {
+  return useSyncExternalStore(watchLayer, layerIsOn, () => false)
+}
+
+/**
+ * The table a panel draws its words from: English when the layer is on,
+ * Chinese otherwise.
+ *
+ * **Chinese is what shows by default**, and the panels' own tests turn the
+ * layer on so that the English sentences they were written against are the
+ * ones drawn. What is quoted from the service is drawn from the answer, not
+ * from either table, and so reads the same in both modes.
+ */
+export function usePanelWords(): PanelWords {
+  return useEnglishLayer() ? PANELS_EN : PANELS
 }

@@ -35,6 +35,7 @@ import type { JSX } from 'react'
 import { apiUrl } from '../api/base'
 import type { ArtifactReceipt } from '../api/generated'
 import { artifactContentPath } from '../api/paths'
+import { usePanelWords } from '../app/englishState'
 
 interface ArtifactPreviewProps {
   /** The artefact to preview. */
@@ -57,10 +58,11 @@ function mediaTypeOf(receipt: ArtifactReceipt): string {
 
 export function ArtifactPreview({ receipt, label }: ArtifactPreviewProps): JSX.Element {
   const mediaType = mediaTypeOf(receipt)
+  const words = usePanelWords().preview
   // The service's own path, mounted the way this bundle was built: at the
   // root in production, behind the development proxy otherwise.
   const source = apiUrl(artifactContentPath(receipt.receipt_id))
-  const name = label ?? `Preview of ${receipt.relative_path}`
+  const name = label ?? words.of(receipt.relative_path)
 
   if (mediaType === 'text/html') {
     return (
@@ -87,7 +89,7 @@ export function ArtifactPreview({ receipt, label }: ArtifactPreviewProps): JSX.E
 
   return (
     <a className="preview preview--link" href={source} target="_blank" rel="noreferrer">
-      Open {receipt.relative_path}
+      {words.open(receipt.relative_path)}
     </a>
   )
 }

@@ -663,7 +663,7 @@ carry no browser at all.
 **The component tests still stop at the `fetch` boundary; the browser
 witnesses no longer have to.** `web/src/test/fakeApi.ts`
 is a fake that answers `fetch`, and the workbench's own tests stub the global
-(`web/src/app/workbench.test.tsx:38` — `vi.stubGlobal('fetch', fake.fetch)`, `web/src/api/client.test.ts:18` — `vi.stubGlobal('fetch', fake.fetch)`). The
+(`web/src/app/workbench.test.tsx:41` — `vi.stubGlobal('fetch', fake.fetch)`, `web/src/api/client.test.ts:18` — `vi.stubGlobal('fetch', fake.fetch)`). The
 fake's own docstring says the point is that *the component, the client, the
 paths and the session scheme are all exercised exactly as they are in the
 browser* — which is true of the code between the screen and the wire, and

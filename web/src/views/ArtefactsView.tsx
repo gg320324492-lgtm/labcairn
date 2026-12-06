@@ -18,6 +18,7 @@ import type { JSX } from 'react'
 
 import type { ApiRead } from '../app/useWorkbench'
 import type { ArtifactView } from '../api/generated'
+import { usePanelWords } from '../app/englishState'
 import { REPORT_FIRST_PASS_NOTICE } from '../report/firstPassNotice'
 import { ArtifactPreview } from './ArtifactPreview'
 import { Panel, RecordList } from './Panel'
@@ -28,29 +29,25 @@ interface ArtefactsViewProps {
 }
 
 export function ArtefactsView({ artifacts }: ArtefactsViewProps): JSX.Element {
+  const words = usePanelWords().artefacts
   return (
-    <Panel title="Artefacts" read={artifacts}>
+    <Panel title={words.title} read={artifacts}>
       {(data) => (
         <>
-          <p className="panel__note">
-            What this task has produced. The preview is the artefact&rsquo;s own bytes, served by
-            the local service.
-          </p>
-          {data.length === 0 ? (
-            <p className="panel__status">Nothing has been produced yet.</p>
-          ) : null}
+          <p className="panel__note">{words.note}</p>
+          {data.length === 0 ? <p className="panel__status">{words.nothing}</p> : null}
           <RecordList>
             {data.map((view) => (
               <li className="record record--artefact" key={view.receipt.receipt_id}>
                 <span className="record__name">{view.receipt.relative_path}</span>
                 <span className="record__flag">{view.receipt.kind}</span>
-                <span className="record__detail">sha256 {view.receipt.content_sha256}</span>
-                <span className="record__detail">{view.receipt.size_bytes} bytes</span>
+                <span className="record__detail">{words.sha256(view.receipt.content_sha256)}</span>
+                <span className="record__detail">{words.bytes(view.receipt.size_bytes)}</span>
                 {view.receipt.revision !== undefined ? (
-                  <span className="record__detail">revision {view.receipt.revision}</span>
+                  <span className="record__detail">{words.revision(view.receipt.revision)}</span>
                 ) : null}
                 <span className="record__detail">
-                  made by {view.receipt.produced_by} {view.receipt.producer_id}
+                  {words.madeBy(view.receipt.produced_by, view.receipt.producer_id)}
                 </span>
                 {view.receipt.staleness !== undefined ? (
                   <span className={`record__flag record__flag--${view.receipt.staleness}`}>

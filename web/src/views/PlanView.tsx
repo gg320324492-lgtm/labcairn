@@ -11,6 +11,7 @@ import type { JSX } from 'react'
 
 import type { ApiRead } from '../app/useWorkbench'
 import type { TaskPlan } from '../api/generated'
+import { usePanelWords } from '../app/englishState'
 import { Panel, RecordList } from './Panel'
 
 interface PlanViewProps {
@@ -19,14 +20,12 @@ interface PlanViewProps {
 }
 
 export function PlanView({ plan }: PlanViewProps): JSX.Element {
+  const words = usePanelWords().plan
   return (
-    <Panel title="Plan" read={plan}>
+    <Panel title={words.title} read={plan}>
       {(data) => (
         <>
-          <p className="panel__note">
-            Declared by {data.skill_id} (digest {data.skill_digest}). A declaration, not a record:
-            what actually ran is under Steps.
-          </p>
+          <p className="panel__note">{words.note(data.skill_id, data.skill_digest)}</p>
           <RecordList>
             {data.steps.map((step) => (
               <li className="record" key={step.stage}>

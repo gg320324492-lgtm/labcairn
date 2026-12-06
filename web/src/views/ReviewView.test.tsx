@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
+import { englishLayerOn } from '../test/englishLayer'
 import { FakeApi, TASK_ID } from '../test/fakeApi'
 import type { ArtifactView } from '../api/generated'
 import { ReviewView } from './ReviewView'
@@ -17,6 +18,8 @@ import { ReviewView } from './ReviewView'
  */
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()
