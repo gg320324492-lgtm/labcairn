@@ -39,8 +39,25 @@ interface RoundAnswer {
   readonly round: WorkbenchRound
   /** Whether the service named the round, rather than the sample. */
   readonly roundFromService: boolean | null
+  /**
+   * Whether the read of the rounds answered at all, empty or not.
+   *
+   * The sample stands in for an empty list and for a read that failed
+   * alike; a screen whose label has to say why it draws the sample reads
+   * this, because `roundFromService` is `false` in both.
+   */
+  readonly roundsAnswered: boolean | null
   /** The opinions of that round. */
   readonly opinions: ReviewOpinions
+  /**
+   * Whether the service answered the opinions read, rather than the fixture.
+   *
+   * `fromService` is the two reads together; a screen that draws only the
+   * opinions — the manuscript list counts them and quotes one — has to
+   * know which side *these* came from, or it would label the service's own
+   * numbers as the sample's whenever the manuscript alone fell back.
+   */
+  readonly opinionsFromService: boolean | null
   /** The manuscript of that round. */
   readonly manuscript: ReviewManuscript
   /** Whether the service answered the two reads, rather than the fixtures. */
@@ -70,7 +87,9 @@ export interface ReviewRound extends RoundAnswer {
 const UNREAD: RoundAnswer = {
   round: FIXTURE_ROUND,
   roundFromService: null,
+  roundsAnswered: null,
   opinions: fixtureOpinions,
+  opinionsFromService: null,
   manuscript: fixtureManuscript,
   fromService: null,
   landed: false,
@@ -111,7 +130,9 @@ export function useReviewRound(): ReviewRound {
       setAnswer({
         round: roundRead.round,
         roundFromService: roundRead.fromService,
+        roundsAnswered: roundRead.roundsAnswered,
         opinions: opinionsRead.data,
+        opinionsFromService: opinionsRead.fromService,
         manuscript: manuscriptRead.data,
         fromService: opinionsRead.fromService && manuscriptRead.fromService,
         landed: true,

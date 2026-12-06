@@ -19,6 +19,11 @@ import { fixtureOpinions } from './reviewFixture'
  * count here, and the comment the card shows is the next opinion in that
  * same list that nobody has decided. A row for a manuscript the service is
  * not bound to carries what the task list said and nothing more.
+ *
+ * **And it is said, before the numbers are drawn.** When the service did
+ * not answer the opinions this page counts, the page is drawing the sample
+ * round and says so — in words that carry what the page knows about why,
+ * which is not the same thing as knowing why.
  */
 
 let fake: FakeApi
@@ -235,5 +240,134 @@ describe('the other manuscripts', () => {
     render(<App />)
 
     expect(await screen.findByText(TEXT.manuscripts.noneOthers)).toBeInTheDocument()
+  })
+})
+
+describe('where the numbers come from', () => {
+  /** A project the fake service holds nothing for. */
+  const ABSENT_PROJECT = 'a-project-the-service-does-not-hold'
+
+  /** The note this page draws, which it does whenever its numbers are the sample's. */
+  function theNote(): HTMLElement {
+    const note = within(screen.getByRole('region', { name: TEXT.manuscripts.title })).queryByRole(
+      'note',
+    )
+    if (note === null) {
+      throw new Error('the list draws no note about where its numbers come from')
+    }
+    return note
+  }
+
+  /** Whether `first` is met before `second` in the document's own order. */
+  function comesBefore(first: Element, second: Element): boolean {
+    return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  }
+
+  /** The service's own three opinions, so that its answer is not the sample's five. */
+  function withThreeServiceOpinions(): void {
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      opinions: fake.reviewOpinions.opinions.slice(0, 3),
+    }
+  }
+
+  it('is said before the numbers when the page draws the sample round', async () => {
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.manuscripts.title })
+
+    const note = theNote()
+    // The read of the rounds failed, which is all the page knows: it says
+    // the round was not read, and says nothing about why.
+    await waitFor(() => {
+      expect(note.textContent).toBe(
+        TEXT.manuscripts.sampleNote.sentence(TEXT.manuscripts.sampleNote.roundUnread),
+      )
+    })
+    // A reader meets it before the first count, and before the card's.
+    expect(
+      comesBefore(note, screen.getByRole('button', { name: TEXT.manuscripts.pending(2) })),
+    ).toBe(true)
+    expect(comesBefore(note, within(theCard()).getByText(TEXT.manuscripts.remaining(2)))).toBe(true)
+    expect(screen.getByRole('region', { name: TEXT.manuscripts.title }).firstElementChild).toBe(
+      note,
+    )
+  })
+
+  it('does not claim a silent service when the read of the rounds failed', async () => {
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.manuscripts.title })
+
+    const note = theNote()
+    await waitFor(() => {
+      expect(note).toHaveTextContent(TEXT.manuscripts.sampleNote.roundUnread)
+    })
+    // A read that failed is a service that was not there or one that
+    // refused; the page cannot tell, so it says neither.
+    expect(note).not.toHaveTextContent(TEXT.frame.serviceUnanswered)
+    expect(note).not.toHaveTextContent(TEXT.manuscripts.sampleNote.noRound)
+    expect(note).not.toHaveTextContent(TEXT.manuscripts.sampleNote.roundNamed)
+  })
+
+  it('says the service answered with nothing when the rounds list comes back empty', async () => {
+    fake.reviewReadsAnswer = true
+    fake.reviewRounds = []
+    // The service holds no round, so the two reads that follow ask for the
+    // sample round's address and are refused.
+    fake.reviewOpinions = { ...fake.reviewOpinions, project_id: ABSENT_PROJECT }
+    fake.reviewManuscript = { ...fake.reviewManuscript, project_id: ABSENT_PROJECT }
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.manuscripts.title })
+
+    const note = theNote()
+    await waitFor(() => {
+      expect(note.textContent).toBe(
+        TEXT.manuscripts.sampleNote.sentence(TEXT.manuscripts.sampleNote.noRound),
+      )
+    })
+    expect(note).not.toHaveTextContent(TEXT.manuscripts.sampleNote.roundUnread)
+  })
+
+  it('says only that the page is still reading before the first read has landed', () => {
+    render(<App />)
+
+    // No await: nothing has been read yet, and the page is already drawing
+    // the sample's counts.
+    expect(theNote().textContent).toBe(
+      TEXT.manuscripts.sampleNote.sentence(TEXT.manuscripts.sampleNote.reading),
+    )
+  })
+
+  it('is not drawn when the service answered the round', async () => {
+    fake.reviewReadsAnswer = true
+    withThreeServiceOpinions()
+    render(<App />)
+
+    // The card's own count is the service's, and there is nothing to say
+    // about it.
+    await waitFor(() => {
+      expect(theCard()).toHaveTextContent(TEXT.manuscripts.opinions(3))
+    })
+    expect(theCard()).not.toHaveTextContent(TEXT.manuscripts.opinions(5))
+    expect(
+      within(screen.getByRole('region', { name: TEXT.manuscripts.title })).queryByRole('note'),
+    ).toBeNull()
+  })
+
+  it('is not drawn when the service answered the opinions this page counts', async () => {
+    fake.reviewReadsAnswer = true
+    withThreeServiceOpinions()
+    // The manuscript alone falls back, so the round as a whole is not the
+    // service's — and this page draws no manuscript. Its numbers are the
+    // service's, and a note calling them the sample's would be false.
+    fake.reviewManuscript = { ...fake.reviewManuscript, project_id: ABSENT_PROJECT }
+    render(<App />)
+
+    await waitFor(() => {
+      expect(theCard()).toHaveTextContent(TEXT.manuscripts.opinions(3))
+    })
+    expect(theCard()).not.toHaveTextContent(TEXT.manuscripts.opinions(5))
+    expect(
+      within(screen.getByRole('region', { name: TEXT.manuscripts.title })).queryByRole('note'),
+    ).toBeNull()
   })
 })

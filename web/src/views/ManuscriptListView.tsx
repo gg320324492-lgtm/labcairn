@@ -18,6 +18,12 @@
  * the service answers about one task at a time, so a row says what the task
  * list said about it and nothing more, and opening it is what turns it into
  * the card.
+ *
+ * **A page that draws the sample round says so before it draws a number.**
+ * The counts and the quoted comment are the round's opinions, and when the
+ * service did not answer that read they are the sample's. The note is the
+ * first thing drawn, and its words carry what the page knows about why —
+ * see `SampleDataNote`.
  */
 
 import { useId, useRef } from 'react'
@@ -161,6 +167,42 @@ function OpenManuscript({
   )
 }
 
+/**
+ * Where this page's numbers come from, said before the numbers.
+ *
+ * **The page draws no manuscript**, so what its counts and its quoted
+ * comment rest on is the opinions' own answer. When that is not the
+ * service's, the page is drawing the sample round, and the note says so.
+ * When the opinions are the service's and only the manuscript fell back,
+ * nothing on this page is the sample's and a note saying otherwise would be
+ * a false claim — so none is drawn.
+ *
+ * **The words carry what the page knows, and nothing more.** Before the
+ * first read has landed it knows nothing, and says so. Afterwards it knows
+ * whether the list of rounds answered and whether it named a round; a read
+ * that failed is reported as a read that failed, which is true of a service
+ * that was not there and of one that refused alike.
+ */
+function SampleDataNote({ round }: { readonly round: ReviewRound }): JSX.Element | null {
+  if (round.opinionsFromService === true) {
+    return null
+  }
+  const note = TEXT.manuscripts.sampleNote
+  const reason =
+    round.opinionsFromService === null
+      ? note.reading
+      : round.roundFromService === true
+        ? note.roundNamed
+        : round.roundsAnswered === true
+          ? note.noRound
+          : note.roundUnread
+  return (
+    <p className="panel__note manuscripts__fixture-note" role="note">
+      {note.sentence(reason)}
+    </p>
+  )
+}
+
 /** The manuscript list, drawn. */
 export function ManuscriptListView({
   round,
@@ -178,6 +220,8 @@ export function ManuscriptListView({
   const failure = taskFailure(plan.data, state.data)
   return (
     <section className="manuscripts" aria-label={TEXT.manuscripts.title}>
+      <SampleDataNote round={round} />
+
       <header className="manuscripts__head">
         <h1 className="manuscripts__title">{TEXT.manuscripts.title}</h1>
         <div className="manuscripts__summary">

@@ -206,6 +206,22 @@ export const TEXT = {
     others: '其他文稿',
     noneOthers: '工作区里没有其他文稿。',
     open: '打开',
+    /**
+     * Said before the counts when this page is not drawing the service's
+     * opinions.
+     *
+     * The reason is what the page knows about why, and no more: a read
+     * that failed is not a service that was silent, and a list that came
+     * back empty is not one that did not answer.
+     */
+    sampleNote: {
+      reading: '正在读取本地服务；读到之前，',
+      roundNamed: '本地服务给出了轮次，但这一轮的意见没有读到；',
+      noRound: '本地服务应答了，但没有返回轮次；',
+      roundUnread: '没有读到本地服务的轮次；',
+      sentence: (reason: string): string =>
+        `样例数据：${reason}本页的意见数字与引用的导师意见来自样例轮次。`,
+    },
   },
   review: {
     label: '审阅台',
