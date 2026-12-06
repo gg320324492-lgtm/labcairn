@@ -25,7 +25,11 @@
  *   `ReviewView` are four surfaces over one list of artefacts (the fourth
  *   reads the dossier manifest's bytes, which are an artefact's bytes).
  *   `SourcesView` and `EvidenceView` sit with them because they answer the
- *   same question from the other side: what does this rest on.
+ *   same question from the other side: what does this rest on. The two
+ *   readers this sheet mounts itself sit here as well: `RecordsView` reads
+ *   the evidence ledger's entries, and `InterruptedView` reads what a crash
+ *   left undone in one revision loop's publication — both are answers about
+ *   what the task produced and what it rests on.
  * - **审批** — `ApprovalView` and `FigureView`. The one place a person
  *   answers a pending ask, and the panel whose two buttons ask that ask and
  *   then spend its answer: the question and the answer are one tab apart
@@ -52,6 +56,7 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react'
 
 import { TEXT } from './strings'
 import { useEscape } from './useEscape'
+import { InterruptedView, RecordsView } from '../views/RecordsView'
 
 /** Which tab a panel sits in. */
 export type RecordTab = 'events' | 'plan' | 'artefacts' | 'approvals'
@@ -178,6 +183,12 @@ export function RecordSheet({
             hidden={open !== tab}
           >
             {panels[tab]}
+            {tab === 'artefacts' ? (
+              <>
+                <RecordsView />
+                <InterruptedView />
+              </>
+            ) : null}
           </section>
         ))}
         {children}

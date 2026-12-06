@@ -830,6 +830,34 @@ export interface PanelWords {
     bytes: (size: number) => string
     readability: (readability: string) => string
   }
+  records: {
+    title: string
+    note: string
+    nothing: string
+    record: (id: string) => string
+    writtenBy: (id: string) => string
+    status: (status: string) => string
+    kind: (kind: string) => string
+    text: (text: string) => string
+  }
+  interrupted: {
+    title: string
+    note: string
+    receiptLabel: string
+    ask: string
+    notAsked: string
+    status: string
+    noInterruption: (receipt: string) => string
+    serviceSays: string
+    operation: (id: string) => string
+    importReceipt: (id: string) => string
+    copyKey: (key: string) => string
+    publicationKey: (key: string) => string
+    manifestKey: (key: string) => string
+    publicationArtifact: (id: string) => string
+    importArtifact: (id: string) => string
+    edited: (hash: string) => string
+  }
 }
 
 /** The reused panels' words, in Chinese: what a reader sees by default. */
@@ -1234,6 +1262,34 @@ export const PANELS: PanelWords = {
     sha256: (hash) => `sha256 ${hash}`,
     bytes: (size) => `${size} 字节`,
     readability: (readability) => `可读性 ${readability}`,
+  },
+  records: {
+    title: '证据台账',
+    note: '账本持有的每一条记录，以及每条记录是谁的话。报告可以引用本人的记录，不能引用模型的提案：服务把提案作为「曾如此主张」的记录保留。',
+    nothing: '这本台账里没有记录。',
+    record: (id) => `记录 ${id}`,
+    writtenBy: (id) => `由 ${id} 写下`,
+    status: (status) => `状态 ${status}`,
+    kind: (kind) => `种类 ${kind}`,
+    text: (text) => `文本 ${text}`,
+  },
+  interrupted: {
+    title: '中断的发布',
+    note: '一次崩溃留下的、无法确认是否落地的发布。服务按循环的 import receipt 查一次：中断的发布属于开启它的那个循环，而循环由它的 import receipt 命名。',
+    receiptLabel: '循环的 import receipt',
+    ask: '查这一次发布',
+    notAsked: '还没有命名循环的 receipt。填一个 import receipt，服务会回答这个循环有没有中断的发布。',
+    status: '中断：记录无法说明这次发布是否已经落地。',
+    noInterruption: (receipt) => `这个 receipt（${receipt}）没有中断的发布：循环是安静的，或者这个 receipt 不被记录持有。`,
+    serviceSays: '服务说：',
+    operation: (id) => `操作 ${id}`,
+    importReceipt: (id) => `导入 receipt ${id}`,
+    copyKey: (key) => `复制的路径 ${key}`,
+    publicationKey: (key) => `发布的路径 ${key}`,
+    manifestKey: (key) => `清单的路径 ${key}`,
+    publicationArtifact: (id) => `发布产物 ${id}`,
+    importArtifact: (id) => `导入产物 ${id}`,
+    edited: (hash) => `编辑后的字节 sha256 ${hash}`,
   },
 }
 
@@ -1656,5 +1712,33 @@ export const PANELS_EN: PanelWords = {
     sha256: (hash) => `sha256 ${hash}`,
     bytes: (size) => `${size} bytes`,
     readability: (readability) => `readability ${readability}`,
+  },
+  records: {
+    title: 'Evidence ledger',
+    note: 'Every record the ledger holds, and whose words each one is. A report may cite a person’s record and may not cite a model’s proposal: the service keeps the proposal as the record of what was claimed.',
+    nothing: 'The ledger holds no records.',
+    record: (id) => `record ${id}`,
+    writtenBy: (id) => `written by ${id}`,
+    status: (status) => `status ${status}`,
+    kind: (kind) => `kind ${kind}`,
+    text: (text) => `text ${text}`,
+  },
+  interrupted: {
+    title: 'Interrupted publication',
+    note: 'What a crash left undone in one revision loop’s publication, and the record cannot say whether it landed. The service answers for one receipt: an interrupted publication belongs to the loop that opened it, and a loop is named by its import receipt.',
+    receiptLabel: 'The loop’s import receipt',
+    ask: 'Ask about this publication',
+    notAsked: 'No loop receipt is named yet. Name an import receipt and the service will say whether that loop holds an interrupted publication.',
+    status: 'Interrupted: the record cannot say whether this publication landed.',
+    noInterruption: (receipt) => `No interrupted publication for receipt ${receipt}: the loop is quiet, or the record does not hold that receipt.`,
+    serviceSays: 'The service says: ',
+    operation: (id) => `operation ${id}`,
+    importReceipt: (id) => `import receipt ${id}`,
+    copyKey: (key) => `copy ${key}`,
+    publicationKey: (key) => `publication ${key}`,
+    manifestKey: (key) => `manifest ${key}`,
+    publicationArtifact: (id) => `publication artefact ${id}`,
+    importArtifact: (id) => `import artefact ${id}`,
+    edited: (hash) => `edited bytes sha256 ${hash}`,
   },
 }
