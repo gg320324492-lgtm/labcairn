@@ -147,6 +147,31 @@ describe('the frame', () => {
     expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeEnabled()
   })
+
+  it('draws one overlay at a time: opening settings puts the record away', async () => {
+    // The two hang from the same edge of the top bar. With both open the
+    // popover drew on top of the sheet, and the sheet's tabs underneath
+    // could not be reached — a reader who opened the second one was not
+    // asking for two panels.
+    await renderWithRecord()
+    expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.settings }))
+
+    expect(screen.getByRole('dialog', { name: TEXT.settings.title })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: TEXT.sheet.title })).toBeNull()
+  })
+
+  it('draws one overlay at a time: opening the record puts settings away', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.settings }))
+    expect(screen.getByRole('dialog', { name: TEXT.settings.title })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
+
+    expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: TEXT.settings.title })).toBeNull()
+  })
 })
 
 describe('the panel that reads for itself', () => {

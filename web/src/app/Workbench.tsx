@@ -214,10 +214,17 @@ export function Workbench(): JSX.Element {
         onOpenScreen={onOpenScreen}
         sheetOpen={sheetOpen}
         onToggleSheet={() => {
+          // **One overlay at a time.** The sheet and the popover both hang
+          // from the top bar's right edge, and opening one over the other
+          // drew the popover on top of the sheet — two panels stacked, with
+          // the sheet's tabs underneath unreachable. A reader who asks for
+          // one is asking for the other to go.
+          setSettingsOpen(false)
           setSheetOpen((current) => !current)
         }}
         settingsOpen={settingsOpen}
         onToggleSettings={() => {
+          setSheetOpen(false)
           setSettingsOpen((current) => !current)
         }}
         recordButton={recordButton}
