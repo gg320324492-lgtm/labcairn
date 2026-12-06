@@ -93,6 +93,37 @@ function undoStrip(): HTMLElement {
   return within(verdictColumn()).getByRole('status')
 }
 
+/** The inline trigger the row at a position carries — one per opinion. */
+function inlineTrigger(position: number): HTMLElement {
+  return within(opinionList()).getByRole('button', { name: TEXT.review.inlineFor(position + 1) })
+}
+
+/** The inline menu the row at a position has opened. */
+function inlineMenu(position: number): HTMLElement {
+  return within(opinionList()).getByRole('menu', { name: TEXT.review.inlineMenu(position + 1) })
+}
+
+/** The inline menu's item for one verdict, named for the row it acts on. */
+function inlineItem(position: number, label: string): HTMLElement {
+  return within(inlineMenu(position)).getByRole('menuitemradio', {
+    name: TEXT.review.inlineVerdict(position + 1, label),
+  })
+}
+
+/**
+ * The elements of a region a Tab press would visit, in order.
+ *
+ * **Why this is here.** jsdom does not move focus on Tab, so what a Tab
+ * press would reach is read off the markup: a button that is enabled, is
+ * not taken out of the tab order with `tabindex="-1"`, and is not inside
+ * anything hidden.
+ */
+function tabbable(root: HTMLElement): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"])'),
+  ].filter((element) => element.closest('[hidden], [aria-hidden="true"]') === null)
+}
+
 /**
  * Wait for the desk's last request to settle.
  *
@@ -550,6 +581,346 @@ describe('the keyboard', () => {
     expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
       opinionSummary(opinionAt(0)),
     )
+  })
+})
+
+describe('the quiet inline control', () => {
+  it('gives every row one trigger, and the four verdicts only while its menu is open', () => {
+    render(<Desk />)
+
+    // At rest the list carries one small control per row and no verdict
+    // buttons at all. This goes red if the control becomes a second row of
+    // four buttons, if a trigger is drawn as anything but a button, or if it
+    // is disabled or taken out of the tab order at rest.
+    expect(within(opinionList()).queryAllByRole('menuitemradio')).toHaveLength(0)
+    expect(within(opinionList()).queryAllByRole('menu')).toHaveLength(0)
+    fixtureOpinions.opinions.forEach((_, position) => {
+      const trigger = inlineTrigger(position)
+      expect(trigger.tagName).toBe('BUTTON')
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(trigger).toBeEnabled()
+      expect(trigger.tabIndex).toBe(0)
+      expect(trigger).not.toHaveAttribute('aria-hidden')
+    })
+
+    fireEvent.click(inlineTrigger(1))
+
+    // All four verdicts are offered, and the row that already carries one
+    // opens on it. This goes red if an item is dropped from the menu, if the
+    // items lose their verdict labels, or if the standing one is not marked.
+    expect(
+      within(inlineMenu(1))
+        .getAllByRole('menuitemradio')
+        .map((item) => item.textContent),
+    ).toEqual([
+      TEXT.review.accept,
+      TEXT.review.partly,
+      TEXT.review.reject,
+      TEXT.review.needsEvidence,
+    ])
+    expect(inlineItem(1, TEXT.review.partly)).toBeChecked()
+    expect(inlineItem(1, TEXT.review.accept)).not.toBeChecked()
+    expect(inlineItem(1, TEXT.review.reject)).not.toBeChecked()
+    expect(inlineItem(1, TEXT.review.needsEvidence)).not.toBeChecked()
+
+    // Opening another row's menu closes this one, so the list never carries
+    // two sets of verdict buttons. This goes red if the open row is kept
+    // per row rather than held by the desk.
+    fireEvent.click(inlineTrigger(0))
+    expect(within(opinionList()).getAllByRole('menu')).toHaveLength(1)
+    expect(inlineMenu(0)).toBeInTheDocument()
+    expect(inlineItem(0, TEXT.review.accept)).not.toBeChecked()
+
+    // Pressing the same trigger again closes it.
+    fireEvent.click(inlineTrigger(0))
+    expect(within(opinionList()).queryAllByRole('menu')).toHaveLength(0)
+  })
+
+  it('closes on a press outside, and on Tab', () => {
+    render(<Desk />)
+
+    fireEvent.click(inlineTrigger(1))
+    fireEvent.mouseDown(manuscriptColumn())
+    expect(within(opinionList()).queryAllByRole('menu')).toHaveLength(0)
+
+    fireEvent.click(inlineTrigger(1))
+    fireEvent.keyDown(inlineMenu(1), { key: 'Tab' })
+    expect(within(opinionList()).queryAllByRole('menu')).toHaveLength(0)
+  })
+
+  it('records a verdict through the desk’s own decide, and the row’s chip says so', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+
+    fireEvent.click(inlineTrigger(0))
+    fireEvent.click(inlineItem(0, TEXT.review.reject))
+
+    // The body is the right column's body, for the row the control is on.
+    // This goes red if the inline control writes somewhere else, posts a
+    // body of its own, or records for the opinion on the desk instead.
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+    expect(decisionBodies()[0]).toEqual({
+      project_id: 'proj-lc-p4-cap',
+      feedback_id: IDS[0],
+      verdict: 'rejected',
+      operator: 'user',
+      needs_evidence: false,
+    })
+    // The round is read again and the chip is the service's row.
+    await waitFor(() => {
+      expect(within(rowAt(0)).getByText(TEXT.review.chips.rejected)).toBeInTheDocument()
+    })
+    // The undo stack and the move to the next opinion waiting are the right
+    // column's as well: this goes red if the inline path skips either.
+    expect(undoStrip()).toHaveTextContent(TEXT.review.undoStrip(TEXT.review.chips.rejected, 1))
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(3))
+  })
+
+  it('lets a row that already carries a verdict change it', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+    expect(within(rowAt(2)).getByText(TEXT.review.chips.accepted)).toBeInTheDocument()
+
+    fireEvent.click(inlineTrigger(2))
+    expect(inlineItem(2, TEXT.review.accept)).toBeChecked()
+    fireEvent.click(inlineItem(2, TEXT.review.needsEvidence))
+
+    // A decided row is not locked: the inline control offers the other three
+    // and the change is posted the way the right column posts it. This goes
+    // red if a decided row's control is disabled or offers fewer verdicts.
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+    expect(decisionBodies()[0]).toEqual({
+      project_id: 'proj-lc-p4-cap',
+      feedback_id: IDS[2],
+      verdict: 'pending',
+      operator: 'user',
+      needs_evidence: true,
+    })
+    await waitFor(() => {
+      expect(within(rowAt(2)).getByText(TEXT.review.chips.needs_evidence)).toBeInTheDocument()
+    })
+  })
+
+  it('offers no accept where the right column offers none', () => {
+    render(<Desk />)
+
+    fireEvent.click(inlineTrigger(3))
+
+    // The opinion at position 3 has no suggested rewrite. This goes red if
+    // the inline menu offers the two accepting verdicts the right column
+    // withholds for it.
+    expect(inlineItem(3, TEXT.review.accept)).toBeDisabled()
+    expect(inlineItem(3, TEXT.review.partly)).toBeDisabled()
+    expect(inlineItem(3, TEXT.review.reject)).toBeEnabled()
+    expect(inlineItem(3, TEXT.review.needsEvidence)).toBeEnabled()
+  })
+
+  it('can be taken back from the U key, as the right column’s can', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+
+    fireEvent.click(inlineTrigger(0))
+    fireEvent.click(inlineItem(0, TEXT.review.reject))
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+
+    fireEvent.keyDown(screen.getByRole('region', { name: TEXT.review.label }), { key: 'u' })
+
+    // The decision went onto the same undo stack, so the desk's own U takes
+    // it back. This goes red if the inline path records a decision the undo
+    // stack does not hold.
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(2)
+    })
+    expect(decisionBodies()[1]).toMatchObject({
+      feedback_id: IDS[0],
+      verdict: 'pending',
+      needs_evidence: false,
+    })
+  })
+
+  it('is reached and operated by keyboard alone', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+
+    // What a Tab press does is the browser's; what is checked here is that
+    // each row's trigger is in the tab order, right after its row's own
+    // button. This goes red if a trigger is hidden, disabled, or given a
+    // negative tab index, or if anything else in the list takes its place.
+    const order = tabbable(opinionList())
+    fixtureOpinions.opinions.forEach((_, position) => {
+      expect(order[order.indexOf(rowAt(position)) + 1]).toBe(inlineTrigger(position))
+    })
+    expect(
+      order.filter((element) => element.classList.contains('review-desk__inline-trigger')),
+    ).toHaveLength(fixtureOpinions.opinions.length)
+
+    // From the trigger the arrow keys open the menu and walk its items. The
+    // row at position 1 carries a verdict, so the menu opens on it.
+    const trigger = inlineTrigger(1)
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    expect(inlineMenu(1)).toBeInTheDocument()
+    expect(document.activeElement).toBe(inlineItem(1, TEXT.review.partly))
+
+    fireEvent.keyDown(inlineMenu(1), { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(inlineItem(1, TEXT.review.reject))
+    fireEvent.keyDown(inlineMenu(1), { key: 'End' })
+    expect(document.activeElement).toBe(inlineItem(1, TEXT.review.needsEvidence))
+    fireEvent.keyDown(inlineMenu(1), { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(inlineItem(1, TEXT.review.accept))
+    fireEvent.keyDown(inlineMenu(1), { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(inlineItem(1, TEXT.review.needsEvidence))
+    fireEvent.keyDown(inlineMenu(1), { key: 'Home' })
+    expect(document.activeElement).toBe(inlineItem(1, TEXT.review.accept))
+
+    // Escape closes the menu and gives focus back to the trigger.
+    fireEvent.keyDown(inlineMenu(1), { key: 'Escape' })
+    expect(within(opinionList()).queryAllByRole('menu')).toHaveLength(0)
+    expect(document.activeElement).toBe(trigger)
+
+    // Arrow Up opens on the last item.
+    fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(inlineItem(1, TEXT.review.needsEvidence))
+
+    // Pressing an item is the browser's own: jsdom does not turn Enter into a
+    // click, so the item the keys have reached is clicked here. The row at
+    // position 1 carries a verdict the service answered with, so the round
+    // on this page shows the service's row until it is read again; what is
+    // checked here is that the item acts on its own row.
+    fireEvent.click(inlineItem(1, TEXT.review.reject))
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+    expect(decisionBodies()[0]).toMatchObject({ feedback_id: IDS[1], verdict: 'rejected' })
+  })
+
+  it('leaves the row’s own selection, focus and aria-current alone', () => {
+    render(<Desk />)
+
+    fireEvent.click(rowAt(3))
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(3))
+
+    fireEvent.click(inlineTrigger(3))
+
+    // Opening a row's menu selects nothing, and the control itself is never
+    // the current row. This goes red if the trigger is nested in the row's
+    // button, takes `aria-current`, or selects the row it is on.
+    expect(inlineTrigger(3)).toHaveAttribute('aria-expanded', 'true')
+    expect(inlineTrigger(3)).not.toHaveAttribute('aria-current')
+    expect(opinionList().querySelectorAll('[aria-current="true"]')).toHaveLength(1)
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(3))
+
+    fireEvent.click(inlineItem(3, TEXT.review.reject))
+
+    // The decision is recorded and the menu is gone. This goes red if the
+    // menu outlives its choice, or if focus is left on a control that is no
+    // longer there.
+    expect(within(rowAt(3)).getByText(TEXT.review.chips.rejected)).toBeInTheDocument()
+    expect(within(opinionList()).queryAllByRole('menu')).toHaveLength(0)
+    // Focus is on the row the desk has moved to, and that is a row's own
+    // selection button.
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(0))
+    expect(document.activeElement).toBe(rowAt(0))
+
+    // The row's button still selects the row, as it did before.
+    fireEvent.click(rowAt(2))
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(2))
+  })
+
+  it('keeps the reader’s place when the open filter drops the decided row', () => {
+    render(<Desk />)
+    fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
+
+    fireEvent.click(inlineTrigger(0))
+    fireEvent.click(inlineItem(0, TEXT.review.reject))
+
+    // The decided row has left the filtered list, and focus is on the row
+    // that is now current rather than lost to the document. This goes red if
+    // the focus move is left to the control's own trigger.
+    expect(within(opinionList()).getAllByRole('listitem')).toHaveLength(1)
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(3))
+    expect(document.activeElement).toBe(rowAt(3))
+  })
+
+  it('holds the keyboard while its menu is open', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+    fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+    await settled()
+
+    fireEvent.click(inlineTrigger(0))
+    const current = opinionList().querySelector('[aria-current="true"]')
+
+    // J walks the rows and U takes a decision back, and neither fires from
+    // inside an open menu. This goes red if the menu's keys are left to
+    // bubble to the desk's single-letter shortcuts.
+    fireEvent.keyDown(inlineMenu(0), { key: 'j' })
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(current)
+    expect(document.activeElement).toBe(inlineItem(0, TEXT.review.accept))
+    fireEvent.keyDown(inlineMenu(0), { key: 'u' })
+    await settled()
+    expect(fake.reviewDecisions).toBe(1)
+
+    // Outside the menu the desk's keys are the desk's again.
+    fireEvent.keyDown(inlineMenu(0), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('region', { name: TEXT.review.label }), { key: 'u' })
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(2)
+    })
+  })
+
+  it('leaves the right column’s four buttons exactly where they were', async () => {
+    fake.reviewReadsAnswer = true
+    render(<Desk />)
+    await screen.findByText(/Live data/)
+
+    const column = within(verdictColumn())
+    for (const name of [
+      TEXT.review.accept,
+      TEXT.review.reject,
+      TEXT.review.partly,
+      TEXT.review.needsEvidence,
+    ]) {
+      expect(column.getByRole('button', { name })).toBeEnabled()
+    }
+    // The list stays quiet beside them.
+    expect(within(opinionList()).queryAllByRole('menuitemradio')).toHaveLength(0)
+
+    fireEvent.click(column.getByRole('button', { name: TEXT.review.partly }))
+
+    // The right column posts what it posted before, the chip follows, and
+    // the row's inline control shows the verdict the right column recorded.
+    // This goes red if the right column's path changed, or if the two places
+    // disagree about what stands.
+    await waitFor(() => {
+      expect(fake.reviewDecisions).toBe(1)
+    })
+    expect(decisionBodies()[0]).toEqual({
+      project_id: 'proj-lc-p4-cap',
+      feedback_id: IDS[0],
+      verdict: 'partly_accepted',
+      operator: 'user',
+      needs_evidence: false,
+    })
+    await waitFor(() => {
+      expect(within(rowAt(0)).getByText(TEXT.review.chips.partly_accepted)).toBeInTheDocument()
+    })
+    fireEvent.click(inlineTrigger(0))
+    expect(inlineItem(0, TEXT.review.partly)).toBeChecked()
   })
 })
 
