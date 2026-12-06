@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
+import { englishLayerOn } from '../test/englishLayer'
 import { FakeApi, ISSUE_KEY, PROJECT_ID } from '../test/fakeApi'
 import { TrajectoryView } from './TrajectoryView'
 
@@ -16,6 +17,8 @@ import { TrajectoryView } from './TrajectoryView'
  */
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()
@@ -290,10 +293,21 @@ describe('the versions it draws', () => {
     // stable order. Two answers that differ only in that order must draw the
     // same panel: a panel that read an order out of the array would be
     // drawing a chronology the contract does not carry.
-    const first = await versionsDrawn(['v1', 'v2'])
-    const second = await versionsDrawn(['v2', 'v1'])
+    //
+    // **The graph is held back on purpose.** This test compares two finished
+    // panels, and a helper that resolved on a string the trajectory panel
+    // also draws read the graph's pending state on a slow runner. The delay
+    // makes the race the test's own, and the helper's scoped wait is what
+    // carries it: with the wait unscoped, this test is red.
+    fake.graphDelayMs = 60
+    try {
+      const first = await versionsDrawn(['v1', 'v2'])
+      const second = await versionsDrawn(['v2', 'v1'])
 
-    expect(first).toEqual(second)
+      expect(first).toEqual(second)
+    } finally {
+      fake.graphDelayMs = 0
+    }
   })
 
   it('says the versions are a set and the edges are the only order', async () => {
@@ -368,10 +382,20 @@ async function versionsDrawn(versionIds: string[]): Promise<string> {
   await nameTheIssue()
   // The answer, not the panel's pending state: two reads that differ only
   // in the order of the array must draw the same thing.
-  await screen.findByText('version v1')
+  //
+  // **The wait is scoped to the graph's own panel.** The trajectory panel
+  // above draws `version v1` for the comment that names it, so a page-wide
+  // `findByText` resolves as soon as *that* read lands — and on a slow
+  // runner it did, leaving this helper to read "Version graphReading…"
+  // while the graph was still pending. That is the panel's pending state
+  // being compared, which is the one thing this helper exists to avoid.
   const heading = await screen.findByRole('heading', { name: 'Version graph' })
-  const panel = heading.closest('section')
-  const text = panel?.textContent ?? ''
+  const panel = heading.closest('section') as HTMLElement
+  await within(panel).findByText('version v1')
+  const text = panel.textContent ?? ''
+  // **The answer, and not the panel's pending state.** Without this the
+  // comparison below passes vacuously: two pending panels are equal too.
+  expect(text).not.toContain('Reading…')
   view.unmount()
   return text
 }

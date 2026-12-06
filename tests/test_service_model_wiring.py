@@ -127,6 +127,9 @@ class RecordingTransport:
     """
 
     model_id = "pilot-model"
+    #: The seam's credential fingerprint names the credential and never its
+    #: value; this stub stands for one.
+    credential_fingerprint = "fp-" + "c" * 16
 
     def __init__(self) -> None:
         self.requests: list[ModelRequest] = []
@@ -134,6 +137,15 @@ class RecordingTransport:
     def send(self, request: ModelRequest) -> str:
         self.requests.append(request)
         return ""
+
+    @property
+    def capabilities(self) -> Any:
+        """No probe record: what this witness exercises is the suggestion loop."""
+        return None
+
+    def exchanges(self) -> tuple[Any, ...]:
+        """No exchange records: this stub's calls are not recorded as exchanges."""
+        return ()
 
 
 @pytest.fixture

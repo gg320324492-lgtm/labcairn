@@ -26,6 +26,7 @@ import { useState } from 'react'
 import type { ApiRead } from '../app/useWorkbench'
 import { reportVersions } from '../app/versions'
 import type { ArtifactView } from '../api/generated'
+import { usePanelWords } from '../app/englishState'
 import { ArtifactPreview } from './ArtifactPreview'
 import { Panel, RecordList } from './Panel'
 
@@ -36,9 +37,10 @@ interface VersionSelectProps {
 
 export function VersionSelect({ artifacts }: VersionSelectProps): JSX.Element {
   const [chosen, setChosen] = useState<number | null>(null)
+  const words = usePanelWords().versionSelect
 
   return (
-    <Panel title="Version select" read={artifacts}>
+    <Panel title={words.title} read={artifacts}>
       {(data) => {
         const versions = reportVersions(data)
         // The latest revision is the default view, and the default is read
@@ -49,13 +51,9 @@ export function VersionSelect({ artifacts }: VersionSelectProps): JSX.Element {
         const current = versions.find((version) => version.revision === shown)
         return (
           <>
-            <p className="panel__note">
-              The report&rsquo;s revisions, each listed by the receipts the service holds. Choosing
-              one changes what this page shows; the service holds no &ldquo;current version&rdquo;
-              of its own, and nothing is written by choosing.
-            </p>
+            <p className="panel__note">{words.note}</p>
             {versions.length === 0 ? (
-              <p className="panel__status">The task has produced no report yet.</p>
+              <p className="panel__status">{words.noReport}</p>
             ) : (
               <>
                 <RecordList>
@@ -65,9 +63,9 @@ export function VersionSelect({ artifacts }: VersionSelectProps): JSX.Element {
                     )
                     return (
                       <li className="record record--version" key={version.revision}>
-                        <span className="record__name">revision {version.revision}</span>
+                        <span className="record__name">{words.revision(version.revision)}</span>
                         {version.revision === shown ? (
-                          <span className="record__flag">shown</span>
+                          <span className="record__flag">{words.shown}</span>
                         ) : (
                           <button
                             className="button"
@@ -76,15 +74,15 @@ export function VersionSelect({ artifacts }: VersionSelectProps): JSX.Element {
                               setChosen(version.revision)
                             }}
                           >
-                            Show
+                            {words.show}
                           </button>
                         )}
                         <span className="record__detail">
-                          {version.receipts.length} file{version.receipts.length === 1 ? '' : 's'}
+                          {words.files(version.receipts.length)}
                         </span>
                         {document !== undefined ? (
                           <span className="record__detail">
-                            sha256 {document.receipt.content_sha256}
+                            {words.sha256(document.receipt.content_sha256)}
                           </span>
                         ) : null}
                       </li>
@@ -100,7 +98,7 @@ export function VersionSelect({ artifacts }: VersionSelectProps): JSX.Element {
                           <h3 className="panel__subtitle">{view.receipt.relative_path}</h3>
                           <ArtifactPreview
                             receipt={view.receipt}
-                            label={`Revision ${current.revision}: ${view.receipt.relative_path}`}
+                            label={words.previewLabel(current.revision, view.receipt.relative_path)}
                           />
                         </div>
                       ))}

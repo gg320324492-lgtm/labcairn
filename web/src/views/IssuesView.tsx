@@ -47,6 +47,8 @@ import type {
   IssueStatusUpdate,
 } from '../api/generated'
 import { API_PATHS, issueStatusPath, issuesPath } from '../api/paths'
+import { usePanelWords } from '../app/englishState'
+import type { PanelWords } from '../app/strings'
 import { Panel, RecordList } from './Panel'
 import type { PanelRead } from './usePanelRead'
 import { usePanelRead } from './usePanelRead'
@@ -93,12 +95,16 @@ interface ActionState {
 
 const IDLE: ActionState = { busy: null, outcome: null }
 
-/** The label each shape of refusal is drawn with. */
-const LABELS: Record<Outcome['kind'], string> = {
-  panel: 'This panel did not send that: ',
-  service: 'The service refused that: ',
-  schema: 'The service did not accept the body: ',
-  failure: 'The service did not answer: ',
+/** The outcome, as the reader sees it: the server's words, or the panel's. */
+function outcomeText(outcome: Outcome, labels: PanelWords['issues']['labels']): string {
+  if (outcome.kind === 'service') {
+    return `${labels.service}${outcome.reason} — ${outcome.message}`
+  }
+  if (outcome.kind === 'schema') {
+    const lines = outcome.lines.length === 0 ? '' : ` ${outcome.lines.join('; ')}`
+    return `${labels.schema}${outcome.status}.${lines}`
+  }
+  return `${labels[outcome.kind]}${outcome.message}`
 }
 
 /**
@@ -139,18 +145,6 @@ function classify(error: unknown): Outcome {
     return { kind: 'failure', message: error.message }
   }
   return { kind: 'failure', message: error instanceof Error ? error.message : String(error) }
-}
-
-/** The outcome, as the reader sees it: the service's words, or the panel's. */
-function outcomeText(outcome: Outcome): string {
-  if (outcome.kind === 'service') {
-    return `${LABELS.service}${outcome.reason} — ${outcome.message}`
-  }
-  if (outcome.kind === 'schema') {
-    const lines = outcome.lines.length === 0 ? '' : ` ${outcome.lines.join('; ')}`
-    return `${LABELS.schema}${outcome.status}.${lines}`
-  }
-  return `${LABELS[outcome.kind]}${outcome.message}`
 }
 
 /** The new-issue form's fields, as the panel holds them between keystrokes. */
@@ -198,42 +192,42 @@ function IssueRow({
 }): JSX.Element {
   const moves = MOVES[issue.status] ?? []
   const fixFieldId = `fix-version-${issue.issue_id}`
+  const words = usePanelWords().issues
   return (
     <li className="record record--artefact">
       <span className="record__name">{issue.error_text}</span>
       <span className={`record__flag record__flag--${issue.status}`}>{issue.status}</span>
-      <span className="record__detail">issue {issue.issue_id}</span>
-      <span className="record__detail">project {issue.project_id}</span>
-      <span className="record__detail">
-        severity {issue.severity}, type {issue.category}
-      </span>
-      <span className="record__detail">step {issue.step}</span>
+      <span className="record__detail">{words.issue(issue.issue_id)}</span>
+      <span className="record__detail">{words.project(issue.project_id)}</span>
+      <span className="record__detail">{words.severityType(issue.severity, issue.category)}</span>
+      <span className="record__detail">{words.step(issue.step)}</span>
       <span className="record__detail">
         {issue.duration_seconds === null
-          ? 'duration not recorded'
-          : `duration ${issue.duration_seconds}s`}
+          ? words.durationNotRecorded
+          : words.duration(issue.duration_seconds)}
         {', '}
-        {issue.retry_count === null ? 'retries not recorded' : `${issue.retry_count} retries`}
+        {issue.retry_count === null ? words.retriesNotRecorded : words.retries(issue.retry_count)}
       </span>
       <span className="record__detail">
-        task {issue.task_id ?? '—'}, version {issue.version_id ?? '—'}, feedback{' '}
-        {issue.feedback_id ?? '—'}
+        {words.task(issue.task_id ?? words.absent)},{' '}
+        {words.version(issue.version_id ?? words.absent)},{' '}
+        {words.feedback(issue.feedback_id ?? words.absent)}
       </span>
       <span className="record__detail">
-        reported by {issue.reported_by} at {issue.reported_at}
+        {words.reportedBy(issue.reported_by, issue.reported_at)}
       </span>
       {issue.fix_version !== null ? (
-        <span className="record__detail">fixed in {issue.fix_version}</span>
+        <span className="record__detail">{words.fixedIn(issue.fix_version)}</span>
       ) : null}
       {issue.regression_note !== null ? (
-        <span className="record__detail">regression note {issue.regression_note}</span>
+        <span className="record__detail">{words.regressionNote(issue.regression_note)}</span>
       ) : null}
       {moves.length > 0 ? (
         <p className="panel__actions">
           {moves.map((status) =>
             status === 'fixed' ? (
               <span key={status}>
-                <label htmlFor={fixFieldId}>Fixed in version </label>
+                <label htmlFor={fixFieldId}>{words.fixedInVersion}</label>
                 <input
                   id={fixFieldId}
                   value={fixVersion}
@@ -249,7 +243,7 @@ function IssueRow({
                     onMove(issue, status)
                   }}
                 >
-                  Mark fixed
+                  {words.markFixed}
                 </button>{' '}
               </span>
             ) : (
@@ -262,13 +256,13 @@ function IssueRow({
                   onMove(issue, status)
                 }}
               >
-                Mark {status}
+                {words.mark(status)}
               </button>
             ),
           )}
         </p>
       ) : (
-        <span className="record__detail">this issue is closed; its states are walked, not set</span>
+        <span className="record__detail">{words.closed}</span>
       )}
     </li>
   )
@@ -284,6 +278,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
   const [action, setAction] = useState<ActionState>(IDLE)
   const headingId = useId()
   const field = (name: string): string => `${headingId}-${name}`
+  const words = usePanelWords().issues
 
   const askedProject = question ?? ''
   const issues = usePanelRead<IssueData[]>(
@@ -296,7 +291,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
     if (project === '') {
       setAction({
         busy: null,
-        outcome: { kind: 'panel', message: 'name the project whose issues to list.' },
+        outcome: { kind: 'panel', message: words.nameProjectToList },
       })
       return
     }
@@ -317,19 +312,19 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
     const errorText = draft.errorText.trim()
     const reportedBy = draft.reportedBy.trim()
     if (projectId === '') {
-      setAction({ busy: null, outcome: { kind: 'panel', message: 'name the project.' } })
+      setAction({ busy: null, outcome: { kind: 'panel', message: words.nameProject } })
       return
     }
     if (step === '') {
-      setAction({ busy: null, outcome: { kind: 'panel', message: 'name the step.' } })
+      setAction({ busy: null, outcome: { kind: 'panel', message: words.nameStep } })
       return
     }
     if (errorText === '') {
-      setAction({ busy: null, outcome: { kind: 'panel', message: 'say what was seen.' } })
+      setAction({ busy: null, outcome: { kind: 'panel', message: words.sayWhatWasSeen } })
       return
     }
     if (reportedBy === '') {
-      setAction({ busy: null, outcome: { kind: 'panel', message: 'name who saw it.' } })
+      setAction({ busy: null, outcome: { kind: 'panel', message: words.nameWhoSawIt } })
       return
     }
     const retryRaw = draft.retryCount.trim()
@@ -374,7 +369,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
         busy: null,
         outcome: {
           kind: 'panel',
-          message: 'a fixed issue names the version that fixed it. No request was sent.',
+          message: words.fixedNamesVersion,
         },
       })
       return
@@ -412,18 +407,13 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
 
   return (
     <>
-      <Panel title="Issue record" read={{ data: true, error: null }}>
+      <Panel title={words.recordTitle} read={{ data: true, error: null }}>
         {() => (
           <>
-            <p className="panel__note">
-              The pilot&rsquo;s issue record: the problems the trial met, as they were seen. The
-              record names the step it happened at, the severity and type the trial tagged it with,
-              and the two numbers it measured — either may be absent, and an absent number is not a
-              zero.
-            </p>
+            <p className="panel__note">{words.recordNote}</p>
             <div className="figure-form">
               <label htmlFor={field('listProject')}>
-                Project id
+                {words.projectId}
                 <input
                   id={field('listProject')}
                   value={listProject}
@@ -433,7 +423,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('statusFilter')}>
-                Status filter
+                {words.statusFilter}
                 <select
                   id={field('statusFilter')}
                   value={statusFilter}
@@ -441,7 +431,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                     setStatusFilter(event.target.value)
                   }}
                 >
-                  <option value="">any</option>
+                  <option value="">{words.any}</option>
                   {Object.keys(MOVES).map((status) => (
                     <option key={status} value={status}>
                       {status}
@@ -450,7 +440,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 </select>
               </label>
               <label htmlFor={field('severityFilter')}>
-                Severity filter
+                {words.severityFilter}
                 <select
                   id={field('severityFilter')}
                   value={severityFilter}
@@ -458,7 +448,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                     setSeverityFilter(event.target.value)
                   }}
                 >
-                  <option value="">any</option>
+                  <option value="">{words.any}</option>
                   {SEVERITIES.map((severity) => (
                     <option key={severity} value={severity}>
                       {severity}
@@ -469,33 +459,36 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
             </div>
             <p className="panel__actions">
               <button className="button" type="button" onClick={list}>
-                List the issues
+                {words.listTheIssues}
               </button>
             </p>
             {action.outcome !== null ? (
               <p className="panel__error" role="status">
-                {outcomeText(action.outcome)}
+                {outcomeText(action.outcome, words.labels)}
               </p>
             ) : null}
             {question === null ? (
-              <p className="panel__status">
-                No project has been named, so nothing has been asked. The service lists a
-                project&rsquo;s issues, and an issue is recorded about a project.
-              </p>
+              <p className="panel__status">{words.notAsked}</p>
             ) : listPanel.kind === 'pending' ? (
               <p className="panel__pending" role="status">
-                Reading…
+                {words.reading}
               </p>
             ) : listPanel.kind === 'failed' ? (
               <p className="panel__error" role="status">
-                The service did not answer this: {listPanel.error.message}
+                {words.didNotAnswer}
+                {listPanel.error.message}
               </p>
             ) : listPanel.data.length === 0 ? (
               <p className="panel__status">
-                The service lists no issue for project {askedProject}
-                {statusFilter !== '' ? ` with status ${statusFilter}` : ''}
-                {severityFilter !== '' ? ` and severity ${severityFilter}` : ''}. An empty answer is
-                a fact about the project, not a failure.
+                {words.emptyList(askedProject)}
+                {statusFilter !== '' && severityFilter !== ''
+                  ? words.withBoth(statusFilter, severityFilter)
+                  : statusFilter !== ''
+                    ? words.withStatus(statusFilter)
+                    : severityFilter !== ''
+                      ? words.withSeverity(severityFilter)
+                      : ''}
+                {words.emptyFact}
               </p>
             ) : (
               <RecordList>
@@ -514,18 +507,13 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
           </>
         )}
       </Panel>
-      <Panel title="Record an issue" read={{ data: true, error: null }}>
+      <Panel title={words.formTitle} read={{ data: true, error: null }}>
         {() => (
           <>
-            <p className="panel__note">
-              One problem the trial met, recorded as it was seen. A recorded issue is
-              &ldquo;open&rdquo;; the states after that are the listing&rsquo;s buttons to walk. The
-              severity and the type are closed vocabularies, and the service refuses a word outside
-              either. What a write met is drawn beside the listing, above.
-            </p>
+            <p className="panel__note">{words.formNote}</p>
             <div className="figure-form">
               <label htmlFor={field('projectId')}>
-                Project the record is about
+                {words.projectAbout}
                 <input
                   id={field('projectId')}
                   value={draft.projectId}
@@ -535,7 +523,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('step')}>
-                Step
+                {words.stepLabel}
                 <input
                   id={field('step')}
                   value={draft.step}
@@ -545,7 +533,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('errorText')}>
-                What was seen
+                {words.whatWasSeen}
                 <input
                   id={field('errorText')}
                   value={draft.errorText}
@@ -555,7 +543,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('severity')}>
-                Severity
+                {words.severity}
                 <select
                   id={field('severity')}
                   value={draft.severity}
@@ -571,7 +559,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 </select>
               </label>
               <label htmlFor={field('category')}>
-                Type
+                {words.type}
                 <select
                   id={field('category')}
                   value={draft.category}
@@ -587,7 +575,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 </select>
               </label>
               <label htmlFor={field('taskId')}>
-                Task id, when there is one
+                {words.taskId}
                 <input
                   id={field('taskId')}
                   value={draft.taskId}
@@ -597,7 +585,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('versionId')}>
-                Version id, when there is one
+                {words.versionId}
                 <input
                   id={field('versionId')}
                   value={draft.versionId}
@@ -607,7 +595,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('feedbackId')}>
-                Feedback id, when there is one
+                {words.feedbackId}
                 <input
                   id={field('feedbackId')}
                   value={draft.feedbackId}
@@ -617,7 +605,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('durationSeconds')}>
-                Duration in seconds, when measured
+                {words.durationSeconds}
                 <input
                   id={field('durationSeconds')}
                   value={draft.durationSeconds}
@@ -627,7 +615,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('retryCount')}>
-                Retry count, when counted
+                {words.retryCount}
                 <input
                   id={field('retryCount')}
                   value={draft.retryCount}
@@ -637,7 +625,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('reportedBy')}>
-                Who saw it
+                {words.whoSawIt}
                 <input
                   id={field('reportedBy')}
                   value={draft.reportedBy}
@@ -654,7 +642,7 @@ export function IssuesView({ cycle, onChanged }: IssuesViewProps): JSX.Element {
                 disabled={action.busy === 'record'}
                 onClick={record}
               >
-                {action.busy === 'record' ? 'Recording…' : 'Record the issue'}
+                {action.busy === 'record' ? words.recording : words.recordTheIssue}
               </button>
             </p>
           </>

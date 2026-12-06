@@ -1,20 +1,24 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { PHASE_NAMES, PHASE_STATES, TEXT } from './strings'
+import { PANELS, PANELS_EN, PHASE_NAMES, PHASE_STATES, TEXT } from './strings'
 import { WORKBENCH_PHASES } from '../views/stageFeedback'
 
 /**
  * The interface's words: Chinese, and the vocabulary the design names.
  *
  * **The first property is that a reader is not shown English.** The
- * interface is Chinese-primary (ui-spec §8), and the reused panels keep
- * their own English until the order of work reaches them — so the claim
- * this file holds is over the module that carries the new surfaces' words,
- * and it is held by reading every string the module can produce rather
- * than by trusting each call site.
+ * interface is Chinese-primary (ui-spec §8): the frame and the four
+ * screens in `TEXT`, and the reused panels in `PANELS`, which step 8 of
+ * the order of work brought into the table. The claim this file holds is
+ * over the modules that carry the words, and it is held by reading every
+ * string a module can produce rather than by trusting each call site.
  *
- * **The second is the vocabulary.** The six phases have three lists in the
+ * **The second is that the second layer is English.** `PANELS_EN` is the
+ * layer a reader asks for with 英文对照, and it carries no Han: the two
+ * tables are the same words in two languages, and neither is a mixture.
+ *
+ * **The third is the vocabulary.** The six phases have three lists in the
  * plans and one in the code; the rail shows the code's six, in Chinese, in
  * the order a round runs (ui-spec §7.2).
  */
@@ -37,13 +41,38 @@ function leaves(value: unknown, path: string): Leaf[] {
     return [{ path, text: value }]
   }
   if (typeof value === 'function') {
-    const sample = (value as (argument: number) => unknown)(2)
+    // Every parameter gets the same sample, so a template that joins two
+    // values is read with two values rather than with a hole in one of
+    // them — which would read as an English word the table does not carry.
+    const sample = (value as (...arguments_: number[]) => unknown)(
+      ...Array.from({ length: value.length }, () => 2),
+    )
     return leaves(sample, `${path}()`)
   }
   if (typeof value === 'object' && value !== null) {
     return Object.entries(value).flatMap(([key, entry]) => leaves(entry, `${path}.${key}`))
   }
   return []
+}
+
+/**
+ * The ASCII words the Chinese table may carry beside its Han.
+ *
+ * **These are the service's own names for things, not English.** ui-spec §8
+ * says identifiers, hashes, version ids and route names are shown as they
+ * are, and a hash is labelled by its algorithm — so `sha256 <hash>` is the
+ * label the Chinese panel draws too. A dash between two values is a dash.
+ * Anything else with ASCII letters and no Han is a sentence in English, and
+ * the test below calls it out by name.
+ */
+const SERVICE_WORDS = new Set(['sha256'])
+
+/** Whether a string reads as English: ASCII words, and no Han among them. */
+function readsAsEnglish(text: string): boolean {
+  if (HAN.test(text)) {
+    return false
+  }
+  return (text.match(/[A-Za-z][A-Za-z0-9]*/g) ?? []).some((word) => !SERVICE_WORDS.has(word))
 }
 
 describe('the interface words', () => {
@@ -53,6 +82,22 @@ describe('the interface words', () => {
     expect(found.length).toBeGreaterThan(0)
     const english = found.filter((leaf) => !HAN.test(leaf.text)).map((leaf) => leaf.path)
     expect(english, 'these strings a reader sees carry no Han character').toEqual([])
+  })
+
+  it('are Chinese in the panels’ table too, every one of them', () => {
+    const found = leaves(PANELS, 'PANELS')
+
+    expect(found.length).toBeGreaterThan(0)
+    const english = found.filter((leaf) => readsAsEnglish(leaf.text)).map((leaf) => leaf.path)
+    expect(english, 'these strings a reader sees carry no Han character').toEqual([])
+  })
+
+  it('carry no Han in the English second layer', () => {
+    const found = leaves(PANELS_EN, 'PANELS_EN')
+
+    expect(found.length).toBeGreaterThan(0)
+    const chinese = found.filter((leaf) => HAN.test(leaf.text)).map((leaf) => leaf.path)
+    expect(chinese, 'these strings the second layer shows carry a Han character').toEqual([])
   })
 
   it('name the six phases in the order a round runs', () => {

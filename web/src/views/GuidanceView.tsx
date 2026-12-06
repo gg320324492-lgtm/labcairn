@@ -69,6 +69,8 @@ import {
 import { Panel, RecordList } from './Panel'
 import type { PanelRead } from './usePanelRead'
 import { asApiRead, usePanelRead } from './usePanelRead'
+import { usePanelWords } from '../app/englishState'
+import type { PanelWords } from '../app/strings'
 
 /**
  * What a verdict met.
@@ -97,12 +99,16 @@ interface ActionState {
 
 const IDLE: ActionState = { busy: null, outcome: null }
 
-/** The label each shape of refusal is drawn with. */
-const LABELS: Record<VerdictOutcome['kind'], string> = {
-  panel: 'This panel did not send that: ',
-  service: 'The service refused that: ',
-  schema: 'The service did not accept the body: ',
-  failure: 'The service did not answer: ',
+/** The outcome, as the reader sees it: the server's words, or the panel's. */
+function outcomeText(outcome: VerdictOutcome, labels: PanelWords['guidance']['labels']): string {
+  if (outcome.kind === 'service') {
+    return `${labels.service}${outcome.reason} — ${outcome.message}`
+  }
+  if (outcome.kind === 'schema') {
+    const lines = outcome.lines.length === 0 ? '' : ` ${outcome.lines.join('; ')}`
+    return `${labels.schema}${outcome.status}.${lines}`
+  }
+  return `${labels[outcome.kind]}${outcome.message}`
 }
 
 /**
@@ -154,18 +160,6 @@ function classify(error: unknown): VerdictOutcome {
   return { kind: 'failure', message: error instanceof Error ? error.message : String(error) }
 }
 
-/** The outcome, as the reader sees it: the server's words, or the panel's. */
-function outcomeText(outcome: VerdictOutcome): string {
-  if (outcome.kind === 'service') {
-    return `${LABELS.service}${outcome.reason} — ${outcome.message}`
-  }
-  if (outcome.kind === 'schema') {
-    const lines = outcome.lines.length === 0 ? '' : ` ${outcome.lines.join('; ')}`
-    return `${LABELS.schema}${outcome.status}.${lines}`
-  }
-  return `${LABELS[outcome.kind]}${outcome.message}`
-}
-
 /** One counterexample, inside the rule that cites it. */
 function Counterexample({
   statement,
@@ -178,15 +172,14 @@ function Counterexample({
   readonly recordedBy: string
   readonly recordedAt: string
 }): JSX.Element {
+  const words = usePanelWords().guidance
   return (
     <li className="record">
       <span className="record__name">{statement}</span>
       <span className="record__detail">
-        issue {issueKey === null ? 'no chain material names it' : issueKey}
+        {issueKey === null ? words.counterexampleUnnamed : words.counterexampleIssue(issueKey)}
       </span>
-      <span className="record__detail">
-        recorded by {recordedBy} at {recordedAt}
-      </span>
+      <span className="record__detail">{words.recordedBy(recordedBy, recordedAt)}</span>
     </li>
   )
 }
@@ -214,38 +207,34 @@ function Counterexample({
  * is what is missing.
  */
 function UsableRules({ usable }: { readonly usable: PanelRead<UsableRule[]> }): JSX.Element {
+  const words = usePanelWords().guidance
   if (usable.kind === 'failed') {
     return (
-      <section aria-label="Usable rules">
-        <h3 className="panel__subtitle">Usable rules</h3>
+      <section aria-label={words.usableTitle}>
+        <h3 className="panel__subtitle">{words.usableTitle}</h3>
         <p className="panel__error" role="status">
-          The service did not answer this: {usable.error.message}
+          {words.usableDidNotAnswer}
+          {usable.error.message}
         </p>
       </section>
     )
   }
   if (usable.kind !== 'answered') {
     return (
-      <section aria-label="Usable rules">
-        <h3 className="panel__subtitle">Usable rules</h3>
+      <section aria-label={words.usableTitle}>
+        <h3 className="panel__subtitle">{words.usableTitle}</h3>
         <p className="panel__pending" role="status">
-          Reading…
+          {words.usableReading}
         </p>
       </section>
     )
   }
   return (
-    <section aria-label="Usable rules">
-      <h3 className="panel__subtitle">Usable rules</h3>
-      <p className="panel__note">
-        The rules a card may cite: confirmed by a mentor, not withdrawn, and still standing against
-        the chain. This is what the retrieval serves — a candidate is never here, and a rule the
-        memory withdrew is gone from here too.
-      </p>
+    <section aria-label={words.usableTitle}>
+      <h3 className="panel__subtitle">{words.usableTitle}</h3>
+      <p className="panel__note">{words.usableNote}</p>
       {usable.data.length === 0 ? (
-        <p className="panel__status">
-          No rule may be cited yet: the memory holds rules, but none is confirmed and standing.
-        </p>
+        <p className="panel__status">{words.usableNone}</p>
       ) : (
         <RecordList>
           {usable.data.map((rule) => (
@@ -253,12 +242,12 @@ function UsableRules({ usable }: { readonly usable: PanelRead<UsableRule[]> }): 
               <span className="record__name">{rule.name}</span>
               <span className={`record__flag record__flag--${rule.state}`}>{rule.state}</span>
               <span className="record__detail">{rule.summary}</span>
-              <span className="record__detail">scope {rule.scope}</span>
+              <span className="record__detail">{words.scope(rule.scope)}</span>
               <span className="record__detail">
-                rule {rule.rule_id} version {rule.version}
+                {words.ruleVersion(rule.rule_id, rule.version)}
               </span>
               <span className="record__detail">
-                sources {rule.sources.length === 0 ? 'none' : rule.sources.join(', ')}
+                {words.sources(rule.sources.length === 0 ? words.none : rule.sources.join(', '))}
               </span>
             </li>
           ))}
@@ -296,6 +285,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
   const [action, setAction] = useState<ActionState>(IDLE)
   const headingId = useId()
   const field = (name: string): string => `${headingId}-${name}`
+  const words = usePanelWords().guidance
 
   const settle = (rule: GuidanceRule, verdict: 'confirmed' | 'disputed'): void => {
     // **The panel's own refusals, and they are the panel's.** Nothing is
@@ -305,7 +295,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
     if (who === '') {
       setAction({
         busy: null,
-        outcome: { kind: 'panel', message: 'name the person whose word it is.' },
+        outcome: { kind: 'panel', message: words.namePerson },
       })
       return
     }
@@ -313,7 +303,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
     if (verdict === 'disputed' && why === '') {
       setAction({
         busy: null,
-        outcome: { kind: 'panel', message: 'a dispute needs its reason.' },
+        outcome: { kind: 'panel', message: words.disputeReason },
       })
       return
     }
@@ -340,7 +330,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
     if (who === '') {
       setAction({
         busy: null,
-        outcome: { kind: 'panel', message: 'name the mentor whose word the publication is.' },
+        outcome: { kind: 'panel', message: words.nameMentor },
       })
       return
     }
@@ -372,24 +362,19 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
   }
 
   return (
-    <Panel title="Guidance" read={asApiRead(rules)}>
+    <Panel title={words.title} read={asApiRead(rules)}>
       {(data) => (
         <>
-          <p className="panel__note">
-            The rules the memory holds, each with its state, its scope, its counterexamples, and the
-            two people behind it: the one who proposed it and the one who settled it. A rule
-            distilled from cases is a candidate until a person confirms it, and the service refuses
-            a confirmation the proposer gave themselves.
-          </p>
+          <p className="panel__note">{words.note}</p>
           <UsableRules usable={usable} />
           {action.outcome !== null ? (
             <p className="panel__error" role="status">
-              {outcomeText(action.outcome)}
+              {outcomeText(action.outcome, words.labels)}
             </p>
           ) : null}
           <div className="figure-form">
             <label htmlFor={field('userId')}>
-              Whose word is it
+              {words.whoseWord}
               <input
                 id={field('userId')}
                 value={userId}
@@ -399,7 +384,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
               />
             </label>
             <label htmlFor={field('reason')}>
-              The reason, for a dispute
+              {words.disputeReasonLabel}
               <input
                 id={field('reason')}
                 value={reason}
@@ -410,7 +395,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
             </label>
           </div>
           {data.length === 0 ? (
-            <p className="panel__status">The memory holds no rule.</p>
+            <p className="panel__status">{words.noRule}</p>
           ) : (
             <RecordList>
               {data.map((rule) => (
@@ -418,34 +403,37 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
                   <span className="record__name">{rule.statement}</span>
                   <span className={`record__flag record__flag--${rule.state}`}>{rule.state}</span>
                   <span className="record__detail">
-                    rule {rule.rule_id} version {rule.version}
+                    {words.ruleVersion(rule.rule_id, rule.version)}
                   </span>
-                  <span className="record__detail">issue type {rule.issue_type}</span>
-                  <span className="record__detail">context {rule.context}</span>
-                  <span className="record__detail">scope {rule.scope}</span>
-                  <span className="record__detail">example {rule.example}</span>
+                  <span className="record__detail">{words.issueType(rule.issue_type)}</span>
+                  <span className="record__detail">{words.context(rule.context)}</span>
+                  <span className="record__detail">{words.scope(rule.scope)}</span>
+                  <span className="record__detail">{words.example(rule.example)}</span>
                   <span className="record__detail">
-                    proposed by {rule.proposed_by} at {rule.proposed_at}
+                    {words.proposedBy(rule.proposed_by, rule.proposed_at)}
                   </span>
                   <span className="record__detail">
-                    confirmed by {rule.confirmed_by ?? 'nobody'} at {rule.confirmed_at ?? 'never'}
+                    {words.confirmedBy(
+                      rule.confirmed_by ?? words.nobody,
+                      rule.confirmed_at ?? words.never,
+                    )}
                   </span>
                   {rule.resolution_reason !== null ? (
-                    <span className="record__detail">reason {rule.resolution_reason}</span>
+                    <span className="record__detail">{words.reason(rule.resolution_reason)}</span>
                   ) : null}
                   <span className="record__detail">
-                    shared {rule.shared_scope ?? 'private'}
+                    {words.shared(rule.shared_scope ?? words.private)}
                     {rule.shared_scope === 'group' && rule.published_by !== null
-                      ? ` by ${rule.published_by} at ${rule.published_at ?? 'an unrecorded moment'}`
+                      ? ` ${words.sharedBy(rule.published_by, rule.published_at ?? words.unrecordedMoment)}`
                       : ''}
                   </span>
                   <span className="record__detail">
-                    sources {rule.sources.length === 0 ? 'none' : rule.sources.join(', ')}
+                    {words.sources(
+                      rule.sources.length === 0 ? words.none : rule.sources.join(', '),
+                    )}
                   </span>
                   {rule.counterexamples.length === 0 ? (
-                    <span className="record__detail">
-                      the memory holds no case against this rule
-                    </span>
+                    <span className="record__detail">{words.noCase}</span>
                   ) : (
                     <RecordList>
                       {rule.counterexamples.map((counterexample) => (
@@ -468,7 +456,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
                         settle(rule, 'confirmed')
                       }}
                     >
-                      Confirm
+                      {words.confirm}
                     </button>{' '}
                     <button
                       className="button"
@@ -478,7 +466,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
                         settle(rule, 'disputed')
                       }}
                     >
-                      Dispute
+                      {words.dispute}
                     </button>
                     {rule.state === 'confirmed' && rule.shared_scope !== 'group' ? (
                       <>
@@ -491,7 +479,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
                             publish(rule)
                           }}
                         >
-                          Publish
+                          {words.publish}
                         </button>
                       </>
                     ) : null}
@@ -506,7 +494,7 @@ export function GuidanceView({ cycle, onChanged }: GuidanceViewProps): JSX.Eleme
                             retract(rule)
                           }}
                         >
-                          Retract
+                          {words.retract}
                         </button>
                       </>
                     ) : null}

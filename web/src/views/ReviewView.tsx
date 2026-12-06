@@ -28,6 +28,7 @@ import type { JSX } from 'react'
 
 import { artifactContentPath } from '../api/paths'
 import type { ArtifactView } from '../api/generated'
+import { usePanelWords } from '../app/englishState'
 import { asApiRead, usePanelRead } from './usePanelRead'
 import type { PanelRead } from './usePanelRead'
 import { Panel, RecordList } from './Panel'
@@ -121,32 +122,36 @@ function OpinionRow({
   readonly unresolved: UnresolvedEntry | null
   readonly handover: HandoverEntry | null
 }): JSX.Element {
+  const words = usePanelWords().review
   const verdict =
     decision === null
-      ? 'not reviewed'
+      ? words.notReviewed
       : decision.needs_evidence
-        ? `${decision.verdict} — needs evidence`
+        ? words.needsEvidence(decision.verdict)
         : decision.verdict
   return (
     <li className="record">
       <span className="record__name">{opinion.feedback_id}</span>
       <span className="record__detail">
-        {opinion.location_state} (anchor {opinion.anchor_status}
-        {opinion.anchor_paragraph === null ? '' : `, paragraph ${opinion.anchor_paragraph}`})
+        {opinion.anchor_paragraph === null
+          ? words.location(opinion.location_state, opinion.anchor_status)
+          : words.locationParagraph(
+              opinion.location_state,
+              opinion.anchor_status,
+              opinion.anchor_paragraph,
+            )}
       </span>
       <span className="record__detail">
         {verdict}
-        {decision === null ? '' : `, by ${decision.operator}`}
+        {decision === null ? '' : words.by(decision.operator)}
       </span>
       {unresolved !== null ? (
         <span className="record__detail">
-          unresolved — {unresolved.reason}: {unresolved.detail}
+          {words.unresolved(unresolved.reason, unresolved.detail)}
         </span>
       ) : null}
       {handover !== null ? (
-        <span className="record__detail">
-          handed to a person — {handover.reason}: {handover.handover}
-        </span>
+        <span className="record__detail">{words.handedTo(handover.reason, handover.handover)}</span>
       ) : null}
     </li>
   )
@@ -156,6 +161,7 @@ export function ReviewView({ artifacts, cycle }: ReviewViewProps): JSX.Element |
   const dossier = dossierOf(artifacts)
   const manifestPath = dossier === null ? null : artifactContentPath(dossier.receipt.receipt_id)
   const manifest = usePanelRead<DossierManifest>(manifestPath, cycle)
+  const words = usePanelWords().review
 
   if (dossier === null) {
     // No binding has closed in this task: the panel draws nothing rather
@@ -167,12 +173,10 @@ export function ReviewView({ artifacts, cycle }: ReviewViewProps): JSX.Element |
     const parsed = parseDossier(manifest.data)
     if (parsed === null) {
       return (
-        <Panel title="Binding review" read={asApiRead(manifest)}>
+        <Panel title={words.title} read={asApiRead(manifest)}>
           {() => (
             <p className="panel__error" role="status">
-              The dossier manifest at {dossier.receipt.receipt_id} did not parse as one. The
-              binding's record is that receipt's bytes, and this panel draws no second spelling of
-              them.
+              {words.unparsed(dossier.receipt.receipt_id)}
             </p>
           )}
         </Panel>
@@ -188,17 +192,19 @@ export function ReviewView({ artifacts, cycle }: ReviewViewProps): JSX.Element |
       parsed.handovers.map((entry) => [entry.feedback_id, entry]),
     )
     return (
-      <Panel title="Binding review" read={asApiRead(manifest)}>
+      <Panel title={words.title} read={asApiRead(manifest)}>
         {() => (
           <>
             <RecordList>
               <li className="record">
-                <span className="record__name">Binding</span>
+                <span className="record__name">{words.binding}</span>
                 <span className="record__detail">
-                  input {parsed.input_version_id} → output {parsed.output_version_id}
+                  {words.inputOutput(parsed.input_version_id, parsed.output_version_id)}
                 </span>
-                <span className="record__detail">marked draft {parsed.marked_receipt_id}</span>
-                <span className="record__detail">clean draft {parsed.clean_receipt_id}</span>
+                <span className="record__detail">
+                  {words.markedDraft(parsed.marked_receipt_id)}
+                </span>
+                <span className="record__detail">{words.cleanDraft(parsed.clean_receipt_id)}</span>
               </li>
               {parsed.opinions.map((opinion) => (
                 <OpinionRow
@@ -211,12 +217,9 @@ export function ReviewView({ artifacts, cycle }: ReviewViewProps): JSX.Element |
               ))}
             </RecordList>
             {parsed.unresolved.length === 0 ? (
-              <p>No unresolved opinions: every supported opinion is answered in this round.</p>
+              <p>{words.noUnresolved}</p>
             ) : (
-              <p>
-                {parsed.unresolved.length} opinion(s) stay unresolved as explicit tasks — the rows
-                above name what is owed.
-              </p>
+              <p>{words.unresolvedCount(parsed.unresolved.length)}</p>
             )}
           </>
         )}
@@ -227,13 +230,13 @@ export function ReviewView({ artifacts, cycle }: ReviewViewProps): JSX.Element |
   // The manifest has not landed yet: the frame's own pending and error
   // states say so, and the receipt line is what the panel can already draw.
   return (
-    <Panel title="Binding review" read={asApiRead(manifest)}>
+    <Panel title={words.title} read={asApiRead(manifest)}>
       {() => (
         <RecordList>
           <li className="record">
-            <span className="record__name">Dossier manifest</span>
+            <span className="record__name">{words.dossierManifest}</span>
             <span className="record__detail">{dossier.receipt.receipt_id}</span>
-            <span className="record__detail">binds {dossier.receipt.relative_path}</span>
+            <span className="record__detail">{words.binds(dossier.receipt.relative_path)}</span>
           </li>
         </RecordList>
       )}

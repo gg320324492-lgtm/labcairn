@@ -57,18 +57,16 @@ export const API_PATHS = {
   issueKeys: '/trajectory/issue-keys',
   /** One review round's opinions, with their suggestions and verdicts. */
   reviewOpinions: '/review/opinions',
-  /** The paper projects this workspace holds, oldest first. */
-  projects: '/projects',
   /** The revision rounds this workspace holds, newest first. */
   reviewRounds: '/review/rounds',
   /** Whether the workspace authorises a real-model suggestion run. */
   reviewAuthorisation: '/review/authorisation',
   /** One review round's manuscript, in the anchors' own numbering. */
   reviewManuscript: '/review/manuscript',
-  /** One suggestion the model proposed, as a record and not a decision. */
-  reviewSuggestion: '/review/suggestion',
   /** Run the suggestion loop over one version's pending opinions. */
   reviewSuggest: '/review/suggest',
+  /** What a crash left undone in one revision loop's publication, by the loop's receipt. */
+  revisionInterrupted: '/revision/interrupted',
   /** The reviewer's verdict on one opinion's suggestion. */
   reviewDecision: '/review/decision',
   /** Apply the stored, approved set and close the round. */
@@ -643,4 +641,19 @@ export function guidanceRulePublishPath(ruleId: string): string {
 /** The retraction of one rule's sharing, leaving the rule itself standing. */
 export function guidanceRuleRetractPath(ruleId: string): string {
   return API_PATHS.guidanceRuleRetract.replace('{rule_id}', encodeURIComponent(ruleId))
+}
+
+/**
+ * What a crash left undone in one revision loop's publication.
+ *
+ * **The loop is named by its receipt.** The route refuses a read without one —
+ * an interrupted publication belongs to the loop that opened it, and a loop is
+ * addressed by its import receipt, so a read without the receipt is a read of
+ * nothing. The receipt is the one required query parameter; the read is a
+ * read, so it carries no token.
+ */
+export function revisionInterruptedPath(receiptId: string): string {
+  return `${API_PATHS.revisionInterrupted}?${new URLSearchParams({
+    receipt_id: receiptId,
+  }).toString()}`
 }

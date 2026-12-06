@@ -49,6 +49,8 @@ import {
   pptSearchPath,
   trajectorySearchPath,
 } from '../api/paths'
+import { usePanelWords } from '../app/englishState'
+import type { PanelWords } from '../app/strings'
 import { Panel, RecordList } from './Panel'
 import type { PanelRead } from './usePanelRead'
 import { usePanelRead } from './usePanelRead'
@@ -87,6 +89,7 @@ function SourceBlock({
   readonly note: string
   readonly answer: SourceAnswer
 }): JSX.Element {
+  const words = usePanelWords().multiSource
   return (
     <section aria-label={title}>
       {/* The source's name is a label, not a second panel heading: the
@@ -95,17 +98,18 @@ function SourceBlock({
       <p className="panel__subtitle">{title}</p>
       <p className="panel__note">{note}</p>
       {answer.kind === 'idle' ? (
-        <p className="panel__status">No question has been asked yet.</p>
+        <p className="panel__status">{words.idle}</p>
       ) : answer.kind === 'pending' ? (
         <p className="panel__pending" role="status">
-          Searching…
+          {words.searching}
         </p>
       ) : answer.kind === 'failed' ? (
         <p className="panel__error" role="status">
-          The service did not answer this source: {answer.message}
+          {words.sourceFailed}
+          {answer.message}
         </p>
       ) : answer.hits.length === 0 ? (
-        <p className="panel__status">Nothing in this index matched.</p>
+        <p className="panel__status">{words.noMatch}</p>
       ) : (
         <RecordList>
           {answer.hits.map((hit, index) => (
@@ -121,8 +125,8 @@ function SourceBlock({
 }
 
 /** The text a trajectory hit matched: what was said, or what changed. */
-function trajectoryText(hit: TrajectoryHit): string {
-  return hit.comment_text ?? hit.change_text ?? hit.anchor_text ?? 'an entry with no text'
+function trajectoryText(hit: TrajectoryHit, words: PanelWords['multiSource']): string {
+  return hit.comment_text ?? hit.change_text ?? hit.anchor_text ?? words.noText
 }
 
 /**
@@ -135,28 +139,28 @@ function trajectoryText(hit: TrajectoryHit): string {
  * of the one the service resolves against the chain. The anchor the comment
  * was located at travels beside it, because it is part of the same answer.
  */
-function trajectoryLocator(hit: TrajectoryHit): string {
+function trajectoryLocator(hit: TrajectoryHit, words: PanelWords['multiSource']): string {
   const parts: string[] = []
   if (hit.entry_kind === 'comment') {
-    parts.push(hit.feedback_id === null ? 'comment' : `comment ${hit.feedback_id}`)
+    parts.push(hit.feedback_id === null ? words.comment : words.commentId(hit.feedback_id))
     if (hit.issue_key !== null) {
-      parts.push(`issue ${hit.issue_key}`)
+      parts.push(words.issue(hit.issue_key))
     }
     if (hit.anchor_text !== null) {
       parts.push(
         hit.anchor_paragraph === null
-          ? `anchored at "${hit.anchor_text}"`
-          : `anchored at "${hit.anchor_text}" (paragraph ${hit.anchor_paragraph})`,
+          ? words.anchored(hit.anchor_text)
+          : words.anchoredParagraph(hit.anchor_text, hit.anchor_paragraph),
       )
     }
   } else {
-    parts.push(hit.edit_action_id === null ? 'edit' : `edit ${hit.edit_action_id}`)
+    parts.push(hit.edit_action_id === null ? words.edit : words.editId(hit.edit_action_id))
     if (hit.change_kind !== null) {
       parts.push(hit.change_kind)
     }
   }
-  parts.push(`at ${hit.source_locator}`)
-  return parts.join(' — ')
+  parts.push(words.at(hit.source_locator))
+  return parts.join(words.separator)
 }
 
 /** The text a deck hit matched: the object's own words. */
@@ -176,18 +180,18 @@ function pptText(hit: PptHit): string {
  * note on the same slide are different things a reader may want to tell
  * apart.
  */
-function pptLocator(hit: PptHit): string {
-  const parts: string[] = [`slide ${hit.slide_no}`]
+function pptLocator(hit: PptHit, words: PanelWords['multiSource']): string {
+  const parts: string[] = [words.slide(hit.slide_no)]
   const parsed = parseLocator(hit.locator_json)
   const position = numberAt(parsed, 'position') ?? hit.object_position
   const kind = textAt(parsed, 'object_kind') ?? hit.object_kind
   if (Number.isFinite(position)) {
-    parts.push(`position ${String(position)}`)
+    parts.push(words.position(position))
   }
   if (kind !== null && kind !== '') {
-    parts.push(`a ${kind}`)
+    parts.push(words.aKind(kind))
   }
-  return parts.join(' — ')
+  return parts.join(words.separator)
 }
 
 /** The text a meeting hit matched: the record's own words. */
@@ -204,15 +208,17 @@ function meetingText(hit: MeetingHit): string {
  * index in either case — so the locator names the shape as well as the
  * place.
  */
-function meetingLocator(hit: MeetingHit): string {
-  const parts: string[] = [hit.record_format === '' ? 'record' : `a ${hit.record_format}`]
+function meetingLocator(hit: MeetingHit, words: PanelWords['multiSource']): string {
+  const parts: string[] = [
+    hit.record_format === '' ? words.record : words.aFormat(hit.record_format),
+  ]
   const parsed = parseLocator(hit.locator_json)
   const timestamp = textAt(parsed, 'timestamp') ?? hit.timestamp_label
   if (timestamp !== null && timestamp !== '') {
-    parts.push(`at ${timestamp}`)
+    parts.push(words.at(timestamp))
   }
-  parts.push(`record ${hit.record_index}`)
-  return parts.join(' — ')
+  parts.push(words.recordIndex(hit.record_index))
+  return parts.join(words.separator)
 }
 
 /** The JSON the service wrote, when it is an object this panel can read. */
@@ -250,8 +256,9 @@ function numberAt(locator: Record<string, unknown>, field: string): number | nul
  */
 function sourceAnswer<T>(
   read: PanelRead<T[]>,
-  textOf: (hit: T) => string,
-  locatorOf: (hit: T) => string,
+  textOf: (hit: T, words: PanelWords['multiSource']) => string,
+  locatorOf: (hit: T, words: PanelWords['multiSource']) => string,
+  words: PanelWords['multiSource'],
 ): SourceAnswer {
   if (read.kind === 'idle') {
     return { kind: 'idle' }
@@ -264,7 +271,7 @@ function sourceAnswer<T>(
   }
   return {
     kind: 'hits',
-    hits: read.data.map((hit) => ({ text: textOf(hit), locator: locatorOf(hit) })),
+    hits: read.data.map((hit) => ({ text: textOf(hit, words), locator: locatorOf(hit, words) })),
   }
 }
 
@@ -321,6 +328,7 @@ function IngestForm({
   const [rootId, setRootId] = useState('')
   const [resourceKey, setResourceKey] = useState('')
   const [submitted, setSubmitted] = useState<IngestInputs | null>(null)
+  const words = usePanelWords().multiSource
 
   const ready = projectId.trim() !== '' && rootId.trim() !== '' && resourceKey.trim() !== ''
 
@@ -340,7 +348,7 @@ function IngestForm({
   return (
     <section aria-label={label} className="figure-form">
       <label htmlFor={fieldId('project')}>
-        Project id
+        {words.projectId}
         <input
           id={fieldId('project')}
           value={projectId}
@@ -350,7 +358,7 @@ function IngestForm({
         />
       </label>
       <label htmlFor={fieldId('root')}>
-        Root id
+        {words.rootId}
         <input
           id={fieldId('root')}
           value={rootId}
@@ -360,7 +368,7 @@ function IngestForm({
         />
       </label>
       <label htmlFor={fieldId('resource')}>
-        Resource key
+        {words.resourceKey}
         <input
           id={fieldId('resource')}
           value={resourceKey}
@@ -376,9 +384,7 @@ function IngestForm({
       </p>
       {state.kind === 'idle' ? (
         <p className="panel__status">
-          {submitted === null
-            ? 'Nothing has been indexed from this form yet.'
-            : 'The request has been sent.'}
+          {submitted === null ? words.nothingIndexed : words.requestSent}
         </p>
       ) : state.kind === 'pending' ? (
         <p className="panel__pending" role="status">
@@ -386,7 +392,8 @@ function IngestForm({
         </p>
       ) : state.kind === 'failed' ? (
         <p className="panel__error" role="alert">
-          The service refused this ingest: {state.message}
+          {words.ingestRefused}
+          {state.message}
         </p>
       ) : (
         <p className="panel__status" role="status">
@@ -428,6 +435,7 @@ export function MultiSourceSearchView({
   const [meetingIngest, setMeetingIngest] = useState<IngestState>({ kind: 'idle' })
   const headingId = useId()
   const field = (name: string): string => `${headingId}-${name}`
+  const words = usePanelWords().multiSource
 
   // The three reads stand or fall separately, because they are three routes.
   // An empty query is no question at all: the panel refuses it here rather
@@ -464,11 +472,15 @@ export function MultiSourceSearchView({
       .then((answer) => {
         setPptIngest({
           kind: 'done',
-          summary:
-            `Indexed ${answer.objects_indexed} objects (${answer.title_objects} title, ` +
-            `${answer.body_objects} body, ${answer.notes_objects} notes, ` +
-            `${answer.table_objects} table, ${answer.image_objects} image) from the deck; ` +
-            `${answer.limitations_recorded} limitation(s) recorded.`,
+          summary: words.deckSummary(
+            answer.objects_indexed,
+            answer.title_objects,
+            answer.body_objects,
+            answer.notes_objects,
+            answer.table_objects,
+            answer.image_objects,
+            answer.limitations_recorded,
+          ),
         })
         onChanged?.()
       })
@@ -492,10 +504,12 @@ export function MultiSourceSearchView({
       .then((answer) => {
         setMeetingIngest({
           kind: 'done',
-          summary:
-            `Indexed ${answer.records_indexed} records (${answer.entry_records} entries, ` +
-            `${answer.paragraph_records} paragraphs) from the container; ` +
-            `${answer.limitations_recorded} limitation(s) recorded.`,
+          summary: words.meetingSummary(
+            answer.records_indexed,
+            answer.entry_records,
+            answer.paragraph_records,
+            answer.limitations_recorded,
+          ),
         })
         onChanged?.()
       })
@@ -505,18 +519,13 @@ export function MultiSourceSearchView({
   }
 
   return (
-    <Panel title="Multi-source search" read={{ data: true, error: null }}>
+    <Panel title={words.title} read={{ data: true, error: null }}>
       {() => (
         <>
-          <p className="panel__note">
-            One question, asked of every index the service holds: the advisor&rsquo;s trajectory,
-            the slide decks and the meeting texts. Each source answers for itself, with the text it
-            matched and the locator that says where it came from — so a hit can be traced to its
-            version, its slide or its record without leaving the page.
-          </p>
+          <p className="panel__note">{words.note}</p>
           <div className="figure-form">
             <label htmlFor={field('query')}>
-              Search for
+              {words.searchFor}
               <input
                 id={field('query')}
                 value={query}
@@ -533,45 +542,39 @@ export function MultiSourceSearchView({
           </div>
           <p className="panel__actions">
             <button className="button" type="button" onClick={ask}>
-              Search the sources
+              {words.searchTheSources}
             </button>
           </p>
-          {trimmed === '' ? (
-            <p className="panel__status">Nothing has been asked yet: name what to search for.</p>
-          ) : null}
+          {trimmed === '' ? <p className="panel__status">{words.nothingAsked}</p> : null}
           <SourceBlock
-            title="Trajectory"
-            note="What the advisor said and what changed in answer, each at its own address in the chain."
-            answer={sourceAnswer(trajectory, trajectoryText, trajectoryLocator)}
+            title={words.trajectoryTitle}
+            note={words.trajectoryNote}
+            answer={sourceAnswer(trajectory, trajectoryText, trajectoryLocator, words)}
           />
           <SourceBlock
-            title="Slide decks"
-            note="What a slide or its notes say, at its slide and position in the deck."
-            answer={sourceAnswer(ppt, pptText, pptLocator)}
+            title={words.decksTitle}
+            note={words.decksNote}
+            answer={sourceAnswer(ppt, pptText, pptLocator, words)}
           />
           <SourceBlock
-            title="Meeting texts"
-            note="What a transcript entry or an organised paragraph says, at its record in the container."
-            answer={sourceAnswer(meeting, meetingText, meetingLocator)}
+            title={words.meetingsTitle}
+            note={words.meetingsNote}
+            answer={sourceAnswer(meeting, meetingText, meetingLocator, words)}
           />
-          <h3 className="panel__subtitle">Index new material</h3>
-          <p className="panel__note">
-            Ask the service to read a deck or a meeting container from the workspace and write its
-            objects into the search index. The body names where to read; the bytes come from the
-            workspace, through the same gate every reader uses.
-          </p>
+          <h3 className="panel__subtitle">{words.indexTitle}</h3>
+          <p className="panel__note">{words.indexNote}</p>
           <IngestForm
-            label="Ingest a slide deck"
-            buttonLabel="Ingest the deck"
-            busyLabel="Indexing the deck…"
+            label={words.ingestDeck}
+            buttonLabel={words.ingestDeckButton}
+            busyLabel={words.indexingDeck}
             state={pptIngest}
             onIngest={ingestDeck}
             fieldId={(name) => field(`ppt-ingest-${name}`)}
           />
           <IngestForm
-            label="Ingest a meeting text"
-            buttonLabel="Ingest the meeting text"
-            busyLabel="Indexing the meeting text…"
+            label={words.ingestMeeting}
+            buttonLabel={words.ingestMeetingButton}
+            busyLabel={words.indexingMeeting}
             state={meetingIngest}
             onIngest={ingestMeeting}
             fieldId={(name) => field(`meeting-ingest-${name}`)}

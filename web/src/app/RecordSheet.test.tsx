@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { forgetSessionToken } from '../api/session'
+import { FakeApi } from '../test/fakeApi'
 import { RecordSheet } from './RecordSheet'
 import { TEXT } from './strings'
 
@@ -25,6 +27,24 @@ import { TEXT } from './strings'
  */
 
 const { events, plan, artefacts, approvals } = TEXT.sheet.tabs
+
+/**
+ * The two readers the sheet mounts itself are the reused panels too, and
+ * they read `/records` when the sheet opens. The fake is installed so the
+ * sheet's test keeps its own panels answering rather than reaching the
+ * network.
+ */
+let fake: FakeApi
+
+beforeEach(() => {
+  fake = new FakeApi()
+  vi.stubGlobal('fetch', fake.fetch)
+  forgetSessionToken()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 /** A child that says which tab it was mounted in. */
 function Marked({ tab }: { readonly tab: string }): JSX.Element {

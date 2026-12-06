@@ -36,21 +36,60 @@ export interface PhaseSegment {
 }
 
 /**
- * Which declared stages stand behind each workbench phase.
+ * The two stages the revision loop runs under, named as the service names
+ * them.
+ *
+ * **They are not in the declared vocabulary.** `StageName` carries the eight
+ * stages of the report workflow (`intake` … `deliver`); the apply is a
+ * different path, and its two approval-gated effects run under these names
+ * (`src/labcairn/application/revision_loop.py`). The rail read the plan
+ * alone, so it never saw them, and the apply phase was drawn as waiting for
+ * a round that had already applied.
+ *
+ * **A literal here is a copy of a value the service owns**, so
+ * `stageFeedback.test.ts` reads that file and fails when the two spellings
+ * drift apart. A rail that silently stopped finding the apply's stages would
+ * be a rail that says a finished round is waiting.
+ */
+export const REVISION_COPY_STAGE = 'revision-copy'
+export const REVISION_PUBLICATION_STAGE = 'revision-publication'
+
+/**
+ * Which stages stand behind each workbench phase.
  *
  * The plan's stage vocabulary is the service's (`StageName`): the intake and
  * inventory stages import the material, the retrieve and evidence stages
  * locate what the comments anchor to, the propose stage generates the
- * suggestions, the draft and validate stages are the desk's review work, and
- * the deliver stage applies and publishes. A plan that names none of these
- * maps to no phase — and the bar says so rather than guessing.
+ * suggestions, and the draft and validate stages are the desk's review work.
+ * The apply phase is the revision loop's two stages, which are read from the
+ * task's runtime record rather than from the plan.
+ *
+ * **Three of the plan's names are declared and never written.** `propose`,
+ * `validate` and `deliver` are in the plan's vocabulary, so the phases that
+ * stand for them are drawn — but nothing in this tree writes a stage row
+ * under those names:
+ *
+ * - the suggestions are asked for under `suggestion` (the desk) and
+ *   `suggest` (the CLI's own command), neither of which is `propose`;
+ * - `draft` is written by the revision loop's copy, which is the apply
+ *   phase's own stage, not the review's;
+ * - `validate` and `deliver` have no writer at all — the export reads the
+ *   binding's manifest and records no stage.
+ *
+ * So those three phases stay pending however far the round gets. That is the
+ * service's state, not the rail's guess, and this module does not paper over
+ * it by mapping a phase onto a stage name the service does not use for it: a
+ * rail that reported the suggestion phase as running because an approval row
+ * named `suggestion` would be reporting a stage the plan does not have.
+ * Closing it is the service's call — one vocabulary for the suggestion's
+ * stage, and a stage the export runs — not the front end's.
  */
 const PHASE_STAGE_NAMES: Readonly<Record<WorkbenchPhase, readonly string[]>> = {
   import: ['intake', 'inventory'],
   locate: ['retrieve', 'evidence'],
   suggest: ['propose'],
   review: ['draft', 'validate'],
-  apply: [],
+  apply: [REVISION_COPY_STAGE, REVISION_PUBLICATION_STAGE],
   deliver: ['deliver'],
 }
 
@@ -70,6 +109,14 @@ const ACTIVE_STATUSES: ReadonlySet<string> = new Set(['entered', 'blocked'])
  * the task's runtime stages carry the store's record — a step the plan
  * declares but the store has not run yet is a pending stage, not a missing
  * one.
+ *
+ * **A phase that has started is not waiting.** A phase with some stages
+ * completed and the rest untouched was, until this rule, drawn as pending —
+ * so a round whose copy had landed but whose publication had not yet asked
+ * showed the apply phase as waiting, which reads as "nothing has happened
+ * here" over work the store records. Half a phase's stages done is the phase
+ * being under way, and the rail says it is active. The statuses are the
+ * service's; only the summary of them is this module's.
  */
 export function phaseSegments(plan: TaskPlan | null, state: TaskState | null): PhaseSegment[] {
   const declared: string[] = []
@@ -101,15 +148,29 @@ export function phaseSegments(plan: TaskPlan | null, state: TaskState | null): P
   }
 
   return WORKBENCH_PHASES.map((phase) => {
+    // **What the phase is said to stand for is what the service named.** The
+    // reported list is the declared subset, so a reader of `stageNames` is
+    // reading names the service has actually spoken.
     const stageNames = PHASE_STAGE_NAMES[phase].filter((name) => declared.includes(name))
     if (stageNames.length === 0) {
       return { phase, stageNames, status: 'pending' as const }
     }
-    const stageStatuses = stageNames.map((name) => statuses.get(name) ?? 'pending')
+    // **The status is read over every stage the phase stands for, not only
+    // the named ones.** A stage that has not been named yet is a stage that
+    // has not run, and leaving it out of the count made a phase with one
+    // stage done and one untouched read as complete — the apply was drawn
+    // finished after its copy landed and before its publication asked.
+    const stageStatuses = PHASE_STAGE_NAMES[phase].map((name) => statuses.get(name) ?? 'pending')
     if (stageStatuses.every((status) => COMPLETED_STATUSES.has(status))) {
       return { phase, stageNames, status: 'completed' as const }
     }
-    if (stageStatuses.some((status) => ACTIVE_STATUSES.has(status))) {
+    // A stage the service is on, or one it has finished while another has
+    // not started, both mean the phase has begun. Reading only the first
+    // would draw a half-applied round as waiting.
+    if (
+      stageStatuses.some((status) => ACTIVE_STATUSES.has(status)) ||
+      stageStatuses.some((status) => COMPLETED_STATUSES.has(status))
+    ) {
       return { phase, stageNames, status: 'active' as const }
     }
     return { phase, stageNames, status: 'pending' as const }

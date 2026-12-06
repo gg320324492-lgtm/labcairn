@@ -414,7 +414,7 @@ OpenAPI document at `/openapi.json` — is generated locally and is served.
 | Path | Destination | Evidence |
 |---|---|---|
 | Model request | The configured provider's `base_url` | `src/labcairn/providers/pydantic_models.py:122` — `return httpx.AsyncClient(transport=transport, timeout=settings.timeout_s, limits=limits)` — the only place an `httpx.AsyncClient` is **constructed** in the tree. (The other mention, `src/labcairn/providers/usage_capture.py:235` — `client = httpx.AsyncClient(transport=HttpxUsageSniffer(inner))`, is an example inside a docstring, not code.) |
-| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3353` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
+| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3401` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
 
 **There is no telemetry, no update check, no CDN fetch, no analytics, no
 font download.** `src/labcairn/sources/`, `src/labcairn/material/`,
@@ -663,7 +663,7 @@ carry no browser at all.
 **The component tests still stop at the `fetch` boundary; the browser
 witnesses no longer have to.** `web/src/test/fakeApi.ts`
 is a fake that answers `fetch`, and the workbench's own tests stub the global
-(`web/src/app/workbench.test.tsx:38` — `vi.stubGlobal('fetch', fake.fetch)`, `web/src/api/client.test.ts:18` — `vi.stubGlobal('fetch', fake.fetch)`). The
+(`web/src/app/workbench.test.tsx:41` — `vi.stubGlobal('fetch', fake.fetch)`, `web/src/api/client.test.ts:18` — `vi.stubGlobal('fetch', fake.fetch)`). The
 fake's own docstring says the point is that *the component, the client, the
 paths and the session scheme are all exercised exactly as they are in the
 browser* — which is true of the code between the screen and the wire, and

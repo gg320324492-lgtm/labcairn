@@ -58,6 +58,7 @@ import type { JSX } from 'react'
 import type { ApiRead } from '../app/useWorkbench'
 import type { ChainEdit, IssueKeys, ProjectGraph, Trajectory } from '../api/generated'
 import { issueKeysPath, trajectoryGraphPath, trajectoryPath } from '../api/paths'
+import { usePanelWords } from '../app/englishState'
 import { Panel, RecordList } from './Panel'
 import { usePanelRead } from './usePanelRead'
 
@@ -148,12 +149,13 @@ function statesFor(trajectory: Trajectory, feedbackId: string): string[] {
 
 /** One change, as the chain holds it. */
 function EditRow({ edit }: { readonly edit: ChainEdit }): JSX.Element {
+  const words = usePanelWords().trajectory
   return (
     <li className="record">
       <span className="record__name">{edit.actor_kind}</span>
-      <span className="record__detail">grade {edit.grade}</span>
-      <span className="record__detail">edge {edit.version_edge_id}</span>
-      <span className="record__detail">edit {edit.edit_action_id}</span>
+      <span className="record__detail">{words.grade(edit.grade)}</span>
+      <span className="record__detail">{words.edge(edit.version_edge_id)}</span>
+      <span className="record__detail">{words.edit(edit.edit_action_id)}</span>
     </li>
   )
 }
@@ -165,6 +167,7 @@ export function TrajectoryView({ cycle }: TrajectoryViewProps): JSX.Element {
   const [keysQuestion, setKeysQuestion] = useState<string | null>(null)
   const headingId = useId()
   const field = (name: string): string => `${headingId}-${name}`
+  const words = usePanelWords().trajectory
 
   const keys = usePanelRead<IssueKeys>(
     keysQuestion === null || keysQuestion === '' ? null : issueKeysPath(keysQuestion),
@@ -186,7 +189,7 @@ export function TrajectoryView({ cycle }: TrajectoryViewProps): JSX.Element {
     keys.kind === 'idle'
       ? {
           asked: false,
-          why: 'No project has been named, so no issue key is listed.',
+          why: words.noProjectNamed,
         }
       : keys.kind === 'answered'
         ? { asked: true, keys: keys.data }
@@ -211,10 +214,10 @@ export function TrajectoryView({ cycle }: TrajectoryViewProps): JSX.Element {
           asked: false,
           why:
             question === null
-              ? 'Nothing has been asked for yet.'
+              ? words.nothingAsked
               : question.project === ''
-                ? 'No project is named, so no versions are drawn.'
-                : 'The comments name no version, so the project was not asked about.',
+                ? words.noProjectForVersions
+                : words.noVersionNamed,
         }
       : graph.kind === 'answered'
         ? { asked: true, graph: graph.data, versions }
@@ -241,19 +244,11 @@ export function TrajectoryView({ cycle }: TrajectoryViewProps): JSX.Element {
 
   return (
     <>
-      <Panel title="Issues" read={keysPanel}>
+      <Panel title={words.issuesTitle} read={keysPanel}>
         {(answer) => (
           <>
-            <p className="panel__note">
-              The issue keys the chain holds for the project named: what there is to look at. The
-              keys are names — a key says which problem, not what the advisor wrote — so this list
-              carries no comment&rsquo;s words.
-            </p>
-            <p className="panel__note">
-              The order is the service&rsquo;s. The chain&rsquo;s rows carry no time and no
-              sequence, so the list comes in the order the service answered it, and this panel draws
-              that order and invents none of its own.
-            </p>
+            <p className="panel__note">{words.issuesNote}</p>
+            <p className="panel__note">{words.issuesOrderNote}</p>
             {answer.asked ? (
               <IssueKeyBody answer={answer.keys} onPick={pick} />
             ) : (
@@ -262,22 +257,14 @@ export function TrajectoryView({ cycle }: TrajectoryViewProps): JSX.Element {
           </>
         )}
       </Panel>
-      <Panel title="Trajectory" read={trajectoryPanel}>
+      <Panel title={words.trajectoryTitle} read={trajectoryPanel}>
         {(answer) => (
           <>
-            <p className="panel__note">
-              The advisor&rsquo;s comments, the edits that answered them, and the states of the
-              responses. The chain&rsquo;s issue keys are listed above: name one of them below, or
-              ask for the issues of the project named to see what there is.
-            </p>
-            <p className="panel__note">
-              The chain&rsquo;s rows carry no time and no sequence, so this panel shows none: the
-              comments come in the order the service answered, and the only order in the contract is
-              the accepted edges&rsquo;.
-            </p>
+            <p className="panel__note">{words.trajectoryNote}</p>
+            <p className="panel__note">{words.trajectoryOrderNote}</p>
             <div className="figure-form">
               <label htmlFor={field('issueKey')}>
-                Issue key
+                {words.issueKey}
                 <input
                   id={field('issueKey')}
                   value={issueKey}
@@ -287,7 +274,7 @@ export function TrajectoryView({ cycle }: TrajectoryViewProps): JSX.Element {
                 />
               </label>
               <label htmlFor={field('projectId')}>
-                Project id
+                {words.projectId}
                 <input
                   id={field('projectId')}
                   value={projectId}
@@ -299,28 +286,24 @@ export function TrajectoryView({ cycle }: TrajectoryViewProps): JSX.Element {
             </div>
             <p className="panel__actions">
               <button className="button" type="button" onClick={listTheIssues}>
-                List the issues
+                {words.listTheIssues}
               </button>{' '}
               <button className="button" type="button" onClick={ask}>
-                Draw the trajectory
+                {words.drawTheTrajectory}
               </button>
             </p>
             {answer.asked ? (
               <TrajectoryBody trajectory={answer.trajectory} />
             ) : (
-              <p className="panel__status">No issue has been named, so nothing has been asked.</p>
+              <p className="panel__status">{words.noIssueNamed}</p>
             )}
           </>
         )}
       </Panel>
-      <Panel title="Version graph" read={graphPanel}>
+      <Panel title={words.graphTitle} read={graphPanel}>
         {(answer) => (
           <>
-            <p className="panel__note">
-              The project&rsquo;s versions and the accepted edges between them. The contract carries
-              the versions as a set, so the order below is the display&rsquo;s and not the
-              project&rsquo;s: the only order in the contract is the edges&rsquo;.
-            </p>
+            <p className="panel__note">{words.graphNote}</p>
             {answer.asked ? (
               <GraphBody graph={answer.graph} versions={answer.versions} />
             ) : (
@@ -349,17 +332,18 @@ function IssueKeyBody({
   readonly answer: IssueKeys
   readonly onPick: (key: string) => void
 }): JSX.Element {
+  const words = usePanelWords().trajectory
   return (
     <>
-      <p className="panel__status">The chain&rsquo;s issue keys for project {answer.project_id}.</p>
+      <p className="panel__status">{words.keysFor(answer.project_id)}</p>
       {answer.issue_keys.length === 0 ? (
-        <p className="panel__status">The chain holds no keyed comment for this project.</p>
+        <p className="panel__status">{words.noKeyedComment}</p>
       ) : (
         <RecordList>
           {answer.issue_keys.map((key) => (
             <li className="record record--artefact" key={key}>
               <span className="record__name">{key}</span>
-              <span className="record__detail">issue key</span>
+              <span className="record__detail">{words.keyLabel}</span>
               <p className="panel__actions">
                 <button
                   className="button"
@@ -368,7 +352,7 @@ function IssueKeyBody({
                     onPick(key)
                   }}
                 >
-                  Draw this issue
+                  {words.drawThisIssue}
                 </button>
               </p>
             </li>
@@ -382,11 +366,12 @@ function IssueKeyBody({
 /** The comments, the edits that answered them, and the states. */
 function TrajectoryBody({ trajectory }: { readonly trajectory: Trajectory }): JSX.Element {
   const { answered, loose } = editsFor(trajectory)
+  const words = usePanelWords().trajectory
   return (
     <>
-      <h3 className="panel__subtitle">Comments</h3>
+      <h3 className="panel__subtitle">{words.comments}</h3>
       {trajectory.comments.length === 0 ? (
-        <p className="panel__status">The chain holds no comment under the issue named.</p>
+        <p className="panel__status">{words.noComment}</p>
       ) : (
         <RecordList>
           {trajectory.comments.map((comment) => {
@@ -395,15 +380,15 @@ function TrajectoryBody({ trajectory }: { readonly trajectory: Trajectory }): JS
             return (
               <li className="record record--artefact" key={comment.feedback_id}>
                 <span className="record__name">{comment.comment_text}</span>
-                <span className="record__detail">comment {comment.feedback_id}</span>
-                <span className="record__detail">issue {comment.issue_key}</span>
-                <span className="record__detail">version {comment.version_id}</span>
-                <span className="record__detail">anchor: {comment.anchor_text}</span>
+                <span className="record__detail">{words.comment(comment.feedback_id)}</span>
+                <span className="record__detail">{words.issue(comment.issue_key)}</span>
+                <span className="record__detail">{words.version(comment.version_id)}</span>
+                <span className="record__detail">{words.anchor(comment.anchor_text ?? '')}</span>
                 <span className="record__detail">
-                  states: {states.length === 0 ? 'none recorded' : states.join(', ')}
+                  {words.states(states.length === 0 ? words.noStates : states.join(', '))}
                 </span>
                 {edits.length === 0 ? (
-                  <span className="record__detail">no edit answers this comment</span>
+                  <span className="record__detail">{words.noEditAnswers}</span>
                 ) : (
                   <RecordList>
                     {edits.map((edit) => (
@@ -418,7 +403,7 @@ function TrajectoryBody({ trajectory }: { readonly trajectory: Trajectory }): JS
       )}
       {loose.length > 0 ? (
         <>
-          <h3 className="panel__subtitle">Changes the answer ties to no comment</h3>
+          <h3 className="panel__subtitle">{words.looseChanges}</h3>
           <RecordList>
             {loose.map((edit) => (
               <EditRow edit={edit} key={edit.edit_action_id} />
@@ -440,32 +425,33 @@ function GraphBody({
 }): JSX.Element {
   const held = [...graph.version_ids].sort()
   const edges = [...graph.edges].sort((left, right) => left.edge_id.localeCompare(right.edge_id))
+  const words = usePanelWords().trajectory
   return (
     <>
-      <p className="panel__status">Asked about {versions.join(', ')}.</p>
-      <h3 className="panel__subtitle">Versions</h3>
+      <p className="panel__status">{words.askedAbout(versions.join(', '))}</p>
+      <h3 className="panel__subtitle">{words.versions}</h3>
       {held.length === 0 ? (
-        <p className="panel__status">The project holds none of the versions named.</p>
+        <p className="panel__status">{words.holdsNone}</p>
       ) : (
         <RecordList>
           {held.map((versionId) => (
             <li className="record" key={versionId}>
-              <span className="record__name">version {versionId}</span>
+              <span className="record__name">{words.version(versionId)}</span>
             </li>
           ))}
         </RecordList>
       )}
-      <h3 className="panel__subtitle">Accepted edges</h3>
+      <h3 className="panel__subtitle">{words.acceptedEdges}</h3>
       {edges.length === 0 ? (
-        <p className="panel__status">No accepted edge joins the versions named.</p>
+        <p className="panel__status">{words.noEdge}</p>
       ) : (
         <RecordList>
           {edges.map((edge) => (
             <li className="record" key={edge.edge_id}>
               <span className="record__name">
-                {`${edge.parent_version_id} \u2192 ${edge.child_version_id}`}
+                {words.edgeArrow(edge.parent_version_id, edge.child_version_id)}
               </span>
-              <span className="record__detail">edge {edge.edge_id}</span>
+              <span className="record__detail">{words.edge(edge.edge_id)}</span>
             </li>
           ))}
         </RecordList>

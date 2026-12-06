@@ -33,6 +33,7 @@ import type {
   GuidanceRule,
   GuidanceRuleVerdictBody,
   Health,
+  InterruptedPublication,
   IssueData,
   IssueKeys,
   IssueRecordBody,
@@ -199,6 +200,8 @@ export interface FakeApiState {
   meetingHits: MeetingHit[]
   /** The ledger's records for this task. */
   records: EvidenceRecord[]
+  /** The publication a crash left undone in one revision loop, by its receipt. */
+  interrupted: InterruptedPublication
   /** The pilot's issues, as the listing route serves them. */
   issues: IssueData[]
 }
@@ -786,6 +789,38 @@ export function recordsFixture(): EvidenceRecord[] {
   ]
 }
 
+/** The receipt of the revision loop whose publication the fake left undone. */
+export const INTERRUPTED_RECEIPT_ID = '0193f0a1-0000-7000-8000-0000000000e1'
+
+/**
+ * The publication a crash left undone in that loop.
+ *
+ * Built from the generated type, so a change in the service's model breaks
+ * this fixture at compile time rather than at a reader's convenience.
+ */
+export function interruptedFixture(): InterruptedPublication {
+  return {
+    operation_id: '0193f0a1-0000-7000-8000-0000000000e2',
+    import_receipt: {
+      receipt_id: INTERRUPTED_RECEIPT_ID,
+      task_id: TASK_ID,
+      source_id: '0193f0a1-0000-7000-8000-0000000000b1',
+      source_root_id: '0193f0a1-0000-7000-8000-0000000000b2',
+      source_key: 'sources/winter-core.pdf',
+      relative_path: 'reports/winter.md',
+      original_sha256: 'b'.repeat(64),
+      size_bytes: 512,
+      imported_at: '2026-10-20T09:00:00+00:00',
+    },
+    copy_key: 'staging/winter.md',
+    publication_key: 'reports/winter.md',
+    manifest_key: 'manifests/winter.json',
+    publication_artifact_id: '0193f0a1-0000-7000-8000-0000000000e3',
+    import_artifact_id: '0193f0a1-0000-7000-8000-0000000000e4',
+    edited_sha256: 'd'.repeat(64),
+  }
+}
+
 /** The issue the fake serves as open, with the two numbers recorded. */
 export const OPEN_ISSUE_ID = 'issue-pilot-method'
 
@@ -953,6 +988,7 @@ export function initialState(): FakeApiState {
     pptHits: pptHitsFixture(),
     meetingHits: meetingHitsFixture(),
     records: recordsFixture(),
+    interrupted: interruptedFixture(),
     issues: issuesFixture(),
   }
 }
@@ -1359,6 +1395,17 @@ export class FakeApi {
   /** How long a grant takes to answer, in milliseconds. */
   grantDelayMs = 0
 
+  /**
+   * How long the project graph takes to answer, in milliseconds.
+   *
+   * **A slow answer is a state the panels must survive**, and the test
+   * runner is slower than this machine: a helper that waited on a string the
+   * trajectory panel also draws resolved before the graph's own answer
+   * landed. This field lets a test hold the graph back on purpose, so the
+   * race is exercised here rather than discovered on a runner.
+   */
+  graphDelayMs = 0
+
   /** The route table, keyed by path. */
   private readonly routes: Map<string, () => unknown>
 
@@ -1616,6 +1663,24 @@ export class FakeApi {
       return this.retractTheRule(path)
     }
 
+    // The publication a crash left undone belongs to one revision loop, and
+    // the loop is addressed by its import receipt — the service refuses a
+    // read that names none, and refuses one it does not hold the same way.
+    if (method === 'GET' && path.startsWith('/revision/interrupted')) {
+      const query = new URLSearchParams(path.split('?')[1] ?? '')
+      const receipt = query.get('receipt_id') ?? ''
+      if (receipt === this.state.interrupted.import_receipt.receipt_id) {
+        return jsonResponse(200, this.state.interrupted)
+      }
+      return jsonResponse(403, {
+        reason: 'identifier_not_found',
+        message:
+          `the record holds no interrupted publication for the loop receipt ` +
+          `${JSON.stringify(receipt)}. A loop that is not interrupted, or was ` +
+          'never opened, names nothing to resolve or replay.',
+      })
+    }
+
     // The review round's own reads and its verdict. They answer only when a
     // test has asked for them (`reviewReadsAnswer`); until then a request
     // falls through to the route table and is answered 404, which is what
@@ -1855,6 +1920,11 @@ export class FakeApi {
     }
 
     if (method === 'GET' && path.startsWith('/trajectory/graph')) {
+      if (this.graphDelayMs > 0) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, this.graphDelayMs)
+        })
+      }
       return this.answerTheGraph(path)
     }
 

@@ -1557,20 +1557,21 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "docs/acceptance/electron-install-drill-2026-12-05.md": 3,
     # The web interface's own Chinese strings: the owner ruled the
     # interface Chinese-primary on 2026-12-05, so the screen, the stage
-    # bar, the manuscript list and the apply screen carry the product's
-    # own words, and their witnesses hold those words. The repository
-    # around them stays English.
+    # bar, the manuscript list, the apply screen and the record sheet's
+    # reused panels carry the product's own words, and their witnesses
+    # hold those words. The repository around them stays English.
     "web/src/app/MotionPreference.test.tsx": 4,
     "web/src/app/SettingsPopover.test.tsx": 4,
     "web/src/app/SettingsPopover.tsx": 4,
     "web/src/app/RecordSheet.tsx": 2,
     "web/src/app/TopBar.tsx": 4,
     "web/src/app/opinionStanding.test.ts": 5,
+    "web/src/app/panelWords.test.tsx": 6,
     "web/src/app/reportVerdict.test.tsx": 2,
     "web/src/app/router.test.tsx": 2,
     "web/src/app/router.ts": 2,
-    "web/src/app/strings.test.ts": 3,
-    "web/src/app/strings.ts": 21,
+    "web/src/app/strings.test.ts": 4,
+    "web/src/app/strings.ts": 22,
     "web/src/app/workbench.test.tsx": 2,
     "web/src/styles/views/delivery.css": 5,
     "web/src/styles/views/import.css": 4,
@@ -1579,13 +1580,16 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/styles/views/stage-bar.css": 2,
     "web/src/views/DeliveryCenterView.test.tsx": 11,
     "web/src/views/DeliveryCenterView.tsx": 5,
+    "web/src/views/EventsView.tsx": 4,
     "web/src/views/ImportView.test.tsx": 4,
     "web/src/views/ImportView.tsx": 5,
     "web/src/views/ManuscriptListView.test.tsx": 6,
     "web/src/views/ManuscriptListView.tsx": 4,
+    "web/src/views/Panel.tsx": 4,
     "web/src/views/ReviewDeskView.tsx": 2,
     "web/src/views/StageFeedbackBar.test.tsx": 8,
     "web/src/views/VersionSelect.test.tsx": 2,
+    "web/src/views/panelRefusal.test.tsx": 8,
     "web/src/views/reviewDeskModel.test.ts": 8,
     # Two records quote the product's own Chinese as evidence: the built
     # screens' strings against a live service, and the installed shell's

@@ -37,6 +37,8 @@ import {
   analysisBody,
 } from '../api/paths'
 import type { ApiRead } from '../app/useWorkbench'
+import { usePanelWords } from '../app/englishState'
+import type { PanelWords } from '../app/strings'
 import { Panel } from './Panel'
 
 /** How long the question stays answerable. */
@@ -92,33 +94,37 @@ function approvalExpiry(): string {
 }
 
 /** The operator's own parameters, or the reason this form cannot state them. */
-function parametersOf(form: FigureForm, source: SourceView): Record<string, unknown> | string {
+function parametersOf(
+  form: FigureForm,
+  source: SourceView,
+  words: PanelWords['figure'],
+): Record<string, unknown> | string {
   let extra: unknown
   try {
     extra = JSON.parse(form.parameters)
   } catch (error) {
-    return `the operator's parameters are not JSON: ${String(error)}`
+    return words.notJson(String(error))
   }
   if (typeof extra !== 'object' || extra === null || Array.isArray(extra)) {
-    return "the operator's parameters must be one JSON object"
+    return words.notObject
   }
   if ('selection' in extra) {
     // The selection is built from the fields above; a second one in the JSON
     // would be a second answer to the same question, and the approval would
     // bind whichever one this page happened to spread last.
-    return 'the parameters must not carry a selection: the fields above state it'
+    return words.carriesSelection
   }
   const columns = form.columns
     .split(',')
     .map((column) => column.trim())
     .filter((column) => column !== '')
   if (columns.length === 0) {
-    return 'name at least one column'
+    return words.nameColumn
   }
   const start = Number(form.start)
   const end = Number(form.end)
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) {
-    return 'the rows must be whole numbers with start at least 1 and end at least start'
+    return words.rowsWhole
   }
   return {
     ...(extra as Record<string, unknown>),
@@ -137,6 +143,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
   const [action, setAction] = useState<ActionState>(IDLE)
   const headingId = useId()
   const field = (name: keyof FigureForm): string => `${headingId}-${name}`
+  const words = usePanelWords().figure
 
   const change = (patch: Partial<FigureForm>): void => {
     setForm({ ...form, ...patch })
@@ -147,7 +154,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
   }
 
   const onAsk = (source: SourceView): void => {
-    const parameters = parametersOf(form, source)
+    const parameters = parametersOf(form, source, words)
     if (typeof parameters === 'string') {
       setAction({ ...IDLE, refusal: parameters })
       return
@@ -176,10 +183,10 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
 
   const onDraw = (source: SourceView): void => {
     if (action.asked === null || action.asked === '') {
-      setAction({ ...IDLE, refusal: 'ask for consent first: a figure runs under an approval' })
+      setAction({ ...IDLE, refusal: words.askFirst })
       return
     }
-    const parameters = parametersOf(form, source)
+    const parameters = parametersOf(form, source, words)
     if (typeof parameters === 'string') {
       setAction({ ...IDLE, refusal: parameters })
       return
@@ -204,23 +211,19 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
   }
 
   return (
-    <Panel title="Figure" read={sources}>
+    <Panel title={words.title} read={sources}>
       {(items) => {
         const source = items.find((item) => item.source.source_id === form.sourceId) ?? null
         return (
           <>
-            <p className="panel__note">
-              A figure is a consent question and a run: ask, grant it in the Approval panel, then
-              draw. The approval covers the material, the operator, its parameters and the
-              recipe&rsquo;s path.
-            </p>
+            <p className="panel__note">{words.note}</p>
             {items.length === 0 ? (
-              <p className="panel__note">This task is bound to no material.</p>
+              <p className="panel__note">{words.noMaterial}</p>
             ) : (
               <>
                 <div className="figure-form">
                   <label htmlFor={field('sourceId')}>
-                    Material
+                    {words.material}
                     <select
                       id={field('sourceId')}
                       value={form.sourceId}
@@ -228,7 +231,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                         change({ sourceId: event.target.value })
                       }}
                     >
-                      <option value="">Choose a source</option>
+                      <option value="">{words.chooseSource}</option>
                       {items.map((item) => (
                         <option key={item.source.source_id} value={item.source.source_id}>
                           {item.source.display_name} ({item.resource_key})
@@ -237,7 +240,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     </select>
                   </label>
                   <label htmlFor={field('rootId')}>
-                    Source root
+                    {words.sourceRoot}
                     <input
                       id={field('rootId')}
                       value={form.rootId}
@@ -247,7 +250,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     />
                   </label>
                   <label htmlFor={field('columns')}>
-                    Columns
+                    {words.columns}
                     <input
                       id={field('columns')}
                       value={form.columns}
@@ -257,7 +260,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     />
                   </label>
                   <label htmlFor={field('start')}>
-                    First row
+                    {words.firstRow}
                     <input
                       id={field('start')}
                       inputMode="numeric"
@@ -268,7 +271,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     />
                   </label>
                   <label htmlFor={field('end')}>
-                    Last row
+                    {words.lastRow}
                     <input
                       id={field('end')}
                       inputMode="numeric"
@@ -279,7 +282,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     />
                   </label>
                   <label htmlFor={field('missing')}>
-                    Missing cells
+                    {words.missingCells}
                     <select
                       id={field('missing')}
                       value={form.missing}
@@ -292,7 +295,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     </select>
                   </label>
                   <label htmlFor={field('operatorId')}>
-                    Operator
+                    {words.operator}
                     <input
                       id={field('operatorId')}
                       value={form.operatorId}
@@ -302,7 +305,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     />
                   </label>
                   <label htmlFor={field('recipe')}>
-                    Recipe
+                    {words.recipe}
                     <input
                       id={field('recipe')}
                       value={form.recipe}
@@ -312,7 +315,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     />
                   </label>
                   <label htmlFor={field('parameters')}>
-                    Operator parameters (JSON, without the selection)
+                    {words.parameters}
                     <textarea
                       id={field('parameters')}
                       value={form.parameters}
@@ -333,7 +336,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                       }
                     }}
                   >
-                    {action.busy === 'ask' ? 'Asking…' : 'Ask for consent'}
+                    {action.busy === 'ask' ? words.asking : words.askForConsent}
                   </button>{' '}
                   <button
                     className="button"
@@ -345,20 +348,20 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                       }
                     }}
                   >
-                    {action.busy === 'draw' ? 'Drawing…' : 'Draw the figure'}
+                    {action.busy === 'draw' ? words.drawing : words.drawTheFigure}
                   </button>
                 </p>
                 {action.asked !== null ? (
                   <p className="panel__status" role="status">
-                    Approval <code>{action.asked}</code> is pending. Grant it in the Approval panel,
-                    then draw.
+                    {words.pendingBefore} <code>{action.asked}</code> {words.pendingAfter}
                   </p>
                 ) : null}
               </>
             )}
             {action.refusal !== null ? (
               <p className="panel__error" role="status">
-                The service refused that: {action.refusal}
+                {words.refused}
+                {action.refusal}
               </p>
             ) : null}
             {action.drawn !== null ? (
@@ -366,11 +369,11 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                 <p>
                   <strong>{action.drawn.result_kind}</strong>{' '}
                   {action.drawn.figure_receipt === null
-                    ? '— no figure (the operator\u2019s result is not one)'
+                    ? words.noFigure
                     : `— ${action.drawn.figure_receipt.relative_path}`}
                 </p>
                 <p className="record__detail">
-                  The derivation is recorded in {action.drawn.manifest_receipt.relative_path}.
+                  {words.derivation(action.drawn.manifest_receipt.relative_path)}
                 </p>
               </div>
             ) : null}

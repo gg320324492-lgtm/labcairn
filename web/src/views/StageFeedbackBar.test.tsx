@@ -73,8 +73,9 @@ describe('the workbench phases', () => {
     expect(segments[0]).toMatchObject({ status: 'completed', stageNames: ['intake', 'inventory'] })
     expect(segments[1]).toMatchObject({ status: 'active', stageNames: ['retrieve', 'evidence'] })
     expect(segments[2]).toMatchObject({ status: 'pending', stageNames: ['propose'] })
-    // The workbench's apply phase has no declared stage yet — it is the
-    // delivery centre's own act — and it says so rather than borrowing one.
+    // The apply phase is the revision loop's, and the loop has not run in
+    // this fixture: the plan declares none of its stages, so the phase has
+    // no stage to read and says so rather than borrowing one.
     expect(segments[4]).toMatchObject({ status: 'pending', stageNames: [] })
 
     // The plan's steps carry the service's own derivation of status; the bar

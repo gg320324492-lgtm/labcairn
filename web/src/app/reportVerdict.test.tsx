@@ -54,6 +54,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import type { Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
+import { englishLayerOn } from '../test/englishLayer'
 import { FakeApi } from '../test/fakeApi'
 import { ProposalsView } from '../views/ProposalsView'
 import { TEXT } from './strings'
@@ -121,6 +122,8 @@ function contractFields(typeName: string): {
 }
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()

@@ -18,9 +18,11 @@
  * left, the choice on the right, and under the row only what the row
  * cannot show: the one sentence under 建议来源 that says what leaves the
  * machine when the external model is chosen and what the stand-in writes
- * when it is not; the one line under 英文对照 that says the layer is not in
- * effect yet and what it will cover; and the reason 外部模型 cannot be
- * chosen, when this workspace authorises no model.
+ * when it is not; the one line under 英文对照 that says what the layer
+ * covers — the panels behind 记录 — and what it does not — the four
+ * screens, which stay Chinese, and the service's own words, which are
+ * quoted; and the reason 外部模型 cannot be chosen, when this workspace
+ * authorises no model.
  *
  * **Three of the four are remembered; the fourth is the desk's own
  * choice.** The theme, the motion and the English layer are preferences of

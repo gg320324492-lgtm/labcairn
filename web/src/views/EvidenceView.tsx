@@ -36,6 +36,7 @@ import type { JSX } from 'react'
 import type { ApiRead } from '../app/useWorkbench'
 import { combineReads } from '../app/useWorkbench'
 import type { GateResult, TaskPlan, TaskStep } from '../api/generated'
+import { usePanelWords } from '../app/englishState'
 import { Panel, RecordList } from './Panel'
 
 /**
@@ -93,31 +94,32 @@ function GateStatement({
 }): JSX.Element {
   const judged = gate.considered ?? []
   const findings = gate.findings
+  const words = usePanelWords().evidence
   return (
     <>
-      <h3 className="panel__subtitle">The gate&rsquo;s verdict on the last report</h3>
+      <h3 className="panel__subtitle">{words.gateVerdict}</h3>
       <p className="panel__status">
-        The evidence gate{' '}
+        {words.gateSubject}{' '}
         <strong className={`record__flag record__flag--${gate.passed ? 'passed' : 'failed'}`}>
-          {gate.passed ? 'passed' : 'did not pass'}
+          {gate.passed ? words.passed : words.didNotPass}
         </strong>{' '}
-        over {judged.length} record(s).
+        {words.gateOver(judged.length)}
       </p>
       <RecordList>
         <li className="record">
-          <span className="record__name">judged</span>
+          <span className="record__name">{words.judged}</span>
           <span className="record__detail">
-            {judged.length === 0 ? '(none)' : judged.join(', ')}
+            {judged.length === 0 ? words.none : judged.join(', ')}
           </span>
         </li>
         <li className="record">
-          <span className="record__name">unjudged</span>
+          <span className="record__name">{words.unjudged}</span>
           <span className="record__detail">
-            {unjudged.length === 0 ? '(none)' : unjudged.join(', ')}
+            {unjudged.length === 0 ? words.none : unjudged.join(', ')}
           </span>
         </li>
         <li className="record">
-          <span className="record__name">findings</span>
+          <span className="record__name">{words.findings}</span>
           <span className="record__detail">{findings.length}</span>
         </li>
       </RecordList>
@@ -138,20 +140,18 @@ function GateStatement({
 
 export function EvidenceView({ plan, steps, verdict }: EvidenceViewProps): JSX.Element {
   const both = combineReads(plan, steps)
+  const words = usePanelWords().evidence
   return (
-    <Panel title="Evidence" read={both}>
+    <Panel title={words.title} read={both}>
       {([declared, runtime]) => {
         const stage = declared.steps.find((entry) => entry.stage === EVIDENCE_STAGE) ?? null
         const ran = runtime.filter((step) => step.stage.name === EVIDENCE_STAGE)
         return (
           <>
-            <p className="panel__note">
-              The status of the task&rsquo;s evidence work: how far the declared workflow has got
-              through its evidence stage, and what the runtime stages named evidence recorded.
-            </p>
+            <p className="panel__note">{words.note}</p>
             {stage !== null ? (
               <p className="panel__status">
-                Declared stage <strong>{stage.stage}</strong> is{' '}
+                {words.declaredStage} <strong>{stage.stage}</strong> {words.stageIs}{' '}
                 <strong className={`record__flag record__flag--${stage.status}`}>
                   {stage.status}
                 </strong>
@@ -160,11 +160,11 @@ export function EvidenceView({ plan, steps, verdict }: EvidenceViewProps): JSX.E
                   : ''}
               </p>
             ) : (
-              <p className="panel__status">The declared workflow has no evidence stage.</p>
+              <p className="panel__status">{words.noEvidenceStage}</p>
             )}
             {ran.length > 0 ? (
               <>
-                <h3 className="panel__subtitle">Runtime stages named evidence</h3>
+                <h3 className="panel__subtitle">{words.runtimeStages}</h3>
                 <RecordList>
                   {ran.map((step) => (
                     <li className="record" key={step.stage.stage_id ?? step.stage.run_id}>
@@ -174,7 +174,7 @@ export function EvidenceView({ plan, steps, verdict }: EvidenceViewProps): JSX.E
                       >
                         {step.stage.status ?? 'unknown'}
                       </span>
-                      <span className="record__detail">attempt {step.attempt}</span>
+                      <span className="record__detail">{words.attempt(step.attempt)}</span>
                       {step.stage.blocked_reason !== undefined &&
                       step.stage.blocked_reason !== null ? (
                         <span className="record__detail">{step.stage.blocked_reason}</span>
@@ -187,14 +187,9 @@ export function EvidenceView({ plan, steps, verdict }: EvidenceViewProps): JSX.E
             {verdict.kind === 'judged' ? (
               <GateStatement gate={verdict.gate} unjudged={verdict.unjudged} />
             ) : verdict.kind === 'refused' ? (
-              <p className="panel__status">
-                The last report render was refused, so the service&rsquo;s own sentence is the
-                reason and no verdict was sent.
-              </p>
+              <p className="panel__status">{words.refused}</p>
             ) : (
-              <p className="panel__status">
-                No report has been rendered from this page yet, so there is no gate verdict to show.
-              </p>
+              <p className="panel__status">{words.noRender}</p>
             )}
           </>
         )

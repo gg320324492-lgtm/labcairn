@@ -6,6 +6,7 @@ import { API_PATHS } from '../api/paths'
 import type { SourceView } from '../api/generated'
 import type { ApiRead } from '../app/useWorkbench'
 import { forgetSessionToken } from '../api/session'
+import { englishLayerOn } from '../test/englishLayer'
 import { FakeApi } from '../test/fakeApi'
 import { FigureView } from './FigureView'
 
@@ -29,6 +30,8 @@ import { FigureView } from './FigureView'
 const SOURCE_ID = '0193f0a1-0000-7000-8000-0000000000b1'
 
 let fake: FakeApi
+
+englishLayerOn()
 
 beforeEach(() => {
   fake = new FakeApi()

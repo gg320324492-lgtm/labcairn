@@ -113,6 +113,10 @@ describe('the route scanner', () => {
     expect(routes.has('/session')).toBe(true)
     expect(routes.has('/task')).toBe(true)
     expect(routes.has('/artifacts/{param}/content')).toBe(true)
+    // The interrupted-publication read, named here as well as through
+    // `API_PATHS`: the ledger's reader asks it with a receipt, and a route
+    // the service stopped declaring would 404 into an empty-looking panel.
+    expect(routes.has('/revision/interrupted')).toBe(true)
     // Routes the workbench never asks for. Without these, a scanner that
     // had somehow learned only the paths in `paths.ts` would pass.
     expect(routes.has('/events')).toBe(true)
