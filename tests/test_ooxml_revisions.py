@@ -37,6 +37,7 @@ from __future__ import annotations
 import hashlib
 import io
 import sys
+import threading
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1887,3 +1888,166 @@ def test_a_marked_changes_filename_mints_no_revision_event() -> None:
     assert material.problems == ()
     assert len(material.texts) == 1
     assert material.texts[0].text == sentence
+
+
+# --------------------------------------------------------------------------- #
+# the heading levels
+# --------------------------------------------------------------------------- #
+
+
+def _styled(text: str, properties: str) -> str:
+    """One paragraph carrying ``properties`` as its own ``w:pPr``."""
+    return f"<w:p><w:pPr>{properties}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+
+def _style(
+    style_id: str,
+    *,
+    name: str | None = None,
+    outline: str | None = None,
+    based_on: str | None = None,
+) -> str:
+    """One ``w:style`` element, carrying only the properties it is given."""
+    inner = ""
+    if name is not None:
+        inner += f'<w:name w:val="{name}"/>'
+    if based_on is not None:
+        inner += f'<w:basedOn w:val="{based_on}"/>'
+    if outline is not None:
+        inner += f'<w:pPr><w:outlineLvl w:val="{outline}"/></w:pPr>'
+    return f'<w:style w:type="paragraph" w:styleId="{style_id}">{inner}</w:style>'
+
+
+def _styles_part(*styles: str) -> bytes:
+    """A styles part holding the given styles."""
+    return f'<w:styles xmlns:w="{W}">{"".join(styles)}</w:styles>'.encode()
+
+
+def test_a_heading_level_is_read_from_the_paragraphs_own_properties() -> None:
+    """``Heading1`` is level 1, ``Heading2`` is level 2, and body text is ``None``.
+
+    **What breaks it:** reading the level from the text rather than from
+    ``w:pPr`` — the second paragraph says "Methods" in body text and must
+    stay ``None`` — or not reading the style at all, which makes every
+    paragraph ``None``. The ``Title`` style is a style Word's outline does
+    not hold, so it is ``None`` too, and so is a paragraph with no
+    properties at all.
+    """
+    data = _docx_bytes(
+        _document(
+            _styled("Introduction", '<w:pStyle w:val="Heading1"/>')
+            + "<w:p><w:r><w:t>Methods</w:t></w:r></w:p>"
+            + _styled("Methods", '<w:pStyle w:val="Heading2"/>')
+            + _styled("A paper's title", '<w:pStyle w:val="Title"/>')
+            + "<w:p/>"
+        )
+    )
+    document = read_document(data)
+    assert document.problems == ()
+    assert document.paragraphs == ("Introduction", "Methods", "Methods", "A paper's title", "")
+    assert document.heading_levels == (1, None, 2, None, None)
+
+
+def test_a_style_whose_outline_level_says_so_is_a_heading() -> None:
+    """A style's own ``w:outlineLvl``, its built-in name and ``w:basedOn`` are read.
+
+    **What breaks it:** reading only the value of ``w:pStyle``. A localised
+    Word names the style ``1`` and puts ``heading 1`` in its ``w:name``; a
+    custom style states its level as ``w:outlineLvl``; a style derived from
+    a heading inherits the level through ``w:basedOn``; and a paragraph's
+    own ``w:outlineLvl`` beats its style, with the value ``9`` saying body
+    text. A reader that counted ``9`` as a tenth level would put body text
+    into an outline.
+    """
+    data = _docx_bytes(
+        _document(
+            _styled("Introduction", '<w:pStyle w:val="1"/>')
+            + _styled("Part one", '<w:pStyle w:val="Part"/>')
+            + _styled("Results", '<w:pStyle w:val="ChapterTitle"/>')
+            + _styled("Discussion", '<w:pStyle w:val="Part"/><w:outlineLvl w:val="2"/>')
+            + _styled("Appendix", '<w:pStyle w:val="Heading1"/><w:outlineLvl w:val="9"/>')
+            + _styled("A note", '<w:pStyle w:val="Deep"/>')
+            + _styled("A caption", '<w:pStyle w:val="Loose"/>')
+            + _styled("Methods", '<w:pStyle w:val="Heading3"/>')
+        ),
+        extra_parts={
+            "word/styles.xml": _styles_part(
+                _style("1", name="heading 1"),
+                _style("Part", outline="0"),
+                _style("ChapterTitle", name="Chapter Title", based_on="Heading2"),
+                _style("Heading2", name="heading 2", outline="1"),
+                _style("Deep", outline="8"),
+                _style("Loose", based_on="Normal"),
+            )
+        },
+    )
+    document = read_document(data)
+    assert document.problems == ()
+    assert document.heading_levels == (1, 1, 2, 3, None, 9, None, 3)
+
+
+def test_a_document_with_no_headings_reports_no_level(
+    corpus: dict[str, RevisionDocument],
+) -> None:
+    """Every paragraph of a document with no heading in it is ``None``.
+
+    **What breaks it:** a reader that fabricates a level — a default of 1,
+    or a level read from the text — and a reader whose levels do not line
+    up with its paragraphs. A document this reader could not open at all
+    says the same with an empty tuple: nothing was read, so nothing is a
+    heading.
+    """
+    for name, document in corpus.items():
+        assert len(document.heading_levels) == len(document.paragraphs), name
+        assert all(level is None for level in document.heading_levels), name
+    assert read_document(b"not an archive at all").heading_levels == ()
+    assert read_document(_docx_bytes(None)).heading_levels == ()
+
+
+def test_a_styles_part_that_is_refused_is_reported_and_not_passed_over() -> None:
+    """A styles part declaring a DTD is a problem, and the rest is still read.
+
+    **What breaks it:** letting the refusal pass in silence. The document
+    would then read as one in which every custom style is body text, which
+    is the difference between "we could not look" and "there was nothing
+    there" that this module exists to keep.
+    """
+    data = _docx_bytes(
+        _document(
+            _styled("Introduction", '<w:pStyle w:val="Heading1"/>')
+            + _styled("Results", '<w:pStyle w:val="ChapterTitle"/>')
+        ),
+        extra_parts={
+            "word/styles.xml": b'<!DOCTYPE styles><w:styles xmlns:w="' + W.encode() + b'"/>'
+        },
+    )
+    document = read_document(data)
+    assert [problem.code for problem in document.problems] == ["docx_part_refused"]
+    assert "word/styles.xml" in document.problems[0].detail
+    assert document.heading_levels == (1, None)
+
+
+def test_styles_based_on_each_other_in_a_circle_are_read_not_followed() -> None:
+    """A style chain that returns to itself is read, and the reader comes back.
+
+    **What breaks it:** dropping the walk's guard against a style it has
+    already visited, which leaves the reader following two styles for
+    ever. The read runs on its own thread and the test fails on a join
+    that times out, so that regression is a red test and not a run that
+    never ends.
+    """
+    data = _docx_bytes(
+        _document(_styled("Results", '<w:pStyle w:val="First"/>')),
+        extra_parts={
+            "word/styles.xml": _styles_part(
+                _style("First", name="First", based_on="Second"),
+                _style("Second", name="Second", based_on="First"),
+            )
+        },
+    )
+    read: list[RevisionDocument] = []
+    reader = threading.Thread(target=lambda: read.append(read_document(data)), daemon=True)
+    reader.start()
+    reader.join(10)
+    assert not reader.is_alive(), "the reader is still following the style chain"
+    assert read[0].heading_levels == (None,)

@@ -801,6 +801,7 @@ export type ReviewOpinions = {
 export type ReviewParagraph = {
   index: number
   text: string
+  heading_level: number | null
 }
 
 export type ReviewPreview = {

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
+import zipfile
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -29,6 +31,8 @@ from binding_support import (
     MODEL_AUTHOR,
     MOMENT,
     PARAGRAPH_TEXT,
+    ROOT_ID,
+    SECOND_PARAGRAPH_TEXT,
     BindingFixture,
     build_binding_fixture,
     feedback_id_of,
@@ -39,6 +43,10 @@ from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
 from labcairn.application.context import ApplicationContext
+from labcairn.db.materials import put_source
+from labcairn.db.models import PaperVersionRow
+from labcairn.material.ingest import ingest_bytes
+from labcairn.material.walk import _stable_source_id
 from labcairn.papers.binding import ReviewVerdict
 from labcairn.papers.feedback import record_feedback
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
@@ -286,6 +294,124 @@ def test_the_manuscript_is_read_in_the_anchor_numbering(
     anchored = {o["anchor_paragraph"] for o in located}
     indexes = {p["index"] for p in paragraphs}
     assert anchored & indexes, "an anchor lands on a paragraph the read names"
+
+
+#: The WordprocessingML namespace the headed manuscript below is written in.
+_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+
+def _headed_docx() -> bytes:
+    """A ``.docx`` whose paragraphs carry heading styles, as real bytes.
+
+    The sample the fixture binds has no heading in it, so a route that only
+    ever answers the sample can only ever show body text. This is the
+    smallest document that makes the difference visible: a heading at each
+    of two levels, with a body paragraph under each.
+    """
+    paragraphs = (
+        '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+        "<w:r><w:t>Introduction</w:t></w:r></w:p>"
+        f"<w:p><w:r><w:t>{PARAGRAPH_TEXT}</w:t></w:r></w:p>"
+        '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>'
+        "<w:r><w:t>Methods</w:t></w:r></w:p>"
+        f"<w:p><w:r><w:t>{SECOND_PARAGRAPH_TEXT}</w:t></w:r></w:p>"
+    )
+    document = f'<w:document xmlns:w="{_W}"><w:body>{paragraphs}</w:body></w:document>'
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Override PartName="/word/document.xml" ContentType="'
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+        '"/></Types>'
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", content_types)
+        archive.writestr("word/document.xml", document)
+    return buffer.getvalue()
+
+
+def _add_headed_version(fixture: BindingFixture) -> str:
+    """A second version of the fixture's project, whose bytes carry headings.
+
+    The source row and the version row are written through the writers the
+    fixture itself uses, against the same project, so the route reads this
+    version the way it reads the sample.
+    """
+    key = "headed.docx"
+    path = fixture.source_dir / key
+    path.write_bytes(_headed_docx())
+    session = fixture.context.store.session
+    ingested = ingest_bytes(
+        path.read_bytes(),
+        relative_path=f"materials/{key}",
+        display_name=key,
+        ingested_at=MOMENT,
+        source_id=_stable_source_id(ROOT_ID, key),
+    )
+    put_source(session, ingested.source)
+    session.commit()
+    version_id = "ver-headed"
+    session.add(
+        PaperVersionRow(
+            version_id=version_id,
+            project_id=fixture.project_id,
+            source_id=str(ingested.source.source_id),
+            source_content_sha256=ingested.source.content_sha256,
+            version_label_raw=key,
+            stage_candidate="advisor_reviewed",
+            status="resolved",
+            created_at=MOMENT,
+        )
+    )
+    session.commit()
+    return version_id
+
+
+def test_the_manuscript_route_carries_the_heading_level(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """``GET /review/manuscript`` answers each paragraph with the level the file gave it.
+
+    **What breaks it:** a route that drops the field, or a model that does
+    not carry it. The desk would then be asked to draw an outline from a
+    wire that has nothing to draw one from, and the refusal would be
+    silent: every paragraph would read as body text.
+    """
+    version_id = _add_headed_version(fixture)
+    wired, token = client
+    response = wired.get(
+        "/review/manuscript",
+        params={"project_id": fixture.project_id, "version_id": version_id},
+        headers=_headers(token),
+    )
+    assert response.status_code == 200, response.text
+    paragraphs = response.json()["paragraphs"]
+    assert [(p["index"], p["heading_level"]) for p in paragraphs] == [
+        (1, 1),
+        (2, None),
+        (3, 2),
+        (4, None),
+    ]
+    assert paragraphs[1]["text"] == PARAGRAPH_TEXT
+
+
+def test_a_manuscript_with_no_headings_carries_no_level(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """The sample's three paragraphs are body text, and each says so with ``null``.
+
+    **What breaks it:** a reader that fabricates a level where the file
+    gives none. Three body paragraphs would arrive as three headings, and
+    the desk would draw an outline of nothing — the column of numbers the
+    design refused.
+    """
+    # The fixture's session ends its transaction here, before the service's
+    # forked sessions ask for the write lock.
+    fixture.context.store.session.commit()
+    wired, token = client
+    manuscript = _manuscript(wired, token, fixture)
+    assert [p["heading_level"] for p in manuscript["paragraphs"]] == [None, None, None]
 
 
 # --------------------------------------------------------------------------- #

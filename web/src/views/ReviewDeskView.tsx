@@ -3,12 +3,14 @@
  * advisor's opinions against the manuscript.
  *
  * **The three columns are one job, seen from three sides.** The left column
- * is the opinions' navigation; the middle is the manuscript as paragraphs;
- * the right is the opinion on the desk, its suggested rewrite, its ground,
- * and the four verdicts a person may record. What the desk holds is where
- * the reader is — which opinion is up, which filter the list shows, what
- * can be taken back — and not the material itself: the material is the
- * round's answer, and the round is read by the frame and handed in.
+ * is the opinions' navigation, under the manuscript's outline when the
+ * manuscript has headings and alone when it has none (see `OutlineBlock`);
+ * the middle is the manuscript as paragraphs; the right is the opinion on
+ * the desk, its suggested rewrite, its ground, and the four verdicts a
+ * person may record. What the desk holds is where the reader is — which
+ * opinion is up, which filter the list shows, what can be taken back — and
+ * not the material itself: the material is the round's answer, and the round
+ * is read by the frame and handed in.
  *
  * **The two columns meet at the paragraph.** The contract promises that an
  * opinion's `anchor_paragraph` and a manuscript paragraph's `index` are the
@@ -49,8 +51,13 @@ import { runnableSuggestionSource, useSuggestionSource } from '../app/suggestion
 import type { ReviewRound } from '../app/useReviewRound'
 import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
-import type { ReviewOpinion, ReviewVerdict } from './reviewContract'
-import { opinionAnchoredAt, opinionSummary, paragraphInView } from './reviewContract'
+import type { OutlineEntry, ReviewOpinion, ReviewVerdict } from './reviewContract'
+import {
+  opinionAnchoredAt,
+  opinionSummary,
+  outlineEntries,
+  paragraphInView,
+} from './reviewContract'
 import {
   anchorRange,
   nextOpenOpinion,
@@ -342,23 +349,84 @@ function OpinionRow({
 }
 
 /**
+ * The manuscript's outline: its headings, in document order, at their levels.
+ *
+ * **A manuscript with no headings gets no outline, and nothing saying so.**
+ * An outline of nothing would be a column of numbers (ui-spec §7.1), so the
+ * block is not drawn at all and the left column is the opinion list alone —
+ * what it was before the wire carried a level. A manuscript with headings
+ * gets the outline above the opinion list, and the opinion list under it.
+ *
+ * **A click is a move and not a verdict.** Choosing an entry puts its
+ * paragraph at the top of the pane and marks both the entry and the
+ * paragraph it named; the opinion on the desk does not change, because a
+ * heading is not an opinion.
+ */
+function OutlineBlock({
+  entries,
+  current,
+  onGo,
+}: {
+  readonly entries: readonly OutlineEntry[]
+  readonly current: number | null
+  readonly onGo: (entry: OutlineEntry) => void
+}): JSX.Element {
+  return (
+    <nav className="review-desk__outline" aria-label={TEXT.review.outline}>
+      <header className="review-desk__outline-head">
+        <h2 className="review-desk__title">{TEXT.review.outline}</h2>
+      </header>
+      <ol className="review-desk__outline-list">
+        {entries.map((entry) => (
+          <li
+            key={entry.index}
+            className={cx(
+              'review-desk__outline-item',
+              `review-desk__outline-item--level-${entry.level}`,
+            )}
+          >
+            <button
+              type="button"
+              className={cx(
+                'review-desk__outline-button',
+                entry.index === current && 'review-desk__outline-button--current',
+              )}
+              aria-current={entry.index === current ? 'true' : undefined}
+              onClick={() => {
+                onGo(entry)
+              }}
+            >
+              {entry.text}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
+/**
  * One manuscript paragraph, marked when it is the one on the desk.
  *
  * **The mark belongs to the current opinion and to no other.** Only the
  * paragraph the current opinion is anchored to carries a number and only its
  * anchored text is marked, so a mark on every opinion is not a thing that can
- * happen by accident.
+ * happen by accident. The outline's own mark is a different one and says
+ * nothing about the opinion: the paragraph an outline entry was last
+ * chosen for carries its number, so a reader sees where the outline went.
  */
 function ParagraphRow({
   index,
   text,
   active,
+  located,
   range,
   measured,
 }: {
   readonly index: number
   readonly text: string
   readonly active: boolean
+  readonly located: boolean
   readonly range: { readonly start: number; readonly end: number } | null
   readonly measured: (element: HTMLParagraphElement | null) => void
 }): JSX.Element {
@@ -366,7 +434,11 @@ function ParagraphRow({
     <p
       ref={measured}
       data-paragraph-index={index}
-      className={cx('review-desk__paragraph', active && 'review-desk__paragraph--active')}
+      className={cx(
+        'review-desk__paragraph',
+        active && 'review-desk__paragraph--active',
+        located && 'review-desk__paragraph--located',
+      )}
     >
       <span className="review-desk__paragraph-number">{index}</span>
       {active && range !== null ? (
@@ -640,6 +712,15 @@ export function ReviewDeskView({
 }: ReviewDeskViewProps): JSX.Element {
   const { opinions, manuscript, actions, setActions } = round
   const [activeId, setActiveId] = useState<string | null>(null)
+  // Where the outline last went, and the manuscript it went into: null when
+  // the reader has not used it, or chose an opinion since. An index names a
+  // different paragraph in another manuscript, so a jump into a manuscript
+  // that is no longer on the desk marks nothing.
+  const [jump, setJump] = useState<{
+    readonly sha256: string
+    readonly index: number
+  } | null>(null)
+  const located = jump !== null && jump.sha256 === manuscript.sha256 ? jump.index : null
   const [filter, setFilter] = useState<OpinionFilter>('all')
   const [posting, setPosting] = useState(false)
   const [refusal, setRefusal] = useState<{
@@ -673,14 +754,12 @@ export function ReviewDeskView({
     [opinions, actions],
   )
   const allDecided = opinions.opinions.length > 0 && openCount === 0
+  const outline = useMemo(() => outlineEntries(manuscript.paragraphs), [manuscript.paragraphs])
 
-  /** Put the opinion's paragraph at the top of the pane. */
-  const scrollToOpinion = useCallback((opinion: ReviewOpinion): void => {
-    if (opinion.anchor_paragraph === null) {
-      return
-    }
+  /** Put the paragraph at the top of the pane. */
+  const scrollToParagraph = useCallback((index: number): void => {
     const pane = paneRef.current
-    const row = rowsRef.current.get(opinion.anchor_paragraph)
+    const row = rowsRef.current.get(index)
     if (pane === null || row === undefined) {
       return
     }
@@ -691,13 +770,34 @@ export function ReviewDeskView({
     programmaticScroll.current = false
   }, [])
 
+  /** Put the opinion's paragraph at the top of the pane. */
+  const scrollToOpinion = useCallback(
+    (opinion: ReviewOpinion): void => {
+      if (opinion.anchor_paragraph === null) {
+        return
+      }
+      scrollToParagraph(opinion.anchor_paragraph)
+    },
+    [scrollToParagraph],
+  )
+
   /** Make an opinion the current one, and bring its paragraph into view. */
   const select = useCallback(
     (opinion: ReviewOpinion): void => {
       setActiveId(opinion.feedback_id)
+      setJump(null)
       scrollToOpinion(opinion)
     },
     [scrollToOpinion],
+  )
+
+  /** Bring a heading's paragraph into view, and mark where the outline went. */
+  const goTo = useCallback(
+    (entry: OutlineEntry): void => {
+      setJump({ sha256: manuscript.sha256, index: entry.index })
+      scrollToParagraph(entry.index)
+    },
+    [manuscript.sha256, scrollToParagraph],
   )
 
   // The decision column starts at its top when the opinion on the desk
@@ -1020,90 +1120,98 @@ export function ReviewDeskView({
 
   return (
     <section className="review-desk" aria-label={TEXT.review.label} onKeyDown={onDeskKeyDown}>
-      <nav className="review-desk__list" aria-label={TEXT.review.opinions}>
-        <header className="review-desk__list-head">
-          <h2 className="review-desk__title">
-            {TEXT.review.opinions}
-            <span className="review-desk__count">
-              {TEXT.review.count(opinions.opinions.length)}
-            </span>
-          </h2>
-          <div className="review-desk__filters" role="group" aria-label={TEXT.review.filter}>
-            <button
-              type="button"
-              className={cx('review-desk__filter', filter === 'all' && 'review-desk__filter--on')}
-              aria-pressed={filter === 'all'}
-              onClick={() => {
-                showFilter('all')
-              }}
-            >
-              {TEXT.review.all}
-            </button>
-            <button
-              type="button"
-              className={cx('review-desk__filter', filter === 'open' && 'review-desk__filter--on')}
-              aria-pressed={filter === 'open'}
-              onClick={() => {
-                showFilter('open')
-              }}
-            >
-              {TEXT.review.openCount(openCount)}
-            </button>
-          </div>
-        </header>
-
-        {visible.length === 0 ? (
-          <div className="review-desk__none">
-            <p className="review-desk__none-title">
-              {opinions.opinions.length === 0 ? TEXT.review.noOpinions : TEXT.review.noneOpen}
-            </p>
-            {allDecided ? (
-              <p className="review-desk__none-why">
-                {TEXT.review.noneOpenWhy(opinions.opinions.length)}
-              </p>
-            ) : null}
-            <div className="review-desk__none-actions">
-              {allDecided ? (
-                <button type="button" className="button" onClick={onOpenApply}>
-                  {TEXT.review.applyAndExport}
-                </button>
-              ) : null}
-              {filter === 'open' ? (
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    showFilter('all')
-                  }}
-                >
-                  {TEXT.review.showAll}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : (
-          <ol className="review-desk__opinions" ref={listRef} onKeyDown={onListKeyDown}>
-            {visible.map((opinion) => (
-              <OpinionRow
-                key={opinion.feedback_id}
-                opinion={opinion}
-                ordinal={opinions.opinions.indexOf(opinion) + 1}
-                active={opinion.feedback_id === active?.feedback_id}
-                standing={standingVerdict(opinion, actions)}
-                onSelect={() => {
-                  select(opinion)
+      <div className="review-desk__left">
+        {outline.length > 0 ? (
+          <OutlineBlock entries={outline} current={located} onGo={goTo} />
+        ) : null}
+        <nav className="review-desk__list" aria-label={TEXT.review.opinions}>
+          <header className="review-desk__list-head">
+            <h2 className="review-desk__title">
+              {TEXT.review.opinions}
+              <span className="review-desk__count">
+                {TEXT.review.count(opinions.opinions.length)}
+              </span>
+            </h2>
+            <div className="review-desk__filters" role="group" aria-label={TEXT.review.filter}>
+              <button
+                type="button"
+                className={cx('review-desk__filter', filter === 'all' && 'review-desk__filter--on')}
+                aria-pressed={filter === 'all'}
+                onClick={() => {
+                  showFilter('all')
                 }}
-              />
-            ))}
-          </ol>
-        )}
+              >
+                {TEXT.review.all}
+              </button>
+              <button
+                type="button"
+                className={cx(
+                  'review-desk__filter',
+                  filter === 'open' && 'review-desk__filter--on',
+                )}
+                aria-pressed={filter === 'open'}
+                onClick={() => {
+                  showFilter('open')
+                }}
+              >
+                {TEXT.review.openCount(openCount)}
+              </button>
+            </div>
+          </header>
 
-        <DataSourceNote
-          round={round.round}
-          roundFromService={round.roundFromService === true}
-          fromService={round.fromService === true}
-        />
-      </nav>
+          {visible.length === 0 ? (
+            <div className="review-desk__none">
+              <p className="review-desk__none-title">
+                {opinions.opinions.length === 0 ? TEXT.review.noOpinions : TEXT.review.noneOpen}
+              </p>
+              {allDecided ? (
+                <p className="review-desk__none-why">
+                  {TEXT.review.noneOpenWhy(opinions.opinions.length)}
+                </p>
+              ) : null}
+              <div className="review-desk__none-actions">
+                {allDecided ? (
+                  <button type="button" className="button" onClick={onOpenApply}>
+                    {TEXT.review.applyAndExport}
+                  </button>
+                ) : null}
+                {filter === 'open' ? (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      showFilter('all')
+                    }}
+                  >
+                    {TEXT.review.showAll}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <ol className="review-desk__opinions" ref={listRef} onKeyDown={onListKeyDown}>
+              {visible.map((opinion) => (
+                <OpinionRow
+                  key={opinion.feedback_id}
+                  opinion={opinion}
+                  ordinal={opinions.opinions.indexOf(opinion) + 1}
+                  active={opinion.feedback_id === active?.feedback_id}
+                  standing={standingVerdict(opinion, actions)}
+                  onSelect={() => {
+                    select(opinion)
+                  }}
+                />
+              ))}
+            </ol>
+          )}
+
+          <DataSourceNote
+            round={round.round}
+            roundFromService={round.roundFromService === true}
+            fromService={round.fromService === true}
+          />
+        </nav>
+      </div>
 
       <article className="review-desk__manuscript" aria-label={TEXT.review.manuscript}>
         <header className="review-desk__manuscript-head">
@@ -1118,6 +1226,7 @@ export function ReviewDeskView({
               index={paragraph.index}
               text={paragraph.text}
               active={paragraph.index === activeParagraph}
+              located={paragraph.index === located}
               range={
                 paragraph.index === activeParagraph && active !== null
                   ? anchorRange(active, paragraph.text)

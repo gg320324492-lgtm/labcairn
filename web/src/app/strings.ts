@@ -226,6 +226,7 @@ export const TEXT = {
   review: {
     label: '审阅台',
     opinions: '意见',
+    outline: '大纲',
     count: (total: number): string => `${total} 条`,
     filter: '意见筛选',
     all: '全部',
