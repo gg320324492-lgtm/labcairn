@@ -168,6 +168,108 @@
   font-size: var(--labcairn-text-caption);
 }
 
+/* --- The quiet inline verdict control ------------------------------------
+ *
+ * One small trigger sits at the foot of every row, in the list's quietest
+ * ink, and the four verdicts exist only while that row's menu is open. The
+ * trigger is never hidden: it is a button in the tab order at rest, and the
+ * row's hover, its focus and its open menu are what raise it. The row is a
+ * two-column grid — the row's own button, then the trigger — so nothing
+ * reserves room for the trigger and no text can run underneath it; the menu
+ * spans both columns on a row of its own, in the row's flow, so the scroll
+ * container never clips it. */
+
+.review-desk__opinion-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--labcairn-space-2);
+}
+
+/* Pointing at the trigger, or tabbing to it, is pointing at the row. */
+.review-desk__opinion-row:has(
+    .review-desk__inline-trigger:hover,
+    .review-desk__inline-trigger:focus-visible
+  )
+  .review-desk__opinion-button {
+  background: var(--labcairn-fill);
+}
+
+.review-desk__inline-trigger {
+  min-height: 24px;
+  margin-bottom: var(--labcairn-space-3);
+  padding: 0 var(--labcairn-space-2);
+  border: 0;
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: var(--labcairn-ink-3);
+  font: inherit;
+  font-size: var(--labcairn-text-caption);
+  line-height: var(--labcairn-line-tight);
+  cursor: pointer;
+}
+
+.review-desk__opinion:hover .review-desk__inline-trigger,
+.review-desk__inline-trigger:focus-visible,
+.review-desk__inline-trigger[aria-expanded='true'] {
+  color: var(--labcairn-accent-ink);
+}
+
+.review-desk__inline-trigger:disabled {
+  cursor: not-allowed;
+}
+
+.review-desk__inline-menu {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  margin: 0 var(--labcairn-space-3) var(--labcairn-space-3);
+  padding: var(--labcairn-space-1);
+  border: 1px solid var(--labcairn-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-surface);
+  box-shadow: var(--labcairn-shadow-popover);
+}
+
+.review-desk__inline-verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: 0;
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.review-desk__inline-verdict:hover:not(:disabled) {
+  background: var(--labcairn-fill);
+}
+
+/* The verdict that already stands is marked by a check and by its weight,
+ * so the mark is not carried by colour alone. */
+.review-desk__inline-verdict::before {
+  content: '';
+  width: 1em;
+}
+
+.review-desk__inline-verdict[aria-checked='true'] {
+  font-weight: var(--labcairn-weight-bold);
+}
+
+.review-desk__inline-verdict[aria-checked='true']::before {
+  content: '\2713';
+}
+
+.review-desk__inline-verdict:disabled {
+  color: var(--labcairn-ink-3);
+  cursor: not-allowed;
+}
+
 /* A verdict chip is always read with its word; the hue is the second
  * carrier, never the only one. */
 .review-desk__chip {

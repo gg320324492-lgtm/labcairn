@@ -270,6 +270,11 @@ export const TEXT = {
       rejected: '已拒绝',
       needs_evidence: '待补证据',
     },
+    // The quiet inline control on an opinion row: one small trigger per row,
+    // and the four verdicts only while that row's menu is open.
+    inlineFor: (ordinal: number): string => `处理意见 ${ordinal}`,
+    inlineMenu: (ordinal: number): string => `为意见 ${ordinal} 选择处理方式`,
+    inlineVerdict: (ordinal: number, label: string): string => `意见 ${ordinal}：${label}`,
     // What each choice means, said under the buttons.
     meanOpen: '选择一种处理方式；决定后可以撤销。',
     meanAccepted: '已接受：应用时会把这处改写写入文稿。',
