@@ -83,7 +83,9 @@ describe('the interrupted-publication reader', () => {
     // The service's answer, drawn by the fields the contract carries. A
     // panel that stopped asking `/revision/interrupted` would never draw it.
     expect(
-      await screen.findByText(PANELS_EN.interrupted.operation('0193f0a1-0000-7000-8000-0000000000e2')),
+      await screen.findByText(
+        PANELS_EN.interrupted.operation('0193f0a1-0000-7000-8000-0000000000e2'),
+      ),
     ).toBeDefined()
     expect(screen.getByText(PANELS_EN.interrupted.copyKey('staging/winter.md'))).toBeDefined()
     expect(screen.getByText(PANELS_EN.interrupted.status)).toBeDefined()

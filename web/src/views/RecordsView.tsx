@@ -125,7 +125,9 @@ function InterruptedBody({
         <span className="record__detail">
           {words.publicationArtifact(publication.publication_artifact_id)}
         </span>
-        <span className="record__detail">{words.importArtifact(publication.import_artifact_id)}</span>
+        <span className="record__detail">
+          {words.importArtifact(publication.import_artifact_id)}
+        </span>
         <span className="record__detail">{words.edited(publication.edited_sha256)}</span>
       </li>
     </RecordList>

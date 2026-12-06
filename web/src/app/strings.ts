@@ -1278,9 +1278,11 @@ export const PANELS: PanelWords = {
     note: '一次崩溃留下的、无法确认是否落地的发布。服务按循环的 import receipt 查一次：中断的发布属于开启它的那个循环，而循环由它的 import receipt 命名。',
     receiptLabel: '循环的 import receipt',
     ask: '查这一次发布',
-    notAsked: '还没有命名循环的 receipt。填一个 import receipt，服务会回答这个循环有没有中断的发布。',
+    notAsked:
+      '还没有命名循环的 receipt。填一个 import receipt，服务会回答这个循环有没有中断的发布。',
     status: '中断：记录无法说明这次发布是否已经落地。',
-    noInterruption: (receipt) => `这个 receipt（${receipt}）没有中断的发布：循环是安静的，或者这个 receipt 不被记录持有。`,
+    noInterruption: (receipt) =>
+      `这个 receipt（${receipt}）没有中断的发布：循环是安静的，或者这个 receipt 不被记录持有。`,
     serviceSays: '服务说：',
     operation: (id) => `操作 ${id}`,
     importReceipt: (id) => `导入 receipt ${id}`,
@@ -1728,9 +1730,11 @@ export const PANELS_EN: PanelWords = {
     note: 'What a crash left undone in one revision loop’s publication, and the record cannot say whether it landed. The service answers for one receipt: an interrupted publication belongs to the loop that opened it, and a loop is named by its import receipt.',
     receiptLabel: 'The loop’s import receipt',
     ask: 'Ask about this publication',
-    notAsked: 'No loop receipt is named yet. Name an import receipt and the service will say whether that loop holds an interrupted publication.',
+    notAsked:
+      'No loop receipt is named yet. Name an import receipt and the service will say whether that loop holds an interrupted publication.',
     status: 'Interrupted: the record cannot say whether this publication landed.',
-    noInterruption: (receipt) => `No interrupted publication for receipt ${receipt}: the loop is quiet, or the record does not hold that receipt.`,
+    noInterruption: (receipt) =>
+      `No interrupted publication for receipt ${receipt}: the loop is quiet, or the record does not hold that receipt.`,
     serviceSays: 'The service says: ',
     operation: (id) => `operation ${id}`,
     importReceipt: (id) => `import receipt ${id}`,
