@@ -79,6 +79,7 @@ from labcairn.application import (
     ApplicationRefusal,
     ApplicationRefusedError,
     ClaimRequest,
+    ClaimVerified,
     ReportRequest,
     attest_claim,
     create_task,
@@ -220,6 +221,22 @@ def _a_quotation_claim(context: ApplicationContext) -> str:
     return str(recorded.record.evidence_id)
 
 
+def _verify_the_quotation_claim(context: ApplicationContext, evidence_id: str) -> ClaimVerified:
+    """Complete a claim's kind suite over the note's sentence.
+
+    A claim is held to C1 and C2 (the kind-suite rule, 2026-12-06). The
+    surfaces name one check per call, so this is two calls: C1's pass is
+    committed and its move refused for the check still missing, and C2's call
+    completes the suite and moves the record. The helper returns the second
+    call's result, which is the one that carries the move.
+    """
+    _assert_refused(
+        lambda: verify_claim(context, evidence_id, check=CheckKind.C1, now=_MOMENT),
+        ApplicationRefusal.VERIFICATION_REFUSED,
+    )
+    return verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+
+
 def _assert_refused(
     call: Callable[[], object], reason: ApplicationRefusal
 ) -> ApplicationRefusedError:
@@ -262,7 +279,7 @@ def test_a_drifted_claim_is_made_claimable_again(env: StoreEnv, workspace_root: 
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
     record = load_record(context.store.session.connection(), evidence_id)
     assert record is not None
     assert record.status is VerificationStatus.VERIFIED_BY_RULE
@@ -300,7 +317,7 @@ def test_the_relocation_moves_the_binding_and_not_only_the_status(
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
     notes_id = _source_id(context, "notes.md")
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
     before_binding = _the_anchor_binding(context, evidence_id)
 
     _move_the_material(workspace_root)
@@ -344,18 +361,23 @@ def test_the_old_verdict_stops_counting_after_a_relocation(
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
 
     _move_the_material(workspace_root)
     _ingest(context)
     relocate_claim(context, evidence_id, now=_MOMENT)
 
-    # C3 is asked for on a claim that quotes a sentence: the rule looks for a
-    # number and finds none, so its verdict is not a pass.
+    # C1 is asked for again against the new bytes: it passes, and the move is
+    # still refused because the suite is incomplete -- the C2 pass earned
+    # against the old bytes is not the C2 verdict of these bytes. The refusal
+    # names the missing check, which is the measurement: had the old pass
+    # counted, the suite would have been complete and the record would have
+    # moved.
     error = _assert_refused(
-        lambda: verify_claim(context, evidence_id, check=CheckKind.C3, now=_MOMENT),
+        lambda: verify_claim(context, evidence_id, check=CheckKind.C1, now=_MOMENT),
         ApplicationRefusal.VERIFICATION_REFUSED,
     )
+    assert "no passing entry for c2" in str(error)
     assert "did not move" in error.detail
 
     fresh = load_record(context.store.session.connection(), evidence_id)
@@ -376,12 +398,12 @@ def test_a_relocated_claim_can_be_verified_again(env: StoreEnv, workspace_root: 
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
 
     _move_the_material(workspace_root)
     _ingest(context)
     relocate_claim(context, evidence_id, now=_MOMENT)
-    verified = verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    verified = _verify_the_quotation_claim(context, evidence_id)
 
     assert verified.record.status is VerificationStatus.VERIFIED_BY_RULE
     assert verified.record.verification_log[-1].outcome is CheckOutcome.PASS
@@ -427,7 +449,7 @@ def test_a_claim_that_has_not_drifted_is_not_relocated(env: StoreEnv, workspace_
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
 
     error = _assert_refused(
         lambda: relocate_claim(context, evidence_id, now=_MOMENT),
@@ -454,7 +476,7 @@ def test_a_material_that_has_not_been_ingested_again_is_not_relocated(
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
 
     _move_the_material(workspace_root)
     # No ingestion: the ledger's row still holds the old digest.
@@ -518,7 +540,7 @@ def test_the_report_is_written_after_the_relocation(env: StoreEnv, workspace_roo
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
     evidence_id = _a_quotation_claim(context)
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
 
     _move_the_material(workspace_root)
     _ingest(context)
@@ -537,7 +559,7 @@ def test_the_report_is_written_after_the_relocation(env: StoreEnv, workspace_roo
     assert "gate refused" in error.detail
 
     relocate_claim(context, evidence_id, now=_MOMENT)
-    verify_claim(context, evidence_id, check=CheckKind.C2, now=_MOMENT)
+    _verify_the_quotation_claim(context, evidence_id)
 
     rendered = render_report(
         context, ReportRequest(path="report", template_id="default"), now=_MOMENT

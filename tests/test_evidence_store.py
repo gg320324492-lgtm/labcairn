@@ -40,6 +40,7 @@ from labcairn.evidence.states import (
     CheckOutcome,
     EvidenceCreator,
     EvidenceKind,
+    NormalizationProfile,
     VerificationStatus,
 )
 from labcairn.evidence.store import (
@@ -329,12 +330,25 @@ def test_a_verified_record_backed_by_an_unregistered_id_is_refused(store: Store)
         extracted_span_sha256=hashlib.sha256(b"x").hexdigest(),
         source_content_hash=SHA,
         status=VerificationStatus.VERIFIED_BY_RULE,
+        # **The model's half and the store's half are different rules.** The
+        # model requires the claim's whole suite (C1+C2) to have passed, and
+        # it accepts any checker_id because a person's attestation is logged by
+        # a person's id. Both entries below satisfy the suite, so the model
+        # accepts the record; the store is what refuses the ids.
         verification_log=(
             VerificationRecord(
                 check=CheckKind.C1,
                 checker_id="a.person",
                 outcome=CheckOutcome.PASS,
                 detail="looks fine to me",
+                checked_at=NOW,
+            ),
+            VerificationRecord(
+                check=CheckKind.C2,
+                checker_id="a.person",
+                outcome=CheckOutcome.PASS,
+                detail="the words are there",
+                normalization_profile=NormalizationProfile.EXACT,
                 checked_at=NOW,
             ),
         ),
@@ -378,7 +392,8 @@ def test_verified_by_rule_needs_a_check_that_actually_passed(store: Store) -> No
 
     A record whose C1 *failed* cannot become ``verified_by_rule`` by asking
     again with no check at all: the precondition is a passing entry in the log,
-    and a refusal to run a check is not a passing entry.
+    and a refusal to run a check is not a passing entry. **The claim's suite is
+    C1+C2, so C1 failing leaves both missing** — the refusal names them.
     """
     connection, index = store
     append_record(connection, _claim(status="extracted", anchors=("a-page",)))
@@ -396,7 +411,7 @@ def test_verified_by_rule_needs_a_check_that_actually_passed(store: Store) -> No
             checks=(CheckKind.C1,),
             checked_at=NOW,
         )
-    assert "no such entry" in str(caught.value)
+    assert "no passing entry for c1, c2" in str(caught.value)
     assert _must_load(connection, "ev-1").status is VerificationStatus.EXTRACTED
 
 
@@ -446,7 +461,12 @@ def test_a_record_with_a_resolving_anchor_becomes_extracted(store: Store) -> Non
 
 
 def test_a_record_becomes_verified_by_rule_after_a_check_passes(store: Store) -> None:
-    """The passing entry is produced by running the check, not by asserting one."""
+    """The passing entry is produced by running the check, not by asserting one.
+
+    **The claim's suite is C1+C2**, so the move runs both: C1 re-hashes the
+    anchor and C2 compares the record's span with the page. The two entries
+    are what earn the status.
+    """
     connection, index = store
     append_record(connection, _claim(status="extracted", anchors=("a-page",)))
     moved = advance(
@@ -454,12 +474,16 @@ def test_a_record_becomes_verified_by_rule_after_a_check_passes(store: Store) ->
         "ev-1",
         VerificationStatus.VERIFIED_BY_RULE,
         index=index,
-        checks=(CheckKind.C1,),
+        checks=(CheckKind.C1, CheckKind.C2),
         checked_at=NOW,
     )
     assert moved.status is VerificationStatus.VERIFIED_BY_RULE
     assert any(
         entry.check is CheckKind.C1 and entry.outcome is CheckOutcome.PASS
+        for entry in moved.verification_log
+    )
+    assert any(
+        entry.check is CheckKind.C2 and entry.outcome is CheckOutcome.PASS
         for entry in moved.verification_log
     )
 
@@ -574,7 +598,7 @@ def test_two_records_about_the_same_cell_with_disagreeing_verdicts_conflict(
         "ev-a",
         VerificationStatus.VERIFIED_BY_RULE,
         index=index,
-        checks=(CheckKind.C3,),
+        checks=(CheckKind.C1, CheckKind.C3),
         checked_at=NOW,
     )
     advance(
@@ -616,7 +640,7 @@ def test_records_merely_sharing_a_background_anchor_do_not_conflict(store: Store
         "ev-a",
         VerificationStatus.VERIFIED_BY_RULE,
         index=index,
-        checks=(CheckKind.C3,),
+        checks=(CheckKind.C1, CheckKind.C3),
         checked_at=NOW,
     )
     advance(
@@ -648,7 +672,7 @@ def test_a_conflict_needs_disagreeing_verdicts_not_just_two_records(store: Store
             evidence_id,
             VerificationStatus.VERIFIED_BY_RULE,
             index=index,
-            checks=(CheckKind.C3,),
+            checks=(CheckKind.C1, CheckKind.C3),
             checked_at=NOW,
         )
     assert detect_conflicts(connection, _must_load(connection, "ev-a")) == ()

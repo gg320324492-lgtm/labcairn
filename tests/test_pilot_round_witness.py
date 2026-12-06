@@ -257,6 +257,19 @@ def _verify(workspace_root: Path, evidence_id: str, check: str) -> _Outcome:
     return _run(workspace_root, "task", "claim-verify", evidence_id, "--check", check, "--json")
 
 
+def _verify_the_claim_suite(workspace_root: Path, evidence_id: str) -> _Outcome:
+    """Complete a claim's kind suite, returning the call that moved the record.
+
+    A claim is held to C1 and C2 (the kind-suite rule, 2026-12-06), and the
+    command names one check per call. C1's pass is committed and its move
+    refused for the check still missing; the C2 call completes the suite and
+    moves the record, so that call's output is the one the witnesses assert on.
+    """
+    first = _verify(workspace_root, evidence_id, "c1")
+    assert first.returncode == EXIT_REFUSED, first.stdout + first.stderr
+    return _verify(workspace_root, evidence_id, "c2")
+
+
 def _report(workspace_root: Path) -> _Outcome:
     """Write the report, and return what the command said."""
     return _run(workspace_root, "task", "report", "--json")
@@ -373,12 +386,14 @@ def test_a_rules_pass_reaches_the_report_s_own_text(
     address = _the_first_address(workspace, ingested)
     evidence_id = _claim(workspace, source_id=ingested, address=address)
 
-    verified = _verify(workspace, evidence_id, "c1")
+    verified = _verify_the_claim_suite(workspace, evidence_id)
     assert verified.returncode == 0, verified.stderr
     record = verified.json()["record"]
     assert record["status"] == "verified_by_rule"
-    assert record["verification_log"][-1]["check"] == "c1"
+    assert record["verification_log"][-1]["check"] == "c2"
     assert record["verification_log"][-1]["outcome"] == "pass"
+    passed = {entry["check"] for entry in record["verification_log"] if entry["outcome"] == "pass"}
+    assert passed == {"c1", "c2"}, record["verification_log"]
 
     reported = _report(workspace)
     assert reported.returncode == 0, reported.stdout + reported.stderr
@@ -403,7 +418,7 @@ def test_the_gate_s_verdict_is_on_the_human_rendering(
     """
     address = _the_first_address(workspace, ingested)
     evidence_id = _claim(workspace, source_id=ingested, address=address)
-    assert _verify(workspace, evidence_id, "c1").returncode == 0
+    assert _verify_the_claim_suite(workspace, evidence_id).returncode == 0
 
     human = _report_as_text(workspace)
     assert human.returncode == 0, human.stdout + human.stderr
@@ -495,7 +510,7 @@ def test_a_rules_pass_is_the_residue_of_a_verdict(
     # And the door is still open: a rule that passes moves the record.
     passing = _the_first_address(workspace, ingested)
     other = _claim(workspace, source_id=ingested, address=passing)
-    verified = _verify(workspace, other, "c1")
+    verified = _verify_the_claim_suite(workspace, other)
     assert verified.returncode == 0, verified.stderr
     assert verified.json()["record"]["status"] == "verified_by_rule"
 
@@ -519,7 +534,7 @@ def test_a_report_over_a_moved_source_is_refused_and_writes_nothing(
     """
     address = _the_first_address(workspace, ingested)
     evidence_id = _claim(workspace, source_id=ingested, address=address)
-    assert _verify(workspace, evidence_id, "c1").returncode == 0
+    assert _verify_the_claim_suite(workspace, evidence_id).returncode == 0
 
     before = _written_revisions(workspace, task_id)
 
@@ -629,7 +644,7 @@ def test_the_round_s_chain_runs_over_the_pilot_s_own_copy(pilot_copy: Path) -> N
     address = _the_first_address(pilot_copy, PILOT_SOURCE_ID)
     evidence_id = _claim(pilot_copy, source_id=PILOT_SOURCE_ID, address=address)
 
-    verified = _verify(pilot_copy, evidence_id, "c1")
+    verified = _verify_the_claim_suite(pilot_copy, evidence_id)
     assert verified.returncode == 0, verified.stderr
     assert verified.json()["record"]["status"] == "verified_by_rule"
 
@@ -672,7 +687,7 @@ def test_the_pilot_s_own_workspace_is_untouched_by_the_witness(
     before = _the_ledger_s_own_account()
     address = _the_first_address(pilot_copy, PILOT_SOURCE_ID)
     evidence_id = _claim(pilot_copy, source_id=PILOT_SOURCE_ID, address=address)
-    assert _verify(pilot_copy, evidence_id, "c1").returncode == 0
+    assert _verify_the_claim_suite(pilot_copy, evidence_id).returncode == 0
     assert _report(pilot_copy).returncode == 0
     assert _the_ledger_s_own_account() == before, (
         "the pilot's own ledger moved; the witness was meant to run on a copy"

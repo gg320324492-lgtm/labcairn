@@ -164,7 +164,24 @@ def _claim_through_the_console(workspace: Path) -> str:
 
 
 def _verified_through_the_console(workspace: Path, evidence_id: str) -> None:
-    """Make the claim citable by a rule, through the console script."""
+    """Make the claim citable by a rule, through the console script.
+
+    A claim is held to C1 and C2 (the kind-suite rule, 2026-12-06), and the
+    command names one check per call. The first call's verdict is committed
+    and its move refused for the check still missing; the second completes
+    the suite. Both are the command a person types.
+    """
+    partial = run_cli(
+        "--workspace",
+        str(workspace),
+        "task",
+        "claim-verify",
+        evidence_id,
+        "--check",
+        "c1",
+        "--json",
+    )
+    assert partial.returncode == 3, partial.stderr
     verified = run_cli(
         "--workspace",
         str(workspace),

@@ -72,6 +72,7 @@ from labcairn.evidence.identifiers import ResolutionState, load_identifier
 from labcairn.evidence.record import EvidenceRecord, VerificationRecord
 from labcairn.evidence.states import (
     CITABLE_STATUSES,
+    KIND_CHECK_SUITES,
     CheckKind,
     CheckOutcome,
     NormalizationProfile,
@@ -953,12 +954,24 @@ def _require_precondition(
         return
 
     if target is VerificationStatus.VERIFIED_BY_RULE:
+        suite = KIND_CHECK_SUITES[record.kind]
         passing = _latest_upgrading_verdicts(record)
-        if not passing:
+        passed = {entry.check for entry in passing}
+        missing = suite - passed
+        if missing:
+            # **The kind's whole suite, not any one check.** A ``claim`` that
+            # passed C1 has been located, not quoted; a ``numeric`` record
+            # that passed C3 has its number reconciled, not its anchors
+            # re-hashed. The owner chose on 2026-12-06 that ``verified_by_rule``
+            # means the record's own kind of check has passed, so the refusal
+            # names what is missing rather than accepting the half that ran.
             raise LedgerError(
-                "Contract 2: extracted -> verified_by_rule requires a "
-                "VerificationRecord with check in {c1, c2, c3} and outcome 'pass'. "
-                "This record's log has no such entry."
+                f"Contract 2: extracted -> verified_by_rule requires a latest "
+                f"'pass' for every check the record's kind is held to "
+                f"({record.kind.value}: "
+                f"{', '.join(sorted(check.value for check in suite))}). This "
+                f"record's log has no passing entry for "
+                f"{', '.join(sorted(check.value for check in missing))}."
             )
         for entry in passing:
             if not is_registered_rule(entry.checker_id):

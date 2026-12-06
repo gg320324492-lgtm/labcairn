@@ -64,6 +64,7 @@ from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, model
 
 from labcairn.evidence.states import (
     CHECK_KINDS,
+    KIND_CHECK_SUITES,
     CheckKind,
     CheckOutcome,
     EvidenceCreator,
@@ -368,17 +369,34 @@ class EvidenceRecord(BaseModel):
 
     @model_validator(mode="after")
     def _an_upgrade_requires_the_entry_that_earned_it(self) -> Self:
-        """I3: a status may never be upgraded without appending a VerificationRecord."""
+        """I3: a status may never be upgraded without appending a VerificationRecord.
+
+        **And the entry must be the kind's own suite.** The owner decided on
+        2026-12-06 that ``verified_by_rule`` means *the record was checked for
+        what it claims*: a ``claim`` needs C1 and C2, a ``numeric`` record C1
+        and C3, a ``result`` C1 and C2 (the shape a result record has today).
+        This validator is the model's half of that rule, and the store's
+        ``_require_precondition`` is the other — the model refuses a hand-built
+        record and a hand-written JSON file, the store refuses a row written by
+        a client that never imported the model.
+        """
         if self.status is VerificationStatus.VERIFIED_BY_RULE:
-            passing = self._entries_with(checks=UPGRADING_CHECKS, outcome=CheckOutcome.PASS)
-            if not passing:
+            suite = KIND_CHECK_SUITES[self.kind]
+            passing = self._entries_with(checks=suite, outcome=CheckOutcome.PASS)
+            passed = {entry.check for entry in passing}
+            missing = suite - passed
+            if missing:
                 raise ValueError(
-                    "verified_by_rule requires a verification_log entry with check in "
-                    "{c1, c2, c3} and outcome 'pass' (ADR-0004 Contract 2). Status "
-                    "without a log entry is a schema violation (I3). Note what this "
-                    "state means: a rule confirmed a number or a structure. It does "
-                    "not mean the scientific interpretation holds — that is C4, which "
-                    "is never checked in Phase 1."
+                    f"verified_by_rule requires a verification_log entry with "
+                    f"outcome 'pass' for every check a {self.kind.value!r} record "
+                    f"is held to ({', '.join(sorted(member.value for member in suite))}), "
+                    f"and this log has no passing entry for "
+                    f"{', '.join(sorted(member.value for member in missing))} "
+                    f"(ADR-0004 Contract 2). Status without the entry that earned "
+                    f"it is a schema violation (I3). Note what this state means: a "
+                    f"rule confirmed the record against its source. It does not "
+                    f"mean the scientific interpretation holds — that is C4, which "
+                    f"is never checked in Phase 1."
                 )
             return self
 

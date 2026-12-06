@@ -59,6 +59,7 @@ from labcairn.application import (
 )
 from labcairn.db.session import create_db_engine
 from labcairn.evidence.checks.c1 import C1_CHECKER_ID
+from labcairn.evidence.checks.c2 import C2_CHECKER_ID
 from labcairn.evidence.gate import evaluate_task
 from labcairn.evidence.identifiers import (
     IdentifierError,
@@ -80,6 +81,7 @@ from labcairn.evidence.states import (
     CheckOutcome,
     EvidenceCreator,
     EvidenceKind,
+    NormalizationProfile,
     VerificationStatus,
 )
 from labcairn.evidence.store import LedgerError, advance, append_record, attest, load_record
@@ -404,6 +406,28 @@ def _c1_pass() -> VerificationRecord:
     )
 
 
+def _c2_pass() -> VerificationRecord:
+    return VerificationRecord(
+        check=CheckKind.C2,
+        checker_id=C2_CHECKER_ID,
+        outcome=CheckOutcome.PASS,
+        detail="the record quotes the source",
+        normalization_profile=NormalizationProfile.EXACT,
+        checked_at=NOW,
+    )
+
+
+def _claim_suite() -> tuple[VerificationRecord, ...]:
+    """The passes a claim's kind is held to: C1 and C2.
+
+    A record whose log holds only one of them is refused the move to
+    ``verified_by_rule`` since the kind-suite rule (2026-12-06), so a fixture
+    that wants the *identifier* rule to be what refuses the move has to carry
+    the whole suite first.
+    """
+    return (_c1_pass(), _c2_pass())
+
+
 def test_an_identifier_round_trips(ledger: Store) -> None:
     connection, _index = ledger
     put_identifier(
@@ -451,7 +475,7 @@ def test_a_record_citing_another_tasks_identifier_is_refused(ledger: Store) -> N
 def test_a_verified_record_cannot_rest_on_an_unresolved_identifier(ledger: Store) -> None:
     """The fourth clause, at the store: the refusal names the id and its state."""
     connection, index = ledger
-    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=(_c1_pass(),)))
+    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=_claim_suite()))
     with pytest.raises(LedgerError, match=r"id-1.*unresolved"):
         advance(
             connection,
@@ -497,7 +521,7 @@ def test_a_verified_record_may_rest_on_a_resolved_identifier(ledger: Store) -> N
         detail="the DOI resolves to the paper",
         resolved_at=NOW,
     )
-    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=(_c1_pass(),)))
+    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=_claim_suite()))
     moved = advance(
         connection,
         "ev-1",
@@ -527,7 +551,7 @@ def test_a_planned_proposal_may_carry_an_unresolved_identifier(ledger: Store) ->
 
 def test_the_gate_names_an_identifier_a_citable_record_rests_on(ledger: Store) -> None:
     connection, index = ledger
-    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=(_c1_pass(),)))
+    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=_claim_suite()))
     confirm_resolution(
         connection,
         "id-1",
@@ -575,7 +599,7 @@ def test_the_gate_names_an_identifier_a_citable_record_rests_on(ledger: Store) -
 
 def test_the_gate_is_quiet_about_a_resolved_identifier(ledger: Store) -> None:
     connection, index = ledger
-    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=(_c1_pass(),)))
+    append_record(connection, _claim("ev-1", identifiers=("id-1",), log=_claim_suite()))
     confirm_resolution(
         connection,
         "id-1",
@@ -891,11 +915,12 @@ def test_a_verified_record_still_needs_its_checks_beside_a_resolved_identifier(
         resolved_at=NOW,
     )
     append_record(connection, _claim("ev-1", identifiers=("id-1",)))
-    with pytest.raises(LedgerError, match="requires a VerificationRecord"):
-        # The log holds no passing entry from C1-C3, and the identifier the
-        # record cites is resolved: neither fact stands in for the other.
-        # A resolution is about where a citation points; a check is about
-        # whether the material says what the record says it does.
+    with pytest.raises(LedgerError, match="requires a latest 'pass'"):
+        # The log holds no passing entry from C1-C3 — not even the C1+C2 suite
+        # a claim is held to — and the identifier the record cites is resolved:
+        # neither fact stands in for the other. A resolution is about where a
+        # citation points; a check is about whether the material says what the
+        # record says it does.
         advance(
             connection,
             "ev-1",

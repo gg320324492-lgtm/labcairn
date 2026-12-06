@@ -79,6 +79,7 @@ from labcairn.evidence.states import (
     CheckOutcome,
     EvidenceCreator,
     EvidenceKind,
+    NormalizationProfile,
     VerificationStatus,
 )
 from labcairn.evidence.store import (
@@ -170,17 +171,25 @@ class OutsideWriter:
         check_kind: str = "c1",
         checker_id: str = "c1.source_exists",
         outcome: str = "pass",
+        seq: int = 1,
     ) -> None:
-        """Insert one ``verification_records`` row, as SQL text."""
+        """Insert one ``verification_records`` row, as SQL text.
+
+        ``seq`` is a parameter because a record's kind is held to more than
+        one check, and a writer forging a log has to land one row per check it
+        wants the model to find. The schema's unique constraint refuses two
+        rows at the same position.
+        """
         self.connection.execute(
             sql_text(
                 "INSERT INTO verification_records (evidence_id, seq, schema_version,"
                 " check_kind, checker_id, outcome, detail, checked_at,"
                 " normalization_profile)"
-                " VALUES (:eid,1,1,:kind,:cid,:outcome,'forged',:now,:profile)"
+                " VALUES (:eid,:seq,1,:kind,:cid,:outcome,'forged',:now,:profile)"
             ),
             {
                 "eid": evidence_id,
+                "seq": seq,
                 "kind": check_kind,
                 "cid": checker_id,
                 "outcome": outcome,
@@ -342,6 +351,17 @@ def test_the_store_boundary_refuses_a_verified_row_from_an_unregistered_rule(
                 detail="looks fine to me",
                 checked_at=NOW,
             ),
+            # A claim's kind is held to C1 and C2, so the model refuses a log
+            # with only C1 before the store is ever called. The second entry is
+            # what lets this record reach the store's own catalog refusal.
+            VerificationRecord(
+                check=CheckKind.C2,
+                checker_id="a.person",
+                outcome=CheckOutcome.PASS,
+                detail="the words are there, I looked",
+                normalization_profile=NormalizationProfile.EXACT,
+                checked_at=NOW,
+            ),
         ),
         created_by=EvidenceCreator.RULE,
         created_by_id="seed",
@@ -417,19 +437,27 @@ def test_the_three_refusals_do_not_add_up_to_a_closed_door(writer: OutsideWriter
     it is the most important claim in this file, so it is stated as plainly
     as the measurements allow.
 
-    **What the writer did.** Two raw INSERTs and no product code:
+    **What the writer did.** Three raw INSERTs and no product code:
 
     1. a located row whose status is ``verified_by_rule``, and
     2. a ``verification_records`` row claiming C1 concluded ``pass``, with
        ``checker_id`` ``c1.source_exists`` — an id that *is* in the registered
-       rule catalog, because the writer copied it from a real check.
+       rule catalog, because the writer copied it from a real check, and
+    3. a second ``verification_records`` row claiming C2 concluded ``pass``,
+       with ``normalization_profile`` ``exact``.
 
-    The schema accepted both: every CHECK was satisfied, and there is no
+    The second entry is what a claim's kind is held to: since the kind-suite
+    rule (2026-12-06) the model requires a latest ``pass`` for *every* check
+    the record's kind names, and a claim names C1 and C2. A writer forging a
+    log has to land one row per check; it is one INSERT more, not one
+    obstacle more.
+
+    The schema accepted all three: every CHECK was satisfied, and there is no
     trigger on these tables (the schema has none by design — revision 0005's
     own comment says triggers "would silently miss every write by anything
     else"). The store never saw the write. The model accepted the row back:
     :func:`~labcairn.evidence.store.load_record` returned a record in
-    ``verified_by_rule`` carrying one log entry.
+    ``verified_by_rule`` carrying the whole suite's entries.
 
     **And the report's gate accepted it too.** The evidence gate — the last
     thing that runs before a report says something — judged the forged record
@@ -437,9 +465,11 @@ def test_the_three_refusals_do_not_add_up_to_a_closed_door(writer: OutsideWriter
 
     **Why each of the three refusals did not stop it.**
 
-    - The **model** requires *a* passing entry. It does not require the entry
-      to be true, and it cannot: a ``VerificationRecord`` is a statement
-      about the past, and the model has nothing to compare it against.
+    - The **model** requires a latest passing entry for every check the
+      claim's kind is held to — C1 and C2 — and the writer landed both. It
+      does not require either entry to be true, and it cannot: a
+      ``VerificationRecord`` is a statement about the past, and the model has
+      nothing to compare it against.
     - The **store boundary** holds the registered-rule rule — but the writer
       used a *registered* id, so there was nothing to refuse. The store's
       rule is a rule about *which* rules may vouch, not about whether the
@@ -456,25 +486,36 @@ def test_the_three_refusals_do_not_add_up_to_a_closed_door(writer: OutsideWriter
 
     **The narrow finding this test does NOT make.** The gate does have
     powers the three refusals do not: it re-runs the checks the log records,
-    so a forged *C2* pass, or a forged C1 pass whose anchor resolves
-    nowhere, is caught as a drift finding (see
-    :func:`test_the_gate_catches_a_forged_entry_that_re_running_would_refuse`).
-    A forged **C1** pass whose anchor does resolve is not caught — because
-    re-running C1 confirms it. That is the narrow case this file measures.
+    so a forged *C2* pass (or a C1 pass whose anchor resolves nowhere) is
+    caught as a drift finding when re-running disagrees — see
+    :func:`test_the_gate_catches_a_forged_entry_that_re_running_would_refuse`.
+    Here the writer forged both suite entries and re-running *confirms* both:
+    C1 finds the anchor, and C2 finds the quoted span on the page because the
+    span copied here really is the page's text. A forgery that copies a true
+    quotation is a forgery no re-run can tell from a check that ran. That is
+    the narrow case this file measures.
     """
     writer.write_row("ev-forged", task_id="task-forged")
     writer.write_log_entry("ev-forged")
+    writer.write_log_entry(
+        "ev-forged",
+        check_kind="c2",
+        checker_id="c2.quotation_match",
+        seq=2,
+    )
     writer.connection.commit()
 
-    # 1. The schema accepted the row and the log entry.
+    # 1. The schema accepted the row and both log entries.
     assert writer.read_status("ev-forged") == "verified_by_rule"
 
     # 2. The model reads the forged row back as a real record.
     record = load_record(writer.connection, "ev-forged")
     assert record is not None
     assert record.status is VerificationStatus.VERIFIED_BY_RULE
-    assert len(record.verification_log) == 1
-    assert record.verification_log[0].checker_id == "c1.source_exists"
+    assert [entry.check for entry in record.verification_log] == [
+        CheckKind.C1,
+        CheckKind.C2,
+    ]
 
     # 3. And the report's gate passes it, with nothing to say.
     index = LabCairnIndex(writer.connection)
@@ -493,11 +534,11 @@ def test_the_gate_catches_a_forged_entry_that_re_running_would_refuse(
 ) -> None:
     """**The narrow finding.** The gate does catch forgeries it can disprove.
 
-    The previous test's forgery names C1 and cites an anchor that *does*
-    resolve, so re-running C1 confirms the forged entry and the gate has
-    nothing to say. This one is the case where the gate's own power applies:
-    the forged entry claims C2 concluded ``pass``, and re-running C2 says
-    ``fail`` — because the record's text is not the source's text.
+    The previous test's forgery names both suite entries and quotes a span the
+    page really contains, so re-running each check confirms it and the gate
+    has nothing to say. This one is the case where the gate's own power
+    applies: the forged entry claims C2 concluded ``pass``, and re-running C2
+    says ``fail`` — because the record's text is not the source's text.
 
     The gate's finding names the disagreement:
 
@@ -513,7 +554,17 @@ def test_the_gate_catches_a_forged_entry_that_re_running_would_refuse(
         task_id="task-drift",
         span="A sentence the source never said.",
     )
-    writer.write_log_entry("ev-drift", check_kind="c2", checker_id="c2.quotation_match")
+    # The claim's kind is held to C1 and C2, so a log carrying C2 alone never
+    # reaches the gate: the model refuses to read the row back. The writer
+    # lands C1 as well, which re-running confirms, so the drift the gate finds
+    # is the disagreeing C2 and nothing else.
+    writer.write_log_entry("ev-drift")
+    writer.write_log_entry(
+        "ev-drift",
+        check_kind="c2",
+        checker_id="c2.quotation_match",
+        seq=2,
+    )
     writer.connection.commit()
 
     index = LabCairnIndex(writer.connection)

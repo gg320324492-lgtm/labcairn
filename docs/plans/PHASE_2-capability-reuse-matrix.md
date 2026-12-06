@@ -183,7 +183,7 @@ Three things Phase 2 gets for free:
 
 | | |
 |---|---|
-| **Where** | `src/labcairn/evidence/record.py`, `src/labcairn/evidence/states.py:50` — `class VerificationStatus(StrEnum):` (`VerificationStatus`), `gate.py`, `store.py`, `index.py` |
+| **Where** | `src/labcairn/evidence/record.py`, `src/labcairn/evidence/states.py:52` — `class VerificationStatus(StrEnum):` (`VerificationStatus`), `gate.py`, `store.py`, `index.py` |
 | **Watched by** | `tests/test_evidence_contracts.py`, `tests/test_evidence_gate.py`, `tests/test_evidence_store.py`, `tests/test_evidence_schema.py`, `tests/test_cite_c1.py`, `tests/test_cite_c2.py`, `tests/test_cite_c3.py` |
 | **Verdict** | **reuse** |
 
@@ -265,7 +265,7 @@ would put a citable claim on an address that resolves to nothing.
 
 | | |
 |---|---|
-| **Where** | `src/labcairn/evidence/states.py:96-112` (`EvidenceCreator.MODEL_PROPOSAL`), `src/labcairn/evidence/states.py:50-76` (`VerificationStatus`, six states), `src/labcairn/evidence/record.py:363-371` (the constructor check), `src/labcairn/application/evidence.py:44` — `the same resource and the same question` |
+| **Where** | `src/labcairn/evidence/states.py:112-128` (`EvidenceCreator.MODEL_PROPOSAL`), `src/labcairn/evidence/states.py:52-77` (`VerificationStatus`, six states), `src/labcairn/evidence/record.py:363-371` (the constructor check), `src/labcairn/application/evidence.py:44` — `the same resource and the same question` |
 | **Watched by** | `tests/test_evidence_contracts.py`, `tests/test_evidence_schema.py` |
 | **Verdict** | **extend — and this is Phase 2's most important reuse** |
 

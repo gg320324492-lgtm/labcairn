@@ -226,7 +226,9 @@ def _record(
     """
     if log is None:
         if status is VerificationStatus.VERIFIED_BY_RULE:
-            log = (_entry(),)
+            # A numeric record's kind is held to C1 and C3 (the kind-suite
+            # rule, 2026-12-06), so a verified one carries both passes.
+            log = (_entry(CheckKind.C1, detail="the anchor resolves"), _entry())
         elif status is VerificationStatus.USER_ATTESTED:
             created_by = EvidenceCreator.USER
             log = (_entry(CheckKind.C1, detail="a person read it and said so"),)

@@ -37,6 +37,7 @@ from labcairn.evidence.states import (
     CheckOutcome,
     EvidenceCreator,
     EvidenceKind,
+    NormalizationProfile,
     VerificationStatus,
 )
 from labcairn.evidence.store import advance, append_record, attest, load_record
@@ -162,12 +163,17 @@ def _numeric(evidence_id: str, value: float, *, task_id: str = "task-1") -> Evid
 
 
 def _verify(connection: Connection, index: LabCairnIndex, evidence_id: str) -> None:
+    """Move a claim to ``verified_by_rule`` by running its kind's suite.
+
+    A ``claim`` is held to C1+C2 (``KIND_CHECK_SUITES``), so both run; the
+    gate then judges a record whose whole suite passed.
+    """
     advance(
         connection,
         evidence_id,
         VerificationStatus.VERIFIED_BY_RULE,
         index=index,
-        checks=(CheckKind.C1,),
+        checks=(CheckKind.C1, CheckKind.C2),
         checked_at=NOW,
     )
 
@@ -329,12 +335,24 @@ def test_a_fabricated_source_fails_the_gate(store: Store) -> None:
         extracted_span_sha256=hashlib.sha256(b"x").hexdigest(),
         source_content_hash=SHA,
         status=VerificationStatus.VERIFIED_BY_RULE,
+        # The claim's whole suite (C1+C2) passed when the rule ran; what has
+        # since become false is the source, and that is what the gate's re-run
+        # of C1 must catch. A log missing C2 would be refused by the model
+        # before the gate ever saw it.
         verification_log=(
             VerificationRecord(
                 check=CheckKind.C1,
                 checker_id="c1.source_exists",
                 outcome=CheckOutcome.PASS,
                 detail="it looked fine when the rule ran it",
+                checked_at=NOW,
+            ),
+            VerificationRecord(
+                check=CheckKind.C2,
+                checker_id="c2.quotation_match",
+                outcome=CheckOutcome.PASS,
+                detail="the words were there when the rule ran it",
+                normalization_profile=NormalizationProfile.EXACT,
                 checked_at=NOW,
             ),
         ),
@@ -493,7 +511,7 @@ def test_conflicting_numbers_fail_the_gate_and_name_both_records(store: Store) -
         "ev-a",
         VerificationStatus.VERIFIED_BY_RULE,
         index=index,
-        checks=(CheckKind.C3,),
+        checks=(CheckKind.C1, CheckKind.C3),
         checked_at=NOW,
     )
     advance(
@@ -675,7 +693,11 @@ def test_the_subset_door_keeps_the_ledger_s_order_not_the_caller_s(store: Store)
     """
     connection, index = store
     append_record(connection, _claim("ev-a"))
-    append_record(connection, _claim("ev-b", span="A second quotation, also located."))
+    # The second record quotes a substring of the page, so C2 passes for it
+    # too: the claim's suite is C1+C2, and a span the page does not contain
+    # would leave the record at ``extracted`` — which is the rule working, not
+    # the ordering property this test is about.
+    append_record(connection, _claim("ev-b", span="not greedy"))
     _verify(connection, index, "ev-a")
     _verify(connection, index, "ev-b")
 
@@ -720,7 +742,7 @@ def test_the_subset_door_still_names_the_record_a_conflict_is_with(store: Store)
         "ev-a",
         VerificationStatus.VERIFIED_BY_RULE,
         index=index,
-        checks=(CheckKind.C3,),
+        checks=(CheckKind.C1, CheckKind.C3),
         checked_at=NOW,
     )
     advance(

@@ -61,6 +61,7 @@ from labcairn.application.artifacts import list_artifacts
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.application.reports import ReportRequest, render_report
 from labcairn.db.session import create_db_engine
+from labcairn.evidence.checks.c1 import C1_CHECKER_ID
 from labcairn.evidence.checks.c3 import C3_CHECKER_ID
 from labcairn.evidence.index import LabCairnIndex
 from labcairn.evidence.record import EvidenceRecord, VerificationRecord
@@ -1160,6 +1161,19 @@ def test_a_report_that_understates_the_record_verification_is_accepted(world: Wo
     and would be wrong: equality would turn "this was true then" into "this
     was never written".
     """
+    # A numeric record is held to C1 and C3 (the kind-suite rule, 2026-12-06),
+    # so the promotion needs both passes in the log.
+    append_verification(
+        world.connection,
+        "rec-1",
+        VerificationRecord(
+            check=CheckKind.C1,
+            checker_id=C1_CHECKER_ID,
+            outcome=CheckOutcome.PASS,
+            detail="the anchor resolves",
+            checked_at=NOW,
+        ),
+    )
     append_verification(
         world.connection,
         "rec-1",

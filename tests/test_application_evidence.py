@@ -326,12 +326,14 @@ def test_a_denied_source_cannot_have_a_claim_recorded(env: StoreEnv, workspace_r
 def test_the_check_path_can_verify_a_product_written_claim(
     env: StoreEnv, workspace_root: Path
 ) -> None:
-    """C2 confirms the quotation, and the status moves through ``advance``.
+    """The claim's suite confirms it, and the status moves through ``advance``.
 
-    The record is written ``extracted``; the pass is a **separate act** with
-    its own audit row. What this measures is that the writer's output is the
-    input the check path is built to consume — a claim copied out of the
-    ledger's own text matches it, and the upgrade is recorded.
+    The record is written ``extracted``; the passes are a **separate act** with
+    their own audit rows. A claim's kind is held to C1 and C2 (the kind-suite
+    rule, 2026-12-06): C1 finds the source and C2 confirms the quotation. What
+    this measures is that the writer's output is the input the check path is
+    built to consume — a claim copied out of the ledger's own text matches it,
+    and the upgrade is recorded.
     """
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
@@ -351,16 +353,14 @@ def test_the_check_path_can_verify_a_product_written_claim(
         recorded.record.evidence_id,
         VerificationStatus.VERIFIED_BY_RULE,
         index=LabCairnIndex(connection),
-        checks=(CheckKind.C2,),
+        checks=(CheckKind.C1, CheckKind.C2),
         checked_at=_MOMENT,
     )
     context.store.session.commit()
 
     assert verified.status is VerificationStatus.VERIFIED_BY_RULE
-    assert any(
-        entry.check is CheckKind.C2 and entry.outcome.value == "pass"
-        for entry in verified.verification_log
-    )
+    passed = {entry.check for entry in verified.verification_log if entry.outcome.value == "pass"}
+    assert {CheckKind.C1, CheckKind.C2} <= passed
 
 
 def test_a_report_is_rendered_from_a_product_written_claim(

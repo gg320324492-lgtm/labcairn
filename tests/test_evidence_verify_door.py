@@ -180,11 +180,13 @@ def source_id(tmp_path_factory: pytest.TempPathFactory) -> str:
     return sidecar.read_text(encoding="utf-8").strip()
 
 
-def _a_numeric_claim(context: ApplicationContext) -> str:
+def _a_numeric_claim(context: ApplicationContext, *, value: float = 2.0) -> str:
     """Record a numeric claim over the CSV cell ``2``, and return its id.
 
-    The value is the cell's own, so C3 re-reads the address and passes -- the
-    record is a claim back to which a rule can hold the ledger.
+    The default value is the cell's own, so C3 re-reads the address and
+    passes -- the record is a claim back to which a rule can hold the ledger.
+    A different ``value`` is a claim C3 can read and refuse, which is how the
+    failing-verdict witness gets a verdict inside the record's own suite.
     """
     csv_id = _source_id(context, "groups.csv")
     locator_key, _ = _an_address(context, csv_id, predicate=lambda a: a.text.strip() == "2")
@@ -194,7 +196,7 @@ def _a_numeric_claim(context: ApplicationContext) -> str:
             source_id=csv_id,
             locator_key=locator_key,
             kind=EvidenceKind.NUMERIC,
-            value=2.0,
+            value=value,
             unit="dimensionless",
             tolerance=0.0,
         ),
@@ -235,7 +237,13 @@ def _assert_refused(
 def test_a_rules_pass_moves_the_record_to_verified_by_rule(
     env: StoreEnv, workspace_root: Path
 ) -> None:
-    """C3 runs, its pass is logged, and the status is the pass's residue.
+    """C3 completes the numeric suite, and the status is the passes' residue.
+
+    A numeric record is held to C1 and C3 (the kind-suite rule, 2026-12-06),
+    so the operation is two calls. C1 runs first and its pass is committed;
+    the move is refused because C3 is still missing, and only the second call
+    moves the record. That is the whole shape of the rule: every check's
+    verdict is evidence whether or not the transition it was aimed at happens.
 
     The assertion is threefold on purpose: the status, the log entry, and a
     fresh read of the row. A status written without a verdict would be the
@@ -246,6 +254,10 @@ def test_a_rules_pass_moves_the_record_to_verified_by_rule(
     context = _context(env, workspace_root)
     evidence_id = _a_numeric_claim(context)
 
+    _assert_refused(
+        lambda: verify_claim(context, evidence_id, check=CheckKind.C1, now=_MOMENT_AT),
+        ApplicationRefusal.VERIFICATION_REFUSED,
+    )
     verified = verify_claim(context, evidence_id, check=CheckKind.C3, now=_MOMENT_AT)
 
     assert verified.check is CheckKind.C3
@@ -265,23 +277,30 @@ def test_a_rules_pass_moves_the_record_to_verified_by_rule(
 def test_a_check_that_does_not_pass_is_refused_and_does_not_move(
     env: StoreEnv, workspace_root: Path
 ) -> None:
-    """C3 on a quotation finds no number, and the refusal says so.
+    """C3 reads the cell, disagrees, and the refusal says so.
 
     The verdict is *committed*: the store appends it before it judges the
     move, and the layer commits it because it is evidence. What does not
     happen is the move. The message carries the outcome and the detail, so a
     person can tell a failed check from a refused transition.
+
+    The claim's value is 3.0 over a cell that reads 2, with a declared
+    tolerance of 0.0 -- a mismatch C3 can state as ``fail``. It has to be a
+    check the record's kind is held to: since the kind-suite rule
+    (2026-12-06) a check outside the suite is refused before it runs, so a
+    C3 that returned ``indeterminate`` over a quotation is no longer a way to
+    reach this path.
     """
     _write_the_material(workspace_root)
     context = _context(env, workspace_root)
-    evidence_id = _a_quotation_claim(context)
+    evidence_id = _a_numeric_claim(context, value=3.0)
 
     error = _assert_refused(
         lambda: verify_claim(context, evidence_id, check=CheckKind.C3, now=_MOMENT_AT),
         ApplicationRefusal.VERIFICATION_REFUSED,
     )
 
-    assert "indeterminate" in str(error), f"the refusal must carry the check's verdict: {error}"
+    assert "returned 'fail'" in str(error), f"the refusal must carry the check's verdict: {error}"
     fresh = load_record(context.store.session.connection(), evidence_id)
     assert fresh is not None
     assert fresh.status is VerificationStatus.EXTRACTED, (
@@ -289,7 +308,7 @@ def test_a_check_that_does_not_pass_is_refused_and_does_not_move(
     )
     last = fresh.verification_log[-1]
     assert last.check is CheckKind.C3
-    assert last.outcome is CheckOutcome.INDETERMINATE, (
+    assert last.outcome is CheckOutcome.FAIL, (
         "the verdict that refused the move must stay in the log"
     )
 
@@ -421,7 +440,14 @@ def test_the_report_gate_cites_the_rule_verified_record_beside_the_attested_one(
     assert any(finding.evidence_id == verified_id for finding in before.findings)
 
     # ``verify_claim`` commits, and a commit ends the transaction the previous
-    # connection was bound to; the gate is asked again on a fresh one.
+    # connection was bound to; the gate is asked again on a fresh one. The
+    # numeric record is held to C1 and C3: the first call's pass is committed
+    # and its move refused for the check still missing, and the second call
+    # completes the suite.
+    _assert_refused(
+        lambda: verify_claim(context, verified_id, check=CheckKind.C1, now=_MOMENT_AT),
+        ApplicationRefusal.VERIFICATION_REFUSED,
+    )
     verify_claim(context, verified_id, check=CheckKind.C3, now=_MOMENT_AT)
 
     connection = context.store.session.connection()
@@ -472,6 +498,20 @@ def test_task_claim_verify_moves_the_claim_through_the_console(
     )
     assert claimed.returncode == 0, claimed.stderr
     evidence_id = str(claimed.json()["record"]["evidence_id"])
+
+    # A numeric record is held to C1 and C3. The first call's pass is
+    # committed and its move refused: the suite is incomplete.
+    partial = run_cli(
+        "--workspace",
+        str(workspace),
+        "task",
+        "claim-verify",
+        evidence_id,
+        "--check",
+        "c1",
+        "--json",
+    )
+    assert partial.returncode == 3, partial.stderr
 
     verified = run_cli(
         "--workspace",
@@ -568,6 +608,15 @@ def test_the_verify_route_moves_the_record_the_layer_holds(
     with TestClient(app) as client:
         token = client.get("/session").json()["token"]
         headers = {"Origin": _OWN_ORIGIN, "Authorization": f"Bearer {token}"}
+
+        # A numeric record is held to C1 and C3. The first call's verdict is
+        # committed and its move refused: the suite is incomplete.
+        incomplete = client.post(
+            f"/records/{evidence_id}/verify",
+            json={"check": "c1"},
+            headers=headers,
+        )
+        assert incomplete.status_code == 403, incomplete.text
 
         verified = client.post(
             f"/records/{evidence_id}/verify",
