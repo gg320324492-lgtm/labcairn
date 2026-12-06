@@ -135,11 +135,18 @@ pytestmark = pytest.mark.integration
 # shared `env` fixture must be bound under that name here.
 env = _shared_env
 
-# The role loop's two fixtures, bound under the names their own module gives
-# them: ``wired`` takes ``loop`` as a parameter, and pytest resolves that
-# parameter in *this* module's namespace.
+# The role loop's two fixtures, bound so pytest can find them here: the
+# module-level name is the fixture's name, and ``role_wired`` takes ``loop``
+# as a parameter, which pytest resolves in *this* module's namespace.
+#
+# **``role_wired`` is not called ``wired`` on purpose.** Many tests in this
+# file open a client with ``with TestClient(app) as wired:``, and the
+# refusal-enumeration gate reads the names a test's body uses to decide
+# whether it reaches the CLI. A module-level binding called ``wired`` made
+# every one of those tests a candidate witness of the CLI's refusals, which
+# left one refusal with two candidates and no witness.
 loop = _role_run_loop_fixture
-wired = _role_run_wired_fixture
+role_wired = _role_run_wired_fixture
 
 #: The origin the service answers to by default.
 OWN_ORIGIN = "http://127.0.0.1:8000"
@@ -1600,7 +1607,7 @@ def test_the_service_the_command_starts_runs_the_inventory_stage(
 
 
 def test_the_service_the_command_starts_runs_a_role_through_the_wired_backend(
-    loop: ChainEnv, wired: Any
+    loop: ChainEnv, role_wired: Any
 ) -> None:
     """``POST /roles/run`` answers on the service ``serve`` builds.
 
