@@ -1,7 +1,7 @@
 # LabCairn Phase 1 Evaluation Protocol
 
 **Version:** LC-P1-v1.1  
-**Updated:** 2026-11-06  
+**Updated:** 2026-12-06  
 **Status:** Phase 1 evaluation protocol; the measured results live in the acceptance records, not in this document.
 
 ## Fixed public fixtures

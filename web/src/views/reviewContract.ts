@@ -5,11 +5,12 @@
  * `docs/plans/LC-P4-CAP-review-api-contract.md` (v1, 2026-11-23): the
  * opinion list the left column draws, the manuscript the middle column
  * draws, and the decision a person records in the right column. The service
- * does not serve the `/review` routes yet, so this batch is built against
- * `fixtures/review-sample.json`, and that fixture must satisfy these types —
- * a shape the fixture drifts from is a shape the workbench will one day
- * misread. When the service answers, the data moves to the generated client
- * and the fixture is deleted; these shapes stay.
+ * serves the `/review` routes (`src/labcairn/api/routes.py`), and
+ * `reviewClient.ts` reads them; `fixtures/review-sample.json` stays as the
+ * labelled fallback for a workspace that has no review round, so that
+ * fixture must still satisfy these types — a shape it drifts from is a shape
+ * the workbench would misread when it draws the fallback. These shapes stay
+ * whichever side answered.
  */
 
 /** Where an opinion's anchor stands, in the binding's own words. */
