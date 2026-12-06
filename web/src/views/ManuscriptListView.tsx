@@ -24,6 +24,12 @@
  * service did not answer that read they are the sample's. The note is the
  * first thing drawn, and its words carry what the page knows about why —
  * see `SampleDataNote`.
+ *
+ * **And it is where the other workspace is entered.** The multi-source
+ * learning line is a workspace of its own (ui-spec §7.6), and this screen —
+ * the first screen — is where a reader goes into it. The control is one
+ * button beside the counts; it changes the page's address, and nothing else
+ * on this screen changes with it.
  */
 
 import { useId, useRef } from 'react'
@@ -31,6 +37,7 @@ import type { JSX } from 'react'
 
 import type { Health, Task, TaskPlan, TaskState } from '../api/generated'
 import { cx } from '../app/classNames'
+import { usePanelWords } from '../app/englishState'
 import { opinionStanding, standingFact } from '../app/opinionStanding'
 import { TEXT } from '../app/strings'
 import { taskFailure } from '../app/taskFailure'
@@ -61,6 +68,8 @@ export interface ManuscriptListViewProps {
   readonly onOpenReview: () => void
   /** Open the apply screen. */
   readonly onOpenApply: () => void
+  /** Open the multi-source workspace. */
+  readonly onOpenLearning: () => void
 }
 
 /** What the card calls a failed task, by the phase it failed in. */
@@ -214,10 +223,12 @@ export function ManuscriptListView({
   onSelectTask,
   onOpenReview,
   onOpenApply,
+  onOpenLearning,
 }: ManuscriptListViewProps): JSX.Element {
   const cardRef = useRef<HTMLElement | null>(null)
   const standing = opinionStanding(round.opinions.opinions, round.actions)
   const failure = taskFailure(plan.data, state.data)
+  const workspace = usePanelWords().workspace
   return (
     <section className="manuscripts" aria-label={TEXT.manuscripts.title}>
       <SampleDataNote round={round} />
@@ -242,6 +253,9 @@ export function ManuscriptListView({
               {TEXT.manuscripts.failed(1)}
             </button>
           ) : null}
+          <button type="button" className="manuscripts__workspace" onClick={onOpenLearning}>
+            {workspace.enter}
+          </button>
         </div>
       </header>
 

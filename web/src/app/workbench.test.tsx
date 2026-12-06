@@ -27,9 +27,11 @@ import { TEXT } from './strings'
  *
  * **Where the panels are.** The frame draws one screen at a time, and the
  * panels the task's record is read from are mounted in the record sheet;
- * a test about one of those opens the sheet first. The five views that are
- * not part of this release's navigation are not mounted by the frame at all,
- * so a test about one of those draws the view itself.
+ * a test about one of those opens the sheet first. The five views of the
+ * multi-source learning line are not mounted by the revision frame at all
+ * — they are a workspace of their own (ui-spec §7.6), and
+ * `MultiSourceWorkspace.test.tsx` is where their placement is checked — so
+ * a test here about one of those draws the view itself.
  */
 
 let fake: FakeApi
@@ -118,10 +120,13 @@ describe('the frame', () => {
     }
   })
 
-  it('does not draw the views that are not placed', async () => {
+  it('does not draw the multi-source views in the record sheet', async () => {
     await renderWithRecord()
 
-    // Asked of every tab: a view that is not placed is not in any of them.
+    // Asked of every tab: the five views belong to the multi-source
+    // workspace (ui-spec §7.6), so none of them is mounted in the revision
+    // frame's record sheet. They are reached from the manuscript list, and
+    // the workspace's own test is what watches that.
     for (const tab of Object.values(TEXT.sheet.tabs)) {
       openTab(tab)
       for (const heading of [
@@ -478,10 +483,10 @@ describe('the panels that read for themselves', () => {
   }
 
   it('read again when the workbench reads again', async () => {
-    // Neither panel is part of this release's navigation, so the frame does
-    // not mount them. The property is the panels' own: each takes the cycle
-    // the workbench hands every panel that reads for itself, and each reads
-    // again when that cycle turns.
+    // Neither panel is mounted by the revision frame: they belong to the
+    // multi-source workspace (ui-spec §7.6). The property is the panels'
+    // own: each takes the cycle the workbench hands every panel that reads
+    // for itself, and each reads again when that cycle turns.
     render(<PanelsWithCycle />)
     // The panel's first read has landed when a rule it read is on the screen.
     await screen.findByText('Name the method before its result.')
