@@ -115,6 +115,7 @@ from labcairn.evidence.index import LabCairnIndex, load_anchor, locator_from_key
 from labcairn.evidence.record import EvidenceRecord
 from labcairn.evidence.states import (
     CITABLE_STATUSES,
+    KIND_CHECK_SUITES,
     CheckKind,
     EvidenceCreator,
     EvidenceKind,
@@ -554,6 +555,15 @@ def verify_claim(
     is refused here with the reason rather than sent into a move that could
     only fail.
 
+    **The kind decides which of them can answer at all.** A check whose
+    question a record's kind cannot pose — C3 on a ``claim`` or ``result``,
+    which carry no number — is refused *before* it runs, naming the kind and
+    the check. Running it would append an ``indeterminate`` verdict to the
+    log and refuse the move afterwards, which records a check that never had
+    a question as though it had answered one. The refusal is the ledger's own
+    rule, from :data:`~labcairn.evidence.states.KIND_CHECK_SUITES`, so the
+    surfaces inherit it rather than restating it.
+
     **A check that fails is not a crash and not a move.** The verdict is
     committed — the store appends it because it is evidence and stays true
     whether or not the transition is refused — and the operation raises
@@ -603,6 +613,25 @@ def verify_claim(
         raise ApplicationRefusedError(
             ApplicationRefusal.EVIDENCE_NOT_FOUND,
             f"the ledger holds no record with the id {evidence_id!r} for this task.",
+        )
+    suite = KIND_CHECK_SUITES[record.kind]
+    if check not in suite:
+        # **A check the record's kind cannot pose is refused before it runs.**
+        # C3 asks whether the number agrees with the anchored cell; a ``claim``
+        # or ``result`` carries no number, so C3 could only answer
+        # ``indeterminate``. Running it would append that answer to the log and
+        # refuse the move afterwards, which leaves a record of a check that
+        # never had a question looking like a check that had one. The refusal
+        # names the kind and the checks the kind *is* held to, so the operator
+        # learns the rule rather than the symptom.
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ARGUMENTS_INVALID,
+            f"{check.value!r} cannot check a {record.kind.value!r} record. The "
+            f"checks a {record.kind.value!r} record is held to are "
+            + ", ".join(sorted(member.value for member in suite))
+            + ". A check whose question the record's kind cannot pose would "
+            "answer 'indeterminate' without having asked anything, and that "
+            "verdict would sit in the log beside the ones that did.",
         )
     before = len(record.verification_log)
     try:

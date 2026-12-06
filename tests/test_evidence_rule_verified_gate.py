@@ -73,6 +73,7 @@ from labcairn.evidence.gate import evaluate_records, evaluate_task
 from labcairn.evidence.index import LabCairnIndex
 from labcairn.evidence.record import EvidenceRecord
 from labcairn.evidence.states import (
+    KIND_CHECK_SUITES,
     CheckKind,
     EvidenceCreator,
     EvidenceKind,
@@ -207,18 +208,21 @@ def _verified_by(
     evidence_id: str,
     check: CheckKind,
 ) -> None:
-    """Move a record to ``verified_by_rule`` on *check*'s pass.
+    """Move a record to ``verified_by_rule`` by running its kind's suite.
 
-    The move is the store's own, through the same writer the verify door calls,
-    so the record's log and its status are the product's own and not a
-    hand-built row.
+    **The record's kind decides the suite**, so *check* is the one the test
+    is about and the other member of the suite runs with it: a ``claim`` is
+    held to C1+C2, a ``numeric`` record to C1+C3. The move is the store's own,
+    through the same writer the verify door calls, so the record's log and its
+    status are the product's own and not a hand-built row.
     """
+    suite = KIND_CHECK_SUITES[load_record(connection, evidence_id).kind]  # type: ignore[union-attr]
     advance(
         connection,
         evidence_id,
         VerificationStatus.VERIFIED_BY_RULE,
         index=index,
-        checks=(check,),
+        checks=tuple(sorted(suite | {check}, key=lambda member: member.value)),
         checked_at=NOW,
     )
 
@@ -252,7 +256,9 @@ def test_a_rule_verified_record_is_re_verified_and_the_re_run_is_compared(
     connection, index = store
     append_record(connection, _claim("ev-1"))
     _verified_by(connection, index, "ev-1", CheckKind.C2)
-    assert _logged(connection, "ev-1") == (("c2", "pass"),)
+    # The claim's suite is C1+C2, so both ran and both passed; C2 is the one
+    # this test then moves the quotation under.
+    assert _logged(connection, "ev-1") == (("c1", "pass"), ("c2", "pass"))
     assert evaluate_task(connection, task_id="task-1", index=index).passed
 
     # The quotation moves under the record. Nothing about the record changed:
@@ -299,7 +305,8 @@ def test_a_rule_verified_record_whose_number_moved_is_re_verified_by_c3(
     connection, index = store
     append_record(connection, _numeric("ev-1", 3.50))
     _verified_by(connection, index, "ev-1", CheckKind.C3)
-    assert _logged(connection, "ev-1") == (("c3", "pass"),)
+    # The numeric suite is C1+C3, so both ran and both passed.
+    assert _logged(connection, "ev-1") == (("c1", "pass"), ("c3", "pass"))
     assert evaluate_task(connection, task_id="task-1", index=index).passed
 
     # The cell now says something else. The source's own hash has not moved,
@@ -357,24 +364,27 @@ def test_the_two_verdicts_that_disagree_are_reported_as_a_disagreement(
     assert result.citable == ()
 
 
-def test_a_rule_verified_record_whose_log_holds_no_c1_is_asked_about_its_source(
+def test_a_rule_verified_record_is_asked_about_its_source_and_the_log_agrees(
     store: Store,
 ) -> None:
-    """The second half of the machinery: C1 runs for a citable record either way.
+    """C1 runs for a citable record either way, and here the log and the re-run agree.
 
-    A record verified by C2 or by C3 holds no C1 verdict in its log, so the
-    re-run has nothing to compare against C1 -- and the gate would be blind to
-    a source that moved outright. The gate closes that: **every** citable
-    record is asked about its source, and a record whose log records no C1
-    verdict gets the *"the gate asked the source itself"* wording.
+    **A rule-verified record now always holds a C1 verdict.** The kind's suite
+    is what earned the status, and every suite in ``KIND_CHECK_SUITES``
+    contains C1 — so the "the log records no C1 verdict" case cannot arise for
+    a record the verify door moved. It still arises for an attested record,
+    whose log holds C4 alone, and that is where
+    ``test_an_attested_record_is_asked_about_its_source_with_no_c1_in_its_log``
+    watches it.
 
-    This is the same rule that is already live for an attested record; what is
-    new here is that it is now live for a **rule-verified** one too.
+    What this test pins is the rule-verified half: the source moves, C1's
+    re-run disagrees with the recorded pass, and the finding is the
+    disagreement — reported once, with the record's own verdict in it.
     """
     connection, index = store
     append_record(connection, _claim("ev-1"))
     _verified_by(connection, index, "ev-1", CheckKind.C2)
-    assert _logged(connection, "ev-1") == (("c2", "pass"),)
+    assert _logged(connection, "ev-1") == (("c1", "pass"), ("c2", "pass"))
 
     connection.execute(
         sql_text("UPDATE sources SET content_sha256 = :sha WHERE source_id = 'src-1'"),
@@ -386,8 +396,8 @@ def test_a_rule_verified_record_whose_log_holds_no_c1_is_asked_about_its_source(
     assert not result.passed
     assert [finding.kind for finding in result.findings] == ["drift"]
     reason = result.findings[0].reason
-    assert "records no C1 verdict" in reason
-    assert "the gate asked the source itself" in reason
+    assert "concluded 'pass', but re-running it now concludes 'fail'" in reason
+    assert "no longer holds" in reason
 
 
 def test_a_rule_verified_record_is_citable_and_the_gate_judges_it(store: Store) -> None:
@@ -513,6 +523,30 @@ def test_a_report_states_a_rule_verified_record_as_a_finding(workspace: Path) ->
     assert claimed.returncode == 0, claimed.stdout + claimed.stderr
     evidence_id = str(claimed.json()["record"]["evidence_id"])
 
+    # A numeric record is held to C1+C3, so the suite is what earns the status:
+    # one check's pass moves nothing, and the refusal names the other. C3 runs
+    # first, because C1's pass would land before C3's and the record would then
+    # already hold a C1 verdict — a second attempt with C1 would be asking for
+    # a move the record has made.
+    partial = run_cli(
+        "--workspace",
+        str(workspace_root),
+        "task",
+        "claim-verify",
+        evidence_id,
+        "--check",
+        "c3",
+        "--json",
+    )
+    assert partial.returncode != 0, "a numeric record verified by C3 alone must be refused"
+    assert "c1" in partial.stdout
+
+    # **The suite is completed by the second check, which moves the record.**
+    # A refused move still commits the verdict it ran — the store appends
+    # before it judges — so C3's pass is already in the log, and C1's pass is
+    # the one that completes C1+C3. This is the shape a person working through
+    # the door sees: the first attempt is refused with the missing check
+    # named, and the second moves it.
     verified = run_cli(
         "--workspace",
         str(workspace_root),

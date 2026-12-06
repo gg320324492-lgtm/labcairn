@@ -23,10 +23,12 @@ Three of these enums carry the weight ADR-0004 puts on them:
 
 :class:`CheckKind`
     Exactly C1-C4. :data:`IMPLEMENTED_CHECKS` says which of them have an
-    implementation; after LC-P1-09 T05-T07 all four do, and what still separates
-    them is :data:`UPGRADING_CHECKS` — the subset whose ``pass`` may move a
-    record out of ``extracted``. C4 has a body and can never return anything but
-    ``not_checked``.
+    implementation; after LC-P1-09 T05-T07 all four do. Two sets say what a
+    pass may do: :data:`UPGRADING_CHECKS` is every check whose ``pass`` may
+    move a record out of ``extracted`` (C4's never can), and
+    :data:`KIND_CHECK_SUITES` is the subset each record **kind** must have
+    passed before it may become citable. The kind's suite is the rule the
+    verify door enforces; the wider set is what a log may hold.
 """
 
 from __future__ import annotations
@@ -234,3 +236,38 @@ CHECK_KINDS: Final[frozenset[CheckKind]] = frozenset(CheckKind)
 #: Every outcome a verdict may carry. ``indeterminate`` and ``not_checked`` are
 #: deliberately members: see the class docstring.
 CHECK_OUTCOMES: Final[frozenset[CheckOutcome]] = frozenset(CheckOutcome)
+
+#: The checks a record of each kind is held to before it may become citable.
+#:
+#: **The kind decides the suite, and every check in it must have a latest
+#: ``pass``.** The owner chose this on 2026-12-06 over the alternative the
+#: verify-door proposal measured first: one operator-named check's pass was
+#: enough, so ``verified_by_rule`` did not mean *the claim was checked for
+#: what it claims* — a numeric record could be cited with its number
+#: unreconciled, and only the gate's source question stood behind it.
+#:
+#: **The boundary is what a check cannot ask, not what it can answer.** C3
+#: returns ``indeterminate`` for every record that is not ``numeric``
+#: (``c3.py``: a statement has no number to reconcile), so a ``claim`` or
+#: ``result`` suite naming C3 could never be satisfied and the door would
+#: close for every text record. C2 is *not* like that: it compares
+#: ``extracted_span``, which every located record must carry, so it can pass
+#: for every kind — the proposal assumed otherwise and the assumption was
+#: measured false. **What C2 does not do is ask a numeric record's own
+#: question.** So which of the runnable checks a kind is held to is a
+#: decision, and the decision is: the check that asks the kind's own question,
+#: plus C1, which asks about the source at all.
+#:
+#: ``result`` is paired with C1+C2 because that is the only shape a ``result``
+#: record can have today: the record model requires a located span, and no
+#: path writes a computed result's derivation into an evidence record — the
+#: analysis path records a manifest instead (LC-P1-10). A computed result's
+#: own check would be a check of that derivation, and it does not exist yet;
+#: the gap is named in
+#: ``docs/acceptance/LC-P4-PILOT-verify-door-kind-suites-2026-12-06.md``
+#: rather than papered over with a check that cannot answer.
+KIND_CHECK_SUITES: Final[dict[EvidenceKind, frozenset[CheckKind]]] = {
+    EvidenceKind.CLAIM: frozenset({CheckKind.C1, CheckKind.C2}),
+    EvidenceKind.NUMERIC: frozenset({CheckKind.C1, CheckKind.C3}),
+    EvidenceKind.RESULT: frozenset({CheckKind.C1, CheckKind.C2}),
+}

@@ -137,6 +137,29 @@ def _entry(
     return payload
 
 
+def _suite_log(*checks: CheckKind) -> list[dict[str, Any]]:
+    """One passing entry per check, with the checker id the catalog holds.
+
+    ``verified_by_rule`` needs the record's **kind's whole suite** to have
+    passed (the owner's decision of 2026-12-06), so a payload that is meant to
+    be valid carries one entry per check in the suite. A test that wants a
+    *partial* log passes its own ``verification_log`` instead.
+    """
+    ids = {
+        CheckKind.C1: "c1.source_exists",
+        CheckKind.C2: "c2.quotation_match",
+        CheckKind.C3: "c3.numeric_consistency",
+    }
+    return [
+        _entry(
+            check=check,
+            checker_id=ids[check],
+            **({"normalization_profile": "exact"} if check is CheckKind.C2 else {}),
+        )
+        for check in checks
+    ]
+
+
 def _numeric_payload(**overrides: Any) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "schema_version": EVIDENCE_SCHEMA_VERSION,
@@ -151,7 +174,7 @@ def _numeric_payload(**overrides: Any) -> dict[str, Any]:
         "extracted_span": "4.2 mg/L",
         "extracted_span_sha256": HASH_A,
         "status": "verified_by_rule",
-        "verification_log": [_entry()],
+        "verification_log": _suite_log(CheckKind.C1, CheckKind.C3),
         "created_by": "rule",
         "created_by_id": "c3.numeric_consistency",
         "source_content_hash": HASH_A,
@@ -767,6 +790,42 @@ def test_verified_by_rule_requires_the_passing_entry_that_earned_it() -> None:
 
     # A C4 entry is not an upgrade path: it is not in UPGRADING_CHECKS and it can
     # only ever say not_checked, so no sequence of C4 entries gets here.
+    EvidenceRecord.model_validate(_numeric_payload())
+
+
+def test_verified_by_rule_requires_the_whole_suite_of_the_records_kind() -> None:
+    """``verified_by_rule`` means the record's kind was checked for what it claims.
+
+    The owner decided this on 2026-12-06: one operator-named check's pass used
+    to be enough, so a numeric record could be cited with its number
+    unreconciled — C1 alone says the source resolves, not that the number is
+    the source's. Each kind is now held to its own suite
+    (``KIND_CHECK_SUITES``), and this witness drives the model's half of that
+    rule: a log with one of the suite's two entries is refused, and the
+    refusal names the check that is missing.
+    """
+    # A numeric record's suite is C1+C3. C3 alone passes the number and leaves
+    # the anchors un-re-hashed; C1 alone re-hashes and never reads the cell.
+    for partial, missing in (
+        (_suite_log(CheckKind.C3), "c1"),
+        (_suite_log(CheckKind.C1), "c3"),
+    ):
+        message = rejects(EvidenceRecord, _numeric_payload(verification_log=partial))
+        assert missing in message, f"the refusal must name the missing check {missing!r}: {message}"
+
+    # A claim's suite is C1+C2, and C2 is the one a C1-only log omits.
+    message = rejects(
+        EvidenceRecord,
+        _claim_payload(
+            status="verified_by_rule",
+            created_by="rule",
+            created_by_id="c1.source_exists",
+            verification_log=_suite_log(CheckKind.C1),
+        ),
+    )
+    assert "c2" in message
+
+    # The whole suite is accepted, which is the point of the rule.
     EvidenceRecord.model_validate(_numeric_payload())
 
 
