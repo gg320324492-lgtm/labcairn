@@ -173,6 +173,43 @@ export function paragraphInView(
   return null
 }
 
+/**
+ * The first paragraph at or after the one under the reader's eye that
+ * carries an opinion.
+ *
+ * The paragraph under the eye is `paragraphInView`'s, unchanged: the first
+ * one whose bottom edge is still below the top of the pane. When that
+ * paragraph carries no opinion the walk goes forward through the boxes that
+ * follow it — the ones below the pane's fold included, because the reader is
+ * scrolling towards them — and answers the first paragraph an opinion is
+ * anchored to. `null` is the answer only when no paragraph from the eye to
+ * the end of the manuscript carries one, and when the pane shows no
+ * paragraph at all: an empty pane is not an answer, and the caller keeps the
+ * opinion it already shows.
+ *
+ * The walk stops at the first paragraph that carries an opinion, whether or
+ * not the caller will show it: an opinion the list holds but a filter hides
+ * is still an opinion a paragraph carries, and reaching past it is the
+ * caller's decision, not this function's.
+ */
+export function opinionParagraphInView(
+  boxes: ReadonlyArray<{ readonly index: number; readonly top: number; readonly bottom: number }>,
+  opinions: readonly ReviewOpinion[],
+): number | null {
+  const seen = paragraphInView(boxes)
+  if (seen === null) {
+    return null
+  }
+  const start = boxes.findIndex((box) => box.index === seen)
+  for (let at = start; at < boxes.length; at += 1) {
+    const index = boxes[at]?.index
+    if (index !== undefined && opinionAnchoredAt(opinions, index) !== null) {
+      return index
+    }
+  }
+  return null
+}
+
 /** A short summary of an opinion, for the left column's navigation. */
 export function opinionSummary(opinion: ReviewOpinion, limit = 96): string {
   const text = opinion.comment_text.trim()

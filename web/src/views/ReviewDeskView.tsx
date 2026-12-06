@@ -50,7 +50,7 @@ import type { ReviewRound } from '../app/useReviewRound'
 import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
 import type { ReviewOpinion, ReviewVerdict } from './reviewContract'
-import { opinionAnchoredAt, opinionSummary, paragraphInView } from './reviewContract'
+import { opinionAnchoredAt, opinionParagraphInView, opinionSummary } from './reviewContract'
 import {
   anchorRange,
   nextOpenOpinion,
@@ -709,7 +709,7 @@ export function ReviewDeskView({
     }
   }, [active?.feedback_id])
 
-  /** The eye's paragraph, read off the pane's own boxes. */
+  /** The eye's opinion: the first paragraph from the top of the pane on that carries one. */
   const onScroll = useCallback((): void => {
     if (programmaticScroll.current) {
       return
@@ -726,13 +726,14 @@ export function ReviewDeskView({
       boxes.push({ index, top: box.top - paneTop, bottom: box.bottom - paneTop })
     }
     boxes.sort((left, right) => left.top - right.top)
-    const seen = paragraphInView(boxes)
+    const seen = opinionParagraphInView(boxes, opinions.opinions)
     if (seen === null) {
       return
     }
     const anchored = opinionAnchoredAt(opinions.opinions, seen)
     // An opinion the filtered list does not show leaves the current one
-    // alone, as a paragraph with no opinion already does.
+    // alone, as a manuscript that carries no opinion from the eye to its
+    // end already does.
     if (
       anchored !== null &&
       anchored.feedback_id !== active?.feedback_id &&
