@@ -46,6 +46,18 @@ export interface RoundData {
   readonly round: WorkbenchRound
   /** Whether the service named it, rather than the sample fixture. */
   readonly fromService: boolean
+  /**
+   * Whether the read of the rounds answered at all, empty or not.
+   *
+   * **An empty answer is still an answer, and a caller may say so.** The
+   * sample stands in for an empty list and for a read that failed alike, so
+   * `fromService` is `false` either way; this says which of the two
+   * happened, because a label that explains why the sample is drawn has to
+   * know rather than guess. It says nothing about *why* a read failed: a
+   * service that was not there and a service that refused are both a read
+   * that did not answer.
+   */
+  readonly roundsAnswered: boolean
 }
 
 /**
@@ -68,13 +80,18 @@ export const FIXTURE_ROUND: WorkbenchRound = {
  * **The service's answer wins, and an empty answer is not an answer.** A
  * workspace with no round the caller may reach names none, and the sample
  * stands in its place — with the caller saying which it drew.
+ *
+ * **What the rule does not decide is what a reader is told.** The sample
+ * stands in the same way whether the list came back empty or the read
+ * failed, so `roundsAnswered` carries the difference for a label that has
+ * to explain the sample; it does not change what is drawn.
  */
 export async function readWorkbenchRound(): Promise<RoundData> {
   try {
     const rounds = await api.get<ReviewRoundListed[]>(REVIEW_ROUNDS_PATH)
     const newest = rounds[0]
     if (newest === undefined) {
-      return { round: FIXTURE_ROUND, fromService: false }
+      return { round: FIXTURE_ROUND, fromService: false, roundsAnswered: true }
     }
     return {
       round: {
@@ -83,8 +100,9 @@ export async function readWorkbenchRound(): Promise<RoundData> {
         createdAt: newest.created_at,
       },
       fromService: true,
+      roundsAnswered: true,
     }
   } catch {
-    return { round: FIXTURE_ROUND, fromService: false }
+    return { round: FIXTURE_ROUND, fromService: false, roundsAnswered: false }
   }
 }

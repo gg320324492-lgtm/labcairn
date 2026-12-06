@@ -24,6 +24,17 @@
   font-size: var(--labcairn-text-screen);
 }
 
+/* The note that says where the numbers came from. It is drawn above the
+ * heading, so that a reader meets it before any count. */
+.manuscripts__fixture-note {
+  margin-bottom: var(--labcairn-space-5);
+  padding: var(--labcairn-space-3);
+  border: var(--labcairn-border-dashed);
+  border-radius: var(--labcairn-radius-md);
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
 .manuscripts__summary {
   display: flex;
   gap: var(--labcairn-space-3);
