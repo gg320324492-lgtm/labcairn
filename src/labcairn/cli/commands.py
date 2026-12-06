@@ -4361,6 +4361,7 @@ def _the_ask(
     from datetime import timedelta
 
     from labcairn.application.approvals import ApprovalRequest, request_approval
+    from labcairn.application.round_plan import SUGGEST_ROW
     from labcairn.cli.models import SuggestionAsked
     from labcairn.security.approval import SourceBinding
 
@@ -4369,7 +4370,7 @@ def _the_ask(
         ApprovalRequest(
             use=use,
             expires_at=datetime.now(UTC) + timedelta(minutes=SUGGEST_APPROVAL_MINUTES),
-            stage_name="suggest",
+            stage_name=SUGGEST_ROW,
             bound_sources=(
                 SourceBinding(
                     resource_key=material_key,

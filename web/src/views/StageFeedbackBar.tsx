@@ -1,11 +1,11 @@
 /**
  * The phase rail: the workbench's six phases, drawn in the top bar.
  *
- * **The rail draws the service's plan, and nothing else.** Which phase is
+ * **The rail draws the service's answers, and nothing else.** Which phase is
  * done, which is running and which is waiting is read from the declared
- * workflow's own steps and the task's runtime stages; the mapping from those
- * stages to the six phases is `stageFeedback.ts`'s and is not restated here.
- * A rail that moved on its own would be an animation pretending to be
+ * round's own steps, the task's runtime stages and the round's opinions; which
+ * answer each phase is read from is `stageFeedback.ts`'s and is not restated
+ * here. A rail that moved on its own would be an animation pretending to be
  * information.
  *
  * **A phase's state is carried by its glyph, never by colour alone.** A tick
@@ -27,14 +27,16 @@ import type { TaskPlan, TaskState } from '../api/generated'
 import { cx } from '../app/classNames'
 import { PHASE_NAMES, PHASE_STATES, TEXT } from '../app/strings'
 import { currentPhase, phaseSegments, WORKBENCH_PHASES } from './stageFeedback'
-import type { PhaseStatus, WorkbenchPhase } from './stageFeedback'
+import type { PhaseStatus, RoundStanding, WorkbenchPhase } from './stageFeedback'
 
 /** What the rail is given. */
 export interface StageFeedbackBarProps {
-  /** The declared workflow, as the service answers it. */
+  /** The declared round, as the service answers it. */
   readonly plan: TaskPlan | null
   /** The task's runtime stages. */
   readonly state: TaskState | null
+  /** The round's opinions and the verdicts that stand for them. */
+  readonly round: RoundStanding | null
   /** Open the screen a phase's work is visible on. */
   readonly onOpenPhase: (phase: WorkbenchPhase) => void
 }
@@ -56,19 +58,30 @@ function phaseState(status: PhaseStatus | 'unknown'): string {
 }
 
 /**
- * The phase rail, drawn from the service's own plan and task state.
+ * The phase rail, drawn from the service's own plan, task state and round.
  *
- * Both reads arrive as the workbench's answers: a read that has not landed
- * leaves the rail without a claim to make, and every phase is drawn as
- * unclaimed — the rail says so rather than showing six phases as waiting
- * when the service has named none.
+ * Each read arrives as one of the workbench's answers, and each phase is drawn
+ * from its own: a read that has not landed leaves its phases without a claim to
+ * make, and those phases are drawn as unclaimed — the rail says so rather than
+ * showing a phase as waiting when the answer it is read from has not come. The
+ * plan and the task state answer the phases that are stages; the round answers
+ * the two that are facts about its opinions.
  */
-export function StageFeedbackBar({ plan, state, onOpenPhase }: StageFeedbackBarProps): JSX.Element {
-  const segments = useMemo(() => phaseSegments(plan, state), [plan, state])
+export function StageFeedbackBar({
+  plan,
+  state,
+  round,
+  onOpenPhase,
+}: StageFeedbackBarProps): JSX.Element {
+  const segments = useMemo(() => phaseSegments(plan, state, round), [plan, state, round])
   const active = currentPhase(segments)
-  const hasPlan = plan !== null || (state?.stages.length ?? 0) > 0
-  const statusOf = (phase: WorkbenchPhase): PhaseStatus | 'unknown' =>
-    hasPlan ? (segments.find((segment) => segment.phase === phase)?.status ?? 'pending') : 'unknown'
+  const hasStages = plan !== null || (state?.stages.length ?? 0) > 0
+  const statusOf = (phase: WorkbenchPhase): PhaseStatus | 'unknown' => {
+    const segment = segments.find((entry) => entry.phase === phase)
+    const answered =
+      segment?.source === 'opinions' || segment?.source === 'decisions' ? round !== null : hasStages
+    return answered ? (segment?.status ?? 'pending') : 'unknown'
+  }
 
   return (
     <nav className="phase-rail" aria-label={TEXT.rail.label} data-stage={active ?? 'none'}>
@@ -95,6 +108,7 @@ export function StageFeedbackBar({ plan, state, onOpenPhase }: StageFeedbackBarP
                 data-phase={phase}
                 data-status={status}
                 data-stages={segment?.stageNames.join(' ') ?? ''}
+                data-source={segment?.source ?? ''}
                 aria-current={phase === active ? 'step' : undefined}
                 onClick={() => {
                   onOpenPhase(phase)

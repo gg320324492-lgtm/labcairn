@@ -83,6 +83,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from labcairn.application import records
 from labcairn.application.approvals import (
     ApprovalRequest,
     ApprovalRequested,
@@ -93,6 +94,11 @@ from labcairn.application.context import ApplicationContext, store_refusals
 from labcairn.application.models import Result
 from labcairn.application.recovery import resolve_abandoned
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.application.round_plan import (
+    APPLY_COPY_ROW,
+    APPLY_PUBLICATION_ROW,
+    IMPORT_ROW,
+)
 from labcairn.application.stages import StageOutcome, StageRequest, StageRun, run_stage
 from labcairn.core.ids import ApprovalId, OperationId, RunId, SourceId, new_id
 from labcairn.db.materials import put_source
@@ -124,12 +130,14 @@ from labcairn.workspace.roots import WorkspaceError
 #: :class:`StageRequest` address by.
 LOOP_DIR_NAME = "revisions"
 
-#: The stage names the loop's two approval-gated effects run under. The
-#: receipt id is carried in the loop directory, not the stage name, so a retry
-#: of one loop is the same stage and two loops in one run are two stages that
-#: cannot be confused.
-COPY_STAGE_NAME = "revision-copy"
-PUBLICATION_STAGE_NAME = "revision-publication"
+#: The stage names the loop's two approval-gated effects run under, which are
+#: the two rows the round's ``apply`` stage reads
+#: (:mod:`labcairn.application.round_plan` owns the names; the loop writes
+#: under them). The receipt id is carried in the loop directory, not the stage
+#: name, so a retry of one loop is the same stage and two loops in one run are
+#: two stages that cannot be confused.
+COPY_STAGE_NAME = APPLY_COPY_ROW
+PUBLICATION_STAGE_NAME = APPLY_PUBLICATION_ROW
 
 #: The producer the loop's receipts name. A receipt whose producer is a bare
 #: "tool" names nobody; this names the module that wrote the bytes.
@@ -411,6 +419,17 @@ def open_loop(
     with context.store.unit(context.task_id) as work_unit:
         work_unit.put_artifact(import_artifact)
         work_unit.emit(EventType.ARTIFACT_RECORDED, occurred_at=moment)
+    # **The import is a stage of the round, and it says so.** The plan the
+    # product serves reads its import step from the row written here; an import
+    # that left a receipt and no stage would be a step the plan could only draw
+    # as waiting over a manuscript that had been imported. It is written last,
+    # in one transaction, so a refused import leaves no stage at all.
+    records.record_completed_stage(
+        context,
+        stage_name=IMPORT_ROW,
+        output_hashes=(written.content_hash,),
+        now=moment,
+    )
     return loop
 
 

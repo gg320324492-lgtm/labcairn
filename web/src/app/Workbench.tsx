@@ -37,7 +37,7 @@
  */
 
 import type { JSX } from 'react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { api, describeError } from '../api/client'
 import { suggestionAuthorisation } from './authorisation'
@@ -209,6 +209,13 @@ export function Workbench(): JSX.Element {
   const task = reads.state.data?.task ?? null
   const boundTaskId = reads.health.data?.task_id ?? null
   const openFact = standingFact(round.opinions.opinions, round.actions)
+  // The rail's own reading of the round: the same opinions and the same
+  // verdicts the switcher's fact is counted from, held as one object so the
+  // rail's two opinion phases and the fact cannot drift apart.
+  const standing = useMemo(
+    () => ({ opinions: round.opinions.opinions, actions: round.actions }),
+    [round.opinions.opinions, round.actions],
+  )
 
   // The multi-source workspace is a workspace of its own: its own frame,
   // its own way between its five views. The revision frame's top bar, phase
@@ -238,6 +245,7 @@ export function Workbench(): JSX.Element {
         openFact={openFact}
         plan={reads.plan.data}
         state={reads.state.data}
+        round={standing}
         selecting={action.selecting}
         onSelectTask={onSelectTask}
         onOpenPhase={onOpenPhase}

@@ -375,6 +375,69 @@ def complete_operation(
     return confirmed, completed, finished
 
 
+def record_completed_stage(
+    context: ApplicationContext,
+    stage_name: str,
+    *,
+    output_hashes: tuple[str, ...],
+    now: datetime,
+) -> tuple[Run, Stage]:
+    """A stage that ran to completion in one call: its run, its row, and the run finished.
+
+    **Why this exists.** :func:`complete_operation` closes an operation and its
+    stage together, because an approval-gated effect is both. The round's import
+    and export are neither: the import reads the original through the read-only
+    door and writes its receipt, the export reads a closed binding's manifest and
+    renders four files. Neither spends an operation — and both still have to
+    leave a stage row, because a step the product runs and records nothing for is
+    a step the plan can only draw as waiting.
+
+    **One transaction, because they are one fact.** The run starts, the stage is
+    entered, the stage completes and the run finishes, or none of them happened.
+    Written across four calls, a crash between two of them would leave a run
+    still ``running`` over a stage that never completed — the bookkeeping gap
+    ``run_to_finish`` exists to remove on the gated path, reached here by a
+    different route.
+
+    :returns: the finished run and the completed stage, as the store holds them.
+    """
+    run, _ = _planned_run(context, None, now=now)
+    stage, _ = _planned_stage(context, run, stage_name)
+    completed = _finished(stage, StageStatus.COMPLETED, output_hashes)
+    finished = Run.model_validate(
+        {
+            **run.model_dump(),
+            "status": RunStatus.FINISHED,
+            "finished_at": _the_finish_moment(run, now),
+        }
+    )
+    with context.store.unit(context.task_id) as work:
+        _write_run(work, run, now=now)
+        _write_stage(work, stage, now=now)
+        work.emit(
+            EventType.STAGE_COMPLETED,
+            run_id=completed.run_id,
+            stage_id=completed.stage_id,
+            transition=EventTransition(
+                from_state=stage.status.value,
+                to_state=StageStatus.COMPLETED.value,
+            ),
+            occurred_at=now,
+        )
+        work.emit(
+            EventType.RUN_FINISHED,
+            run_id=finished.run_id,
+            transition=EventTransition(
+                from_state=run.status.value,
+                to_state=RunStatus.FINISHED.value,
+            ),
+            occurred_at=now,
+        )
+        work.put_stage(completed)
+        work.put_run(finished)
+    return finished, completed
+
+
 def complete_consumed_approval(
     context: ApplicationContext,
     *,
@@ -926,6 +989,7 @@ __all__ = [
     "move_approval",
     "move_operation",
     "plan_approval",
+    "record_completed_stage",
     "record_denial",
     "record_refusal",
     "record_role_abstention",

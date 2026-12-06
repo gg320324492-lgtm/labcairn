@@ -3,14 +3,14 @@
  *
  * **A failure is the service's own word for one.** A stage the service
  * records as `failed` carries the reason it failed; a stage that is
- * `blocked` has not failed — the review's draft stage waits on an approval,
+ * `blocked` has not failed — the suggest stage waits on an approval,
  * and waiting is not an error. So the card says a task failed only where the
  * service said so, and shows the service's own sentence rather than a
  * summary of it.
  */
 
 import type { TaskPlan, TaskState } from '../api/generated'
-import { phaseSegments } from '../views/stageFeedback'
+import { phaseOfStage } from '../views/stageFeedback'
 import type { WorkbenchPhase } from '../views/stageFeedback'
 
 /** What failed, as the service recorded it. */
@@ -54,8 +54,5 @@ export function taskFailure(plan: TaskPlan | null, state: TaskState | null): Tas
   }
   // Which phase the failed stage belongs to is the rail's own mapping, so
   // the card and the rail cannot disagree about what a stage is part of.
-  const phase =
-    phaseSegments(plan, state).find((segment) => segment.stageNames.includes(first.stage))?.phase ??
-    null
-  return { phase, stage: first.stage, reason: first.reason }
+  return { phase: phaseOfStage(first.stage), stage: first.stage, reason: first.reason }
 }
