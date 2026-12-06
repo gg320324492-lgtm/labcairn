@@ -3,12 +3,14 @@
  * advisor's opinions against the manuscript.
  *
  * **The three columns are one job, seen from three sides.** The left column
- * is the opinions' navigation; the middle is the manuscript as paragraphs;
- * the right is the opinion on the desk, its suggested rewrite, its ground,
- * and the four verdicts a person may record. What the desk holds is where
- * the reader is — which opinion is up, which filter the list shows, what
- * can be taken back — and not the material itself: the material is the
- * round's answer, and the round is read by the frame and handed in.
+ * is the opinions' navigation, under the manuscript's outline when the
+ * manuscript has headings and alone when it has none (see `OutlineBlock`);
+ * the middle is the manuscript as paragraphs; the right is the opinion on
+ * the desk, its suggested rewrite, its ground, and the four verdicts a
+ * person may record. What the desk holds is where the reader is — which
+ * opinion is up, which filter the list shows, what can be taken back — and
+ * not the material itself: the material is the round's answer, and the round
+ * is read by the frame and handed in.
  *
  * **The two columns meet at the paragraph.** The contract promises that an
  * opinion's `anchor_paragraph` and a manuscript paragraph's `index` are the
@@ -29,10 +31,16 @@
  * overwrite the standing one, so the desk offers 撤销 for a few seconds and
  * on the U key: the previous verdict is written again, or — where there was
  * none — the opinion goes back to waiting.
+ *
+ * **The list can record a verdict too, quietly.** Each row carries one small
+ * trigger that opens the four verdicts for that row, so a person need not
+ * leave the list to answer an opinion. It is the right column's `decide`
+ * reached from the list: the two places are one path, and the list's control
+ * is one trigger per row rather than a second set of four buttons.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { JSX, KeyboardEvent } from 'react'
+import type { JSX, KeyboardEvent, RefObject } from 'react'
 
 import { api, ApiRefusal } from '../api/client'
 import {
@@ -49,8 +57,14 @@ import { runnableSuggestionSource, useSuggestionSource } from '../app/suggestion
 import type { ReviewRound } from '../app/useReviewRound'
 import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
-import type { ReviewOpinion, ReviewVerdict } from './reviewContract'
-import { opinionAnchoredAt, opinionSummary, paragraphInView } from './reviewContract'
+import type { OutlineEntry, ReviewOpinion, ReviewVerdict } from './reviewContract'
+import {
+  REVIEW_VERDICTS,
+  opinionAnchoredAt,
+  opinionParagraphInView,
+  opinionSummary,
+  outlineEntries,
+} from './reviewContract'
 import {
   anchorRange,
   nextOpenOpinion,
@@ -298,46 +312,337 @@ function VerdictChip({ standing }: { readonly standing: StandingVerdict | null }
   )
 }
 
+/** The two verdicts that accept a rewrite, and so need one to exist. */
+const ACCEPTING_VERDICTS: ReadonlySet<ReviewVerdict> = new Set(['accepted', 'partly_accepted'])
+
+/**
+ * The quiet inline control on an opinion row: one small trigger, and the
+ * four verdicts only while that row's menu is open.
+ *
+ * **Why this is quiet.** At rest the row carries one small text trigger in
+ * the list's quietest ink; the four verdicts exist only while the menu is
+ * open, and the desk opens one row's menu at a time. A second row of four
+ * always-visible buttons on every opinion was the review's second finding
+ * against the first prototype, and this is not that.
+ *
+ * **Why it is still reachable by keyboard.** The trigger is a native button
+ * in the tab order at rest — it is drawn quietly, never hidden and never
+ * taken out of the tab order — and the menu answers the keys a menu
+ * answers: Arrow Down and Arrow Up open it and walk its items, Home and End
+ * go to the ends, Escape closes it and gives focus back to the trigger, and
+ * Tab leaves it. Focus opens on the verdict that already stands, so changing
+ * a verdict is one arrow press away. While the menu is open the keyboard is
+ * the menu's: the desk's single-letter shortcuts (J and K walk the rows, U
+ * takes a decision back) do not fire from inside it.
+ *
+ * **It is a sibling of the row's button, not a child.** A button may not
+ * contain another button, and the row's own selection button keeps its click
+ * and its `aria-current` untouched: this control never takes the row's
+ * focus or its place in the accessibility tree.
+ *
+ * **One code path.** A verdict chosen here is handed to the desk's `decide`
+ * like any other, so the service write, the undo stack, the refusal handling
+ * and the move to the next open opinion are the right column's. The two
+ * verdicts that accept a rewrite stand down for an opinion that has none,
+ * as they do in the right column.
+ */
+function InlineVerdict({
+  opinion,
+  ordinal,
+  standing,
+  open,
+  posting,
+  rowRef,
+  onOpenChange,
+  onDecide,
+}: {
+  readonly opinion: ReviewOpinion
+  readonly ordinal: number
+  readonly standing: StandingVerdict | null
+  readonly open: boolean
+  readonly posting: boolean
+  /** The row's list item, which the trigger and the menu both live inside. */
+  readonly rowRef: RefObject<HTMLLIElement | null>
+  readonly onOpenChange: (open: boolean) => void
+  readonly onDecide: (made: StandingVerdict) => void
+}): JSX.Element {
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  // Where focus opens: the standing verdict, or the last item for Arrow Up.
+  const openAt = useRef<'standing' | 'last'>('standing')
+  const opened = useRef(false)
+
+  /** The menu's items that can be pressed, in order. */
+  const enabledItems = useCallback((): HTMLButtonElement[] => {
+    const menu = menuRef.current
+    if (menu === null) {
+      return []
+    }
+    return [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)')]
+  }, [])
+
+  /** Close the menu, and give focus back to the trigger where that is asked for. */
+  const close = useCallback(
+    (refocus: boolean): void => {
+      onOpenChange(false)
+      if (refocus) {
+        triggerRef.current?.focus()
+      }
+    },
+    [onOpenChange],
+  )
+
+  // Opening puts focus in the menu: on the verdict that already stands, so
+  // changing it is one arrow press away, or on the last item for Arrow Up.
+  useEffect(() => {
+    if (!open) {
+      opened.current = false
+      return
+    }
+    if (opened.current) {
+      return
+    }
+    opened.current = true
+    const items = enabledItems()
+    const standingAt = standing === null ? -1 : REVIEW_VERDICTS.indexOf(standing.verdict)
+    const index = openAt.current === 'last' ? items.length - 1 : Math.max(standingAt, 0)
+    openAt.current = 'standing'
+    items[index]?.focus()
+  }, [open, standing, enabledItems])
+
+  // A press anywhere outside the row closes the menu, as a menu closes.
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const onPress = (event: MouseEvent): void => {
+      const row = rowRef.current
+      if (row !== null && event.target instanceof Node && !row.contains(event.target)) {
+        onOpenChange(false)
+      }
+    }
+    document.addEventListener('mousedown', onPress)
+    return () => {
+      document.removeEventListener('mousedown', onPress)
+    }
+  }, [open, rowRef, onOpenChange])
+
+  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      openAt.current = event.key === 'ArrowUp' ? 'last' : 'standing'
+      onOpenChange(true)
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault()
+      close(true)
+    }
+  }
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    // While the menu is open the keyboard is the menu's: the desk's J, K and
+    // U do not fire from inside it.
+    event.stopPropagation()
+    const items = enabledItems()
+    const at = items.indexOf(document.activeElement as HTMLButtonElement)
+    const focusAt = (index: number): void => {
+      items[(index + items.length) % items.length]?.focus()
+    }
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault()
+        focusAt(at + 1)
+        break
+      case 'ArrowUp':
+        event.preventDefault()
+        focusAt(at - 1)
+        break
+      case 'Home':
+        event.preventDefault()
+        focusAt(0)
+        break
+      case 'End':
+        event.preventDefault()
+        focusAt(items.length - 1)
+        break
+      case 'Escape':
+        event.preventDefault()
+        close(true)
+        break
+      case 'Tab':
+        close(false)
+        break
+      default:
+        break
+    }
+  }
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="review-desk__inline-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={TEXT.review.inlineFor(ordinal)}
+        disabled={posting}
+        onClick={() => {
+          onOpenChange(!open)
+        }}
+        onKeyDown={onTriggerKeyDown}
+      >
+        {TEXT.review.decision}
+      </button>
+      {open ? (
+        <div
+          ref={menuRef}
+          className="review-desk__inline-menu"
+          role="menu"
+          aria-label={TEXT.review.inlineMenu(ordinal)}
+          onKeyDown={onMenuKeyDown}
+        >
+          {REVIEW_VERDICTS.map((verdict) => (
+            <button
+              key={verdict}
+              type="button"
+              role="menuitemradio"
+              aria-checked={standing !== null && standing.verdict === verdict}
+              aria-label={TEXT.review.inlineVerdict(ordinal, VERDICT_LABELS[verdict])}
+              className="review-desk__inline-verdict"
+              tabIndex={-1}
+              disabled={posting || (ACCEPTING_VERDICTS.has(verdict) && opinion.suggestion === null)}
+              onClick={() => {
+                onDecide({ verdict, needsEvidence: verdict === 'pending' })
+              }}
+            >
+              {VERDICT_LABELS[verdict]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 /** One row of the opinion list. */
 function OpinionRow({
   opinion,
   ordinal,
   active,
   standing,
+  open,
+  posting,
   onSelect,
+  onOpenChange,
+  onDecide,
 }: {
   readonly opinion: ReviewOpinion
   readonly ordinal: number
   readonly active: boolean
   readonly standing: StandingVerdict | null
+  /** Whether this row's inline menu is the open one. */
+  readonly open: boolean
+  readonly posting: boolean
   readonly onSelect: () => void
+  readonly onOpenChange: (open: boolean) => void
+  readonly onDecide: (made: StandingVerdict) => void
 }): JSX.Element {
+  const rowRef = useRef<HTMLLIElement | null>(null)
   return (
-    <li className="review-desk__opinion">
-      <button
-        type="button"
-        className={cx(
-          'review-desk__opinion-button',
-          active && 'review-desk__opinion-button--active',
-          standing !== null && 'review-desk__opinion-button--decided',
-        )}
-        aria-current={active ? 'true' : undefined}
-        onClick={onSelect}
-      >
-        <span className="review-desk__opinion-number">{ordinal}</span>
-        <span className="review-desk__opinion-body">
-          <span className="review-desk__opinion-summary">{opinionSummary(opinion)}</span>
-          <span className="review-desk__opinion-meta">
-            <VerdictChip standing={standing} />
-            <span className="review-desk__opinion-place">
-              {opinion.anchor_paragraph === null
-                ? TEXT.review.unplaced
-                : `¶${opinion.anchor_paragraph}`}
+    <li className="review-desk__opinion" ref={rowRef}>
+      <div className="review-desk__opinion-row">
+        <button
+          type="button"
+          className={cx(
+            'review-desk__opinion-button',
+            active && 'review-desk__opinion-button--active',
+            standing !== null && 'review-desk__opinion-button--decided',
+          )}
+          aria-current={active ? 'true' : undefined}
+          onClick={onSelect}
+        >
+          <span className="review-desk__opinion-number">{ordinal}</span>
+          <span className="review-desk__opinion-body">
+            <span className="review-desk__opinion-summary">{opinionSummary(opinion)}</span>
+            <span className="review-desk__opinion-meta">
+              <VerdictChip standing={standing} />
+              <span className="review-desk__opinion-place">
+                {opinion.anchor_paragraph === null
+                  ? TEXT.review.unplaced
+                  : `¶${opinion.anchor_paragraph}`}
+              </span>
             </span>
           </span>
-        </span>
-      </button>
+        </button>
+        <InlineVerdict
+          opinion={opinion}
+          ordinal={ordinal}
+          standing={standing}
+          open={open}
+          posting={posting}
+          rowRef={rowRef}
+          onOpenChange={onOpenChange}
+          onDecide={onDecide}
+        />
+      </div>
     </li>
+  )
+}
+
+/**
+ * The manuscript's outline: its headings, in document order, at their levels.
+ *
+ * **A manuscript with no headings gets no outline, and nothing saying so.**
+ * An outline of nothing would be a column of numbers (ui-spec §7.1), so the
+ * block is not drawn at all and the left column is the opinion list alone —
+ * what it was before the wire carried a level. A manuscript with headings
+ * gets the outline above the opinion list, and the opinion list under it.
+ *
+ * **A click is a move and not a verdict.** Choosing an entry puts its
+ * paragraph at the top of the pane and marks both the entry and the
+ * paragraph it named; the opinion on the desk does not change, because a
+ * heading is not an opinion.
+ */
+function OutlineBlock({
+  entries,
+  current,
+  onGo,
+}: {
+  readonly entries: readonly OutlineEntry[]
+  readonly current: number | null
+  readonly onGo: (entry: OutlineEntry) => void
+}): JSX.Element {
+  return (
+    <nav className="review-desk__outline" aria-label={TEXT.review.outline}>
+      <header className="review-desk__outline-head">
+        <h2 className="review-desk__title">{TEXT.review.outline}</h2>
+      </header>
+      <ol className="review-desk__outline-list">
+        {entries.map((entry) => (
+          <li
+            key={entry.index}
+            className={cx(
+              'review-desk__outline-item',
+              `review-desk__outline-item--level-${entry.level}`,
+            )}
+          >
+            <button
+              type="button"
+              className={cx(
+                'review-desk__outline-button',
+                entry.index === current && 'review-desk__outline-button--current',
+              )}
+              aria-current={entry.index === current ? 'true' : undefined}
+              onClick={() => {
+                onGo(entry)
+              }}
+            >
+              {entry.text}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
   )
 }
 
@@ -347,18 +652,22 @@ function OpinionRow({
  * **The mark belongs to the current opinion and to no other.** Only the
  * paragraph the current opinion is anchored to carries a number and only its
  * anchored text is marked, so a mark on every opinion is not a thing that can
- * happen by accident.
+ * happen by accident. The outline's own mark is a different one and says
+ * nothing about the opinion: the paragraph an outline entry was last
+ * chosen for carries its number, so a reader sees where the outline went.
  */
 function ParagraphRow({
   index,
   text,
   active,
+  located,
   range,
   measured,
 }: {
   readonly index: number
   readonly text: string
   readonly active: boolean
+  readonly located: boolean
   readonly range: { readonly start: number; readonly end: number } | null
   readonly measured: (element: HTMLParagraphElement | null) => void
 }): JSX.Element {
@@ -366,7 +675,11 @@ function ParagraphRow({
     <p
       ref={measured}
       data-paragraph-index={index}
-      className={cx('review-desk__paragraph', active && 'review-desk__paragraph--active')}
+      className={cx(
+        'review-desk__paragraph',
+        active && 'review-desk__paragraph--active',
+        located && 'review-desk__paragraph--located',
+      )}
     >
       <span className="review-desk__paragraph-number">{index}</span>
       {active && range !== null ? (
@@ -640,6 +953,15 @@ export function ReviewDeskView({
 }: ReviewDeskViewProps): JSX.Element {
   const { opinions, manuscript, actions, setActions } = round
   const [activeId, setActiveId] = useState<string | null>(null)
+  // Where the outline last went, and the manuscript it went into: null when
+  // the reader has not used it, or chose an opinion since. An index names a
+  // different paragraph in another manuscript, so a jump into a manuscript
+  // that is no longer on the desk marks nothing.
+  const [jump, setJump] = useState<{
+    readonly sha256: string
+    readonly index: number
+  } | null>(null)
+  const located = jump !== null && jump.sha256 === manuscript.sha256 ? jump.index : null
   const [filter, setFilter] = useState<OpinionFilter>('all')
   const [posting, setPosting] = useState(false)
   const [refusal, setRefusal] = useState<{
@@ -648,6 +970,9 @@ export function ReviewDeskView({
   } | null>(null)
   const [undoStack, setUndoStack] = useState<readonly UndoEntry[]>([])
   const undoRef = useRef<readonly UndoEntry[]>([])
+  // The row whose inline menu is open: one at a time, and none at rest.
+  const [inlineId, setInlineId] = useState<string | null>(null)
+  const focusCurrentRow = useRef(false)
   // The source is the frame's, so the settings popover and the two buttons below are one choice.
   const [suggestSource, setSuggestSource] = useSuggestionSource()
   const suggestMode = runnableSuggestionSource(suggestSource, authorisation !== null)
@@ -673,14 +998,12 @@ export function ReviewDeskView({
     [opinions, actions],
   )
   const allDecided = opinions.opinions.length > 0 && openCount === 0
+  const outline = useMemo(() => outlineEntries(manuscript.paragraphs), [manuscript.paragraphs])
 
-  /** Put the opinion's paragraph at the top of the pane. */
-  const scrollToOpinion = useCallback((opinion: ReviewOpinion): void => {
-    if (opinion.anchor_paragraph === null) {
-      return
-    }
+  /** Put the paragraph at the top of the pane. */
+  const scrollToParagraph = useCallback((index: number): void => {
     const pane = paneRef.current
-    const row = rowsRef.current.get(opinion.anchor_paragraph)
+    const row = rowsRef.current.get(index)
     if (pane === null || row === undefined) {
       return
     }
@@ -691,13 +1014,34 @@ export function ReviewDeskView({
     programmaticScroll.current = false
   }, [])
 
+  /** Put the opinion's paragraph at the top of the pane. */
+  const scrollToOpinion = useCallback(
+    (opinion: ReviewOpinion): void => {
+      if (opinion.anchor_paragraph === null) {
+        return
+      }
+      scrollToParagraph(opinion.anchor_paragraph)
+    },
+    [scrollToParagraph],
+  )
+
   /** Make an opinion the current one, and bring its paragraph into view. */
   const select = useCallback(
     (opinion: ReviewOpinion): void => {
       setActiveId(opinion.feedback_id)
+      setJump(null)
       scrollToOpinion(opinion)
     },
     [scrollToOpinion],
+  )
+
+  /** Bring a heading's paragraph into view, and mark where the outline went. */
+  const goTo = useCallback(
+    (entry: OutlineEntry): void => {
+      setJump({ sha256: manuscript.sha256, index: entry.index })
+      scrollToParagraph(entry.index)
+    },
+    [manuscript.sha256, scrollToParagraph],
   )
 
   // The decision column starts at its top when the opinion on the desk
@@ -709,7 +1053,7 @@ export function ReviewDeskView({
     }
   }, [active?.feedback_id])
 
-  /** The eye's paragraph, read off the pane's own boxes. */
+  /** The eye's opinion: the first paragraph from the top of the pane on that carries one. */
   const onScroll = useCallback((): void => {
     if (programmaticScroll.current) {
       return
@@ -726,13 +1070,14 @@ export function ReviewDeskView({
       boxes.push({ index, top: box.top - paneTop, bottom: box.bottom - paneTop })
     }
     boxes.sort((left, right) => left.top - right.top)
-    const seen = paragraphInView(boxes)
+    const seen = opinionParagraphInView(boxes, opinions.opinions)
     if (seen === null) {
       return
     }
     const anchored = opinionAnchoredAt(opinions.opinions, seen)
     // An opinion the filtered list does not show leaves the current one
-    // alone, as a paragraph with no opinion already does.
+    // alone, as a manuscript that carries no opinion from the eye to its
+    // end already does.
     if (
       anchored !== null &&
       anchored.feedback_id !== active?.feedback_id &&
@@ -837,6 +1182,38 @@ export function ReviewDeskView({
     },
     [actions, armUndo, opinions, round, select, setActions, setUndo],
   )
+
+  /**
+   * Record a verdict chosen from a row's inline control.
+   *
+   * **The same `decide`, and nothing else.** The service write, the undo
+   * stack, the refusal handling and the move to the next open opinion are
+   * one code path; what this adds is the list's own concern — the menu
+   * closes, and focus goes to the row the desk has moved to.
+   */
+  const decideInline = useCallback(
+    (opinion: ReviewOpinion, made: StandingVerdict): void => {
+      setInlineId(null)
+      focusCurrentRow.current = true
+      decide(opinion, made)
+    },
+    [decide],
+  )
+
+  // A verdict chosen from a row's inline menu closes the menu, and the row
+  // may have left the list — the open filter drops a decided row — so focus
+  // would fall to the document. It goes to the row that is now current, the
+  // next opinion waiting, and a keyboard reader keeps their place in the
+  // list. Where the list has no row left, there is nothing to hold focus.
+  useEffect(() => {
+    if (!focusCurrentRow.current) {
+      return
+    }
+    focusCurrentRow.current = false
+    listRef.current
+      ?.querySelector<HTMLButtonElement>('.review-desk__opinion-button[aria-current="true"]')
+      ?.focus()
+  })
 
   /** Take the last decision back. */
   const undo = useCallback((): void => {
@@ -976,7 +1353,11 @@ export function ReviewDeskView({
     }
     event.preventDefault()
     select(target)
-    listRef.current?.querySelectorAll('button')[next]?.focus()
+    // The rows' own selection buttons, and not every button in the list:
+    // each row now carries its inline trigger beside its selection button.
+    listRef.current
+      ?.querySelectorAll<HTMLButtonElement>('.review-desk__opinion-button')
+      [next]?.focus()
   }
 
   /** U takes the last decision back, wherever the reader's focus is. */
@@ -1004,6 +1385,7 @@ export function ReviewDeskView({
   /** Show the rows a filter names, and put the first of them on the desk. */
   const showFilter = (next: OpinionFilter): void => {
     setFilter(next)
+    setInlineId(null)
     const first = visibleOpinions(opinions.opinions, actions, next)[0]
     if (first !== undefined) {
       select(first)
@@ -1020,90 +1402,106 @@ export function ReviewDeskView({
 
   return (
     <section className="review-desk" aria-label={TEXT.review.label} onKeyDown={onDeskKeyDown}>
-      <nav className="review-desk__list" aria-label={TEXT.review.opinions}>
-        <header className="review-desk__list-head">
-          <h2 className="review-desk__title">
-            {TEXT.review.opinions}
-            <span className="review-desk__count">
-              {TEXT.review.count(opinions.opinions.length)}
-            </span>
-          </h2>
-          <div className="review-desk__filters" role="group" aria-label={TEXT.review.filter}>
-            <button
-              type="button"
-              className={cx('review-desk__filter', filter === 'all' && 'review-desk__filter--on')}
-              aria-pressed={filter === 'all'}
-              onClick={() => {
-                showFilter('all')
-              }}
-            >
-              {TEXT.review.all}
-            </button>
-            <button
-              type="button"
-              className={cx('review-desk__filter', filter === 'open' && 'review-desk__filter--on')}
-              aria-pressed={filter === 'open'}
-              onClick={() => {
-                showFilter('open')
-              }}
-            >
-              {TEXT.review.openCount(openCount)}
-            </button>
-          </div>
-        </header>
-
-        {visible.length === 0 ? (
-          <div className="review-desk__none">
-            <p className="review-desk__none-title">
-              {opinions.opinions.length === 0 ? TEXT.review.noOpinions : TEXT.review.noneOpen}
-            </p>
-            {allDecided ? (
-              <p className="review-desk__none-why">
-                {TEXT.review.noneOpenWhy(opinions.opinions.length)}
-              </p>
-            ) : null}
-            <div className="review-desk__none-actions">
-              {allDecided ? (
-                <button type="button" className="button" onClick={onOpenApply}>
-                  {TEXT.review.applyAndExport}
-                </button>
-              ) : null}
-              {filter === 'open' ? (
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    showFilter('all')
-                  }}
-                >
-                  {TEXT.review.showAll}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : (
-          <ol className="review-desk__opinions" ref={listRef} onKeyDown={onListKeyDown}>
-            {visible.map((opinion) => (
-              <OpinionRow
-                key={opinion.feedback_id}
-                opinion={opinion}
-                ordinal={opinions.opinions.indexOf(opinion) + 1}
-                active={opinion.feedback_id === active?.feedback_id}
-                standing={standingVerdict(opinion, actions)}
-                onSelect={() => {
-                  select(opinion)
+      <div className="review-desk__left">
+        {outline.length > 0 ? (
+          <OutlineBlock entries={outline} current={located} onGo={goTo} />
+        ) : null}
+        <nav className="review-desk__list" aria-label={TEXT.review.opinions}>
+          <header className="review-desk__list-head">
+            <h2 className="review-desk__title">
+              {TEXT.review.opinions}
+              <span className="review-desk__count">
+                {TEXT.review.count(opinions.opinions.length)}
+              </span>
+            </h2>
+            <div className="review-desk__filters" role="group" aria-label={TEXT.review.filter}>
+              <button
+                type="button"
+                className={cx('review-desk__filter', filter === 'all' && 'review-desk__filter--on')}
+                aria-pressed={filter === 'all'}
+                onClick={() => {
+                  showFilter('all')
                 }}
-              />
-            ))}
-          </ol>
-        )}
+              >
+                {TEXT.review.all}
+              </button>
+              <button
+                type="button"
+                className={cx(
+                  'review-desk__filter',
+                  filter === 'open' && 'review-desk__filter--on',
+                )}
+                aria-pressed={filter === 'open'}
+                onClick={() => {
+                  showFilter('open')
+                }}
+              >
+                {TEXT.review.openCount(openCount)}
+              </button>
+            </div>
+          </header>
 
-        <DataSourceNote
-          round={round.round}
-          roundFromService={round.roundFromService === true}
-          fromService={round.fromService === true}
-        />
-      </nav>
+          {visible.length === 0 ? (
+            <div className="review-desk__none">
+              <p className="review-desk__none-title">
+                {opinions.opinions.length === 0 ? TEXT.review.noOpinions : TEXT.review.noneOpen}
+              </p>
+              {allDecided ? (
+                <p className="review-desk__none-why">
+                  {TEXT.review.noneOpenWhy(opinions.opinions.length)}
+                </p>
+              ) : null}
+              <div className="review-desk__none-actions">
+                {allDecided ? (
+                  <button type="button" className="button" onClick={onOpenApply}>
+                    {TEXT.review.applyAndExport}
+                  </button>
+                ) : null}
+                {filter === 'open' ? (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      showFilter('all')
+                    }}
+                  >
+                    {TEXT.review.showAll}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <ol className="review-desk__opinions" ref={listRef} onKeyDown={onListKeyDown}>
+              {visible.map((opinion) => (
+                <OpinionRow
+                  key={opinion.feedback_id}
+                  opinion={opinion}
+                  ordinal={opinions.opinions.indexOf(opinion) + 1}
+                  active={opinion.feedback_id === active?.feedback_id}
+                  standing={standingVerdict(opinion, actions)}
+                  open={opinion.feedback_id === inlineId}
+                  posting={posting}
+                  onSelect={() => {
+                    select(opinion)
+                  }}
+                  onOpenChange={(next) => {
+                    setInlineId(next ? opinion.feedback_id : null)
+                  }}
+                  onDecide={(made) => {
+                    decideInline(opinion, made)
+                  }}
+                />
+              ))}
+            </ol>
+          )}
+
+          <DataSourceNote
+            round={round.round}
+            roundFromService={round.roundFromService === true}
+            fromService={round.fromService === true}
+          />
+        </nav>
+      </div>
 
       <article className="review-desk__manuscript" aria-label={TEXT.review.manuscript}>
         <header className="review-desk__manuscript-head">
@@ -1118,6 +1516,7 @@ export function ReviewDeskView({
               index={paragraph.index}
               text={paragraph.text}
               active={paragraph.index === activeParagraph}
+              located={paragraph.index === located}
               range={
                 paragraph.index === activeParagraph && active !== null
                   ? anchorRange(active, paragraph.text)

@@ -26,6 +26,7 @@
  */
 
 import type { WorkbenchPhase } from '../views/stageFeedback'
+import type { LearningView } from './router'
 
 /**
  * The six phases' names, in the order a round runs.
@@ -117,7 +118,7 @@ export const TEXT = {
       label: '英文对照',
       off: '关',
       on: '开',
-      note: '开启后，记录里的面板显示英文；主界面始终是中文，服务原话照录。',
+      note: '开启后，记录里的面板与多源学习工作区显示英文；主界面始终是中文，服务原话照录。',
     },
     source: {
       label: '建议来源',
@@ -226,6 +227,7 @@ export const TEXT = {
   review: {
     label: '审阅台',
     opinions: '意见',
+    outline: '大纲',
     count: (total: number): string => `${total} 条`,
     filter: '意见筛选',
     all: '全部',
@@ -270,6 +272,11 @@ export const TEXT = {
       rejected: '已拒绝',
       needs_evidence: '待补证据',
     },
+    // The quiet inline control on an opinion row: one small trigger per row,
+    // and the four verdicts only while that row's menu is open.
+    inlineFor: (ordinal: number): string => `处理意见 ${ordinal}`,
+    inlineMenu: (ordinal: number): string => `为意见 ${ordinal} 选择处理方式`,
+    inlineVerdict: (ordinal: number, label: string): string => `意见 ${ordinal}：${label}`,
     // What each choice means, said under the buttons.
     meanOpen: '选择一种处理方式；决定后可以撤销。',
     meanAccepted: '已接受：应用时会把这处改写写入文稿。',
@@ -435,6 +442,26 @@ export interface PanelWords {
   frame: {
     didNotAnswer: string
     reading: string
+  }
+  /**
+   * The multi-source workspace (ui-spec §7.6): its own frame, its own way
+   * between its five views, entered from the manuscript list. It is here
+   * rather than in `TEXT` because its five views draw from this table, so
+   * the switch a reader makes for them moves the frame's words with them.
+   */
+  workspace: {
+    /** The workspace's name. */
+    title: string
+    /** What the workspace is for, said under its name. */
+    note: string
+    /** The control on the manuscript list that opens the workspace. */
+    enter: string
+    /** The control that goes back to the revision workspace. */
+    leave: string
+    /** The name of the navigation between the five views. */
+    viewsLabel: string
+    /** Each view's name in that navigation, by the view the router names. */
+    views: Record<LearningView, string>
   }
   preview: {
     of: (path: string) => string
@@ -865,6 +892,20 @@ export const PANELS: PanelWords = {
   frame: {
     didNotAnswer: '服务未应答这一项：',
     reading: '正在读取…',
+  },
+  workspace: {
+    title: '多源学习',
+    note: '从多个来源读材料：导师轨迹、多来源搜索、指导规则、问题记录与提案。这是修订工作区之外独立的工作区。',
+    enter: '进入多源学习',
+    leave: '回到修订工作区',
+    viewsLabel: '多源学习的视图',
+    views: {
+      trajectory: '轨迹',
+      search: '多来源搜索',
+      guidance: '指导',
+      issues: '问题',
+      proposals: '提案',
+    },
   },
   preview: {
     of: (path) => `预览：${path}`,
@@ -1307,6 +1348,20 @@ export const PANELS_EN: PanelWords = {
   frame: {
     didNotAnswer: 'The service did not answer this: ',
     reading: 'Reading…',
+  },
+  workspace: {
+    title: 'Multi-source learning',
+    note: 'Reading across sources: the advisor’s trajectory, multi-source search, guidance rules, issue records and proposals. This is a workspace of its own, beside the revision workspace.',
+    enter: 'Open multi-source learning',
+    leave: 'Back to the revision workspace',
+    viewsLabel: 'Multi-source learning views',
+    views: {
+      trajectory: 'Trajectory',
+      search: 'Multi-source search',
+      guidance: 'Guidance',
+      issues: 'Issues',
+      proposals: 'Proposals',
+    },
   },
   preview: {
     of: (path) => `Preview of ${path}`,

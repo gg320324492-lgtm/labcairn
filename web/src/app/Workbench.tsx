@@ -21,10 +21,12 @@
  * **once**: a double click that sent two grants would be two operations, and
  * one of them would be a grant nobody asked for.
  *
- * **One screen at a time.** The work area draws the screen the page's hash
- * names, and the record sheet holds the panels the task's record is read
- * from. The views that are not part of this release's navigation are not
- * mounted here; they stay in the tree and keep their own tests.
+ * **One screen at a time, and one workspace at a time.** The work area
+ * draws the screen the page's hash names, and the record sheet holds the
+ * panels the task's record is read from. The multi-source learning line is
+ * a workspace of its own (ui-spec §7.6): when the hash names it, the page
+ * draws that workspace instead of the top bar, the phase rail and the two
+ * overlays, and the manuscript list is where the way in sits.
  *
  * **And the panels that read for themselves read with it.** The mentor's
  * panels hold their own answers, because their questions carry parameters
@@ -56,6 +58,7 @@ import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
 import { ImportView } from '../views/ImportView'
 import { ManuscriptListView } from '../views/ManuscriptListView'
+import { MultiSourceWorkspace } from './MultiSourceWorkspace'
 import { PlanView } from '../views/PlanView'
 import { ReviewDeskView } from '../views/ReviewDeskView'
 import { ReviewView } from '../views/ReviewView'
@@ -120,6 +123,14 @@ export function Workbench(): JSX.Element {
 
   const onOpenReview = useCallback((): void => {
     navigate('review')
+  }, [])
+
+  const onOpenLearning = useCallback((): void => {
+    navigate('learning')
+  }, [])
+
+  const onOpenManuscripts = useCallback((): void => {
+    navigate('manuscripts')
   }, [])
 
   const onGrant = useCallback(
@@ -199,6 +210,25 @@ export function Workbench(): JSX.Element {
   const boundTaskId = reads.health.data?.task_id ?? null
   const openFact = standingFact(round.opinions.opinions, round.actions)
 
+  // The multi-source workspace is a workspace of its own: its own frame,
+  // its own way between its five views. The revision frame's top bar, phase
+  // rail, record sheet and settings popover belong to a revision round, and
+  // a reader who is not in one is not shown them. The reads above keep
+  // running, so the cycle the workspace's views take keeps turning with the
+  // page's and going back to the revision workspace is a change of address
+  // rather than a reload.
+  if (screen === 'learning') {
+    return (
+      <main className="workbench">
+        <MultiSourceWorkspace
+          cycle={readCycle}
+          onChanged={readAgain}
+          onOpenRevision={onOpenManuscripts}
+        />
+      </main>
+    )
+  }
+
   return (
     <main className="workbench">
       <TopBar
@@ -265,6 +295,7 @@ export function Workbench(): JSX.Element {
             onSelectTask={onSelectTask}
             onOpenReview={onOpenReview}
             onOpenApply={onOpenApply}
+            onOpenLearning={onOpenLearning}
           />
         )}
       </div>

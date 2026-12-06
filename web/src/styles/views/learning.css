@@ -1,0 +1,140 @@
+/* The multi-source workspace: its own bar, its own way between five views.
+ *
+ * This workspace is not a screen of the revision frame, so none of the
+ * revision frame's chrome is drawn in it: no top bar, no phase rail, no
+ * record sheet, no settings popover. What it does take is the same tokens
+ * the revision frame's bar takes — a second workspace is not a second
+ * design language — and the views it draws are the ones that were already
+ * in the tree, each in the same `Panel` it always was.
+ *
+ * The bar stays and the views scroll, as the revision frame's bar does, so
+ * the way between the five views is reachable from anywhere in a long view.
+ */
+
+.learning {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The bar: the workspace's name on the left, the way back on the right. */
+.learning__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-6);
+  height: var(--labcairn-topbar-height);
+  padding: 0 var(--labcairn-space-6);
+  border-bottom: 1px solid var(--labcairn-line);
+  background: var(--labcairn-glass);
+  backdrop-filter: blur(12px);
+}
+
+.learning__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  min-width: 0;
+}
+
+/* The workspace's mark. It carries no meaning a reader needs, so it is
+ * hidden from assistive technology in the markup. It is the accent rather
+ * than the revision frame's ink, so a reader can tell at a glance which
+ * workspace is open. */
+.learning__mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--labcairn-accent);
+}
+
+.learning__title {
+  font-size: var(--labcairn-text-lg);
+}
+
+/* The way back to the revision workspace. It is a control a person
+ * presses, so it is drawn as quietly as the frame's own buttons. */
+.learning__leave {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--labcairn-space-4);
+  border: 1px solid var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: var(--labcairn-ink-2);
+  font: inherit;
+  font-size: var(--labcairn-text-md);
+  cursor: pointer;
+  transition:
+    border-color var(--labcairn-duration-1) var(--labcairn-ease),
+    color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.learning__leave:hover {
+  border-color: var(--labcairn-fg);
+  color: var(--labcairn-ink);
+}
+
+/* What the workspace is for, said before the views are drawn. */
+.learning__note {
+  flex: none;
+  max-width: 880px;
+  margin: var(--labcairn-space-6) auto 0;
+  padding: 0 var(--labcairn-space-6);
+  color: var(--labcairn-muted);
+  font-size: var(--labcairn-text-sm);
+}
+
+/* The way between the five views. The view the address names is marked
+ * with `aria-current`, so the stylesheet marks it from that and a reader
+ * who cannot see the mark is told the same thing by the accessibility
+ * tree. */
+.learning__views {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-2);
+  max-width: 880px;
+  margin: var(--labcairn-space-5) auto 0;
+  padding: 0 var(--labcairn-space-6);
+}
+
+.learning__view {
+  padding: var(--labcairn-space-2) var(--labcairn-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--labcairn-radius-pill);
+  background: transparent;
+  color: var(--labcairn-ink-2);
+  font: inherit;
+  font-size: var(--labcairn-text-md);
+  cursor: pointer;
+  transition:
+    background-color var(--labcairn-duration-1) var(--labcairn-ease),
+    color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.learning__view:hover {
+  background: var(--labcairn-fill-2);
+  color: var(--labcairn-ink);
+}
+
+.learning__view[aria-current='page'] {
+  border-color: var(--labcairn-accent-line);
+  background: var(--labcairn-accent-wash);
+  color: var(--labcairn-accent-ink);
+}
+
+/* One view at a time, and the only thing that scrolls when a view is
+ * taller than the window. */
+.learning__area {
+  flex: 1;
+  min-height: 0;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--labcairn-space-7) var(--labcairn-space-6) var(--labcairn-space-10);
+  overflow: auto;
+}
