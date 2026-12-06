@@ -3,10 +3,11 @@ import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
+import type { ReviewSuggestRun, SuggestionRequestEntry } from '../api/generated'
 import { TEXT } from '../app/strings'
 import { useReviewRound } from '../app/useReviewRound'
 import { FakeApi } from '../test/fakeApi'
-import { ReviewDeskView } from './ReviewDeskView'
+import { ReviewDeskView, SuggestionLoopPanel } from './ReviewDeskView'
 import type { ReviewDeskViewProps } from './ReviewDeskView'
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
 import type { ReviewOpinion } from './reviewContract'
@@ -1219,5 +1220,116 @@ describe('the walk forward to an opinion', () => {
 
     expect(opinionParagraphInView(boxesAt(6), opinions)).toBeNull()
     expect(opinionParagraphInView([], opinions)).toBeNull()
+  })
+})
+
+describe('the run record’s per-request account', () => {
+  /** One request entry, with only what the desk draws named. */
+  function request(overrides: Partial<SuggestionRequestEntry> = {}): SuggestionRequestEntry {
+    return {
+      feedback_id: 'fb-0193f0a1-0000-7000-8000-00000000c101',
+      source: 'substitute-model',
+      outcome: 'answered',
+      attempts: 1,
+      elapsed_s: 2,
+      tokens_estimated: 40,
+      tokens_measured: 0,
+      detail: '',
+      retryable: null,
+      approval_id: null,
+      approval_spent: false,
+      ...overrides,
+    }
+  }
+
+  /** A run whose account carries the per-request entries. */
+  function runWith(entries: SuggestionRequestEntry[]): ReviewSuggestRun {
+    return {
+      run_id: '0193f0a1-0000-7000-8000-00000000s001',
+      project_id: 'proj-lc-p4-cap',
+      version_id: 'ver-baseline-04',
+      mode: 'substitute',
+      model_id: 'substitute-model',
+      requests_made: entries.length,
+      tokens_estimated: entries.length * 40,
+      stopped_reason: null,
+      suggestions_recorded: 1,
+      opinions_skipped: entries.length - 1,
+      started_at: '2026-11-24T09:00:00+00:00',
+      finished_at: '2026-11-24T09:00:01+00:00',
+      duration_seconds: 1,
+      requests: entries,
+    }
+  }
+
+  it('draws a retryable and a non-retryable failure as two different words', () => {
+    render(
+      <SuggestionLoopPanel
+        run={runWith([
+          request({ outcome: 'failed', retryable: true, attempts: 3, elapsed_s: 9 }),
+          request({
+            feedback_id: 'fb-0193f0a1-0000-7000-8000-00000000c102',
+            outcome: 'refused',
+            retryable: false,
+            attempts: 1,
+            elapsed_s: 1,
+          }),
+        ])}
+        failure={null}
+        refusedReason={null}
+        busy={false}
+        mode="substitute"
+        realAsked={false}
+        onModeChange={() => {}}
+        onRun={() => {}}
+        onRetry={() => {}}
+        onSwitchToSubstitute={() => {}}
+      />,
+    )
+
+    const record = screen.getByLabelText(TEXT.review.loopRecord)
+    expect(record).toHaveTextContent(TEXT.review.loopRequestsDetail)
+    // The retryable failure is drawn as one it, and the non-retryable one as
+    // the other — the words a reader acts on, not the wire's names.
+    expect(record).toHaveTextContent(TEXT.review.loopRequestRetryable(3, 9))
+    expect(record).toHaveTextContent(TEXT.review.loopRequestNotRetryable(1, 1))
+    // The two rows are distinguished in the markup, so a reader and a
+    // screen-reader user are told apart which is which.
+    expect(record.querySelector('.review-desk__run-request-outcome--retryable')).not.toBeNull()
+    expect(record.querySelector('.review-desk__run-request-outcome--not-retryable')).not.toBeNull()
+    // Which opinion each request was: the row's own label, so a screen
+    // reader names the opinion the row is about.
+    const rows = record.querySelectorAll('.review-desk__run-request')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveAttribute(
+      'aria-label',
+      `${TEXT.review.loopRequestsDetail}：fb-0193f0a1-0000-7000-8000-00000000c101`,
+    )
+    expect(rows[1]).toHaveAttribute(
+      'aria-label',
+      `${TEXT.review.loopRequestsDetail}：fb-0193f0a1-0000-7000-8000-00000000c102`,
+    )
+    expect(record).toHaveTextContent(TEXT.review.loopRequestApprovalKept)
+  })
+
+  it('says the run recorded no per-request entries rather than drawing an empty list', () => {
+    render(
+      <SuggestionLoopPanel
+        run={runWith([])}
+        failure={null}
+        refusedReason={null}
+        busy={false}
+        mode="substitute"
+        realAsked={false}
+        onModeChange={() => {}}
+        onRun={() => {}}
+        onRetry={() => {}}
+        onSwitchToSubstitute={() => {}}
+      />,
+    )
+
+    const record = screen.getByLabelText(TEXT.review.loopRecord)
+    expect(record).toHaveTextContent(TEXT.review.loopRequestNotRecorded)
+    expect(record.querySelector('.review-desk__run-request')).toBeNull()
   })
 })

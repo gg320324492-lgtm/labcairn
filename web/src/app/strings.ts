@@ -314,6 +314,21 @@ export const TEXT = {
     loopRefused: '服务拒绝了外部模型生成',
     loopRetry: '重新生成',
     loopUsePlaceholder: '改用本机占位',
+    // The per-request account under the run's counts (§7.3): which opinion
+    // each request was, what happened, how long it took, how many attempts,
+    // and whether that failure can be retried or cannot.
+    loopRequestsDetail: '逐条请求说明',
+    loopRequestSource: '来源',
+    loopRequestApprovalSpent: '已消耗批准',
+    loopRequestApprovalKept: '批准未消耗',
+    loopRequestNotRecorded: '本次运行未逐条记录请求。',
+    loopRequestRetryableUnknown: '失败是否可重试未记录。',
+    loopRequestOk: (attempts: number, elapsed: number): string =>
+      `成功：尝试 ${attempts} 次，用时 ${elapsed} 秒。`,
+    loopRequestRetryable: (attempts: number, elapsed: number): string =>
+      `失败可重试：重试了 ${attempts} 次，用时 ${elapsed} 秒。`,
+    loopRequestNotRetryable: (attempts: number, elapsed: number): string =>
+      `失败不可重试：重试 ${attempts} 次均无果，用时 ${elapsed} 秒。`,
   },
   apply: {
     label: '应用并导出',
