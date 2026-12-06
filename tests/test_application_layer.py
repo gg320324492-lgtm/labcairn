@@ -1522,16 +1522,16 @@ def test_the_database_refuses_a_blocked_stage_with_no_reason(
     assert "ck_stages_reason_only_when_blocked" in refusal
 
 
-def test_the_plan_shows_the_declared_round_and_the_task_s_progress(
+def test_the_plan_shows_the_declared_workflow_and_the_task_s_progress(
     env: StoreEnv, workspace_root: Path
 ) -> None:
-    """The plan is the round's declaration, with this task's place in it.
+    """The plan is the declared workflow, with this task's place in it.
 
-    **The report line's declaration is not what a task's plan answers from.**
-    It was, until 2026-12-06: every task was served the eight-stage report
-    workflow, seven stages of which nothing in the tree writes a row for, so the
-    plan could only ever say that seven of eight were still waiting. The round
-    is the workflow this product runs, and it is four stages long.
+    **The name is the one this witness has always had, and what changed is which
+    workflow is declared.** Until 2026-12-06 the plan answered from the report
+    line's eight stages, seven of which nothing in the tree writes a row for, so
+    it could only ever say that seven of eight were still waiting. The declared
+    workflow is now the round this product runs, and it is four stages long.
 
     A stage that runs outside the declared round still does not move the plan:
     the intake stage below is the report line's own, and the steps show it.
