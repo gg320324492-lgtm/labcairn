@@ -453,4 +453,33 @@ describe('the stage names this module copies', () => {
     expect(declared('SUGGEST_ROW')).toBe('suggest')
     expect(declared('EXPORT_ROW')).toBe('export')
   })
+
+  it('are the ones the front end asks under, and the one ask that is not a step of the round', () => {
+    const pathsPath = resolve(repoRoot, 'web', 'src', 'api', 'paths.ts')
+    const analysisPath = resolve(repoRoot, 'src', 'labcairn', 'application', 'analysis.py')
+    for (const path of [pathsPath, analysisPath]) {
+      if (!existsSync(path)) {
+        throw new Error(
+          `a file this drift check reads is not where it looks for it (${path}). ` +
+            'The drift check cannot run, and a check that cannot run is not a check.',
+        )
+      }
+    }
+    const sent = [...readFileSync(pathsPath, 'utf-8').matchAll(/stage_name: '([^']+)'/g)]
+      .map((match) => match[1])
+      .sort()
+
+    // Every ask the front end sends writes a stage row under the name it
+    // carries, so the names it sends are read here as well as the names the
+    // rail reads. `suggest` is the round's own row, and the first test holds
+    // it to the declaration. `analysis` is the figure's ask, and it is not a
+    // step of the round: a figure is drawn from a source's material, so the
+    // plan has no step to report it under. It is the service's own name for
+    // that effect, and the copy here is held to it.
+    expect(sent).toEqual(['analysis', 'suggest'])
+    const analysisSource = readFileSync(analysisPath, 'utf-8')
+    const analysisName =
+      /^ANALYSIS_STAGE_NAME(?::[^=]+)?\s*=\s*"([^"]+)"/m.exec(analysisSource)?.[1] ?? null
+    expect(analysisName).toBe(sent[0])
+  })
 })

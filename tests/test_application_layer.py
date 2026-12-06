@@ -1550,6 +1550,30 @@ def test_the_plan_shows_the_declared_workflow_and_the_task_s_progress(
     assert [step.stage.name for step in read_steps(context)] == ["intake"]
 
 
+def test_each_completed_stage_runs_in_a_run_of_its_own(env: StoreEnv, workspace_root: Path) -> None:
+    """An import and a later export are two runs, each finished in its own call.
+
+    ``record_completed_stage`` opens a run for the effect it records and
+    finishes it in the same transaction. A caller that expected the task's
+    current run to be continued would find attempt two carrying the export;
+    the round's effects are bounded, and each is an attempt of its own.
+    """
+    context = _make_context(env, workspace_root, _allow_all())
+    first, imported = records_layer.record_completed_stage(
+        context, stage_name="import", output_hashes=(), now=_MOMENT
+    )
+    second, exported = records_layer.record_completed_stage(
+        context, stage_name="export", output_hashes=(), now=_MOMENT.replace(hour=1)
+    )
+    assert (first.attempt, second.attempt) == (1, 2)
+    assert first.run_id != second.run_id
+    assert (imported.run_id, exported.run_id) == (first.run_id, second.run_id)
+    assert [run.status.value for run in read_task_state(context).runs] == [
+        "finished",
+        "finished",
+    ]
+
+
 def test_the_apply_step_is_read_from_both_of_the_rows_it_stands_for(
     env: StoreEnv, workspace_root: Path
 ) -> None:

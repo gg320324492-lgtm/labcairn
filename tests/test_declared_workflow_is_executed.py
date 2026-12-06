@@ -45,16 +45,29 @@ workflow; its ask names no stage and is written under the ask's own default.
 That is one call site, it is pinned here, and any other ask that names no stage
 fails — because a second one would be a second place where a row is written
 under a name the plan does not carry.
+
+**The front end asks under names too.** A stage name can arrive over the wire —
+``POST /approvals`` and ``POST /stages`` take it from the body — and the
+service writes the row. So the front end's request bodies are read as well, for
+the names they spell, and a name there is held to the same rule. The figure's
+ask is the one the front end sends that the plan does not carry: a figure is
+drawn from a source's material, which is an analysis of the material and not a
+step of the revision round, so the plan has no step to report it under and the
+row is where the steps show it. The name belongs to
+:data:`labcairn.application.analysis.ANALYSIS_STAGE_NAME`, and the front end's
+copy is compared with it here and in ``web/src/views/stageFeedback.test.ts``.
 """
 
 from __future__ import annotations
 
 import ast
 import importlib
+import re
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Final
 
+from labcairn.application.analysis import ANALYSIS_STAGE_NAME
 from labcairn.application.approvals import ApprovalRequest
 from labcairn.application.round_plan import ROUND_STAGES
 from labcairn.skills.artifacts import StageName
@@ -89,6 +102,16 @@ APPROVAL_DEFAULT_STAGE: Final = next(
 #: pinned by module and function, so a second such ask fails rather than
 #: passing as "the generic one".
 GENERIC_CONSENT_ASK: Final = ("labcairn.cli.commands", "task_approval_request")
+
+#: The front end's source tree, where the request bodies a page sends are built.
+FRONT_END_ROOT: Final = REPO_ROOT / "web" / "src"
+
+#: A stage name spelled in one of those bodies.
+_FRONT_END_STAGE_NAME: Final = re.compile(r"stage_name:\s*'([^']+)'")
+
+#: The one name the front end asks under that the plan does not carry: the
+#: figure's ask, in the body ``analysisApprovalBody`` builds.
+FIGURE_ASK: Final = ("web/src/api/paths.ts", str(ANALYSIS_STAGE_NAME))
 
 _MISSING: Final = object()
 
@@ -296,6 +319,19 @@ def _scan() -> Scan:
     return Scan(tuple(writers), tuple(pass_throughs), tuple(hidden))
 
 
+def _front_end_asks() -> tuple[tuple[str, str, int], ...]:
+    """Every stage name the front end's request bodies send, with where it is."""
+    found: list[tuple[str, str, int]] = []
+    for path in sorted(FRONT_END_ROOT.rglob("*.ts*")):
+        if ".test." in path.name or path.name == "generated.ts":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for match in _FRONT_END_STAGE_NAME.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            found.append((path.relative_to(REPO_ROOT).as_posix(), match.group(1), line))
+    return tuple(found)
+
+
 _SCAN: Final = _scan()
 
 
@@ -337,6 +373,20 @@ def test_every_stage_row_src_writes_is_declared_by_the_plan() -> None:
     assert not undeclared, (
         "src/ writes stage rows under names the plan does not declare, so the "
         f"plan cannot report progress through them: {undeclared}"
+    )
+
+
+def test_every_stage_name_the_front_end_asks_under_is_declared_or_the_figure_s() -> None:
+    """A name the front end sends is a name the service writes a row under."""
+    outside = sorted(
+        (where, name) for where, name, _line in _front_end_asks() if name not in _plan_rows()
+    )
+    assert outside == [FIGURE_ASK], (
+        "the front end asks under these stage names, which the plan does not "
+        "declare, so the service writes rows the plan does not carry: "
+        f"{outside}. The figure's ask is the one that is right — a figure is "
+        "an analysis of the material, not a step of the revision round — and "
+        "any other is a name to declare or to stop sending."
     )
 
 

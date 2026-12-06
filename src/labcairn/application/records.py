@@ -399,6 +399,14 @@ def record_completed_stage(
     ``run_to_finish`` exists to remove on the gated path, reached here by a
     different route.
 
+    **Each call is a run of its own.** A run is opened for the effect this call
+    records and finished in the same transaction, so an import and a later export
+    are two runs — attempt one and attempt two — each carrying its own stage.
+    That is what an ask does when it names no run, and it is deliberate: the
+    round's effects are bounded, and a run that gathered the whole round would
+    still read ``running`` while the next effect began. This function takes no
+    run id for that reason.
+
     :returns: the finished run and the completed stage, as the store holds them.
     """
     run, _ = _planned_run(context, None, now=now)
