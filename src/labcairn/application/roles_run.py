@@ -83,6 +83,7 @@ from labcairn.application.context import ApplicationContext
 from labcairn.application.model_request import ModelInvocation, request_model
 from labcairn.application.models import Result
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.application.round_plan import SUGGEST_ROW
 from labcairn.core.ids import ApprovalId
 from labcairn.core.schema import LabCairnModel
 from labcairn.providers.budget import RunBudget
@@ -593,7 +594,16 @@ def request_role_run(
         if missing and not question.chain.holds_no_comment:
             asked = request_approval(
                 context,
-                ApprovalRequest(use=_the_use(question), expires_at=expires_at),
+                ApprovalRequest(
+                    use=_the_use(question),
+                    expires_at=expires_at,
+                    # **The ask is the run's stage.** A role run asks a model for
+                    # its judgement on a comment, which is the round's suggest
+                    # stage; naming it here puts the run where the plan can read
+                    # it, and the closure the spend already performs finishes that
+                    # stage rather than a second row invented beside it.
+                    stage_name=SUGGEST_ROW,
+                ),
                 now=moment,
             )
             approval_id = asked.approval.approval_id

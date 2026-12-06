@@ -75,7 +75,10 @@ interface EvidenceViewProps {
 }
 
 /** The name the declared workflow gives the evidence stage. */
-const EVIDENCE_STAGE = 'evidence'
+// **Typed as a plain string, because the plan does not have to declare it.** The
+// round's plan declares no evidence stage — the report line's did — so this is a
+// name looked for, not a member of the plan's vocabulary.
+const EVIDENCE_STAGE: string = 'evidence'
 
 /**
  * What the gate said, in the words the command line uses.

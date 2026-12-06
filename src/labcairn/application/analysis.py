@@ -33,7 +33,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from pydantic import ValidationError
 
@@ -58,6 +58,18 @@ from labcairn.sources.source import Source
 
 if TYPE_CHECKING:
     from labcairn.analysis.service import FigureRenderer
+
+#: The stage name one figure's ask is written under, and its run spends.
+#:
+#: **Not a step of the revision round.** A figure is drawn from a source's
+#: material by a vetted operator: it is an analysis of the material, not a
+#: stage of importing, suggesting, applying or exporting a manuscript, so the
+#: round's plan (:mod:`labcairn.application.round_plan`) does not carry it and
+#: the plan never reports it. The name lives here because this module is what
+#: spends the ask's approval; the ask itself comes from the front end, whose
+#: copy of the name is bound to this one by
+#: ``web/src/views/stageFeedback.test.ts``.
+ANALYSIS_STAGE_NAME: Final[str] = "analysis"
 
 #: Every refusal the run path can make, and the layer's name for it.
 #:

@@ -3,35 +3,33 @@ import { describe, expect, it } from 'vitest'
 
 import type { PlanStage, Stage, StageStatus, TaskPlan, TaskState } from '../api/generated'
 import { TEXT } from '../app/strings'
+import type { LocationState, ReviewDecision, ReviewOpinion } from './reviewContract'
 import { StageFeedbackBar } from './StageFeedbackBar'
 import { currentPhase, phaseSegments } from './stageFeedback'
-import type { WorkbenchPhase } from './stageFeedback'
+import type { RoundStanding, WorkbenchPhase } from './stageFeedback'
 
 /**
  * The phase rail, read off the service's own answers.
  *
- * **What is checked here is that the rail does not invent state.** The phases
- * it draws come from the plan's declared stages and the task's runtime
- * statuses; a plan the service has not answered leaves the rail without a
- * claim; and every state is said twice — in text and in structure — so a
- * reader who cannot see the animation still knows where the work stands.
+ * **What is checked here is that the rail does not invent state.** Each phase
+ * is drawn from the answer it is about — the plan's steps, the task's runtime
+ * stages, or the round's opinions — and says which one in its structure; an
+ * answer the service has not given leaves its phases without a claim; and
+ * every state is said twice — in text and in structure — so a reader who
+ * cannot see the animation still knows where the work stands.
  */
 
 const TASK_ID = '0193f0a1-0000-7000-8000-00000000b001'
 
 const PLAN: TaskPlan = {
   task_id: TASK_ID,
-  skill_id: 'paper-revision',
+  skill_id: 'labcairn.manuscript-revision-round.v1',
   skill_digest: 'c'.repeat(64),
   steps: [
-    { stage: 'intake', status: 'completed' },
-    { stage: 'inventory', status: 'completed' },
-    { stage: 'retrieve', status: 'completed' },
-    { stage: 'evidence', status: 'entered' },
-    { stage: 'propose', status: 'pending' },
-    { stage: 'draft', status: 'pending' },
-    { stage: 'validate', status: 'pending' },
-    { stage: 'deliver', status: 'pending' },
+    { stage: 'import', status: 'completed' },
+    { stage: 'suggest', status: 'pending' },
+    { stage: 'apply', status: 'pending' },
+    { stage: 'export', status: 'pending' },
   ] as PlanStage[],
 }
 
@@ -52,15 +50,47 @@ const STATE: TaskState = {
     goal: { objective: 'Revise the paper', success_criterion: 'All opinions answered' },
   },
   runs: [],
-  stages: [runtimeStage('evidence', 'entered')],
+  stages: [],
   artifacts: [],
   approvals: [],
   last_event_seq: 4,
 }
 
+/** One opinion, placed or not, decided or not. */
+function opinion(
+  id: string,
+  location: LocationState,
+  decision: ReviewDecision | null = null,
+): ReviewOpinion {
+  return {
+    feedback_id: id,
+    issue_key: id,
+    version_id: 'v1',
+    comment_text: `comment ${id}`,
+    author: 'advisor',
+    anchor_status: location === 'located' ? 'resolved' : 'unknown',
+    anchor_reason: null,
+    anchor_paragraph: location === 'located' ? 1 : null,
+    anchor_start: 0,
+    anchor_end: 0,
+    anchor_text: null,
+    comment_locator: null,
+    location_state: location,
+    suggestion: null,
+    decision,
+    response_states: [],
+  }
+}
+
+/** A round in which locating is under way and nothing is decided. */
+const ROUND: RoundStanding = {
+  opinions: [opinion('a', 'located'), opinion('b', 'uncertain_location')],
+  actions: [],
+}
+
 describe('the workbench phases', () => {
-  it('read the plan’s declared stages and the runtime statuses', () => {
-    const segments = phaseSegments(PLAN, STATE)
+  it('read the answer each one is about', () => {
+    const segments = phaseSegments(PLAN, STATE, ROUND)
 
     expect(segments.map((segment) => segment.phase)).toEqual([
       'import',
@@ -70,39 +100,63 @@ describe('the workbench phases', () => {
       'apply',
       'deliver',
     ])
-    expect(segments[0]).toMatchObject({ status: 'completed', stageNames: ['intake', 'inventory'] })
-    expect(segments[1]).toMatchObject({ status: 'active', stageNames: ['retrieve', 'evidence'] })
-    expect(segments[2]).toMatchObject({ status: 'pending', stageNames: ['propose'] })
+    expect(segments.map((segment) => segment.source)).toEqual([
+      'plan',
+      'opinions',
+      'plan',
+      'decisions',
+      'runtime',
+      'plan',
+    ])
+    expect(segments[0]).toMatchObject({ status: 'completed', stageNames: ['import'] })
+    expect(segments[1]).toMatchObject({ status: 'active', stageNames: [] })
+    expect(segments[2]).toMatchObject({ status: 'pending', stageNames: ['suggest'] })
+    expect(segments[3]).toMatchObject({ status: 'pending', stageNames: [] })
     // The apply phase is the revision loop's, and the loop has not run in
-    // this fixture: the plan declares none of its stages, so the phase has
-    // no stage to read and says so rather than borrowing one.
+    // this fixture: the runtime record holds neither of its rows, so the
+    // phase has no stage to read and says so rather than borrowing one.
     expect(segments[4]).toMatchObject({ status: 'pending', stageNames: [] })
+    expect(segments[5]).toMatchObject({ status: 'pending', stageNames: ['export'] })
 
     // The plan's steps carry the service's own derivation of status; the bar
     // reads that, so a runtime stage that is absent still lands as declared.
-    const planOnly = phaseSegments(PLAN, null)
+    const planOnly = phaseSegments(PLAN, null, null)
     expect(planOnly[0]?.status).toBe('completed')
-    expect(planOnly[1]?.status).toBe('active')
+    expect(planOnly[2]?.status).toBe('pending')
   })
 
   it('name the current phase: the first active one, else the furthest finished one', () => {
-    expect(currentPhase(phaseSegments(PLAN, STATE))).toBe('locate')
+    expect(currentPhase(phaseSegments(PLAN, STATE, ROUND))).toBe('locate')
 
     // A round at rest is at its last finished phase, not a decorated "active".
+    const finishedPlan: TaskPlan = {
+      ...PLAN,
+      steps: [
+        { stage: 'import', status: 'completed' },
+        { stage: 'suggest', status: 'completed' },
+        { stage: 'apply', status: 'completed' },
+        { stage: 'export', status: 'completed' },
+      ] as PlanStage[],
+    }
     const finished: TaskState = {
       ...STATE,
       stages: [
-        runtimeStage('intake', 'completed'),
-        runtimeStage('inventory', 'completed'),
-        runtimeStage('retrieve', 'completed'),
-        runtimeStage('evidence', 'completed'),
-        runtimeStage('propose', 'completed'),
-        runtimeStage('draft', 'completed'),
-        runtimeStage('validate', 'completed'),
-        runtimeStage('deliver', 'completed'),
+        runtimeStage('revision-copy', 'completed'),
+        runtimeStage('revision-publication', 'completed'),
       ],
     }
-    expect(currentPhase(phaseSegments(PLAN, finished))).toBe('deliver')
+    const finishedRound: RoundStanding = {
+      opinions: [
+        opinion('a', 'located', {
+          verdict: 'accepted',
+          operator: 'user',
+          decided_at: '2026-12-06T00:00:00Z',
+          needs_evidence: false,
+        }),
+      ],
+      actions: [],
+    }
+    expect(currentPhase(phaseSegments(finishedPlan, finished, finishedRound))).toBe('deliver')
   })
 })
 
@@ -119,7 +173,7 @@ describe('the phase rail', () => {
   }
 
   it('says the current phase in text and marks it in structure', () => {
-    render(<StageFeedbackBar plan={PLAN} state={STATE} onOpenPhase={onOpenPhase} />)
+    render(<StageFeedbackBar plan={PLAN} state={STATE} round={ROUND} onOpenPhase={onOpenPhase} />)
 
     const rail = theRail()
     expect(rail.getAttribute('data-stage')).toBe('locate')
@@ -136,8 +190,23 @@ describe('the phase rail', () => {
     expect(activeStep).toHaveAttribute('aria-current', 'step')
   })
 
+  it('says in structure which answer each phase is read from', () => {
+    render(<StageFeedbackBar plan={PLAN} state={STATE} round={ROUND} onOpenPhase={onOpenPhase} />)
+
+    const rail = theRail()
+    const source = (phase: string): string | null =>
+      rail.querySelector(`[data-phase="${phase}"]`)?.getAttribute('data-source') ?? null
+
+    expect(source('import')).toBe('plan')
+    expect(source('locate')).toBe('opinions')
+    expect(source('suggest')).toBe('plan')
+    expect(source('review')).toBe('decisions')
+    expect(source('apply')).toBe('runtime')
+    expect(source('deliver')).toBe('plan')
+  })
+
   it('draws every phase with its own name and state word', () => {
-    render(<StageFeedbackBar plan={PLAN} state={STATE} onOpenPhase={onOpenPhase} />)
+    render(<StageFeedbackBar plan={PLAN} state={STATE} round={ROUND} onOpenPhase={onOpenPhase} />)
 
     const rail = theRail()
     for (const label of ['导入', '定位', '生成', '审阅', '应用', '交付']) {
@@ -151,7 +220,7 @@ describe('the phase rail', () => {
   })
 
   it('carries each phase’s state by a glyph, so no state is left to colour', () => {
-    render(<StageFeedbackBar plan={PLAN} state={STATE} onOpenPhase={onOpenPhase} />)
+    render(<StageFeedbackBar plan={PLAN} state={STATE} round={ROUND} onOpenPhase={onOpenPhase} />)
 
     const rail = theRail()
     const glyph = (phase: string): string | null =>
@@ -166,8 +235,8 @@ describe('the phase rail', () => {
     expect(glyph('deliver')).toBe('6')
   })
 
-  it('claims no phase when the service has not answered with a plan', () => {
-    render(<StageFeedbackBar plan={null} state={null} onOpenPhase={onOpenPhase} />)
+  it('claims no phase when the service has not answered at all', () => {
+    render(<StageFeedbackBar plan={null} state={null} round={null} onOpenPhase={onOpenPhase} />)
 
     const rail = theRail()
     expect(rail.getAttribute('data-stage')).toBe('none')
@@ -177,20 +246,41 @@ describe('the phase rail', () => {
     }
   })
 
-  it('draws the runtime stages the store holds, even before a plan lands', () => {
-    render(<StageFeedbackBar plan={null} state={STATE} onOpenPhase={onOpenPhase} />)
+  it('claims the two opinion phases, and only those, when only the round has answered', () => {
+    render(<StageFeedbackBar plan={null} state={null} round={ROUND} onOpenPhase={onOpenPhase} />)
 
     const rail = theRail()
-    expect(within(rail).getByRole('status')).toHaveTextContent('当前阶段：定位（进行中）')
-    // With no plan, the locate phase stands for the one stage the store's
+    const status = (phase: string): string | null =>
+      rail.querySelector(`[data-phase="${phase}"]`)?.getAttribute('data-status') ?? null
+
+    // The round is what locate and review are about, so a round that has been
+    // read is an answer for those two and for nothing else: the stages are
+    // still unclaimed rather than drawn as waiting.
+    expect(status('locate')).toBe('active')
+    expect(status('review')).toBe('pending')
+    expect(status('import')).toBe('unknown')
+    expect(status('suggest')).toBe('unknown')
+    expect(status('apply')).toBe('unknown')
+    expect(status('deliver')).toBe('unknown')
+  })
+
+  it('draws the runtime stages the store holds, even before a plan lands', () => {
+    const applied: TaskState = { ...STATE, stages: [runtimeStage('revision-copy', 'completed')] }
+    render(<StageFeedbackBar plan={null} state={applied} round={null} onOpenPhase={onOpenPhase} />)
+
+    const rail = theRail()
+    expect(within(rail).getByRole('status')).toHaveTextContent('当前阶段：应用（进行中）')
+    // With no plan, the apply phase stands for the one row the store's
     // runtime record holds.
-    expect(rail.querySelector('[data-phase="locate"]')?.getAttribute('data-stages')).toBe(
-      'evidence',
+    expect(rail.querySelector('[data-phase="apply"]')?.getAttribute('data-stages')).toBe(
+      'revision-copy',
     )
+    // And the two opinion phases make no claim, because no round was read.
+    expect(rail.querySelector('[data-phase="locate"]')?.getAttribute('data-status')).toBe('unknown')
   })
 
   it('opens the phase a reader presses', () => {
-    render(<StageFeedbackBar plan={PLAN} state={STATE} onOpenPhase={onOpenPhase} />)
+    render(<StageFeedbackBar plan={PLAN} state={STATE} round={ROUND} onOpenPhase={onOpenPhase} />)
 
     fireEvent.click(within(theRail()).getByRole('button', { name: /审阅/ }))
 

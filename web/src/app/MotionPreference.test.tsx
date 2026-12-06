@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PlanStage, Stage, StageStatus, TaskPlan, TaskState } from '../api/generated'
+import type { LocationState, ReviewOpinion } from '../views/reviewContract'
 import { StageFeedbackBar } from '../views/StageFeedbackBar'
+import type { RoundStanding } from '../views/stageFeedback'
 import { MotionPreference } from './MotionPreference'
 import { MOTION_ATTRIBUTE, MOTION_STORAGE_KEY, REDUCED_MOTION_QUERY } from './motionState'
 import { TEXT } from './strings'
@@ -22,17 +24,13 @@ const TASK_ID = '0193f0a1-0000-7000-8000-00000000b001'
 
 const PLAN: TaskPlan = {
   task_id: TASK_ID,
-  skill_id: 'paper-revision',
+  skill_id: 'labcairn.manuscript-revision-round.v1',
   skill_digest: 'c'.repeat(64),
   steps: [
-    { stage: 'intake', status: 'completed' },
-    { stage: 'inventory', status: 'completed' },
-    { stage: 'retrieve', status: 'completed' },
-    { stage: 'evidence', status: 'entered' },
-    { stage: 'propose', status: 'pending' },
-    { stage: 'draft', status: 'pending' },
-    { stage: 'validate', status: 'pending' },
-    { stage: 'deliver', status: 'pending' },
+    { stage: 'import', status: 'completed' },
+    { stage: 'suggest', status: 'pending' },
+    { stage: 'apply', status: 'pending' },
+    { stage: 'export', status: 'pending' },
   ] as PlanStage[],
 }
 
@@ -53,10 +51,38 @@ const STATE: TaskState = {
     goal: { objective: 'Revise the paper', success_criterion: 'All opinions answered' },
   },
   runs: [],
-  stages: [runtimeStage('evidence', 'entered')],
+  stages: [runtimeStage('revision-copy', 'entered')],
   artifacts: [],
   approvals: [],
   last_event_seq: 4,
+}
+
+/** One opinion, placed or not. */
+function opinion(id: string, location: LocationState): ReviewOpinion {
+  return {
+    feedback_id: id,
+    issue_key: id,
+    version_id: 'v1',
+    comment_text: `comment ${id}`,
+    author: 'advisor',
+    anchor_status: location === 'located' ? 'resolved' : 'unknown',
+    anchor_reason: null,
+    anchor_paragraph: location === 'located' ? 1 : null,
+    anchor_start: 0,
+    anchor_end: 0,
+    anchor_text: null,
+    comment_locator: null,
+    location_state: location,
+    suggestion: null,
+    decision: null,
+    response_states: [],
+  }
+}
+
+/** A round in which locating is under way. */
+const ROUND: RoundStanding = {
+  opinions: [opinion('a', 'located'), opinion('b', 'uncertain_location')],
+  actions: [],
 }
 
 /** What a stubbed `matchMedia` can be asked to do. */
@@ -242,6 +268,7 @@ describe('the motion preference', () => {
           <StageFeedbackBar
             plan={PLAN}
             state={STATE}
+            round={ROUND}
             onOpenPhase={() => {
               /* the rail is not asked to open anything here */
             }}

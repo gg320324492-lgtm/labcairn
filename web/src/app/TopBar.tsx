@@ -24,7 +24,7 @@ import type { Screen } from './router'
 import { TEXT } from './strings'
 import { useEscape } from './useEscape'
 import { StageFeedbackBar } from '../views/StageFeedbackBar'
-import type { WorkbenchPhase } from '../views/stageFeedback'
+import type { RoundStanding, WorkbenchPhase } from '../views/stageFeedback'
 
 /** The chevron that says the manuscript's name opens a list. */
 function ChevronIcon(): JSX.Element {
@@ -92,10 +92,12 @@ export interface TopBarProps {
   readonly openTitle: string | null
   /** The one fact the round can answer about the open manuscript. */
   readonly openFact: string | null
-  /** The declared workflow, as the service answers it. */
+  /** The declared round, as the service answers it. */
   readonly plan: TaskPlan | null
   /** The task's runtime stages. */
   readonly state: TaskState | null
+  /** The round's opinions and the verdicts that stand for them. */
+  readonly round: RoundStanding | null
   /** Whether a binding request is on its way to the service. */
   readonly selecting: boolean
   /** Ask the service to bind itself to another manuscript. */
@@ -234,6 +236,7 @@ export function TopBar({
   openFact,
   plan,
   state,
+  round,
   selecting,
   onSelectTask,
   onOpenPhase,
@@ -258,7 +261,7 @@ export function TopBar({
           onOpenScreen={onOpenScreen}
         />
       </div>
-      <StageFeedbackBar plan={plan} state={state} onOpenPhase={onOpenPhase} />
+      <StageFeedbackBar plan={plan} state={state} round={round} onOpenPhase={onOpenPhase} />
       <div className="top-bar__right">
         <button
           type="button"

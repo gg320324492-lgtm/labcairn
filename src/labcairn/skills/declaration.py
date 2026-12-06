@@ -17,8 +17,11 @@ checked if it is named somewhere. With the graph in one place:
   sequence — before any work starts;
 * the orchestrator has one code path for "hand this stage its inputs" rather
   than eight, so a guard cannot be applied to seven of them;
-* the plan artifact is derived from the same graph, so it cannot describe a
-  workflow the declaration does not implement.
+* the orchestrator's plan artifact is derived from the same graph, so it cannot
+  describe a workflow the declaration does not implement. **That is the
+  orchestrator's plan, not a task's.** The plan the product serves comes from
+  :mod:`labcairn.application.round_plan`, because no product path calls the
+  orchestrator that would run this graph.
 
 The graph is deliberately **linear**, matching the architecture spec. Independent
 inventory operations may run concurrently in principle (the architecture says
@@ -253,7 +256,20 @@ class SkillContract(LabCairnModel):
 
 
 def research_report_skill(budget: StageBudget = DEFAULT_BUDGET) -> SkillDeclaration:
-    """The one declared first-party skill.
+    """The report line's declaration: the research-report skill, as data.
+
+    **Its executor is not wired.** :class:`~labcairn.skills.execution.Orchestrator`
+    runs this graph, and no product path — no command, no route, no surface —
+    constructs one; of the eight stages, exactly one (``inventory``) has a
+    product writer, through :func:`labcairn.application.stages.run_stage`. So this
+    declaration describes a workflow the product does not run, and since
+    2026-12-06 it is no longer served as any task's plan:
+    :func:`labcairn.application.stages.read_plan` answers from the revision
+    round (:mod:`labcairn.application.round_plan`), whose four stages are the
+    ones this product writes. The declaration stays as the report line's own
+    statement of what that line would be, and a reader who finds a plan that
+    names ``intake`` or ``deliver`` is reading something this product does not
+    serve.
 
     ``consumes`` follows ``docs/ARCHITECTURE.md`` exactly. Note what ``evidence``
     and ``draft`` each take: ``evidence`` reads ``retrieve`` and ``inventory``,

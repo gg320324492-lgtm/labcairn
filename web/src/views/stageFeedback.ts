@@ -1,14 +1,40 @@
 /**
  * The stage feedback bar's reading of the service's state.
  *
- * **The phases are read, not declared.** Everything here maps the service's
- * own answers — the declared plan's steps and the runtime stages — onto the
- * workbench's phases, and nothing here invents a stage the service has not
- * named. The module is separate from the bar's component so that both the
- * mapping and the component can be witnessed apart.
+ * **Each phase is read from the thing it is about.** The workbench's six
+ * phases are not all stages: three of them are, one is two stage rows, and two
+ * are facts about the round's opinions. So this module names, for every phase,
+ * the answer its state is read from, and reads it from there and nowhere else:
+ *
+ * | Phase | Read from | What it is |
+ * |---|---|---|
+ * | import | the plan's `import` step | the manuscript was imported |
+ * | locate | the round's opinions | every opinion is located in the text |
+ * | suggest | the plan's `suggest` step | the model was asked, under consent |
+ * | review | the round's opinions | every opinion carries a standing decision |
+ * | apply | the runtime stages | the copy and the publication |
+ * | deliver | the plan's `export` step | the four deliverables were exported |
+ *
+ * **Why locate and review are not stages.** They used to be drawn from stage
+ * names — `retrieve` and `evidence`, `draft` and `validate` — and nothing in
+ * the service writes a stage row under any of those names. So the two phases
+ * were structurally waiting however far the round got: a rail that says
+ * "waiting" over ten located comments and ten recorded decisions is not reading
+ * the round, it is reading a vocabulary the round does not use. What each of
+ * them describes is a fact the round's own answer already carries — where each
+ * opinion is anchored, and which verdict stands for it — so each is read from
+ * that.
+ *
+ * **A phase that has started is not waiting.** Whichever source a phase reads,
+ * some of its work done and the rest not is the phase being under way, and the
+ * rail says it is active. The statuses are the service's; only the summary of
+ * them is this module's.
  */
 
 import type { TaskPlan, TaskState } from '../api/generated'
+import type { ReviewOpinion } from './reviewContract'
+import { standingVerdict } from './reviewDeskModel'
+import type { DeskAction } from './reviewDeskModel'
 
 /** The phases the workbench follows, in the order a round runs. */
 export const WORKBENCH_PHASES = [
@@ -25,26 +51,41 @@ export type WorkbenchPhase = (typeof WORKBENCH_PHASES)[number]
 /** How a phase stands, in the service's own vocabulary. */
 export type PhaseStatus = 'pending' | 'active' | 'completed'
 
+/** Which answer a phase's state is read from. */
+export type PhaseSource = 'plan' | 'runtime' | 'opinions' | 'decisions'
+
 /** What one bar segment is drawn from. */
 export interface PhaseSegment {
   /** The workbench phase the segment names. */
   readonly phase: WorkbenchPhase
-  /** The declared stage names the phase stands for. */
+  /** The answer the phase's state is read from. */
+  readonly source: PhaseSource
+  /** The stage names the phase stands for; empty for a phase read off the round. */
   readonly stageNames: readonly string[]
-  /** How far the phase has got, read off its stages. */
+  /** How far the phase has got, read off its source. */
   readonly status: PhaseStatus
+}
+
+/**
+ * The round's opinions, and the verdicts that stand for them.
+ *
+ * **The round's own answer, and the page's record only where the service holds
+ * none.** `actions` is what the review screen recorded while the service's
+ * routes did not answer; `standingVerdict` already decides which of the two
+ * stands for an opinion, and this module does not decide it again.
+ */
+export interface RoundStanding {
+  readonly opinions: readonly ReviewOpinion[]
+  readonly actions: readonly DeskAction[]
 }
 
 /**
  * The two stages the revision loop runs under, named as the service names
  * them.
  *
- * **They are not in the declared vocabulary.** `StageName` carries the eight
- * stages of the report workflow (`intake` … `deliver`); the apply is a
- * different path, and its two approval-gated effects run under these names
- * (`src/labcairn/application/revision_loop.py`). The rail read the plan
- * alone, so it never saw them, and the apply phase was drawn as waiting for
- * a round that had already applied.
+ * **They are rows of the plan's `apply` step.** The plan joins the two into one
+ * step (`src/labcairn/application/round_plan.py`); the rail reads the two rows
+ * themselves, so that a failed row is attributed to the phase it belongs to.
  *
  * **A literal here is a copy of a value the service owns**, so
  * `stageFeedback.test.ts` reads that file and fails when the two spellings
@@ -54,43 +95,32 @@ export interface PhaseSegment {
 export const REVISION_COPY_STAGE = 'revision-copy'
 export const REVISION_PUBLICATION_STAGE = 'revision-publication'
 
+/** Which answer each phase's state is read from. */
+const PHASE_SOURCES: Readonly<Record<WorkbenchPhase, PhaseSource>> = {
+  import: 'plan',
+  locate: 'opinions',
+  suggest: 'plan',
+  review: 'decisions',
+  apply: 'runtime',
+  deliver: 'plan',
+}
+
 /**
- * Which stages stand behind each workbench phase.
+ * Which stages stand behind each phase that is read off stages.
  *
- * The plan's stage vocabulary is the service's (`StageName`): the intake and
- * inventory stages import the material, the retrieve and evidence stages
- * locate what the comments anchor to, the propose stage generates the
- * suggestions, and the draft and validate stages are the desk's review work.
- * The apply phase is the revision loop's two stages, which are read from the
- * task's runtime record rather than from the plan.
- *
- * **Three of the plan's names are declared and never written.** `propose`,
- * `validate` and `deliver` are in the plan's vocabulary, so the phases that
- * stand for them are drawn — but nothing in this tree writes a stage row
- * under those names:
- *
- * - the suggestions are asked for under `suggestion` (the desk) and
- *   `suggest` (the CLI's own command), neither of which is `propose`;
- * - `draft` is written by the revision loop's copy, which is the apply
- *   phase's own stage, not the review's;
- * - `validate` and `deliver` have no writer at all — the export reads the
- *   binding's manifest and records no stage.
- *
- * So those three phases stay pending however far the round gets. That is the
- * service's state, not the rail's guess, and this module does not paper over
- * it by mapping a phase onto a stage name the service does not use for it: a
- * rail that reported the suggestion phase as running because an approval row
- * named `suggestion` would be reporting a stage the plan does not have.
- * Closing it is the service's call — one vocabulary for the suggestion's
- * stage, and a stage the export runs — not the front end's.
+ * The names are the round's own (`src/labcairn/application/round_plan.py`):
+ * `import`, `suggest` and `export` are the plan's steps, each one row; the
+ * apply is the revision loop's two rows, read from the task's runtime record.
+ * A phase read off the round's opinions stands for no stage at all, and its
+ * list is empty.
  */
 const PHASE_STAGE_NAMES: Readonly<Record<WorkbenchPhase, readonly string[]>> = {
-  import: ['intake', 'inventory'],
-  locate: ['retrieve', 'evidence'],
-  suggest: ['propose'],
-  review: ['draft', 'validate'],
+  import: ['import'],
+  locate: [],
+  suggest: ['suggest'],
+  review: [],
   apply: [REVISION_COPY_STAGE, REVISION_PUBLICATION_STAGE],
-  deliver: ['deliver'],
+  deliver: ['export'],
 }
 
 /** The declared statuses that mean a stage has finished. */
@@ -99,26 +129,53 @@ const COMPLETED_STATUSES: ReadonlySet<string> = new Set(['completed'])
 /** The declared statuses that mean a stage is running or blocked on work. */
 const ACTIVE_STATUSES: ReadonlySet<string> = new Set(['entered', 'blocked'])
 
+/** How far the opinions have been located in the text. */
+function locatedStatus(round: RoundStanding): PhaseStatus {
+  const total = round.opinions.length
+  if (total === 0) {
+    return 'pending'
+  }
+  const located = round.opinions.filter((opinion) => opinion.location_state === 'located').length
+  if (located === total) {
+    return 'completed'
+  }
+  return located > 0 ? 'active' : 'pending'
+}
+
+/** How many of the opinions carry a decision that stands. */
+function decidedStatus(round: RoundStanding): PhaseStatus {
+  const total = round.opinions.length
+  if (total === 0) {
+    return 'pending'
+  }
+  const decided = round.opinions.filter(
+    (opinion) => standingVerdict(opinion, round.actions) !== null,
+  ).length
+  if (decided === total) {
+    return 'completed'
+  }
+  return decided > 0 ? 'active' : 'pending'
+}
+
 /**
  * Read the workbench's phases off the service's own answers.
  *
- * **A phase is its stages.** A phase whose stages have all completed is
- * complete; a phase with any stage entered or blocked is active; and a phase
+ * **A phase that is read off stages is its stages.** A phase whose stages have
+ * all completed is complete; a phase with any stage entered or blocked — or
+ * with some stages completed and the rest untouched — is active; and a phase
  * whose stages are all still pending is pending. The plan's steps carry the
  * declared order and the service's own derivation of each step's status, and
- * the task's runtime stages carry the store's record — a step the plan
- * declares but the store has not run yet is a pending stage, not a missing
- * one.
+ * the task's runtime stages carry the store's record.
  *
- * **A phase that has started is not waiting.** A phase with some stages
- * completed and the rest untouched was, until this rule, drawn as pending —
- * so a round whose copy had landed but whose publication had not yet asked
- * showed the apply phase as waiting, which reads as "nothing has happened
- * here" over work the store records. Half a phase's stages done is the phase
- * being under way, and the rail says it is active. The statuses are the
- * service's; only the summary of them is this module's.
+ * **A phase that is read off the round is the round's own count.** Locate is
+ * the opinions whose anchor is located; review is the opinions a verdict stands
+ * for. A round that has not been read makes no claim about either.
  */
-export function phaseSegments(plan: TaskPlan | null, state: TaskState | null): PhaseSegment[] {
+export function phaseSegments(
+  plan: TaskPlan | null,
+  state: TaskState | null,
+  round: RoundStanding | null,
+): PhaseSegment[] {
   const declared: string[] = []
   for (const step of plan?.steps ?? []) {
     if (!declared.includes(step.stage)) {
@@ -148,12 +205,29 @@ export function phaseSegments(plan: TaskPlan | null, state: TaskState | null): P
   }
 
   return WORKBENCH_PHASES.map((phase) => {
+    const source = PHASE_SOURCES[phase]
+    if (source === 'opinions') {
+      return {
+        phase,
+        source,
+        stageNames: [],
+        status: round === null ? ('pending' as const) : locatedStatus(round),
+      }
+    }
+    if (source === 'decisions') {
+      return {
+        phase,
+        source,
+        stageNames: [],
+        status: round === null ? ('pending' as const) : decidedStatus(round),
+      }
+    }
     // **What the phase is said to stand for is what the service named.** The
     // reported list is the declared subset, so a reader of `stageNames` is
     // reading names the service has actually spoken.
     const stageNames = PHASE_STAGE_NAMES[phase].filter((name) => declared.includes(name))
     if (stageNames.length === 0) {
-      return { phase, stageNames, status: 'pending' as const }
+      return { phase, source, stageNames, status: 'pending' as const }
     }
     // **The status is read over every stage the phase stands for, not only
     // the named ones.** A stage that has not been named yet is a stage that
@@ -162,26 +236,37 @@ export function phaseSegments(plan: TaskPlan | null, state: TaskState | null): P
     // finished after its copy landed and before its publication asked.
     const stageStatuses = PHASE_STAGE_NAMES[phase].map((name) => statuses.get(name) ?? 'pending')
     if (stageStatuses.every((status) => COMPLETED_STATUSES.has(status))) {
-      return { phase, stageNames, status: 'completed' as const }
+      return { phase, source, stageNames, status: 'completed' as const }
     }
-    // A stage the service is on, or one it has finished while another has
-    // not started, both mean the phase has begun. Reading only the first
-    // would draw a half-applied round as waiting.
     if (
       stageStatuses.some((status) => ACTIVE_STATUSES.has(status)) ||
       stageStatuses.some((status) => COMPLETED_STATUSES.has(status))
     ) {
-      return { phase, stageNames, status: 'active' as const }
+      return { phase, source, stageNames, status: 'active' as const }
     }
-    return { phase, stageNames, status: 'pending' as const }
+    return { phase, source, stageNames, status: 'pending' as const }
   })
+}
+
+/**
+ * Which phase a stage name belongs to, by the rail's own mapping.
+ *
+ * A plan step named after a phase is that phase: the plan's `apply` step joins
+ * the two rows the apply phase reads, and a failure reported against the step
+ * is a failure of the apply.
+ */
+export function phaseOfStage(stage: string): WorkbenchPhase | null {
+  const phase = WORKBENCH_PHASES.find(
+    (candidate) => PHASE_STAGE_NAMES[candidate].includes(stage) || candidate === stage,
+  )
+  return phase ?? null
 }
 
 /**
  * The phase the workbench is in: the first active one, or the last completed
  * one, or none.
  *
- * **A round at rest is at its last finished phase.** When every stage has
+ * **A round at rest is at its last finished phase.** When every phase has
  * completed — or when none has started — the bar does not invent motion: the
  * current phase is the furthest one the service has actually reached, and a
  * bar that showed "active" for a finished round would be decorating.

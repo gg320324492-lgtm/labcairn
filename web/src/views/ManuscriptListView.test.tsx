@@ -163,14 +163,15 @@ describe('the open manuscript', () => {
   it('says a task failed in the service’s own words', async () => {
     fake.state.plan = {
       ...fake.state.plan,
-      steps: [
-        ...fake.state.plan.steps,
-        {
-          stage: 'propose',
-          status: 'failed',
-          blocked_reason: 'the provider refused every request.',
-        },
-      ],
+      steps: fake.state.plan.steps.map((step) =>
+        step.stage === 'suggest'
+          ? {
+              ...step,
+              status: 'failed' as const,
+              blocked_reason: 'the provider refused every request.',
+            }
+          : step,
+      ),
     }
     render(<App />)
 

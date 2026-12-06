@@ -598,7 +598,7 @@ export function suggestionApprovalBody(inputs: {
     resource_key: inputs.resourceKey,
     depends_on: [],
     expires_at: inputs.expiresAt,
-    stage_name: 'suggestion',
+    stage_name: 'suggest',
   }
 }
 
