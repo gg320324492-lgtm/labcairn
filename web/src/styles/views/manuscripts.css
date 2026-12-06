@@ -67,6 +67,30 @@
   color: var(--labcairn-danger);
 }
 
+/* The way into the multi-source workspace. It sits with the counts rather
+ * than on the card, because it is not about the open manuscript: it is the
+ * other workspace, and this screen is where a reader goes into it. It is
+ * outlined where a count is filled, so a reader can tell a place from a
+ * number. */
+.manuscripts__workspace {
+  padding: var(--labcairn-space-2) var(--labcairn-space-4);
+  border: 1px solid var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  background: transparent;
+  color: var(--labcairn-ink-2);
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  cursor: pointer;
+  transition:
+    border-color var(--labcairn-duration-1) var(--labcairn-ease),
+    color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.manuscripts__workspace:hover {
+  border-color: var(--labcairn-accent);
+  color: var(--labcairn-accent-ink);
+}
+
 .manuscripts__card {
   padding: var(--labcairn-space-7);
   border: 1px solid var(--labcairn-line);
