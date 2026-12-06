@@ -820,7 +820,7 @@ than left for the next reader to find.**
    `P4-G2`'s five, `P4-G3`'s four and `P4-G4`'s five — carry `PENDING`, and
    **no participant has used the product and no real trial has run.** Seven
    of the eighteen are marked *Real trial only*
-   (`docs/acceptance/P4-G1-G4-record-skeleton.md:210` — `Real trial only`),
+   (`docs/acceptance/P4-G1-G4-record-skeleton.md:209` — `Real trial only`),
    and **no tool can decide those** — they are what the trial itself produces.
    What the gates do carry is a capability record, and **it was collected
    against a synthetic workspace** — *"A synthetic workspace, made to
