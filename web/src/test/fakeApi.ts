@@ -1395,6 +1395,17 @@ export class FakeApi {
   /** How long a grant takes to answer, in milliseconds. */
   grantDelayMs = 0
 
+  /**
+   * How long the project graph takes to answer, in milliseconds.
+   *
+   * **A slow answer is a state the panels must survive**, and the test
+   * runner is slower than this machine: a helper that waited on a string the
+   * trajectory panel also draws resolved before the graph's own answer
+   * landed. This field lets a test hold the graph back on purpose, so the
+   * race is exercised here rather than discovered on a runner.
+   */
+  graphDelayMs = 0
+
   /** The route table, keyed by path. */
   private readonly routes: Map<string, () => unknown>
 
@@ -1909,6 +1920,11 @@ export class FakeApi {
     }
 
     if (method === 'GET' && path.startsWith('/trajectory/graph')) {
+      if (this.graphDelayMs > 0) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, this.graphDelayMs)
+        })
+      }
       return this.answerTheGraph(path)
     }
 
