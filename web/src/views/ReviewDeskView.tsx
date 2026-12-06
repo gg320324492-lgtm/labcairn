@@ -145,8 +145,30 @@ const STOP_LABELS: Readonly<Record<string, string>> = {
   consecutive_failures: TEXT.review.loopStopFailures,
 }
 
+/**
+ * What one request entry's outcome was called, in the words a reader acts
+ * on.
+ *
+ * **The outcome is the service's own vocabulary, and the words are ours.**
+ * The wire carries `answered`, `empty`, `failed`, `exhausted`, `refused`,
+ * `budget_stop` and `unauthorised`; a reader needs to know which opinion a
+ * request was, whether that failure could be retried, and how long it took —
+ * not which internal name the route used.
+ */
+const REQUEST_OUTCOMES: Readonly<Record<string, (attempts: number, elapsed_s: number) => string>> =
+  {
+    answered: TEXT.review.loopRequestOk,
+    empty: TEXT.review.loopRequestOk,
+    failed: TEXT.review.loopRequestRetryable,
+    exhausted: TEXT.review.loopRequestNotRetryable,
+    refused: TEXT.review.loopRequestNotRetryable,
+    budget_stop: TEXT.review.loopRequestNotRetryable,
+    unauthorised: TEXT.review.loopRequestNotRetryable,
+  }
+
 /** A run's own account, drawn as counts and reasons — never request text. */
 function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
+  const entries = run.requests ?? []
   return (
     <dl className="review-desk__run" aria-label={TEXT.review.loopRecord}>
       <div className="review-desk__run-item">
@@ -181,6 +203,54 @@ function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
             : (STOP_LABELS[run.stopped_reason] ?? run.stopped_reason)}
         </dd>
       </div>
+      {entries.length === 0 ? (
+        <div className="review-desk__run-item">
+          <dt>{TEXT.review.loopRequestsDetail}</dt>
+          <dd>{TEXT.review.loopRequestNotRecorded}</dd>
+        </div>
+      ) : null}
+      {entries.length > 0 ? (
+        <>
+          <div className="review-desk__run-requests">
+            <dt>{TEXT.review.loopRequestsDetail}</dt>
+          </div>
+          {entries.map((entry) => {
+            const label = REQUEST_OUTCOMES[entry.outcome]
+            const outcome =
+              label !== undefined
+                ? label(entry.attempts, entry.elapsed_s)
+                : entry.retryable === null
+                  ? TEXT.review.loopRequestRetryableUnknown
+                  : entry.retryable
+                    ? TEXT.review.loopRequestRetryable(entry.attempts, entry.elapsed_s)
+                    : TEXT.review.loopRequestNotRetryable(entry.attempts, entry.elapsed_s)
+            return (
+              <div
+                key={entry.feedback_id}
+                className="review-desk__run-request"
+                aria-label={`${TEXT.review.loopRequestsDetail}：${entry.feedback_id}`}
+              >
+                <span className="review-desk__run-request-source">
+                  {entry.source}
+                  {entry.approval_spent
+                    ? ` · ${TEXT.review.loopRequestApprovalSpent}`
+                    : ` · ${TEXT.review.loopRequestApprovalKept}`}
+                </span>
+                <span
+                  className={cx(
+                    'review-desk__run-request-outcome',
+                    entry.retryable === true && 'review-desk__run-request-outcome--retryable',
+                    entry.retryable === false && 'review-desk__run-request-outcome--not-retryable',
+                    entry.retryable === null && 'review-desk__run-request-outcome--unknown',
+                  )}
+                >
+                  {outcome}
+                </span>
+              </div>
+            )
+          })}
+        </>
+      ) : null}
     </dl>
   )
 }
@@ -198,7 +268,13 @@ function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
  * never mints a consent of its own, and never presents an id it was not
  * given.
  */
-function SuggestionLoopPanel({
+/**
+ * Exported for the desk's own test file, which drives it through these
+ * props rather than through the loop: a run whose per-request account
+ * holds a retryable and a non-retryable failure is built there, because
+ * the fake serves runs the loop itself would make.
+ */
+export function SuggestionLoopPanel({
   run,
   failure,
   refusedReason,
