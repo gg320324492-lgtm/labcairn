@@ -4,7 +4,8 @@
 `docs/acceptance/LC-P4-PILOT-verified-by-rule-unreachable-2026-11-28.md` (the
 reachability gap) and to the proposal
 `LC-P4-PILOT-verify-door-which-claims-deserve-a-rule-pass-2026-12-05.md`
-(carried on the unlanded worktree branch `claude/distracted-chatelet-c99f4d`).
+(landed on `main` at `dd8398d8`, merged from the worktree branch
+`claude/distracted-chatelet-c99f4d` and that branch then deleted).
 That record left one question to the owner: *which checks must pass before a
 record may become `verified_by_rule`*. **This record is the owner's answer,
 the code that holds it, and the measurement that changed one of the
