@@ -55,6 +55,17 @@ from sqlalchemy.orm import Session
 from store_support import StoreEnv, make_receipt
 from store_support import env as _shared_env
 
+# The role loop's own scaffolding: its chain, contracts, confirmed rule and
+# its authorisation fixture are the ones the loop's entry witnesses use, so
+# the service's wiring is measured against a run the product writes rather
+# than a second, test-only assembly. Imported by name because pytest binds a
+# fixture from the module namespace it is found in.
+from test_role_run_entry import _ask as _role_run_ask
+from test_role_run_entry import _auth as _role_run_auth
+from test_role_run_entry import _body as _role_run_body
+from test_role_run_entry import loop as _role_run_loop_fixture
+from test_role_run_entry import wired as _role_run_wired_fixture
+
 from labcairn.api import (
     BindRefusedError,
     GuardRefusal,
@@ -123,6 +134,12 @@ pytestmark = pytest.mark.integration
 # pytest resolves a fixture by the parameter name in a test's signature, so the
 # shared `env` fixture must be bound under that name here.
 env = _shared_env
+
+# The role loop's two fixtures, bound under the names their own module gives
+# them: ``wired`` takes ``loop`` as a parameter, and pytest resolves that
+# parameter in *this* module's namespace.
+loop = _role_run_loop_fixture
+wired = _role_run_wired_fixture
 
 #: The origin the service answers to by default.
 OWN_ORIGIN = "http://127.0.0.1:8000"
@@ -1523,6 +1540,142 @@ def test_the_service_the_runbook_starts_answers_the_event_stream(
     page = response.json()
     assert page["events"], "the task was created, so the log is not empty"
     assert page["task_id"] == str(context.task_id)
+
+
+def test_the_service_the_command_starts_runs_the_inventory_stage(
+    ledger_context: ApplicationContext,
+) -> None:
+    """``POST /stages`` answers on the service ``serve`` builds.
+
+    **The route existed and the host supplied no effect.** ``create_app``
+    takes a ``stage_work`` and refuses in the layer's vocabulary —
+    ``not_implemented``, HTTP 403 — when it is not given one, so the stage
+    route could not run a stage on the service the command starts. The
+    effect the command's host knows is the inventory stage's, and it is the
+    same body ``task run`` performs: ``inspect_source`` over the source the
+    request's resource names.
+
+    **The witness goes through the command's own door**, not a test-only
+    assembly of the API, so it fails if the command stops supplying the
+    work. The resource the body names is the source's own root and key,
+    read from the layer's listing rather than spelled by the test.
+    """
+    from labcairn.cli.commands import service_app
+
+    (view,) = list_sources(ledger_context)
+    resource = ledger_context.resource_for(view.source.relative_path)
+    # The listing opened a read transaction on the fixture's own session, and
+    # the engine opens every transaction IMMEDIATE: the request's forked
+    # session would meet a write lock held by this thread. The read is done
+    # with, so it is committed before the service runs.
+    ledger_context.store.session.commit()
+
+    app = service_app(
+        ledger_context,
+        host="127.0.0.1",
+        port=8000,
+        extra_origins=(),
+        static_dir=None,
+    )
+    with TestClient(app) as service:
+        token = service.get("/session").json()["token"]
+        response = service.post(
+            "/stages",
+            json={
+                "stage_name": "inventory",
+                "capability": "source.inventory",
+                "arguments": {},
+                "root_id": resource.root_id,
+                "resource_key": resource.resolved_key,
+            },
+            headers={"Origin": OWN_ORIGIN, **_authorization(token)},
+        )
+    assert response.status_code == 200, response.text
+    run = response.json()
+    assert run["stage"]["name"] == "inventory"
+    assert run["stage"]["status"] == "completed"
+    assert run["stage"]["output_hashes"] == [view.source.content_sha256], (
+        "the stage recorded the hash of the material it inspected"
+    )
+
+
+def test_the_service_the_command_starts_runs_a_role_through_the_wired_backend(
+    loop: ChainEnv, wired: Any
+) -> None:
+    """``POST /roles/run`` answers on the service ``serve`` builds.
+
+    **The route existed and the host supplied no backend.** ``create_app``
+    takes a ``role_runs`` backend, and without one the loop's own operation
+    refuses a run that needs a model judgement with ``role_run_no_provider``
+    — the honest state of a service nobody authorised. The command's
+    workspace authorisation is what supplies it, through the same
+    ``providers.json`` record the suggestion loop reads.
+
+    **So the witness carries the granted approval the ask mints and the
+    body the loop's own entry tests use**, and the transport behind the
+    backend is a scripted one: the wiring and the layer run whole, and no
+    real model is asked. Delete ``role_runs=`` from the command's assembly
+    and this run is refused for want of a provider.
+
+    **The grant is made on the approval door**, which is the surface a
+    person consents through; the run then spends it. Granting it from the
+    test's own session would be a second path to the same row.
+    """
+    from labcairn.cli.commands import service_app
+
+    app = service_app(
+        loop.context,
+        host="127.0.0.1",
+        port=8000,
+        extra_origins=(),
+        static_dir=None,
+    )
+    with TestClient(app) as service:
+        token = service.get("/session").json()["token"]
+        approval_id = _role_run_ask(service, token)
+        granted = service.post(f"/approvals/{approval_id}/grant", headers=_role_run_auth(token))
+        assert granted.status_code == 200, granted.text
+        response = service.post(
+            "/roles/run",
+            json=_role_run_body(approval_id=approval_id),
+            headers=_role_run_auth(token),
+        )
+    assert response.status_code == 201, response.text
+    assert response.json()["roles"] == ["trajectory"]
+
+
+def test_a_service_with_no_authorisation_still_refuses_the_role_run(
+    loop: ChainEnv,
+) -> None:
+    """The honest refusal survives the wiring: no record, no provider.
+
+    The workspace carries no ``providers.json``, so the command's assembly
+    resolves no backend and the loop refuses the run that needs a model
+    judgement with ``role_run_no_provider`` — the refusal an operator reads
+    when the owner has authorised nothing. The wiring added a place to
+    supply a backend; it did not invent one.
+    """
+    from labcairn.cli.commands import service_app
+
+    app = service_app(
+        loop.context,
+        host="127.0.0.1",
+        port=8000,
+        extra_origins=(),
+        static_dir=None,
+    )
+    with TestClient(app) as service:
+        token = service.get("/session").json()["token"]
+        approval_id = _role_run_ask(service, token)
+        granted = service.post(f"/approvals/{approval_id}/grant", headers=_role_run_auth(token))
+        assert granted.status_code == 200, granted.text
+        response = service.post(
+            "/roles/run",
+            json=_role_run_body(approval_id=approval_id),
+            headers=_role_run_auth(token),
+        )
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "role_run_no_provider"
 
 
 # --------------------------------------------------------------------------- #

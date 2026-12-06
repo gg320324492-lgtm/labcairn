@@ -75,7 +75,7 @@ if TYPE_CHECKING:
     from labcairn.application.model_suggestions import ModelSuggestionBackend
     from labcairn.application.roles_run import RoleRunBackend
     from labcairn.application.sources import SourceView
-    from labcairn.application.stages import StageOutcome, TaskPlan
+    from labcairn.application.stages import StageOutcome, StageWork, TaskPlan
     from labcairn.application.tasks import TaskState
     from labcairn.cli.models import (
         CapabilityFinding,
@@ -2871,7 +2871,55 @@ def service_app(
         select_task=select_task,
         model_suggestions=model_suggestion_backend(context),
         event_source=StoreEventSource(),
+        stage_work=service_stage_work(context),
+        role_runs=role_run_backend(context),
     )
+
+
+def service_stage_work(context: ApplicationContext) -> StageWork:
+    """The effect a stage performs on the service the command starts.
+
+    ``POST /stages`` names the material by its root and key and leaves the
+    effect to the host, and the host the CLI starts knows one effect: the
+    inventory stage's body. It is the body ``task run`` performs --
+    ``inspect_source``, and the hash the ledger recorded -- reached by the
+    source id the canonical path's root and key derive. **That derivation
+    is the product's own**, the one ``open_loop`` uses, so a request that
+    names a source the ledger holds runs the inventory stage and a request
+    that names a resource the ledger does not hold is refused
+    ``source_not_found`` rather than recorded as a stage that ran and
+    produced nothing.
+
+    **The caller names the stage the host performs.** The layer creates the
+    stage record under the request's own name before this work is called,
+    and the work supplies the effect; a request that named a different
+    stage would be recorded under that name with this effect. The service
+    offers the inventory stage, and a caller asking for another is asking
+    for an effect no host here was given.
+
+    **The work reads on a store of its own.** The context the app holds
+    belongs to the process, and the request that calls this work has
+    forked a session of its own; reading through the held context would
+    put a second transaction on the same database while the request is
+    writing, and SQLite answers that with a lock rather than a row. So
+    the work forks the base store the way a request does, reads, and
+    closes the fork.
+    """
+    from labcairn.application import StageOutcome, inspect_source
+    from labcairn.application.context import approval_ledger_for
+    from labcairn.material.walk import _stable_source_id
+
+    def work(resource: CanonicalPath) -> StageOutcome:
+        source_id = _stable_source_id(resource.root_id, str(resource.resolved_key))
+        forked = context.store.fork()
+        try:
+            read_context = replace(context, store=forked, ledger=approval_ledger_for(forked))
+            inspected = inspect_source(read_context, source_id)
+        finally:
+            forked.session.close()
+        return StageOutcome(output_hashes=(inspected.source.content_sha256,))
+
+    return work
 
 
 def model_suggestion_backend(context: ApplicationContext) -> ModelSuggestionBackend | None:
