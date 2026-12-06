@@ -30,10 +30,125 @@
   }
 }
 
+/* --- The left column: the outline above, the opinion list under it ------- */
+
+/* The outline takes the height its headings need, up to two fifths of the
+ * column, and the opinion list takes what is left. A manuscript with no
+ * headings has no outline, so the opinion list is the whole column — what
+ * the column was before the wire carried a level. */
+.review-desk__left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* --- The outline ---------------------------------------------------------- */
+
+.review-desk__outline {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 40%;
+  min-height: 0;
+  padding: var(--labcairn-space-5) var(--labcairn-space-4) var(--labcairn-space-3);
+  border-bottom: 1px solid var(--labcairn-line);
+}
+
+.review-desk__outline-head {
+  padding-bottom: var(--labcairn-space-2);
+}
+
+.review-desk__outline-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.review-desk__outline-item {
+  margin-bottom: var(--labcairn-space-1);
+}
+
+/* A level is carried twice: by the step an entry sits in, and by its ink —
+ * the first level in the page's own, the ones under it quieter. */
+.review-desk__outline-item:not(.review-desk__outline-item--level-1) {
+  color: var(--labcairn-ink-2);
+}
+
+/* A heading sits one step in for each level below the first, so the nine
+ * levels the file can name are nine places an entry can stand. Every step
+ * is one the scale already has: a length that is not a step is a length
+ * nobody chose. */
+.review-desk__outline-item--level-1 {
+  padding-left: 0;
+}
+
+.review-desk__outline-item--level-2 {
+  padding-left: var(--labcairn-space-2);
+}
+
+.review-desk__outline-item--level-3 {
+  padding-left: var(--labcairn-space-4);
+}
+
+.review-desk__outline-item--level-4 {
+  padding-left: var(--labcairn-space-5);
+}
+
+.review-desk__outline-item--level-5 {
+  padding-left: var(--labcairn-space-6);
+}
+
+.review-desk__outline-item--level-6 {
+  padding-left: var(--labcairn-space-7);
+}
+
+.review-desk__outline-item--level-7 {
+  padding-left: var(--labcairn-space-8);
+}
+
+.review-desk__outline-item--level-8 {
+  padding-left: var(--labcairn-space-9);
+}
+
+.review-desk__outline-item--level-9 {
+  padding-left: var(--labcairn-space-10);
+}
+
+.review-desk__outline-button {
+  display: block;
+  width: 100%;
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--labcairn-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--labcairn-text-sm);
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+
+.review-desk__outline-button:hover {
+  background: var(--labcairn-fill);
+}
+
+/* The entry the outline last went to is the one raised, the way the
+ * opinion on the desk is. */
+.review-desk__outline-button--current {
+  border-color: var(--labcairn-accent-line);
+  background: var(--labcairn-surface);
+  box-shadow: var(--labcairn-shadow-card);
+}
+
 /* --- The opinion list ------------------------------------------------------ */
 
 .review-desk__list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
   padding: var(--labcairn-space-5) var(--labcairn-space-4);
@@ -296,8 +411,8 @@
 }
 
 /* A paragraph number is the manuscript's own reference: shown for the
- * paragraph the current opinion is anchored to, and for the others on
- * hover. */
+ * paragraph the current opinion is anchored to, for the one the outline
+ * went to, and for the others on hover. */
 .review-desk__paragraph-number {
   position: absolute;
   top: var(--labcairn-space-2);
@@ -312,7 +427,8 @@
 }
 
 .review-desk__paragraph:hover .review-desk__paragraph-number,
-.review-desk__paragraph--active .review-desk__paragraph-number {
+.review-desk__paragraph--active .review-desk__paragraph-number,
+.review-desk__paragraph--located .review-desk__paragraph-number {
   opacity: 1;
 }
 

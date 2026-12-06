@@ -58,12 +58,14 @@ signal"*, losing it is losing the thesis.
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from types import ModuleType
-from typing import Final, Literal
+from typing import Final, Literal, final
 from xml.etree import ElementTree
 
 from labcairn.material.units import (
@@ -102,6 +104,12 @@ _TAG: Final[dict[str, str]] = {
     "comment_end": f"{{{W}}}commentRangeEnd",
     "comment_reference": f"{{{W}}}commentReference",
     "comment": f"{{{W}}}comment",
+    "paragraph_properties": f"{{{W}}}pPr",
+    "paragraph_style": f"{{{W}}}pStyle",
+    "outline_level": f"{{{W}}}outlineLvl",
+    "style": f"{{{W}}}style",
+    "style_name": f"{{{W}}}name",
+    "based_on": f"{{{W}}}basedOn",
 }
 
 #: The two views ADR-0014 D4 names. A Word document reads two ways, and an
@@ -120,6 +128,7 @@ _REJECTED_KINDS: Final[frozenset[str]] = frozenset({"del", "moveFrom"})
 #: The package parts this reader looks in.
 _DOCUMENT_PART: Final[str] = "word/document.xml"
 _COMMENTS_PART: Final[str] = "word/comments.xml"
+_STYLES_PART: Final[str] = "word/styles.xml"
 
 #: The reason a comment's anchor carried while the vocabulary had only two
 #: words and a position was reported as ``unknown``: a position is *where*
@@ -274,6 +283,10 @@ class RevisionDocument:
     paragraphs: tuple[str, ...] = ()
     #: The rejected text of each paragraph, in document order.
     baseline_paragraphs: tuple[str, ...] = ()
+    #: The heading level of each paragraph, in document order: ``1`` to
+    #: ``9`` where the paragraph's own properties make it a heading, and
+    #: ``None`` where they do not. Parallel to :attr:`paragraphs`.
+    heading_levels: tuple[int | None, ...] = ()
     problems: tuple[ExtractionProblem, ...] = ()
 
 
@@ -641,11 +654,153 @@ def _comment_body(comment: ElementTree.Element) -> str:
     return "\n\n".join(paragraphs)
 
 
+@final
+class _Unstated:
+    """The marker for a property the file does not state.
+
+    It is not ``None``: ``None`` is what a file says when it states *body
+    text*, and the difference is what lets the reader go on to the next
+    place a level can come from instead of deciding the question there.
+    """
+
+
+#: What :func:`_outline_level` returns for properties that say nothing.
+_UNSTATED: Final[_Unstated] = _Unstated()
+
+#: A built-in heading's identifier or name: Word's ``Heading1``, and the
+#: ``heading 1`` a localised Word writes as the style's name.
+_HEADING_WORD: Final[re.Pattern[str]] = re.compile(r"heading\s*([1-9])", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class _ParagraphStyle:
+    """What one style in the styles part says about an outline level."""
+
+    #: The level its own ``w:pPr`` states, or :data:`_UNSTATED`.
+    level: int | _Unstated | None
+    #: Its ``w:name``, which is where a built-in heading's name is.
+    name: str
+    #: Its ``w:basedOn``, or ``""`` when it derives from nothing.
+    based_on: str
+
+
+def _outline_level(properties: ElementTree.Element) -> int | _Unstated | None:
+    """The level ``properties`` states, or :data:`_UNSTATED` when it states none.
+
+    ``w:outlineLvl`` counts from zero: ``0`` is heading 1 and ``8`` is
+    heading 9. ``9`` is the one value that states something else — **body
+    text** — and it is ``None`` rather than unstated, so a paragraph whose
+    own properties say body text is body text even under a heading style.
+
+    A value that is not a number, or a number outside the ten the schema
+    gives a meaning to, states nothing: the element is passed over and the
+    next place a level can come from is read, which is what a reader does
+    with an attribute it cannot interpret.
+    """
+    element = properties.find(_TAG["outline_level"])
+    if element is None:
+        return _UNSTATED
+    try:
+        value = int(element.get(f"{{{W}}}val", ""))
+    except ValueError:
+        return _UNSTATED
+    if 0 <= value <= 8:
+        return value + 1
+    return None if value == 9 else _UNSTATED
+
+
+def _builtin_level(word: str) -> int | None:
+    """The level a built-in heading's identifier or name names, or ``None``."""
+    match = _HEADING_WORD.fullmatch(word.strip())
+    return None if match is None else int(match.group(1))
+
+
+def _style_table(styles_root: ElementTree.Element | None) -> dict[str, _ParagraphStyle]:
+    """The styles part's outline levels, by style identifier.
+
+    A file with no styles part has an empty table, and a paragraph's own
+    ``w:pStyle`` is then read for the built-in identifier alone — which is
+    what Word writes and what such a file can still state.
+    """
+    table: dict[str, _ParagraphStyle] = {}
+    if styles_root is None:
+        return table
+    for style in styles_root.iter(_TAG["style"]):
+        properties = style.find(_TAG["paragraph_properties"])
+        name = style.find(_TAG["style_name"])
+        based_on = style.find(_TAG["based_on"])
+        table[style.get(f"{{{W}}}styleId", "")] = _ParagraphStyle(
+            level=_UNSTATED if properties is None else _outline_level(properties),
+            name="" if name is None else name.get(f"{{{W}}}val", ""),
+            based_on="" if based_on is None else based_on.get(f"{{{W}}}val", ""),
+        )
+    return table
+
+
+def _style_level(style_id: str, styles: Mapping[str, _ParagraphStyle]) -> int | None:
+    """The heading level the style named ``style_id`` gives a paragraph.
+
+    A style's own ``w:outlineLvl`` comes first, then its name, then its
+    identifier, and a style that states none of them is read through
+    ``w:basedOn`` — which is how a section title derived from a built-in
+    heading is still a heading. The walk stops at the first style it has
+    already visited, so styles based on each other in a circle are read
+    rather than followed for ever.
+    """
+    seen: set[str] = set()
+    current = style_id
+    while current and current not in seen:
+        seen.add(current)
+        style = styles.get(current)
+        if style is None:
+            return _builtin_level(current)
+        if not isinstance(style.level, _Unstated):
+            return style.level
+        for word in (style.name, current):
+            level = _builtin_level(word)
+            if level is not None:
+                return level
+        current = style.based_on
+    return None
+
+
+def _heading_level(
+    paragraph: ElementTree.Element, styles: Mapping[str, _ParagraphStyle]
+) -> int | None:
+    """The heading level the paragraph's own properties give it, or ``None``.
+
+    **Read from the properties, never from the text.** A paragraph is a
+    heading because its ``w:pPr`` says so — its own ``w:outlineLvl``, or the
+    style its ``w:pStyle`` names — and a paragraph whose text reads like a
+    heading is body text. The reader holds no opinion about what a heading
+    looks like, which is also why a paragraph styled ``Title`` is not one:
+    Word's outline does not hold it, and neither does this.
+    """
+    properties = paragraph.find(_TAG["paragraph_properties"])
+    if properties is None:
+        return None
+    level = _outline_level(properties)
+    if not isinstance(level, _Unstated):
+        return level
+    style = properties.find(_TAG["paragraph_style"])
+    if style is None:
+        return None
+    return _style_level(style.get(f"{{{W}}}val", ""), styles)
+
+
 def read_document(data: bytes) -> RevisionDocument:
     """Read a Word document's revisions and comments.
 
     **The bytes are never modified.** They are opened, read and closed; the
     caller keeps the original and this function keeps nothing of it.
+
+    **The heading levels come from the properties.** ``heading_levels`` is
+    parallel to ``paragraphs`` and is read from each paragraph's ``w:pPr``
+    and the styles part — see :func:`_heading_level`. A paragraph the file
+    does not make a heading is ``None``; a styles part this reader refuses
+    is reported as a problem rather than passed over in silence, because
+    what the styles part could not be read for is not a document without
+    headings.
     """
     problems: list[ExtractionProblem] = []
 
@@ -697,11 +852,20 @@ def read_document(data: bytes) -> RevisionDocument:
             except _RefusedPartError as exc:
                 problems.append(ExtractionProblem(code="docx_part_refused", detail=str(exc)))
 
+        styles_root: ElementTree.Element | None = None
+        if _STYLES_PART in names:
+            try:
+                styles_root = _parse_part(_STYLES_PART, archive.read(_STYLES_PART))
+            except _RefusedPartError as exc:
+                problems.append(ExtractionProblem(code="docx_part_refused", detail=str(exc)))
+
     revisions: list[RevisionEvent] = []
     comments: list[CommentEvent] = []
     accepted_paragraphs: list[str] = []
     baseline_paragraphs: list[str] = []
+    heading_levels: list[int | None] = []
     markers_by_comment: dict[str, list[tuple[str, int, int, str]]] = {}
+    styles = _style_table(styles_root)
 
     paragraphs = list(document_root.iter(_TAG["paragraph"]))
     for index, paragraph in enumerate(paragraphs):
@@ -709,6 +873,7 @@ def read_document(data: bytes) -> RevisionDocument:
         baseline = _text_in(paragraph, "rejected")
         accepted_paragraphs.append(accepted)
         baseline_paragraphs.append(baseline)
+        heading_levels.append(_heading_level(paragraph, styles))
 
         found_revisions, found_markers = _scan_paragraph(paragraph)
         for kind, comment_id, path, offset in found_markers:
@@ -803,6 +968,7 @@ def read_document(data: bytes) -> RevisionDocument:
         rejected_text="\n".join(baseline_paragraphs),
         paragraphs=tuple(accepted_paragraphs),
         baseline_paragraphs=tuple(baseline_paragraphs),
+        heading_levels=tuple(heading_levels),
         problems=tuple(problems),
     )
 

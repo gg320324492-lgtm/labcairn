@@ -120,6 +120,7 @@ function wireManuscript(): ReviewManuscript {
     paragraphs: fixtureManuscript.paragraphs.map((paragraph) => ({
       index: paragraph.index,
       text: paragraph.text,
+      heading_level: paragraph.heading_level,
     })),
   }
 }

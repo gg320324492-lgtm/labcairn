@@ -187,10 +187,17 @@ class ReviewParagraph(Result):
     ``index`` is the number the feedback anchors and the suggestions'
     ``paragraph`` field name — the same numbering, so the workbench's
     scroll-sync is an equality test rather than a lookup.
+
+    ``heading_level`` is the Word heading level the paragraph's own
+    properties give it — ``1`` to ``9`` — and ``None`` for body text. It is
+    what the reader measured in the file, never a guess from the text, and
+    it is ``None`` rather than absent: a paragraph the file does not make a
+    heading is stated to be body text, not left unsaid.
     """
 
     index: int
     text: str
+    heading_level: int | None
 
 
 class ReviewManuscript(Result):
@@ -530,6 +537,13 @@ def read_review_manuscript(
     feedback reader anchors into, so an anchor's offsets name the text this
     read returns.
 
+    **Each paragraph carries the heading level the file gave it**, so a
+    reader can draw the manuscript's structure without reading the bytes
+    again. The reader's two tuples are zipped strictly: a document whose
+    paragraphs and heading levels did not come back the same length is a
+    reader that lost one of them, and that is an error rather than a
+    manuscript in which every paragraph is quietly body text.
+
     :raises ApplicationRefusedError: the project or the version is not
         there, the policy denied reading the material, or the bytes have
         drifted from the version's hash.
@@ -559,8 +573,10 @@ def read_review_manuscript(
         version_id=version_id,
         sha256=version.source_content_sha256 or "",
         paragraphs=tuple(
-            ReviewParagraph(index=index, text=text)
-            for index, text in enumerate(document.paragraphs, start=1)
+            ReviewParagraph(index=index, text=text, heading_level=level)
+            for index, (text, level) in enumerate(
+                zip(document.paragraphs, document.heading_levels, strict=True), start=1
+            )
         ),
     )
 
