@@ -360,6 +360,32 @@ def read_meeting_text(data: bytes, *, container: str) -> MeetingText:
     )
 
 
+def _opens_with_a_timing_line(sample: bytes) -> bool:
+    """Whether the file's first few non-empty lines carry an SRT timing line.
+
+    **The first line alone is not enough, and a real transcript proved it.**
+    An SRT cue opens with its ordinal on a line of its own (``1``), then the
+    timing line, then the text. A sniff that read only the first line read
+    the ordinal and fell through to ``paragraphs`` -- so the same file the
+    application layer indexed as 44 timestamped entries came back from the
+    registry-facing adapter as 44 paragraphs with no time. The measurement is
+    ``docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md`` §2.3.
+
+    A cue id is optional in SRT and required in the reader's own grammar for
+    WebVTT, so the check walks a few lines rather than the first one. It is
+    still structural -- a timing line is a shape, not a meaning -- and it
+    stops at the first line that is neither blank, nor an ordinal, nor a
+    timing line, because a paragraph of prose that happens to contain an
+    arrow further down is not a transcript.
+    """
+    for raw in sample.splitlines()[:8]:
+        line = raw.decode("utf-8", "replace").strip()
+        if not line or line.isdigit():
+            continue
+        return _SRT_ARROW.match(line) is not None
+    return False
+
+
 @register
 class MeetingTextAdapter:
     """One record per transcript entry or organised paragraph, addressed.
@@ -389,7 +415,7 @@ class MeetingTextAdapter:
         sample = head.lstrip()
         if sample.startswith(b"WEBVTT"):
             meeting = read_meeting_text(data, container="vtt")
-        elif _SRT_ARROW.match(sample.split(b"\n", 1)[0].decode("utf-8", "replace")) is not None:
+        elif _opens_with_a_timing_line(sample):
             meeting = read_meeting_text(data, container="srt")
         else:
             meeting = read_meeting_text(data, container="paragraphs")

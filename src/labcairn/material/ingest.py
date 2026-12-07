@@ -331,7 +331,9 @@ def to_text_row(text: IngestedText, *, created_at: datetime) -> ExtractedTextRow
     from labcairn.sources.locators import (
         CsvLocator,
         DocxLocator,
+        MeetingTextLocator,
         PdfLocator,
+        PptxLocator,
         TextLocator,
         XlsxLocator,
     )
@@ -393,6 +395,35 @@ def to_text_row(text: IngestedText, *, created_at: datetime) -> ExtractedTextRow
             docx_view=locator.view,
             docx_char_start=locator.char_start,
             docx_char_end=locator.char_end,
+        )
+    if isinstance(locator, PptxLocator):
+        # Phase 4 (P4-MS). The deck's address is the slide, the object's
+        # position in it and the object's kind -- the three fields the
+        # reader emits, and the same three the ledger's shape check names.
+        return ExtractedTextRow(
+            locator_kind=locator.locator_kind.value,
+            locator_key=text.locator_key,
+            text=text.text,
+            text_sha256=text.text_sha256,
+            created_at=created_at,
+            pptx_slide=locator.slide,
+            pptx_position=locator.position,
+            pptx_object_kind=locator.object_kind,
+        )
+    if isinstance(locator, MeetingTextLocator):
+        # Phase 4 (P4-MS). A meeting address is the record's shape, its
+        # 1-based ordinal and, for an entry, the container's own timestamp.
+        # ``timestamp`` stays ``None`` for a paragraph rather than being
+        # filled in, which is the locator's own rule.
+        return ExtractedTextRow(
+            locator_kind=locator.locator_kind.value,
+            locator_key=text.locator_key,
+            text=text.text,
+            text_sha256=text.text_sha256,
+            created_at=created_at,
+            meeting_record_format=locator.record_format,
+            meeting_record_index=locator.record_index,
+            meeting_timestamp=locator.timestamp,
         )
     raise TypeError(f"no row shape for {type(locator).__name__}")
 

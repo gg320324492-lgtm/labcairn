@@ -47,7 +47,7 @@ from labcairn.material.ingest import (
 from labcairn.material.spreadsheet import render_cell
 from labcairn.material.units import ExtractedUnit, ExtractionResult
 from labcairn.security.untrusted import UntrustedText
-from labcairn.sources.locators import XlsxLocator
+from labcairn.sources.locators import MeetingTextLocator, PptxLocator, XlsxLocator
 from labcairn.sources.source import SourceKind
 
 pytestmark = pytest.mark.integration
@@ -702,3 +702,213 @@ def test_disclosures_reach_the_store_and_are_not_predicted(session: Session) -> 
         session, buffer, relative_path="p/t.xlsx", display_name="t.xlsx", ingested_at=NOW
     )
     assert again.problem_rows_written == 0, "a duplicate disclosure was written again"
+
+
+# --------------------------------------------------------------------------
+# the two locator kinds Phase 4's multi-source line added
+# --------------------------------------------------------------------------
+#
+# **Why this section exists.** ``to_text_row`` dispatched on five concrete
+# locator types and raised ``TypeError: no row shape`` for the other two, so
+# ``sources ingest`` reported a deck and a transcript as *failed* and
+# ``task create`` refused the workspace with ``material_incomplete`` -- while
+# the deck and meeting routes read both files through their own indexes. The
+# measurement is ``docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md``
+# §2.4. The schema half of the repair is revision 0038; these are the code
+# half's witnesses, and the mutation that restores the old dispatch turns the
+# first two red.
+
+
+def _srt() -> bytes:
+    """A real two-cue SRT: the transcript container the meeting adapter sniffs."""
+    return (
+        b"1\n"
+        b"00:00:01,000 --> 00:00:03,400\n"
+        b"The meeting opened with the yield results.\n"
+        b"\n"
+        b"2\n"
+        b"00:00:05,200 --> 00:00:08,000\n"
+        b"Action item: rerun the assay on Friday.\n"
+    )
+
+
+def _deck() -> bytes:
+    """A one-slide deck built the way ``test_ppt_deck`` builds one."""
+    from test_ppt_deck import build_deck_bytes
+
+    return build_deck_bytes()
+
+
+def test_a_transcript_becomes_ledger_rows_addressed_by_cue(session: Session) -> None:
+    """The meeting kind reaches the ledger, and each row keeps its address.
+
+    Both record shapes are asserted, because the ledger's meeting shape check
+    distinguishes them: an entry carries its container's timestamp and a
+    paragraph carries none.
+    """
+    material = ingest_bytes(
+        _srt(),
+        relative_path="meetings/weekly.srt",
+        display_name="weekly.srt",
+        ingested_at=NOW,
+    )
+    assert material.source.kind is SourceKind.MEETING_TEXT
+    rows = [to_text_row(t, created_at=NOW) for t in material.texts]
+    assert [row.locator_kind for row in rows] == ["meeting", "meeting"]
+    assert [row.meeting_record_format for row in rows] == ["entry", "entry"]
+    assert [row.meeting_record_index for row in rows] == [1, 2]
+    assert rows[0].meeting_timestamp is not None, "an SRT cue recorded no time"
+    assert all(row.locator_key.startswith("k=7:meeting|") for row in rows)
+
+    put_source(session, material.source)
+    session.commit()
+    written, present = put_source_texts(
+        session,
+        source_content_sha256=material.source.content_sha256,
+        extraction_version=material.extraction_version,
+        rows=rows,
+    )
+    session.commit()
+    assert (written, present) == (2, 0)
+    assert (
+        text_at(
+            session,
+            source_content_sha256=material.source.content_sha256,
+            extraction_version=material.extraction_version,
+            locator_key=rows[1].locator_key,
+        )
+        == "Action item: rerun the assay on Friday."
+    )
+
+
+def test_a_deck_becomes_ledger_rows_addressed_by_slide_and_object(session: Session) -> None:
+    """The pptx kind reaches the ledger with the deck's own three fields."""
+    material = ingest_bytes(
+        _deck(),
+        relative_path="decks/plan.pptx",
+        display_name="plan.pptx",
+        ingested_at=NOW,
+    )
+    assert material.source.kind is SourceKind.PPTX
+    rows = [to_text_row(t, created_at=NOW) for t in material.texts]
+    assert rows, "the deck produced no rows"
+    assert {row.locator_kind for row in rows} == {"pptx"}
+    assert all(row.pptx_slide is not None for row in rows)
+    assert all(row.pptx_object_kind in {"title", "body", "notes", "table", "image"} for row in rows)
+    assert all(row.locator_key.startswith("k=4:pptx|") for row in rows)
+
+    put_source(session, material.source)
+    session.commit()
+    written, _present = put_source_texts(
+        session,
+        source_content_sha256=material.source.content_sha256,
+        extraction_version=material.extraction_version,
+        rows=rows,
+    )
+    session.commit()
+    assert written == len(rows)
+
+
+def test_a_meeting_paragraph_carries_no_time(session: Session) -> None:
+    """Organised text's address has no timestamp, and the row says so.
+
+    **The container is named, not sniffed, because ``.md`` and ``.txt`` keep
+    their own kinds.** The extension table maps them to MARKDOWN and TEXT --
+    remapping them would silently re-own material the line-addressed adapters
+    already read -- so organised text reaches the meeting reader only when
+    the application layer names the container, which is what this test does.
+    The registry-facing adapter is the ``.srt``/``.vtt`` path, and it is
+    exercised by the transcript test above.
+    """
+    import hashlib
+
+    from labcairn.material.addressing import render_locator_key
+    from labcairn.material.ingest import IngestedText
+    from labcairn.material.meetingtext import read_meeting_text
+
+    meeting = read_meeting_text(
+        b"The first paragraph records the agenda.\n\nThe second records the decisions.\n",
+        container="paragraphs",
+    )
+    assert meeting.records, "the organised text produced no records"
+    rows = [
+        to_text_row(
+            IngestedText(
+                locator=record.locator,
+                locator_key=render_locator_key(record.locator),
+                text=record.text,
+                text_sha256=hashlib.sha256(record.text.encode()).hexdigest(),
+            ),
+            created_at=NOW,
+        )
+        for record in meeting.records
+    ]
+    assert {row.meeting_record_format for row in rows} == {"paragraph"}
+    assert all(row.meeting_timestamp is None for row in rows)
+    assert [row.meeting_record_index for row in rows] == [1, 2]
+
+
+def test_a_row_claiming_two_kinds_is_refused(session: Session) -> None:
+    """The widened shape checks still refuse a row that is two addresses.
+
+    **This is the property the widening could have lost.** Each shape check
+    names every column the kind does not use and says it is NULL. Adding two
+    kinds to the vocabulary without adding them to the other checks would
+    have let a row claim to be a slide and a PDF page at once -- a row no
+    reader produces and none can consume.
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    from labcairn.material.addressing import render_locator_key
+
+    locator = PptxLocator(slide=1, position=1, object_kind="body")
+    bad = ExtractedTextRow(
+        locator_kind="pptx",
+        locator_key=render_locator_key(locator),
+        text="x",
+        text_sha256="0" * 64,
+        created_at=NOW,
+        pptx_slide=1,
+        pptx_position=1,
+        pptx_object_kind="body",
+        page=4,
+    )
+    put_source(session, _ingested().source)
+    session.commit()
+    with pytest.raises(IntegrityError):
+        put_source_texts(
+            session,
+            source_content_sha256="b" * 64,
+            extraction_version="v1",
+            rows=[bad],
+        )
+        session.commit()
+
+
+def test_a_meeting_entry_with_no_time_is_refused(session: Session) -> None:
+    """The meeting shape check's own rule, reached through the code path."""
+    from sqlalchemy.exc import IntegrityError
+
+    from labcairn.material.addressing import render_locator_key
+
+    locator = MeetingTextLocator(record_format="entry", record_index=3, timestamp="00:00:09,000")
+    bad = ExtractedTextRow(
+        locator_kind="meeting",
+        locator_key=render_locator_key(locator),
+        text="x",
+        text_sha256="0" * 64,
+        created_at=NOW,
+        meeting_record_format="entry",
+        meeting_record_index=3,
+        meeting_timestamp=None,
+    )
+    put_source(session, _ingested().source)
+    session.commit()
+    with pytest.raises(IntegrityError):
+        put_source_texts(
+            session,
+            source_content_sha256="c" * 64,
+            extraction_version="v1",
+            rows=[bad],
+        )
+        session.commit()

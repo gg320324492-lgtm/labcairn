@@ -211,6 +211,53 @@ be read … meeting-274-desensitised.srt (TypeError: no row shape for
 MeetingTextLocator)`, while `sources ingest` over the same file exits **0**
 with `failed 1` in its report. Two commands, one file, two exit statuses.
 
+**And the third wall was a sniff, which the repair found.** The
+registry-facing adapter decided a file's container from its **first line**
+(`src/labcairn/material/meetingtext.py`, `MeetingTextAdapter.extract`). An
+SRT cue opens with its ordinal on a line of its own, so the real transcript
+— whose first line is `1` — fell through to `paragraphs`, and the same file
+the application layer had indexed as 44 timestamped entries came back from
+the adapter as 44 paragraphs with **no time**. The ledger would then have
+held a transcript with every timestamp dropped, which is a silent loss of
+the one thing a transcript's address is for. The adapter now walks the
+first few non-empty lines past an ordinal and stops at the first line that
+is neither blank, nor an ordinal, nor a timing line; prose that mentions an
+arrow further down stays organised text.
+
+### 2.4a The gap repaired, and measured on both sides
+
+The owner's decision was to repair it now. Revision
+`0038_multisource_locators_in_the_ledger.py` adds the six typed columns
+(`pptx_slide`, `pptx_position`, `pptx_object_kind`, `meeting_record_format`,
+`meeting_record_index`, `meeting_timestamp`), widens both vocabularies, and
+widens the five existing shape checks so a row cannot claim two kinds at
+once. `to_text_row` gained the two branches, and the adapter's sniff was
+fixed as §2.4 records.
+
+Measured on a store this test owns, at `0037` and then at `0038`:
+
+| step | `0037` | `0038` |
+|---|---|---|
+| a `pptx` row | **refused** — `no column named pptx_slide` | accepted |
+| a `meeting` entry row with its time | **refused** — no such column | accepted |
+| `sources.kind = 'meeting_text'` | **refused** — `source_kind_vocabulary` | accepted |
+| a `pptx` row carrying a PDF `page` | — | **refused** — `source_texts_pptx_shape` |
+| a `meeting` entry row with no time | — | **refused** — `source_texts_meeting_shape` |
+
+And on the real material, on a fresh workspace holding one SRT: before the
+repair `sources ingest` exited **0** with `failed 1` and `bound (nothing)`;
+after it, exited **0** with `ingested 1`, `failed 0`, and the source bound
+to the task. On the meeting scratch store the same command ingested **four**
+files — the draft, the transcript, the deck and one unparseable binary —
+with `failed 0`, and the ledger holds 44 `meeting` rows and 780 `pptx` rows
+beside the 336 `docx` and 87 `text` ones.
+
+**What the repair does not do.** It does not change the two commands'
+disagreement about exit status: `task create` still exits **3** on material
+it could not read and `sources ingest` still exits **0** with a count. That
+is a separate question about what a partial ingest means to a caller, and
+it is not answered here.
+
 ### 2.5 G3-1 closes on the material, not on the ledger
 
 **All three source kinds are now exercised end to end with provenance**:
@@ -307,7 +354,7 @@ aim the refusal at, which is why the live arm is missing.
 
 | slot | before | now | what is missing |
 |---|---|---|---|
-| G3-1 | UNKNOWN — no indexed source | **all three kinds exercised** with provenance (§2.1, §2.2, §2.3) | nothing in the retrieval; the ledger cannot bind the two P4-MS kinds (§2.4) |
+| G3-1 | UNKNOWN — no indexed source | **all three kinds exercised** with provenance (§2.1, §2.2, §2.3), and all three bind to a task through the ledger since `0038` (§2.4a) | — |
 | G3-2 | UNKNOWN | **walked** on one rule; 32 of 63 source keys resolve into the index | the 31 `rv-*` keys the index does not carry |
 | G3-3 | UNKNOWN | **walked** — the published rule is served to all four projects | — |
 | G3-4 | UNKNOWN | **witnessed in the suite**; not measurable live | a store holding a candidate, and a surface that makes one |
@@ -357,7 +404,7 @@ outside the repository. This record carries ids, digests, counts and
 locators — no material sentence and no rule statement.
 
 **What this record does not do.** It does not create a candidate (no
-surface makes one), does not repair the ledger gap of §2.4 (a code change
-with a migration behind it), and does not re-measure the rule memory's
+surface makes one), does not settle what a partial ingest means to a
+caller (§2.4a's last paragraph), and does not re-measure the rule memory's
 counts, which the inventory
 `rule-memory-and-skills-provenance-2026-12-07.md` owns.

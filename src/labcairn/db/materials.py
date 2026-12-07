@@ -77,7 +77,13 @@ class ExtractedTextRow:
         "line_start",
         "locator_key",
         "locator_kind",
+        "meeting_record_format",
+        "meeting_record_index",
+        "meeting_timestamp",
         "page",
+        "pptx_object_kind",
+        "pptx_position",
+        "pptx_slide",
         "row_number",
         "section",
         "sheet_name",
@@ -106,6 +112,12 @@ class ExtractedTextRow:
         docx_view: str | None = None,
         docx_char_start: int | None = None,
         docx_char_end: int | None = None,
+        pptx_slide: int | None = None,
+        pptx_position: int | None = None,
+        pptx_object_kind: str | None = None,
+        meeting_record_format: str | None = None,
+        meeting_record_index: int | None = None,
+        meeting_timestamp: str | None = None,
     ) -> None:
         self.locator_kind = locator_kind
         self.locator_key = locator_key
@@ -125,6 +137,12 @@ class ExtractedTextRow:
         self.docx_view = docx_view
         self.docx_char_start = docx_char_start
         self.docx_char_end = docx_char_end
+        self.pptx_slide = pptx_slide
+        self.pptx_position = pptx_position
+        self.pptx_object_kind = pptx_object_kind
+        self.meeting_record_format = meeting_record_format
+        self.meeting_record_index = meeting_record_index
+        self.meeting_timestamp = meeting_timestamp
 
     def _values(self) -> dict[str, Any]:
         return {name: getattr(self, name) for name in self.__slots__}

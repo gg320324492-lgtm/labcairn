@@ -188,7 +188,7 @@ The aggregated number is recorded as a manifest and a figure, both
 This was not a free choice — the schema had already decided it. `EvidenceRecord`
 cites `anchor_ids`, which name rows in `source_anchors`; that table's
 `locator_key` is CHECK-constrained to the four *extractable* kinds
-(`src/labcairn/db/models.py:1094` — `"at least one resolving anchor"`, `source_anchors_locator_key_vocabulary`), and
+(`src/labcairn/db/models.py:1165` — `"at least one resolving anchor"`, `source_anchors_locator_key_vocabulary`), and
 `render_locator_key` **raises** for `LocatorKind.COMPUTATION` because a derived
 number has no address in `source_texts` (`src/labcairn/material/addressing.py:105` — `if locator.char_start is not None and locator.char_end is not None:`). A
 computation is therefore **not citable through the ledger, structurally**.
