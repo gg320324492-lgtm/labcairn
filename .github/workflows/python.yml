@@ -226,9 +226,9 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`), the floor moved with it, and six shards
-        # balance on Windows (414.5 s × 6, ratio 1.000); on Ubuntu the
+        # balance on Windows (428.1 s × 6, ratio 1.000); on Ubuntu the
         # heaviest file is the single file `test_outsider_claim_count.py`
-        # at 83.8 s, and its shard comes to 215.8 s like the others
+        # at 109.2 s, and its shard comes to 258.9 s like the others
         # (max/min 1.000) — so the balance property is "no file can be moved
         # to shorten the wait", not "the shards are equal". **The two files
         # that read one walk** (`tests/test_outsider_claim_count.py` and
@@ -237,9 +237,9 @@ jobs:
         # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
-        # anchored at 4810890706445fed8d31fb8a4709e43044ac5504, re-measured by
-        # this workflow's own run; `tests/test_cli.py` costs 2.45 seconds on
-        # Windows and 1.71 on Ubuntu there, and the shard matrix above
+        # anchored at b6b20b7d61985e1ae3a3ef6f03c43597c2f7b071, re-measured by
+        # this workflow's own run; `tests/test_cli.py` costs 2.49 seconds on
+        # Windows and 2.03 on Ubuntu there, and the shard matrix above
         # balances on what remains;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
@@ -457,9 +457,9 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 22 minutes on an
+  # `pull_request` because a full offline run costs about 26 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at 4810890706445fed8d31fb8a4709e43044ac5504, sum to 1294.5 s over the
+  # at b6b20b7d61985e1ae3a3ef6f03c43597c2f7b071, sum to 1553.5 s over the
   # five offline classes), and the twelve shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.
