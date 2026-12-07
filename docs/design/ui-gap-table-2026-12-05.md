@@ -120,6 +120,35 @@ is where a phase change is announced.
 
 Nothing in the tree does any of these.
 
+**Read again 2026-12-07: most of this table has since been built.** It is
+kept as the design's own starting point — what was new *when the design was
+written* — because a reader comparing the design with the tree needs to see
+what the design asked for before seeing what landed. Measured on the merged
+tree, in the order the rows appear:
+
+- **The router and the frame** — built (`web/src/app/router.ts`,
+  `web/src/app/Workbench.tsx`).
+- **你的文稿** — `web/src/views/ProjectsView.tsx` exists and is drawn by the
+  manuscript list (`ManuscriptListView.tsx`); whether it gathers the two
+  summary counts is §7.2's subject, not this row's.
+- **导入文稿** — built (`web/src/views/ImportView.tsx`, and the shell's
+  `shell/src/manuscript-import.mjs` copies the file into the source root).
+- **The undo** — built, on the U key (`web/src/views/ReviewDeskView.tsx`)
+  and in the interface (`TEXT` carries 撤销).
+- **记录 as a sheet, 设置 as a popover** — both drawn by the workbench
+  (`web/src/app/RecordSheet.tsx`, `web/src/app/SettingsPopover.tsx`, used by
+  `Workbench.tsx`).
+- **The Chinese interface** — the row's measurement ("0 of 99 files under
+  `web/src` carry a Han character") is no longer true: **112 of 124** files
+  under `web/src` carry one.
+- **The English second layer** — built (`web/src/app/englishState.ts`,
+  `data-english` on the document root).
+- **The suggestion loop's source** — built: `TEXT` names 本机占位 and
+  外部模型, and the desk draws the source on every suggestion (§7.10, §7.11).
+
+The original rows are left as written; this list is the later reading, not
+a replacement.
+
 | New | What it is | Logic | Styles | Service |
 |---|---|---|---|---|
 | **The router and the frame** | Four screens behind a router; the top bar with the manuscript switcher and the phase rail around them. | new | new | — |
