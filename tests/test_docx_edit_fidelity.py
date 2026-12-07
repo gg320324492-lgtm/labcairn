@@ -38,7 +38,15 @@ from dataclasses import dataclass
 
 import pytest
 
-from labcairn.editing.drafts import DraftForm, plan_edit, read_part, splice, surgical_bytes
+from labcairn.editing.drafts import (
+    ApprovedEdit,
+    DraftForm,
+    EditRefusedError,
+    plan_edit,
+    read_part,
+    splice,
+    surgical_bytes,
+)
 from labcairn.editing.fidelity import (
     ArmResult,
     RegionStatus,
@@ -49,7 +57,7 @@ from labcairn.editing.fidelity import (
     run_arm,
 )
 from labcairn.editing.samples import LINKED, REPLACED, SAMPLES, WRITABLE, Sample, sample_bytes
-from labcairn.editing.survey import DOCUMENT_PART, element_spans
+from labcairn.editing.survey import DOCUMENT_PART, StructureClass, element_spans
 from labcairn.material.ooxml import read_document
 
 pytestmark = pytest.mark.integration
@@ -592,3 +600,200 @@ def _rezip(produced: bytes, part: bytes) -> bytes:
             carried.create_system = info.create_system
             target.writestr(carried, payload)
     return out.getvalue()
+
+
+# --------------------------------------------------------------------------- #
+# The passage the seam locates: one run, or an unbroken sequence of them
+# --------------------------------------------------------------------------- #
+
+#: A sentence split the way a host splits one: a bold lead, a plain middle and
+#: an italic tail. The text is one sentence; the file has three runs.
+_SPLIT_SENTENCE = (
+    '<w:p><w:r><w:rPr><w:b /></w:rPr><w:t xml:space="preserve">The method </w:t></w:r>'
+    '<w:r><w:t xml:space="preserve">estimates the parameter </w:t></w:r>'
+    '<w:r><w:rPr><w:i /></w:rPr><w:t xml:space="preserve">from one observation.</w:t></w:r>'
+    "</w:p>"
+)
+_SPLIT_OLD = "The method estimates the parameter from one observation."
+_SPLIT_NEW = "The method estimates two parameters from two observations."
+
+#: A paragraph carrying another reviewer's insertion. The seam has to replace
+#: the sentence around it without deleting the reviewer's mark.
+_INSERTED_SENTENCE = (
+    '<w:p><w:r><w:t xml:space="preserve">Preface text </w:t></w:r>'
+    '<w:ins w:id="155" w:author="advisor" w:date="2025-10-10T17:00:00Z">'
+    '<w:r><w:t xml:space="preserve">inserted words</w:t></w:r></w:ins>'
+    '<w:r><w:t xml:space="preserve"> and the tail.</w:t></w:r></w:p>'
+)
+_INSERTED_OLD = "Preface text inserted words and the tail."
+_INSERTED_NEW = "The prefatory sentence was rewritten, and so was the tail."
+
+
+def _passage_sample(name: str, body: str, old: str, new: str) -> Sample:
+    """One synthetic manuscript whose edit names a multi-run passage."""
+    return Sample(
+        name=name,
+        purpose="an edit whose passage is split across several runs",
+        carries=frozenset({StructureClass.BODY_TEXT}),
+        body=body,
+        edit=ApprovedEdit(
+            part=DOCUMENT_PART,
+            paragraph=1,
+            old_text=old,
+            new_text=new,
+            author="seam-witness",
+            date="2026-02-01T00:00:00+00:00",
+        ),
+        written=True,
+    )
+
+
+def test_a_sentence_split_across_runs_is_located_as_one_passage() -> None:
+    """The located unit is the run sequence, and the whole of each run.
+
+    **What this witness forbids.** The seam used to require the passage to be
+    the whole text of one run, so a sentence a host split into a bold lead, a
+    plain middle and an italic tail was refused with ``text_not_located`` —
+    which is most paragraphs of a real marked manuscript. Here the plan must
+    name all three runs, the marked draft must read the approved words in the
+    accepted view and the original sentence in the rejected one, and the clean
+    draft must read the approved words and no mark at all. Under the old
+    single-run rule ``plan_edit`` raises and this test never reaches its first
+    assertion.
+    """
+    sample = _passage_sample("split-runs", _SPLIT_SENTENCE, _SPLIT_OLD, _SPLIT_NEW)
+    data = sample_bytes(sample)
+    before = read_document(data)
+
+    plan = plan_edit(data, sample.edit)
+    assert [segment.old_text for segment in plan.segments] == [
+        "The method ",
+        "estimates the parameter ",
+        "from one observation.",
+    ]
+    assert plan.run_start == plan.segments[0].start
+    assert plan.run_end == plan.segments[-1].end
+
+    marked = surgical_bytes(data, sample.edit, DraftForm.MARKED)
+    document = read_document(marked)
+    assert document.paragraphs[0] == _SPLIT_NEW
+    assert document.baseline_paragraphs[0] == before.baseline_paragraphs[0], (
+        "the rejected view moved: it must still read the sentence the edit replaced"
+    )
+    assert {problem.code for problem in document.problems} == set()
+    assert {event.kind for event in document.revisions if event.author == "seam-witness"} == {
+        "ins",
+        "del",
+    }
+
+    clean = read_document(surgical_bytes(data, sample.edit, DraftForm.CLEAN))
+    assert clean.paragraphs[0] == _SPLIT_NEW
+
+    # The formatting of the runs the passage did not carry the new text into is
+    # still in the part: an emptied run keeps its properties.
+    part = read_part(marked, DOCUMENT_PART)
+    assert b"<w:b />" in part
+    assert b"<w:i />" in part
+
+
+def test_a_passage_across_another_reviewers_insertion_keeps_that_insertion() -> None:
+    """The reviewer's ``w:ins`` is carried, not cut out with the passage.
+
+    **Why this is the pilot's shape.** On the pilot paper's paragraph 102 the
+    sentence the model rewrote contained two runs an advisor had already
+    inserted. Replacing the byte range between the first and last run would
+    have deleted the advisor's ``w:ins`` elements — a revision mark of a
+    change nobody approved the seam to touch. The seam rewrites each run in
+    place instead, so the wrapper survives and the deleted text is nested
+    inside it.
+
+    **The documented cost.** That nesting is what the reader reports as
+    ``docx_nested_revision`` in the marked draft, as it already does for
+    sample 09. The clean draft has no nesting and no problem. The witness
+    states the cost rather than letting a green read hide it.
+    """
+    sample = _passage_sample("across-insertion", _INSERTED_SENTENCE, _INSERTED_OLD, _INSERTED_NEW)
+    data = sample_bytes(sample)
+    before = read_document(data)
+
+    plan = plan_edit(data, sample.edit)
+    assert len(plan.segments) == 3
+
+    marked = surgical_bytes(data, sample.edit, DraftForm.MARKED)
+    document = read_document(marked)
+    assert document.paragraphs[0] == _INSERTED_NEW
+    assert document.baseline_paragraphs[0] == before.baseline_paragraphs[0], (
+        "the rejected view moved: the advisor's insertion is not the seam's to rewrite"
+    )
+    part = read_part(marked, DOCUMENT_PART)
+    assert b'<w:ins w:id="155" w:author="advisor"' in part, (
+        "the advisor's insertion mark was cut out with the passage"
+    )
+    assert b"inserted words" in part, "the reviewer's words were lost, not marked as deleted"
+    added = {problem.code for problem in document.problems} - {
+        problem.code for problem in before.problems
+    }
+    assert added == {"docx_nested_revision"}
+
+    clean_document = read_document(surgical_bytes(data, sample.edit, DraftForm.CLEAN))
+    assert clean_document.paragraphs[0] == _INSERTED_NEW
+    assert {problem.code for problem in clean_document.problems} == set()
+
+
+#: A deletion that wraps an insertion — the nesting a host writes when one
+#: reviewer inserts words into a passage another has already deleted. Word
+#: spells the inner run's text as ``w:t`` because the *insertion* is what
+#: carries it, so the ``w:delText`` rule alone does not put this run out of
+#: reach: the accepted view drops it through the outer ``w:del``, and the
+#: rejected view drops it through the inner ``w:ins``. It is in no view.
+_NESTED_DELETION = (
+    '<w:p><w:r><w:t xml:space="preserve">Visible preface. </w:t></w:r>'
+    '<w:del w:id="201" w:author="advisor" w:date="2025-10-10T17:00:00Z">'
+    '<w:ins w:id="202" w:author="advisor" w:date="2025-10-10T17:00:00Z">'
+    '<w:r><w:t xml:space="preserve">hidden words</w:t></w:r>'
+    "</w:ins></w:del>"
+    '<w:r><w:t xml:space="preserve"> Visible tail.</w:t></w:r></w:p>'
+)
+
+
+def test_a_run_inside_a_deletion_is_not_a_passage_the_seam_can_write() -> None:
+    """The accepted view is what an edit may name, and this run is in no view.
+
+    **The defect this keeps out.** A run inside ``w:del`` normally carries
+    ``w:delText`` and ``run_is_plain`` refuses it for that reason alone. But a
+    deletion wrapping an insertion carries ``w:t`` — the insertion's own
+    spelling — so the ``w:t`` rule says nothing here, and only the ancestor
+    check does. Without it the seam plans an edit into words the manuscript
+    does not show in either view, and the accepted draft then reads a sentence
+    nobody approved. Deleting the ancestor check leaves every other witness
+    green: this is the only one that fails.
+    """
+    sample = _passage_sample("nested-deletion", _NESTED_DELETION, "hidden words", "replacement")
+    data = sample_bytes(sample)
+    before = read_document(data)
+
+    assert "hidden words" not in before.paragraphs[0]
+    assert "hidden words" not in before.baseline_paragraphs[0]
+    assert "docx_nested_revision" in {problem.code for problem in before.problems}
+
+    with pytest.raises(EditRefusedError) as refused:
+        plan_edit(data, sample.edit)
+    assert refused.value.refusal.reason == "text_not_located"
+
+
+def test_a_passage_whose_boundary_cuts_a_run_is_still_refused() -> None:
+    """The extension stops at run boundaries, and this is where it stops.
+
+    **The defect this keeps out.** Matching text inside a run would let the
+    seam replace half of one and invent a boundary the file does not have.
+    ``beta gamma`` runs across the boundary between two runs but starts in
+    the middle of the first, so it is refused with the seam's existing word.
+    """
+    body = (
+        '<w:p><w:r><w:t xml:space="preserve">alpha beta</w:t></w:r>'
+        '<w:r><w:t xml:space="preserve"> gamma delta</w:t></w:r></w:p>'
+    )
+    sample = _passage_sample("cut-boundary", body, "beta gamma", "rewritten")
+    with pytest.raises(EditRefusedError) as refused:
+        plan_edit(sample_bytes(sample), sample.edit)
+    assert refused.value.refusal.reason == "text_not_located"

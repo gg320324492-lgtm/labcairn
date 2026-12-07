@@ -204,7 +204,7 @@ def test_a_passage_that_occurs_twice_is_refused_rather_than_written_at_the_first
     """The first occurrence is a guess, and a guess writes to the wrong sentence."""
     refusal = _refuse("18-refuse-ambiguous-occurrence").refusal
     assert refusal.reason == "text_ambiguous"
-    assert "2 plain runs" in refusal.detail, refusal.detail
+    assert "2 plain-run sequences" in refusal.detail, refusal.detail
 
 
 def test_a_change_cutting_a_run_in_two_is_refused_rather_than_rounded() -> None:

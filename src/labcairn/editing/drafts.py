@@ -21,8 +21,14 @@ claim about an order of operations and becomes a property of the type.
 ended in the middle of a run would have the seam invent a run boundary the
 file does not have — and an invented boundary is a structural change to the
 region the edit was said not to touch. So an edit names the **whole text of
-one plain run**, and a change that would cut a run in half is refused rather
-than approximated.
+one plain run**, or of a **contiguous sequence of them**, and a change that
+would cut a run in half is refused rather than approximated. The sequence is
+what a real manuscript forces: superscripts, subscripts, a bolded phrase and
+the runs a reviewer's tracked change left behind all split one sentence across
+several runs, and refusing those paragraphs would refuse most of a marked
+paper. The seam replaces each run of the sequence in place, so the structure
+between them — an existing ``w:ins``, a comment boundary — is carried, not
+cut out with the passage.
 
 **Why two forms and not one.** A marked draft records the change as a
 tracked revision, so the host can see who proposed it and take it back; a
@@ -60,6 +66,7 @@ __all__ = [
     "DraftForm",
     "EditRefusedError",
     "Plan",
+    "PlanSegment",
     "Refusal",
     "clean_payload",
     "draft_bytes",
@@ -126,7 +133,10 @@ class ApprovedEdit:
     **0**, and a :class:`~labcairn.papers.feedback.FeedbackEvent` carries
     that 0-based number in ``anchor_paragraph``. The conversion is the
     caller's, and a caller that skips it writes one paragraph early.
-    ``old_text`` is the **whole** text of one plain run inside it.
+    ``old_text`` is the **whole** text of one plain run inside it, or the
+    whole text of an unbroken sequence of adjacent plain runs — the
+    concatenation the accepted view reads, with no boundary falling inside a
+    run.
     """
 
     part: str
@@ -146,28 +156,52 @@ class ApprovedEdit:
 
 
 @dataclass(frozen=True)
+class PlanSegment:
+    """One plain run inside the located passage.
+
+    **A passage is a sequence of these, and the seam rewrites each in place.**
+    The run's element name is kept **as written** — the seam spells everything
+    it emits with the prefix the file already uses, because a prefix is how
+    ``mc:Ignorable`` and ``mc:Choice Requires`` name what they mean. The
+    ``w:rPr`` bytes are kept verbatim: copying them is what keeps this
+    sentence's formatting while the sentence changes.
+    """
+
+    #: Byte span of this run within the part.
+    start: int
+    end: int
+    run_tag: str
+    run_properties: bytes
+    #: This run's text with the escapes resolved, for the deletion payload.
+    old_text: str
+
+
+@dataclass(frozen=True)
 class Plan:
-    """One located element, and what will be written in its place."""
+    """One located passage, and what will be written in its place.
+
+    **The passage is one run or several adjacent ones.** ``segments`` are the
+    plain runs the edit's text covers, in document order; ``run_start`` and
+    ``run_end`` are their byte envelope, which is the span every fidelity
+    comparison treats as the region the seam wrote. The rewrite replaces each
+    segment in place, so the bytes between them — a reviewer's insertion, a
+    comment boundary, a hyperlink wrap — are carried untouched instead of
+    being cut out with the passage.
+    """
 
     edit: ApprovedEdit
     survey: PackageSurvey
-    #: Byte span of the located run within the part.
+    #: Byte envelope of the located passage within the part.
     run_start: int
     run_end: int
-    #: The run's element name **as written** — the seam spells everything it
-    #: emits with the prefix the file already uses, because a prefix is how
-    #: ``mc:Ignorable`` and ``mc:Choice Requires`` name what they mean.
-    run_tag: str
-    #: The run's ``w:rPr`` bytes verbatim, or ``b""`` when it carried none:
-    #: copying them is what keeps this sentence's formatting while the
-    #: sentence changes.
-    run_properties: bytes
     #: The located text with the escapes resolved, for the deletion payload.
     old_text: str
     #: Two fresh ids that collide with no id already in the part. A tuple of
     #: any length, because :func:`_free_ids` is written for "some ids" and a
     #: fixed-length annotation would let the function and the type disagree.
     revision_ids: tuple[str, ...]
+    #: The plain runs the located text covers, in document order.
+    segments: tuple[PlanSegment, ...]
 
 
 def _refuse(reason: str, detail: str, handover: str) -> EditRefusedError:
@@ -246,6 +280,69 @@ def run_is_plain(run: Span, spans: Spans) -> bool:
     return all(child.tag in {"w:rPr", "w:t"} for child in _children(run, spans))
 
 
+def _accepted_plain_runs(part: bytes, paragraph: Span, spans: Spans) -> tuple[Span, ...]:
+    """The paragraph's plain runs as the accepted view reads them.
+
+    **The view is the point.** A run inside ``w:del`` or ``w:moveFrom`` carries
+    text the accepted manuscript does not show, and a run inside ``w:ins`` or
+    ``w:moveTo`` is ordinary text once the change is accepted. So the sequence
+    an edit's text is matched against is the paragraph's plain ``w:t`` runs in
+    an accepted-view wrapper or in no wrapper at all. A run carrying no text is
+    left out: it covers no character the edit can name, and counting it as a
+    possible boundary would make every adjacent match ambiguous.
+
+    **The ancestor check is not redundant with the ``w:t`` rule.** A plain
+    deletion spells its text ``w:delText``, which ``run_is_plain`` already
+    refuses. But a host writes ``w:del`` wrapping ``w:ins`` when one reviewer
+    inserts into a passage another has deleted, and the inner run then carries
+    ``w:t`` — the insertion's own spelling. That run appears in **neither**
+    view: the accepted one drops it through the outer deletion and the rejected
+    one through the inner insertion. Without this check the seam plans an edit
+    into words no reading of the manuscript shows.
+
+    **"Plain" is still required.** A run with a tab, a break or a second text
+    node cannot be replaced without dropping a child the edit did not name.
+    Such a run also contributes no text to this sequence, so a passage that
+    crosses one refuses rather than approximating it.
+    """
+    return tuple(
+        run
+        for run in spans.runs_inside(paragraph)
+        if run_is_plain(run, spans)
+        and not ({"w:del", "w:moveFrom"} & set(run.ancestors))
+        and run_text(part, run, spans) != ""
+    )
+
+
+def _located_windows(
+    part: bytes, runs: tuple[Span, ...], wanted: str, spans: Spans
+) -> list[tuple[int, int]]:
+    """Every unbroken run sequence whose concatenated text is ``wanted``.
+
+    **Each boundary is a run boundary, and both are.** The first run's text
+    starts the passage and the last run's text ends it; nothing is cut in the
+    middle, because the seam's payload replaces a whole run's text node and a
+    half-run boundary would be a boundary the file does not have. Returning
+    every window — not the first — is what keeps ``text_ambiguous`` honest: a
+    passage that fits two different sequences would have the seam choose which
+    run's formatting to keep and which structure to rewrite, and that choice is
+    not the edit's.
+    """
+    texts = [run_text(part, run, spans) for run in runs]
+    windows: list[tuple[int, int]] = []
+    for first in range(len(texts)):
+        carried = ""
+        for end in range(first, len(texts)):
+            carried += texts[end]
+            if carried == wanted:
+                windows.append((first, end))
+                break
+            if len(carried) >= len(wanted):
+                # Every later window starts with this prefix and is longer.
+                break
+    return windows
+
+
 def plan_edit(data: bytes, edit: ApprovedEdit) -> Plan:
     """Locate the element an edit replaces, or refuse, producing no bytes.
 
@@ -317,7 +414,7 @@ def plan_edit(data: bytes, edit: ApprovedEdit) -> Plan:
         )
 
     paragraph = spans.paragraphs[edit.paragraph - 1]
-    candidates = [run for run in spans.runs_inside(paragraph) if run_is_plain(run, spans)]
+    candidates = _accepted_plain_runs(part, paragraph, spans)
 
     if not candidates:
         raise _refuse(
@@ -327,47 +424,59 @@ def plan_edit(data: bytes, edit: ApprovedEdit) -> Plan:
             "hand the paragraph to a person: the seam has nothing there to replace",
         )
 
-    matches = [run for run in candidates if run_text(part, run, spans) == edit.old_text]
-    if not matches:
+    windows = _located_windows(part, candidates, edit.old_text, spans)
+    if not windows:
         raise _refuse(
             "text_not_located",
-            f"no plain run in paragraph {edit.paragraph} carries the whole text the "
-            "edit names: the seam replaces a run, never part of one",
+            f"no unbroken sequence of plain runs in paragraph {edit.paragraph} carries "
+            "the whole text the edit names: the seam replaces whole runs, never part of "
+            "one",
             "re-read the paragraph and re-address the edit, or hand it to a person",
         )
-    if len(matches) > 1:
+    if len(windows) > 1:
         raise _refuse(
             "text_ambiguous",
-            f"the text occurs in {len(matches)} plain runs of paragraph "
-            f"{edit.paragraph}, and a seam that wrote to the first would be guessing "
-            "which occurrence the reviewer meant",
+            f"the text occurs in {len(windows)} plain-run sequences of "
+            f"paragraph {edit.paragraph}, and a seam that wrote to the first would be "
+            "guessing which occurrence the reviewer meant",
             "widen the edit's text until one occurrence answers, or hand it to a person",
         )
 
-    run = matches[0]
-    inside = {TAG_CLASS[tag] for tag in (*run.ancestors, run.tag) if tag in TAG_CLASS}
-    if inside_field(run, spans):
-        inside = inside | {StructureClass.FIELDS}
-    refused = sorted(inside & UNEDITABLE_CLASSES, key=str)
-    if refused:
-        raise _refuse(
-            "target_inside_unsupported_structure",
-            f"the located run sits inside {', '.join(s.value for s in refused)} at "
-            f"bytes {run.start}-{run.end}: the seam emits plain runs and this run "
-            "never measured emitting that structure",
-            f"hand paragraph {edit.paragraph} to a person so the host rewrites the "
-            "structure itself",
-        )
+    first, last = windows[0]
+    matched = candidates[first : last + 1]
+    for run in matched:
+        inside = {TAG_CLASS[tag] for tag in (*run.ancestors, run.tag) if tag in TAG_CLASS}
+        if inside_field(run, spans):
+            inside = inside | {StructureClass.FIELDS}
+        refused = sorted(inside & UNEDITABLE_CLASSES, key=str)
+        if refused:
+            raise _refuse(
+                "target_inside_unsupported_structure",
+                f"the located passage includes a run inside "
+                f"{', '.join(s.value for s in refused)} at bytes {run.start}-{run.end}: "
+                "the seam emits plain runs and this run never measured emitting that "
+                "structure",
+                f"hand paragraph {edit.paragraph} to a person so the host rewrites the "
+                "structure itself",
+            )
 
     return Plan(
         edit=edit,
         survey=package_survey,
-        run_start=run.start,
-        run_end=run.end,
-        run_tag=run.tag,
-        run_properties=_properties(part, run, spans),
+        run_start=matched[0].start,
+        run_end=matched[-1].end,
         old_text=edit.old_text,
         revision_ids=_free_ids(part, 2),
+        segments=tuple(
+            PlanSegment(
+                start=run.start,
+                end=run.end,
+                run_tag=run.tag,
+                run_properties=_properties(part, run, spans),
+                old_text=run_text(part, run, spans),
+            )
+            for run in matched
+        ),
     )
 
 
@@ -393,23 +502,36 @@ def escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def marked_payload(plan: Plan) -> bytes:
-    """The edit as a tracked change: the old text deleted, the new text inserted.
+def _stamp(plan: Plan, prefix: str) -> str:
+    return f'{prefix}author="{escape(plan.edit.author)}" {prefix}date="{escape(plan.edit.date)}"'
+
+
+def marked_payload(plan: Plan, segment: PlanSegment, *, carries_new_text: bool) -> bytes:
+    """One segment of the edit as a tracked change.
+
+    **The first segment carries the new text; every other one only deletes
+    its own.** Writing the new sentence once, at the passage's first run, is
+    what keeps it one insertion in the host's revision pane instead of one
+    per formatting split. The later runs are emptied by deleting their
+    ``w:delText``, which leaves their parent — a reviewer's ``w:ins``, a
+    hyperlink — exactly where the file had it.
 
     **The run's own properties are copied into both branches.** A reviewer
     who bolded a phrase and then approved a wording change should not get
     the bold back only after they accept it.
     """
-    prefix = _prefix(plan.run_tag)
+    prefix = _prefix(segment.run_tag)
     run = f"{prefix}r"
-    props = plan.run_properties.decode("utf-8")
+    props = segment.run_properties.decode("utf-8")
     delete_id, insert_id = plan.revision_ids
-    stamp = f'{prefix}author="{escape(plan.edit.author)}" {prefix}date="{escape(plan.edit.date)}"'
+    stamp = _stamp(plan, prefix)
     deleted = (
         f'<{prefix}del {stamp} {prefix}id="{delete_id}">'
-        f"<{run}>{props}<{prefix}delText {_PRESERVE}>{escape(plan.old_text)}</{prefix}delText>"
-        f"</{run}></{prefix}del>"
+        f"<{run}>{props}<{prefix}delText {_PRESERVE}>{escape(segment.old_text)}"
+        f"</{prefix}delText></{run}></{prefix}del>"
     )
+    if not carries_new_text:
+        return deleted.encode()
     inserted = (
         f'<{prefix}ins {stamp} {prefix}id="{insert_id}">'
         f"<{run}>{props}<{prefix}t {_PRESERVE}>{escape(plan.edit.new_text)}</{prefix}t>"
@@ -418,11 +540,18 @@ def marked_payload(plan: Plan) -> bytes:
     return f"{deleted}{inserted}".encode()
 
 
-def clean_payload(plan: Plan) -> bytes:
-    """The edit as ordinary text, with no mark that anything was ever changed."""
-    prefix = _prefix(plan.run_tag)
+def clean_payload(plan: Plan, segment: PlanSegment, *, carries_new_text: bool) -> bytes:
+    """One segment of the edit as ordinary text, with no mark of a change.
+
+    A segment that does not carry the new text becomes an empty run: its old
+    words are gone, but its element stays where the file had it, so a wrapper
+    around it is not left open or emptied.
+    """
+    prefix = _prefix(segment.run_tag)
     run = f"{prefix}r"
-    props = plan.run_properties.decode("utf-8")
+    props = segment.run_properties.decode("utf-8")
+    if not carries_new_text:
+        return f"<{run}>{props}</{run}>".encode()
     return (
         f"<{run}>{props}<{prefix}t {_PRESERVE}>{escape(plan.edit.new_text)}</{prefix}t></{run}>"
     ).encode()
@@ -477,12 +606,26 @@ def surgical_bytes(data: bytes, edit: ApprovedEdit, form: DraftForm) -> bytes:
 
 
 def draft_bytes(data: bytes, plan: Plan, form: DraftForm) -> bytes:
-    """The manuscript with the planned edit written in one of the two forms."""
+    """The manuscript with the planned edit written in one of the two forms.
+
+    **Right to left, one splice per segment.** Each segment is replaced in
+    its own place, so a reviewer's insertion or a hyperlink between two
+    segments is carried rather than cut out with the passage. Working from
+    the end keeps every earlier segment's offsets valid while the part grows
+    or shrinks.
+    """
     part = read_part(data, plan.edit.part)
-    payload = marked_payload(plan) if form is DraftForm.MARKED else clean_payload(plan)
-    return package_bytes_with_part(
-        data, plan.edit.part, splice(part, plan.run_start, plan.run_end, payload)
-    )
+    payloads = marked_payload if form is DraftForm.MARKED else clean_payload
+    last = len(plan.segments) - 1
+    for index in range(last, -1, -1):
+        segment = plan.segments[index]
+        part = splice(
+            part,
+            segment.start,
+            segment.end,
+            payloads(plan, segment, carries_new_text=index == 0),
+        )
+    return package_bytes_with_part(data, plan.edit.part, part)
 
 
 #: The refusal reasons the seam can give, and the class each names. The
@@ -497,7 +640,9 @@ REFUSALS: Final[Mapping[str, str]] = {
     "package_unreadable": "the bytes are not a package the seam can plan against",
     "paragraph_absent": "the address names no paragraph",
     "paragraph_holds_no_plain_run": ("the paragraph holds nothing a run splice can replace"),
-    "text_not_located": "the passage is not the whole text of any one run",
+    "text_not_located": (
+        "the passage is not the whole text of any run or unbroken sequence of runs"
+    ),
     "text_ambiguous": ("the passage occurs more than once, so the seam would be guessing"),
     "target_inside_unsupported_structure": (
         "the passage sits inside a class the seam may carry but not write"
