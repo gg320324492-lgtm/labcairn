@@ -1,7 +1,7 @@
 # LabCairn — Current handoff
 
 
-## 2026-12-08 (the seam writes across runs, and the packaged build has no interface) — the UI is in the tree and in no installer
+## 2026-12-08 (the seam writes across runs, and the interface ships in an installer) — the gap was real and was closed the same day
 
 - **The edit seam now names a sequence of plain runs, not one run** (`bad6657d`).
   A sentence a host split into a bold lead, a plain middle and an italic tail
@@ -22,17 +22,18 @@
   2 of 4 accepted edits applied with 2 handed over, and the round opened by
   the public `papers` commands. G1-1's system-capability condition is met;
   the gate stays PENDING for G1-2..G1-4 and for the packaged-build walk.
-- **The UI is complete by its own plan and absent from every installer.**
-  ui-spec §11's nine steps are all in `web/src` — router, top bar, the two
-  overlays, the four screens, the outline, the U-key undo, the per-change
-  preview, the multi-source workspace — and `web/src` measures 143 files,
-  32 with Han, 6,487 Han characters. **The newest installer is
-  `native-surface-20261205`, and its `resources/web-dist` carries 0 Han
-  characters and none of `top-bar`, `settings` or `#/manuscripts`.** The
-  checkout's own `web/dist` is from 2026-12-06 15:29, before the outline,
-  the multi-source workspace and the suggestion grounds landed. **No exe
-  carries the interface the owner asked for**, which is the one real code
-  gap left in Phase 4.
+- **The UI is complete by its own plan.** ui-spec §11's nine steps are all
+  in `web/src` — router, top bar, the two overlays, the four screens, the
+  outline, the U-key undo, the per-change preview, the multi-source
+  workspace — and `web/src` measures 143 files, 32 with Han, 6,487 Han
+  characters. **This paragraph read "and absent from every installer"
+  until the bullet below landed; the measurement it rested on is kept
+  there rather than deleted.** The reading was: the newest installer at
+  that moment, `native-surface-20261205`, carried a `resources/web-dist`
+  with 0 Han characters and none of `top-bar`, `settings` or
+  `#/manuscripts`, and the checkout's own `web/dist` was from 2026-12-06
+  15:29 — before the outline, the multi-source workspace and the
+  suggestion grounds landed.
 - **The interface now has an installer**
   (`docs/acceptance/packaged-ui-2026-12-08.md`). The package at
   `E:\labcairn-local\dist\packaged-ui-20261208\LabCairn Setup 0.1.0.exe`
@@ -43,11 +44,17 @@
   rendered the import, manuscript and review screens against a live service
   at `http://127.0.0.1:55873`. Signed off only as far as that record goes:
   no screenshot, no graceful quit, no uninstall, and two routes not opened.
-- **The remaining gaps are two, and none of them is "write the UI"**:
-  re-walk G1-1 now that its five
-  findings are fixed; and settle which phase vocabulary the rail reports
-  (ui-spec §7.2 — the service writes `import`/`suggest`/`apply`/`export`,
-  while the plan names eight, three of which have no writer).
+- **The two gaps this entry opened with were closed before it was
+  committed.** G1-1 was re-walked on the repaired tree, and the phase
+  vocabulary question was measured and corrected: ui-spec §7.2 carries a
+  dated note that the service writes `import`/`suggest`/`apply`/`export`,
+  that `propose`/`validate`/`deliver` still have no writer, and that no
+  phase on the rail reads any of the three — the rail reads `suggest`,
+  `export`, the round's opinions and the round's decisions, so all six
+  phases can complete. **What is left is not code**: G1-2..G1-4 need a
+  human trial, G2-3 needs one authorised real-model run, and the packaged
+  build's unverified items (no screenshot, no graceful quit, no uninstall,
+  two routes unopened) are listed in `packaged-ui-2026-12-08.md` §6.
 
 
 ## 2026-12-07 (the rule memory, and the template nobody recorded) — the corpora were real, the record was not
