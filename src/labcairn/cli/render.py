@@ -23,12 +23,15 @@ from rich.table import Table
 from rich.text import Text
 
 from labcairn.application.artifacts import ArtifactView
+from labcairn.application.papers import ProjectStored, VersionStored
 from labcairn.application.reports import ReportRendered
 from labcairn.application.sources import SourceView
 from labcairn.application.stages import StageRun, TaskPlan
 from labcairn.application.tasks import TaskState
 from labcairn.cli.models import (
     DoctorReport,
+    FeedbackRecorded,
+    GrantRecorded,
     ProviderFinding,
     SuggestionAsked,
     SuggestionOutcome,
@@ -356,10 +359,69 @@ def render_suggestion(model: SuggestionOutcome) -> RenderableType:
     return Panel(table, title="suggestion", expand=False)
 
 
+def render_project_stored(model: ProjectStored) -> RenderableType:
+    """The paper project the store now holds."""
+    project = model.project
+    table = Table.grid(padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("project", project.project_id)
+    table.add_row("workspace", project.workspace_id)
+    table.add_row("subject", project.subject_pseudonym)
+    table.add_row("consent", project.consent_ref or "(none; the material is unreadable)")
+    return Panel(table, title="paper project recorded", expand=False)
+
+
+def render_version_stored(model: VersionStored) -> RenderableType:
+    """The version the store now holds — and the round it makes."""
+    version = model.version
+    table = Table.grid(padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("version", version.version_id)
+    table.add_row("project", version.project_id)
+    table.add_row("source sha256", version.source_content_sha256)
+    table.add_row("label", version.version_label_raw)
+    table.add_row("stage", version.stage_candidate.value)
+    table.add_row("status", version.status.value)
+    return Panel(table, title="paper version recorded", expand=False)
+
+
+def render_feedback_recorded(model: FeedbackRecorded) -> RenderableType:
+    """What recording one version's comments found."""
+    table = Table.grid(padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("project", model.project_id)
+    table.add_row("version", model.version_id)
+    table.add_row("comments", str(model.comment_count))
+    table.add_row("feedback ids", "\n".join(model.feedback_ids) or "(none)")
+    return Panel(table, title="comments recorded", expand=False)
+
+
+def render_grant_recorded(model: GrantRecorded) -> RenderableType:
+    """The access grant the store now holds."""
+    table = Table.grid(padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("grant", model.grant_id)
+    table.add_row("subject", model.subject_ref)
+    table.add_row("permission", model.permission)
+    table.add_row("purpose", model.purpose)
+    table.add_row("scope", model.scope)
+    table.add_row("granted by", model.granted_by)
+    table.add_row("granted at", model.granted_at)
+    table.add_row("expires", model.expires_at or "(never)")
+    return Panel(table, title="access grant recorded", expand=False)
+
+
 __all__ = [
     "render_artifacts",
     "render_doctor",
+    "render_feedback_recorded",
+    "render_grant_recorded",
     "render_initialised",
+    "render_project_stored",
     "render_source",
     "render_stage_run",
     "render_suggestion",
@@ -367,4 +429,5 @@ __all__ = [
     "render_task",
     "render_task_plan",
     "render_task_state",
+    "render_version_stored",
 ]
