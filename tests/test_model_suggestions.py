@@ -32,6 +32,7 @@ with the requests it received kept for the witnesses to assert against.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import re
@@ -66,6 +67,8 @@ from labcairn.application.model_suggestions import (
     MODEL_SUGGESTION_MODE_SUBSTITUTE,
     MODEL_SUGGESTION_PURPOSE,
     SUBSTITUTE_AUTHOR,
+    ProviderSuggestionSource,
+    SubstituteSuggestionSource,
     SubstituteTransport,
     SuggestionLoopConfig,
     _entry_from_record,
@@ -387,6 +390,48 @@ def test_a_substitute_run_records_suggestions_the_workbench_reads(
         # D-4 recorded that cost and this is it removed.
         assert "依据审稿意见改写：" in opinion["suggestion"]["new_text"]  # noqa: RUF001
         assert "revised to address the comment" not in opinion["suggestion"]["new_text"]
+
+
+def test_a_source_lands_the_edit_on_the_paragraph_the_anchor_names() -> None:
+    """An anchor past paragraph 0 is converted, not handed over verbatim.
+
+    **The two coordinates are different and the source is where they
+    meet.** The chain stores the reader's 0-based index into ``w:p``;
+    :class:`~labcairn.editing.drafts.ApprovedEdit` names the seam's 1-based
+    ordinal. An anchor at 0-based 3 is the manuscript's fourth paragraph,
+    and both sources must say so — and take ``old_text`` from that same
+    fourth paragraph, or the seam would splice a self-consistent edit into
+    the wrong place.
+
+    **What makes this red:** either source handing the raw anchor number
+    through (the pilot's ``expected 8, actual 7``). The fixture anchors at
+    0 in every end-to-end witness, where ``anchor or 1`` and ``0 + 1``
+    agree; this witness is deliberately anchored past it.
+    """
+    paragraphs = (
+        "The first paragraph.",
+        "The second paragraph.",
+        "The third paragraph.",
+        "The paragraph the advisor commented on.",
+    )
+    event = _template_event("请补充数据来源。", "the advisor commented on")
+    event = dataclasses.replace(event, anchor_paragraph=3)
+
+    substitute = SubstituteSuggestionSource()
+    substitute.bind_paragraphs(paragraphs)
+    edit = substitute(event)
+    assert edit is not None
+    assert edit.paragraph == 4, "the seam's ordinal for the reader's index 3"
+    assert edit.old_text == paragraphs[3], "the text comes from the anchored paragraph"
+
+    provider = ProviderSuggestionSource(
+        CapturingTransport(answers=["The paragraph the advisor commented on, revised."])
+    )
+    provider.bind_paragraphs(paragraphs)
+    proposed = provider(event)
+    assert proposed is not None
+    assert proposed.paragraph == 4
+    assert proposed.old_text == paragraphs[3]
 
 
 def test_the_substitute_transport_answers_in_the_interfaces_language() -> None:

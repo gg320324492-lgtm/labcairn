@@ -118,11 +118,14 @@ class EditRefusedError(Exception):
 
 @dataclass(frozen=True)
 class ApprovedEdit:
-    """One change a person has approved, addressed the way the reader addresses text.
+    """One change a person has approved, addressed the way the seam addresses text.
 
-    ``paragraph`` is the 1-based ordinal of a ``w:p`` in document order —
-    the numbering :func:`labcairn.material.ooxml.read_document` uses, so the
-    same number names the same paragraph in the reader and in the seam.
+    ``paragraph`` is the **1-based** ordinal of a ``w:p`` in document order.
+    That is the seam's own coordinate, and it is **not** the reader's:
+    :func:`labcairn.material.ooxml.read_document` numbers paragraphs from
+    **0**, and a :class:`~labcairn.papers.feedback.FeedbackEvent` carries
+    that 0-based number in ``anchor_paragraph``. The conversion is the
+    caller's, and a caller that skips it writes one paragraph early.
     ``old_text`` is the **whole** text of one plain run inside it.
     """
 

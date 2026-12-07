@@ -160,9 +160,20 @@ def render_response_table_markdown(manifest_json: str) -> bytes:
 
 
 def _location_cell(opinion: OpinionEntry) -> str:
-    """What the Location column says about one opinion."""
+    """What the Location column says about one opinion.
+
+    **The manifest's anchor is the reader's 0-based index, and this column
+    is read by a person.** ``anchor_paragraph`` is stored the way the
+    reader counted it — from 0 — while the Suggestion column beside it
+    names the seam's 1-based ordinal. Printing the stored number would put
+    "paragraph 0" in a deliverable and set it against "paragraph 1" for
+    the same opinion; the conversion belongs at the display, where the
+    two cells are read side by side.
+    """
     paragraph = (
-        f", paragraph {opinion.anchor_paragraph}" if opinion.anchor_paragraph is not None else ""
+        f", paragraph {opinion.anchor_paragraph + 1}"
+        if opinion.anchor_paragraph is not None
+        else ""
     )
     return f"{opinion.location_state} (anchor {opinion.anchor_status}{paragraph})"
 

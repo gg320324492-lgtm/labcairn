@@ -275,8 +275,11 @@ def test_the_manuscript_is_read_in_the_anchor_numbering(
 
     The workbench's scroll-sync is an equality test between an opinion's
     ``anchor_paragraph`` and a paragraph's ``index`` — so the two must be
-    the same numbering, and this witness holds the sample's own first
-    comment to it.
+    the same numbering. The chain stores the reader's 0-based index, so the
+    read converts it at the boundary; this witness holds the conversion by
+    naming, for each located opinion, the paragraph its anchor's text was
+    cut from. **What makes it red:** serving the stored number verbatim —
+    the first comment's anchor is 0, and no paragraph of the read is.
     """
     _record_comments(fixture)
     wired, token = client
@@ -291,9 +294,18 @@ def test_the_manuscript_is_read_in_the_anchor_numbering(
     opinions = _opinions(wired, token, fixture)
     located = [o for o in opinions if o["location_state"] == "located"]
     assert located, "the sample carries a located opinion"
-    anchored = {o["anchor_paragraph"] for o in located}
     indexes = {p["index"] for p in paragraphs}
-    assert anchored & indexes, "an anchor lands on a paragraph the read names"
+    for opinion in located:
+        anchor = opinion["anchor_paragraph"]
+        assert anchor in indexes, (
+            "the served anchor is the workbench's 1-based index; the chain's own "
+            "row is 0-based, and serving it raw would put a paragraph the "
+            "manuscript read does not name in front of the desk"
+        )
+        paragraph = next(p for p in paragraphs if p["index"] == anchor)
+        assert opinion["anchor_text"] in paragraph["text"], (
+            "the anchor's number names the paragraph its text was cut from"
+        )
 
 
 #: The WordprocessingML namespace the headed manuscript below is written in.

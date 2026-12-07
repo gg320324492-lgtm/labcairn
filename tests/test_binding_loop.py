@@ -311,6 +311,45 @@ def test_the_response_table_names_every_opinion(fixture: BindingFixture) -> None
     assert again == render_response_table_markdown(manifest_json)
 
 
+def test_the_response_table_prints_the_paragraph_a_person_counts(
+    fixture: BindingFixture,
+) -> None:
+    """The Location column converts the reader's 0-based anchor for display.
+
+    **A deliverable is read by a person, and a person counts from 1.** The
+    manifest carries the chain's own number — 0 for the sample's first
+    comment — while the Suggestion column beside it names the seam's
+    1-based ordinal. Printing the stored number verbatim would set
+    "paragraph 0" against "paragraph 1" for the same opinion, so the
+    conversion happens at the cell.
+
+    **What makes this red:** the raw ``anchor_paragraph`` in the cell, which
+    renders "paragraph 0" and disagrees with its own row's suggestion.
+    """
+    opened = open_the_binding(fixture)
+    closed = apply_approved_edits(
+        fixture.context,
+        project_id=fixture.project_id,
+        input_version_id=fixture.version_id,
+        opened=opened,
+        decisions=_decisions(fixture),
+        source_root_id=fixture.source_root_id,
+        source_key=fixture.source_key,
+        output_label="binding-round-1",
+        window_end=WINDOW_END,
+        now=MOMENT,
+    )
+
+    manifest_json = read_dossier(fixture, closed.dossier_key)
+    table = render_response_table_markdown(manifest_json).decode("utf-8")
+    editable = feedback_id_of(fixture, "c-1")
+    (row,) = [line for line in table.splitlines() if editable in line]
+    cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+    assert "paragraph 0" not in table, "a deliverable counts paragraphs from 1"
+    assert "paragraph 1" in cells[1], "the located anchor prints its 1-based paragraph"
+    assert "paragraph 1" in cells[2], "the suggestion names the same paragraph"
+
+
 def test_the_quality_report_keeps_the_two_statuses_apart(fixture: BindingFixture) -> None:
     """Delivery and research quality are two sections, and neither blurs."""
     opened = open_the_binding(fixture)

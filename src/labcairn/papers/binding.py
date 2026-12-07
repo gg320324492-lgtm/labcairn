@@ -224,6 +224,10 @@ class OpinionBinding:
     #: The reader's own anchor status for the comment: ``resolved``,
     #: ``unknown`` or ``position``.
     anchor_status: str
+    #: The reader's **0-based** index into the document's ``w:p`` sequence —
+    #: the coordinate ``FeedbackEvent.anchor_paragraph`` carries. The seam
+    #: and the workbench number paragraphs from 1, so a reader that prints
+    #: or compares this value converts it first.
     anchor_paragraph: int | None
 
 
@@ -381,6 +385,9 @@ class OpinionEntry(Result):
     feedback_id: str
     location_state: str
     anchor_status: str
+    #: The reader's 0-based paragraph index, verbatim from the chain. The
+    #: response table converts it for display; the quality checks convert
+    #: it before comparing with a suggestion's 1-based ordinal.
     anchor_paragraph: int | None
 
 

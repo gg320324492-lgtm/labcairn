@@ -171,6 +171,11 @@ class ReviewOpinion(Result):
     author: str | None
     anchor_status: str
     anchor_reason: str | None
+    #: The **1-based** paragraph the opinion anchors to, or ``None`` when it
+    #: does not resolve. The chain stores the reader's 0-based index;
+    #: :func:`read_review_opinions` converts it, so this field is the
+    #: manuscript read's ``index`` and the desk's scroll-sync is an equality
+    #: test.
     anchor_paragraph: int | None
     anchor_start: int | None
     anchor_end: int | None
@@ -483,7 +488,16 @@ def read_review_opinions(
                 author=event.author,
                 anchor_status=event.anchor_status,
                 anchor_reason=event.anchor_reason,
-                anchor_paragraph=event.anchor_paragraph,
+                # **The workbench's coordinate, converted at this boundary.**
+                # The chain stores the reader's 0-based index into ``w:p``;
+                # this contract promises 1-based (the manuscript read's
+                # ``index``), so the desk's scroll-sync is an equality test.
+                # Serving the raw number made the join match only by
+                # coincidence, and made the suggestion's 1-based paragraph
+                # disagree with the anchor it answers.
+                anchor_paragraph=(
+                    None if event.anchor_paragraph is None else event.anchor_paragraph + 1
+                ),
                 anchor_start=event.anchor_start,
                 anchor_end=event.anchor_end,
                 anchor_text=event.anchor_text,
