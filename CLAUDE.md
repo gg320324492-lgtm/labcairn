@@ -322,6 +322,38 @@ change.
 measurement says what is true. Where they differ, the measurement wins and
 the record is corrected.
 
+## Material and the rule memory
+
+**The material library and the rule memory are real, and both live outside the
+repository.** The corpora are in `E:/labcairn-local/materials-library/`, and
+the rules distilled from them are in the store at
+`E:/labcairn-local/pilot-ws/labcairn.db` (`guidance_rules`). Neither is in the
+tree, and neither ever will be: the library is unpublished work and the
+repository is public.
+
+**A count read from an external store names the store and the day it was
+measured, and is re-measured before it is quoted again.** A rule count, a
+corpus file count and a shard cost are the same kind of value: they change
+without the repository changing, so a record that quotes one without those two
+facts is quoting a memory. The inventory is
+`docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md`, and it
+carries the re-measurement command.
+
+**Every material batch enters with a pointer record in the commit that
+ingests it** — library folder, project id, file count, manifest digest — and
+the library's own `README.md` is the index. **Every distilled rule names its
+source**: the product writes a `guidance_rule_sources` row, and a rule whose
+provenance is only a conversation is not a rule the project can defend. **A
+template or standards document is recorded with its digest, its extracted
+form and what it informed, or marked untraced** — never given a source row
+nothing supports.
+
+**A confirmation after a record is written is an event, not a silent change.**
+The record gets a dated pointer, and the pointer says which rule moved and
+when. This is `LC-P2-11-pilot-4-distillation.md`'s case: it said 24 confirmed
+and one candidate, the owner confirmed the candidate two days later, and no
+file noticed.
+
 ## After a merge
 
 **Run the witness ledger.** A merge that resolves conflicts can keep a

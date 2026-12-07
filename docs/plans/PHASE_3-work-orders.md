@@ -1382,7 +1382,7 @@ different number and only a POSIX run may state it.
   budget at the workspace root — with the seam's own budget stated, since a layout
   rule and a name rule solve different halves of the same wall.
 - **The existing leftover scan re-checked, not assumed.**
-  `tests/test_workspace_boundaries.py:556` — `leftovers = [p.name for p in (workspace.output_root.path).rglob("*")` finds leftovers by
+  `tests/test_workspace_boundaries.py:594` — `leftovers = [p.name for p in (workspace.output_root.path).rglob("*")` finds leftovers by
   `".lc-write-" in p.name`. A shorter name that keeps the prefix leaves that check
   standing as written; **any** change to the prefix means that witness is
   re-measured in the same change, and no direction may weaken it.

@@ -1,6 +1,31 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-07 (the rule memory, and the template nobody recorded) — the corpora were real, the record was not
+
+- **The material library is intact**: `E:/labcairn-local/materials-library/`,
+  230 documents, four corpora and one byte-identical duplicate, mapped to
+  `proj-pilot-1`..`4`. The chain holds ten paper projects.
+- **The rule memory is intact too**: `E:/labcairn-local/pilot-ws/labcairn.db`
+  holds **25 rules, every one confirmed**, each with a source row. The
+  inventory is
+  `docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md`.
+- **One record was stale, and one document had no record at all.**
+  `LC-P2-11-pilot-4-distillation.md` said 24 confirmed + 1 candidate; the
+  owner confirmed that candidate on 2026-11-05 and no file noticed. The
+  group's writing-skills template — digest, extraction and all — was named
+  nowhere in the tree.
+- **The measures are now written where the next session reads them**:
+  `CLAUDE.md` has "Material and the rule memory", and the Phase 4 plan carries
+  them as §14. A count from an external store names the store and the day it
+  was measured, and is re-measured before it is quoted again.
+- **The edit_scope coordinate fix landed** (`f0272aa0`): both suggestion
+  sources, the served anchor and the deliverable's Location cell convert the
+  reader's 0-based index to the seam's 1-based ordinal, each with a witness
+  anchored past paragraph 0 and a mutation result in
+  `docs/acceptance/edit-scope-anchor-coordinates-2026-12-07.md` §8.
+
+
 ## 2026-11-28 (three more cards, and the round on real material) — deadlines, encodings, and a remedy nobody can carry out
 
 - **Three windows' work is merged**, and the review of it is

@@ -953,6 +953,54 @@ def test_version_add_refuses_a_stage_outside_the_vocabulary(workspace: Path, tas
     )
     assert refused.returncode == EXIT_REFUSED, refused.stderr
     assert refused.json()["reason"] == "invalid_arguments"
+    assert "is not a stage" in refused.json()["message"]
+    assert "final-ish" in refused.json()["message"]
+
+
+def test_version_add_refuses_a_status_outside_the_vocabulary(workspace: Path, task_id: str) -> None:
+    """The status's closed set is named in the refusal, as the stage's is."""
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "version-add",
+        "--version-id",
+        _VERSION_ID,
+        "--project-id",
+        _PROJECT_ID,
+        "--source-id",
+        "source-not-reached",
+        "--version-label",
+        _ROUND_SOURCE,
+        "--status",
+        "half-done",
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "invalid_arguments"
+    assert "is not a status" in refused.json()["message"]
+    assert "half-done" in refused.json()["message"]
+
+
+def test_grant_add_refuses_an_expiry_that_is_not_a_moment(workspace: Path, task_id: str) -> None:
+    """An expiry that is not an ISO 8601 moment is refused, never defaulted."""
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "grant-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--granted-by",
+        "owner",
+        "--expires-at",
+        "next tuesday",
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "invalid_arguments"
+    assert "is not an ISO 8601 moment" in refused.json()["message"]
+    assert "next tuesday" in refused.json()["message"]
 
 
 def test_project_add_refuses_a_second_write_of_one_id(workspace: Path, task_id: str) -> None:

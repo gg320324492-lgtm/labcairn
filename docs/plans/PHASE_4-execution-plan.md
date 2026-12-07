@@ -400,3 +400,42 @@ record says only what it waits for.
 apply screen. None of the four needs a new service route. Step 2 also
 carries D-5's split and the suggestion source label.
 
+
+## 14. Record discipline for material and the rule memory, 2026-12-07
+
+**Why this section exists.** The corpora and the rule memory were both real
+and both working; what was missing was the record that ties them together.
+`LC-P2-11-pilot-4-distillation.md` said the memory held 24 confirmed rules and
+one candidate; the live store held 25 confirmed, the candidate having been
+confirmed by the owner two days after the record was written. And the group's
+writing-skills template — the source document the advisor's standards are
+written in — had a digest and an extraction in the material library and **no
+mention anywhere in the repository**. The measurement and the correction are
+in [`../acceptance/rule-memory-and-skills-provenance-2026-12-07.md`](../acceptance/rule-memory-and-skills-provenance-2026-12-07.md).
+
+**The rules, as work items for Phase 4.**
+
+1. **A count quoted from an external store names the store and the day it was
+   measured, and is re-measured before it is quoted again.** A rule count, a
+   corpus file count and a version count are the same kind of value as a shard
+   cost: it can change, so it is re-measured, not carried forward.
+2. **Every material batch enters with a pointer record in the same commit that
+   ingests it** — library folder, project id, file count, manifest digest. The
+   library's own `README.md` is the index; a new folder gets a row there and a
+   pointer from `docs/REPOSITORY-MAP.md`.
+3. **Every distilled rule names its source.** The product already writes a
+   `guidance_rule_sources` row; a rule whose provenance is only a conversation
+   is not a rule the project can defend.
+4. **A template or standards document is recorded with its digest, its
+   extracted form and what it informed — or marked untraced.** An untraced
+   template is recorded as untraced rather than given a source row nothing
+   supports.
+5. **A confirmation after a record is written is an event, not a silent
+   change.** The record gets a dated pointer (the project's existing "Read
+   YYYY-MM-DD" practice), and the pointer says which rule moved and when.
+
+**What is not asked for.** No witness is added over the external store: CI has
+no store and no packs, and a witness that skipped without them would be the
+green row that measured nothing. The discipline is held by the two files a
+session reads first — `CLAUDE.md` and this plan — and by the inventory record
+that carries the re-measurement command.

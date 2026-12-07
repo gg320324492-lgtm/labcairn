@@ -6,9 +6,10 @@
 **Tree:** `62955cf2` for the measurement; the fix landed at `f0272aa0`, and
 §8 records it.
 **Method:** the code path was read end to end, then a minimal reproduction
-(`E:\labcairn-local\tmp\edit_scope_coordinates.py`, outside the repository)
-drove the reader, the seam and the substitute suggestion source over one
-hand-built DOCX and ran `check_edit_scope` over a manifest built from the
+(a scratch script under the local temp area, outside the repository — the
+temp area is cleared, so the script is not carried and no address is given
+for it) drove the reader, the seam and the substitute suggestion source over
+one hand-built DOCX and ran `check_edit_scope` over a manifest built from the
 numbers each produced.
 
 ## 1. Verdict
@@ -154,9 +155,10 @@ substitute, so a future real-model run inherits it too).
   1148-1284`, `feedback.py:104-135, 361-431`, `model_suggestions.py:455-
   549, 572-611, 1180-1255, 1487-1501`, `review.py:537-588, 652-762`,
   `binding.py:212-424`.
-* Reproduction: `E:\labcairn-local\tmp\edit_scope_coordinates.py`, run
-  against this tree's `src/` with the repository venv; output quoted in
-  section 3. No file under the repository was written.
+* Reproduction: the scratch script under the local temp area, run against
+  this tree's `src/` with the repository venv; output quoted in section 3.
+  No file under the repository was written. The temp area is cleared, so the
+  script is not carried and no address is given for it.
 * Pilot record read: `LC-P4-PILOT-G1-1-agent-participant-2026-12-07.md`
   §3 (quality row) and §5 Serious.
 

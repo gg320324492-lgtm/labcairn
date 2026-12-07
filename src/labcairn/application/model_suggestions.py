@@ -529,7 +529,11 @@ class ProviderSuggestionSource:
         # the seam numbers them from 1. Adding one here is the whole
         # conversion, and getting it wrong lands the edit one paragraph
         # early — which is what ``edit_scope`` reported on the pilot paper.
-        anchor_index = event.anchor_paragraph or 0
+        # An anchor that resolved to no paragraph has no seam address to
+        # name, so there is no edit to propose — never a default 0.
+        if event.anchor_paragraph is None:
+            return None
+        anchor_index = event.anchor_paragraph
         paragraph = anchor_index + 1
         old_text = self._paragraph_text(anchor_index, fallback=event.anchor_text)
         return ApprovedEdit(
@@ -596,8 +600,12 @@ class SubstituteSuggestionSource:
         self.accounting.requests_made += 1
         # The reader numbers paragraphs from 0, the seam from 1; the
         # conversion lives here so the edit names the paragraph the
-        # opinion was actually anchored to.
-        anchor_index = event.anchor_paragraph or 0
+        # opinion was actually anchored to. An anchor with no paragraph has
+        # no address to name, so the source proposes nothing rather than a
+        # default 0.
+        if event.anchor_paragraph is None:
+            return None
+        anchor_index = event.anchor_paragraph
         paragraph = anchor_index + 1
         old_text = (
             self._paragraphs[anchor_index]
