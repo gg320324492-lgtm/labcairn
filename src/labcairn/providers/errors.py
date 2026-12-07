@@ -410,7 +410,28 @@ def _status_of(exc: BaseException) -> int | None:
     is a subclass of a common base we could name without taking the dependency.
     Returns ``None`` when there is no status, which routes the exception through
     :func:`_name_kind` instead.
+
+    **The status is read from two places, and the second one is not optional.**
+    ``httpx.HTTPStatusError`` carries it on ``exc.response.status_code``, but
+    ``pydantic_ai.exceptions.ModelHTTPError`` carries it on the exception
+    itself as ``exc.status_code`` and has **no** ``response`` attribute at
+    all. Reading only the response turned every status into ``None``, which
+    falls through to ``_name_kind`` and then to the transient default — so a
+    real 401 from MiniMax was classified ``provider_transient``,
+    ``retryable=True``, ``user_action="retry"``, and the desk told the reader
+    to retry a request whose credential the provider had just rejected.
+
+    **Measured, not reasoned.** One deliberate request with an invalid
+    placeholder credential against the authorised endpoint returned the
+    transient classification; a local 401 on the same transport reproduced it
+    and showed the exception was ``ModelHTTPError`` with ``status_code`` on
+    the instance and no ``response``. The test beside this reads the two
+    shapes apart, so the response-shaped path and the instance-shaped path
+    are both held.
     """
+    status = getattr(exc, "status_code", None)
+    if isinstance(status, int) and not isinstance(status, bool):
+        return status
     response = getattr(exc, "response", None)
     if response is None:
         return None
