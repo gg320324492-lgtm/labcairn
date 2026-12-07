@@ -104,6 +104,31 @@ regexes = [
   'qwertyuiop123456',
 ]
 
+# --- A file name inside a JSON example, read as an API key -------------------
+#
+# `docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md` shows the body
+# of `POST /meeting/ingest` as a literal, and the generic-api-key rule reads
+# `"resource_key": "<value>"` as a key/value pair. The value is a file name
+# under `materials/`, it authenticates nothing, and the rule's own entropy
+# threshold is what it crossed.
+#
+# **The tree no longer carries the literal.** The example names the file the
+# way the deck example beside it names its own (`<the transcript's file
+# name>`), so the committed bytes no longer read as a credential. What is
+# left is the commit that wrote the first version (`f416cbda`) and the scan
+# reads history -- so this is the narrow, per-finding exemption the section
+# above sanctions, not a path exemption.
+#
+# **The exemption is the literal, not the file or the rule.** A real key in
+# that record would still trip the scan: this names one file name, and only
+# inside a `resource_key` field.
+[[allowlists]]
+description = "A transcript's file name in a documented request body, read as an API key"
+regexTarget = "match"
+regexes = [
+  '''resource_key": "meeting-274-desensitised\.srt"''',
+]
+
 # --- One more deliberate fixture, and the history it sits in -----------------
 #
 # `tests/test_model_suggestions.py`'s witness measures that the service's

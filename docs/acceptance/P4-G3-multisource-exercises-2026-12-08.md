@@ -385,7 +385,7 @@ GET  /ppt/search?q=Ultrasonic&project_id=...
 E:/labcairn-local/materials-library/meetings/prepare-274.py      # writes the two containers
 labcairn --workspace E:/labcairn-local/meeting-g3-scratch-20261208 serve --port 8010
 POST /meeting/ingest  {"project_id": "...", "root_id": "source:0",
-                       "resource_key": "meeting-274-desensitised.srt"}
+                       "resource_key": "<the transcript's file name>"}
 GET  /meeting/search?q=<three characters>&project_id=...
 
 # the ledger gap, on a fresh workspace holding one SRT
