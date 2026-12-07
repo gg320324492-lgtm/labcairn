@@ -100,8 +100,8 @@ group's own writing guidance next to the marked-up versions it explains:
 | File | Bytes | sha256 |
 |---|---:|---|
 | `skills-template.json` | 21,173 | `93c34d9dcc15ad861976d7bb2561e27e56adffb8fa03c6186abdff5cdd54af34` |
-| `组内论文写作Skills模板_通用极简版.docx` | 43,297 | `75bb3c56cb7f675a8ee7762badb69392060cf474f32fc92a5a514e1fcfc98be0` |
-| `组内论文写作通用模板.docx` | 44,844 | `1751db84b351c776d13b4ab58dbf9da0b53ac7dd7cb5f9600f2f70f5a8a2f3a9` |
+| the group's minimal writing-skills template (`.docx`) | 43,297 | `75bb3c56cb7f675a8ee7762badb69392060cf474f32fc92a5a514e1fcfc98be0` |
+| the group's general writing template (`.docx`) | 44,844 | `1751db84b351c776d13b4ab58dbf9da0b53ac7dd7cb5f9600f2f70f5a8a2f3a9` |
 
 `skills-template.json` is the extraction: two templates of **136** and **140**
 paragraphs, keyed `skills-template-minimal` and `writing-template-general`,
@@ -110,7 +110,7 @@ by four different hands and a format specification — the same hands the
 `advisor-hand-comparison.json` beside the library measures for edit shape.
 
 **The repository names none of it.** A search for `skills-template`,
-`Skills模板`, `skills template` over the tracked tree returns nothing; the only
+`skills template` over the tracked tree returns nothing; the only
 near-mentions are one line in `docs/handoff/CURRENT.md` and the
 `reading-input-corpus2.json` pointer in `second-corpus-absorption.md`. The
 template's digest, its paragraph counts, its extraction and the rules it
