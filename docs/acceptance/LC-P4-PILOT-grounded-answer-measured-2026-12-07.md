@@ -101,13 +101,48 @@ A local 401 on the same transport reproduced the shape and confirmed the
 exception type, so the fix is checked against the real path and a controlled
 one.
 
-## 5. What is still open
+## 5. The grounds' quality, on the owner's quality model
+
+The MiniMax request above established the *contract* — the model answers in
+the two labels, the parser strips them, the desk draws the reason. It did not
+establish the reason's *quality*, and MiniMax-M3.1-Flash is a free fallback
+tier in the owner's own provider table. On the owner's instruction the same
+question was asked, on the same synthetic pair and the same product prompt
+and parser, of the table's recommended main force through the Magpie
+gateway at `127.0.0.1:3425` — a different transport, outside the pilot's
+authorisation, sent as a quality probe and not as a pilot run.
+
+| Model | Latency | Tokens | Grounds | Replacement | Verdict |
+|---|---|---|---|---|---|
+| `workbuddy/deepseek-v4.1-flash` | 8.7 s | 154 in / 1,589 out (1,492 reasoning) | 213 chars | 296 chars | **a reason**: names what the revision does — the setpoint sets the dose, the value is the end-of-contact residual |
+| `ai/Xing4.1-Preview` | 4.3 s | 129 in / 421 out (305 reasoning) | 188 chars | 318 chars | **a reason**, and the tighter one: one sentence, the same two facts, no restatement |
+
+**What this settles.** The labelled shape is not a MiniMax quirk: both
+quality models answer in it, both keep the replacement free of the labels,
+and both give a grounds that is a *reason for the revision* rather than a
+paraphrase of the passage. The 2026-11-25 run's observation that a stronger
+model gives a usable reason is now measured on the table's own picks.
+
+**What it does not settle.** The deepseek run shows the prompt's one real
+cost: 1,492 of its 1,589 output tokens were reasoning, and at the first
+budget (1,200 tokens) the answer was **cut off mid-sentence** — the
+replacement had no full stop and stopped at "start of". A loop that sized
+its output budget to the answer's length would truncate a reasoning model's
+answer; the budget has to cover the reasoning. That is a product
+observation, not a defect in the prompt, and it is recorded for whoever
+sets the loop's ceilings.
+
+## 6. What is still open
 
 - **A real manuscript excerpt has never been sent.** The desensitisation
   checklist is unsigned, so no registered excerpt exists. This record sends
   synthetic material, exactly as its predecessor did. The first real pilot
   run is what answers whether the grounds is useful on real prose.
 - **The spend is not priced.** Token counts are measured; the cost is not.
+- **The gateway probe is not a pilot run.** It bypasses the product's
+  provider layer because that layer speaks the authorised provider's
+  protocol and gates on an authorised credential; it tests the prompt and
+  the parser, which are the product's own, and nothing else.
 - **`classify_exception`'s message** is not carried to the wire, and that is
   deliberate: it is a fixed LabCairn template, and `classify_exception` drops
   the upstream text after hashing it (`errors.py:359-361`). The remedy a
