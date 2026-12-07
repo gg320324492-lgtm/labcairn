@@ -301,6 +301,31 @@ class UsageReportingTransport(Protocol):
         ...
 
 
+#: The two headers :func:`desensitised_prompt` writes around the comment.
+#: The substitute reads them back rather than re-deriving the comment from a
+#: second source, so its answer can carry only what the request carried.
+_COMMENT_HEADER: Final[str] = "Reviewer comment:\n"
+_ANCHOR_HEADER: Final[str] = "\nAnchored passage:\n"
+
+
+def _comment_from_prompt(prompt: str) -> str:
+    """The comment a desensitised request carries, or the prompt as it stands.
+
+    **A parse, not a second copy.** The substitute is handed the request the
+    transport received; the comment it may name is the one in those bytes,
+    scrubbed the same way. A prompt that does not carry the two headers —
+    a caller driving the transport with its own text — falls back to the
+    request itself, which is still only what the request carried.
+    """
+    start = prompt.find(_COMMENT_HEADER)
+    if start < 0:
+        return prompt.strip()
+    start += len(_COMMENT_HEADER)
+    end = prompt.find(_ANCHOR_HEADER, start)
+    comment = prompt[start:] if end < 0 else prompt[start:end]
+    return comment.strip() or prompt.strip()
+
+
 class SubstituteTransport:
     """The transport a substitute run drives — deterministic, and local.
 
@@ -321,11 +346,19 @@ class SubstituteTransport:
         It never invents material the request did not carry: the answer
         names the comment it was given and asks for the passage to be
         rewritten around it.
+
+        **The answer is in the interface's language, not the prompt's.**
+        The request template is English because it is the service's own
+        instruction to a model, but the answer lands in a Chinese
+        manuscript and is read by a Chinese-speaking reviewer. Rendering
+        the stand-in's words in English (the cost D-4 recorded) put a
+        sentence a model would never write into the document; the template
+        below is the same deterministic rendering in the language the
+        interface uses, and it still carries only the comment from the
+        request — never material the request did not.
         """
-        return (
-            "Rewrite the anchored passage so it addresses the comment. "
-            f"Comment under review: {request.prompt[:200]}"
-        )
+        comment = _comment_from_prompt(request.prompt)
+        return f"请依据审稿意见改写所锚定的段落。审稿意见：{comment[:200]}"  # noqa: RUF001
 
 
 @runtime_checkable
@@ -514,7 +547,12 @@ class SubstituteSuggestionSource:
             else event.anchor_text
         )
         comment = event.comment_text.strip()
-        new_text = f"{old_text} (revised to address the comment: {comment[:120]})"
+        # **The interface's language, because this lands in the manuscript.**
+        # The placeholder is deterministic and carries only the paragraph and
+        # the comment it was given; the words around them are Chinese so a
+        # reader is not handed an English sentence the service would never
+        # have written (D-4's recorded cost, now removed).
+        new_text = f"{old_text}（依据审稿意见改写：{comment[:120]}）"  # noqa: RUF001
         # The substitute renders locally and reports no usage, so its spend
         # is an estimate — and it is recorded as one.
         self.accounting.spend = self.accounting.spend.merged(

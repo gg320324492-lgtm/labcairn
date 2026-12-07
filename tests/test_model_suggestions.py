@@ -66,6 +66,7 @@ from labcairn.application.model_suggestions import (
     MODEL_SUGGESTION_MODE_SUBSTITUTE,
     MODEL_SUGGESTION_PURPOSE,
     SUBSTITUTE_AUTHOR,
+    SubstituteTransport,
     SuggestionLoopConfig,
     _entry_from_record,
     desensitised_prompt,
@@ -379,6 +380,30 @@ def test_a_substitute_run_records_suggestions_the_workbench_reads(
         # The seam's unit is the whole paragraph: the stored old_text is
         # the paragraph the anchor sits in, not the anchor's substring.
         assert opinion["suggestion"]["old_text"] in (PARAGRAPH_TEXT, SECOND_PARAGRAPH_TEXT)
+        # **The stand-in writes in the interface's language.** This text
+        # lands in a Chinese manuscript, so an English instruction sentence
+        # is a sentence no model would have written and no reader asked for;
+        # D-4 recorded that cost and this is it removed.
+        assert "依据审稿意见改写：" in opinion["suggestion"]["new_text"]  # noqa: RUF001
+        assert "revised to address the comment" not in opinion["suggestion"]["new_text"]
+
+
+def test_the_substitute_transport_answers_in_the_interfaces_language() -> None:
+    """The stand-in's template is Chinese, and carries only the request's comment.
+
+    The transport is handed the desensitised request — the bytes the real
+    model would have received — and answers deterministically. The answer's
+    words are Chinese, and what it names is the comment parsed out of that
+    request: no author, no passage it was not given, nothing invented.
+    """
+    comment = "请补充数据来源。"
+    event = _template_event(comment, EDITABLE_TEXT)
+    prompt = desensitised_prompt(event, redactor=Redactor())
+    answer = SubstituteTransport().send(ModelRequest(prompt=prompt))
+    assert answer.startswith("请依据审稿意见改写所锚定的段落。")
+    assert comment in answer
+    assert "Rewrite the anchored passage" not in answer
+    assert "Prof. Lin" not in answer
 
 
 def test_a_real_run_spends_one_approval_per_opinion_and_records_the_answer(
