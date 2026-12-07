@@ -218,7 +218,7 @@ describe('the review desk', () => {
     expect(opinionList()).toBeInTheDocument()
     expect(manuscriptColumn()).toBeInTheDocument()
     expect(verdictColumn()).toBeInTheDocument()
-    expect(await screen.findByText(/Fixture data/)).toBeInTheDocument()
+    expect(await screen.findByText(/样例数据/)).toBeInTheDocument()
   })
 
   it('draws every opinion with its number, its summary, its verdict and its place', () => {
@@ -411,7 +411,7 @@ describe('the review desk', () => {
     const restore = scrolledTo(3)
     try {
       render(<Desk />)
-      await screen.findByText(/Live data/)
+      await screen.findByText(/实时数据/)
       fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(3) }))
 
       fireEvent.scroll(manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement)
@@ -527,7 +527,7 @@ describe('the filter', () => {
   it('drops an opinion as soon as it is decided', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
     fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
 
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
@@ -543,7 +543,7 @@ describe('the filter', () => {
   it('says so when nothing is left, and offers no live verdict buttons', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
       expect(
@@ -672,7 +672,7 @@ describe('the quiet inline control', () => {
   it('records a verdict through the desk’s own decide, and the row’s chip says so', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
 
     fireEvent.click(inlineTrigger(0))
     fireEvent.click(inlineItem(0, TEXT.review.reject))
@@ -703,7 +703,7 @@ describe('the quiet inline control', () => {
   it('lets a row that already carries a verdict change it', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
     expect(within(rowAt(2)).getByText(TEXT.review.chips.accepted)).toBeInTheDocument()
 
     fireEvent.click(inlineTrigger(2))
@@ -745,7 +745,7 @@ describe('the quiet inline control', () => {
   it('can be taken back from the U key, as the right column’s can', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
 
     fireEvent.click(inlineTrigger(0))
     fireEvent.click(inlineItem(0, TEXT.review.reject))
@@ -771,7 +771,7 @@ describe('the quiet inline control', () => {
   it('is reached and operated by keyboard alone', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
 
     // What a Tab press does is the browser's; what is checked here is that
     // each row's trigger is in the tab order, right after its row's own
@@ -876,7 +876,7 @@ describe('the quiet inline control', () => {
   it('holds the keyboard while its menu is open', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
       expect(fake.reviewDecisions).toBe(1)
@@ -907,7 +907,7 @@ describe('the quiet inline control', () => {
   it('leaves the right column’s four buttons exactly where they were', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
 
     const column = within(verdictColumn())
     for (const name of [
@@ -949,7 +949,7 @@ describe('the four verdicts', () => {
   it('are posted with the body the service’s own shape names', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
 
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
@@ -973,7 +973,7 @@ describe('the four verdicts', () => {
   it('mark an opinion as waiting on evidence with the contract’s pending verdict', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
 
     fireEvent.click(
       within(verdictColumn()).getByRole('button', { name: TEXT.review.needsEvidence }),
@@ -1030,7 +1030,7 @@ describe('the four verdicts', () => {
   it('are withdrawn when the service refuses the verdict, and the refusal is shown', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
     // The store no longer holds the opinion the row names.
     fake.reviewOpinions.opinions = fake.reviewOpinions.opinions.filter(
       (opinion) => opinion.feedback_id !== IDS[0],
@@ -1051,7 +1051,7 @@ describe('taking a decision back', () => {
   it('is offered under the buttons, and writes the previous verdict again', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
 
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
@@ -1095,7 +1095,7 @@ describe('taking a decision back', () => {
   it('answers the U key as well as the strip', async () => {
     fake.reviewReadsAnswer = true
     render(<Desk />)
-    await screen.findByText(/Live data/)
+    await screen.findByText(/实时数据/)
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
       expect(fake.reviewDecisions).toBe(1)

@@ -930,38 +930,25 @@ function DataSourceNote({
   if (fromService) {
     return (
       <p className="panel__note review-desk__fixture-note" role="note">
-        Live data — read from the service&rsquo;s <code>/review</code> routes for{' '}
-        <code>
-          {round.projectId} / {round.versionId}
-        </code>
-        .
+        {TEXT.review.dataSource.live(round.projectId, round.versionId)}
       </p>
     )
   }
   if (roundFromService) {
     return (
       <p className="panel__note review-desk__fixture-note" role="note">
-        Fixture data — the service named the round{' '}
-        <code>
-          {round.projectId} / {round.versionId}
-        </code>
-        , but its <code>/review</code> routes did not answer, so this desk is drawn from the sample
-        round (
-        <code>
-          {FIXTURE_ROUND.projectId} / {FIXTURE_ROUND.versionId}
-        </code>
-        ). Verdicts clicked here live on this page only.
+        {TEXT.review.dataSource.namedButSample(
+          round.projectId,
+          round.versionId,
+          FIXTURE_ROUND.projectId,
+          FIXTURE_ROUND.versionId,
+        )}
       </p>
     )
   }
   return (
     <p className="panel__note review-desk__fixture-note" role="note">
-      Fixture data — the service&rsquo;s <code>/review</code> routes did not answer, so this desk is
-      drawn from <code>src/fixtures/</code> for the sample round{' '}
-      <code>
-        {round.projectId} / {round.versionId}
-      </code>
-      . Verdicts clicked here live on this page only.
+      {TEXT.review.dataSource.sample(round.projectId, round.versionId)}
     </p>
   )
 }

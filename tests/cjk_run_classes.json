@@ -11559,6 +11559,26 @@
    "reason": "the status strip's state labels the user reads (owner ruling: the interface is Chinese-primary, 2026-12-05)",
    "runs": [
     [
+     "b359da8557a2fec5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "62cdc8713bcf7667",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "f098218a3032a625",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "28384d7afd2e4fa6",
+     2,
+     "product-vocabulary"
+    ],
+    [
      "ad0bd04e5a12bc5c",
      6,
      "product-vocabulary"
@@ -11650,6 +11670,36 @@
    "runs": [
     [
      "5be0323e8adcaeae",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "b359da8557a2fec5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "b359da8557a2fec5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "62cdc8713bcf7667",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "b359da8557a2fec5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "b359da8557a2fec5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "f098218a3032a625",
      3,
      "product-vocabulary"
     ]
@@ -14389,6 +14439,71 @@
      "product-vocabulary"
     ],
     [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "54e44b4fc73d3f2b",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "b9670c85a4ab939e",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "9811b34798476d15",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "72e61c2b2696315b",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "40893567c78ad6de",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "a899ee5bdacebcd1",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "39cda206cac44d1d",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "506bd4d5764ff040",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "a899ee5bdacebcd1",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "39cda206cac44d1d",
+     8,
+     "product-vocabulary"
+    ],
+    [
      "f004f1d84cf962dc",
      1,
      "product-vocabulary"
@@ -15366,6 +15481,96 @@
     [
      "16faa419c9899803",
      3,
+     "product-vocabulary"
+    ],
+    [
+     "0efcb02b07b5502a",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "00a517b89701ec39",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "3641609f1510c954",
+     15,
+     "product-vocabulary"
+    ],
+    [
+     "0379ebf9b8951a70",
+     15,
+     "product-vocabulary"
+    ],
+    [
+     "2fc70369d0efefbf",
+     16,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "54e44b4fc73d3f2b",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "b9670c85a4ab939e",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "9811b34798476d15",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "72e61c2b2696315b",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "b92386b516056936",
+     15,
+     "product-vocabulary"
+    ],
+    [
+     "ad2c66abacd6734f",
+     16,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "506bd4d5764ff040",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "a899ee5bdacebcd1",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "39cda206cac44d1d",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "ad2c66abacd6734f",
+     16,
      "product-vocabulary"
     ],
     [
@@ -18564,6 +18769,26 @@
    "reason": "the apply screen's own strings, held by its witness",
    "runs": [
     [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "0efcb02b07b5502a",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "bf87e357ee34aac9",
      8,
      "product-vocabulary"
@@ -18571,6 +18796,16 @@
     [
      "be6b8f82de6a7550",
      11,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "30c54450f3cd3594",
+     5,
      "product-vocabulary"
     ],
     [
@@ -18829,6 +19064,16 @@
    "reason": "the desk's own run-record strings, asserted by its tests",
    "runs": [
     [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "836f2fa78311e7aa",
      7,
      "product-vocabulary"
@@ -18846,6 +19091,71 @@
     [
      "70741f65a7ca8581",
      9,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
      "product-vocabulary"
     ]
    ]
@@ -19051,6 +19361,116 @@
     [
      "9b56cc9825741596",
      8,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "docs/acceptance/packaged-ui-2026-12-08.md": {
+   "reason": "the interface's own words, quoted in the record that measured them",
+   "runs": [
+    [
+     "b359da8557a2fec5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "2fbee191632d47c5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "62cdc8713bcf7667",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "f098218a3032a625",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "28384d7afd2e4fa6",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "03c73d458ebaa1e6",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "03c73d458ebaa1e6",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "2fbee191632d47c5",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "shell/src/main.mjs": {
+   "reason": "the shell's own status words, drawn in the strip",
+   "runs": [
+    [
+     "2fbee191632d47c5",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/index.html": {
+   "reason": "the window's own title, drawn by the browser",
+   "runs": [
+    [
+     "03c73d458ebaa1e6",
+     7,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/views/ReviewDeskView.outline.test.tsx": {
+   "reason": "the desk's own note strings, asserted by its outline test",
+   "runs": [
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/views/rounds.test.tsx": {
+   "reason": "the workbench's own round-note strings, asserted by its tests",
+   "runs": [
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
      "product-vocabulary"
     ]
    ]

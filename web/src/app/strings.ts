@@ -228,6 +228,26 @@ export const TEXT = {
     label: '审阅台',
     opinions: '意见',
     outline: '大纲',
+    // **Where the screen's data came from.** The note is a sentence a reader
+    // acts on — it says whether the numbers and the quoted remarks are the
+    // workspace's or a sample's — so it is in the interface's language, in
+    // the table rather than in the two screens' JSX. It used to be an English
+    // sentence written at each screen, which `strings.test.ts` could not see;
+    // the packaged build drew it in English on `#/apply` and `#/review`.
+    dataSource: {
+      live: (project: string, version: string): string =>
+        `实时数据：读自本地服务的 /review 路由，本轮为 ${project} / ${version}。`,
+      namedButSample: (
+        project: string,
+        version: string,
+        sampleProject: string,
+        sampleVersion: string,
+      ): string =>
+        `样例数据：本地服务给出了轮次 ${project} / ${version}，但它的 /review 路由没有应答，` +
+        `本页取自样例轮次 ${sampleProject} / ${sampleVersion}。`,
+      sample: (project: string, version: string): string =>
+        `样例数据：本地服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。`,
+    },
     count: (total: number): string => `${total} 条`,
     filter: '意见筛选',
     all: '全部',
@@ -395,6 +415,31 @@ export const TEXT = {
     opinion: (id: string): string => `意见 ${id}`,
     expected: (value: string): string => `应为 ${value}`,
     actual: (value: string): string => `实际为 ${value}`,
+    // The delivery centre's note, in the interface's language. See
+    // `review.dataSource` for why it lives in the table.
+    dataSource: {
+      refused: (
+        project: string,
+        version: string,
+        sampleProject: string,
+        sampleVersion: string,
+      ): string =>
+        `服务拒绝了本轮 ${project} / ${version} 的预览，因此本页不为这一轮绘制任何测量。` +
+        `服务没有应答的面板取自样例轮次 ${sampleProject} / ${sampleVersion}；在那里点击导出的文件是样例的字节。`,
+      live: (project: string, version: string): string =>
+        `实时数据：读自本地服务的 /review 路由，本轮为 ${project} / ${version}。`,
+      namedButSample: (
+        project: string,
+        version: string,
+        sampleProject: string,
+        sampleVersion: string,
+      ): string =>
+        `样例数据：本地服务给出了轮次 ${project} / ${version}，服务尚未应答的面板取自样例轮次 ` +
+        `${sampleProject} / ${sampleVersion}。在这里点击导出的文件是样例的字节。`,
+      sample: (project: string, version: string): string =>
+        `样例数据：本地服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。` +
+        `在这里点击导出的文件是样例的字节。`,
+    },
   },
 } as const
 

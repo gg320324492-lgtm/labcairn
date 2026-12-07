@@ -1321,6 +1321,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/install",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/install/packaged-ui-20261208",
       "expectation": "present",
       "kind": "material",
@@ -1358,6 +1370,18 @@
     },
     {
       "path": "E:/labcairn-local/install/packaged-ui-20261208/resources/web-dist",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-window-20261208c.png",
       "expectation": "present",
       "kind": "material",
       "presence": "by-disk",
@@ -2323,6 +2347,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/pilot-g1-2026-12-07",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/P4-G2-trace-walk-2026-12-08.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/pilot-g1-rewalk-2026-12-08",
       "expectation": "present",
       "kind": "material",
@@ -2343,7 +2379,20 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/P4-G2-trace-walk-2026-12-08.md",
         "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-g1-rewalk-2026-12-08/ws/labcairn.db",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/P4-G2-trace-walk-2026-12-08.md"
       ]
     },
     {
