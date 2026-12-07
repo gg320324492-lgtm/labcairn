@@ -16,6 +16,12 @@
   record carries a dated table naming the commit for each
   (`docs/acceptance/LC-P4-PILOT-G1-1-agent-participant-2026-12-07.md` §6);
   the verdict paragraph is left as the walk measured it.
+- **G1-1 was re-walked on the repaired tree and now reaches the delivery
+  centre** (`docs/acceptance/LC-P4-PILOT-G1-1-rewalk-2026-12-08.md`): export
+  200 with four digest-checked deliverables, all six quality checks passed,
+  2 of 4 accepted edits applied with 2 handed over, and the round opened by
+  the public `papers` commands. G1-1's system-capability condition is met;
+  the gate stays PENDING for G1-2..G1-4 and for the packaged-build walk.
 - **The UI is complete by its own plan and absent from every installer.**
   ui-spec §11's nine steps are all in `web/src` — router, top bar, the two
   overlays, the four screens, the outline, the U-key undo, the per-change
