@@ -141,9 +141,9 @@ it failed. Run the command, then read its status separately.
 **The owner decided this on 2026-10-24**, and it is recorded in
 `docs/plans/LC-P1-11-12-task-breakdown.md` §1.5.
 
-- **Do not push to start a run.** The suite is six shards per platform and
-  `lint` is one job of its own, so the python jobs are the thirteen that a
-  push event starts — the twelve shard legs and `lint`; that is the owner's
+- **Do not push to start a run.** The suite is eight shards per platform and
+  `lint` is one job of its own, so the python jobs are the seventeen that a
+  push event starts — the sixteen shard legs and `lint`; that is the owner's
   call, not the session's.
 - **Do not open a pull request.** Not for a finished piece of work, not for
   a document, not for a commit that is "ready to be reviewed". The work
@@ -177,14 +177,17 @@ measured at, and rebuilds the partition. **The numbers must come from a
 runner**: a development machine gives a different answer, not only a different
 total but a different *order*, which is why the partition is one per platform.
 
-**The suite is split into six shards per platform, and each shard runs in its
+**The suite is split into eight shards per platform, and each shard runs in its
 own job on its own runner.** The shard count is measured, not guessed: five
 was the count that balanced the original suite (the Windows job spent 34.5
 minutes and the Ubuntu job 17.5, and every other required check together came
-to under two minutes), and six became the count when the 2026-11-15 split of
+to under two minutes), six became the count when the 2026-11-15 split of
 `tests/test_cli.py` — one file no partition could balance around — turned the
-six-shard arrangement from a cost into a saving. One runner doing everything
-is the worst possible arrangement for a suite whose cost is spread unevenly.
+six-shard arrangement from a cost into a saving, and eight became the count on
+2026-12-07 on the owner's decision to buy wall-clock speed with more legs
+(the eight-way partition on the same measured costs takes each Windows shard
+from 459.8 s to 344.9 s). One runner doing everything is the worst possible
+arrangement for a suite whose cost is spread unevenly.
 
 **Lint and type checking are one job of their own; the shard jobs run pytest
 only.** The `lint` job runs `ruff check .`, `ruff format --check .` and
@@ -212,13 +215,17 @@ best arrangement their costs allow was a balance factor of 1.603; on that
 tree five was better, and a sixth shard only added a job without shortening
 the wall clock. **That reading is 2026-10-25's, and it was overtaken**: the
 `test_cli.py` split of 2026-11-15 moved the floor and the matrix became six.
-**The workflow's matrix is the authority** — `shard: [0, 1, 2, 3, 4,
-5]` — and `tests/test_ci_shard_coverage.py` checks the partition against it.
+**The workflow's matrix is the authority** — `shard: [0, 1, 2, 3, 4, 5, 6,
+7]` — and `tests/test_ci_shard_coverage.py` checks the partition against it.
 **The count is not decided by another trial.** It is priced —
 `docs/ci/shard-count-study-2026-12-03.md` gives the wall clock and the
 required-check cost of six, seven, eight, ten and twelve — and changing it
 is the owner's decision, because every added shard is two more checks a
-merge waits for.
+merge waits for. **The owner took the eight-shard tier on 2026-12-07**, under
+the rule "take whatever makes it faster"; the four new legs are recorded in
+`docs/ci/required-checks-reading.json`'s `pending_protection_additions` until
+the owner adds them to GitHub's protection, and until then a merge does not
+wait for them.
 
 **Adding a test file means adding it to the shard list**, and
 `tests/test_ci_shard_coverage.py` is what says so: it fails if a test file

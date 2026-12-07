@@ -3303,6 +3303,7 @@ JOB_COUNT_RECORDS: Final[tuple[Path, ...]] = (
     Path("docs") / "handoff" / "CURRENT.md",
     Path("docs") / "plans" / "LC-P1-11-12-task-breakdown.md",
     Path("docs") / "acceptance" / "LC-P3-02-shard-anchor-incident-2026-11-17.md",
+    Path("docs") / "REPOSITORY-MAP.md",
 )
 
 #: The workflow a claim is judged against when its own sentence names none. Every record
@@ -3328,6 +3329,9 @@ _CARDINAL_WORDS: Final[dict[str, int]] = {
     "fourteen": 14,
     "fifteen": 15,
     "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
 }
 _ORDINAL_WORDS: Final[dict[str, int]] = {
     "first": 1,
@@ -3343,6 +3347,12 @@ _ORDINAL_WORDS: Final[dict[str, int]] = {
     "eleventh": 11,
     "twelfth": 12,
     "thirteenth": 13,
+    "fourteenth": 14,
+    "fifteenth": 15,
+    "sixteenth": 16,
+    "seventeenth": 17,
+    "eighteenth": 18,
+    "nineteenth": 19,
 }
 _NUMBER: Final[str] = r"(?:" + "|".join(_CARDINAL_WORDS) + r"|\d{1,2})"
 _ORDINAL: Final[str] = r"(?:" + "|".join(_ORDINAL_WORDS) + r")"
@@ -3457,9 +3467,10 @@ JOB_COUNT_CLAIMS: Final[dict[str, int]] = {
     "LC-P1-13-evaluation-ci.md": 7,
     "CLAUDE.md": 5,
     "CONTRIBUTING.md": 3,
-    "CURRENT.md": 5,
+    "CURRENT.md": 7,
     "LC-P1-11-12-task-breakdown.md": 1,
     "LC-P3-02-shard-anchor-incident-2026-11-17.md": 1,
+    "REPOSITORY-MAP.md": 1,
 }
 
 #: **Why a record is outside the completeness rule, on the record's own terms.** An
@@ -3975,12 +3986,12 @@ def _job_count_reports(
 _MUTATIONS: Final[tuple[tuple[str, re.Pattern[str], str], ...]] = (
     (
         "the pull-request job count read as eleven",
-        re.compile(r"thirteen(\*{0,2}\s+a\s+pull[- ]request)"),
+        re.compile(r"seventeen(\*{0,2}\s+a\s+pull[- ]request)"),
         r"eleven\1",
     ),
     (
         "the shard-leg count read as ten",
-        re.compile(r"\btwelve(\s+shard jobs)\b"),
+        re.compile(r"\bsixteen(\s+shard jobs)\b"),
         r"ten\1",
     ),
 )
@@ -4117,8 +4128,8 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
         f"{JOB_COUNT_RECORDS[0]} no longer carries the dated six-shard claim, so the control "
         "below that requires an anchor to be measured has nothing to test"
     )
-    assert workflow_text.count("shard: [0, 1, 2, 3, 4, 5]") == 1, (
-        f"{WORKFLOW_FILE} no longer holds exactly one `shard: [0, 1, 2, 3, 4, 5]` matrix "
+    assert workflow_text.count("shard: [0, 1, 2, 3, 4, 5, 6, 7]") == 1, (
+        f"{WORKFLOW_FILE} no longer holds exactly one `shard: [0, 1, 2, 3, 4, 5, 6, 7]` matrix "
         "literal, so the workflow-side mutation below would not apply"
     )
 
@@ -4158,7 +4169,7 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
     # this the strongest half of the demonstration: the only thing that changes is the thing
     # the records describe.
     five_shard_text = workflow_text.replace(
-        "shard: [0, 1, 2, 3, 4, 5]", "shard: [0, 1, 2, 3, 4]", 1
+        "shard: [0, 1, 2, 3, 4, 5, 6, 7]", "shard: [0, 1, 2, 3, 4]", 1
     )
     assert five_shard_text != workflow_text, "the matrix mutation did not apply to the copy"
     five_figures = copy.deepcopy(_workflow_figures(repo_root))
@@ -4173,13 +4184,13 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
         five_stale.extend(found)
     assert len(five_stale) >= 3, (
         f"a five-shard matrix left {len(five_stale)} job counts behind in the records. The "
-        "records state six shards, twelve shard legs, thirteen jobs for a push or a pull "
-        "request, and fourteen rendered names; against a five-shard matrix every one of those "
+        "records state eight shards, sixteen shard legs, seventeen jobs for a push or a pull "
+        "request, and eighteen rendered names; against a five-shard matrix every one of those "
         "is wrong, so a reader that reports fewer is reading the wording rather than the "
         "quantities."
     )
     assert any("shard axis" in report or "shards" in report for report in five_stale), five_stale
-    assert any("rendered job names" in report or "fourteen" in report for report in five_stale), (
+    assert any("rendered job names" in report or "eighteen" in report for report in five_stale), (
         five_stale
     )
 
@@ -4276,7 +4287,7 @@ def test_the_job_count_reader_fails_for_a_record_left_behind_by_the_matrix(
 #: the blockquote mark), and a needle typed from the joined sentence would match none of
 #: them.
 _PUSH_COUNT_CLAIM: Final[re.Pattern[str]] = re.compile(
-    r"thirteen that a\s+push\s+event\s+starts", re.I
+    r"seventeen that a\s+push\s+event\s+starts", re.I
 )
 _PUSH_COUNT_WRONG: Final[str] = "eleven that a push event starts"
 
@@ -4377,7 +4388,7 @@ def test_the_live_pointers_job_counts_are_watched_too(repo_root: Path) -> None:
         assert relative.name in report, (
             f"the report for {relative} does not name the record it is about: {report}"
         )
-        assert "prints 11" in report and "gives [13]" in report, (
+        assert "prints 11" in report and "gives [17]" in report, (
             f"the report for {relative} does not name the figure the record prints and the "
             f"figure the workflow gives: {report}"
         )
@@ -5567,8 +5578,8 @@ def _a_tree_with_one_more_shard(tmp_path: Path, repo_root: Path) -> tuple[Path, 
     workflow_path = tree / WORKFLOW_FILE
     workflow_text = workflow_path.read_text(encoding="utf-8")
     grown = workflow_text.replace(
-        "shard: [0, 1, 2, 3, 4, 5]",
-        "shard: [0, 1, 2, 3, 4, 5, 6]",
+        "shard: [0, 1, 2, 3, 4, 5, 6, 7]",
+        "shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]",
     )
     assert grown != workflow_text, (
         "the matrix mutation did not apply to the copy, so the demonstration "
@@ -5662,8 +5673,8 @@ def test_the_reading_witness_fails_when_the_matrix_grows_and_the_gate_does_not(
     repo_root = _this_repo_root()
     tree, revision = _a_tree_with_one_more_shard(tmp_path, repo_root)
     new_legs = [
-        "python-quality (ubuntu-latest, shard 6)",
-        "python-quality (windows-latest, shard 6)",
+        "python-quality (ubuntu-latest, shard 8)",
+        "python-quality (windows-latest, shard 8)",
     ]
     _the_record_of_a_copy(tree, revision, new_legs)
     original = _reading_record(repo_root / REQUIRED_CHECK_READING)
@@ -5671,8 +5682,8 @@ def test_the_reading_witness_fails_when_the_matrix_grows_and_the_gate_does_not(
     def reading_of(unprotected: list[str], pending: list[str]) -> Path:
         record = copy.deepcopy(original)
         record["read_at_revision"] = revision
-        record["shard_count"] = 7
-        record["matrix_leg_count"] = 14
+        record["shard_count"] = 9
+        record["matrix_leg_count"] = 18
         record["unprotected_jobs"] = sorted([*record["unprotected_jobs"], *unprotected])
         record["pending_protection_additions"] = sorted(pending)
         record["workflow_jobs"]["python.yml"] = sorted(

@@ -195,8 +195,12 @@ later on 2026-11-18 at `f11fc332278de65c5db8d4d7bb997d10b50e3c75` named
 **seventeen required contexts** — those fifteen and the two `shard 5` legs the
 matrix grew on 2026-11-15, which the owner added to GitHub's protection that
 day — listed in `.github/CI.md`, where `lint` is a required check among them.
-The workflows' shape gives seventeen as well, so the reading and the shape
-agree now; `shell-test (…)`'s
+The workflows' shape gives 21 now — the matrix went to eight shards on
+2026-12-07 — so the reading and the shape no longer agree: the four new legs
+(`shard 6` and `shard 7`, on both platforms) are named in
+`docs/ci/required-checks-reading.json`'s `pending_protection_additions` and in
+the `unprotected-jobs` block of `.github/CI.md`, because adding them to
+GitHub's protection is the owner's setting; `shell-test (…)`'s
 two legs are not in the reading.
 `.github/remeasure_shards.py` and `.github/make_ci_shards.py` maintain the
 measured shard partition from a runner log.

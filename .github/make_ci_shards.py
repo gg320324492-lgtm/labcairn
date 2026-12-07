@@ -89,6 +89,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
@@ -231,7 +232,68 @@ def balance(
         index = loads.index(min(loads))
         groups[index].extend(unit)
         loads[index] += unit_cost(unit)
-    return groups
+    return _improve(groups, loads, unit_cost, together or [])
+
+
+def _improve(
+    groups: list[list[str]],
+    loads: list[float],
+    unit_cost: Callable[[list[str]], float],
+    together: list[list[str]],
+    may_move: Callable[[str, int], bool] | None = None,
+) -> list[list[str]]:
+    """Move single files while doing so lowers the slowest shard.
+
+    **Why the greedy pass is not enough.** Longest-processing-time first
+    bounds the result within a few percent of optimal, but "a few percent"
+    is exactly what the balance witness refuses: it asserts that no single
+    file could be moved into the shortest shard to shorten the wait. On the
+    2026-12-07 costs the greedy pass put eight Ubuntu shards at 170.1 to
+    173.9 s, and moving one 5.2 s file out of the 173.9 s shard would have
+    brought the slowest down to 171.6 s -- so the generator produced a
+    partition its own witness rejects.
+
+    **What this does, and what it does not.** It takes the slowest shard
+    and tries each of its single-file units in the shortest shard; if that
+    lowers the slowest, it keeps the move and repeats. A ``together`` unit
+    never moves on its own, because splitting it is the cost the group
+    exists to avoid. It stops when no single move helps, which is the
+    property the witness states -- not a claim that the result is optimal,
+    because a two-file swap is still possible and the witness does not ask
+    for one.
+
+    **``may_move`` is the constraint the caller adds.** When the partition
+    has to keep every file in a leg a merge waits for, the move that would
+    rebalance it can be the one that opens a hole. The predicate is asked
+    about the destination leg and can refuse; the pass then leaves that
+    file where it is and tries the next one.
+    """
+    grouped = {name for unit in together for name in unit}
+    while True:
+        slowest = max(range(len(groups)), key=lambda index: loads[index])
+        shortest = min(range(len(groups)), key=lambda index: loads[index])
+        if slowest == shortest:
+            return groups
+        best: tuple[int, float] | None = None
+        for position, name in enumerate(groups[slowest]):
+            if name in grouped:
+                continue
+            if may_move is not None and not may_move(name, shortest):
+                continue
+            moved = unit_cost([name])
+            new_slowest = loads[slowest] - moved
+            new_shortest = loads[shortest] + moved
+            new_wait = max(new_slowest, new_shortest)
+            if new_wait < loads[slowest] and (best is None or new_wait < best[1]):
+                best = (position, new_wait)
+        if best is None:
+            return groups
+        position, new_wait = best
+        name = groups[slowest].pop(position)
+        groups[shortest].append(name)
+        moved = unit_cost([name])
+        loads[slowest] -= moved
+        loads[shortest] += moved
 
 
 def _loads(groups: list[list[str]], costs: dict[str, float]) -> list[float]:
@@ -345,6 +407,47 @@ def repair_protected_legs(
     return swaps
 
 
+def rebalance_protected_legs(
+    partitions: dict[str, list[list[str]]],
+    costs: dict[str, dict[str, float]],
+    protected: dict[str, set[int]],
+    together: list[list[str]],
+) -> None:
+    """Rebalance each platform without opening a hole.
+
+    **Why this runs after the repair.** The repair keeps the loads it found,
+    but only to within the difference between the swapped pair's costs, and
+    the pairs are chosen by cost closeness, not by what the legs need. On the
+    2026-12-07 costs it left an Ubuntu leg at 173.9 s while the shortest was
+    166.4 s, and the balance witness refused the partition the repair had
+    just produced. The repair fills the holes; this pass then does for the
+    repaired partition what ``_improve`` did for the greedy one.
+
+    **A move is allowed only when the file stays covered.** Moving a file
+    into this platform's unprotected leg is allowed when the file is in a
+    protected leg on the *other* platform -- the same rule the repair applies
+    to its partners. So the pass cannot trade the balance for a hole.
+    """
+    for platform in PLATFORMS:
+        platform_costs = costs.get(platform, {})
+
+        def unit_cost(unit: list[str], platform_costs: dict[str, float] = platform_costs) -> float:
+            return sum(platform_costs.get(Path(name).name, 0.0) for name in unit)
+
+        def may_move(name: str, destination: int, platform: str = platform) -> bool:
+            if destination in protected.get(platform, set()):
+                return True
+            where = _locations(partitions)[name]
+            return any(
+                index in protected.get(other, set())
+                for other, index in where.items()
+                if other != platform
+            )
+
+        groups = partitions[platform]
+        _improve(groups, _loads(groups, platform_costs), unit_cost, together, may_move)
+
+
 def _check(partitions: dict[str, list[list[str]]], protected: dict[str, set[int]]) -> int:
     """Report the files outside every protected leg, and say so in the exit code."""
     outside = files_outside_every_protected_leg(partitions, protected)
@@ -450,6 +553,7 @@ def main() -> int:
         swaps: list[tuple[str, str, int, str]] = []
     else:
         swaps = repair_protected_legs(partitions, all_costs, protected)
+        rebalance_protected_legs(partitions, all_costs, protected, together)
     for name, platform, index, partner in swaps:
         print(
             f"{platform}: {name} swapped into shard {index}, "

@@ -1776,7 +1776,7 @@ about a case, not a judgement that a comment was answered.
 schedule, over the five classes it can run offline.**
 
 `python.yml` gained a `schedule` trigger and an `evaluation` job. On the
-schedule event `lint` and the twelve shard jobs are skipped, so the run
+schedule event `lint` and the sixteen shard jobs are skipped, so the run
 spends one job; the job runs `python -m tests.evaluation --classes
 unit,integration,negative,e2e,repository`, prints the report to the log and
 uploads it as an artifact. It is **not** a required check, and it cannot be
@@ -1791,8 +1791,11 @@ that could be required is still the owner's, as is the runner cost.
 > a push started the shard legs alone. Since 2026-11-02
 > (`7afe1763974b54c220e61ab051db23a058c34bc2`) a push also carried `lint`,
 > and since 2026-11-15 (the `test_cli.py` split, which rebalanced the
-> partition to `shard: [0, 1, 2, 3, 4, 5]`) a push starts the thirteen
-> python jobs — the twelve shard legs and `lint`. The count lives in
+> partition to `shard: [0, 1, 2, 3, 4, 5]`, at
+> `f9ab26cf2556336a29d71235933ed547270aa2fd`) a push starts the thirteen
+> python jobs — the twelve shard legs and `lint` — and since 2026-12-07, when
+> the owner took the matrix to `[0, 1, 2, 3, 4, 5, 6, 7]`, seventeen — the
+> sixteen shard legs and `lint`. The count lives in
 > `.github/CI.md`; re-read it with
 > `gh api repos/gg320324492-lgtm/labcairn/branches/main/protection --jq '.required_status_checks.contexts | length'`.
 
@@ -2752,8 +2755,11 @@ made possible and which is still a human's to set.
 > else. Since 2026-11-02 (`7afe1763974b54c220e61ab051db23a058c34bc2`, the
 > commit that split `lint` out of the shard jobs) a push also carried `lint`,
 > and since 2026-11-15 (the `test_cli.py` split, which rebalanced the
-> partition to `shard: [0, 1, 2, 3, 4, 5]`) the thirteen python jobs — the
-> twelve shard legs and `lint` — are what a push starts. `.github/CI.md` is
+> partition to `shard: [0, 1, 2, 3, 4, 5]`, at
+> `f9ab26cf2556336a29d71235933ed547270aa2fd`) the thirteen python jobs — the
+> twelve shard legs and `lint` — are what a push starts; since 2026-12-07,
+> when the owner took the matrix to `[0, 1, 2, 3, 4, 5, 6, 7]`, it is the
+> seventeen python jobs — the sixteen shard legs and `lint`. `.github/CI.md` is
 > where that count is written down. The ten is left as written because it is
 > what the tree was then.
 
