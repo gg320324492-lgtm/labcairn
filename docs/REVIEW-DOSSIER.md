@@ -654,7 +654,7 @@ Stated plainly, because a dossier that lists only its strengths is a brochure.
    workspace's rounds
    (`src/labcairn/api/routes.py:1281` — `@router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])`),
    read a suggestion run's account
-   (`src/labcairn/api/routes.py:1517` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`)
+   (`src/labcairn/api/routes.py:1518` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`)
    and answer the event stream
    (`src/labcairn/api/routes.py:915` — `@router.get("/events", response_model=EventStreamPage, tags=["events"])`).
    **Nothing above establishes anything about any of that.** Phase 4's four

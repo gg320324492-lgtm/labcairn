@@ -5625,6 +5625,26 @@
     ]
    ]
   },
+  "docs/acceptance/p4-cap-7-3-7-4-2026-12-07.md": {
+   "reason": "the interface's own Chinese strings, quoted while correcting the §7.3 verdict",
+   "runs": [
+    [
+     "5c861f4beaa8a6ae",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "c10bc3efc84e32b7",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "71327be17cf2deb3",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/acceptance/review-routes-live-answers-2026-12-06.md": {
    "reason": "the built screens' own Chinese strings, quoted as evidence of what each screen drew against a live service",
    "runs": [
@@ -5857,6 +5877,31 @@
      "52d25a9e30ba94f1",
      2,
      "machine-output"
+    ]
+   ]
+  },
+  "docs/acceptance/suggestion-loop-account-three-gaps-2026-12-07.md": {
+   "reason": "the interface's Chinese strings, quoted while recording the three closed gaps",
+   "runs": [
+    [
+     "5c861f4beaa8a6ae",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "c10bc3efc84e32b7",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "71327be17cf2deb3",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "0866df5a6e28e643",
+     4,
+     "product-vocabulary"
     ]
    ]
   },
@@ -6404,6 +6449,41 @@
      "product-vocabulary"
     ],
     [
+     "926a50b98ece2667",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "9fad24e2c377ee89",
+     2,
+     "design-quotation"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "5d541b6bf3d32e8b",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3bd00a7632749f47",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "94776f81d4a5e34c",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "7c22025679d23ebf",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "9fad24e2c377ee89",
      2,
      "design-quotation"
@@ -6472,16 +6552,11 @@
      "faa3e87e26be0348",
      2,
      "project-voice"
-    ],
-    [
-     "2e9f011743981bcd",
-     2,
-     "design-quotation"
     ]
    ]
   },
   "docs/design/ui-spec-2026-12-05.md": {
-   "reason": "the interface's own Chinese strings, the plan's wording where the design quotes it, and the owner's own instruction to this design, quoted verbatim",
+   "reason": "the interface's own Chinese strings, the plan's quoted vocabulary, and the stand-in's grounds template quoted from the code",
    "runs": [
     [
      "ff0934736802c998",
@@ -7454,6 +7529,11 @@
      "product-vocabulary"
     ],
     [
+     "a6efb6612ff2ae8c",
+     8,
+     "product-vocabulary"
+    ],
+    [
      "c87b520eecb0b3c4",
      8,
      "product-vocabulary"
@@ -7921,6 +8001,11 @@
     [
      "3bd00a7632749f47",
      4,
+     "product-vocabulary"
+    ],
+    [
+     "a6efb6612ff2ae8c",
+     8,
      "product-vocabulary"
     ],
     [
@@ -11570,6 +11655,31 @@
     ]
    ]
   },
+  "src/labcairn/application/model_suggestions.py": {
+   "reason": "the stand-in's Chinese answer template and grounds prefix, product output the desk draws",
+   "runs": [
+    [
+     "4a18d6664d9a69ae",
+     15,
+     "product-vocabulary"
+    ],
+    [
+     "ea3f5affd66dc1eb",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "a6efb6612ff2ae8c",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "211d6080888e9e52",
+     6,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "src/labcairn/db/models.py": {
    "reason": "the generic version-name examples the model's comment carries",
    "runs": [
@@ -11985,6 +12095,126 @@
     ],
     [
      "5440f7424f2865bf",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "tests/test_model_suggestions.py": {
+   "reason": "the product strings the suggestion loop's own tests assert",
+   "runs": [
+    [
+     "a6efb6612ff2ae8c",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "c7f0779999cfecee",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "4a18d6664d9a69ae",
+     15,
+     "product-vocabulary"
+    ],
+    [
+     "73af77a8b26e9b5c",
+     14,
+     "product-vocabulary"
+    ],
+    [
+     "ecfff3abda49a258",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "86f8bc859472e80d",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "ecfff3abda49a258",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "86f8bc859472e80d",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "73af77a8b26e9b5c",
+     14,
+     "product-vocabulary"
+    ],
+    [
+     "5a8545684d1388c5",
+     11,
+     "product-vocabulary"
+    ],
+    [
+     "e387a8c23d81528a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "60c1621769adecbe",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "60c1621769adecbe",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "7b13fe1d57888893",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "7b13fe1d57888893",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "09b1a71aaad9e15c",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "09b1a71aaad9e15c",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
      2,
      "product-vocabulary"
     ]
@@ -14259,6 +14489,11 @@
      "product-vocabulary"
     ],
     [
+     "0866df5a6e28e643",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "c79c7a10c7662608",
      5,
      "product-vocabulary"
@@ -14716,6 +14951,26 @@
     [
      "42707079652b4ba2",
      10,
+     "product-vocabulary"
+    ],
+    [
+     "acfc4e74a650e7df",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "5c861f4beaa8a6ae",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "c10bc3efc84e32b7",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "71327be17cf2deb3",
+     4,
      "product-vocabulary"
     ],
     [
@@ -18566,6 +18821,31 @@
     [
      "328e4a2571b91339",
      4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/views/ReviewDeskView.test.tsx": {
+   "reason": "the desk's own run-record strings, asserted by its tests",
+   "runs": [
+    [
+     "836f2fa78311e7aa",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "70741f65a7ca8581",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "836f2fa78311e7aa",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "70741f65a7ca8581",
+     9,
      "product-vocabulary"
     ]
    ]

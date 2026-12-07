@@ -621,6 +621,20 @@
   text-decoration: underline;
 }
 
+/* The model's own reason, under the suggestion it belongs to. Drawn only
+ * when the model gave one; an absent reason is not an empty claim. */
+.review-desk__suggestion-grounds {
+  margin-top: var(--labcairn-space-3);
+  color: var(--labcairn-ink-2);
+  font-size: var(--labcairn-text-sm);
+}
+
+.review-desk__suggestion-grounds-label {
+  margin-right: var(--labcairn-space-2);
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
 /* Who wrote the suggestion. A stand-in's text must never be readable as
  * the model's answer, so the two sources are told apart by name. */
 .review-desk__source {
@@ -736,6 +750,11 @@
 .review-desk__run-request-source {
   color: var(--labcairn-ink-3);
   font-size: var(--labcairn-text-xs);
+}
+
+.review-desk__run-request-action {
+  color: var(--labcairn-ink-2);
+  font-size: var(--labcairn-text-sm);
 }
 
 .review-desk__run-request-outcome {

@@ -270,6 +270,67 @@ def test_classification_uses_the_status_code_and_discards_the_body() -> None:
 
 
 @pytest.mark.unit
+def test_a_status_on_the_exception_is_read_where_pydantic_ai_puts_it() -> None:
+    """``ModelHTTPError`` carries the status on itself, not on a ``response``.
+
+    **Why this is a test and not a comment.** ``_status_of`` was written for
+    ``httpx.HTTPStatusError``, which exposes ``exc.response.status_code``, and
+    the test above builds exactly that shape. But the product's real transport
+    is ``pydantic_ai``, whose ``ModelHTTPError`` has ``status_code`` on the
+    instance and **no** ``response`` attribute at all — so every real status
+    read ``None``, fell through to the class-name fallback, and landed on the
+    transient default. A 401 from MiniMax was therefore classified
+    ``provider_transient``, ``retryable=True``, ``user_action="retry"``.
+
+    **Measured before it was fixed.** One deliberate request with an invalid
+    placeholder credential against the authorised endpoint returned that
+    classification; a local 401 on the same transport showed the exception was
+    ``ModelHTTPError`` with ``status_code`` on the instance. The two shapes are
+    held apart here so neither can regress into the other's blind spot.
+    """
+    from pydantic_ai.exceptions import ModelHTTPError
+
+    redactor = Redactor([FAKE_KEY])
+
+    # The instance-shaped path: a real 401 is a credential problem, not a
+    # transient one, and the remedy is a setting, not a retry.
+    auth = classify_exception(ModelHTTPError(401, "MiniMax-M3.1-Flash", None), redactor=redactor)
+    assert auth.kind is FailureKind.PROVIDER_AUTH
+    assert auth.retryable is False
+    assert auth.user_action == "settings"
+
+    # The same shape at the statuses the closed table separates.
+    assert (
+        classify_exception(ModelHTTPError(403, "m", None), redactor=redactor).user_action
+        == "settings"
+    )
+    assert (
+        classify_exception(ModelHTTPError(402, "m", None), redactor=redactor).kind
+        is FailureKind.PROVIDER_QUOTA
+    )
+    for status in (429, 500, 503):
+        transient = classify_exception(ModelHTTPError(status, "m", None), redactor=redactor)
+        assert transient.retryable is True, status
+        assert transient.user_action == "retry", status
+    assert (
+        classify_exception(ModelHTTPError(408, "m", None), redactor=redactor).kind
+        is FailureKind.TIMEOUT
+    )
+
+    # The response-shaped path still reads, so the fix added a source rather
+    # than replacing one.
+    class _Response:
+        status_code = 401
+
+    class _HTTPStatusError(Exception):
+        response = _Response()
+
+    response_shaped = classify_exception(_HTTPStatusError("401 Unauthorized"), redactor=redactor)
+    assert response_shaped.kind is FailureKind.PROVIDER_AUTH
+    assert response_shaped.user_action == "settings"
+
+
+@pytest.mark.unit
 def test_every_failure_kind_is_reachable_and_classified() -> None:
     """No member of the closed vocabulary is left without retry semantics.
 

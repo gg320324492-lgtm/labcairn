@@ -166,6 +166,20 @@ const REQUEST_OUTCOMES: Readonly<Record<string, (attempts: number, elapsed_s: nu
     unauthorised: TEXT.review.loopRequestNotRetryable,
   }
 
+/**
+ * The remedy the service's classification names, in a reader's words.
+ *
+ * The wire carries the provider layer's `UserAction` class names — `retry`,
+ * `settings`, `none` — and a reader picks what to do from the sentence, not
+ * from the enum. A value this table does not know is drawn as it arrived
+ * rather than hidden, the same way an unknown outcome is.
+ */
+const REQUEST_ACTIONS: Readonly<Record<string, string>> = {
+  retry: TEXT.review.loopRequestActionRetry,
+  settings: TEXT.review.loopRequestActionSettings,
+  none: TEXT.review.loopRequestActionNone,
+}
+
 /** A run's own account, drawn as counts and reasons — never request text. */
 function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
   const entries = run.requests ?? []
@@ -246,6 +260,12 @@ function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
                 >
                   {outcome}
                 </span>
+                {entry.user_action !== null && entry.user_action !== undefined ? (
+                  <span className="review-desk__run-request-action">
+                    {TEXT.review.loopRequestAction}：
+                    {REQUEST_ACTIONS[entry.user_action] ?? entry.user_action}
+                  </span>
+                ) : null}
               </div>
             )
           })}
@@ -832,6 +852,16 @@ function RewriteBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
         <span className="review-desk__legend-removed">{TEXT.review.legendRemoved}</span>
         <span className="review-desk__legend-added">{TEXT.review.legendAdded}</span>
       </p>
+      {suggestion.grounds !== null &&
+      suggestion.grounds !== undefined &&
+      suggestion.grounds.trim() !== '' ? (
+        <p className="review-desk__suggestion-grounds">
+          <span className="review-desk__suggestion-grounds-label">
+            {TEXT.review.suggestionGrounds}
+          </span>
+          {suggestion.grounds}
+        </p>
+      ) : null}
     </section>
   )
 }

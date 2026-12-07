@@ -3688,6 +3688,11 @@ class ReviewSuggestionRow(Base):
     #: nothing interprets them here. Empty is a proposal standing on its own
     #: words with nothing cited — a state, not an omission.
     evidence_refs: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    #: **The model's own one-line reason for the replacement**, when the loop's
+    #: prompt got one back — stored verbatim, never written by LabCairn.
+    #: ``NULL`` is an honest absence: an answer that ignored the instruction
+    #: has no grounds, and the desk draws nothing rather than an empty claim.
+    grounds: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     __table_args__ = (

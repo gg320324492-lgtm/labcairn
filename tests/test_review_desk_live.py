@@ -78,6 +78,7 @@ SUGGESTION_FIELDS = (
     "author",
     "proposed_at",
     "evidence_refs",
+    "grounds",
 )
 
 #: The fields the contract's `ReviewDecision` declares.

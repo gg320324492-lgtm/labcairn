@@ -1187,6 +1187,7 @@ def test_the_suggest_run_record_is_readable_back_after_the_run(
             "tokens_measured",
             "detail",
             "retryable",
+            "user_action",
             "approval_id",
             "approval_spent",
         }

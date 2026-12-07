@@ -502,6 +502,9 @@ class ReviewSuggestionBody(Result):
     new_text: str
     author: str = Field(min_length=1)
     evidence_refs: tuple[str, ...] = ()
+    #: The model's own one-line reason, when it gave one. Absent means the
+    #: answer carried no reason; nothing fills it on the caller's behalf.
+    grounds: str | None = None
 
 
 class ReviewDecisionBody(Result):
