@@ -2,8 +2,9 @@
 
 **Ticket:** LC-P4-MS (Phase 4 multi-source learning), the G3-1..G3-4
 evidence slots.
-**Date:** 2026-12-08.
-**Tree:** `f4788996` (`main`), Windows 11 Pro, the project's `.venv`.
+**Date:** 2026-12-08, extended later the same day.
+**Tree:** `f4788996` (`main`) for §1–§5; `2c712db0` (`main`) for §2.3–§2.5.
+Windows 11 Pro, the project's `.venv`.
 **Status:** local evidence only. No push, no pull request, no CI run. No
 material left the machine; no model request was made.
 
@@ -13,6 +14,13 @@ exercise fills each G3 slot. This record runs them against the material
 the library actually holds, and reports what each slot now has and what it
 still lacks. It does not rewrite the skeleton's verdicts; it gives each a
 dated pointer.
+
+**The extension.** §2.3 first said the library holds no meeting text and
+the slot was two of three. The owner pointed at the meeting records another
+project on this machine already keeps, one export was desensitised and
+ingested, and §2.3–§2.5 now carry the measurement — together with the
+ledger gap the exercise turned up (§2.4). §1–§5 are the first pass and are
+not rewritten.
 
 ## 1. The two stores, and why there are two
 
@@ -80,19 +88,139 @@ library (84 images), not a slide deck with a script. §8.3's four kinds are
 therefore exercised for two of four, and the two that are missing are
 missing from the material, not from the reader.
 
-### 2.3 Meeting text — not exercised, and the reason is the material
+### 2.3 Meeting text — exercised on a transcript the group already held
 
-**The library holds no meeting text and no transcript.** A search of
+**The library holds no meeting text, and the material came from the group's
+own meeting system instead.** A search of
 `E:/labcairn-local/materials-library/` for meeting, transcript and the
 Chinese words for a meeting record returns nothing; its 230 files are 193
-`.docx`, 34 `.pdf`, one `.pptx` and data packages. The work order's §5.3
-exercise needs "a transcript or organised-text file", and none exists to
-name.
+`.docx`, 34 `.pdf`, one `.pptx` and data packages. The owner pointed at the
+meeting records another project on this machine already keeps, one export
+was taken from it, and **that export is the material this section is about**.
 
-**So G3-1 is two of three.** The two kinds the material supports are
-exercised end to end with provenance; the third has no source to exercise.
-A slot filled two-thirds is not filled, and this record does not call it
-one.
+**The export is desensitised before it enters anything.** The driver
+`E:/labcairn-local/materials-library/meetings/prepare-274.py` maps each
+speaker the export names to a role label (three labels, `speaker-a` to
+`speaker-c`), replaces eight name-shaped strings wherever they occur in the
+text, and writes two containers:
+
+| container | bytes | sha256 | Han characters | real names present |
+|---|---:|---|---:|---|
+| `meeting-274-desensitised.srt` | 7,851 | `2e0c3880…300b50ae` | 1,523 | **none** |
+| `meeting-274-desensitised.md` | 6,408 | `a2bc8058…30656fc6` | 1,523 | **none** |
+
+The cue count is 44 in both, and the speaker labels in both are exactly
+`[speaker-a]`, `[speaker-b]`, `[speaker-c]`. The names were checked by
+searching the index for all eight of them after the ingest: **eight
+queries, zero hits** — the index holds no name to find.
+
+**Both containers were ingested through the product's own route**, into the
+re-walk workspace's scratch copy (`E:/labcairn-local/meeting-g3-scratch-20261208`,
+a copy of `pilot-g1-rewalk-2026-12-08/ws` made so the walked store is not
+written to):
+
+| container | route | status | records | of which | limitations |
+|---|---|---|---:|---|---:|
+| Markdown | `POST /meeting/ingest` | **201** | 44 | 44 paragraph, 0 entry | 0 |
+| SRT | `POST /meeting/ingest` | **201** | 44 | 44 entry, 0 paragraph | 0 |
+
+The Markdown rows carry `record_format: "paragraph"` and
+`timestamp_label: null` — a Markdown container has no timestamps to keep,
+which is a fact about the container and not about the reader. The SRT rows
+carry `record_format: "entry"` and the cue's own timestamp, and **the two
+containers are two files**: 88 rows, two source hashes, and a hit says
+which one it was read from.
+
+**Search returned hits, and each hit carries its address.** Queries were
+three characters or longer because the trigram index has a floor — a
+shorter term returns nothing, which is the index refusing rather than
+widening:
+
+| query length | hits | of which entry | of which paragraph |
+|---|---:|---:|---:|
+| three characters (four different terms) | 14, 8, 6, 4 | half each | half each |
+| one or two characters | **0** | — | — |
+
+A representative hit, verbatim from the route:
+
+```
+record_format   entry
+record_index    8
+timestamp_label 00:00:43,110
+locator_json    {"locator_kind": "meeting", "record_format": "entry",
+                 "record_index": 8, "timestamp": "00:00:43,110"}
+```
+
+So the record is findable **and** the hit points at the cue it came from —
+the same acceptance §2.1 and §2.2 were measured against, now on a
+timestamped container as well as an organised one. The `paragraph` hit for
+the same words carries the same `record_index` and a null timestamp, which
+is what distinguishes the two containers' rows.
+
+**What this section does not claim.** The transcript is one meeting of the
+group's, desensitised by a hand-written map of the three speakers and eight
+names — a map that raises `KeyError` on a speaker it does not know, so an
+unmapped speaker is a failure and not a silent leak, but a name the map
+does not list would not be caught by it. The count of names the export
+carried is the count the map was written from.
+
+### 2.4 The ledger cannot hold these two kinds, and the ingest says so
+
+**A second path over the same files fails, and the failure is two walls
+deep.** `sources ingest` reads everything under the workspace's source
+roots into the evidence ledger; run over a workspace holding the SRT and
+the deck, it reports both as failed:
+
+```
+failed  meeting-274-desensitised.srt: TypeError: no row shape for MeetingTextLocator
+failed  <the deck>.pptx: TypeError: no row shape for PptxLocator
+```
+
+The first wall is `to_text_row` (`src/labcairn/material/ingest.py:316`): it
+dispatches on the concrete locator type and has branches for `pdf`, `text`,
+`csv`, `xlsx` and `docx` only. The two locator kinds P4-MS added —
+`pptx` and `meeting` — are read by their own adapters and indexed by their
+own indexes, and neither reaches the ledger.
+
+The second wall is the schema, and it would stop a fix at the first wall:
+the ledger's vocabularies were never widened. Read from a workspace
+initialised at schema `0037`:
+
+```
+sources.kind            IN ('pdf','markdown','text','csv','xlsx','docx','other')
+source_texts.locator_kind IN ('pdf','text','csv','xlsx','docx')
+```
+
+`meeting_text` and `pptx` are absent from the first, and `pptx` and
+`meeting` from the second — the last widening was `0009_docx_locator.py`,
+which added `docx` and the five DOCX columns and widened the four shape
+checks to say the DOCX columns are NULL. Nothing since has touched either
+vocabulary. **So the gap is not a missing branch; it is a missing branch
+and a migration**, and the command's own report names the first wall while
+the second is invisible until the first is crossed.
+
+**This is recorded, not repaired.** It is a code change with a schema
+migration behind it, and it is outside a card about running exercises. What
+it costs the exercises is nothing: the meeting and deck routes read through
+the `source.read` gate and their own indexes, so §2.2 and §2.3 were
+exercised without the ledger. What it costs the product is that material
+in either kind **cannot be bound to a task**, and `task create` refuses on
+exactly that: over the SRT alone it exits **3** with
+`refused (material_incomplete): 1 file(s) of the supplied material could not
+be read … meeting-274-desensitised.srt (TypeError: no row shape for
+MeetingTextLocator)`, while `sources ingest` over the same file exits **0**
+with `failed 1` in its report. Two commands, one file, two exit statuses.
+
+### 2.5 G3-1 closes on the material, not on the ledger
+
+**All three source kinds are now exercised end to end with provenance**:
+the trajectory index (§2.1), the deck index (§2.2) and the meeting index
+(§2.3). The route, the reader, the index and the provenance work for each.
+
+The ledger gap of §2.4 is a separate property — *material can be bound to a
+task* — and it holds for the three kinds the ledger admits and fails for the
+two P4-MS added. G3-1 asks whether the source kinds are retrievable by
+source, and they are.
 
 ## 3. G3-2 — raw material to guidance rule is traceable
 
@@ -179,20 +307,21 @@ aim the refusal at, which is why the live arm is missing.
 
 | slot | before | now | what is missing |
 |---|---|---|---|
-| G3-1 | UNKNOWN — no indexed source | **two of three kinds exercised** with provenance | meeting text: the library holds none |
+| G3-1 | UNKNOWN — no indexed source | **all three kinds exercised** with provenance (§2.1, §2.2, §2.3) | nothing in the retrieval; the ledger cannot bind the two P4-MS kinds (§2.4) |
 | G3-2 | UNKNOWN | **walked** on one rule; 32 of 63 source keys resolve into the index | the 31 `rv-*` keys the index does not carry |
 | G3-3 | UNKNOWN | **walked** — the published rule is served to all four projects | — |
 | G3-4 | UNKNOWN | **witnessed in the suite**; not measurable live | a store holding a candidate, and a surface that makes one |
 
-**G3-1 does not close, and the reason is not the product.** The route, the
-index, the ingest and the provenance all work; one of the three source
-kinds has no material to be read from. A slot that needs three sources and
-has two is two-thirds measured, and calling it filled would be the record
-lying about the measurement.
+**G3-1 closes on the retrieval, and the ledger gap is a separate
+property.** Each of the three source kinds was ingested and searched on
+real material, and every hit carried its own address — a paragraph locator,
+a slide-and-object address, a cue with its timestamp. The property that
+does not hold is *material can be bound to a task* for the two kinds P4-MS
+added, and §2.4 records it with the two walls that stop it.
 
 ## 7. How to re-run
 
-Read-only except for the scratch copy:
+Read-only except for the scratch copies:
 
 ```
 # the trajectory exercise, on the re-walk workspace
@@ -205,6 +334,18 @@ node <driver> shell/src/manuscript-import.mjs <workspace> <deck path>
 POST /ppt/ingest  {"project_id": "...", "root_id": "source:0", "resource_key": "<deck name>"}
 GET  /ppt/search?q=Ultrasonic&project_id=...
 
+# the meeting exercise, on the scratch copy of the re-walk store
+E:/labcairn-local/materials-library/meetings/prepare-274.py      # writes the two containers
+labcairn --workspace E:/labcairn-local/meeting-g3-scratch-20261208 serve --port 8010
+POST /meeting/ingest  {"project_id": "...", "root_id": "source:0",
+                       "resource_key": "meeting-274-desensitised.srt"}
+GET  /meeting/search?q=<three characters>&project_id=...
+
+# the ledger gap, on a fresh workspace holding one SRT
+labcairn init  (in the empty directory)
+labcairn task create ...            # exits 3, material_incomplete
+labcairn sources ingest             # exits 0, with "failed 1" in its report
+
 # the rule exercises, on a copy of the pilot store
 cp E:/labcairn-local/pilot-ws/labcairn.db <scratch>/labcairn.db
 POST /guidance/rules/<id>/publish  {"user_id": "pilot-mentor"}
@@ -215,7 +356,8 @@ The scratch drivers and the HTTP responses live under the local run area,
 outside the repository. This record carries ids, digests, counts and
 locators — no material sentence and no rule statement.
 
-**What this record does not do.** It does not ingest meeting material
-(there is none), does not create a candidate (no surface makes one), and
-does not re-measure the rule memory's counts, which the inventory
+**What this record does not do.** It does not create a candidate (no
+surface makes one), does not repair the ledger gap of §2.4 (a code change
+with a migration behind it), and does not re-measure the rule memory's
+counts, which the inventory
 `rule-memory-and-skills-provenance-2026-12-07.md` owns.

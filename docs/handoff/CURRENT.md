@@ -75,6 +75,33 @@
   before and after), and an uninstall that keeps the per-user workspace and
   its digest. **What this does not do is judge the design**: G1-2 stays
   PENDING.
+- **G3-1 closed, and closing it turned up a real gap in the ledger.** The
+  record said the library holds no meeting text, so the slot was two of
+  three. The owner pointed at the meeting records another project on this
+  machine already keeps; one export was desensitised outside the checkout
+  (`E:/labcairn-local/materials-library/meetings/prepare-274.py`: three
+  speaker labels, eight name-shaped strings replaced, two containers at
+  7,851 and 6,408 B with 1,523 Han each and no real name in either), then
+  ingested through `POST /meeting/ingest` into a scratch copy of the
+  re-walk store — **201 twice, 44 records each**, 44 paragraphs from the
+  Markdown and 44 timestamped entries from the SRT, and searches returned
+  hits carrying `record_index` and `timestamp_label 00:00:43,110`. Eight
+  queries for the eight real names returned zero hits. **The ledger gap the
+  exercise found**: `sources ingest` cannot hold either P4-MS kind —
+  `to_text_row` (`src/labcairn/material/ingest.py:316`) has no branch for
+  `PptxLocator` or `MeetingTextLocator`, and behind it the schema never
+  widened (`sources.kind` still stops at `docx`, `source_texts.locator_kind`
+  at `docx`; the last widening was `0009_docx_locator.py`). The two commands
+  disagree about the same file: `task create` exits **3**
+  (`material_incomplete`), `sources ingest` exits **0** with `failed 1` in
+  its report. **Recorded, not repaired** — it needs a migration, and it is
+  outside a card about running exercises. Both are in
+  `docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md` §2.3–§2.5, and
+  the skeleton's G3-1 verdict now reads exercised for all three kinds.
+- **The full local suite found one red, and it was real**: prettier had five
+  files to reformat (the new `screenWords.test.ts` and four view tests),
+  which `test_readme_accuracy.py` caught by running `pnpm format:check`.
+  Reformatted; the file then passes alone and the web suite is 607 green.
 
 
 ## 2026-12-07 (the rule memory, and the template nobody recorded) — the corpora were real, the record was not

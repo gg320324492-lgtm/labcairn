@@ -134,7 +134,8 @@ describe('the words the screens ship', () => {
     // A code comparison is not a text node, however many `<` and `>` it has.
     expect(sentencesIn('sample.tsx', 'const y = a > b < c ? left : right\n')).toHaveLength(0)
     // An aria-label is spoken to a reader, so it is read too.
-    expect(sentencesIn('sample.tsx', 'const z = <p aria-label="Read from the service." />\n'))
-      .toHaveLength(1)
+    expect(
+      sentencesIn('sample.tsx', 'const z = <p aria-label="Read from the service." />\n'),
+    ).toHaveLength(1)
   })
 })
