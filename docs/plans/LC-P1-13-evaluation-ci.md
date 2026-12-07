@@ -309,8 +309,12 @@ recorded in §8.
 1. **The trigger.** Keep the weekly schedule (implemented), move it to
    `push` on `main` so every merge gets a report, or accept option B and
    spend about seventeen minutes of pull-request wall clock. Only B can ever be a
-   required check.
-2. **The cadence**, if the schedule stays.
+   required check. **Decided 2026-12-07: the weekly schedule stays.** No
+   pull-request wall clock is spent, and the report is what the schedule
+   is for.
+2. **The cadence**, if the schedule stays. **Decided 2026-12-07:
+   `17 3 * * 1` stays** — Mondays at 03:17 UTC, the off-minute and the
+   weekly period kept as written.
 3. **Whether the job's artifact and log are enough**, or the report should
    be published somewhere a human reads it.
 4. **Whether the runner cost is acceptable** — about 65 minutes of Ubuntu

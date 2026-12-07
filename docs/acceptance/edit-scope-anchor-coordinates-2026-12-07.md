@@ -3,8 +3,8 @@
 **Ticket:** measurement requested by the G1-1 pilot walk's Serious section
 (`LC-P4-PILOT-G1-1-agent-participant-2026-12-07.md`).
 **Date:** 2026-12-07.
-**Tree:** `62955cf2` (this worktree, `claude/blissful-wu-fffbfe`). Read-only
-measurement; no file under `src/` was changed.
+**Tree:** `62955cf2` for the measurement; the fix landed at `f0272aa0`, and
+§8 records it.
 **Method:** the code path was read end to end, then a minimal reproduction
 (`E:\labcairn-local\tmp\edit_scope_coordinates.py`, outside the repository)
 drove the reader, the seam and the substitute suggestion source over one
@@ -27,6 +27,8 @@ The conversion itself is not disputed anywhere in the tree:
   the check converts the anchor to the seam's vocabulary before comparing;
 * `drafts.py:120-127` documents `ApprovedEdit.paragraph` as *"the 1-based
   ordinal of a `w:p` in document order — the numbering `read_document` uses"*.
+  **The second clause of that sentence is false** — `read_document` counts
+  from 0 — and it is corrected in §8.
 
 What is broken is the producer of that 1-based number.
 
@@ -157,3 +159,65 @@ substitute, so a future real-model run inherits it too).
   section 3. No file under the repository was written.
 * Pilot record read: `LC-P4-PILOT-G1-1-agent-participant-2026-12-07.md`
   §3 (quality row) and §5 Serious.
+
+## 8. The fix, as landed — `f0272aa0`
+
+**The measurement found two more boundaries with the same defect**, so the
+fix is four expressions, not two. Every one of them is a place where a
+0-based number from the chain met a 1-based reader.
+
+| boundary | before | after |
+| --- | --- | --- |
+| `ProviderSuggestionSource._wrap` | `paragraph = event.anchor_paragraph or 1` | `anchor_index = event.anchor_paragraph or 0`; `paragraph = anchor_index + 1`; `old_text` from `_paragraph_text(anchor_index, …)` |
+| `SubstituteSuggestionSource.__call__` | same expression, `self._paragraphs[paragraph - 1]` | same conversion; `old_text` from `self._paragraphs[anchor_index]` |
+| `read_review_opinions` | `anchor_paragraph=event.anchor_paragraph` | `None` stays `None`, else `event.anchor_paragraph + 1` |
+| `response_table._location_cell` | `paragraph {opinion.anchor_paragraph}` | `paragraph {opinion.anchor_paragraph + 1}` |
+
+**Why the second and third are the same defect and not a scope creep.**
+`web/src/views/reviewContract.ts:98,191` documents `anchor_paragraph` as
+1-based and joins it to the manuscript read's `index` by equality, and
+`docs/plans/LC-P4-CAP-review-api-contract.md:140` promises the same. The
+service served the stored 0-based number, so the desk's scroll-sync matched
+only where both numbers happened to agree — never, since no manuscript
+paragraph is numbered 0. `tests/test_review_api.py`'s own witness asserted
+`anchored & indexes`, a set *intersection*, which is satisfied by any one
+accidental agreement; it now names, per located opinion, the paragraph the
+anchor's text was cut from.
+
+The response table is the deliverable's own rendering: it printed
+`paragraph 0` in the Location cell beside a Suggestion cell naming
+`paragraph 1` for the same opinion, because `OpinionEntry` carries the
+chain's number verbatim and the renderer did not convert. The field's
+docstring now says 0-based; the display converts.
+
+**The docstring corrected.** `ApprovedEdit.paragraph` claimed
+`read_document` numbers paragraphs the same way. It does not, and the
+sentence is what let the two spellings drift; it now states both
+coordinates and says the conversion is the caller's.
+
+### The witnesses, and their mutations
+
+Each was run with the fix in place, then with the old expression restored,
+then restored from a copy (not `git checkout`).
+
+| witness | holds | mutation | result |
+| --- | --- | --- | --- |
+| `test_model_suggestions.py::test_a_source_lands_the_edit_on_the_paragraph_the_anchor_names` | both sources, anchor at 0-based 3, emit `paragraph == 4` and the fourth paragraph's text | old `or 1` expression in both sources | **red** — `assert 3 == 4`, and `old_text` came from the third paragraph |
+| `test_review_api.py::test_the_manuscript_is_read_in_the_anchor_numbering` | the served anchor is a paragraph the manuscript read names, and its text sits in that paragraph | `anchor_paragraph=event.anchor_paragraph` | **red** — `assert 0 in {1, 2, 3}` |
+| `test_binding_loop.py::test_the_response_table_prints_the_paragraph_a_person_counts` | the Location cell prints `paragraph 1`, not `paragraph 0`, and agrees with the row's Suggestion cell | the raw field in the cell | **red** — the cell rendered `resolved, paragraph 0` beside `paragraph 1, by substitute-model` |
+
+**What is still not done.** Section 6 item 4 — a re-walk of the G1-1 path
+so the `edit_scope` failure is *observed* passing on the pilot paper — has
+not run. The fix is measured on fixtures and on the reproduction's own
+numbers; the pilot record's `expected 8, actual 7` stands as the evidence
+that the defect was real, and the re-walk is what would show it gone on
+that material. Until it runs, this record claims the conversion is correct,
+not that the pilot paper's round is green.
+
+**Not a green run.** `tests/test_model_suggestions.py`,
+`tests/test_quality_checks.py`, `tests/test_binding_loop.py`,
+`tests/test_review_api.py`, `tests/test_review_desk_live.py`,
+`tests/test_apply_cancel_recover.py` and
+`tests/test_recovery_quality_api.py` ran together: **121 passed** at
+`f0272aa0`, local only, with `--basetemp` outside the repository. No CI run
+was started for it.

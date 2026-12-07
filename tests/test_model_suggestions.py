@@ -414,7 +414,7 @@ def test_a_source_lands_the_edit_on_the_paragraph_the_anchor_names() -> None:
         "The third paragraph.",
         "The paragraph the advisor commented on.",
     )
-    event = _template_event("请补充数据来源。", "the advisor commented on")
+    event = _template_event("Please cite the source of this value.", "the advisor commented on")
     event = dataclasses.replace(event, anchor_paragraph=3)
 
     substitute = SubstituteSuggestionSource()
