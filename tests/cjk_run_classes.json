@@ -5625,6 +5625,26 @@
     ]
    ]
   },
+  "docs/acceptance/p4-cap-7-3-7-4-2026-12-07.md": {
+   "reason": "the interface's own Chinese strings, quoted while correcting the §7.3 verdict",
+   "runs": [
+    [
+     "5c861f4beaa8a6ae",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "c10bc3efc84e32b7",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "71327be17cf2deb3",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/acceptance/review-routes-live-answers-2026-12-06.md": {
    "reason": "the built screens' own Chinese strings, quoted as evidence of what each screen drew against a live service",
    "runs": [
