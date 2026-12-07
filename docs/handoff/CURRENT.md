@@ -1,6 +1,39 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-08 (the seam writes across runs, and the packaged build has no interface) — the UI is in the tree and in no installer
+
+- **The edit seam now names a sequence of plain runs, not one run** (`bad6657d`).
+  A sentence a host split into a bold lead, a plain middle and an italic tail
+  is located as one passage; the boundary still refuses where it must, and
+  `test_a_passage_whose_boundary_cuts_a_run_is_still_refused` holds that.
+- **The `w:del`/`w:moveFrom` guard is not dead code, and it now has a
+  witness** (`268e3c80`). A deletion wrapping an insertion carries `w:t`, so
+  the `w:t`-only rule does not exclude it; the run appears in neither view,
+  and deleting the ancestor check let the seam plan an edit into it. The new
+  witness is the only one that fails under that mutation.
+- **G1-1's five findings are all fixed, and the gate is still PENDING.** The
+  record carries a dated table naming the commit for each
+  (`docs/acceptance/LC-P4-PILOT-G1-1-agent-participant-2026-12-07.md` §6);
+  the verdict paragraph is left as the walk measured it.
+- **The UI is complete by its own plan and absent from every installer.**
+  ui-spec §11's nine steps are all in `web/src` — router, top bar, the two
+  overlays, the four screens, the outline, the U-key undo, the per-change
+  preview, the multi-source workspace — and `web/src` measures 143 files,
+  32 with Han, 6,487 Han characters. **The newest installer is
+  `native-surface-20261205`, and its `resources/web-dist` carries 0 Han
+  characters and none of `top-bar`, `settings` or `#/manuscripts`.** The
+  checkout's own `web/dist` is from 2026-12-06 15:29, before the outline,
+  the multi-source workspace and the suggestion grounds landed. **No exe
+  carries the interface the owner asked for**, which is the one real code
+  gap left in Phase 4.
+- **The remaining gaps are three, and none of them is "write the UI"**:
+  build and drill a package that carries it; re-walk G1-1 now that its five
+  findings are fixed; and settle which phase vocabulary the rail reports
+  (ui-spec §7.2 — the service writes `import`/`suggest`/`apply`/`export`,
+  while the plan names eight, three of which have no writer).
+
+
 ## 2026-12-07 (the rule memory, and the template nobody recorded) — the corpora were real, the record was not
 
 - **The material library is intact**: `E:/labcairn-local/materials-library/`,

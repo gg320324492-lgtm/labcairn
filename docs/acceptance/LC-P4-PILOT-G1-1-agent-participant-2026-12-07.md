@@ -218,6 +218,23 @@ derivative (mode `substitute`), a human's usability judgement (G1-2), or
 a successful delivery-centre export. **The participant was an agent, and
 G1-2 remains PENDING.**
 
+**The verdict stands as written; the three findings under it were fixed
+the same day.** The paragraph above is a snapshot of the tree this walk
+ran on, and it is not rewritten. A reader planning the next walk needs to
+know what has moved since:
+
+| Finding (§5) | Fixed by | What it means for a re-walk |
+|---|---|---|
+| the export cannot read this paper | `3fb7042c` — the export passes `MAX_EXPORT_ARTEFACT_BYTES` (64,000,000) on all three reads instead of the capability's 1,000,000-byte default | the delivery-centre leg no longer refuses on size; the four deliverables are reachable |
+| no public surface creates the round | `bfa82d3f` — a `papers` command group (`grant-add`, `project-add`, `version-add`, `feedback-record`) | §7 step 3 is no longer a manual out-of-band step |
+| the default policy does not permit the round | the runbook's Step 0, and the policy-gap review §3 | §7 step 4 becomes a documented preparation rather than a discovery |
+| `edit_scope` disagrees with the anchor | `f0272aa0` — the 0-based reader index is converted at every boundary that needs the seam's 1-based ordinal | the check should pass where it failed at paragraph 7 vs 8 |
+| the seam rewrites one paragraph in four | `bad6657d` — an edit now names an unbroken sequence of plain runs | the two `text_not_located` handovers should locate; `paragraph_holds_no_plain_run` may still refuse, and that is the seam's stated limit |
+
+**None of the five makes G1-1 PASS by itself.** The gate asks for a walked
+path on real material, and the walk that would answer it is the one this
+table unblocks, not this table.
+
 ## 7. Manual out-of-band steps
 
 Counted here because the runbook's trial measures include "the count of
