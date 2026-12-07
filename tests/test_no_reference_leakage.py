@@ -1580,6 +1580,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/app/strings.ts": 22,
     "web/src/app/workbench.test.tsx": 2,
     "web/index.html": 7,
+    "web/src/app/screenWords.test.ts": 4,
     "web/src/styles/views/delivery.css": 5,
     "web/src/styles/views/import.css": 4,
     "web/src/styles/views/manuscripts.css": 4,

@@ -19474,6 +19474,16 @@
      "product-vocabulary"
     ]
    ]
+  },
+  "web/src/app/screenWords.test.ts": {
+   "reason": "the interface's own words, used as the detector's samples",
+   "runs": [
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ]
+   ]
   }
  }
 }
