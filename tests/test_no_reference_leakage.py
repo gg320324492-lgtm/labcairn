@@ -1508,6 +1508,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "tests/test_version_alignment.py": 11,
     "docs/acceptance/LC-P3-05-clean-windows-drill-2026-11-20.md": 4,
     "docs/acceptance/the-suggestion-carries-its-evidence-2026-12-02.md": 5,
+    "docs/acceptance/suggestion-loop-account-three-gaps-2026-12-07.md": 9,
     "docs/acceptance/LC-P3-08-review-2026-11-22-1.md": 11,
     "docs/acceptance/LC-P3-08-review-2026-11-22-readerB.md": 5,
     "docs/plans/PHASE_4-execution-plan.md": 27,

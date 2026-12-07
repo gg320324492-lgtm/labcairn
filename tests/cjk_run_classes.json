@@ -5860,6 +5860,31 @@
     ]
    ]
   },
+  "docs/acceptance/suggestion-loop-account-three-gaps-2026-12-07.md": {
+   "reason": "the interface's Chinese strings, quoted while recording the three closed gaps",
+   "runs": [
+    [
+     "5c861f4beaa8a6ae",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "c10bc3efc84e32b7",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "71327be17cf2deb3",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "0866df5a6e28e643",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/acceptance/the-suggestion-carries-its-evidence-2026-12-02.md": {
    "reason": "the execution design's advice-basis and evidence-entry rule, quoted from the plan's own wording",
    "runs": [
