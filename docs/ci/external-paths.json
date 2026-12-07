@@ -1054,6 +1054,30 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261208",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261208/LabCairn Setup 0.1.0.exe",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/dist/v0.1.0",
       "expectation": "present",
       "kind": "material",
@@ -1293,6 +1317,66 @@
       ],
       "sites": [
         "docs/acceptance/g5-review-records.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208/LabCairn.exe",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208/resources/shell-env.json",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208/resources/web-dist",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/uprofile-20261208",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
       ]
     },
     {

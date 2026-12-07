@@ -33,8 +33,18 @@
   the multi-source workspace and the suggestion grounds landed. **No exe
   carries the interface the owner asked for**, which is the one real code
   gap left in Phase 4.
-- **The remaining gaps are three, and none of them is "write the UI"**:
-  build and drill a package that carries it; re-walk G1-1 now that its five
+- **The interface now has an installer**
+  (`docs/acceptance/packaged-ui-2026-12-08.md`). The package at
+  `E:\labcairn-local\dist\packaged-ui-20261208\LabCairn Setup 0.1.0.exe`
+  (sha256 `39156c7d…`, 354,578,387 B, built from the clean tree at
+  `012cae0b`) carries a `resources/web-dist` byte-identical to the tree's
+  `web/dist`: **5,925 Han characters**, `top-bar` 7, `settings` 32,
+  `#/manuscripts` 1, `outline` 10. Installed and launched, its window
+  rendered the import, manuscript and review screens against a live service
+  at `http://127.0.0.1:55873`. Signed off only as far as that record goes:
+  no screenshot, no graceful quit, no uninstall, and two routes not opened.
+- **The remaining gaps are two, and none of them is "write the UI"**:
+  re-walk G1-1 now that its five
   findings are fixed; and settle which phase vocabulary the rail reports
   (ui-spec §7.2 — the service writes `import`/`suggest`/`apply`/`export`,
   while the plan names eight, three of which have no writer).
