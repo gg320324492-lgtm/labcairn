@@ -645,6 +645,26 @@ def test_a_non_retryable_failure_is_not_retried_and_falls_back(
     assert run.model_id == SUBSTITUTE_AUTHOR, "the run row names the model that answered"
     assert run.suggestions_recorded == 2, "the substitute answered both opinions"
     assert run.stopped_reason is None
+    # **The classification's remedy travels with the retryability.** A 401 is
+    # not retryable, and retrying is not what the reader should do about it:
+    # the credential or the endpoint has to change first. The stored entry
+    # carries the class name, not a sentence, and it survives the row — a
+    # reader who asks the run afterwards is told what to do, not only that
+    # the failure was final.
+    failed = [entry for entry in run.requests if entry.outcome == "failed"]
+    assert failed, "the real model's refusal is recorded, not papered over"
+    assert failed[0].retryable is False
+    assert failed[0].user_action == "settings", (
+        "an auth rejection's remedy is a settings change, and the entry carries it"
+    )
+    stored_failed = [
+        entry
+        for entry in read_suggestion_run(commented.context, "run-auth-1").requests
+        if entry.outcome == "failed"
+    ]
+    assert stored_failed[0].user_action == "settings", (
+        "the remedy is read back from the stored request record"
+    )
 
 
 def test_spent_retries_fall_back_to_a_labelled_substitute(

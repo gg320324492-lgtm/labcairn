@@ -601,6 +601,13 @@ class SuggestionRequestEntry(Result):
     #: A class name, never prose: the refusal's reason or the failure's kind.
     detail: str
     retryable: bool | None
+    #: The remedy the failure's classification names — ``retry``, ``settings``
+    #: or ``none``, the provider layer's ``UserAction`` values as class names,
+    #: never prose. ``None`` when the run answered, or when the record predates
+    #: the field: whether a failure can be retried says what happened, and this
+    #: says what a reader can do about it, so neither is inferred from the
+    #: other.
+    user_action: str | None = None
     #: The approval this request spent, when the run recorded which.
     approval_id: str | None
     #: Whether an approval was consumed for this opinion's request.
@@ -790,6 +797,7 @@ def _entry_from_record(record: Mapping[str, object], *, mode: str) -> Suggestion
     outcome = str(record.get("outcome", ""))
     approval_id = record.get("approval_id")
     retryable = record.get("retryable")
+    user_action = record.get("user_action")
     return SuggestionRequestEntry(
         feedback_id=str(record.get("feedback_id", "")),
         source=str(record.get("source", "")),
@@ -800,6 +808,7 @@ def _entry_from_record(record: Mapping[str, object], *, mode: str) -> Suggestion
         tokens_measured=_measured_int_or_zero(record, "tokens_measured"),
         detail=str(record.get("detail", "")),
         retryable=None if retryable is None else bool(retryable),
+        user_action=None if user_action is None else str(user_action),
         approval_id=None if approval_id is None else str(approval_id),
         approval_spent=_approval_spent(mode, outcome, approval_id),
     )
@@ -1246,6 +1255,7 @@ class SuggestionLoop:
                     tokens_measured=spent.measured,
                     detail=failure.kind.value,
                     retryable=failure.retryable,
+                    user_action=failure.user_action,
                     approval_id=approval_id,
                 )
             )
@@ -1517,6 +1527,7 @@ def _entry(
     tokens_measured: int = 0,
     detail: str = "",
     retryable: bool | None = None,
+    user_action: str | None = None,
     approval_id: str | None = None,
 ) -> dict[str, object]:
     """One request entry: counts, class names, and the opinion's id.
@@ -1537,6 +1548,13 @@ def _entry(
     are named apart because the reader has to be able to tell a measurement
     from a count of characters: an entry whose tokens were all measured
     says so, and one whose transport reported nothing says that too.
+
+    **``retryable`` and ``user_action`` answer different questions.** The
+    first says whether trying again could work; the second says what to do
+    about it, in the provider layer's closed vocabulary (``retry``,
+    ``settings``, ``none``). Both are class names and neither is prose: the
+    words a reader acts on belong to the interface, and a stored sentence
+    would pin one language into the record.
     """
     record: dict[str, object] = {
         "feedback_id": event.feedback_id,
@@ -1550,6 +1568,8 @@ def _entry(
     }
     if retryable is not None:
         record["retryable"] = retryable
+    if user_action is not None:
+        record["user_action"] = user_action
     if approval_id is not None:
         record["approval_id"] = approval_id
     return record

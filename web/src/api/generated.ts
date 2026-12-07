@@ -1208,6 +1208,7 @@ export type SuggestionRequestEntry = {
   tokens_measured: number
   detail: string
   retryable: boolean | null
+  user_action?: string | null
   approval_id: string | null
   approval_spent: boolean
 }

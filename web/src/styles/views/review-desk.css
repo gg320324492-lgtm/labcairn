@@ -738,6 +738,11 @@
   font-size: var(--labcairn-text-xs);
 }
 
+.review-desk__run-request-action {
+  color: var(--labcairn-ink-2);
+  font-size: var(--labcairn-text-sm);
+}
+
 .review-desk__run-request-outcome {
   padding: var(--labcairn-space-1) var(--labcairn-space-2);
   border: var(--labcairn-border);
