@@ -78,6 +78,21 @@ from labcairn.security.capabilities import CapabilityId
 if TYPE_CHECKING:
     from labcairn.papers.binding import BindingOpened, CancelCheck
 
+#: The largest artefact one export may read back.
+#:
+#: **A different question from the manuscript ceiling, on purpose.** The export
+#: reads back the drafts the product itself wrote, through ``fs.read``; the
+#: manuscript ceiling (:data:`~labcairn.security.capabilities.MAX_SOURCE_READ_BYTES`,
+#: 96,000,000 bytes) bounds *supplied* material and is deliberately not a licence
+#: to pull that many artefact bytes into memory on one read. The artefact door's
+#: own registry admits at most 64,000,000 bytes
+#: (:class:`~labcairn.security.capabilities.FsReadArgs`), and that is the number
+#: here: the most an artefact read can ever be approved at, and still below the
+#: manuscript ceiling. Measured on the G1-1 pilot (2026-12-07): the marked draft
+#: is 8,806,259 bytes, and the capability's default of 1,000,000 refused the
+#: export with ``limits_exceeded`` before a byte was read.
+MAX_EXPORT_ARTEFACT_BYTES: Final[int] = 64_000_000
+
 __all__ = [
     "ApplyReviewRequest",
     "CancelCheck",
@@ -1209,7 +1224,9 @@ def export_deliverables(
     from labcairn.reports.response_table import render_response_table_markdown
 
     _require_project(context, request.project_id)
-    dossier = read_artifact(context, request.dossier_artifact_id)
+    dossier = read_artifact(
+        context, request.dossier_artifact_id, max_bytes=MAX_EXPORT_ARTEFACT_BYTES
+    )
     if dossier.receipt.kind is not ArtifactKind.MANIFEST:
         raise ApplicationRefusedError(
             ApplicationRefusal.ARGUMENTS_INVALID,
@@ -1227,8 +1244,8 @@ def export_deliverables(
             "is exported to the project it binds, or not at all.",
         )
 
-    marked = read_artifact(context, manifest.marked_receipt_id)
-    clean = read_artifact(context, manifest.clean_receipt_id)
+    marked = read_artifact(context, manifest.marked_receipt_id, max_bytes=MAX_EXPORT_ARTEFACT_BYTES)
+    clean = read_artifact(context, manifest.clean_receipt_id, max_bytes=MAX_EXPORT_ARTEFACT_BYTES)
     marked_sha256 = hashlib.sha256(marked.content).hexdigest()
     clean_sha256 = hashlib.sha256(clean.content).hexdigest()
     if marked_sha256 != manifest.marked_sha256:
