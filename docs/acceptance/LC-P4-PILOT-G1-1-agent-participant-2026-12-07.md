@@ -164,6 +164,18 @@ apply ran: `source.read` on the material, and `fs.write`, `artifact.write`,
 runbook does not mention this preparation. **A participant following the
 runbook as written cannot close a round.**
 
+**Correction, 2026-12-08.** One rule in that list is inert. The registry
+registers no capability id `artifact.read`, so an allow rule for it can
+never match and the export's operative refusal was `fs.read`. The round
+needs **four** rules, not five: `source.read` on the material, and
+`fs.write`, `artifact.write` and `fs.read` on the output root's
+`revisions/**` key. The list above is left as the walk measured it;
+a participant copying it should drop `artifact.read`. The read-only review
+of this gap
+([`LC-P4-PILOT-runbook-policy-gap-review-2026-12-07.md`](LC-P4-PILOT-runbook-policy-gap-review-2026-12-07.md))
+§3 measured the registry, and the runbook's step 1 now carries the four
+rules as the Step 0 preparation.
+
 ### Serious - the quality report's edit-scope check disagrees with the anchor
 
 `edit_scope` fails: the applied edit lands at paragraph 7 while the
