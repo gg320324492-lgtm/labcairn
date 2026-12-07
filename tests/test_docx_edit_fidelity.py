@@ -740,6 +740,47 @@ def test_a_passage_across_another_reviewers_insertion_keeps_that_insertion() -> 
     assert {problem.code for problem in clean_document.problems} == set()
 
 
+#: A deletion that wraps an insertion — the nesting a host writes when one
+#: reviewer inserts words into a passage another has already deleted. Word
+#: spells the inner run's text as ``w:t`` because the *insertion* is what
+#: carries it, so the ``w:delText`` rule alone does not put this run out of
+#: reach: the accepted view drops it through the outer ``w:del``, and the
+#: rejected view drops it through the inner ``w:ins``. It is in no view.
+_NESTED_DELETION = (
+    '<w:p><w:r><w:t xml:space="preserve">Visible preface. </w:t></w:r>'
+    '<w:del w:id="201" w:author="advisor" w:date="2025-10-10T17:00:00Z">'
+    '<w:ins w:id="202" w:author="advisor" w:date="2025-10-10T17:00:00Z">'
+    '<w:r><w:t xml:space="preserve">hidden words</w:t></w:r>'
+    "</w:ins></w:del>"
+    '<w:r><w:t xml:space="preserve"> Visible tail.</w:t></w:r></w:p>'
+)
+
+
+def test_a_run_inside_a_deletion_is_not_a_passage_the_seam_can_write() -> None:
+    """The accepted view is what an edit may name, and this run is in no view.
+
+    **The defect this keeps out.** A run inside ``w:del`` normally carries
+    ``w:delText`` and ``run_is_plain`` refuses it for that reason alone. But a
+    deletion wrapping an insertion carries ``w:t`` — the insertion's own
+    spelling — so the ``w:t`` rule says nothing here, and only the ancestor
+    check does. Without it the seam plans an edit into words the manuscript
+    does not show in either view, and the accepted draft then reads a sentence
+    nobody approved. Deleting the ancestor check leaves every other witness
+    green: this is the only one that fails.
+    """
+    sample = _passage_sample("nested-deletion", _NESTED_DELETION, "hidden words", "replacement")
+    data = sample_bytes(sample)
+    before = read_document(data)
+
+    assert "hidden words" not in before.paragraphs[0]
+    assert "hidden words" not in before.baseline_paragraphs[0]
+    assert "docx_nested_revision" in {problem.code for problem in before.problems}
+
+    with pytest.raises(EditRefusedError) as refused:
+        plan_edit(data, sample.edit)
+    assert refused.value.refusal.reason == "text_not_located"
+
+
 def test_a_passage_whose_boundary_cuts_a_run_is_still_refused() -> None:
     """The extension stops at run boundaries, and this is where it stops.
 

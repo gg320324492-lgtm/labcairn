@@ -284,13 +284,21 @@ def _accepted_plain_runs(part: bytes, paragraph: Span, spans: Spans) -> tuple[Sp
     """The paragraph's plain runs as the accepted view reads them.
 
     **The view is the point.** A run inside ``w:del`` or ``w:moveFrom`` carries
-    text the accepted manuscript does not show — its ``w:delText`` is not even a
-    ``w:t`` — and a run inside ``w:ins`` or ``w:moveTo`` is ordinary text once
-    the change is accepted. So the sequence an edit's text is matched against
-    is the paragraph's plain ``w:t`` runs in an accepted-view wrapper or in no
-    wrapper at all. A run carrying no text is left out: it covers no character
-    the edit can name, and counting it as a possible boundary would make every
-    adjacent match ambiguous.
+    text the accepted manuscript does not show, and a run inside ``w:ins`` or
+    ``w:moveTo`` is ordinary text once the change is accepted. So the sequence
+    an edit's text is matched against is the paragraph's plain ``w:t`` runs in
+    an accepted-view wrapper or in no wrapper at all. A run carrying no text is
+    left out: it covers no character the edit can name, and counting it as a
+    possible boundary would make every adjacent match ambiguous.
+
+    **The ancestor check is not redundant with the ``w:t`` rule.** A plain
+    deletion spells its text ``w:delText``, which ``run_is_plain`` already
+    refuses. But a host writes ``w:del`` wrapping ``w:ins`` when one reviewer
+    inserts into a passage another has deleted, and the inner run then carries
+    ``w:t`` — the insertion's own spelling. That run appears in **neither**
+    view: the accepted one drops it through the outer deletion and the rejected
+    one through the inner insertion. Without this check the seam plans an edit
+    into words no reading of the manuscript shows.
 
     **"Plain" is still required.** A run with a tab, a break or a second text
     node cannot be replaced without dropping a child the edit did not name.
