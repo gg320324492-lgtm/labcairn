@@ -13,8 +13,9 @@ The commands — ``init``, ``doctor``, ``serve``,
 ``task claim-verify/claim-attest/claim-relocate/proposal-confirm``,
 ``task approval-request/approval-grant``,
 ``sources inspect/ingest/addresses/remove``, ``artifacts list``,
-``guidance rule-confirm``, ``roles run``, ``suggest`` — and the plumbing
-they share:
+``guidance rule-confirm``, ``roles run``,
+``papers grant-add/project-add/version-add/feedback-record``, ``suggest``
+— and the plumbing they share:
 
 * **every command's data comes from the application layer.** A command here
   decides what to ask and how to draw the answer. It never reads the store
