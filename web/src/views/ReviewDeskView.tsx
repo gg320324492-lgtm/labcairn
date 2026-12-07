@@ -852,6 +852,16 @@ function RewriteBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
         <span className="review-desk__legend-removed">{TEXT.review.legendRemoved}</span>
         <span className="review-desk__legend-added">{TEXT.review.legendAdded}</span>
       </p>
+      {suggestion.grounds !== null &&
+      suggestion.grounds !== undefined &&
+      suggestion.grounds.trim() !== '' ? (
+        <p className="review-desk__suggestion-grounds">
+          <span className="review-desk__suggestion-grounds-label">
+            {TEXT.review.suggestionGrounds}
+          </span>
+          {suggestion.grounds}
+        </p>
+      ) : null}
     </section>
   )
 }

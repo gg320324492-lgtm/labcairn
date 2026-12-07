@@ -11570,6 +11570,31 @@
     ]
    ]
   },
+  "src/labcairn/application/model_suggestions.py": {
+   "reason": "the stand-in's Chinese answer template and grounds prefix, product output the desk draws",
+   "runs": [
+    [
+     "4a18d6664d9a69ae",
+     15,
+     "product-vocabulary"
+    ],
+    [
+     "ea3f5affd66dc1eb",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "a6efb6612ff2ae8c",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "211d6080888e9e52",
+     6,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "src/labcairn/db/models.py": {
    "reason": "the generic version-name examples the model's comment carries",
    "runs": [
@@ -11985,6 +12010,126 @@
     ],
     [
      "5440f7424f2865bf",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "tests/test_model_suggestions.py": {
+   "reason": "the product strings the suggestion loop's own tests assert",
+   "runs": [
+    [
+     "a6efb6612ff2ae8c",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "c7f0779999cfecee",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "4a18d6664d9a69ae",
+     15,
+     "product-vocabulary"
+    ],
+    [
+     "73af77a8b26e9b5c",
+     14,
+     "product-vocabulary"
+    ],
+    [
+     "ecfff3abda49a258",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "86f8bc859472e80d",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "ecfff3abda49a258",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "86f8bc859472e80d",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "73af77a8b26e9b5c",
+     14,
+     "product-vocabulary"
+    ],
+    [
+     "5a8545684d1388c5",
+     11,
+     "product-vocabulary"
+    ],
+    [
+     "e387a8c23d81528a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "60c1621769adecbe",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "60c1621769adecbe",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "7b13fe1d57888893",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "7b13fe1d57888893",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "09b1a71aaad9e15c",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "09b1a71aaad9e15c",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "04e8b2fd925d05d9",
      2,
      "product-vocabulary"
     ]
@@ -14259,6 +14404,11 @@
      "product-vocabulary"
     ],
     [
+     "0866df5a6e28e643",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "c79c7a10c7662608",
      5,
      "product-vocabulary"
@@ -14716,6 +14866,26 @@
     [
      "42707079652b4ba2",
      10,
+     "product-vocabulary"
+    ],
+    [
+     "acfc4e74a650e7df",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "5c861f4beaa8a6ae",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "c10bc3efc84e32b7",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "71327be17cf2deb3",
+     4,
      "product-vocabulary"
     ],
     [
@@ -18566,6 +18736,31 @@
     [
      "328e4a2571b91339",
      4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/views/ReviewDeskView.test.tsx": {
+   "reason": "the desk's own run-record strings, asserted by its tests",
+   "runs": [
+    [
+     "836f2fa78311e7aa",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "70741f65a7ca8581",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "836f2fa78311e7aa",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "70741f65a7ca8581",
+     9,
      "product-vocabulary"
     ]
    ]

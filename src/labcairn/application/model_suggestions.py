@@ -217,9 +217,54 @@ def desensitised_prompt(event: FeedbackEvent, *, redactor: Redactor) -> str:
         f"{event.comment_text}\n"
         "Anchored passage:\n"
         f"{event.anchor_text}\n"
-        "Reply with the replacement text for the passage, and nothing else."
+        "Reply with exactly these two labelled lines and nothing else:\n"
+        "GROUNDS: <one line saying why the replacement answers the comment>\n"
+        "REPLACEMENT: <the replacement text for the passage>"
     )
     return redactor.scrub(raw)
+
+
+#: The two labels the prompt asks a model to answer with. **The shape is
+#: part of the contract and not a suggestion to the model**: the loop parses
+#: the answer by these labels, and an answer that ignores them is kept whole
+#: as the replacement with no grounds — an honest absence, never a sentence
+#: the loop invented to fill the field.
+_GROUNDS_LABEL: Final[str] = "GROUNDS:"
+_REPLACEMENT_LABEL: Final[str] = "REPLACEMENT:"
+
+
+def parse_grounded_answer(answer: str) -> tuple[str | None, str]:
+    """Split one model answer into its grounds and its replacement text.
+
+    **A model that ignores the instruction degrades honestly.** The prompt
+    asks for two labelled lines; an answer without a ``REPLACEMENT:`` label
+    is the replacement as it arrived, with ``None`` for the grounds. The
+    loop does not take a first line as a reason, does not guess, and does not
+    refuse: a missing grounds is drawn as nothing because that is what the
+    model gave.
+
+    A ``GROUNDS:`` label after the replacement is not a grounds line — the
+    answer is malformed in the direction that cannot be repaired, and the
+    label counts as part of the text only when it appears first.
+    """
+    lines = answer.splitlines()
+    grounds_at: int | None = None
+    replacement_at: int | None = None
+    for index, line in enumerate(lines):
+        label = line.strip().upper()
+        if grounds_at is None and label.startswith(_GROUNDS_LABEL):
+            grounds_at = index
+        elif replacement_at is None and label.startswith(_REPLACEMENT_LABEL):
+            replacement_at = index
+    if replacement_at is None:
+        return None, answer.strip()
+    head = lines[replacement_at].strip()[len(_REPLACEMENT_LABEL) :].strip()
+    replacement = "\n".join([head, *lines[replacement_at + 1 :]]).strip()
+    grounds: str | None = None
+    if grounds_at is not None and grounds_at < replacement_at:
+        value = lines[grounds_at].strip()[len(_GROUNDS_LABEL) :].strip()
+        grounds = value or None
+    return grounds, replacement
 
 
 @dataclass(slots=True)
@@ -476,7 +521,7 @@ class ProviderSuggestionSource:
         address and not an editable run.
         """
         assert event.anchor_text is not None
-        text = answer.strip()
+        grounds, text = parse_grounded_answer(answer)
         if not text or text == event.anchor_text.strip():
             return None
         paragraph = event.anchor_paragraph or 1
@@ -488,6 +533,7 @@ class ProviderSuggestionSource:
             new_text=text,
             author=f"{REAL_AUTHOR_PREFIX}{self.model_id}",
             date=self._clock().isoformat(),
+            grounds=grounds,
         )
 
     def _paragraph_text(self, paragraph: int, *, fallback: str) -> str:
@@ -569,6 +615,10 @@ class SubstituteSuggestionSource:
             new_text=new_text,
             author=SUBSTITUTE_AUTHOR,
             date=self._clock().isoformat(),
+            # The stand-in's grounds describe what the stand-in did with the
+            # request it was given — it is a deterministic renderer, and the
+            # comment is the only reason it has.
+            grounds=f"针对审稿意见：{comment[:120]}",  # noqa: RUF001
         )
 
 
@@ -1447,6 +1497,7 @@ class SuggestionLoop:
             new_text=edit.new_text,
             author=edit.author,
             proposed_at=datetime.fromisoformat(edit.date),
+            grounds=edit.grounds,
         )
         self._suggestions_recorded += 1
 

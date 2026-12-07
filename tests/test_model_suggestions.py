@@ -70,6 +70,7 @@ from labcairn.application.model_suggestions import (
     SuggestionLoopConfig,
     _entry_from_record,
     desensitised_prompt,
+    parse_grounded_answer,
     read_suggestion_run,
     suggest_for_version,
     suggestion_approval_use,
@@ -430,6 +431,71 @@ def test_a_real_run_spends_one_approval_per_opinion_and_records_the_answer(
     for opinion in answered:
         assert opinion["suggestion"]["author"] == f"model:{transport.model_id}"
         assert "theta" in opinion["suggestion"]["new_text"]
+
+
+def test_a_labelled_answer_keeps_its_grounds_and_drops_the_labels(
+    commented: BindingFixture, client: tuple[TestClient, str]
+) -> None:
+    """The prompt asks for grounds; the answer's reason is stored and served.
+
+    The transport answers in the shape the prompt asks for — a ``GROUNDS:``
+    line and a ``REPLACEMENT:`` line. The stored replacement is the passage
+    without either label, and the store keeps the model's own reason beside
+    it. The wire serves that reason on the suggestion, so the desk can draw
+    it under the rewrite it belongs to.
+    """
+    wired, token = client
+    reply = "GROUNDS: 补充一处引文即可回答这条意见。\nREPLACEMENT: 修改后的整段文字，补上了引文。"  # noqa: RUF001
+    transport = CapturingTransport(answers=[reply, reply])
+    _run_real(commented, transport, run_id="run-grounds-1")
+    assert "GROUNDS:" in transport.requests[0].prompt, (
+        "the request asks for the labelled answer the loop parses"
+    )
+    opinions = _opinions(wired, token, commented)
+    answered = [o["suggestion"] for o in opinions if o["suggestion"] is not None]
+    assert len(answered) == 2
+    for suggestion in answered:
+        assert suggestion["new_text"] == "修改后的整段文字，补上了引文。"  # noqa: RUF001
+        assert suggestion["grounds"] == "补充一处引文即可回答这条意见。"
+
+
+def test_an_answer_without_the_labels_degrades_to_no_grounds(
+    commented: BindingFixture, client: tuple[TestClient, str]
+) -> None:
+    """A model that ignores the instruction is not repaired, and not refused.
+
+    Its whole answer is the replacement, and the grounds are ``None`` — an
+    honest absence. The witness exists because an invented grounds is worse
+    than none: the desk draws nothing, rather than a reason the model never
+    gave.
+    """
+    wired, token = client
+    plain = "这是一段直接给出的改写，没有标注。"  # noqa: RUF001
+    transport = CapturingTransport(answers=[plain, plain])
+    _run_real(commented, transport, run_id="run-grounds-2")
+    opinions = _opinions(wired, token, commented)
+    answered = [o["suggestion"] for o in opinions if o["suggestion"] is not None]
+    assert len(answered) == 2
+    for suggestion in answered:
+        assert suggestion["new_text"] == plain
+        assert suggestion["grounds"] is None
+
+
+def test_the_grounds_parser_keeps_what_it_cannot_read_as_the_replacement() -> None:
+    """Malformed answers are kept whole with no reason, never half-parsed.
+
+    A ``GROUNDS:`` label after the replacement is not a reason, and a
+    missing ``REPLACEMENT:`` means the shape was never answered. Both are
+    the same honest outcome: the answer stands as text and no claim is made
+    about why.
+    """
+    assert parse_grounded_answer("整段文字") == (None, "整段文字")
+    assert parse_grounded_answer("REPLACEMENT: 新段\n第二行") == (None, "新段\n第二行")
+    assert parse_grounded_answer("REPLACEMENT: 新段\nGROUNDS: 迟到的理由") == (
+        None,
+        "新段\nGROUNDS: 迟到的理由",
+    )
+    assert parse_grounded_answer("GROUNDS: \nREPLACEMENT: 新段") == (None, "新段")
 
 
 # --------------------------------------------------------------------------- #
@@ -1291,7 +1357,9 @@ def test_the_desk_excerpt_is_the_loop_template_scrubbed_the_service_way() -> Non
         "`${opinion.comment_text}\\n`",
         "'Anchored passage:\\n'",
         "`${opinion.anchor_text}\\n`",
-        "'Reply with the replacement text for the passage, and nothing else.'",
+        "'Reply with exactly these two labelled lines and nothing else:\\n'",
+        "'GROUNDS: <one line saying why the replacement answers the comment>\\n'",
+        "'REPLACEMENT: <the replacement text for the passage>'",
     ], f"the desk's excerpt template changed: {tokens}"
     comment = "The paragraph needs a shorter sentence."
     anchor = "The estimate is stable across runs."

@@ -59,6 +59,16 @@ export interface ReviewSuggestion {
    * own words with nothing cited.
    */
   readonly evidence_refs: readonly string[]
+  /**
+   * The model's own one-line reason for the replacement, when it gave one.
+   *
+   * The loop asks every model for a `GROUNDS:` line beside the replacement
+   * and stores what came back verbatim. `null` — or an absent field on a
+   * record written before the contract carried it — is the honest absence:
+   * an answer that ignored the instruction has no reason, and the desk says
+   * nothing rather than inventing one.
+   */
+  readonly grounds: string | null
 }
 
 /** One person's verdict on one opinion, as the service records it. */

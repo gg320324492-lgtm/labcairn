@@ -247,6 +247,9 @@ export const TEXT = {
     comment: '导师意见',
     rewrite: '建议改文',
     grounds: '依据',
+    // The model's own reason for the rewrite, drawn under the suggestion it
+    // belongs to. Absent when the model gave none — no empty claim is drawn.
+    suggestionGrounds: '建议理由',
     legendRemoved: '删除的内容',
     legendAdded: '新增的内容',
     sourceExternal: '外部模型',

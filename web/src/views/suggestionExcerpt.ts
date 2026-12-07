@@ -90,6 +90,8 @@ export function suggestionExcerpt(opinion: ReviewOpinion): string {
     `${opinion.comment_text}\n` +
     'Anchored passage:\n' +
     `${opinion.anchor_text}\n` +
-    'Reply with the replacement text for the passage, and nothing else.'
+    'Reply with exactly these two labelled lines and nothing else:\n' +
+    'GROUNDS: <one line saying why the replacement answers the comment>\n' +
+    'REPLACEMENT: <the replacement text for the passage>'
   return scrubSuggestionText(raw)
 }

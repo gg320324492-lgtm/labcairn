@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -439,6 +439,26 @@ describe('the review desk', () => {
     // The suggestion's author is the wire's own: `model:…` is the authorised
     // model.
     expect(column.getByText(TEXT.review.sourceExternal)).toBeInTheDocument()
+  })
+
+  it('draws the model’s own reason under the suggestion, and nothing when it gave none', async () => {
+    fake.reviewReadsAnswer = true
+    const first = fake.reviewOpinions.opinions[0]
+    if (first === undefined || first.suggestion === null) {
+      throw new Error('the sample round’s first opinion carries a suggestion')
+    }
+    // The sample predates the grounds field: an absent reason is not an
+    // empty claim, and the desk draws no line at all.
+    render(<Desk />)
+    expect(within(verdictColumn()).queryByText(TEXT.review.suggestionGrounds)).toBeNull()
+    cleanup()
+
+    // A model-given reason is drawn under the rewrite it belongs to.
+    first.suggestion.grounds = '补上了引文出处，回应审稿意见的要求。'
+    render(<Desk />)
+    const column = within(verdictColumn())
+    expect(await column.findByText(TEXT.review.suggestionGrounds)).toBeInTheDocument()
+    expect(column.getByText('补上了引文出处，回应审稿意见的要求。')).toBeInTheDocument()
   })
 
   it('never lets the placeholder’s text pass for the model’s', async () => {
