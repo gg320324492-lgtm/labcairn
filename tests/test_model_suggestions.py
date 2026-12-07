@@ -66,9 +66,11 @@ from labcairn.application.model_suggestions import (
     MODEL_SUGGESTION_MODE_SUBSTITUTE,
     MODEL_SUGGESTION_PURPOSE,
     SUBSTITUTE_AUTHOR,
+    SubstituteTransport,
     SuggestionLoopConfig,
     _entry_from_record,
     desensitised_prompt,
+    parse_grounded_answer,
     read_suggestion_run,
     suggest_for_version,
     suggestion_approval_use,
@@ -379,6 +381,30 @@ def test_a_substitute_run_records_suggestions_the_workbench_reads(
         # The seam's unit is the whole paragraph: the stored old_text is
         # the paragraph the anchor sits in, not the anchor's substring.
         assert opinion["suggestion"]["old_text"] in (PARAGRAPH_TEXT, SECOND_PARAGRAPH_TEXT)
+        # **The stand-in writes in the interface's language.** This text
+        # lands in a Chinese manuscript, so an English instruction sentence
+        # is a sentence no model would have written and no reader asked for;
+        # D-4 recorded that cost and this is it removed.
+        assert "依据审稿意见改写：" in opinion["suggestion"]["new_text"]  # noqa: RUF001
+        assert "revised to address the comment" not in opinion["suggestion"]["new_text"]
+
+
+def test_the_substitute_transport_answers_in_the_interfaces_language() -> None:
+    """The stand-in's template is Chinese, and carries only the request's comment.
+
+    The transport is handed the desensitised request — the bytes the real
+    model would have received — and answers deterministically. The answer's
+    words are Chinese, and what it names is the comment parsed out of that
+    request: no author, no passage it was not given, nothing invented.
+    """
+    comment = "请补充数据来源。"
+    event = _template_event(comment, EDITABLE_TEXT)
+    prompt = desensitised_prompt(event, redactor=Redactor())
+    answer = SubstituteTransport().send(ModelRequest(prompt=prompt))
+    assert answer.startswith("请依据审稿意见改写所锚定的段落。")
+    assert comment in answer
+    assert "Rewrite the anchored passage" not in answer
+    assert "Prof. Lin" not in answer
 
 
 def test_a_real_run_spends_one_approval_per_opinion_and_records_the_answer(
@@ -405,6 +431,71 @@ def test_a_real_run_spends_one_approval_per_opinion_and_records_the_answer(
     for opinion in answered:
         assert opinion["suggestion"]["author"] == f"model:{transport.model_id}"
         assert "theta" in opinion["suggestion"]["new_text"]
+
+
+def test_a_labelled_answer_keeps_its_grounds_and_drops_the_labels(
+    commented: BindingFixture, client: tuple[TestClient, str]
+) -> None:
+    """The prompt asks for grounds; the answer's reason is stored and served.
+
+    The transport answers in the shape the prompt asks for — a ``GROUNDS:``
+    line and a ``REPLACEMENT:`` line. The stored replacement is the passage
+    without either label, and the store keeps the model's own reason beside
+    it. The wire serves that reason on the suggestion, so the desk can draw
+    it under the rewrite it belongs to.
+    """
+    wired, token = client
+    reply = "GROUNDS: 补充一处引文即可回答这条意见。\nREPLACEMENT: 修改后的整段文字，补上了引文。"  # noqa: RUF001
+    transport = CapturingTransport(answers=[reply, reply])
+    _run_real(commented, transport, run_id="run-grounds-1")
+    assert "GROUNDS:" in transport.requests[0].prompt, (
+        "the request asks for the labelled answer the loop parses"
+    )
+    opinions = _opinions(wired, token, commented)
+    answered = [o["suggestion"] for o in opinions if o["suggestion"] is not None]
+    assert len(answered) == 2
+    for suggestion in answered:
+        assert suggestion["new_text"] == "修改后的整段文字，补上了引文。"  # noqa: RUF001
+        assert suggestion["grounds"] == "补充一处引文即可回答这条意见。"
+
+
+def test_an_answer_without_the_labels_degrades_to_no_grounds(
+    commented: BindingFixture, client: tuple[TestClient, str]
+) -> None:
+    """A model that ignores the instruction is not repaired, and not refused.
+
+    Its whole answer is the replacement, and the grounds are ``None`` — an
+    honest absence. The witness exists because an invented grounds is worse
+    than none: the desk draws nothing, rather than a reason the model never
+    gave.
+    """
+    wired, token = client
+    plain = "这是一段直接给出的改写，没有标注。"  # noqa: RUF001
+    transport = CapturingTransport(answers=[plain, plain])
+    _run_real(commented, transport, run_id="run-grounds-2")
+    opinions = _opinions(wired, token, commented)
+    answered = [o["suggestion"] for o in opinions if o["suggestion"] is not None]
+    assert len(answered) == 2
+    for suggestion in answered:
+        assert suggestion["new_text"] == plain
+        assert suggestion["grounds"] is None
+
+
+def test_the_grounds_parser_keeps_what_it_cannot_read_as_the_replacement() -> None:
+    """Malformed answers are kept whole with no reason, never half-parsed.
+
+    A ``GROUNDS:`` label after the replacement is not a reason, and a
+    missing ``REPLACEMENT:`` means the shape was never answered. Both are
+    the same honest outcome: the answer stands as text and no claim is made
+    about why.
+    """
+    assert parse_grounded_answer("整段文字") == (None, "整段文字")
+    assert parse_grounded_answer("REPLACEMENT: 新段\n第二行") == (None, "新段\n第二行")
+    assert parse_grounded_answer("REPLACEMENT: 新段\nGROUNDS: 迟到的理由") == (
+        None,
+        "新段\nGROUNDS: 迟到的理由",
+    )
+    assert parse_grounded_answer("GROUNDS: \nREPLACEMENT: 新段") == (None, "新段")
 
 
 # --------------------------------------------------------------------------- #
@@ -645,6 +736,26 @@ def test_a_non_retryable_failure_is_not_retried_and_falls_back(
     assert run.model_id == SUBSTITUTE_AUTHOR, "the run row names the model that answered"
     assert run.suggestions_recorded == 2, "the substitute answered both opinions"
     assert run.stopped_reason is None
+    # **The classification's remedy travels with the retryability.** A 401 is
+    # not retryable, and retrying is not what the reader should do about it:
+    # the credential or the endpoint has to change first. The stored entry
+    # carries the class name, not a sentence, and it survives the row — a
+    # reader who asks the run afterwards is told what to do, not only that
+    # the failure was final.
+    failed = [entry for entry in run.requests if entry.outcome == "failed"]
+    assert failed, "the real model's refusal is recorded, not papered over"
+    assert failed[0].retryable is False
+    assert failed[0].user_action == "settings", (
+        "an auth rejection's remedy is a settings change, and the entry carries it"
+    )
+    stored_failed = [
+        entry
+        for entry in read_suggestion_run(commented.context, "run-auth-1").requests
+        if entry.outcome == "failed"
+    ]
+    assert stored_failed[0].user_action == "settings", (
+        "the remedy is read back from the stored request record"
+    )
 
 
 def test_spent_retries_fall_back_to_a_labelled_substitute(
@@ -1246,7 +1357,9 @@ def test_the_desk_excerpt_is_the_loop_template_scrubbed_the_service_way() -> Non
         "`${opinion.comment_text}\\n`",
         "'Anchored passage:\\n'",
         "`${opinion.anchor_text}\\n`",
-        "'Reply with the replacement text for the passage, and nothing else.'",
+        "'Reply with exactly these two labelled lines and nothing else:\\n'",
+        "'GROUNDS: <one line saying why the replacement answers the comment>\\n'",
+        "'REPLACEMENT: <the replacement text for the passage>'",
     ], f"the desk's excerpt template changed: {tokens}"
     comment = "The paragraph needs a shorter sentence."
     anchor = "The estimate is stable across runs."

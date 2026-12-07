@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -439,6 +439,26 @@ describe('the review desk', () => {
     // The suggestion's author is the wire's own: `model:…` is the authorised
     // model.
     expect(column.getByText(TEXT.review.sourceExternal)).toBeInTheDocument()
+  })
+
+  it('draws the model’s own reason under the suggestion, and nothing when it gave none', async () => {
+    fake.reviewReadsAnswer = true
+    const first = fake.reviewOpinions.opinions[0]
+    if (first === undefined || first.suggestion === null) {
+      throw new Error('the sample round’s first opinion carries a suggestion')
+    }
+    // The sample predates the grounds field: an absent reason is not an
+    // empty claim, and the desk draws no line at all.
+    render(<Desk />)
+    expect(within(verdictColumn()).queryByText(TEXT.review.suggestionGrounds)).toBeNull()
+    cleanup()
+
+    // A model-given reason is drawn under the rewrite it belongs to.
+    first.suggestion.grounds = '补上了引文出处，回应审稿意见的要求。'
+    render(<Desk />)
+    const column = within(verdictColumn())
+    expect(await column.findByText(TEXT.review.suggestionGrounds)).toBeInTheDocument()
+    expect(column.getByText('补上了引文出处，回应审稿意见的要求。')).toBeInTheDocument()
   })
 
   it('never lets the placeholder’s text pass for the model’s', async () => {
@@ -1236,6 +1256,7 @@ describe('the run record’s per-request account', () => {
       tokens_measured: 0,
       detail: '',
       retryable: null,
+      user_action: null,
       approval_id: null,
       approval_spent: false,
       ...overrides,
@@ -1310,6 +1331,82 @@ describe('the run record’s per-request account', () => {
       `${TEXT.review.loopRequestsDetail}：fb-0193f0a1-0000-7000-8000-00000000c102`,
     )
     expect(record).toHaveTextContent(TEXT.review.loopRequestApprovalKept)
+  })
+
+  /** The loop panel, with the props that are not the run's account left neutral. */
+  function panel(run: ReviewSuggestRun): JSX.Element {
+    return (
+      <SuggestionLoopPanel
+        run={run}
+        failure={null}
+        refusedReason={null}
+        busy={false}
+        mode="substitute"
+        realAsked={false}
+        onModeChange={() => {}}
+        onRun={() => {}}
+        onRetry={() => {}}
+        onSwitchToSubstitute={() => {}}
+      />
+    )
+  }
+
+  it('draws the remedy as a reader’s next step, not as the enum’s name', () => {
+    // The wire carries the provider layer's class names. A reader has to be
+    // able to tell "try again" from "change a setting" from "nothing to do"
+    // without knowing what `retry` / `settings` / `none` mean.
+    render(
+      panel(
+        runWith([
+          request({
+            outcome: 'failed',
+            retryable: true,
+            user_action: 'retry',
+            attempts: 1,
+            elapsed_s: 3,
+          }),
+          request({
+            feedback_id: 'fb-0193f0a1-0000-7000-8000-00000000c102',
+            outcome: 'failed',
+            retryable: false,
+            user_action: 'settings',
+            attempts: 1,
+            elapsed_s: 2,
+          }),
+          request({
+            feedback_id: 'fb-0193f0a1-0000-7000-8000-00000000c103',
+            outcome: 'failed',
+            retryable: false,
+            user_action: 'none',
+            attempts: 1,
+            elapsed_s: 1,
+          }),
+        ]),
+      ),
+    )
+    const record = screen.getByLabelText(TEXT.review.loopRecord)
+    const remedies = [...record.querySelectorAll('.review-desk__run-request-action')].map(
+      (node) => node.textContent,
+    )
+    expect(remedies).toEqual([
+      `${TEXT.review.loopRequestAction}：${TEXT.review.loopRequestActionRetry}`,
+      `${TEXT.review.loopRequestAction}：${TEXT.review.loopRequestActionSettings}`,
+      `${TEXT.review.loopRequestAction}：${TEXT.review.loopRequestActionNone}`,
+    ])
+    // The class names are the wire's vocabulary, not what a reader is shown.
+    const shown = remedies.join(' ')
+    expect(shown).not.toContain('retry')
+    expect(shown).not.toContain('settings')
+    expect(shown).not.toContain('none')
+  })
+
+  it('draws no remedy for an entry whose record predates the field', () => {
+    // An absent field is not a claim about the remedy: a run written before
+    // it was recorded says nothing, and the desk draws nothing rather than
+    // an invented "nothing to do".
+    render(panel(runWith([request({ outcome: 'failed', retryable: false })])))
+    const record = screen.getByLabelText(TEXT.review.loopRecord)
+    expect(record.querySelector('.review-desk__run-request-action')).toBeNull()
   })
 
   it('says the run recorded no per-request entries rather than drawing an empty list', () => {

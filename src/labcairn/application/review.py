@@ -119,6 +119,13 @@ class ReviewSuggestionData(Result):
     check log, or the person" — so this surface carries them verbatim and
     interprets none of them. ``()`` is a proposal standing on its own words
     with nothing cited, which is a state and not an omission.
+
+    **And the reason it holds travels with it, when the model gave one.**
+    ``grounds`` is the model's own one-line answer to *why this replacement
+    answers the comment* — the loop's prompt asks for it, parses it and
+    stores it verbatim. ``None`` is an honest absence: an answer that
+    ignored the instruction has no grounds, and the desk draws nothing
+    rather than an empty claim. The field is never filled by LabCairn.
     """
 
     part: str
@@ -128,6 +135,7 @@ class ReviewSuggestionData(Result):
     author: str
     proposed_at: str
     evidence_refs: tuple[str, ...] = ()
+    grounds: str | None = None
 
 
 class ReviewDecisionData(Result):
@@ -505,6 +513,7 @@ def read_review_opinions(
                         # store holds rather than failing on a schema it did
                         # not build.
                         evidence_refs=tuple(getattr(suggestion_row, _EVIDENCE_COLUMN, ())),
+                        grounds=getattr(suggestion_row, _GROUNDS_COLUMN, None),
                     )
                     if suggestion_row is not None
                     else None
@@ -591,6 +600,14 @@ def read_review_manuscript(
 _EVIDENCE_COLUMN: Final[str] = "evidence_refs"
 _EVIDENCE_COLUMN_CACHE_KEY: Final[str] = "labcairn.review.suggestion.evidence_column"
 
+#: The column the suggestion's grounds live in, once the migration that
+#: carries it lands. Detected by the same probe as the evidence column, for
+#: the same reason: a schema without it holds suggestions whose model gave no
+#: grounds, and a read that guessed would either crash or report a reason
+#: nobody recorded.
+_GROUNDS_COLUMN: Final[str] = "grounds"
+_GROUNDS_COLUMN_CACHE_KEY: Final[str] = "labcairn.review.suggestion.grounds_column"
+
 
 def _suggestion_evidence_column_present(context: ApplicationContext) -> bool:
     """Whether this database's ``review_suggestions`` carries the evidence column.
@@ -614,6 +631,24 @@ def _suggestion_evidence_column_present(context: ApplicationContext) -> bool:
     return present
 
 
+def _suggestion_grounds_column_present(context: ApplicationContext) -> bool:
+    """Whether this database's ``review_suggestions`` carries the grounds column.
+
+    Same session-scoped probe as the evidence column: the schema is a fact
+    about the database, and a test run holds several at once.
+    """
+    session = context.store.session
+    cached = session.info.get(_GROUNDS_COLUMN_CACHE_KEY)
+    if cached is not None:
+        return bool(cached)
+    columns = {
+        row[1] for row in session.execute(sa.text("PRAGMA table_info(review_suggestions)")).all()
+    }
+    present = _GROUNDS_COLUMN in columns
+    session.info[_GROUNDS_COLUMN_CACHE_KEY] = present
+    return present
+
+
 def record_review_suggestion(
     context: ApplicationContext,
     *,
@@ -627,6 +662,7 @@ def record_review_suggestion(
     author: str,
     proposed_at: datetime | None = None,
     evidence_refs: tuple[str, ...] = (),
+    grounds: str | None = None,
 ) -> ReviewSuggestionData:
     """Store one suggestion the model proposed, verbatim in the seam's units.
 
@@ -681,6 +717,22 @@ def record_review_suggestion(
             "what has to change; recording the proposal without its evidence would say "
             "the advice stands on nothing when it does not.",
         )
+    # **An empty grounds is no grounds.** Whitespace is not a reason, and a
+    # model's stray newline must not read as one; the absence is preserved as
+    # the absence. A store without the column refuses a provided reason by
+    # name, the way it refuses evidence, rather than recording the proposal
+    # with the grounds dropped.
+    grounds = grounds.strip() if grounds is not None else None
+    if grounds == "":
+        grounds = None
+    if grounds is not None and not _suggestion_grounds_column_present(context):
+        raise ApplicationRefusedError(
+            ApplicationRefusal.NOT_IMPLEMENTED,
+            "this database's review_suggestions carries no grounds column, so a "
+            "suggestion with grounds cannot be recorded here. The column's migration is "
+            "what has to change; recording the proposal without its grounds would drop "
+            "the model's own reason without saying so.",
+        )
 
     now = datetime.now(UTC)
     existing = context.store.session.get(ReviewSuggestionRow, feedback_id)
@@ -697,6 +749,8 @@ def record_review_suggestion(
         existing.version_id = version_id
         if evidence_refs:
             setattr(existing, _EVIDENCE_COLUMN, list(evidence_refs))
+        if grounds is not None:
+            setattr(existing, _GROUNDS_COLUMN, grounds)
         context.store.session.commit()
         row = existing
     else:
@@ -714,6 +768,8 @@ def record_review_suggestion(
         )
         if evidence_refs:
             setattr(row, _EVIDENCE_COLUMN, list(evidence_refs))
+        if grounds is not None:
+            setattr(row, _GROUNDS_COLUMN, grounds)
         context.store.session.add(row)
         context.store.session.commit()
     stored_refs = tuple(getattr(row, _EVIDENCE_COLUMN, ()))
@@ -739,6 +795,7 @@ def record_review_suggestion(
         author=row.author,
         proposed_at=row.proposed_at.isoformat(),
         evidence_refs=stored_refs,
+        grounds=getattr(row, _GROUNDS_COLUMN, None),
     )
 
 

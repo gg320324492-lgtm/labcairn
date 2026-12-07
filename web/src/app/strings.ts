@@ -247,6 +247,9 @@ export const TEXT = {
     comment: '导师意见',
     rewrite: '建议改文',
     grounds: '依据',
+    // The model's own reason for the rewrite, drawn under the suggestion it
+    // belongs to. Absent when the model gave none — no empty claim is drawn.
+    suggestionGrounds: '建议理由',
     legendRemoved: '删除的内容',
     legendAdded: '新增的内容',
     sourceExternal: '外部模型',
@@ -323,6 +326,13 @@ export const TEXT = {
     loopRequestApprovalKept: '批准未消耗',
     loopRequestNotRecorded: '本次运行未逐条记录请求。',
     loopRequestRetryableUnknown: '失败是否可重试未记录。',
+    // The remedy the service's classification names, in the words a reader
+    // acts on. The wire carries class names (`retry` / `settings` / `none`),
+    // so the reader never has to know the enum.
+    loopRequestAction: '下一步',
+    loopRequestActionRetry: '重试这条意见',
+    loopRequestActionSettings: '调整模型设置后再试',
+    loopRequestActionNone: '无需处理',
     loopRequestOk: (attempts: number, elapsed: number): string =>
       `成功：尝试 ${attempts} 次，用时 ${elapsed} 秒。`,
     loopRequestRetryable: (attempts: number, elapsed: number): string =>

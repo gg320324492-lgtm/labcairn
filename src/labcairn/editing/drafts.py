@@ -135,6 +135,11 @@ class ApprovedEdit:
     #: from the clock: a test that stamps the wall clock cannot reproduce
     #: its own bytes an hour later.
     date: str
+    #: The model's own one-line reason for the replacement, when it gave
+    #: one. ``None`` is the honest absence: an answer that ignored the
+    #: instruction is kept as the replacement with no grounds, never
+    #: repaired with a sentence the loop wrote for it.
+    grounds: str | None = None
 
 
 @dataclass(frozen=True)

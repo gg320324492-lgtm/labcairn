@@ -217,9 +217,54 @@ def desensitised_prompt(event: FeedbackEvent, *, redactor: Redactor) -> str:
         f"{event.comment_text}\n"
         "Anchored passage:\n"
         f"{event.anchor_text}\n"
-        "Reply with the replacement text for the passage, and nothing else."
+        "Reply with exactly these two labelled lines and nothing else:\n"
+        "GROUNDS: <one line saying why the replacement answers the comment>\n"
+        "REPLACEMENT: <the replacement text for the passage>"
     )
     return redactor.scrub(raw)
+
+
+#: The two labels the prompt asks a model to answer with. **The shape is
+#: part of the contract and not a suggestion to the model**: the loop parses
+#: the answer by these labels, and an answer that ignores them is kept whole
+#: as the replacement with no grounds — an honest absence, never a sentence
+#: the loop invented to fill the field.
+_GROUNDS_LABEL: Final[str] = "GROUNDS:"
+_REPLACEMENT_LABEL: Final[str] = "REPLACEMENT:"
+
+
+def parse_grounded_answer(answer: str) -> tuple[str | None, str]:
+    """Split one model answer into its grounds and its replacement text.
+
+    **A model that ignores the instruction degrades honestly.** The prompt
+    asks for two labelled lines; an answer without a ``REPLACEMENT:`` label
+    is the replacement as it arrived, with ``None`` for the grounds. The
+    loop does not take a first line as a reason, does not guess, and does not
+    refuse: a missing grounds is drawn as nothing because that is what the
+    model gave.
+
+    A ``GROUNDS:`` label after the replacement is not a grounds line — the
+    answer is malformed in the direction that cannot be repaired, and the
+    label counts as part of the text only when it appears first.
+    """
+    lines = answer.splitlines()
+    grounds_at: int | None = None
+    replacement_at: int | None = None
+    for index, line in enumerate(lines):
+        label = line.strip().upper()
+        if grounds_at is None and label.startswith(_GROUNDS_LABEL):
+            grounds_at = index
+        elif replacement_at is None and label.startswith(_REPLACEMENT_LABEL):
+            replacement_at = index
+    if replacement_at is None:
+        return None, answer.strip()
+    head = lines[replacement_at].strip()[len(_REPLACEMENT_LABEL) :].strip()
+    replacement = "\n".join([head, *lines[replacement_at + 1 :]]).strip()
+    grounds: str | None = None
+    if grounds_at is not None and grounds_at < replacement_at:
+        value = lines[grounds_at].strip()[len(_GROUNDS_LABEL) :].strip()
+        grounds = value or None
+    return grounds, replacement
 
 
 @dataclass(slots=True)
@@ -301,6 +346,31 @@ class UsageReportingTransport(Protocol):
         ...
 
 
+#: The two headers :func:`desensitised_prompt` writes around the comment.
+#: The substitute reads them back rather than re-deriving the comment from a
+#: second source, so its answer can carry only what the request carried.
+_COMMENT_HEADER: Final[str] = "Reviewer comment:\n"
+_ANCHOR_HEADER: Final[str] = "\nAnchored passage:\n"
+
+
+def _comment_from_prompt(prompt: str) -> str:
+    """The comment a desensitised request carries, or the prompt as it stands.
+
+    **A parse, not a second copy.** The substitute is handed the request the
+    transport received; the comment it may name is the one in those bytes,
+    scrubbed the same way. A prompt that does not carry the two headers —
+    a caller driving the transport with its own text — falls back to the
+    request itself, which is still only what the request carried.
+    """
+    start = prompt.find(_COMMENT_HEADER)
+    if start < 0:
+        return prompt.strip()
+    start += len(_COMMENT_HEADER)
+    end = prompt.find(_ANCHOR_HEADER, start)
+    comment = prompt[start:] if end < 0 else prompt[start:end]
+    return comment.strip() or prompt.strip()
+
+
 class SubstituteTransport:
     """The transport a substitute run drives — deterministic, and local.
 
@@ -321,11 +391,19 @@ class SubstituteTransport:
         It never invents material the request did not carry: the answer
         names the comment it was given and asks for the passage to be
         rewritten around it.
+
+        **The answer is in the interface's language, not the prompt's.**
+        The request template is English because it is the service's own
+        instruction to a model, but the answer lands in a Chinese
+        manuscript and is read by a Chinese-speaking reviewer. Rendering
+        the stand-in's words in English (the cost D-4 recorded) put a
+        sentence a model would never write into the document; the template
+        below is the same deterministic rendering in the language the
+        interface uses, and it still carries only the comment from the
+        request — never material the request did not.
         """
-        return (
-            "Rewrite the anchored passage so it addresses the comment. "
-            f"Comment under review: {request.prompt[:200]}"
-        )
+        comment = _comment_from_prompt(request.prompt)
+        return f"请依据审稿意见改写所锚定的段落。审稿意见：{comment[:200]}"  # noqa: RUF001
 
 
 @runtime_checkable
@@ -443,7 +521,7 @@ class ProviderSuggestionSource:
         address and not an editable run.
         """
         assert event.anchor_text is not None
-        text = answer.strip()
+        grounds, text = parse_grounded_answer(answer)
         if not text or text == event.anchor_text.strip():
             return None
         paragraph = event.anchor_paragraph or 1
@@ -455,6 +533,7 @@ class ProviderSuggestionSource:
             new_text=text,
             author=f"{REAL_AUTHOR_PREFIX}{self.model_id}",
             date=self._clock().isoformat(),
+            grounds=grounds,
         )
 
     def _paragraph_text(self, paragraph: int, *, fallback: str) -> str:
@@ -514,7 +593,12 @@ class SubstituteSuggestionSource:
             else event.anchor_text
         )
         comment = event.comment_text.strip()
-        new_text = f"{old_text} (revised to address the comment: {comment[:120]})"
+        # **The interface's language, because this lands in the manuscript.**
+        # The placeholder is deterministic and carries only the paragraph and
+        # the comment it was given; the words around them are Chinese so a
+        # reader is not handed an English sentence the service would never
+        # have written (D-4's recorded cost, now removed).
+        new_text = f"{old_text}（依据审稿意见改写：{comment[:120]}）"  # noqa: RUF001
         # The substitute renders locally and reports no usage, so its spend
         # is an estimate — and it is recorded as one.
         self.accounting.spend = self.accounting.spend.merged(
@@ -531,6 +615,10 @@ class SubstituteSuggestionSource:
             new_text=new_text,
             author=SUBSTITUTE_AUTHOR,
             date=self._clock().isoformat(),
+            # The stand-in's grounds describe what the stand-in did with the
+            # request it was given — it is a deterministic renderer, and the
+            # comment is the only reason it has.
+            grounds=f"针对审稿意见：{comment[:120]}",  # noqa: RUF001
         )
 
 
@@ -601,6 +689,13 @@ class SuggestionRequestEntry(Result):
     #: A class name, never prose: the refusal's reason or the failure's kind.
     detail: str
     retryable: bool | None
+    #: The remedy the failure's classification names — ``retry``, ``settings``
+    #: or ``none``, the provider layer's ``UserAction`` values as class names,
+    #: never prose. ``None`` when the run answered, or when the record predates
+    #: the field: whether a failure can be retried says what happened, and this
+    #: says what a reader can do about it, so neither is inferred from the
+    #: other.
+    user_action: str | None = None
     #: The approval this request spent, when the run recorded which.
     approval_id: str | None
     #: Whether an approval was consumed for this opinion's request.
@@ -790,6 +885,7 @@ def _entry_from_record(record: Mapping[str, object], *, mode: str) -> Suggestion
     outcome = str(record.get("outcome", ""))
     approval_id = record.get("approval_id")
     retryable = record.get("retryable")
+    user_action = record.get("user_action")
     return SuggestionRequestEntry(
         feedback_id=str(record.get("feedback_id", "")),
         source=str(record.get("source", "")),
@@ -800,6 +896,7 @@ def _entry_from_record(record: Mapping[str, object], *, mode: str) -> Suggestion
         tokens_measured=_measured_int_or_zero(record, "tokens_measured"),
         detail=str(record.get("detail", "")),
         retryable=None if retryable is None else bool(retryable),
+        user_action=None if user_action is None else str(user_action),
         approval_id=None if approval_id is None else str(approval_id),
         approval_spent=_approval_spent(mode, outcome, approval_id),
     )
@@ -1246,6 +1343,7 @@ class SuggestionLoop:
                     tokens_measured=spent.measured,
                     detail=failure.kind.value,
                     retryable=failure.retryable,
+                    user_action=failure.user_action,
                     approval_id=approval_id,
                 )
             )
@@ -1399,6 +1497,7 @@ class SuggestionLoop:
             new_text=edit.new_text,
             author=edit.author,
             proposed_at=datetime.fromisoformat(edit.date),
+            grounds=edit.grounds,
         )
         self._suggestions_recorded += 1
 
@@ -1517,6 +1616,7 @@ def _entry(
     tokens_measured: int = 0,
     detail: str = "",
     retryable: bool | None = None,
+    user_action: str | None = None,
     approval_id: str | None = None,
 ) -> dict[str, object]:
     """One request entry: counts, class names, and the opinion's id.
@@ -1537,6 +1637,13 @@ def _entry(
     are named apart because the reader has to be able to tell a measurement
     from a count of characters: an entry whose tokens were all measured
     says so, and one whose transport reported nothing says that too.
+
+    **``retryable`` and ``user_action`` answer different questions.** The
+    first says whether trying again could work; the second says what to do
+    about it, in the provider layer's closed vocabulary (``retry``,
+    ``settings``, ``none``). Both are class names and neither is prose: the
+    words a reader acts on belong to the interface, and a stored sentence
+    would pin one language into the record.
     """
     record: dict[str, object] = {
         "feedback_id": event.feedback_id,
@@ -1550,6 +1657,8 @@ def _entry(
     }
     if retryable is not None:
         record["retryable"] = retryable
+    if user_action is not None:
+        record["user_action"] = user_action
     if approval_id is not None:
         record["approval_id"] = approval_id
     return record
