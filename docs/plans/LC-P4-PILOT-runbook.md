@@ -168,7 +168,84 @@ its format is in [`../pilot/README.md`](../pilot/README.md).
 
 ```bash
 uv run labcairn --workspace ./workspace init     # once, at the workspace root
+```
+
+**Step 0 — prepare the workspace policy.** `init` writes a policy that
+permits the CLI's own bookkeeping and the output area's creation, and
+nothing a revision round needs: no `source.read`, and no `fs.write`,
+`artifact.write` or `fs.read` anywhere below the output root. The
+participant who starts `task create` with that file stops at the first
+`source.read` refusal, and the apply later refuses with `fs.write` then
+`artifact.write`, and the export with `fs.read`. Four allow rules close
+the gap, and they are written into the workspace's own policy file —
+`<workspace>/.labcairn/policy.json` — because granting access is an
+explicit, recorded act, not a default.
+
+**The patterns are resource keys, and a key is relative to its root.** The
+task output root is `output/<task-id>`, so a file the apply writes at
+`output/<task-id>/revisions/<loop>/…` has the key `revisions/<loop>/…`. The
+pattern that spans those keys is `revisions/**`; a pattern of `output/**`
+matches nothing here, because no key begins with `output`. The registry
+keeps `source.read` to source roots and the three output capabilities to
+output roots, so these rules cannot reach further than the round does.
+
+Append these four objects to the `rules` list already in the file — do not
+replace the file, because `init`'s rules are the CLI's own bookkeeping and
+the dotfile deny, and the walk needs both:
+
+```json
+[
+  {
+    "effect": "allow",
+    "pattern": "**",
+    "capabilities": ["source.read"],
+    "root_ids": null,
+    "effects": null,
+    "task_ids": null,
+    "note": "reading the bound material through the review round; the registry keeps this capability to source roots"
+  },
+  {
+    "effect": "allow",
+    "pattern": "revisions/**",
+    "capabilities": ["fs.write"],
+    "root_ids": ["output"],
+    "effects": null,
+    "task_ids": null,
+    "note": "writing one revision round's copy and drafts into the task output area"
+  },
+  {
+    "effect": "allow",
+    "pattern": "revisions/**",
+    "capabilities": ["artifact.write"],
+    "root_ids": ["output"],
+    "effects": null,
+    "task_ids": null,
+    "note": "publishing one revision round's artefacts into the task output area"
+  },
+  {
+    "effect": "allow",
+    "pattern": "revisions/**",
+    "capabilities": ["fs.read"],
+    "root_ids": ["output"],
+    "effects": null,
+    "task_ids": null,
+    "note": "reading the round's drafts and dossier back for the export"
+  }
+]
+```
+
+`doctor` is the verification: it prints the policy's source, its digest and
+every rule in canonical form, so four new `ALLOW` lines
+(`revisions/** [caps=… roots=output]`) and a changed digest are what a
+correct edit looks like. A malformed rule — an unknown key, an absolute
+pattern, a drive letter, a backslash — is refused at load with the file
+named, so the file `doctor` accepts is the file the round runs under.
+
+```bash
 uv run labcairn --workspace ./workspace doctor   # pre-flight: workspace, db, policy
+```
+
+```bash
 uv run labcairn --workspace ./workspace task create \
   --title "Pilot revision round" \
   --objective "One desensitised paper through the full revision loop." \
