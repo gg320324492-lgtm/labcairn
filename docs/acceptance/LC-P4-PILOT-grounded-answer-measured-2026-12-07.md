@@ -42,7 +42,7 @@ priced. What is claimed is exactly what was sent and what came back.
 | 1 | Does the real model answer in the `GROUNDS:` / `REPLACEMENT:` shape at all, and does the loop store only the replacement without labels? | **Yes** | Both labels present; the product's own parser stripped both; `replacement` carries neither label |
 | 2 | Is the grounds a reason rather than a restatement, and does the desk show it under the right suggestion? | **Yes, a reason** | The grounds names *what the revision does* (identifies the basis, defines the reported value); it is 184 chars, distinct from the 380-char replacement; the desk draws it under the rewrite (`ReviewDeskView.tsx`) |
 | 3 | On a real provider failure, does `classify_exception` produce the `user_action` the desk draws, on the same entry as `retryable`? | **Yes — after a fix** | See §4: the first run returned `retry` for a 401, which was wrong; the corrected code returns `settings`, `retryable=False` |
-| 4 | Is the substitute's Chinese template what a reader sees on fallback? | **Yes** | `new_text` ends `（依据审稿意见改写：…）`, grounds `针对审稿意见：…`; the old English instruction is absent |
+| 4 | Is the substitute's template in the interface's language what a reader sees on fallback? | **Yes** | `new_text` ends with the product's Chinese rewrite template and the grounds with its Chinese grounds prefix, both read from `model_suggestions.py`; the old English instruction sentence is absent |
 
 ## 3. The successful request
 

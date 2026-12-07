@@ -5525,21 +5525,6 @@
     ]
    ]
   },
-  "docs/acceptance/LC-P4-PILOT-grounded-answer-measured-2026-12-07.md": {
-   "reason": "the stand-in's grounds and rewrite template, quoted from the product to name what a reader sees",
-   "runs": [
-    [
-     "a6efb6612ff2ae8c",
-     8,
-     "product-vocabulary"
-    ],
-    [
-     "211d6080888e9e52",
-     6,
-     "product-vocabulary"
-    ]
-   ]
-  },
   "docs/acceptance/P2-G0-evidence-pack.md": {
    "reason": "the execution design's clause, quoted by the gate record that answers it",
    "runs": [

@@ -93,7 +93,6 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "tests/test_readme_accuracy.py": 354,
     "docs/acceptance/suggestion-loop-account-three-gaps-2026-12-07.md": 23,
     "docs/acceptance/p4-cap-7-3-7-4-2026-12-07.md": 19,
-    "docs/acceptance/LC-P4-PILOT-grounded-answer-measured-2026-12-07.md": 14,
     "tests/test_model_suggestions.py": 135,
     "docs/adr/ADR-0015-dataset-consent-and-access.md": 135,
     "docs/adr/ADR-0014-paper-revision-provenance.md": 113,
