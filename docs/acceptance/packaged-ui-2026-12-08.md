@@ -411,8 +411,10 @@ what the first pass could not say.
 - **Uninstall and upgrade were not exercised** — **both exercised in the
   second pass**: upgrade exit 0 with the file count unchanged; uninstall
   exit 0 with the per-user workspace and its digest preserved (§5a.4).
-- **Only three of the five routes were opened** — **all five opened in the
-  second pass**; `#/learning` has no top bar by design (§5a.4).
+- **Only three of the five routes were opened** — **the other two were
+  opened in the second pass**: `#/apply` and `#/learning` (§5a.4). Between
+  the two passes all five have been opened in a packaged window;
+  `#/learning` has no top bar by design.
 - **The remote-debugging switches are not a supported launch mode** and were
   refused by the shell; the second pass's graceful-quit case ran on the
   **normal launch path** (no arguments), so that path was observed — but

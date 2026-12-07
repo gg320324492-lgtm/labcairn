@@ -55,6 +55,26 @@
   human trial, G2-3 needs one authorised real-model run, and the packaged
   build's unverified items (no screenshot, no graceful quit, no uninstall,
   two routes unopened) are listed in `packaged-ui-2026-12-08.md` §6.
+- **The packaged build's four unverified items were then measured, and the
+  measuring found a real interface defect.** §5a of the same record carries
+  it: the delivery centre and the review desk drew their data-source notes
+  in **English** (`Live data — …`, `Fixture data — …`, `… draws no
+  measurement for it`), the status strip read `service at http://…`, and
+  the window title was `local research workbench` — against the owner's
+  2026-12-05 ruling that the interface is Chinese-primary. The tree was
+  green because `strings.test.ts` reads `TEXT`, and those sentences were
+  written into the screens' JSX. **They now come from the table**
+  (`TEXT.apply.dataSource`, `TEXT.review.dataSource`), and
+  `web/src/app/screenWords.test.ts` parses every shipped `.ts`/`.tsx` with
+  the TypeScript compiler and reddens on four ASCII words with no Han in a
+  JSX text node or a spoken attribute; restoring the old note reddens it
+  and nothing else. The rebuilt installer is 354,578,951 B, sha256
+  `4dd0ccd0…`, 6,149 Han in the bundle. The four steps are measured too: a
+  screenshot (179,979 B, 2099×1322), a graceful quit that stops the child
+  service on the shipped launch path, an install-over-install (3,065 files
+  before and after), and an uninstall that keeps the per-user workspace and
+  its digest. **What this does not do is judge the design**: G1-2 stays
+  PENDING.
 
 
 ## 2026-12-07 (the rule memory, and the template nobody recorded) — the corpora were real, the record was not
