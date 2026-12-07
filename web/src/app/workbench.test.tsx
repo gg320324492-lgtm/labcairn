@@ -281,8 +281,10 @@ describe('the views', () => {
     expect(await screen.findByText('Sediment core 04.pdf')).toBeInTheDocument()
     expect(screen.getByText('anchor key core-04.pdf')).toBeInTheDocument()
     openTab(TEXT.sheet.tabs.plan)
-    expect(screen.getByText(/Declared by research-report/)).toBeInTheDocument()
-    expect(screen.getAllByText('retrieve').length).toBeGreaterThan(0)
+    expect(
+      screen.getByText(/Declared by labcairn.manuscript-revision-round.v1/),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('suggest').length).toBeGreaterThan(0)
   })
 
   it('says the service did not answer, in the service’s words, and still draws the rest', async () => {

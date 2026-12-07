@@ -108,6 +108,7 @@ from labcairn.application import reports as report_layer
 from labcairn.application import roles as roles_layer
 from labcairn.application.events import MAX_EVENT_LIMIT, MIN_EVENT_LIMIT
 from labcairn.application.reports import ReportRequest
+from labcairn.application.round_plan import ROUND_PLAN_ID, RoundStage, round_plan_digest
 from labcairn.core.ids import ApprovalId, OperationId, RunId, SourceId, TaskId, new_id
 from labcairn.db.materials import ExtractedTextRow, put_source, put_source_texts
 from labcairn.db.models import (
@@ -1524,16 +1525,104 @@ def test_the_database_refuses_a_blocked_stage_with_no_reason(
 def test_the_plan_shows_the_declared_workflow_and_the_task_s_progress(
     env: StoreEnv, workspace_root: Path
 ) -> None:
-    """The plan is the declaration, with this task's place in it."""
+    """The plan is the declared workflow, with this task's place in it.
+
+    **The name is the one this witness has always had, and what changed is which
+    workflow is declared.** Until 2026-12-06 the plan answered from the report
+    line's eight stages, seven of which nothing in the tree writes a row for, so
+    it could only ever say that seven of eight were still waiting. The declared
+    workflow is now the round this product runs, and it is four stages long.
+
+    A stage that runs outside the declared round still does not move the plan:
+    the intake stage below is the report line's own, and the steps show it.
+    """
     context = _make_context(env, workspace_root, _allow_all())
     plan = read_plan(context)
-    assert plan.skill_id == "labcairn.research-report.v1"
-    assert [step.stage.value for step in plan.steps][:2] == ["intake", "inventory"]
+    assert plan.skill_id == ROUND_PLAN_ID
+    assert plan.skill_digest == round_plan_digest()
+    assert [step.stage for step in plan.steps] == list(RoundStage)
     assert all(step.status is StageStatus.PENDING for step in plan.steps)
 
     run_stage(context, _stage_request(), _work, now=_MOMENT)
     after = read_plan(context)
-    assert after.steps[0].status is StageStatus.COMPLETED
+    assert [step.stage for step in after.steps] == list(RoundStage)
+    assert all(step.status is StageStatus.PENDING for step in after.steps)
+    assert [step.stage.name for step in read_steps(context)] == ["intake"]
+
+
+def test_each_completed_stage_runs_in_a_run_of_its_own(env: StoreEnv, workspace_root: Path) -> None:
+    """An import and a later export are two runs, each finished in its own call.
+
+    ``record_completed_stage`` opens a run for the effect it records and
+    finishes it in the same transaction. A caller that expected the task's
+    current run to be continued would find attempt two carrying the export;
+    the round's effects are bounded, and each is an attempt of its own.
+    """
+    context = _make_context(env, workspace_root, _allow_all())
+    first, imported = records_layer.record_completed_stage(
+        context, stage_name="import", output_hashes=(), now=_MOMENT
+    )
+    second, exported = records_layer.record_completed_stage(
+        context, stage_name="export", output_hashes=(), now=_MOMENT.replace(hour=1)
+    )
+    assert (first.attempt, second.attempt) == (1, 2)
+    assert first.run_id != second.run_id
+    assert (imported.run_id, exported.run_id) == (first.run_id, second.run_id)
+    assert [run.status.value for run in read_task_state(context).runs] == [
+        "finished",
+        "finished",
+    ]
+
+
+def test_the_apply_step_is_read_from_both_of_the_rows_it_stands_for(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """Apply is two approval-gated effects, and the step says so.
+
+    The copy has landed and the publication is waiting for its human: the step
+    is waiting, and the reason is the publication row's own. A plan that read
+    one row would call the apply done while its publication was still blocked,
+    or waiting while its copy had landed.
+    """
+    context = _make_context(env, workspace_root, _allow_all())
+    records_layer.record_completed_stage(
+        context, stage_name="revision-copy", output_hashes=(), now=_MOMENT
+    )
+    request_approval(
+        context,
+        ApprovalRequest(
+            use=_use(),
+            expires_at=_MOMENT.replace(hour=1),
+            stage_name="revision-publication",
+        ),
+        now=_MOMENT,
+    )
+    blocked = next(step for step in read_plan(context).steps if step.stage is RoundStage.APPLY)
+    assert blocked.status is StageStatus.BLOCKED
+    assert blocked.blocked_reason is not None
+
+    records_layer.record_completed_stage(
+        context, stage_name="revision-publication", output_hashes=(), now=_MOMENT
+    )
+    done = next(step for step in read_plan(context).steps if step.stage is RoundStage.APPLY)
+    assert done.status is StageStatus.COMPLETED
+    assert done.blocked_reason is None
+
+
+def test_a_stage_the_round_declares_moves_the_plan_from_its_own_row(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """Each single-row stage is read from the row its writer writes."""
+    context = _make_context(env, workspace_root, _allow_all())
+    for row in ("import", "suggest", "export"):
+        records_layer.record_completed_stage(context, stage_name=row, output_hashes=(), now=_MOMENT)
+    plan = read_plan(context)
+    assert [step.status for step in plan.steps] == [
+        StageStatus.COMPLETED,
+        StageStatus.COMPLETED,
+        StageStatus.PENDING,
+        StageStatus.COMPLETED,
+    ]
 
 
 def test_the_steps_show_what_the_runtime_actually_did(env: StoreEnv, workspace_root: Path) -> None:

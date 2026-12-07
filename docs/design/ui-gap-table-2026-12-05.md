@@ -3,6 +3,8 @@
 **Written:** 2026-12-05. **Rewritten:** 2026-12-05, second version.
 **Revised:** 2026-12-06, for the suggestion loop's two sources (ui-spec
 §7.10, §7.11).
+**Revised:** 2026-12-06, for the round's declared plan (ui-spec §7.2, closed by
+`062468a8`).
 **For:** the session that implements the desktop UI, the shell session, and
 the owner.
 **Scope:** what the design in
@@ -64,7 +66,7 @@ that are mounted (`ArtifactPreview` by `ArtefactsView` and `VersionSelect`,
 | `GuidanceView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
 | `IssuesView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
 | `ProposalsView.tsx` | **Not placed** | Multi-source learning line. | — | — | — |
-| `StageFeedbackBar.tsx` | **Rebuild** | The phase rail in the top bar. Its mapping from the plan's stages to the six phases is kept; its bar is replaced. | — | new | §7.2 |
+| `StageFeedbackBar.tsx` | **Rebuild** | The phase rail in the top bar. Which answer each of the six phases is read from is kept; its bar is replaced. | — | new | §7.2 |
 
 **Twenty-two views: 4 rebuilt, 13 reused in place, 5 not placed.** No view is
 deleted, and no view's reads or writes are rewritten.
@@ -102,8 +104,9 @@ the bind stay. The rows become cards with the six-phase bar; the open
 manuscript's card is the list's first element rather than a second panel.
 
 **`StageFeedbackBar.tsx` — the phase rail.** `stageFeedback.ts` is kept whole:
-the six phases, the mapping from the plan's stages, and the rule that a phase
-the plan declares no stage for says so. The bar's markup is replaced by six
+the six phases, the answer each is read from (the round's plan, the task's
+runtime stages, or the round's opinions), and the rule that a phase whose source
+has not answered says so. The bar's markup is replaced by six
 buttons in the top bar. The `aria-live` status it carries is kept — the rail
 is where a phase change is announced.
 
@@ -216,7 +219,7 @@ what the design does in the meantime.
 | # | Gap | Blocks | What would close it |
 |---|---|---|---|
 | 7.1 | `GET /review/manuscript` returns a flat paragraph list, with no headings or sections | Nothing in this version: the left column is the opinion list, not an outline | The route returning a heading level per paragraph, or a separate structure read |
-| 7.2 | Three different lists of "the six phases" exist, and 应用 has no service stage behind it | The phase rail's labels are the code's six, not the plan's | The owner naming one list; a service stage for 应用 if it is to be a phase |
+| 7.2 | **Closed 2026-12-06** (`062468a8`). The service's plan is the round's four stages — import, suggest, apply, export — each with a writer, and the rail's six phases each read a source that exists | Nothing: the phase rail reads the round's own answers | — |
 | 7.3 | Scroll-sync follows a paragraph with no opinion | A reader scrolling back to the top keeps the last opinion | A rule that walks forward to the next paragraph carrying an opinion — a behaviour change, and it needs its own witness |
 | 7.4 | ~~No route accepts a file, and the source root is read-only to the service~~ **Closed 2026-12-06:** the shell copies chosen files into the source root through `window.labcairnShell.importManuscript()` (`shell/src/manuscript-import.mjs`, `76a8f8f8`). The service still accepts no bytes, and the design does not ask it to. | The import screen — closed | — |
 | 7.8 | `ReviewOpinion` carries no grounds for a suggestion | The 依据 block shows citations and anchor state rather than a reason | The suggestion carrying a grounds field, or a role-run card joined to the opinion |

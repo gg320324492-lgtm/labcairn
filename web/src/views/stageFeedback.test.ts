@@ -7,33 +7,43 @@ import { describe, expect, it } from 'vitest'
 
 import type { PlanStage, Stage, StageStatus, TaskPlan, TaskState } from '../api/generated'
 import { taskFailure } from '../app/taskFailure'
+import type { LocationState, ReviewDecision, ReviewOpinion } from './reviewContract'
+import type { DeskAction } from './reviewDeskModel'
 import { phaseSegments, REVISION_COPY_STAGE, REVISION_PUBLICATION_STAGE } from './stageFeedback'
+import type { RoundStanding } from './stageFeedback'
 
 /**
- * The phase mapping, and the two stages it names that the plan does not.
+ * Which answer each phase is read from, and that it is read from that one.
  *
- * **The apply phase is the reason this file exists.** The rail read the
- * plan's declared stages alone, and the revision loop's two stages are not
- * in that vocabulary — they are named in
- * `src/labcairn/application/revision_loop.py` and written to the store when
- * the loop asks for its copy and its publication. So the apply phase was
- * drawn as waiting over a round that had applied, and no test said so
- * because no test ever gave the rail a loop stage to read.
+ * **The apply phase is why this file exists.** The rail once read the plan's
+ * declared stages alone, and the revision loop's two stages were not in that
+ * vocabulary — so the apply phase was drawn as waiting over a round that had
+ * applied.
  *
- * **The two names here are copies of values the service owns**, so the last
- * test reads the service's file and fails when the two spellings drift
- * apart. A rail that quietly stopped finding the apply's stages would be a
+ * **Locate and review are the reason the second half exists.** They were drawn
+ * from stage names nothing in the service writes a row under, so they were
+ * waiting however far the round got. Each is now read from the round's own
+ * answer — where each opinion is anchored, and which verdict stands for it —
+ * and the tests below give the rail rounds that differ in exactly one of those
+ * facts, so a phase that read the other one would go red.
+ *
+ * **The names here are copies of values the service owns**, so the last test
+ * reads the service's declaration and fails when the two spellings drift
+ * apart. A rail that quietly stopped finding the round's stages would be a
  * rail that says a finished round is waiting, which is the defect again.
  */
 
 const TASK_ID = '0193f0a1-0000-7000-8000-00000000b001'
 
-function plan(stages: readonly string[]): TaskPlan {
+/** A plan whose declared steps carry the given statuses, and reasons where given. */
+function plan(steps: ReadonlyArray<readonly [string, StageStatus, (string | null)?]>): TaskPlan {
   return {
     task_id: TASK_ID,
-    skill_id: 'paper-revision',
+    skill_id: 'labcairn.manuscript-revision-round.v1',
     skill_digest: 'c'.repeat(64),
-    steps: stages.map((stage) => ({ stage, status: 'pending' }) as PlanStage),
+    steps: steps.map(
+      ([stage, status, reason]) => ({ stage, status, blocked_reason: reason ?? null }) as PlanStage,
+    ),
   }
 }
 
@@ -62,7 +72,134 @@ function state(
   }
 }
 
-const DECLARED = ['intake', 'inventory', 'retrieve', 'evidence', 'propose', 'draft', 'validate']
+/** One opinion, placed or not, decided or not. */
+function opinion(
+  id: string,
+  location: LocationState,
+  decision: ReviewDecision | null = null,
+): ReviewOpinion {
+  return {
+    feedback_id: id,
+    issue_key: id,
+    version_id: 'v1',
+    comment_text: `comment ${id}`,
+    author: 'advisor',
+    anchor_status: location === 'located' ? 'resolved' : 'unknown',
+    anchor_reason: null,
+    anchor_paragraph: location === 'located' ? 1 : null,
+    anchor_start: 0,
+    anchor_end: 0,
+    anchor_text: null,
+    comment_locator: null,
+    location_state: location,
+    suggestion: null,
+    decision,
+    response_states: [],
+  }
+}
+
+/** The decision the service recorded. */
+function decided(verdict: ReviewDecision['verdict']): ReviewDecision {
+  return { verdict, operator: 'user', decided_at: '2026-12-06T00:00:00Z', needs_evidence: false }
+}
+
+/** A verdict the review screen recorded while the service's routes did not answer. */
+function action(feedbackId: string, verdict: DeskAction['verdict']): DeskAction {
+  return { feedbackId, verdict, needsEvidence: false }
+}
+
+function round(
+  opinions: readonly ReviewOpinion[],
+  actions: readonly DeskAction[] = [],
+): RoundStanding {
+  return { opinions, actions }
+}
+
+const DECLARED: ReadonlyArray<readonly [string, StageStatus]> = [
+  ['import', 'pending'],
+  ['suggest', 'pending'],
+  ['apply', 'pending'],
+  ['export', 'pending'],
+]
+
+describe('what each phase is read from', () => {
+  it('is the answer the phase is about, and no other', () => {
+    const segments = phaseSegments(plan(DECLARED), state([]), round([]))
+
+    expect(segments.map((segment) => [segment.phase, segment.source])).toEqual([
+      ['import', 'plan'],
+      ['locate', 'opinions'],
+      ['suggest', 'plan'],
+      ['review', 'decisions'],
+      ['apply', 'runtime'],
+      ['deliver', 'plan'],
+    ])
+  })
+
+  it('gives the two phases read off the round no stage name at all', () => {
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([[REVISION_COPY_STAGE, 'completed']]),
+      round([opinion('a', 'located')]),
+    )
+
+    // The runtime record holds a stage and the round holds an opinion, and
+    // neither is read by the other's phase: locate and review stand for no
+    // stage, and the apply phase reads neither opinion.
+    expect(segments.find((segment) => segment.phase === 'locate')?.stageNames).toEqual([])
+    expect(segments.find((segment) => segment.phase === 'review')?.stageNames).toEqual([])
+    expect(segments.find((segment) => segment.phase === 'apply')?.stageNames).toEqual([
+      REVISION_COPY_STAGE,
+    ])
+  })
+})
+
+describe('the phases that are stages', () => {
+  it('read the plan’s own steps for import, suggest and export', () => {
+    const segments = phaseSegments(
+      plan([
+        ['import', 'completed'],
+        ['suggest', 'blocked'],
+        ['apply', 'pending'],
+        ['export', 'pending'],
+      ]),
+      state([]),
+      round([]),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'import')).toMatchObject({
+      stageNames: ['import'],
+      status: 'completed',
+    })
+    // A suggestion ask that is waiting for a human's consent is the suggest
+    // phase being under way, not waiting to begin.
+    expect(segments.find((segment) => segment.phase === 'suggest')).toMatchObject({
+      stageNames: ['suggest'],
+      status: 'active',
+    })
+    expect(segments.find((segment) => segment.phase === 'deliver')).toMatchObject({
+      stageNames: ['export'],
+      status: 'pending',
+    })
+  })
+
+  it('do not move when the round’s opinions change', () => {
+    const undecided = phaseSegments(plan(DECLARED), state([]), round([opinion('a', 'located')]))
+    const decidedRound = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located', decided('accepted'))]),
+    )
+    const stages = (segments: readonly { readonly phase: string; readonly status: string }[]) =>
+      segments
+        .filter((segment) => segment.phase !== 'locate' && segment.phase !== 'review')
+        .map((segment) => segment.status)
+
+    // A verdict is the review phase's fact; the four phases that are stages
+    // read the plan and the runtime record, and neither of those changed.
+    expect(stages(decidedRound)).toEqual(stages(undecided))
+  })
+})
 
 describe('the apply phase', () => {
   it('stands for the revision loop’s two stages, read from the runtime record', () => {
@@ -72,6 +209,7 @@ describe('the apply phase', () => {
         [REVISION_COPY_STAGE, 'completed'],
         [REVISION_PUBLICATION_STAGE, 'blocked'],
       ]),
+      round([]),
     )
     const apply = segments.find((segment) => segment.phase === 'apply')
 
@@ -88,13 +226,14 @@ describe('the apply phase', () => {
         [REVISION_COPY_STAGE, 'completed'],
         [REVISION_PUBLICATION_STAGE, 'completed'],
       ]),
+      round([]),
     )
 
     expect(segments.find((segment) => segment.phase === 'apply')?.status).toBe('completed')
   })
 
   it('is waiting when neither of the loop’s stages has run', () => {
-    const segments = phaseSegments(plan(DECLARED), state([]))
+    const segments = phaseSegments(plan(DECLARED), state([]), round([]))
 
     expect(segments.find((segment) => segment.phase === 'apply')).toMatchObject({
       stageNames: [],
@@ -108,15 +247,148 @@ describe('a phase with some of its stages done', () => {
     // The copy landed and the publication has not asked yet. Reading only
     // `entered`/`blocked` drew this as waiting — a claim that nothing had
     // happened, over a store that holds a completed stage.
-    const segments = phaseSegments(plan(DECLARED), state([[REVISION_COPY_STAGE, 'completed']]))
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([[REVISION_COPY_STAGE, 'completed']]),
+      round([]),
+    )
 
     expect(segments.find((segment) => segment.phase === 'apply')?.status).toBe('active')
   })
 
   it('is still complete only when every one of them is', () => {
-    const segments = phaseSegments(plan(DECLARED), state([[REVISION_COPY_STAGE, 'completed']]))
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([[REVISION_COPY_STAGE, 'completed']]),
+      round([]),
+    )
 
     expect(segments.find((segment) => segment.phase === 'apply')?.status).not.toBe('completed')
+  })
+})
+
+describe('the locate phase', () => {
+  it('is complete when every opinion is located', () => {
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located'), opinion('b', 'located')]),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'locate')?.status).toBe('completed')
+  })
+
+  it('is under way when some are and some are not', () => {
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located'), opinion('b', 'uncertain_location')]),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'locate')?.status).toBe('active')
+  })
+
+  it('is waiting when no opinion is located, and when there is none', () => {
+    const unlocated = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'needs_evidence')]),
+    )
+    const none = phaseSegments(plan(DECLARED), state([]), round([]))
+
+    expect(unlocated.find((segment) => segment.phase === 'locate')?.status).toBe('pending')
+    expect(none.find((segment) => segment.phase === 'locate')?.status).toBe('pending')
+  })
+
+  it('does not move for a decision, which is the review phase’s fact', () => {
+    const located = phaseSegments(plan(DECLARED), state([]), round([opinion('a', 'located')]))
+    const locatedAndDecided = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located', decided('accepted'))]),
+    )
+
+    expect(locatedAndDecided.find((segment) => segment.phase === 'locate')?.status).toBe(
+      located.find((segment) => segment.phase === 'locate')?.status,
+    )
+  })
+})
+
+describe('the review phase', () => {
+  it('is complete when every opinion carries a standing decision', () => {
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([
+        opinion('a', 'located', decided('accepted')),
+        opinion('b', 'located', decided('rejected')),
+      ]),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'review')?.status).toBe('completed')
+  })
+
+  it('is under way when some do and some do not', () => {
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located', decided('accepted')), opinion('b', 'located')]),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'review')?.status).toBe('active')
+  })
+
+  it('is waiting when no opinion is decided, and when there is none', () => {
+    const undecided = phaseSegments(plan(DECLARED), state([]), round([opinion('a', 'located')]))
+    const none = phaseSegments(plan(DECLARED), state([]), round([]))
+
+    expect(undecided.find((segment) => segment.phase === 'review')?.status).toBe('pending')
+    expect(none.find((segment) => segment.phase === 'review')?.status).toBe('pending')
+  })
+
+  it('reads the verdict the review screen recorded where the service holds none', () => {
+    // The round's routes do not answer on every machine, and the screen keeps
+    // the verdict a person chose. `standingVerdict` decides which stands; this
+    // phase reads its answer rather than the service's row alone.
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located')], [action('a', 'accepted')]),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'review')?.status).toBe('completed')
+  })
+
+  it('does not move for an anchor, which is the locate phase’s fact', () => {
+    const undecided = phaseSegments(plan(DECLARED), state([]), round([opinion('a', 'located')]))
+    const undecidedAndUnlocated = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'needs_evidence')]),
+    )
+
+    expect(undecidedAndUnlocated.find((segment) => segment.phase === 'review')?.status).toBe(
+      undecided.find((segment) => segment.phase === 'review')?.status,
+    )
+  })
+})
+
+describe('a round that has not been read', () => {
+  it('leaves the two opinion phases waiting, whatever the plan says', () => {
+    const segments = phaseSegments(
+      plan([
+        ['import', 'completed'],
+        ['suggest', 'completed'],
+        ['apply', 'completed'],
+        ['export', 'completed'],
+      ]),
+      state([]),
+      null,
+    )
+
+    expect(segments.find((segment) => segment.phase === 'locate')?.status).toBe('pending')
+    expect(segments.find((segment) => segment.phase === 'review')?.status).toBe('pending')
+    expect(segments.find((segment) => segment.phase === 'import')?.status).toBe('completed')
   })
 })
 
@@ -135,28 +407,79 @@ describe('a failure on a loop stage', () => {
     expect(failed?.phase).toBe('apply')
     expect(failed?.stage).toBe(REVISION_PUBLICATION_STAGE)
   })
+
+  it('is attributed through the plan’s own step, which is the phase’s name', () => {
+    const failed = taskFailure(
+      plan([
+        ['import', 'completed'],
+        ['suggest', 'completed'],
+        ['apply', 'failed', 'the publication was refused'],
+        ['export', 'pending'],
+      ]),
+      state([]),
+    )
+
+    expect(failed?.phase).toBe('apply')
+    expect(failed?.stage).toBe('apply')
+  })
 })
 
 describe('the stage names this module copies', () => {
   /** The repository root, from this file's own location. */
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-  const loopPath = resolve(repoRoot, 'src', 'labcairn', 'application', 'revision_loop.py')
+  const declarationPath = resolve(repoRoot, 'src', 'labcairn', 'application', 'round_plan.py')
 
   it('are the ones the service declares', () => {
-    if (!existsSync(loopPath)) {
+    if (!existsSync(declarationPath)) {
       throw new Error(
-        `the revision loop is not where this test looks for it (${loopPath}). ` +
+        `the round's declaration is not where this test looks for it (${declarationPath}). ` +
           'The drift check cannot run, and a check that cannot run is not a check. ' +
           'Point this test at the new file rather than deleting the assertion.',
       )
     }
-    const source = readFileSync(loopPath, 'utf-8')
+    const source = readFileSync(declarationPath, 'utf-8')
     const declared = (name: string): string | null => {
-      const match = new RegExp(`^${name}\\s*=\\s*"([^"]+)"`, 'm').exec(source)
+      // The declaration is typed (`NAME: Final[str] = "…"`), so the name may
+      // carry an annotation between itself and the value.
+      const match = new RegExp(`^${name}(?::[^=]+)?\\s*=\\s*"([^"]+)"`, 'm').exec(source)
       return match?.[1] ?? null
     }
 
-    expect(declared('COPY_STAGE_NAME')).toBe(REVISION_COPY_STAGE)
-    expect(declared('PUBLICATION_STAGE_NAME')).toBe(REVISION_PUBLICATION_STAGE)
+    expect(declared('APPLY_COPY_ROW')).toBe(REVISION_COPY_STAGE)
+    expect(declared('APPLY_PUBLICATION_ROW')).toBe(REVISION_PUBLICATION_STAGE)
+    // The three single-row phases are drawn from the plan's steps, so the
+    // names the rail looks for there are the declaration's rows too.
+    expect(declared('IMPORT_ROW')).toBe('import')
+    expect(declared('SUGGEST_ROW')).toBe('suggest')
+    expect(declared('EXPORT_ROW')).toBe('export')
+  })
+
+  it('are the ones the front end asks under, and the one ask that is not a step of the round', () => {
+    const pathsPath = resolve(repoRoot, 'web', 'src', 'api', 'paths.ts')
+    const analysisPath = resolve(repoRoot, 'src', 'labcairn', 'application', 'analysis.py')
+    for (const path of [pathsPath, analysisPath]) {
+      if (!existsSync(path)) {
+        throw new Error(
+          `a file this drift check reads is not where it looks for it (${path}). ` +
+            'The drift check cannot run, and a check that cannot run is not a check.',
+        )
+      }
+    }
+    const sent = [...readFileSync(pathsPath, 'utf-8').matchAll(/stage_name: '([^']+)'/g)]
+      .map((match) => match[1])
+      .sort()
+
+    // Every ask the front end sends writes a stage row under the name it
+    // carries, so the names it sends are read here as well as the names the
+    // rail reads. `suggest` is the round's own row, and the first test holds
+    // it to the declaration. `analysis` is the figure's ask, and it is not a
+    // step of the round: a figure is drawn from a source's material, so the
+    // plan has no step to report it under. It is the service's own name for
+    // that effect, and the copy here is held to it.
+    expect(sent).toEqual(['analysis', 'suggest'])
+    const analysisSource = readFileSync(analysisPath, 'utf-8')
+    const analysisName =
+      /^ANALYSIS_STAGE_NAME(?::[^=]+)?\s*=\s*"([^"]+)"/m.exec(analysisSource)?.[1] ?? null
+    expect(analysisName).toBe(sent[0])
   })
 })

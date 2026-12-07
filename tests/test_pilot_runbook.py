@@ -1344,6 +1344,7 @@ def _the_answers(
     *,
     manifest_marked: str = MARKED_DIGEST,
     export_marked: str = MARKED_DIGEST,
+    projects: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The routes' answers, for a workspace where the conditions hold.
 
@@ -1495,6 +1496,17 @@ def _the_answers(
             "next_after_seq": 2,
             "caught_up": True,
         },
+        "/projects": projects
+        if projects is not None
+        else [
+            {
+                "project_id": PROJECT_ID,
+                "workspace_id": "ws-1",
+                "subject_pseudonym": CANARY,
+                "consent_ref": None,
+                "created_at": "2026-11-20T08:00:00+00:00",
+            }
+        ],
         "/trajectory": _the_trajectory,
         "/trajectory/issue-keys": {
             "project_id": PROJECT_ID,
@@ -2265,10 +2277,14 @@ def _the_answers_without_a_closed_binding() -> dict[str, Any]:
 
     **Only the binding is removed.** The rule, the chain under its key,
     the ledger and the search surfaces are all still there, so a slot
-    that needs none of the binding can be watched on its own.
+    that needs none of the binding can be watched on its own. **The
+    projects listing is emptied as well**, so a slot that needs a
+    project id says the listing answered with nothing rather than
+    blaming a route that cannot answer.
     """
     answers = _the_answers()
     answers["/artifacts"] = []
+    answers["/projects"] = []
     return answers
 
 
@@ -2555,11 +2571,100 @@ def test_a_slot_that_needs_a_closed_binding_says_exactly_what_it_lacked(
         assert project["lacks"] != binding["lacks"], (
             "the two slots lack different things, so they must not be told the same thing"
         )
-        assert "no route lists the workspace's paper projects" in project["reason"], (
-            f"a slot that needs a project says which limit stopped it: {project['reason']}"
+        assert "no route lists" not in project["reason"], (
+            f"the listing exists now, so a slot must not blame a missing route: {project['reason']}"
+        )
+        assert "GET /projects" in project["reason"], (
+            f"a slot that needs a project says which route it read: {project['reason']}"
+        )
+        assert "no paper project" in project["reason"], (
+            f"a slot that needs a project says the workspace holds none: {project['reason']}"
+        )
+        assert project["evidence"]["listed_project_count"] == 0, (
+            f"the slot records what the listing answered: {project['evidence']}"
         )
     finally:
         service.stop()
+
+
+def test_a_project_listing_with_a_project_says_something_else(
+    tmp_path: Path,
+) -> None:
+    """The same collector, two listings, two different reasons.
+
+    **The listing is read either way, so the runs differ only in what it
+    answered.** A reason that named a missing route in both cases would
+    say the same false thing twice; a reason that says what the listing
+    answered says two different true things.
+    """
+    full = _the_answers()
+    held: dict[str, dict[str, Any]] = {}
+    for label, answers in (
+        (
+            "with a project",
+            {
+                **full,
+                # **The binding is removed as well, so the listing is the
+                # only record that could name a project.** A manifest beside
+                # it would name the project whatever the listing said, and the
+                # two runs would be the same run wearing two labels.
+                "/artifacts": [],
+            },
+        ),
+        (
+            "with no project",
+            {
+                **full,
+                "/artifacts": [],
+                "/projects": [],
+            },
+        ),
+    ):
+        service = _ScriptedService(answers)
+        try:
+            workspace = _a_workspace(tmp_path / f"workspace-{label.replace(' ', '-')}")
+            skeleton = _a_skeleton(tmp_path)
+            record_path = tmp_path / f"record-{label.replace(' ', '-')}.json"
+            result = _run_collector(
+                workspace, service.origin, skeleton, record_path, "--apply", "--query", "paper"
+            )
+            assert result.returncode == 0, f"the collector refused: {result.stderr}"
+            held[label] = _slots(json.loads(record_path.read_text(encoding="utf-8")))
+        finally:
+            service.stop()
+    differing = [
+        slot
+        for slot in sorted(set(held["with a project"]) & set(held["with no project"]))
+        if held["with a project"][slot]["reason"] != held["with no project"][slot]["reason"]
+    ]
+    assert differing, (
+        "no slot differs between a listing that named a project and one that "
+        "did not: the collector is not reading the listing"
+    )
+    assert "G2-1" in differing, (
+        f"the slot whose walk needs a project id must be one of them: {differing}"
+    )
+    named = held["with a project"]["G2-1"]
+    assert named["evidence"]["project_id"] == PROJECT_ID, (
+        f"the listing is the record that names the project, so the slot carries "
+        f"its id: {named['evidence']}"
+    )
+    assert named["evidence"]["listed_project_count"] == 1, (
+        f"the listing that named a project is recorded as one: {named['evidence']}"
+    )
+    empty = held["with no project"]["G2-1"]
+    assert empty["evidence"]["listed_project_count"] == 0, (
+        f"the empty listing is recorded: {empty['evidence']}"
+    )
+    assert empty["verdict"] == "UNKNOWN", (
+        f"a walk that cannot name a project is not decided: {empty['verdict']}"
+    )
+    assert "no route lists" not in empty["reason"], (
+        f"the listing exists, so the empty run must not blame a missing route: {empty['reason']}"
+    )
+    assert "GET /projects" in empty["reason"], (
+        f"the empty run says which route it read: {empty['reason']}"
+    )
 
 
 def test_the_record_names_a_precondition_for_every_slot(tmp_path: Path) -> None:

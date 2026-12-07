@@ -437,7 +437,9 @@ def test_an_answered_request_completes_the_stage_and_finishes_the_run(chain: Cha
     stages = list_stages(chain.context.store.session, chain.context.task_id)
     assert len(stages) == 1, "the run created a second stage"
     stage = stages[0]
-    assert stage.name == "approval"
+    # The role run asks under the round's suggest row, so its stage is the one
+    # the plan reads the suggest step from.
+    assert stage.name == "suggest"
     assert stage.status is StageStatus.COMPLETED, (
         "the stage stayed blocked after its approval was consumed"
     )

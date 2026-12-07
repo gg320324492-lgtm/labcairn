@@ -953,13 +953,13 @@ export function initialState(): FakeApiState {
     },
     plan: {
       task_id: TASK_ID,
-      skill_id: 'research-report',
+      skill_id: 'labcairn.manuscript-revision-round.v1',
       skill_digest: 'e'.repeat(64),
       steps: [
-        { stage: 'intake', status: 'completed' },
-        { stage: 'inventory', status: 'completed' },
-        { stage: 'retrieve', status: 'entered' },
-        { stage: 'evidence', status: 'pending' },
+        { stage: 'import', status: 'completed' },
+        { stage: 'suggest', status: 'entered' },
+        { stage: 'apply', status: 'pending' },
+        { stage: 'export', status: 'pending' },
       ],
     },
     steps: [
@@ -968,7 +968,7 @@ export function initialState(): FakeApiState {
           stage_id: '0193f0a1-0000-7000-8000-0000000000d1',
           task_id: TASK_ID,
           run_id: '0193f0a1-0000-7000-8000-0000000000d2',
-          name: 'retrieve',
+          name: 'suggest',
           status: 'entered',
         },
         attempt: 1,

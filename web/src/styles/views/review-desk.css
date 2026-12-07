@@ -715,6 +715,50 @@
   font-size: var(--labcairn-text-sm);
 }
 
+/* The per-request account under the run's counts (ﾧ7.3). One row per
+ * opinion the loop asked a source about, with the outcome a reader acts on. */
+.review-desk__run-requests {
+  grid-column: 1 / -1;
+  margin-top: var(--labcairn-space-3);
+  border-top: var(--labcairn-border);
+  padding-top: var(--labcairn-space-3);
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
+.review-desk__run-request {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--labcairn-space-1);
+  margin-top: var(--labcairn-space-2);
+}
+
+.review-desk__run-request-source {
+  color: var(--labcairn-ink-3);
+  font-size: var(--labcairn-text-xs);
+}
+
+.review-desk__run-request-outcome {
+  padding: var(--labcairn-space-1) var(--labcairn-space-2);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  font-size: var(--labcairn-text-sm);
+}
+
+.review-desk__run-request-outcome--retryable {
+  border-color: var(--labcairn-warn-line);
+  background: var(--labcairn-warn-wash);
+}
+
+.review-desk__run-request-outcome--not-retryable {
+  border-color: var(--labcairn-rule);
+  background: var(--labcairn-panel);
+}
+
+.review-desk__run-request-outcome--unknown {
+  border-color: var(--labcairn-rule);
+}
+
 .review-desk__loop-failure {
   margin-top: var(--labcairn-space-4);
 }

@@ -1,10 +1,17 @@
 """Running a stage, and reading the plan and the steps.
 
-The workflow is already declared as data — :mod:`labcairn.skills.declaration`
-states the ``intake → inventory → retrieve → evidence → propose → [approval] →
-draft → validate → deliver`` flow with typed ports and a digest — so this layer
-does not re-declare a pipeline. It reads the declaration, reads what the store
-recorded, and joins them.
+The workflow this product runs is already declared as data —
+:mod:`labcairn.application.round_plan` states the revision round's
+``import → suggest → apply → export`` and the store rows each stage reads — so
+this layer does not re-declare a pipeline. It reads the declaration, reads what
+the store recorded, and joins them.
+
+The report line keeps its own declaration
+(:func:`labcairn.skills.declaration.research_report_skill`, the eight-stage
+``intake → inventory → retrieve → evidence → propose → [approval] → draft →
+validate → deliver`` flow with typed ports). It is **not** what a task's plan
+answers from: its executor is not wired, so a plan built from it would tell
+every reader that seven of eight stages were still waiting.
 
 What "the plan" and "the steps" are
 ----------------------------------
@@ -12,14 +19,16 @@ What "the plan" and "the steps" are
 They are two different things and the distinction is worth stating, because
 one of them is a declaration and the other is a record:
 
-* **the plan** is the *declared* workflow, each declared stage with the status
+* **the plan** is the *declared* round, each declared stage with the status
   this task has reached in it. It answers "where should this task be";
 * **the steps** are the *runtime* stages the store holds, each with the run it
   belonged to and that run's attempt. It answers "what actually happened".
 
 Neither is derived from the other, so a stage that ran outside the declared
-workflow is still visible in the steps, and a declared stage nobody reached is
-still visible in the plan.
+round is still visible in the steps, and a declared stage nobody reached is
+still visible in the plan. That they *agree* — every declared stage written by
+some path, every row written declared — is not something the running product
+can promise, so ``tests/test_declared_workflow_is_executed.py`` holds it.
 
 What a stage run is
 -------------------
@@ -56,6 +65,12 @@ from labcairn.application.approvals import spendable_approval
 from labcairn.application.context import ApplicationContext, store_refusals
 from labcairn.application.models import Result
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.application.round_plan import (
+    ROUND_PLAN_ID,
+    ROUND_STAGES,
+    RoundStage,
+    round_plan_digest,
+)
 from labcairn.core.ids import ApprovalId, OperationId, RunId, TaskId, new_id
 from labcairn.db.repository import list_approvals, list_operations, list_runs, list_stages
 from labcairn.reports.receipt import ArtifactReceipt
@@ -71,8 +86,6 @@ from labcairn.runtime.operation import (
 from labcairn.security.capabilities import CapabilityId
 from labcairn.security.paths import CanonicalPath
 from labcairn.security.policy import Permission
-from labcairn.skills.artifacts import StageName
-from labcairn.skills.declaration import SkillDeclaration, research_report_skill
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,15 +146,15 @@ class TaskStep(Result):
 
 
 class PlanStage(Result):
-    """One declared stage of the workflow, and where this task is in it."""
+    """One declared stage of the round, and where this task is in it."""
 
-    stage: StageName
+    stage: RoundStage
     status: StageStatus
     blocked_reason: str | None = None
 
 
 class TaskPlan(Result):
-    """The declared workflow, with this task's progress through it."""
+    """The declared round, with this task's progress through it."""
 
     task_id: TaskId
     skill_id: str
@@ -344,12 +357,44 @@ def run_stage(
     )
 
 
-def read_plan(
-    context: ApplicationContext,
-    *,
-    declaration: SkillDeclaration | None = None,
-) -> TaskPlan:
-    """The declared workflow, with this task's progress through it.
+def _the_stage_status(rows: tuple[Stage, ...]) -> tuple[StageStatus, str | None]:
+    """How far one declared stage has got, read off the rows it stands for.
+
+    **The rows are read, and only summarised.** A stage is complete when every
+    row it reads is completed; it has failed when any row failed; it is waiting
+    when a row is blocked, and the reason is that row's own; it is running when
+    a row is entered; and it is pending when no row has been written. The
+    statuses are the store's, and this is the order in which a reader would rank
+    them — a stage with one effect done and the next waiting is not a stage that
+    is waiting to begin.
+
+    **The last row of a name is the one read.** A stage name repeats across the
+    runs of one task, and the store returns the rows oldest first, so a retry or
+    a second ask is the stage's current state and the first attempt is history.
+    """
+    if rows and all(row.status is StageStatus.COMPLETED for row in rows):
+        return StageStatus.COMPLETED, None
+    failed = next((row for row in rows if row.status is StageStatus.FAILED), None)
+    if failed is not None:
+        return StageStatus.FAILED, None
+    blocked = next((row for row in rows if row.status is StageStatus.BLOCKED), None)
+    if blocked is not None:
+        return StageStatus.BLOCKED, blocked.blocked_reason
+    entered = next((row for row in rows if row.status is StageStatus.ENTERED), None)
+    if entered is not None:
+        return StageStatus.ENTERED, None
+    return StageStatus.PENDING, None
+
+
+def read_plan(context: ApplicationContext) -> TaskPlan:
+    """The round this product runs, with this task's progress through it.
+
+    The declaration is :mod:`labcairn.application.round_plan` — import, suggest,
+    apply, export — and each step's status is read from the rows that declaration
+    names. The report line's declaration is not served here: it describes a
+    workflow whose executor no product path calls, and a plan that carried its
+    eight stages would tell every task's reader that seven of them were still
+    waiting.
 
     :raises ApplicationRefusedError: the policy denied reading the task's area.
     """
@@ -360,7 +405,6 @@ def read_plan(
         arguments={"path": area.declared_key},
         resource=area,
     )
-    graph = declaration if declaration is not None else research_report_skill()
     with store_refusals():
         stages = list_stages(context.store.session, context.task_id)
 
@@ -369,19 +413,14 @@ def read_plan(
         latest[stage.name] = stage
 
     steps: list[PlanStage] = []
-    for spec in graph.stages:
-        recorded = latest.get(spec.stage.value)
-        steps.append(
-            PlanStage(
-                stage=spec.stage,
-                status=recorded.status if recorded is not None else StageStatus.PENDING,
-                blocked_reason=recorded.blocked_reason if recorded is not None else None,
-            )
-        )
+    for spec in ROUND_STAGES:
+        rows = tuple(latest[row] for row in spec.rows if row in latest)
+        status, reason = _the_stage_status(rows)
+        steps.append(PlanStage(stage=spec.stage, status=status, blocked_reason=reason))
     return TaskPlan(
         task_id=context.task_id,
-        skill_id=graph.skill_id,
-        skill_digest=graph.digest(),
+        skill_id=ROUND_PLAN_ID,
+        skill_digest=round_plan_digest(),
         steps=tuple(steps),
     )
 

@@ -590,7 +590,7 @@ export type PaperProjectListed = {
 }
 
 export type PlanStage = {
-  stage: StageName
+  stage: RoundStage
   status: StageStatus
   blocked_reason?: string | null
 }
@@ -1069,6 +1069,8 @@ export type RoundQualityReport = {
   checks: labcairn__application__quality_checks__CheckOutcome[]
 }
 
+export type RoundStage = 'import' | 'suggest' | 'apply' | 'export'
+
 export type RowFilter = {
   column: string
   op: FilterOp
@@ -1177,9 +1179,6 @@ export type StageBody = {
   approval_id?: RawId | null
   depends_on?: string[]
 }
-
-export type StageName =
-  'intake' | 'inventory' | 'retrieve' | 'evidence' | 'propose' | 'draft' | 'validate' | 'deliver'
 
 export type StageRun = {
   run: Run

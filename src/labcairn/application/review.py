@@ -55,7 +55,7 @@ import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from labcairn.application import consent
+from labcairn.application import consent, records
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
 from labcairn.application.quality_checks import RoundQualityReport, run_round_quality_checks
@@ -64,6 +64,7 @@ from labcairn.application.refusal import (
     ApplicationRefusedError,
     chain_refused,
 )
+from labcairn.application.round_plan import EXPORT_ROW
 from labcairn.db.models import (
     FeedbackEventRow,
     PaperVersionRow,
@@ -1230,6 +1231,18 @@ def export_deliverables(
     )
     if resume:
         _resume_deliverable_writes(context, deliverables)
+    # **The export is a stage of the round, and it says so.** The plan the
+    # product serves reads its export step from the row written here; an export
+    # that rendered four deliverables and recorded no stage would be a step the
+    # plan could only draw as waiting over a round that had been exported. It is
+    # written last, in one transaction, so an export that was refused — the
+    # bytes drifted, the dossier binds another project — leaves no stage at all.
+    records.record_completed_stage(
+        context,
+        stage_name=EXPORT_ROW,
+        output_hashes=tuple(deliverable.sha256 for deliverable in deliverables),
+        now=datetime.now(UTC),
+    )
     return DeliverablesExport(
         project_id=request.project_id,
         dossier_artifact_id=request.dossier_artifact_id,

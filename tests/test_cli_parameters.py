@@ -337,7 +337,10 @@ def test_the_plan_option_reports_the_plan_and_not_the_state(workspace: Path, tas
     assert state.returncode == 0, state.stderr
     assert plan.returncode == 0, plan.stderr
     assert state.stdout != plan.stdout
-    assert "inventory" in plan.stdout
+    # The plan is the round's: export is a stage the plan declares and the
+    # task has never run, so it is printed here and not there.
+    assert "export" in plan.stdout
+    assert "export" not in state.stdout
 
 
 def test_the_resume_command_starts_a_new_attempt(

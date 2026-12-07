@@ -662,7 +662,7 @@ Stated plainly, because a dossier that lists only its strengths is a brochure.
    are `PENDING` in the exit skeleton
    `docs/acceptance/P4-G1-G4-record-skeleton.md`, seven of them marked *Real
    trial only*
-   (`docs/acceptance/P4-G1-G4-record-skeleton.md:210` — `Real trial only`),
+   (`docs/acceptance/P4-G1-G4-record-skeleton.md:209` — `Real trial only`),
    and the capability record
    `docs/acceptance/P4-G1-G4-system-capability-record.json` names its own
    workspace as synthetic — *"A synthetic workspace, made to exercise the

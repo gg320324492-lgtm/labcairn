@@ -706,6 +706,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_refusal_witnesses.py": ("negative", "insufficient-evidence"),
     "test_smoke_path.py": ("e2e", "fresh-install"),
     "test_ci_shard_coverage.py": (REPOSITORY_CLASS, "repository-gate"),
+    # Whether the plan the product serves and the stage rows src/ writes are
+    # one vocabulary: no declared stage without a writer, and no row written
+    # under a name the plan does not carry.
+    "test_declared_workflow_is_executed.py": (REPOSITORY_CLASS, "repository-gate"),
     # Whether a re-measurement that moved because the runner moved is said,
     # rather than carried into the documents as though the tree had moved:
     # the shard costs' drift against the round the table remembers.
