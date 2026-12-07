@@ -300,19 +300,22 @@ def test_a_status_on_the_exception_is_read_where_pydantic_ai_puts_it() -> None:
     assert auth.user_action == "settings"
 
     # The same shape at the statuses the closed table separates.
-    assert classify_exception(
-        ModelHTTPError(403, "m", None), redactor=redactor
-    ).user_action == "settings"
-    assert classify_exception(
-        ModelHTTPError(402, "m", None), redactor=redactor
-    ).kind is FailureKind.PROVIDER_QUOTA
+    assert (
+        classify_exception(ModelHTTPError(403, "m", None), redactor=redactor).user_action
+        == "settings"
+    )
+    assert (
+        classify_exception(ModelHTTPError(402, "m", None), redactor=redactor).kind
+        is FailureKind.PROVIDER_QUOTA
+    )
     for status in (429, 500, 503):
         transient = classify_exception(ModelHTTPError(status, "m", None), redactor=redactor)
         assert transient.retryable is True, status
         assert transient.user_action == "retry", status
-    assert classify_exception(
-        ModelHTTPError(408, "m", None), redactor=redactor
-    ).kind is FailureKind.TIMEOUT
+    assert (
+        classify_exception(ModelHTTPError(408, "m", None), redactor=redactor).kind
+        is FailureKind.TIMEOUT
+    )
 
     # The response-shaped path still reads, so the fix added a source rather
     # than replacing one.
