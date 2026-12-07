@@ -169,6 +169,7 @@ itself. Their historical-looking names are not permission to prune them.
 | `docs/ROADMAP.md`, `docs/handoff/CURRENT.md` | Current phase, delivery pointer and handoff state. Dated sections below the current pointer are historical snapshots. |
 | `docs/PHASE_1_WORKORDERS.md`, `docs/plans/PHASE_2-work-orders.md`, `docs/plans/PHASE_3-work-orders.md` | Work-order and gate records. Their old rows are evidence of how a phase was judged. |
 | `docs/plans/` | Task breakdowns, ADR impact matrices, the dated Phase 3 scoping pack, the English Phase 3 planning proposal and its execution plan, the Q1–Q96 design traceability, the multisource research-learning supplement of 2026-11-07, the Phase 3 G1 work orders issued 2026-11-08 and other design-only records. |
+| `docs/plans/LC-P4-MS-work-order.md` | The Phase 4 multi-source learning work order: the order the paper trajectory, decks and meeting text enter, the evidence plan for G3-1 through G3-4, and what is explicitly out of scope (no audio processing in the first version). |
 | `docs/adr/` | Architecture decisions. `Proposed`, `Accepted` and archived states are part of the decision record. |
 | `docs/acceptance/` | Named-commit acceptance reports, measured gate verdicts and dated owner decision records. Do not rewrite a frozen verdict to make it look current; add a dated current pointer instead. |
 | `docs/research/`, `docs/UPSTREAM_REFERENCES.md` | Upstream source study and binding exclusion checklist. |
