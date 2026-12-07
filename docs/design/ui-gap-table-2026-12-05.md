@@ -5,6 +5,10 @@
 §7.10, §7.11).
 **Revised:** 2026-12-06, for the round's declared plan (ui-spec §7.2, closed by
 `062468a8`).
+**Revised:** 2026-12-07, for the closures the tree has since made: §7 now carries
+the eleven rows ui-spec §7 numbers, and every verdict is brought to what the
+tree says — 7.1, 7.3, 7.4, 7.5, 7.6 and 7.11 closed, 7.7 measured, 7.9
+decided.
 **For:** the session that implements the desktop UI, the shell session, and
 the owner.
 **Scope:** what the design in
@@ -182,7 +186,7 @@ implementing session adds one rather than writes the length.
 
 | Layer | Files touched | What changes |
 |---|---|---|
-| `web/src/app/` | `Workbench.tsx` rewritten; a router added | The page stops being a stack of twenty panels and becomes a frame with one screen at a time. It also hands the desk the workspace's authorisation record, which needs what §7.11 names. |
+| `web/src/app/` | `Workbench.tsx` rewritten; a router added | The page stops being a stack of twenty panels and becomes a frame with one screen at a time. It hands the desk the workspace's authorisation record, closing the second half of §7.11 on the owner's decision D-5, and it reads the shell's published theme before the first paint (ui-spec §7.5). |
 | `web/src/views/` | 4 rebuilt, 13 moved, 5 untouched | No view's reads or writes are rewritten, except the desk's external-model path, which is split into ask and spend (§7.11). |
 | `web/src/styles/` | 3 extended, 4 rebuilt, 4 reused | All within the token layer's rules. |
 | `web/src/api/` | none | The clients stay as they are. |
@@ -218,13 +222,17 @@ what the design does in the meantime.
 
 | # | Gap | Blocks | What would close it |
 |---|---|---|---|
-| 7.1 | `GET /review/manuscript` returns a flat paragraph list, with no headings or sections | Nothing in this version: the left column is the opinion list, not an outline | The route returning a heading level per paragraph, or a separate structure read |
+| 7.1 | ~~`GET /review/manuscript` returns a flat paragraph list, with no headings or sections~~ **Closed 2026-12-06** (`466b826f`): each paragraph now carries `heading_level`, read from the paragraph's own `w:pPr` and never guessed from the text; the desk draws the outline above the opinion list | Nothing: the outline is drawn | — |
 | 7.2 | **Closed 2026-12-06** (`062468a8`). The service's plan is the round's four stages — import, suggest, apply, export — each with a writer, and the rail's six phases each read a source that exists | Nothing: the phase rail reads the round's own answers | — |
-| 7.3 | Scroll-sync follows a paragraph with no opinion | A reader scrolling back to the top keeps the last opinion | A rule that walks forward to the next paragraph carrying an opinion — a behaviour change, and it needs its own witness |
+| 7.3 | ~~Scroll-sync follows a paragraph with no opinion~~ **Closed 2026-12-06:** `opinionParagraphInView` walks forward from the paragraph under the eye to the first one an opinion is anchored to, and answers `null` only when none from there to the end carries one | Nothing: the walk is in the desk | — |
 | 7.4 | ~~No route accepts a file, and the source root is read-only to the service~~ **Closed 2026-12-06:** the shell copies chosen files into the source root through `window.labcairnShell.importManuscript()` (`shell/src/manuscript-import.mjs`, `76a8f8f8`). The service still accepts no bytes, and the design does not ask it to. | The import screen — closed | — |
-| 7.8 | `ReviewOpinion` carries no grounds for a suggestion | The 依据 block shows citations and anchor state rather than a reason | The suggestion carrying a grounds field, or a role-run card joined to the opinion |
+| 7.5 | ~~The shell has a menu, window memory and theme sync; the page does not use them~~ **Closed 2026-12-06** (`e5a4e3ec`): the page reads `data-shell-theme` before the first paint, and nothing in `web/src` adds an application command to the shell's menus — its bridge to the shell carries no menu channel at all | Nothing: the theme is read, the menu is the shell's own window commands | — |
+| 7.6 | ~~The multi-source views are not placed~~ **Closed 2026-12-06** (`2027653a`): the multi-source line is a separate workspace entered from the first screen, its five views each with an address under `#/learning` | Nothing: the workspace is its own screen | — |
+| 7.7 | The review routes' live answers are not verified here | Nothing measured after 2026-12-06: on a fresh workspace the routes answer — `/review/rounds`, `/review/suggest/runs` and `/review/authorisation` return 200 with empty answers, and reads that name a project refuse with the service's own words (`docs/acceptance/review-routes-live-answers-2026-12-06.md`) | — |
+| 7.8 | `ReviewOpinion` carries no grounds for a suggestion | The 依据 block shows citations and anchor state rather than a reason | The suggestion carrying a grounds field, or a role-run card joined to the opinion. **Measured 2026-12-06: neither route has a source, so nothing was built** — the loop's prompt and answer contract would have to carry the grounds |
+| 7.9 | ~~Two places the design departs from the plan's wording~~ **Decided 2026-12-06:** the owner ruled the plan's §3.1 sentence a requirement, so the list rows carry one quiet inline control per row that records through the right column's `decide`; the left column's structure is the manuscript's headings where the wire carries them | Nothing — the owner decided | — |
 | 7.10 | The `substitute` mode is a deterministic stand-in, not a model: it appends the comment to the passage, and its template is English | The label every suggestion carries; the owner's decision whether readers may generate with the stand-in at all | A decision by the owner; if the stand-in stays, a template in the interface's language; if it goes, the service refusing a substitute run from a reader's account |
-| 7.11 | The shipped desk's external-model run cannot succeed: it asks for approvals and runs without waiting for a grant, and the workbench hands the desk no authorisation record | The external model cannot be offered in the first release | The desk splitting the path into ask and spend, and a route — or a shell bridge — that serves the workspace's `providers.json` record |
+| 7.11 | ~~The shipped desk's external-model run cannot succeed: it asks for approvals and runs without waiting for a grant, and the workbench hands the desk no authorisation record~~ **Closed 2026-12-06, on the owner's decision D-5:** the desk grants each approval between the ask and the run, and the workbench hands the desk the record it reads (`web/src/app/Workbench.tsx`) | Nothing: the external path completes | — |
 
 ---
 
@@ -234,7 +242,8 @@ what the design does in the meantime.
   `/review/*` with a fixture fallback, and the design was made against the
   sample round.
 - It does not say the multi-source line is unimportant. It says the first
-  release's navigation does not place it.
+  release's navigation does not place it — and since 2026-12-06 it is placed
+  as its own workspace (ui-spec §7.6), entered from the first screen.
 - It does not say the suggestion loop's external path was exercised against a
   live model. The probes measured the service's refusals; no external model
   was called.
