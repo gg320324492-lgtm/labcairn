@@ -85,8 +85,8 @@ def _han(n: int) -> str:
 #: were measured again rather than adjusted. The per-run identity is pinned
 #: in ``tests/cjk_run_classes.json``; this table stays the quantity check.
 CJK_HAN_TOTALS: Final[dict[str, int]] = {
-    "docs/design/ui-gap-table-2026-12-05.md": 121,
-    "docs/design/ui-spec-2026-12-05.md": 1118,
+    "docs/design/ui-gap-table-2026-12-05.md": 119,
+    "docs/design/ui-spec-2026-12-05.md": 1134,
     "docs/plans/PHASE_4-execution-plan.md": 4378,
     "README.md": 3593,
     "README.zh-CN.md": 3432,

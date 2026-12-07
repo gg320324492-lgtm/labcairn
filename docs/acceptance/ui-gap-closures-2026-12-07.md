@@ -92,9 +92,9 @@ where the ui-spec numbers eleven.
 | 7.5 | closed (added) | §1 above; `e5a4e3ec` |
 | 7.6 | closed (added) | `web/src/app/MultiSourceWorkspace.tsx` and `web/src/app/router.ts:55` (`LEARNING_VIEWS`); `2027653a` |
 | 7.7 | measured (added) | `docs/acceptance/review-routes-live-answers-2026-12-06.md` records every status and what each screen drew |
-| 7.8 | open (measured) | `ReviewOpinion` still carries no grounds (`web/src/api/generated.ts:776`); the ui-spec's measurement of 2026-12-06 stands |
+| 7.8 | ~~open (measured)~~ **closed 2026-12-07** | Overtaken by `48180618`, merged after this record was written: the loop asks for a `GROUNDS:` line, stores the parsed reason and draws it; `ReviewOpinion`'s suggestion carries `grounds` (`web/src/api/generated.ts:883`) |
 | 7.9 | decided (added) | the owner ruled the plan's §3.1 sentence a requirement; the inline verdict control is in `ReviewDeskView.tsx` (`11190055`) |
-| 7.10 | open | unchanged: the stand-in is still a deterministic English template (`src/labcairn/application/model_suggestions.py:517`) |
+| 7.10 | open (narrowed) | **Corrected 2026-12-07:** the template is no longer English — `b955a9f6` writes it in the interface's language (`src/labcairn/application/model_suggestions.py:601`). What remains open is the owner's decision whether the stand-in stays at all |
 | 7.11 | closed | §2 above; D-5 |
 
 **Correction:** the four missing rows are added, and the seven existing rows
@@ -103,6 +103,17 @@ closed gap were brought to the same state: §5's layer table said the
 authorisation hand-off "needs what §7.11 names" (it is done), and §8 said the
 multi-source line is not placed in the first release's navigation (it is placed
 as its own workspace since `2027653a`).
+
+**Two rows were overtaken while this record waited to merge.** This record was
+written against `f59ec285`; the suggestion loop's own branch landed three
+commits on the same base and was merged after it. Rows 7.8 and 7.10 above were
+re-read against that merged tree: **7.8 is closed** (`48180618` — the grounds
+contract, storage, wire and desk), and **7.10's English-template fact is no
+longer true** (`b955a9f6` writes the placeholder in the interface's language).
+Both documents were corrected in the merge that carried this record, and the
+measurement is the merged tree rather than `f59ec285`. The record keeps its
+original reading and states the later one beside it, because a record that
+quietly rewrites its own measurement is a record nobody can date.
 
 ## 5. Witnesses
 

@@ -6497,16 +6497,11 @@
      "faa3e87e26be0348",
      2,
      "project-voice"
-    ],
-    [
-     "2e9f011743981bcd",
-     2,
-     "design-quotation"
     ]
    ]
   },
   "docs/design/ui-spec-2026-12-05.md": {
-   "reason": "the interface's own Chinese strings, the plan's wording where the design quotes it, and the owner's own instruction to this design, quoted verbatim",
+   "reason": "the interface's own Chinese strings, the plan's quoted vocabulary, and the stand-in's grounds template quoted from the code",
    "runs": [
     [
      "ff0934736802c998",
@@ -7479,6 +7474,11 @@
      "product-vocabulary"
     ],
     [
+     "a6efb6612ff2ae8c",
+     8,
+     "product-vocabulary"
+    ],
+    [
      "c87b520eecb0b3c4",
      8,
      "product-vocabulary"
@@ -7946,6 +7946,11 @@
     [
      "3bd00a7632749f47",
      4,
+     "product-vocabulary"
+    ],
+    [
+     "a6efb6612ff2ae8c",
+     8,
      "product-vocabulary"
     ],
     [
