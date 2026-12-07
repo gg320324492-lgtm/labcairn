@@ -221,12 +221,11 @@ jobs:
         # apart. A file in no shard is a test CI never runs, and every other
         # check would stay green while it went.
         #
-        # **Eight shards since 2026-12-07.** The matrix was six from
-        # 2026-11-15; the owner's speed decision of 2026-12-07 took it to
-        # eight, which splits each six-shard leg's measured work again and
-        # lowers the wall clock without re-measuring: the partition is
-        # rebuilt from the same runner-measured costs, and the balance
-        # property below still holds at eight.
+        # **Eight shards since 2026-12-07, on a runner measurement of eight.**
+        # The matrix was six from 2026-11-15; the owner's speed decision of
+        # 2026-12-07 took it to eight, and the costs were re-measured on the
+        # eight-leg run itself (run 47754644278, at 2ec3e01c) rather than
+        # carried over from the six-leg table.
         #
         # **Eight shards balance on the split floor.** One file was the
         # floor: `tests/test_cli.py` cost 647.24 seconds on the Windows runner
@@ -235,22 +234,21 @@ jobs:
         # the other files made the shard it sat in any shorter, so a sixth
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
-        # `test_cli_support.py`) and the floor moved with it; on 2026-12-07
-        # the matrix went from six to eight, and the partition is rebuilt from
-        # the same runner-measured costs. Eight shards balance on Windows (344.9 s × 8, ratio 1.000); on Ubuntu the heaviest file is the single file `test_outsider_claim_count.py` at 92.6 s, and its shard comes
-        # to 170.2 s like the others (max/min 1.000) — so the balance
-        # property is "no file can be moved to shorten the wait", not "the
-        # shards are equal". **The two files
+        # `test_cli_support.py`) and the floor moved with it. Eight shards
+        # balance on Windows (304.0 s × 8, ratio 1.000); on Ubuntu the
+        # heaviest file is the single file `test_outsider_claim_count.py` at 98.6 s, and its shard comes to 182.7 s like the others (max/min
+        # 1.000) — so the balance property is "no file can be moved to
+        # shorten the wait", not "the shards are equal". **The two files
         # that read one walk** (`tests/test_outsider_claim_count.py` and
         # `tests/test_outsider_path.py`, through `tests/outsider_support.py`)
         # are kept in one shard by the shard file's `together` list, so the
         # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
-        # anchored at f9ab26cf2556336a29d71235933ed547270aa2fd, re-measured by
-        # this workflow's own run; `tests/test_cli.py` costs 2.36 seconds on
-        # Windows and 1.11 on Ubuntu there, and the shard matrix above
-        # balances on what remains;
+        # anchored at 2ec3e01cd7ecb34d7890ee37adcd57a8faf5d2b7, read from
+        # the eight-shard run's own log; `tests/test_cli.py` costs 2.19
+        # seconds on Windows and 1.14 on Ubuntu there, and the shard matrix
+        # above balances on what remains;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
         # not carried here is red there.
@@ -467,9 +465,9 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 26 minutes on an
+  # `pull_request` because a full offline run costs about 24 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at f9ab26cf2556336a29d71235933ed547270aa2fd, sum to 1361.1 s over the
+  # at 2ec3e01cd7ecb34d7890ee37adcd57a8faf5d2b7, sum to 1461.5 s over the
   # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.

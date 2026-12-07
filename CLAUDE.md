@@ -185,8 +185,9 @@ to under two minutes), six became the count when the 2026-11-15 split of
 `tests/test_cli.py` — one file no partition could balance around — turned the
 six-shard arrangement from a cost into a saving, and eight became the count on
 2026-12-07 on the owner's decision to buy wall-clock speed with more legs
-(the eight-way partition on the same measured costs takes each Windows shard
-from 459.8 s to 344.9 s). One runner doing everything is the worst possible
+(the eight-shard run's own measurement, at `2ec3e01c`, takes each Windows
+shard to 304.0 s and each Ubuntu shard to 182.7 s, from 459.8 s and 226.9 s
+on the six-shard table). One runner doing everything is the worst possible
 arrangement for a suite whose cost is spread unevenly.
 
 **Lint and type checking are one job of their own; the shard jobs run pytest
