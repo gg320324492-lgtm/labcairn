@@ -1,0 +1,305 @@
+# LC-P4-PILOT - the G2-3 real run, and the four things it measured
+
+**Ticket:** LC-P4-PILOT (pilot execution, the G2-3 evidence slot).
+**Date:** 2026-12-08.
+**Tree:** `184c9f63` (`main`). Windows 11 Pro (10.0.26300 x64, AMD64),
+Python 3.12.13 (the checkout's `.venv`).
+**Workspace:** `E:/labcairn-local/g2-3-2026-12-08/ws/` - outside the
+repository, as every pilot workspace is.
+**Status:** measured, local evidence only. No push, no pull request, no CI
+run. **One real request left the machine**, under the owner's signed
+authorisation and on the owner's paid credential; no other request did.
+This record claims G2-3's capability half and does not claim its trial
+half: the slot stays PENDING.
+
+**The boundary this record obeys.** The repository stores ids, digests,
+counts and durations - never request or response prose
+(`LC-P4-PILOT-model-authorisation-draft.md` §8; G0 §4). So this document
+carries no sentence of a comment, no sentence of an answer, no key, and
+no credential path.
+
+## 1. What was authorised, and what the run was allowed to spend
+
+The authorisation is the owner's record, machine-read from the
+workspace's `providers.json`:
+
+| field | value |
+|---|---|
+| grant id | `grant-model-suggestions-pilot/LC-P4-PILOT` |
+| subject | `pilot/LC-P4-PILOT/desensitised-copy` |
+| scope | `pilot/LC-P4-PILOT/desensitised-copy/**` |
+| destination | `https://api.minimax.cn/anthropic` |
+| model | `MiniMax-M3.1-Flash` |
+| window | 2026-11-24 to 2026-12-24 |
+
+The budget was the signed record's own: `max_requests=1`,
+`retry_attempts=0`, the loop's consecutive-failure ceiling at 3. **One
+request, and the run stops when it has been made.**
+
+Five opinions were read from the imported version, each anchored to a
+paragraph of the manuscript and each with an author of record. One
+`model.request` approval was minted per opinion through the product's own
+application functions and granted the same way; the five approvals'
+`args_digest` values were each matched against the digest the loop
+recomputes for that opinion before the run was allowed to start - **5 of
+5 matched**, so the question that was approved and the request that would
+be spent were the same request by construction.
+
+## 2. The run, as read back from `GET /review/suggest/runs/{run_id}`
+
+| field | value |
+|---|---|
+| run id | `01a254cd-96f4-7698-8078-55e6e9293940` |
+| mode | `real` |
+| model asked | `MiniMax-M3.1-Flash` |
+| model id on the row | `substitute-model` (see §5) |
+| requests made | **2** (1 real, 1 local substitute) |
+| tokens, estimated | **301** (160 real request + 141 substitute) |
+| tokens, measured | **0** (see §4) |
+| token origin | `estimated` |
+| started at | 2026-12-08T08:38:09.396713+00:00 |
+| finished at | 2026-12-08T08:38:59.662533+00:00 |
+| duration | **50.26582 s** |
+| suggestions recorded | **1** |
+| opinions skipped | **4** |
+| stopped reason | `request_budget` |
+
+The per-request ledger, in the order the loop wrote it:
+
+| # | source | outcome | attempts | elapsed | tokens (est.) | detail |
+|---:|---|---|---:|---:|---:|---|
+| 1 | `MiniMax-M3.1-Flash` | `failed` | 1 | **50.172 s** | 160 | `provider_output_truncated` |
+| 2 | `substitute-model` | `answered` | 1 | 0.0 s | 141 | - |
+| 3 | `MiniMax-M3.1-Flash` | `budget_stop` | 0 | 0.0 s | 0 | - |
+
+**The shape the budget makes.** The first opinion was asked once, the
+provider answered, the product refused the answer (§4), the loop fell back
+to the local substitute for that opinion and recorded one suggestion, and
+then the request ceiling stopped the run before the second opinion - so
+four opinions were never asked and one was answered locally. That is the
+ceiling doing what it says: `_within_request_budget` is checked *before*
+the call it bounds (`src/labcairn/application/model_suggestions.py:1460`),
+so crossing it costs zero requests, and the entry says `budget_stop` with
+`attempts: 0`.
+
+**The approval that paid for it.** `01a254c3-93f4-7ce6-aea6-d09685a10bc4`,
+granted 2026-12-08T08:27:13.273909+00:00, consumed
+2026-12-08T08:38:09.474171+00:00 - 77 ms after the run started and 50.19 s
+before it finished. Event stream `seq 38` is `approval_consumed`
+(`granted` to `consumed`), `seq 39` is `operation_intent` (`awaiting_approval`
+to `authorized`). **The other four approvals are still `granted` and were
+never spent**, which is what the request ceiling is for.
+
+## 3. Why the answer was refused
+
+The provider's reply carried `finish_reason` naming its output ceiling -
+`length`, or a `max_*` form of it. `src/labcairn/providers/adapter.py:555`
+treats that as an incomplete answer and raises
+`ProviderOutputTruncatedError` before any artefact, blind packet or rating
+can carry the truncated text. The classification the loop recorded is
+`retryable: false`, `user_action: settings` - **retrying a ceiling does not
+raise it**, so the loop did not retry, and the fallback answered instead.
+
+**The ceiling was the provider's own default, not one this run set.**
+`providers.json` configures no `max_output_tokens`, so
+`_max_output_tokens` was `None` and the adapter sent no `max_tokens`
+parameter (`adapter.py:617-622`). The cut came from the provider's
+default. This is the same gap the 2026-11-25 record named in §8.4 and left
+open: a ceiling written from an answer's length is written from a number
+that varies by nearly a factor of three, and the run that has no ceiling
+is at the provider's mercy.
+
+## 4. The cost that was spent and could not be measured
+
+**A truncated answer's usage is never read.** The refusal at
+`adapter.py:555` is raised *before* `self._usage_capture.report()`
+(`adapter.py:566`) and before `self._ledger.record_usage(...)`
+(`adapter.py:568`), so the provider's report for that call - which the
+response carried - was discarded. The run's `tokens_measured` is
+therefore **0**, and the only number the run holds for the real request is
+LabCairn's own estimate of the text it sent: **160 tokens**.
+
+**What that means, stated plainly.** The one authorised request was paid
+for and its cost is not recorded anywhere. The approval says a request
+was made; the ledger says 160 estimated tokens went out; nothing says how
+many tokens came back. A run that is supposed to be priced from the
+provider's own report (`LC-P4-PILOT-real-request-2026-11-25.md` §8.4)
+cannot price this one.
+
+**The remedy is one of two, and neither is taken here.** Either the
+adapter reads and records usage before it classifies the truncation - the
+report is in hand at that point - or the run's own record says, in the
+same place it says `provider_output_truncated`, that the spend is
+unmeasured. The first is a code change and belongs in a task of its own;
+the second is this paragraph.
+
+## 5. The material that was sent, measured against what is registered
+
+**The bytes that went out were not the registered copy, and this record
+says so rather than implying otherwise.**
+
+| | registered copy | the file this run sent |
+|---|---|---|
+| name | `pilot-paper-002.docx` | `pilot-paper-002-annotated.docx` |
+| sha256 | `04cc31be9f9876fef975e8d4e6b427bb4a063920288fe5c0b72e8e3244a6172d` | `73f9311b710a79d66ce4235e3173a79762d512e558c246335e0da86561c9d18a` |
+| bytes | 8,805,237 | 8,806,015 |
+| Word comments | **0** | **5** (`word/comments.xml`, 5 `commentRangeStart`) |
+| revision marks | 113 | 96 insertions, 17 deletions |
+
+**Why the registered copy could not be used.** It carries **zero** Word
+comments. The suggestion loop asks a model about an opinion, and an
+opinion is a comment anchored to a passage; a copy with no comment has
+nothing for the loop to ask about, so a run over it would spend nothing
+and record nothing - the same measurement
+`LC-P4-PILOT-real-request-2026-11-25.md` §8.6 made on 2026-11-25.
+
+**What the derivative is, and how it entered.** It is the registered copy
+with a comment layer added: the registered bytes, copied, with
+`word/comments.xml` and five range markers written into
+`word/document.xml`. It entered the workspace through the product's own
+import bridge (`importSelectedFiles`), not by a path the product does not
+know, and it is the copy the product then read the five opinions from. The
+source row is `src-ba1f0cc3d51ded78`; two versions share it, and the run
+read `ver-01a254a7-7634-7cc1-834c-e3f6df640351`.
+
+**The gap this leaves, named.** The owner's signature covers the subject
+`pilot/LC-P4-PILOT/desensitised-copy`, and the grant matches that subject
+exactly. The file that left the machine is a **derivative of the
+registered copy, not the registered copy**, and its digest is not the one
+the registration records. The desensitisation checklist was applied to
+`04cc31be...`; it has not been re-run against `73f9311b...`. The comment
+layer is the only difference - five comments written for this round, plus
+the revision marks the registered copy already carried, measured as 96
+insertions and 17 deletions against the registration's 113 marks - but
+**"the only difference" is a claim this record does not have a checklist
+run behind**, and a reader should treat the authorisation as covering the
+pointer rather than the bytes.
+
+## 6. Three runs that made zero requests, and what each refusal measured
+
+The authorised run was not the first attempt. Three earlier runs were
+refused before any request existed, each for a different reason, and the
+three together are the measurement that the gate is in the right place:
+
+| run id | requests | every opinion's detail | what it measured |
+|---|---:|---|---|
+| `01a254c9-d321-75f3-b01f-b688a08c38d0` | 0 | `consent_no_grant` | the route's wiring, §7 |
+| `01a254cb-b4d9-7d82-8340-3cfb3caf38d9` | 0 | `approval_missing` | a `str` approval id where the ledger compares a `UUID` |
+| `01a254cc-363c-737f-8f09-361a4ed19b78` | 0 | `approval_refused` (`task_scope_mismatch`) | a `str` task id where the ledger restores a `UUID` |
+
+**None of the three spent anything**, and the approvals were still
+`granted` after all three - the gate runs before the approval is consumed
+(`src/labcairn/application/model_transmit.py:140`), so a refusal for want
+of a grant or a mismatched argument costs the person nothing. The two
+id-type refusals were the driver's own errors and were corrected by
+converting at the boundary, the same way the CLI does
+(`src/labcairn/cli/commands.py:366`).
+
+## 7. The route defect this run measured, and did not fix
+
+**`POST /review/suggest` cannot spend an approval the authorisation
+record covers.** `src/labcairn/api/routes.py:1480` passes
+`subject_ref=body.project_id`, while the signed record names
+`pilot/LC-P4-PILOT/desensitised-copy`. `may_use`
+(`src/labcairn/security/permissions.py:232`) matches
+`grant.subject_ref == subject_ref` exactly, so a project id never matches a
+grant signed for the material pointer, and every opinion is refused
+`consent_no_grant` before anything is spent. That is run
+`01a254c9-d321-75f3-b01f-b688a08c38d0`: **0 requests, 3 opinions refused,
+5 approvals unspent, 113 ms.**
+
+**The backend cannot supply the missing subject.**
+`ModelSuggestionBackend` (`model_suggestions.py:1146`) carries the
+provider, the real transport, the grants and the destination - and not the
+record's `subject_ref`, so the route has nothing to pass but the project
+id it already has. The test that covers the wiring
+(`tests/test_service_model_wiring.py`) passes because its fixture's
+project id **is** its grant subject (`SUBJECT_REF = "proj-binding"`); a
+real workspace's project id is `proj-01a254a7-...` and its grant subject
+is a path.
+
+**What was done instead, and why it is the same call.** The one authorised
+request was sent through `suggest_for_version` - the function the route
+calls - with the subject the record names. The route's defect is not a
+reason to skip the authorised request, and the application layer is where
+the subject is passed. **The defect is recorded here and not fixed**: it is
+a code change, it needs its own witness (a real workspace whose project id
+differs from its grant subject), and it is the owner's to schedule.
+
+## 8. A read-back nuance: `approvals_spent` reads 2 where 1 was consumed
+
+`_approval_spent` (`model_suggestions.py:807`) answers `True` from the
+recorded approval id when there is one, and otherwise falls back to
+"mode is real and the outcome is one a request produced". In a real run
+that fell back, **the substitute's entry also reads `approval_spent: true`**,
+because the run is real and its outcome is `answered`. So the route's
+account counts 2, and the collector writes `approvals_spent: 2`, while the
+approval ledger holds exactly **1** consumed. Only the real entry names an
+approval id; the substitute's is `null`. **The ledger is the authority on
+spend; the run's count is a count of entries, not of approvals.**
+
+## 9. What the collector read back, and what the slot now says
+
+`scripts/pilot_gate_evidence.py` was run against the workspace with
+`--suggest-run-id 01a254cd-96f4-7698-8078-55e6e9293940` and `--apply`. It
+made **16 reads, all 200**, including `GET /task`,
+`GET /review/authorisation` and `GET /review/suggest/runs/{run_id}`, and
+its verdict for G2-3 is **PASS** on the capability half:
+
+> the suggestion run's account was read back from
+> `GET /review/suggest/runs/{run_id}`: the mode, model id, request count,
+> token estimate, duration and stop reason are in the evidence
+
+The machine record is
+[`LC-P4-PILOT-G2-3-account-2026-12-08.json`](LC-P4-PILOT-G2-3-account-2026-12-08.json)
+- the collector's own output, written by the tool, holding the 16 reads,
+the 18 slots and the G2-3 evidence. It carries no token and no material;
+the collector refuses to write a record that does.
+
+**The slot stays PENDING, and the reason is not a missing capability.**
+G2-3's coverage kind is *system capability, executed on the pilot paper*,
+and the trial half is a person's confirmation that the suggestions a real
+model produced were usable. This run produced **one** suggestion, from the
+**substitute**, because the real model's answer was truncated - so the
+capability is shown and the trial's evidence is not. The skeleton's G2-3
+row carries a dated pointer to this record; its verdict does not move.
+
+**One more reading from `GET /task`, stated because it is odd.** It
+reports `run_count: 5` with `run_statuses: {"running": 5}`. Those are the
+runtime's operation rows, created when each approval was requested by the
+minting driver; the driver asked and granted without driving an operation
+to completion, so five rows are still open. They are not the four
+suggestion runs above and they cost nothing; the workspace is a scratch
+one, and a real round closes its operations.
+
+## 10. What this record does not claim
+
+- **Not** that G2-3 is accepted. The trial half needs a person, and this
+  run's one recorded suggestion is the substitute's.
+- **Not** that the registered copy was sent. §5 measures what was sent and
+  names the difference.
+- **Not** that the request was priced. §4 measures why it cannot be.
+- **Not** that `POST /review/suggest` works against a signed
+  authorisation. §7 measures that it does not.
+- **Not** that the loop's remaining four opinions were asked. They were
+  not, and the request ceiling is why.
+
+## 11. What this leaves, in the order it closes
+
+1. **Set a `max_output_tokens` on the pilot provider**, or record that the
+   provider's default is the ceiling and accept the truncation. The
+   precedent's §8.4 carries the measurement a ceiling should be written
+   from; this run adds one more data point to the same finding.
+2. **Read usage before refusing a truncated answer**, so the spend a
+   truncated call cost is recorded. Today it is not (§4).
+3. **Fix the route's subject**: `subject_ref` must come from the
+   authorisation record, which means the backend carries it, and a witness
+   must show a project id that differs from the grant subject still
+   spending an approval (§7).
+4. **Re-run the desensitisation checklist against the annotated
+   derivative**, or import the comments into a copy whose digest the
+   registration records, so the authorisation covers the bytes and not
+   only the pointer (§5).
+5. **Then** the trial: a person reads a real model's suggestions and says
+   whether they were usable. That is G2-3's remaining half, and no run of
+   this loop can supply it.

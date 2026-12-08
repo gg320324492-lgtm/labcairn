@@ -1,0 +1,585 @@
+{
+  "schema": "labcairn.pilot-gate-evidence/1",
+  "tool": "scripts/pilot_gate_evidence.py",
+  "command": "python scripts/pilot_gate_evidence.py --workspace E:\\labcairn-local\\g2-3-2026-12-08\\ws --base-url http://127.0.0.1:8011 --apply --suggest-run-id '01a254cd-96f4-7698-8078-55e6e9293940' --note \"The G2-3 round's own workspace: one real request under the signed authorisation, refused as truncated, the substitute answering one opinion, and the run stopped on the request budget.\"",
+  "collected_at": "2026-12-08T08:58:20.528109+00:00",
+  "service": {
+    "base_url": "http://127.0.0.1:8011"
+  },
+  "preconditions": {
+    "a-trial": "a participant's observation on the pilot paper, which no tool can decide",
+    "a-bound-task": "a task bound to material, so a read has material to answer with",
+    "a-rule": "a guidance rule in the memory, so the listing has something to filter",
+    "a-project-id": "a paper project id, so the project's routes can be addressed",
+    "a-second-project": "a second paper project, so a rule can be read from another's context",
+    "a-closed-binding": "a closed binding's dossier manifest -- the one record that carries the project id, the task id and both version ids at once",
+    "an-applied-round": "an applied round, so the suggestion loop's own record exists",
+    "published-deliverables": "the four published deliverables, so the export and its digests exist"
+  },
+  "workspace": {
+    "root": "E:\\labcairn-local\\g2-3-2026-12-08\\ws",
+    "session_token_present": true,
+    "note": "The G2-3 round's own workspace: one real request under the signed authorisation, refused as truncated, the substitute answering one opinion, and the run stopped on the request budget."
+  },
+  "queries": [],
+  "reads": [
+    {
+      "route": "GET /health",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "POST /task/select",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /task",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /plan",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /steps",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /events",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /artifacts",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /projects",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /trajectory/issue-keys",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /trajectory",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /trajectory/graph",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /review/authorisation",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /review/suggest/runs/01a254cd-96f4-7698-8078-55e6e9293940",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /guidance/rules",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /sources",
+      "outcome": "ok",
+      "status": 200
+    },
+    {
+      "route": "GET /guidance/usable",
+      "outcome": "ok",
+      "status": 200
+    }
+  ],
+  "slots": [
+    {
+      "slot": "G1-1",
+      "condition": "Task entry through to the delivery centre, in one workspace",
+      "coverage_kind": "System capability, **confirmed on real data by the trial**",
+      "coverage": "capability-and-trial",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "a-bound-task",
+        "a-closed-binding"
+      ],
+      "lacks": [
+        "a-closed-binding"
+      ],
+      "reason": "the path's first half was walked -- the task was selected, the workflow declares 4 stage(s) and the runtime holds 5 step(s) -- and its second half was not: the workspace holds no closed binding, so there were no opinions to read and no deliverables to export",
+      "evidence": {
+        "task_id": "01a254a7-06d8-7fcb-af35-99c61e3be2a4",
+        "task_selected": true,
+        "bound_source_count": 1,
+        "plan_stage_count": 4,
+        "plan_stage_statuses": {
+          "pending": 4
+        },
+        "skill_digest": "d10b86cc6af7db6918c2511450eb904c9fded7e2286f174dc22a875ea1fc6eec",
+        "step_count": 5,
+        "step_statuses": {
+          "blocked": 5
+        },
+        "max_attempt": 5,
+        "run_count": 5,
+        "stage_count": 5,
+        "artifact_count": 0,
+        "approval_count": 5,
+        "event_count": 39
+      },
+      "read_from": [
+        "GET /health",
+        "POST /task/select",
+        "GET /task",
+        "GET /plan",
+        "GET /steps",
+        "GET /events",
+        "GET /artifacts"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the path's first half was walked -- the task was selected, the workflow declares 4 stage(s) and the runtime holds 5 step(s) -- and its second half was not: the workspace holds no closed binding, so there were no opinions to read and no deliverables to export (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G1-2",
+      "condition": "Three-column layout and opinion location work on real data",
+      "coverage_kind": "**Real trial only** (usability on the pilot paper)",
+      "coverage": "trial-only",
+      "verdict": "NOT_ADDRESSED",
+      "requires": [
+        "a-trial"
+      ],
+      "lacks": [
+        "a-trial"
+      ],
+      "reason": "the slot's coverage kind says the real trial alone decides it, and the evidence is a person's observation",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING"
+    },
+    {
+      "slot": "G1-3",
+      "condition": "Task stages and manuscript changes give evident, comprehensible feedback",
+      "coverage_kind": "**Real trial only**",
+      "coverage": "trial-only",
+      "verdict": "NOT_ADDRESSED",
+      "requires": [
+        "a-trial"
+      ],
+      "lacks": [
+        "a-trial"
+      ],
+      "reason": "the slot's coverage kind says the real trial alone decides it, and the evidence is a person's observation",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING"
+    },
+    {
+      "slot": "G1-4",
+      "condition": "Approval, preview, failure and retry states are correctly understood by users",
+      "coverage_kind": "**Real trial only**",
+      "coverage": "trial-only",
+      "verdict": "NOT_ADDRESSED",
+      "requires": [
+        "a-trial"
+      ],
+      "lacks": [
+        "a-trial"
+      ],
+      "reason": "the slot's coverage kind says the real trial alone decides it, and the evidence is a person's observation",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING"
+    },
+    {
+      "slot": "G2-1",
+      "condition": "A real desensitised paper completes the full revision loop",
+      "coverage_kind": "System capability (apply/publish binding, witnessed in code), **confirmed end-to-end on the pilot paper by the trial**",
+      "coverage": "capability-and-trial",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "an-applied-round"
+      ],
+      "lacks": [
+        "an-applied-round"
+      ],
+      "reason": "the project holds 0 issue key(s) and the chain holds no comment under any of them, so the walk resolved no link; the round the walk runs through has not been applied",
+      "evidence": {
+        "listed_project_count": 2,
+        "issue_key_count": 0,
+        "comment_count": 0,
+        "edit_count": 0,
+        "response_count": 0,
+        "project_id": "proj-01a254a7-358b-77b6-ac4a-e25c79c3641c",
+        "task_id": null,
+        "input_version_id": null,
+        "output_version_id": null,
+        "edge_id": null,
+        "version_count": 0,
+        "edge_count": 0
+      },
+      "read_from": [
+        "GET /projects",
+        "GET /artifacts",
+        "GET /artifacts/{id}/content",
+        "GET /trajectory/issue-keys",
+        "GET /trajectory",
+        "GET /trajectory/graph"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the project holds 0 issue key(s) and the chain holds no comment under any of them, so the walk resolved no link; the round the walk runs through has not been applied (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G2-2",
+      "condition": "Four deliverables generated and consistently bound",
+      "coverage_kind": "System capability (manifest-bound export, digest-checked), **confirmed on the pilot paper**",
+      "coverage": "capability-and-trial",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "a-closed-binding"
+      ],
+      "lacks": [
+        "a-closed-binding"
+      ],
+      "reason": "the workspace holds no closed binding, so there were no deliverables to bind: the ledger holds 0 artefact(s) [] and none of them is a dossier manifest",
+      "evidence": {
+        "artifact_count": 0,
+        "artifact_kinds": [],
+        "manifest_count": 0
+      },
+      "read_from": [
+        "GET /artifacts"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the workspace holds no closed binding, so there were no deliverables to bind: the ledger holds 0 artefact(s) [] and none of them is a dossier manifest (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G2-3",
+      "condition": "One real model generates suggestions within the authorised scope",
+      "coverage_kind": "System capability (authorisation gate, per-opinion consent), **executed on the pilot paper**",
+      "coverage": "capability-and-trial",
+      "verdict": "PASS",
+      "requires": [
+        "an-applied-round"
+      ],
+      "lacks": [],
+      "reason": "the suggestion run's account was read back from GET /review/suggest/runs/{run_id}: the mode, model id, request count, token estimate, duration and stop reason are in the evidence",
+      "evidence": {
+        "run_count": 5,
+        "run_statuses": {
+          "running": 5
+        },
+        "approval_count": 5,
+        "approval_states": {
+          "consumed": 1,
+          "granted": 4
+        },
+        "authorised": true,
+        "authorised_model": "MiniMax-M3.1-Flash",
+        "run_id": "01a254cd-96f4-7698-8078-55e6e9293940",
+        "project_id": "proj-01a254a7-7634-7cc0-8624-02b841344982",
+        "version_id": "ver-01a254a7-7634-7cc1-834c-e3f6df640351",
+        "mode": "real",
+        "model_id": "substitute-model",
+        "requests_made": 2,
+        "tokens_estimated": 301,
+        "stopped_reason": "request_budget",
+        "suggestions_recorded": 1,
+        "opinions_skipped": 4,
+        "duration_seconds": 50.26582,
+        "request_outcomes": {
+          "answered": 1,
+          "budget_stop": 1,
+          "failed": 1
+        },
+        "approvals_spent": 2
+      },
+      "read_from": [
+        "GET /task",
+        "GET /review/authorisation",
+        "GET /review/suggest/runs/{run_id}"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 capability PASS, trial confirmation outstanding (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G2-4",
+      "condition": "Preview, per-item approval, apply, publish, retry and recovery pass",
+      "coverage_kind": "System capability (witnessed), **confirmed on the pilot paper**",
+      "coverage": "capability-and-trial",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "an-applied-round"
+      ],
+      "lacks": [
+        "an-applied-round"
+      ],
+      "reason": "the workspace holds no closed binding, so no preview, decision or apply was recorded; the runtime holds 5 step(s) and the highest attempt any of them took was 5, so the retry arm was not exercised either",
+      "evidence": {
+        "step_count": 5,
+        "step_statuses": {
+          "blocked": 5
+        },
+        "max_attempt": 5,
+        "retried_step_count": 4,
+        "stage_count": 5,
+        "stage_statuses": {
+          "blocked": 5
+        },
+        "approval_count": 5
+      },
+      "read_from": [
+        "GET /artifacts",
+        "GET /task",
+        "GET /steps"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the workspace holds no closed binding, so no preview, decision or apply was recorded; the runtime holds 5 step(s) and the highest attempt any of them took was 5, so the retry arm was not exercised either (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G2-5",
+      "condition": "Key refusal paths and evidence checks pass",
+      "coverage_kind": "System capability, **re-confirmed on the pilot deployment**",
+      "coverage": "capability-and-trial",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "published-deliverables"
+      ],
+      "lacks": [
+        "published-deliverables"
+      ],
+      "reason": "the workspace holds no closed binding, so there was no deliverable whose digest could be checked: the ledger holds 0 artefact(s) [] and none of them is a dossier manifest",
+      "evidence": {
+        "artifact_count": 0,
+        "artifact_kinds": [],
+        "manifest_count": 0
+      },
+      "read_from": [
+        "GET /artifacts"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the workspace holds no closed binding, so there was no deliverable whose digest could be checked: the ledger holds 0 artefact(s) [] and none of them is a dossier manifest (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G3-1",
+      "condition": "Paper/revision trajectory, PPT and meeting text are retrievable by source",
+      "coverage_kind": "System capability (the three search surfaces), **confirmed with the pilot's real sources**",
+      "coverage": "capability-and-trial",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "a-bound-task"
+      ],
+      "lacks": [
+        "a-bound-task"
+      ],
+      "reason": "no search query was supplied, so no search surface was exercised",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 no search query was supplied, so no search surface was exercised (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G3-2",
+      "condition": "The two-layer structure (raw material \u2192 guidance rules) is traceable",
+      "coverage_kind": "System capability",
+      "coverage": "capability-only",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "a-rule"
+      ],
+      "lacks": [
+        "a-rule"
+      ],
+      "reason": "the memory holds no rule, so the link from a raw source through a distilled rule to the rule's record was not walked; the ledger holds 1 source(s)",
+      "evidence": {
+        "rule_count": 0,
+        "ledger_source_count": 1
+      },
+      "read_from": [
+        "GET /guidance/rules",
+        "GET /sources"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the memory holds no rule, so the link from a raw source through a distilled rule to the rule's record was not walked; the ledger holds 1 source(s) (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G3-3",
+      "condition": "Advisor-confirmed rules are callable by other projects",
+      "coverage_kind": "System capability",
+      "coverage": "capability-only",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "a-rule",
+        "a-second-project"
+      ],
+      "lacks": [
+        "a-rule",
+        "a-second-project"
+      ],
+      "reason": "the memory holds no confirmed rule, so no advisor confirmation was exercised; the workspace lists no project either, so no rule was read from another project's context",
+      "evidence": {
+        "rule_count": 0,
+        "confirmed_rule_count": 0,
+        "published_rule_count": 0,
+        "listed_project_count": 2
+      },
+      "read_from": [
+        "GET /guidance/rules",
+        "GET /projects"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the memory holds no confirmed rule, so no advisor confirmation was exercised; the workspace lists no project either, so no rule was read from another project's context (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G3-4",
+      "condition": "Unconfirmed relations cannot become guidance rules directly",
+      "coverage_kind": "System capability (witnessed)",
+      "coverage": "capability-only",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "a-rule"
+      ],
+      "lacks": [
+        "a-rule"
+      ],
+      "reason": "the listing was read and served no rule, so its filtering was not exercised; the memory holds no rule to filter",
+      "evidence": {
+        "rule_count": 0,
+        "usable_rule_count": 0,
+        "usable_states": {},
+        "unconfirmed_served": [],
+        "unconfirmed_in_memory": []
+      },
+      "read_from": [
+        "GET /guidance/rules",
+        "GET /guidance/usable"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the listing was read and served no rule, so its filtering was not exercised; the memory holds no rule to filter (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G4-1",
+      "condition": "3\u20135 members completed the first trial round",
+      "coverage_kind": "**Real trial only**",
+      "coverage": "trial-only",
+      "verdict": "NOT_ADDRESSED",
+      "requires": [
+        "a-trial"
+      ],
+      "lacks": [
+        "a-trial"
+      ],
+      "reason": "the slot's coverage kind says the real trial alone decides it, and the evidence is a person's observation",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING"
+    },
+    {
+      "slot": "G4-2",
+      "condition": "One paper completed the full loop",
+      "coverage_kind": "Shared with G2-1",
+      "coverage": "capability-and-trial",
+      "verdict": "UNKNOWN",
+      "requires": [
+        "an-applied-round"
+      ],
+      "lacks": [
+        "an-applied-round"
+      ],
+      "reason": "the project holds 0 issue key(s) and the chain holds no comment under any of them, so the walk resolved no link; the round the walk runs through has not been applied",
+      "evidence": {
+        "listed_project_count": 2,
+        "issue_key_count": 0,
+        "comment_count": 0,
+        "edit_count": 0,
+        "response_count": 0,
+        "project_id": "proj-01a254a7-358b-77b6-ac4a-e25c79c3641c",
+        "task_id": null,
+        "input_version_id": null,
+        "output_version_id": null,
+        "edge_id": null,
+        "version_count": 0,
+        "edge_count": 0
+      },
+      "read_from": [
+        "GET /projects",
+        "GET /artifacts",
+        "GET /artifacts/{id}/content",
+        "GET /trajectory/issue-keys",
+        "GET /trajectory",
+        "GET /trajectory/graph"
+      ],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING \u2014 the project holds 0 issue key(s) and the chain holds no comment under any of them, so the walk resolved no link; the round the walk runs through has not been applied (record: LC-P4-PILOT-G2-3-account-2026-12-08.json)"
+    },
+    {
+      "slot": "G4-3",
+      "condition": "Efficiency, quality and traceability data recorded",
+      "coverage_kind": "**Real trial only**",
+      "coverage": "trial-only",
+      "verdict": "NOT_ADDRESSED",
+      "requires": [
+        "a-trial"
+      ],
+      "lacks": [
+        "a-trial"
+      ],
+      "reason": "the slot's coverage kind says the real trial alone decides it, and the evidence is a person's observation",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING"
+    },
+    {
+      "slot": "G4-4",
+      "condition": "Blocker issues are fixed, or explicitly block wider trial",
+      "coverage_kind": "**Real trial only**",
+      "coverage": "trial-only",
+      "verdict": "NOT_ADDRESSED",
+      "requires": [
+        "a-trial"
+      ],
+      "lacks": [
+        "a-trial"
+      ],
+      "reason": "the slot's coverage kind says the real trial alone decides it, and the evidence is a person's observation",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING"
+    },
+    {
+      "slot": "G4-5",
+      "condition": "Serious issues have an owner, a fix version and a regression record",
+      "coverage_kind": "**Real trial only**",
+      "coverage": "trial-only",
+      "verdict": "NOT_ADDRESSED",
+      "requires": [
+        "a-trial"
+      ],
+      "lacks": [
+        "a-trial"
+      ],
+      "reason": "the slot's coverage kind says the real trial alone decides it, and the evidence is a person's observation",
+      "evidence": {},
+      "read_from": [],
+      "unreadable_routes": [],
+      "status_after_this_run": "PENDING"
+    }
+  ]
+}

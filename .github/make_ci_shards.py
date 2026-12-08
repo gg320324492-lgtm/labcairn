@@ -296,6 +296,98 @@ def _improve(
         loads[shortest] += moved
 
 
+def _swap(
+    groups: list[list[str]],
+    loads: list[float],
+    unit_cost: Callable[[list[str]], float],
+    together: list[list[str]],
+    may_move: Callable[[str, int], bool] | None = None,
+) -> list[list[str]]:
+    """Exchange two single files between shards while that lowers the wait.
+
+    **Why the single-move pass is not enough.** ``_improve`` stops when no
+    *one* file can be moved out of the slowest shard to shorten the wait.
+    That is not the property the balance witness states. The witness asks
+    whether any file could be moved into the shortest shard to shorten the
+    wait, and a partition where the slowest shard is ahead by less than
+    every file it holds can still be refused: measured on 2026-12-08, the
+    re-measured Ubuntu costs left one leg at 204.86 s against a shortest of
+    204.72 s, and four files of 0.04-0.13 s in that leg would each have
+    shortened the wait had they been allowed to move.
+
+    **Why they were not allowed.** ``rebalance_protected_legs`` permits a
+    file into an unprotected leg only when the file is protected on the
+    *other* platform. Those four are unprotected on both, so the move would
+    open a hole in what a merge waits for, and the generator must refuse
+    it. The witness does not know about that constraint -- it reads the
+    shard file, not the protection reading -- so the partition has to be
+    brought to a shape where the question does not arise.
+
+    **What a swap does that a move cannot.** Exchanging a heavier file in
+    the slowest shard for a lighter one in another shard lowers the slowest
+    *and* leaves both legs covered: neither file's protection status
+    changes, because both land in legs of the same kind. On the 2026-12-08
+    costs one exchange took eight Ubuntu legs from 204.72-204.86 s to
+    **eight at 204.79 s**, with the witness satisfied and no file outside a
+    protected leg.
+
+    **The predicate is asked about both directions.** A file may enter a
+    leg only when ``may_move`` allows it, so the pass cannot trade the
+    balance for a hole either way round. A ``together`` unit never moves on
+    its own, for the same reason ``_improve`` refuses it.
+    """
+    grouped = {name for unit in together for name in unit}
+    while True:
+        slowest = max(range(len(groups)), key=lambda index: loads[index])
+        shortest = min(range(len(groups)), key=lambda index: loads[index])
+        if slowest == shortest:
+            return groups
+        best: tuple[float, int, int, int] | None = None
+        for other in range(len(groups)):
+            if other == slowest:
+                continue
+            # Every leg but the two being changed keeps its load, so the
+            # wait a swap would leave is bounded by that fixed peak too.
+            unchanged = max(
+                (loads[index] for index in range(len(groups)) if index not in (slowest, other)),
+                default=0.0,
+            )
+            for out_at, outgoing in enumerate(groups[slowest]):
+                if outgoing in grouped:
+                    continue
+                if may_move is not None and not may_move(outgoing, other):
+                    continue
+                out_cost = unit_cost([outgoing])
+                for in_at, incoming in enumerate(groups[other]):
+                    if incoming in grouped:
+                        continue
+                    if may_move is not None and not may_move(incoming, slowest):
+                        continue
+                    in_cost = unit_cost([incoming])
+                    if in_cost >= out_cost:
+                        # The exchange must lighten the slowest shard; an
+                        # equal-cost swap moves work without shortening it.
+                        continue
+                    wait = max(
+                        loads[slowest] - out_cost + in_cost,
+                        loads[other] - in_cost + out_cost,
+                        unchanged,
+                    )
+                    if wait < loads[slowest] - 1e-9 and (best is None or wait < best[0]):
+                        best = (wait, other, out_at, in_at)
+        if best is None:
+            return groups
+        _, other, out_at, in_at = best
+        outgoing = groups[slowest][out_at]
+        incoming = groups[other][in_at]
+        out_cost = unit_cost([outgoing])
+        in_cost = unit_cost([incoming])
+        groups[slowest][out_at] = incoming
+        groups[other][in_at] = outgoing
+        loads[slowest] += in_cost - out_cost
+        loads[other] += out_cost - in_cost
+
+
 def _loads(groups: list[list[str]], costs: dict[str, float]) -> list[float]:
     """What each group costs, by the measured costs."""
     return [sum(costs.get(Path(name).name, 0.0) for name in group) for group in groups]
@@ -434,18 +526,45 @@ def rebalance_protected_legs(
         def unit_cost(unit: list[str], platform_costs: dict[str, float] = platform_costs) -> float:
             return sum(platform_costs.get(Path(name).name, 0.0) for name in unit)
 
-        def may_move(name: str, destination: int, platform: str = platform) -> bool:
+        # **Where each file is does not change the answer.** A move or a swap
+        # is allowed only when both files stay in legs of the same protection
+        # kind, so a file's protection status is fixed for the whole pass and
+        # the predicate can be answered once per (file, leg).
+        locations = _locations(partitions)
+        allowed: dict[tuple[str, int], bool] = {}
+
+        def may_move(
+            name: str,
+            destination: int,
+            platform: str = platform,
+            protected: dict[str, set[int]] = protected,
+            locations: dict[str, dict[str, int]] = locations,
+            allowed: dict[tuple[str, int], bool] = allowed,
+        ) -> bool:
+            key = (name, destination)
+            if key in allowed:
+                return allowed[key]
             if destination in protected.get(platform, set()):
+                allowed[key] = True
                 return True
-            where = _locations(partitions)[name]
-            return any(
+            where = locations[name]
+            answer = any(
                 index in protected.get(other, set())
                 for other, index in where.items()
                 if other != platform
             )
+            allowed[key] = answer
+            return answer
 
         groups = partitions[platform]
-        _improve(groups, _loads(groups, platform_costs), unit_cost, together, may_move)
+        loads = _loads(groups, platform_costs)
+        _improve(groups, loads, unit_cost, together, may_move)
+        # **A move the coverage rule forbids may still be needed.** The
+        # witness asks whether any file could shorten the wait, and it does
+        # not read the protection reading, so it asks for moves the coverage
+        # rule must refuse. A swap changes no file's protection status and
+        # answers the witness where a move cannot -- see ``_swap``.
+        _swap(groups, loads, unit_cost, together, may_move)
 
 
 def _check(partitions: dict[str, list[list[str]]], protected: dict[str, set[int]]) -> int:
