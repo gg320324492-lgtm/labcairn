@@ -1134,7 +1134,7 @@ column that matters is the third: **does my own mutation now turn it red?**
 | **R20** | two in-page anchors cannot resolve, and no test checks any in-page anchor | the Chinese licence anchor, pointed at a heading that is not there | **YES** — `test_in_page_anchors_resolve`, **RED**, the broken anchor named |
 | **R21** | the release notes carry a limitation that was fixed before that commit | read the section | **YES** — it now says the witnesses are **sound** and that they skip only where the volume makes no short names, and it cites this report |
 | **R22** | `.env.example` says Phase 1 reads no environment variable | read the file | **YES** — it now says *"Phase 1's **default offline run** reads no environment variable"* and names the provider layer's read |
-| **R23** | the walk's database reported a disk I/O error under concurrent load | the walk, alone, with no `TMPDIR` and no concurrent build | **NOT REPRODUCED** — and the `TMPDIR` half of the cause is fixed (R14) |
+| **R23** | the walk's database reported a disk I/O error under concurrent load | the walk, alone, with no `TMPDIR` and no concurrent build | **NOT REPRODUCED** — and the `TMPDIR` half of the cause is fixed (R14). **Overtaken on 2026-12-08**: it reproduces without any concurrent load, and the cause is the walk's own `stop_the_service`/reopen sequence; see [P4-G3 §2.4d](P4-G3-multisource-exercises-2026-12-08.md) |
 | **R24** | the evaluation report asserts the public fixtures are not in the tree | the hard-coded reason put back | **YES** — `test_a_not_measured_reason_may_not_contradict_the_tree`, **RED**, *"the reason says the public fixtures are not in the tree, and they are"* |
 
 **Nine fully fixed. Three partly fixed (R11, R14, R18). One not reproduced

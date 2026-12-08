@@ -384,7 +384,7 @@ not run.
 | **R20** | two in-page anchors cannot resolve, and no test checks any in-page anchor | **re-checked**, and it is worse than a count: the **English README is bilingual**, and the broken anchors are in its Chinese half | yes — the check is written, and the Chinese heading now has the spaces the English one has |
 | **R21** | the release notes carry a limitation that was fixed before this commit | re-checked | yes |
 | **R22** | `.env.example` says Phase 1 reads no environment variable, and the provider layer reads one | re-checked | yes |
-| **R23** | the outsider walk's database reported a disk I/O error under concurrent load | **not reproduced**, and the reviewer did not isolate it either: the failing run had `TMPDIR` set **and** a build running into a second virtualenv on the same volume. The same sixteen tests passed alone | the `TMPDIR` half is fixed (R14) |
+| **R23** | the outsider walk's database reported a disk I/O error under concurrent load | **not reproduced**, and the reviewer did not isolate it either: the failing run had `TMPDIR` set **and** a build running into a second virtualenv on the same volume. The same sixteen tests passed alone. **Overtaken on 2026-12-08**: it reproduces every run without any concurrent load, and it is the walk's own `stop_the_service`/reopen sequence — see [P4-G3 §2.4d](P4-G3-multisource-exercises-2026-12-08.md) | the `TMPDIR` half is fixed (R14); the 62 ms window is now waited out in `stop_the_service` |
 | **R24** | the evaluation report asserts that the public fixtures are not in the tree | re-checked | yes — the same fix as R6 |
 
 ### The four the re-verification found, and what became of them

@@ -368,6 +368,60 @@ before the appended clause, so the rebuilt table's CHECK text differed from
 the model's by one byte. That is a real defect independent of clause order,
 and it is fixed.
 
+### 2.4d The outsider walk's `disk I/O error`, reproduced and repaired
+
+**The failure the suite kept showing was not this branch's, and it is now
+named.** `scripts/outsider_path.py` failed on this machine, every run, with
+`sqlite3.OperationalError: disk I/O error` on the first file-touching
+statement of the `application_context` open that section 9 takes right after
+`stop_the_service`. All 55 of the walk's claims had passed; the failure was
+the reopen, and it landed on `session.py:188`, `PRAGMA journal_mode=WAL`.
+
+**The control.** The same probe, run against the store a failed run left
+behind and under the **pre-change `0ecc3166`** clone — whose
+`materials.py` has no `_columns_a_store_holds`, checked by counting it —
+fails identically. So the read-path change in §2.4c is not the cause.
+
+**The mechanism, statement by statement.** With a bare `sqlite3` connection
+in the window:
+
+| after `terminate()`, immediately | answer |
+|---|---|
+| `sqlite3.connect` | succeeds |
+| `PRAGMA busy_timeout=10000` | succeeds |
+| `PRAGMA journal_mode` (read) | **`disk I/O error`** |
+| `select count(*) from source_texts` | **`disk I/O error`** |
+| `PRAGMA journal_mode=WAL` | **`disk I/O error`** |
+| the same open, 62 ms later | succeeds |
+
+**The trigger is a `/task` read, and only that one.** A run that reads
+nothing, or `/health`, `/session` or `/artifacts`, reopens the store
+immediately without trouble; a run that reads `/task` fails every time.
+`terminate()` is `TerminateProcess` on Windows, so the kernel tears the WAL
+shared-memory file down after the process object reports exit, and the walk
+was asking to read inside that teardown. The window is short (62 ms) but the
+walk takes it immediately, so it took it every run.
+
+**The repair.** `stop_the_service` now waits for the store to answer before
+it returns: after the process exits, a bare `sqlite3` connection polls
+`PRAGMA journal_mode` (the mode **read**, which writes no header and loads
+none of the package under test) every 20 ms for up to 10 s, and a store
+still unreadable then is an `AssertionError`, not a warning. The claim that
+follows — the CLI reads the store the service wrote — needs the service to
+have let go first.
+
+**Measured after the repair**, `--mode witness` on `6d136b11` plus the
+change: exit 0, **108 checks**, no failure.
+
+**This closes the review's R23, which said "not reproduced".** That reading
+was taken with `TMPDIR` unset and no concurrent build, and the walk was not
+run twice in a row there; the window is 62 ms and a single green run says
+nothing about it, which is exactly the shape the original record warned
+about. The record is corrected by pointer rather than rewritten:
+[G5-acceptance §R23](G5-acceptance.md) and
+[g5-review-records §R23](g5-review-records.md) keep their text and gain the
+dated pointer to this section.
+
 ### 2.5 G3-1 closes on the material, not on the ledger
 
 **All three source kinds are now exercised end to end with provenance**:
