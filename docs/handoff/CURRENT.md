@@ -41,6 +41,20 @@
   derivative `73f9311b…`, not the registered copy `04cc31be…`; and in a
   real run that fell back, `approvals_spent` counts the substitute's entry
   too, so the route reads 2 where the ledger holds 1 consumed.
+- **The output ceiling is set, and `doctor` prints it or says none is**
+  (2026-12-08, after the G2-3 record). Both pilot workspaces'
+  `providers.json` name `"max_output_tokens": 6089` — the figure
+  `LC-P4-PILOT-providers-config.md` §6 gives, read back as `6089` through
+  `load_providers_config`, so the adapter sends `max_tokens` instead of
+  letting the provider's default decide. The product gap is closed too:
+  `doctor` printed nothing about the ceiling, so a workspace with none was
+  indistinguishable from a report that does not carry ceilings. It now
+  prints `output ceiling: 6089 tokens` or `output ceiling: none set, the
+  provider's default decides`, watched by two witnesses in
+  `tests/test_cli_init_doctor.py` (JSON and prose), both mutation-checked.
+  **Not claimed:** no request has gone out under the new ceiling, so
+  whether 6,089 is enough for this endpoint is still the precedent's
+  reading.
 - **The two shard defects are fixed in the tree, and the table is the
   runner's** (`docs/acceptance/ci-shard-anchor-and-balance-2026-12-08.md`).
   `.github/ci-shards.json` anchors at `184c9f63…` (run `48012979254`, the

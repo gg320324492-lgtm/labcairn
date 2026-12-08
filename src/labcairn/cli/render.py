@@ -110,7 +110,9 @@ def render_doctor(model: DoctorReport) -> RenderableType:
     for provider in model.providers:
         table.add_row(
             f"provider {provider.name}",
-            f"{provider.protocol} / {provider.model}" + _probe_note(provider),
+            f"{provider.protocol} / {provider.model}"
+            + _probe_note(provider)
+            + _ceiling_note(provider),
         )
         for capability in provider.capabilities:
             assumed = " [assumed]" if capability.assumed else ""
@@ -164,6 +166,26 @@ def _probe_note(provider: ProviderFinding) -> str:
     if provider.probe_error:
         note += f" — {provider.probe_error}"
     return note
+
+
+def _ceiling_note(provider: ProviderFinding) -> str:
+    """The output ceiling the configuration states, or that it states none.
+
+    **Absence is printed, not left blank.** ``max_output_tokens=None`` means
+    the provider's own default decides how long an answer may be, and the
+    2026-12-08 run is what that costs: the answer was cut at a ceiling
+    nobody chose, the product refused it, and no surface said the workspace
+    had never set one. A row that printed the ceiling only when there was
+    one would leave the reader unable to tell that from a report that does
+    not carry ceilings at all.
+
+    The wording names the consequence rather than the field: "the
+    provider's default" says who decides, which is the fact an operator
+    acts on.
+    """
+    if provider.max_output_tokens is None:
+        return " — output ceiling: none set, the provider's default decides"
+    return f" — output ceiling: {provider.max_output_tokens} tokens"
 
 
 def render_task(model: Task, output_area: Path) -> RenderableType:

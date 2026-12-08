@@ -467,11 +467,15 @@ def test_doctors_prose_says_what_its_data_says(workspace: Path, task_id: str) ->
 # --------------------------------------------------------------------------- #
 
 
-def _a_providers_file(*, probed: bool | None = None) -> str:
+def _a_providers_file(*, probed: bool | None = None, max_output_tokens: int | None = None) -> str:
     """One configured provider, as ``providers.json`` holds it.
 
     ``probed=False`` is ADR-0002's override: the operator declares this
     provider's capabilities are not established for this workspace.
+
+    ``max_output_tokens`` is the output ceiling, and it is written only when
+    a test states one: the field's absence is the case the 2026-12-08 run
+    measured, so a helper that always wrote it would hide it.
     """
     entry: dict[str, Any] = {
         "protocol": "openai_compatible",
@@ -480,6 +484,8 @@ def _a_providers_file(*, probed: bool | None = None) -> str:
     }
     if probed is not None:
         entry["probed"] = probed
+    if max_output_tokens is not None:
+        entry["max_output_tokens"] = max_output_tokens
     return json.dumps({"providers": {"local": entry}})
 
 
@@ -592,6 +598,79 @@ def test_a_provider_that_was_never_probed_is_still_unverified(workspace: Path) -
     for capability in provider["capabilities"]:
         assert capability["outcome"] == "unverified"
         assert capability["usable"] is False
+
+
+def test_doctor_reports_an_output_ceiling_the_configuration_states(
+    workspace: Path,
+) -> None:
+    """The ceiling reaches the report, and so does its absence.
+
+    **Why this is watched.** The 2026-12-08 run was cut at an output ceiling
+    the workspace had never set: the provider's own default decided how long
+    the answer could be, the product refused the truncated reply, and no
+    surface said so. The field existed in ``providers.json`` and in the
+    adapter, and the doctor -- the command whose job is to say what the
+    workspace is -- printed nothing about it.
+
+    **Both halves are asserted in one test because they are one claim.** A
+    report that printed the number when it was set and nothing when it was
+    not would leave a reader unable to tell "no ceiling configured" from
+    "this report does not carry ceilings", which is the state the run was in.
+
+    Red when: ``_provider_findings`` stops passing
+    ``settings.max_output_tokens``, or ``ProviderFinding`` loses the field.
+    """
+    (workspace / "providers.json").write_text(_a_providers_file(), encoding="utf-8")
+    absent = run_cli("--workspace", str(workspace), "doctor", "--json")
+    assert absent.returncode == 0, absent.stderr
+    assert absent.json()["providers"][0]["max_output_tokens"] is None, (
+        "a provider whose configuration states no ceiling must report None, "
+        "not a number the product made up"
+    )
+
+    (workspace / "providers.json").write_text(
+        _a_providers_file(max_output_tokens=6089), encoding="utf-8"
+    )
+    stated = run_cli("--workspace", str(workspace), "doctor", "--json")
+    assert stated.returncode == 0, stated.stderr
+    assert stated.json()["providers"][0]["max_output_tokens"] == 6089, (
+        "the ceiling the configuration states is the ceiling the report carries"
+    )
+
+
+def test_doctors_prose_prints_the_ceiling_and_names_the_default_when_there_is_none(
+    workspace: Path,
+) -> None:
+    """The prose says who decides the answer's length.
+
+    **The wording is the property, not decoration.** ``None`` means the
+    provider's default decides, and a reader who is shown an empty space
+    cannot tell that from a report that does not carry ceilings. So the
+    absent case is printed as a sentence naming the provider's default, and
+    the stated case prints the number.
+
+    Red when: ``_ceiling_note`` is dropped from the provider row, or it
+    prints nothing for ``None``.
+    """
+    (workspace / "providers.json").write_text(_a_providers_file(), encoding="utf-8")
+    absent = run_cli("--workspace", str(workspace), "doctor")
+    assert absent.returncode == 0, absent.stderr
+    assert "output ceiling: none set, the provider's default decides" in absent.stdout, (
+        "a provider with no configured ceiling must say so in words; an empty "
+        "space is indistinguishable from a report that does not carry ceilings"
+    )
+
+    (workspace / "providers.json").write_text(
+        _a_providers_file(max_output_tokens=6089), encoding="utf-8"
+    )
+    stated = run_cli("--workspace", str(workspace), "doctor")
+    assert stated.returncode == 0, stated.stderr
+    assert "output ceiling: 6089 tokens" in stated.stdout, (
+        "the ceiling the configuration states is the ceiling the prose prints"
+    )
+    assert "none set" not in stated.stdout, (
+        "a stated ceiling must not be reported beside the absent wording"
+    )
 
 
 def test_a_stored_reading_is_not_read_for_another_endpoint(

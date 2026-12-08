@@ -113,6 +113,11 @@ open: a ceiling written from an answer's length is written from a number
 that varies by nearly a factor of three, and the run that has no ceiling
 is at the provider's mercy.
 
+**Pointer (2026-12-08, after this record was written):** the workspace's
+`providers.json` now names `"max_output_tokens": 6089`, and `doctor` prints
+the ceiling or says plainly that none is set. §11 item 1 carries the
+measurement and what it does not claim.
+
 ## 4. The cost that was spent and could not be measured
 
 **A truncated answer's usage is never read.** The refusal at
@@ -290,10 +295,21 @@ one, and a real round closes its operations.
 
 ## 11. What this leaves, in the order it closes
 
-1. **Set a `max_output_tokens` on the pilot provider**, or record that the
-   provider's default is the ceiling and accept the truncation. The
-   precedent's §8.4 carries the measurement a ceiling should be written
-   from; this run adds one more data point to the same finding.
+1. **Set a `max_output_tokens` on the pilot provider** — **done on
+   2026-12-08, after this record was written.** Both pilot workspaces'
+   `providers.json` now name `"max_output_tokens": 6089`, the figure the
+   precedent's §8.4 measured and the providers-config record's §6 example
+   already carried; `load_providers_config` reads it back as `6089`, so the
+   adapter sends `max_tokens` instead of leaving the provider's default to
+   decide. The second half of this item was a product gap and is also
+   closed: `doctor` printed nothing about the ceiling, so a workspace with
+   none looked like a report that does not carry ceilings at all. It now
+   prints `output ceiling: 6089 tokens` or `output ceiling: none set, the
+   provider's default decides`, watched by
+   `tests/test_cli_init_doctor.py::test_doctors_prose_prints_the_ceiling_and_names_the_default_when_there_is_none`
+   and its JSON twin. **What is not claimed:** no request has been sent
+   under the new ceiling, so whether 6,089 is enough for this endpoint is
+   still the precedent's reading rather than a measurement of this one.
 2. **Read usage before refusing a truncated answer**, so the spend a
    truncated call cost is recorded. Today it is not (§4).
 3. **Fix the route's subject**: `subject_ref` must come from the

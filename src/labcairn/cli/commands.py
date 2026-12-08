@@ -810,6 +810,7 @@ def _provider_findings(
                     observed_at=record.observed_at.isoformat() if record is not None else None,
                     probe_error=error,
                     probed_override=not settings.probed,
+                    max_output_tokens=settings.max_output_tokens,
                     capabilities=_capability_findings(
                         capabilities,
                         assume_capability=assume_capability,
