@@ -320,7 +320,8 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-08-review-2026-11-22-readerB.md",
-        "docs/acceptance/LC-P3-08-trial-record-2026-11-22.md"
+        "docs/acceptance/LC-P3-08-trial-record-2026-11-22.md",
+        "docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md"
       ]
     },
     {
@@ -1053,6 +1054,31 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261208",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261208/LabCairn Setup 0.1.0.exe",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md",
+        "docs/handoff/CURRENT.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/dist/v0.1.0",
       "expectation": "present",
       "kind": "material",
@@ -1295,6 +1321,90 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/install",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208/LabCairn.exe",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208/resources/shell-env.json",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261208/resources/web-dist",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-window-20261208c.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/uprofile-20261208",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/intake-paper1-20261105",
       "expectation": "present",
       "kind": "material",
@@ -1388,8 +1498,12 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "CLAUDE.md",
         "docs/acceptance/LC-P2-07-revision-event-identity.md",
         "docs/acceptance/LC-P2-07-table-row-markers.md",
+        "docs/acceptance/LC-P4-PILOT-G1-1-rewalk-2026-12-08.md",
+        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md",
+        "docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md",
         "docs/handoff/CURRENT.md",
         "docs/papers/pilot-method.md",
         "docs/plans/PHASE_2-pilot-task-breakdown.md"
@@ -1480,6 +1594,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/materials-library/meetings/prepare-274.py",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/materials-library/pilot-model-proposal.json",
       "expectation": "renamed",
       "kind": "material",
@@ -1491,6 +1617,18 @@
       ],
       "sites": [
         "docs/papers/pilot-method.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/meeting-g3-scratch-20261208",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md"
       ]
     },
     {
@@ -2233,6 +2371,55 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/pilot-g1-2026-12-07",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/P4-G2-trace-walk-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-g1-rewalk-2026-12-08",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-G1-1-rewalk-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-g1-rewalk-2026-12-08/ws",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/P4-G2-trace-walk-2026-12-08.md",
+        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-g1-rewalk-2026-12-08/ws/labcairn.db",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/P4-G2-trace-walk-2026-12-08.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/pilot-ws",
       "expectation": "present",
       "kind": "material",
@@ -2254,6 +2441,7 @@
         "docs/acceptance/LC-P4-PILOT-source-removal-event-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-task-stage-closure-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md",
+        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md",
         "docs/acceptance/batch-14-review-2026-11-26.md",
         "tests/test_pilot_round_witness.py"
       ]
@@ -2315,6 +2503,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "CLAUDE.md",
         "docs/acceptance/LC-P2-07-revision-event-identity.md",
         "docs/acceptance/LC-P2-07-table-row-markers.md",
         "docs/acceptance/LC-P2-11-check-binding.md",
@@ -2327,7 +2516,10 @@
         "docs/acceptance/LC-P4-PILOT-replay-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-report-checks-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-the-execution-checklist-2026-11-30.md",
-        "docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md"
+        "docs/acceptance/LC-P4-PILOT-workspace-gap-2026-11-29.md",
+        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md",
+        "docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md",
+        "docs/handoff/CURRENT.md"
       ]
     },
     {

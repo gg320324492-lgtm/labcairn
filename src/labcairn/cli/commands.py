@@ -212,12 +212,17 @@ roles_app = typer.Typer(
     help="Run the roles a request names, on demand.",
     no_args_is_help=True,
 )
+papers_app = typer.Typer(
+    help="Register the paper project, version and comments a review round is made from.",
+    no_args_is_help=True,
+)
 
 app.add_typer(task_app, name="task")
 app.add_typer(sources_app, name="sources")
 app.add_typer(artifacts_app, name="artifacts")
 app.add_typer(guidance_app, name="guidance")
 app.add_typer(roles_app, name="roles")
+app.add_typer(papers_app, name="papers")
 
 
 @app.callback()
@@ -4629,3 +4634,369 @@ def _the_provider_wiring(
             "there is nothing to ask"
         )
     return _ProviderWiring(record=record, settings=settings, transport=transport), None
+
+
+# --------------------------------------------------------------------------- #
+# papers
+# --------------------------------------------------------------------------- #
+
+# **These are the setup commands a review round is made from, and they are
+# commands rather than routes on purpose.** The service's write routes are
+# the workbench's own acts -- a claim, a stage, a verdict on a suggestion --
+# and every one of them runs while the desk is open. A project, a version and
+# the comments read out of it are *setup*: the operator prepares the round
+# before the desk addresses it, with the same CLI that runs ``init``,
+# ``task create`` and ``sources ingest``. The workbench only reads the round
+# the setup wrote (``GET /projects`` and ``GET /review/rounds``), which is why
+# no route duplicates these doors.
+
+
+@papers_app.command("grant-add")
+def papers_grant_add(
+    ctx: typer.Context,
+    project_id: Annotated[
+        str,
+        typer.Option("--project-id", help="The paper project the grant covers."),
+    ],
+    granted_by: Annotated[
+        str,
+        typer.Option("--granted-by", help="Who made the grant. A person's name or role."),
+    ],
+    permission: Annotated[
+        str,
+        typer.Option(
+            "--permission",
+            help="The permission the grant carries. A round needs store_read.",
+        ),
+    ] = "store_read",
+    purpose: Annotated[
+        str,
+        typer.Option("--purpose", help="The purpose the grant is for. A round needs read."),
+    ] = "read",
+    grant_id: Annotated[
+        str | None,
+        typer.Option(
+            "--grant-id",
+            help="The grant's id. Defaults to grant-<project-id>, the name the project's "
+            "consent_ref then points at.",
+        ),
+    ] = None,
+    scope: Annotated[
+        str | None,
+        typer.Option(
+            "--scope",
+            help="The material the grant reaches. Defaults to <project-id>/**, the whole project.",
+        ),
+    ] = None,
+    expires_at: Annotated[
+        str | None,
+        typer.Option(
+            "--expires-at",
+            help="When the grant stops being in force, as an ISO 8601 moment. Omitted, it "
+            "never expires.",
+        ),
+    ] = None,
+    task: TaskOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Record an operator's access grant, so the consent layer reads it.
+
+    **A grant is the consent itself, and the absence of a row is a refusal.**
+    ADR-0015 D2 denies the material in the model: a project whose
+    ``consent_ref`` names no grant is readable as a project and unreadable as
+    a material, and ``papers version-add`` then refuses it. This command is
+    the recorded act that makes the material usable, and the row it writes is
+    the row every later operation is checked against.
+
+    **An existing id is left as it stands.** The layer's writer is
+    idempotent: recording the same grant twice does not overwrite the first.
+    The grant's window is judged by the clock, never by a column, so an
+    expired grant is still ``active`` in the row and the check is what says
+    it has run out.
+    """
+    from labcairn.application.approvals import register_access_grant
+    from labcairn.cli import render
+    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, GrantRecorded, emit_model
+    from labcairn.cli.workspace import application_context, locate
+    from labcairn.security.permissions import Grant
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        config = _require_workspace(location, as_json=as_json)
+        task_id = _select_task(config, task, as_json=as_json)
+        moment = datetime.now(UTC)
+        expiry: datetime | None = None
+        if expires_at is not None:
+            try:
+                expiry = datetime.fromisoformat(expires_at)
+            except ValueError:
+                _refuse(
+                    CLI_REFUSAL_INVALID_ARGUMENTS,
+                    f"{expires_at!r} is not an ISO 8601 moment.",
+                    as_json=as_json,
+                )
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=UTC)
+        grant = Grant(
+            grant_id=grant_id if grant_id is not None else f"grant-{project_id}",
+            subject_ref=project_id,
+            permission=permission,
+            purpose=purpose,
+            scope=scope if scope is not None else f"{project_id}/**",
+            destination=None,
+            granted_by=granted_by,
+            granted_at=moment,
+            expires_at=expiry,
+            state="active",
+            withdrawn_at=None,
+            withdrawn_by=None,
+            withdrawal_reason=None,
+        )
+        with application_context(location, config, task_id) as context:
+            register_access_grant(context, grant)
+    recorded = GrantRecorded(
+        grant_id=grant.grant_id,
+        subject_ref=grant.subject_ref,
+        permission=grant.permission,
+        purpose=grant.purpose,
+        scope=grant.scope,
+        granted_by=grant.granted_by,
+        granted_at=grant.granted_at.isoformat(),
+        expires_at=grant.expires_at.isoformat() if grant.expires_at is not None else None,
+    )
+    if as_json:
+        emit_model(recorded)
+    else:
+        _console().print(render.render_grant_recorded(recorded))
+
+
+@papers_app.command("project-add")
+def papers_project_add(
+    ctx: typer.Context,
+    project_id: Annotated[
+        str,
+        typer.Option("--project-id", help="The id the project is recorded under."),
+    ],
+    workspace_id: Annotated[
+        str,
+        typer.Option("--workspace-id", help="The workspace the project's material lives in."),
+    ],
+    subject_pseudonym: Annotated[
+        str,
+        typer.Option(
+            "--subject-pseudonym",
+            help="A pseudonym for the subject. Never the author's name.",
+        ),
+    ],
+    consent_ref: Annotated[
+        str | None,
+        typer.Option(
+            "--consent-ref",
+            help="The id of the access grant that governs the project's material. Omitted, "
+            "the project is readable and its material is not.",
+        ),
+    ] = None,
+    task: TaskOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Register one paper project, so its versions can be recorded.
+
+    **The project is written once.** A second write with the same id is
+    refused by name, because a project that overwrote another would leave an
+    archive saying two things about one manuscript.
+
+    **``--consent-ref`` is resolved, not merely stored.** A project that names
+    a grant the store does not hold has named nothing and is refused; run
+    ``papers grant-add`` first. A project with no ``--consent-ref`` is still a
+    project -- it is readable as a project and unreadable as material, which
+    is why ``papers version-add`` refuses it.
+    """
+    from labcairn.application import ProjectRequest, record_project
+    from labcairn.cli import render
+    from labcairn.cli.models import emit_model
+    from labcairn.cli.workspace import application_context, locate
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        config = _require_workspace(location, as_json=as_json)
+        task_id = _select_task(config, task, as_json=as_json)
+        with application_context(location, config, task_id) as context:
+            stored = record_project(
+                context,
+                ProjectRequest(
+                    project_id=project_id,
+                    workspace_id=workspace_id,
+                    subject_pseudonym=subject_pseudonym,
+                    consent_ref=consent_ref,
+                ),
+            )
+    if as_json:
+        emit_model(stored)
+    else:
+        _console().print(render.render_project_stored(stored))
+
+
+@papers_app.command("version-add")
+def papers_version_add(
+    ctx: typer.Context,
+    version_id: Annotated[
+        str,
+        typer.Option("--version-id", help="The id the version is recorded under."),
+    ],
+    project_id: Annotated[
+        str,
+        typer.Option("--project-id", help="The project the version belongs to."),
+    ],
+    source_id: Annotated[
+        str,
+        typer.Option("--source-id", help="The ingested file the version was made from."),
+    ],
+    version_label: Annotated[
+        str,
+        typer.Option(
+            "--version-label",
+            help="The label the file name gave, kept verbatim. Not evidence of order.",
+        ),
+    ],
+    stage: Annotated[
+        str,
+        typer.Option(
+            "--stage",
+            help="draft, advisor_reviewed, submitted, camera_ready or unknown.",
+        ),
+    ] = "unknown",
+    status: Annotated[
+        str,
+        typer.Option("--status", help="resolved or unresolved."),
+    ] = "unresolved",
+    task: TaskOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Record one version of a project's manuscript -- and with it, the round.
+
+    **A round is a project and a version, so this is the command that creates
+    one.** ``GET /review/rounds`` lists the pair, newest first; the desk
+    addresses the first row. Nothing else has to be written for the round to
+    exist, and ``papers feedback-record`` is the separate act that reads the
+    version's comments into it.
+
+    **The bytes come from the file named, not from the caller.** The version
+    is rebuilt with the ledger's own hash for that file, so a version cannot
+    claim to be a file it is not. The project must exist, its named grant must
+    be in force, and the material must pass ``source.inventory``.
+
+    ``--stage`` and ``--status`` default to the honest answers: ``unknown``
+    says no stage was inferred, and ``unresolved`` says the version's place in
+    the sequence is not established. An unresolved version is listed, not
+    hidden.
+    """
+    from labcairn.application import VersionRequest, record_version
+    from labcairn.cli import render
+    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.workspace import application_context, locate
+    from labcairn.papers.versions import StageCandidate, VersionStatus
+
+    try:
+        stage_candidate = StageCandidate(stage)
+    except ValueError:
+        wanted = ", ".join(member.value for member in StageCandidate)
+        _refuse(
+            CLI_REFUSAL_INVALID_ARGUMENTS,
+            f"{stage!r} is not a stage; the stages are {wanted}.",
+            as_json=as_json,
+        )
+    try:
+        version_status = VersionStatus(status)
+    except ValueError:
+        wanted = ", ".join(member.value for member in VersionStatus)
+        _refuse(
+            CLI_REFUSAL_INVALID_ARGUMENTS,
+            f"{status!r} is not a status; the statuses are {wanted}.",
+            as_json=as_json,
+        )
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        config = _require_workspace(location, as_json=as_json)
+        task_id = _select_task(config, task, as_json=as_json)
+        with application_context(location, config, task_id) as context:
+            stored = record_version(
+                context,
+                VersionRequest(
+                    version_id=version_id,
+                    project_id=project_id,
+                    source_id=source_id,
+                    version_label_raw=version_label,
+                    stage_candidate=stage_candidate,
+                    status=version_status,
+                ),
+            )
+    if as_json:
+        emit_model(stored)
+    else:
+        _console().print(render.render_version_stored(stored))
+
+
+@papers_app.command("feedback-record")
+def papers_feedback_record(
+    ctx: typer.Context,
+    project_id: Annotated[
+        str,
+        typer.Option("--project-id", help="The project whose version is read."),
+    ],
+    version_id: Annotated[
+        str,
+        typer.Option("--version-id", help="The version whose manuscript is read."),
+    ],
+    task: TaskOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Read one version's comments into the chain, so the desk has opinions.
+
+    **This is the write that gives the review desk something to read.** The
+    manuscript's comments become feedback rows, one per comment including the
+    ones the reader could not anchor, and ``GET /review/opinions`` serves
+    them. A round with no feedback rows is a round the desk can name and
+    cannot review.
+
+    **Recording the same version twice is the same rows**, because the ids are
+    derived from the version and the comment's own id. A row whose anchor no
+    longer matches the bytes is refused rather than silently re-pointed: the
+    file changed under the anchor, and re-pointing it would make the record
+    say something the file does not say.
+
+    The read answers to ``source.read`` on the version's material. A workspace
+    whose policy has no ``source.read`` rule refuses here -- that is the
+    consent layer's verdict, not this command's, and the remedy is a policy
+    rule.
+    """
+    from labcairn.application import record_feedback
+    from labcairn.cli import render
+    from labcairn.cli.models import FeedbackRecorded, emit_model
+    from labcairn.cli.workspace import application_context, locate
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        config = _require_workspace(location, as_json=as_json)
+        task_id = _select_task(config, task, as_json=as_json)
+        with application_context(location, config, task_id) as context:
+            events = record_feedback(
+                context,
+                project_id=project_id,
+                version_id=version_id,
+                now=datetime.now(UTC),
+            )
+    recorded = FeedbackRecorded(
+        project_id=project_id,
+        version_id=version_id,
+        comment_count=len(events),
+        feedback_ids=tuple(event.feedback_id for event in events),
+    )
+    if as_json:
+        emit_model(recorded)
+    else:
+        _console().print(render.render_feedback_recorded(recorded))

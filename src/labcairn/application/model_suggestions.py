@@ -524,8 +524,18 @@ class ProviderSuggestionSource:
         grounds, text = parse_grounded_answer(answer)
         if not text or text == event.anchor_text.strip():
             return None
-        paragraph = event.anchor_paragraph or 1
-        old_text = self._paragraph_text(paragraph, fallback=event.anchor_text)
+        # **Two coordinates, and this is where they meet.** The reader
+        # numbers paragraphs from 0 (``FeedbackEvent.anchor_paragraph``);
+        # the seam numbers them from 1. Adding one here is the whole
+        # conversion, and getting it wrong lands the edit one paragraph
+        # early — which is what ``edit_scope`` reported on the pilot paper.
+        # An anchor that resolved to no paragraph has no seam address to
+        # name, so there is no edit to propose — never a default 0.
+        if event.anchor_paragraph is None:
+            return None
+        anchor_index = event.anchor_paragraph
+        paragraph = anchor_index + 1
+        old_text = self._paragraph_text(anchor_index, fallback=event.anchor_text)
         return ApprovedEdit(
             part=_DOCUMENT_PART,
             paragraph=paragraph,
@@ -536,16 +546,18 @@ class ProviderSuggestionSource:
             grounds=grounds,
         )
 
-    def _paragraph_text(self, paragraph: int, *, fallback: str) -> str:
-        """The whole text of one 1-based paragraph, or the anchor when unknown.
+    def _paragraph_text(self, index: int, *, fallback: str) -> str:
+        """The whole text of one 0-based paragraph, or the anchor when unknown.
 
-        The loop hands the paragraphs in before the walk, so the lookup is
-        an index — but an index past the manuscript's end is answered with
-        the anchor rather than trusted, because an edit whose ``old_text``
-        does not match the file is an edit the seam refuses at apply time.
+        The index is the reader's own coordinate — the one
+        ``FeedbackEvent.anchor_paragraph`` carries — and the paragraphs
+        were handed in by :meth:`bind_paragraphs` in the same order. An
+        index past the manuscript's end is answered with the anchor rather
+        than trusted, because an edit whose ``old_text`` does not match the
+        file is an edit the seam refuses at apply time.
         """
-        if 1 <= paragraph <= len(self._paragraphs):
-            return self._paragraphs[paragraph - 1]
+        if 0 <= index < len(self._paragraphs):
+            return self._paragraphs[index]
         return fallback
 
 
@@ -586,10 +598,18 @@ class SubstituteSuggestionSource:
         if not event.anchor_text.strip():
             return None
         self.accounting.requests_made += 1
-        paragraph = event.anchor_paragraph or 1
+        # The reader numbers paragraphs from 0, the seam from 1; the
+        # conversion lives here so the edit names the paragraph the
+        # opinion was actually anchored to. An anchor with no paragraph has
+        # no address to name, so the source proposes nothing rather than a
+        # default 0.
+        if event.anchor_paragraph is None:
+            return None
+        anchor_index = event.anchor_paragraph
+        paragraph = anchor_index + 1
         old_text = (
-            self._paragraphs[paragraph - 1]
-            if 1 <= paragraph <= len(self._paragraphs)
+            self._paragraphs[anchor_index]
+            if 0 <= anchor_index < len(self._paragraphs)
             else event.anchor_text
         )
         comment = event.comment_text.strip()

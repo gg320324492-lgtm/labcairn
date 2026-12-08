@@ -123,21 +123,25 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `b6b20b7d61985e1ae3a3ef6f03c43597c2f7b071`. Summed over the
+anchored at `2ec3e01cd7ecb34d7890ee37adcd57a8faf5d2b7` (run 47754644278, the
+eight-shard run of 2026-12-07). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 146.8 s | 325.7 s | 118.5 s | 645.4 s | 317.2 s | **1553.5 s ≈ 25.9 min** |
-| windows-latest | 187.2 s | 687.0 s | 168.0 s | 977.4 s | 548.6 s | **2568.1 s ≈ 42.8 min** |
+| ubuntu-latest | 149.3 s | 311.6 s | 98.3 s | 578.4 s | 323.9 s | **1461.5 s ≈ 24.4 min** |
+| windows-latest | 182.8 s | 675.5 s | 144.8 s | 884.3 s | 544.6 s | **2432.1 s ≈ 40.5 min** |
 
-The current pull-request wall clock is set by the slowest shard: about 428.1 s
-on Windows (7.1 min) and 258.9 s on Ubuntu, over six shards per platform
-(the matrix has been `[0, 1, 2, 3, 4, 5]` since 2026-11-15). A job that
+The current pull-request wall clock is set by the slowest shard: about 304.0 s
+on Windows (5.1 min) and 182.7 s on Ubuntu, over eight shards per platform
+(the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
+figures printed before that date, 459.8 s and 226.9 s, were the six-shard
+partition's, and the first eight-way figure, 344.9 s, was carried over from
+the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 26 minutes — roughly a twenty-minute increase on
-every pull request, and another full run of the suite on top of the twelve
-shard jobs. On Windows it would be about 43 minutes, which is not a
+bottleneck at about 24 minutes — roughly a nineteen-minute increase on
+every pull request, and another full run of the suite on top of the sixteen
+shard jobs. On Windows it would be about 41 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable
@@ -199,10 +203,13 @@ while the shard jobs already run the same files.
   owner's ruled shape for that class (G5 acceptance, 2026-10-28). The job
   is **not a required check** and cannot be one: a scheduled job does not
   report on a pull request, so branch protection never sees it.
-- **What CI looks like.** `lint` and the ten shard jobs (the matrix of
-  2026-11-03, when this plan was written: ffdaf47599793e23bf9cae6d10fd3fe9b773613c; it has been six shards
-  since 2026-11-15) keep their pull-request behaviour unchanged; on the
-  schedule event they are skipped and only `evaluation` runs. The report is uploaded as an artifact and its
+- **What CI looks like.** `lint` and the sixteen shard jobs (the matrix has
+  been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07) keep their pull-request
+  behaviour unchanged; on the
+  schedule event they are skipped and only `evaluation` runs. When this plan
+  was written the matrix was the five-way one at
+  ffdaf47599793e23bf9cae6d10fd3fe9b773613c, and its ten shard jobs are what
+  the table above counted. The report is uploaded as an artifact and its
   markdown is printed in the job log, so a failure leaves the blocker table
   and the failure list in the log.
 - **What goes red.** Only real failures in the offline classes (exit 1), or
@@ -232,12 +239,12 @@ blocker table from existing only on one developer's machine.
 - a `schedule` trigger — `17 3 * * 1` (Mondays, 03:17 UTC; the off-minute
   and the weekly cadence are deliberate);
 - `lint` and `python-quality` carry `if: ${{ github.event_name != 'schedule' }}`,
-  so the schedule run spends one job, not the thirteen a pull-request event
-  spends (`lint` plus `python-quality`'s 2 platforms × 6 shards; this plan's
+  so the schedule run spends one job, not the seventeen a pull-request event
+  spends (`lint` plus `python-quality`'s 2 platforms × 8 shards = 16 jobs). This plan's
   first draft said *eleven* — five shards plus `lint`, the matrix as it
-  stood at ffdaf47599793e23bf9cae6d10fd3fe9b773613c — and six was rejected
-  on 2026-10-25 on the costs of that tree; the matrix became six shards on
-  2026-11-15);
+  stood at ffdaf47599793e23bf9cae6d10fd3fe9b773613c — and a sixth shard was
+  rejected on 2026-10-25 on the costs of that tree. The matrix became eight
+  shards on 2026-12-07;
 - a new job `evaluation`, `name: evaluation`, `runs-on: ubuntu-latest`, no
   matrix, gated on `github.event_name == 'schedule'`. It checks out, sets up
   the pinned interpreter and uv, runs `uv sync --frozen`, then:
@@ -302,8 +309,12 @@ recorded in §8.
 1. **The trigger.** Keep the weekly schedule (implemented), move it to
    `push` on `main` so every merge gets a report, or accept option B and
    spend about seventeen minutes of pull-request wall clock. Only B can ever be a
-   required check.
-2. **The cadence**, if the schedule stays.
+   required check. **Decided 2026-12-07: the weekly schedule stays.** No
+   pull-request wall clock is spent, and the report is what the schedule
+   is for.
+2. **The cadence**, if the schedule stays. **Decided 2026-12-07:
+   `17 3 * * 1` stays** — Mondays at 03:17 UTC, the off-minute and the
+   weekly period kept as written.
 3. **Whether the job's artifact and log are enough**, or the report should
    be published somewhere a human reads it.
 4. **Whether the runner cost is acceptable** — about 65 minutes of Ubuntu

@@ -195,6 +195,57 @@ def meeting_env(env: StoreEnv, tmp_path: Path) -> MeetingEnv:
 # --------------------------------------------------------------------------- #
 
 
+def test_the_registry_adapter_reads_an_ordinal_first_cue_as_a_transcript() -> None:
+    """A real SRT opens with its ordinal, and the adapter must see past it.
+
+    **The sniff used to read only the first line.** An SRT cue is
+    ``1``, then ``00:00:01,000 --> …``, then the text -- so the first line is
+    the ordinal, the timing check failed, and the same file the application
+    layer indexed as 44 timestamped entries came back from the
+    registry-facing adapter as 44 paragraphs with no time. The real
+    transcript measured in
+    ``docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md`` §2.3 is
+    exactly that shape, and it is the reason this test exists rather than a
+    fixture that happens to begin with a timing line.
+
+    **What is asserted is the format, not the count.** A paragraph has no
+    time; an entry does. If the sniff falls through to ``paragraphs`` the
+    format flips and every timestamp is ``None``, which is the defect.
+    """
+    from labcairn.material.meetingtext import MeetingTextAdapter
+    from labcairn.sources.locators import MeetingTextLocator
+
+    result = MeetingTextAdapter().extract(srt_bytes())
+    assert result.units, "the adapter produced no units"
+    locators = [unit.locator for unit in result.units]
+    assert all(isinstance(locator, MeetingTextLocator) for locator in locators)
+    meeting_locators = [locator for locator in locators if isinstance(locator, MeetingTextLocator)]
+    assert {locator.record_format for locator in meeting_locators} == {"entry"}
+    assert [locator.timestamp for locator in meeting_locators] == [
+        "00:00:01,000",
+        "00:00:05,200",
+    ]
+
+
+def test_prose_that_mentions_an_arrow_is_not_a_transcript() -> None:
+    """The sniff stops at the first line that is not structure.
+
+    A paragraph of prose is organised text even if an arrow appears further
+    down, and the reader must not be handed a transcript grammar it would
+    then record as untimed cues.
+    """
+    from labcairn.material.meetingtext import MeetingTextAdapter
+    from labcairn.sources.locators import MeetingTextLocator
+
+    prose = b"Notes on the review.\n\nUse the arrow -> in the diagram.\n"
+    result = MeetingTextAdapter().extract(prose)
+    locators = [unit.locator for unit in result.units]
+    assert all(isinstance(locator, MeetingTextLocator) for locator in locators)
+    assert {
+        locator.record_format for locator in locators if isinstance(locator, MeetingTextLocator)
+    } == {"paragraph"}
+
+
 def test_an_srt_transcript_yields_one_timed_entry_per_cue() -> None:
     """Each cue is one record, carrying its cue order and the container's
     own timestamp spelling -- SRT's comma milliseconds stay as they are."""

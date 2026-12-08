@@ -132,6 +132,26 @@ function ensureStrip() {
   return strip
 }
 
+/**
+ * The guard verdict, in the interface's language.
+ *
+ * **The state stays machine-readable; the words are Chinese.** The verdict
+ * itself is written to `data-shell-guard` unchanged, so a rehearsal reads
+ * `not-run` / `401 session_required` rather than a sentence. What a reader
+ * sees is this: the two verdicts the shell mints itself (`not-run`, and the
+ * `refused:` / `failed` prefixes on a reason) are Chinese, and the service's
+ * own status code and reason (`401 session_required`, `failed 500 …`) are
+ * drawn as it spells them, which is ui-spec §8's rule for the service's own
+ * names. Measured on the installed build 2026-12-08, the strip drew
+ * `会话守卫：401 session_required` — mixed, and the mixed part was the shell's.
+ */
+function guardWords(verdict) {
+  if (verdict === 'not-run') return '未运行'
+  if (verdict.startsWith('refused: ')) return `已拒绝：${verdict.slice('refused: '.length)}`
+  if (verdict.startsWith('failed ')) return `失败 ${verdict.slice('failed '.length)}`
+  return verdict
+}
+
 function renderStrip() {
   const strip = ensureStrip()
   if (strip === null) {
@@ -160,7 +180,7 @@ function renderStrip() {
   const guard = strip.querySelector('[data-shell-guard]')
   label.textContent = words[currentStatus] ?? words.starting
   detail.textContent = currentDetail
-  guard.textContent = `会话守卫：${currentGuard}`
+  guard.textContent = `会话守卫：${guardWords(currentGuard)}`
   guard.setAttribute('data-shell-guard', currentGuard)
   strip.setAttribute('data-shell-status', currentStatus)
 }

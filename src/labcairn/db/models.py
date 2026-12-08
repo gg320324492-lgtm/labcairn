@@ -267,7 +267,7 @@ def _locator_kind_glob_check() -> str:
     """
     return " OR ".join(
         f"locator_key GLOB 'k={len(kind)}:{kind}|*'"
-        for kind in ("pdf", "text", "csv", "xlsx", "docx")
+        for kind in ("pdf", "text", "csv", "xlsx", "docx", "pptx", "meeting")
     )
 
 
@@ -740,7 +740,8 @@ class SourceRow(Base):
         # newer writer or a bug, and a raw INSERT bypassing the ORM is refused
         # too; the same standard applies here.
         CheckConstraint(
-            "kind IN ('pdf', 'markdown', 'text', 'csv', 'xlsx', 'docx', 'other')",
+            "kind IN ('pdf', 'markdown', 'text', 'csv', 'xlsx', 'docx', "
+            "'pptx', 'meeting_text', 'other')",
             name="source_kind_vocabulary",
         ),
         CheckConstraint(
@@ -902,6 +903,22 @@ class SourceTextRow(Base):
     docx_view: Mapped[str | None] = mapped_column(String(16), nullable=True)
     docx_char_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
     docx_char_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Phase 4 (P4-MS). The PPTX address: the 1-based slide, the object's
+    #: 1-based position within that slide, and which kind of object it is.
+    #: The kind is a column for the reason the DOCX view is one -- a title
+    #: and a note on the same slide can carry the same words at the same
+    #: position, and two addresses that resolve to different text must not
+    #: share a key.
+    pptx_slide: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pptx_position: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pptx_object_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    #: Phase 4 (P4-MS). The meeting-text address: which shape of record,
+    #: its 1-based ordinal within the file, and -- for a transcript entry
+    #: only -- the container's own timestamp. A paragraph has no time, and
+    #: inventing one would be a conclusion the bytes do not carry.
+    meeting_record_format: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    meeting_record_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    meeting_timestamp: Mapped[str | None] = mapped_column(String(64), nullable=True)
     #: The extracted text. Wrapped in
     #: :class:`labcairn.security.untrusted.UntrustedText` on the way *out*, not
     #: on the way in: storage is not what makes material untrusted, and
@@ -926,7 +943,7 @@ class SourceTextRow(Base):
         # derived number is addressed by the operator that produced it, so it
         # belongs in no row of this table.
         CheckConstraint(
-            "locator_kind IN ('pdf', 'text', 'csv', 'xlsx', 'docx')",
+            "locator_kind IN ('pdf', 'text', 'csv', 'xlsx', 'docx', 'pptx', 'meeting')",
             name="source_texts_kind_vocabulary",
         ),
         # Exactly the typed columns each locator kind defines, and no others.
@@ -942,7 +959,10 @@ class SourceTextRow(Base):
             "AND line_end IS NULL AND section IS NULL AND row_number IS NULL "
             "AND column_name IS NULL AND sheet_name IS NULL AND cell_ref IS NULL "
             "AND docx_part IS NULL AND docx_element_path IS NULL AND docx_view IS NULL "
-            "AND docx_char_start IS NULL AND docx_char_end IS NULL)",
+            "AND docx_char_start IS NULL AND docx_char_end IS NULL "
+            "AND pptx_slide IS NULL AND pptx_position IS NULL "
+            "AND pptx_object_kind IS NULL AND meeting_record_format IS NULL "
+            "AND meeting_record_index IS NULL AND meeting_timestamp IS NULL)",
             name="source_texts_pdf_shape",
         ),
         CheckConstraint(
@@ -950,7 +970,10 @@ class SourceTextRow(Base):
             "AND row_number IS NULL AND column_name IS NULL AND sheet_name IS NULL "
             "AND cell_ref IS NULL AND docx_part IS NULL AND docx_element_path IS NULL "
             "AND docx_view IS NULL AND docx_char_start IS NULL "
-            "AND docx_char_end IS NULL)",
+            "AND docx_char_end IS NULL "
+            "AND pptx_slide IS NULL AND pptx_position IS NULL "
+            "AND pptx_object_kind IS NULL AND meeting_record_format IS NULL "
+            "AND meeting_record_index IS NULL AND meeting_timestamp IS NULL)",
             name="source_texts_text_shape",
         ),
         CheckConstraint(
@@ -958,7 +981,10 @@ class SourceTextRow(Base):
             "AND page IS NULL AND line_start IS NULL AND line_end IS NULL "
             "AND section IS NULL AND sheet_name IS NULL AND cell_ref IS NULL "
             "AND docx_part IS NULL AND docx_element_path IS NULL AND docx_view IS NULL "
-            "AND docx_char_start IS NULL AND docx_char_end IS NULL)",
+            "AND docx_char_start IS NULL AND docx_char_end IS NULL "
+            "AND pptx_slide IS NULL AND pptx_position IS NULL "
+            "AND pptx_object_kind IS NULL AND meeting_record_format IS NULL "
+            "AND meeting_record_index IS NULL AND meeting_timestamp IS NULL)",
             name="source_texts_csv_shape",
         ),
         CheckConstraint(
@@ -966,7 +992,10 @@ class SourceTextRow(Base):
             "AND page IS NULL AND line_start IS NULL AND line_end IS NULL "
             "AND section IS NULL AND row_number IS NULL AND column_name IS NULL "
             "AND docx_part IS NULL AND docx_element_path IS NULL AND docx_view IS NULL "
-            "AND docx_char_start IS NULL AND docx_char_end IS NULL)",
+            "AND docx_char_start IS NULL AND docx_char_end IS NULL "
+            "AND pptx_slide IS NULL AND pptx_position IS NULL "
+            "AND pptx_object_kind IS NULL AND meeting_record_format IS NULL "
+            "AND meeting_record_index IS NULL AND meeting_timestamp IS NULL)",
             name="source_texts_xlsx_shape",
         ),
         # LC-P2-07. A DOCX address names a package part, an element path in
@@ -987,8 +1016,50 @@ class SourceTextRow(Base):
             "AND docx_char_end >= docx_char_start)) "
             "AND page IS NULL AND line_start IS NULL AND line_end IS NULL "
             "AND section IS NULL AND row_number IS NULL AND column_name IS NULL "
-            "AND sheet_name IS NULL AND cell_ref IS NULL)",
+            "AND sheet_name IS NULL AND cell_ref IS NULL "
+            "AND pptx_slide IS NULL AND pptx_position IS NULL "
+            "AND pptx_object_kind IS NULL AND meeting_record_format IS NULL "
+            "AND meeting_record_index IS NULL AND meeting_timestamp IS NULL)",
             name="source_texts_docx_shape",
+        ),
+        # Phase 4 (P4-MS). A PPTX address names a slide, an object's position
+        # within it and the object's kind -- the three fields the deck reader
+        # emits, and nothing else. The kind is constrained to the reader's
+        # closed vocabulary: a sixth kind would be an address no extraction
+        # produces.
+        CheckConstraint(
+            "locator_kind <> 'pptx' OR (pptx_slide IS NOT NULL "
+            "AND pptx_position IS NOT NULL AND pptx_object_kind IS NOT NULL "
+            "AND pptx_object_kind IN ('title', 'body', 'notes', 'table', 'image') "
+            "AND page IS NULL AND line_start IS NULL AND line_end IS NULL "
+            "AND section IS NULL AND row_number IS NULL AND column_name IS NULL "
+            "AND sheet_name IS NULL AND cell_ref IS NULL "
+            "AND docx_part IS NULL AND docx_element_path IS NULL AND docx_view IS NULL "
+            "AND docx_char_start IS NULL AND docx_char_end IS NULL "
+            "AND meeting_record_format IS NULL AND meeting_record_index IS NULL "
+            "AND meeting_timestamp IS NULL)",
+            name="source_texts_pptx_shape",
+        ),
+        # Phase 4 (P4-MS). A meeting-text address names the record's shape,
+        # its 1-based ordinal and -- for an entry only -- the timestamp the
+        # container recorded. The two format rules are the index's own
+        # (0028): an entry is timed and a paragraph is not, because a
+        # paragraph has no time and inventing one would be a conclusion the
+        # bytes do not carry.
+        CheckConstraint(
+            "locator_kind <> 'meeting' OR (meeting_record_format IS NOT NULL "
+            "AND meeting_record_format IN ('entry', 'paragraph') "
+            "AND meeting_record_index IS NOT NULL AND meeting_record_index >= 1 "
+            "AND (meeting_record_format <> 'entry' OR meeting_timestamp IS NOT NULL) "
+            "AND (meeting_record_format <> 'paragraph' OR meeting_timestamp IS NULL) "
+            "AND page IS NULL AND line_start IS NULL AND line_end IS NULL "
+            "AND section IS NULL AND row_number IS NULL AND column_name IS NULL "
+            "AND sheet_name IS NULL AND cell_ref IS NULL "
+            "AND docx_part IS NULL AND docx_element_path IS NULL AND docx_view IS NULL "
+            "AND docx_char_start IS NULL AND docx_char_end IS NULL "
+            "AND pptx_slide IS NULL AND pptx_position IS NULL "
+            "AND pptx_object_kind IS NULL)",
+            name="source_texts_meeting_shape",
         ),
         # Every kind pins line_end and section to its own columns. text may
         # carry them; nothing else may.

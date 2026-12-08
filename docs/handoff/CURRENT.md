@@ -1,6 +1,167 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-08 (the seam writes across runs, and the interface ships in an installer) — the gap was real and was closed the same day
+
+- **The edit seam now names a sequence of plain runs, not one run** (`bad6657d`).
+  A sentence a host split into a bold lead, a plain middle and an italic tail
+  is located as one passage; the boundary still refuses where it must, and
+  `test_a_passage_whose_boundary_cuts_a_run_is_still_refused` holds that.
+- **The `w:del`/`w:moveFrom` guard is not dead code, and it now has a
+  witness** (`268e3c80`). A deletion wrapping an insertion carries `w:t`, so
+  the `w:t`-only rule does not exclude it; the run appears in neither view,
+  and deleting the ancestor check let the seam plan an edit into it. The new
+  witness is the only one that fails under that mutation.
+- **G1-1's five findings are all fixed, and the gate is still PENDING.** The
+  record carries a dated table naming the commit for each
+  (`docs/acceptance/LC-P4-PILOT-G1-1-agent-participant-2026-12-07.md` §6);
+  the verdict paragraph is left as the walk measured it.
+- **G1-1 was re-walked on the repaired tree and now reaches the delivery
+  centre** (`docs/acceptance/LC-P4-PILOT-G1-1-rewalk-2026-12-08.md`): export
+  200 with four digest-checked deliverables, all six quality checks passed,
+  2 of 4 accepted edits applied with 2 handed over, and the round opened by
+  the public `papers` commands. G1-1's system-capability condition is met;
+  the gate stays PENDING for G1-2..G1-4 and for the packaged-build walk.
+- **The UI is complete by its own plan.** ui-spec §11's nine steps are all
+  in `web/src` — router, top bar, the two overlays, the four screens, the
+  outline, the U-key undo, the per-change preview, the multi-source
+  workspace — and `web/src` measures 143 files, 32 with Han, 6,487 Han
+  characters. **This paragraph read "and absent from every installer"
+  until the bullet below landed; the measurement it rested on is kept
+  there rather than deleted.** The reading was: the newest installer at
+  that moment, `native-surface-20261205`, carried a `resources/web-dist`
+  with 0 Han characters and none of `top-bar`, `settings` or
+  `#/manuscripts`, and the checkout's own `web/dist` was from 2026-12-06
+  15:29 — before the outline, the multi-source workspace and the
+  suggestion grounds landed.
+- **The interface now has an installer**
+  (`docs/acceptance/packaged-ui-2026-12-08.md`). The package at
+  `E:\labcairn-local\dist\packaged-ui-20261208\LabCairn Setup 0.1.0.exe`
+  (sha256 `39156c7d…`, 354,578,387 B, built from the clean tree at
+  `012cae0b`) carries a `resources/web-dist` byte-identical to the tree's
+  `web/dist`: **5,925 Han characters**, `top-bar` 7, `settings` 32,
+  `#/manuscripts` 1, `outline` 10. Installed and launched, its window
+  rendered the import, manuscript and review screens against a live service
+  at `http://127.0.0.1:55873`. Signed off only as far as that record goes:
+  no screenshot, no graceful quit, no uninstall, and two routes not opened.
+- **The two gaps this entry opened with were closed before it was
+  committed.** G1-1 was re-walked on the repaired tree, and the phase
+  vocabulary question was measured and corrected: ui-spec §7.2 carries a
+  dated note that the service writes `import`/`suggest`/`apply`/`export`,
+  that `propose`/`validate`/`deliver` still have no writer, and that no
+  phase on the rail reads any of the three — the rail reads `suggest`,
+  `export`, the round's opinions and the round's decisions, so all six
+  phases can complete. **What is left is not code**: G1-2..G1-4 need a
+  human trial, G2-3 needs one authorised real-model run, and the packaged
+  build's unverified items (no screenshot, no graceful quit, no uninstall,
+  two routes unopened) are listed in `packaged-ui-2026-12-08.md` §6.
+- **The packaged build's four unverified items were then measured, and the
+  measuring found a real interface defect.** §5a of the same record carries
+  it: the delivery centre and the review desk drew their data-source notes
+  in **English** (`Live data — …`, `Fixture data — …`, `… draws no
+  measurement for it`), the status strip read `service at http://…`, and
+  the window title was `local research workbench` — against the owner's
+  2026-12-05 ruling that the interface is Chinese-primary. The tree was
+  green because `strings.test.ts` reads `TEXT`, and those sentences were
+  written into the screens' JSX. **They now come from the table**
+  (`TEXT.apply.dataSource`, `TEXT.review.dataSource`), and
+  `web/src/app/screenWords.test.ts` parses every shipped `.ts`/`.tsx` with
+  the TypeScript compiler and reddens on four ASCII words with no Han in a
+  JSX text node or a spoken attribute; restoring the old note reddens it
+  and nothing else. The rebuilt installer is 354,578,951 B, sha256
+  `4dd0ccd0…`, 6,149 Han in the bundle. The four steps are measured too: a
+  screenshot (179,979 B, 2099×1322), a graceful quit that stops the child
+  service on the shipped launch path, an install-over-install (3,065 files
+  before and after), and an uninstall that keeps the per-user workspace and
+  its digest. **What this does not do is judge the design**: G1-2 stays
+  PENDING.
+- **G3-1 closed, and closing it turned up a real gap in the ledger.** The
+  record said the library holds no meeting text, so the slot was two of
+  three. The owner pointed at the meeting records another project on this
+  machine already keeps; one export was desensitised outside the checkout
+  (`E:/labcairn-local/materials-library/meetings/prepare-274.py`: three
+  speaker labels, eight name-shaped strings replaced, two containers at
+  7,851 and 6,408 B with 1,523 Han each and no real name in either), then
+  ingested through `POST /meeting/ingest` into a scratch copy of the
+  re-walk store — **201 twice, 44 records each**, 44 paragraphs from the
+  Markdown and 44 timestamped entries from the SRT, and searches returned
+  hits carrying `record_index` and `timestamp_label 00:00:43,110`. Eight
+  queries for the eight real names returned zero hits. **The ledger gap the
+  exercise found**: `sources ingest` cannot hold either P4-MS kind —
+  `to_text_row` (`src/labcairn/material/ingest.py:316`) has no branch for
+  `PptxLocator` or `MeetingTextLocator`, and behind it the schema never
+  widened (`sources.kind` still stops at `docx`, `source_texts.locator_kind`
+  at `docx`; the last widening was `0009_docx_locator.py`). The two commands
+  disagree about the same file: `task create` exits **3**
+  (`material_incomplete`), `sources ingest` exits **0** with `failed 1` in
+  its report. Both are in
+  `docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md` §2.3–§2.5, and
+  the skeleton's G3-1 verdict now reads exercised for all three kinds.
+- **The gap was then repaired, and the repair uncovered two more walls.**
+  The owner's word was to fix it now. `0038_multisource_locators_in_the_ledger.py`
+  adds six typed columns, widens both vocabularies and the five exhaustive
+  shape checks, and `to_text_row` gained the two branches. Two things the
+  migration alone did not fix: the meeting adapter sniffed the container
+  from its **first line only**, so the real SRT (whose first line is `1`)
+  came back as 44 paragraphs with every timestamp dropped; and 0038 widened
+  `source_anchors`' key vocabulary to the two new kinds while
+  `locator_from_key` stayed at five, so **the schema accepted an anchor the
+  loader refused** — a row that writes and can never be read back. Both are
+  fixed with witnesses and mutation checks (§2.4a, §2.4b). One regression
+  the repair caused and then fixed: an ORM `session.add` names every mapped
+  column, so the feedback chain's legacy-0022 witnesses failed with
+  `no such column: pptx_slide`; `put_source_texts` now issues a core
+  `insert` naming only the columns the row carries, and reverting it
+  reddens exactly those five witnesses.
+- **The full local suite found one red, and it was real**: prettier had five
+  files to reformat (the new `screenWords.test.ts` and four view tests),
+  which `test_readme_accuracy.py` caught by running `pnpm format:check`.
+  Reformatted; the file then passes alone and the web suite is 607 green.
+- **Then the suite found three more, and one of them was an assertion that
+  was never holdable.** (a) The **read** path had the write path's defect:
+  `texts_for` / `current_texts` / `text_at` selected every mapped column, so
+  `sources addresses` died with `no such column: source_texts.pptx_slide` on
+  the pilot's `0037` store. `_columns_a_store_holds` + `load_only` narrow the
+  SELECT to what the store has; `tests/test_pilot_round_witness.py` went from
+  6 failed to 9 passed. (b) `mypy --strict` covers **647 files** (tests and
+  migrations included) — my earlier `mypy --strict src` was the wrong scope,
+  and the full one found three errors, all now fixed. (c) The migration
+  rehearsal's **byte-for-byte DDL assertion** failed at `0038` because
+  SQLite emits constraint clauses in SQLAlchemy's iteration order, which
+  moves with `PYTHONHASHSEED`: **two builds of `0034` in one process already
+  differ in five tables' DDL text**. The assertion was only ever passing
+  because `0035` rebuilds nothing but `events`. It now compares columns in
+  order, the constraint **set**, and indexes — two mutations hold it (a
+  downgrade that leaves `meeting_timestamp`, one that narrows the columns
+  but not the vocabulary). The record is
+  `docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md` §2.4c.
+
+
+## 2026-12-07 (the rule memory, and the template nobody recorded) — the corpora were real, the record was not
+
+- **The material library is intact**: `E:/labcairn-local/materials-library/`,
+  230 documents, four corpora and one byte-identical duplicate, mapped to
+  `proj-pilot-1`..`4`. The chain holds ten paper projects.
+- **The rule memory is intact too**: `E:/labcairn-local/pilot-ws/labcairn.db`
+  holds **25 rules, every one confirmed**, each with a source row. The
+  inventory is
+  `docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md`.
+- **One record was stale, and one document had no record at all.**
+  `LC-P2-11-pilot-4-distillation.md` said 24 confirmed + 1 candidate; the
+  owner confirmed that candidate on 2026-11-05 and no file noticed. The
+  group's writing-skills template — digest, extraction and all — was named
+  nowhere in the tree.
+- **The measures are now written where the next session reads them**:
+  `CLAUDE.md` has "Material and the rule memory", and the Phase 4 plan carries
+  them as §14. A count from an external store names the store and the day it
+  was measured, and is re-measured before it is quoted again.
+- **The edit_scope coordinate fix landed** (`f0272aa0`): both suggestion
+  sources, the served anchor and the deliverable's Location cell convert the
+  reader's 0-based index to the seam's 1-based ordinal, each with a witness
+  anchored past paragraph 0 and a mutation result in
+  `docs/acceptance/edit-scope-anchor-coordinates-2026-12-07.md` §8.
+
+
 ## 2026-11-28 (three more cards, and the round on real material) — deadlines, encodings, and a remedy nobody can carry out
 
 - **Three windows' work is merged**, and the review of it is
@@ -1776,7 +1937,7 @@ about a case, not a judgement that a comment was answered.
 schedule, over the five classes it can run offline.**
 
 `python.yml` gained a `schedule` trigger and an `evaluation` job. On the
-schedule event `lint` and the twelve shard jobs are skipped, so the run
+schedule event `lint` and the sixteen shard jobs are skipped, so the run
 spends one job; the job runs `python -m tests.evaluation --classes
 unit,integration,negative,e2e,repository`, prints the report to the log and
 uploads it as an artifact. It is **not** a required check, and it cannot be
@@ -1791,8 +1952,11 @@ that could be required is still the owner's, as is the runner cost.
 > a push started the shard legs alone. Since 2026-11-02
 > (`7afe1763974b54c220e61ab051db23a058c34bc2`) a push also carried `lint`,
 > and since 2026-11-15 (the `test_cli.py` split, which rebalanced the
-> partition to `shard: [0, 1, 2, 3, 4, 5]`) a push starts the thirteen
-> python jobs — the twelve shard legs and `lint`. The count lives in
+> partition to `shard: [0, 1, 2, 3, 4, 5]`, at
+> `f9ab26cf2556336a29d71235933ed547270aa2fd`) a push starts the thirteen
+> python jobs — the twelve shard legs and `lint` — and since 2026-12-07, when
+> the owner took the matrix to `[0, 1, 2, 3, 4, 5, 6, 7]`, seventeen — the
+> sixteen shard legs and `lint`. The count lives in
 > `.github/CI.md`; re-read it with
 > `gh api repos/gg320324492-lgtm/labcairn/branches/main/protection --jq '.required_status_checks.contexts | length'`.
 
@@ -2752,8 +2916,11 @@ made possible and which is still a human's to set.
 > else. Since 2026-11-02 (`7afe1763974b54c220e61ab051db23a058c34bc2`, the
 > commit that split `lint` out of the shard jobs) a push also carried `lint`,
 > and since 2026-11-15 (the `test_cli.py` split, which rebalanced the
-> partition to `shard: [0, 1, 2, 3, 4, 5]`) the thirteen python jobs — the
-> twelve shard legs and `lint` — are what a push starts. `.github/CI.md` is
+> partition to `shard: [0, 1, 2, 3, 4, 5]`, at
+> `f9ab26cf2556336a29d71235933ed547270aa2fd`) the thirteen python jobs — the
+> twelve shard legs and `lint` — are what a push starts; since 2026-12-07,
+> when the owner took the matrix to `[0, 1, 2, 3, 4, 5, 6, 7]`, it is the
+> seventeen python jobs — the sixteen shard legs and `lint`. `.github/CI.md` is
 > where that count is written down. The ten is left as written because it is
 > what the tree was then.
 

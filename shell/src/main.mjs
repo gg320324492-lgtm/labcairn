@@ -314,7 +314,12 @@ async function boot() {
     )
   })
 
-  sendStatus('connected', `service at ${starting.origin}`)
+  // The strip is read by the user (the owner's 2026-12-05 ruling: the
+  // interface is Chinese-primary). The address itself is the service's own
+  // name for where it is, so it is drawn as it is; the words around it are
+  // Chinese. Measured on the installed build 2026-12-08, the strip drew
+  // `service at http://…` in English on every screen.
+  sendStatus('connected', `本地服务：${starting.origin}`)
   process.stdout.write(`service origin=${starting.origin}\nchild pid=${child.pid}\n`)
   await win.loadURL(pageUrl)
   win.show()

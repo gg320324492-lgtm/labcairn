@@ -349,9 +349,9 @@ describe('the delivery centre', () => {
     expect(preview.getAttribute('data-applied')).toBeNull()
     // The note does not claim the fixture either: the service refused, so the
     // centre is drawing neither live data nor a sample measurement.
-    expect(screen.queryByText(/Live data/)).toBeNull()
-    expect(screen.queryByText(/^Fixture data/)).toBeNull()
-    expect(screen.getByText(/refused the preview for the round/)).toBeInTheDocument()
+    expect(screen.queryByText(/实时数据/)).toBeNull()
+    expect(screen.queryByText(/样例数据/)).toBeNull()
+    expect(screen.getByText(/服务拒绝了本轮/)).toBeInTheDocument()
   })
 
   it('still falls back to the sample when the service does not answer at all', async () => {
@@ -369,7 +369,7 @@ describe('the delivery centre', () => {
     await measured()
     expect(screen.getByText(new RegExp(TEXT.apply.willWrite(3, 3)))).toBeInTheDocument()
     expect(preview.getAttribute('data-applied')).toBe('3')
-    expect(screen.getByText(/Fixture data/)).toBeInTheDocument()
+    expect(screen.getByText(/样例数据/)).toBeInTheDocument()
   })
 
   it('shows the cancel button only while the apply is running, and it asks the route', async () => {
@@ -462,8 +462,8 @@ describe('the delivery centre', () => {
   it('says when the data is a fixture, and says what that costs', async () => {
     render(<Centre />)
 
-    expect(await screen.findByText(/Fixture data/)).toBeInTheDocument()
-    expect(screen.getByText(/save fixture bytes/)).toBeInTheDocument()
+    expect(await screen.findByText(/样例数据/)).toBeInTheDocument()
+    expect(screen.getByText(/样例的字节/)).toBeInTheDocument()
   })
 })
 

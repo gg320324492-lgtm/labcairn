@@ -141,9 +141,9 @@ it failed. Run the command, then read its status separately.
 **The owner decided this on 2026-10-24**, and it is recorded in
 `docs/plans/LC-P1-11-12-task-breakdown.md` §1.5.
 
-- **Do not push to start a run.** The suite is six shards per platform and
-  `lint` is one job of its own, so the python jobs are the thirteen that a
-  push event starts — the twelve shard legs and `lint`; that is the owner's
+- **Do not push to start a run.** The suite is eight shards per platform and
+  `lint` is one job of its own, so the python jobs are the seventeen that a
+  push event starts — the sixteen shard legs and `lint`; that is the owner's
   call, not the session's.
 - **Do not open a pull request.** Not for a finished piece of work, not for
   a document, not for a commit that is "ready to be reviewed". The work
@@ -177,14 +177,18 @@ measured at, and rebuilds the partition. **The numbers must come from a
 runner**: a development machine gives a different answer, not only a different
 total but a different *order*, which is why the partition is one per platform.
 
-**The suite is split into six shards per platform, and each shard runs in its
+**The suite is split into eight shards per platform, and each shard runs in its
 own job on its own runner.** The shard count is measured, not guessed: five
 was the count that balanced the original suite (the Windows job spent 34.5
 minutes and the Ubuntu job 17.5, and every other required check together came
-to under two minutes), and six became the count when the 2026-11-15 split of
+to under two minutes), six became the count when the 2026-11-15 split of
 `tests/test_cli.py` — one file no partition could balance around — turned the
-six-shard arrangement from a cost into a saving. One runner doing everything
-is the worst possible arrangement for a suite whose cost is spread unevenly.
+six-shard arrangement from a cost into a saving, and eight became the count on
+2026-12-07 on the owner's decision to buy wall-clock speed with more legs
+(the eight-shard run's own measurement, at `2ec3e01c`, takes each Windows
+shard to 304.0 s and each Ubuntu shard to 182.7 s, from 459.8 s and 226.9 s
+on the six-shard table). One runner doing everything is the worst possible
+arrangement for a suite whose cost is spread unevenly.
 
 **Lint and type checking are one job of their own; the shard jobs run pytest
 only.** The `lint` job runs `ruff check .`, `ruff format --check .` and
@@ -212,13 +216,17 @@ best arrangement their costs allow was a balance factor of 1.603; on that
 tree five was better, and a sixth shard only added a job without shortening
 the wall clock. **That reading is 2026-10-25's, and it was overtaken**: the
 `test_cli.py` split of 2026-11-15 moved the floor and the matrix became six.
-**The workflow's matrix is the authority** — `shard: [0, 1, 2, 3, 4,
-5]` — and `tests/test_ci_shard_coverage.py` checks the partition against it.
+**The workflow's matrix is the authority** — `shard: [0, 1, 2, 3, 4, 5, 6,
+7]` — and `tests/test_ci_shard_coverage.py` checks the partition against it.
 **The count is not decided by another trial.** It is priced —
 `docs/ci/shard-count-study-2026-12-03.md` gives the wall clock and the
 required-check cost of six, seven, eight, ten and twelve — and changing it
 is the owner's decision, because every added shard is two more checks a
-merge waits for.
+merge waits for. **The owner took the eight-shard tier on 2026-12-07**, under
+the rule "take whatever makes it faster"; the four new legs are recorded in
+`docs/ci/required-checks-reading.json`'s `pending_protection_additions` until
+the owner adds them to GitHub's protection, and until then a merge does not
+wait for them.
 
 **Adding a test file means adding it to the shard list**, and
 `tests/test_ci_shard_coverage.py` is what says so: it fails if a test file
@@ -313,6 +321,38 @@ change.
 **A record is not evidence.** The record says what was decided; the
 measurement says what is true. Where they differ, the measurement wins and
 the record is corrected.
+
+## Material and the rule memory
+
+**The material library and the rule memory are real, and both live outside the
+repository.** The corpora are in `E:/labcairn-local/materials-library/`, and
+the rules distilled from them are in the store at
+`E:/labcairn-local/pilot-ws/labcairn.db` (`guidance_rules`). Neither is in the
+tree, and neither ever will be: the library is unpublished work and the
+repository is public.
+
+**A count read from an external store names the store and the day it was
+measured, and is re-measured before it is quoted again.** A rule count, a
+corpus file count and a shard cost are the same kind of value: they change
+without the repository changing, so a record that quotes one without those two
+facts is quoting a memory. The inventory is
+`docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md`, and it
+carries the re-measurement command.
+
+**Every material batch enters with a pointer record in the commit that
+ingests it** — library folder, project id, file count, manifest digest — and
+the library's own `README.md` is the index. **Every distilled rule names its
+source**: the product writes a `guidance_rule_sources` row, and a rule whose
+provenance is only a conversation is not a rule the project can defend. **A
+template or standards document is recorded with its digest, its extracted
+form and what it informed, or marked untraced** — never given a source row
+nothing supports.
+
+**A confirmation after a record is written is an event, not a silent change.**
+The record gets a dated pointer, and the pointer says which rule moved and
+when. This is `LC-P2-11-pilot-4-distillation.md`'s case: it said 24 confirmed
+and one candidate, the owner confirmed the candidate two days later, and no
+file noticed.
 
 ## After a merge
 

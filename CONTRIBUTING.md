@@ -456,9 +456,9 @@ on the whole of a body of work rather than on each piece of it. So the
 pieces are reviewed and merged into `main` **locally**, and the pull request
 and the run come afterwards, for all of it.
 
-**Do not push to start a run.** The suite is six shards per platform and
-`lint` is one job of its own, so the python jobs are the thirteen that a
-push event starts — the twelve shard legs and `lint`; that is the owner's
+**Do not push to start a run.** The suite is eight shards per platform and
+`lint` is one job of its own, so the python jobs are the seventeen that a
+push event starts — the sixteen shard legs and `lint`; that is the owner's
 call, not the session's.
 **Do not open a pull request** for a finished piece of work, a document, or a
 commit that is "ready to be reviewed". The work lands in the tree, the record

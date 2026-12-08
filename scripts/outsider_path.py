@@ -2143,6 +2143,8 @@ def start_the_service(console: Path, workspace: Path, recorder: Recorder) -> dic
     import urllib.error
     import urllib.request
 
+    from labcairn.cli.workspace import DATABASE_NAME
+
     port = free_port()
     origin = f"http://127.0.0.1:{port}"
     log_path = workspace.parent / "service.log"
@@ -2193,11 +2195,46 @@ def start_the_service(console: Path, workspace: Path, recorder: Recorder) -> dic
     if not ready:
         process.kill()
         log.close()
-    return {"process": process, "origin": origin, "port": port, "log": log}
+    return {
+        "process": process,
+        "origin": origin,
+        "port": port,
+        "log": log,
+        "database": workspace / DATABASE_NAME,
+    }
 
 
 def stop_the_service(service: dict[str, Any]) -> None:
-    """The service is stopped, and its log closed."""
+    """The service is stopped, it has let go of the store, and its log is closed.
+
+    **Waiting for the store to be readable again is part of stopping the
+    service, and the wait is measured.** ``terminate()`` is
+    ``TerminateProcess`` on Windows: it is abrupt, and the process's WAL
+    shared-memory file is torn down by the kernel after the process object
+    reports exit. A connection opened in that window fails its *first*
+    file-touching statement with ``sqlite3.OperationalError: disk I/O error``
+    — not the pragma's own error, and not a lock timeout that
+    ``busy_timeout`` could absorb.
+
+    Measured on 2026-12-08 against the workspace a failed run left behind:
+    after a ``/task`` read and ``terminate()``, ``connect`` and
+    ``PRAGMA busy_timeout`` both succeed and ``PRAGMA journal_mode`` fails
+    with ``disk I/O error``; **62 ms later the same open succeeds**, and with
+    no API read at all the window does not open. The window is real but
+    short, and the walk's section 9 opens the store *immediately* after this
+    returns, so without the wait it lands in the window every time. The
+    walk's next claim is "the CLI reads the store the service wrote", and
+    that claim needs the service to have stopped first; asserting it before
+    the service has let go would be asserting something the walk has not
+    established.
+
+    The probe is a bare ``sqlite3`` connection running ``PRAGMA
+    journal_mode`` — a read of the mode, which does not write the header —
+    so it asks the store the same question the walk's own engine asks first,
+    without loading the package under test. A window that does not close
+    within the budget is a failure, not a warning: a store that stays
+    unreadable is not a store the walk can go on to read.
+    """
     process = service["process"]
     if process.poll() is None:
         process.terminate()
@@ -2209,6 +2246,27 @@ def stop_the_service(service: dict[str, Any]) -> None:
     log = service.get("log")
     if log is not None:
         log.close()
+
+    database = service.get("database")
+    if database is not None:
+        import sqlite3
+
+        deadline = time.monotonic() + 10.0
+        last: Exception | None = None
+        while time.monotonic() < deadline:
+            try:
+                connection = sqlite3.connect(database, timeout=10, isolation_level=None)
+                try:
+                    connection.execute("PRAGMA journal_mode").fetchone()
+                finally:
+                    connection.close()
+                return
+            except sqlite3.Error as not_yet:
+                last = not_yet
+                time.sleep(0.02)
+        raise AssertionError(
+            f"the service's store was still unreadable 10 s after the service stopped: {last}"
+        )
 
 
 def service_get(service: dict[str, Any], path: str) -> Any:

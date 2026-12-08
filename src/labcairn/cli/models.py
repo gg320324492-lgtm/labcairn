@@ -515,11 +515,50 @@ class TaskReconciliation(Result):
     detail: str
 
 
+class FeedbackRecorded(Result):
+    """What ``papers feedback-record`` read out of one version's manuscript.
+
+    **The layer returns a tuple of dataclass events, so the wrapper is the
+    CLI's.** :func:`labcairn.application.record_feedback` answers with the
+    chain's :class:`~labcairn.papers.feedback.FeedbackEvent` values, which
+    carry a document locator each; the command prints the ids and the count,
+    because those are what a caller names afterwards and what the trial's own
+    driver printed. The rows themselves are reachable through
+    ``GET /review/opinions``, which is the read that serves them.
+    """
+
+    project_id: str
+    version_id: str
+    comment_count: int
+    feedback_ids: tuple[str, ...]
+
+
+class GrantRecorded(Result):
+    """What ``papers grant-add`` wrote, in the grant's own words.
+
+    **The layer's writer returns nothing, so the value is built here.** The
+    fields are the ones the stored row carries and the consent check reads,
+    so a caller can compare what it asked for with what the operator's record
+    now holds without opening the database.
+    """
+
+    grant_id: str
+    subject_ref: str
+    permission: str
+    purpose: str
+    scope: str
+    granted_by: str
+    granted_at: str
+    expires_at: str | None
+
+
 __all__ = [
     "ApiSessionFinding",
     "CapabilityFinding",
     "DatabaseFinding",
     "DoctorReport",
+    "FeedbackRecorded",
+    "GrantRecorded",
     "PolicyFinding",
     "ProviderFinding",
     "ServiceStarting",

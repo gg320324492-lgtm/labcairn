@@ -78,6 +78,16 @@ standard.
 (8 + 8 + 2 + 6) and one candidate, plus the two checks bound to the third
 pilot's rules.
 
+**Read 2026-12-07 — the count has moved and this paragraph is a snapshot.**
+The live store (`E:/labcairn-local/pilot-ws/labcairn.db`) holds **25 confirmed
+rules and no candidate**. The candidate named in §2 (row 5, `data_quality`) was
+confirmed by the owner on **2026-11-05T08:49:37Z** — two days after this record
+— and no record was updated. The inventory, the per-rule ids and the
+re-measurement command are in
+[`rule-memory-and-skills-provenance-2026-12-07.md`](rule-memory-and-skills-provenance-2026-12-07.md).
+This paragraph is left as written because it is a dated snapshot; the pointer
+is the correction.
+
 ## 3. What the fourth pilot shows the *capability* does
 
 - **The revision path scales.** Nine changes produced two candidates; 897

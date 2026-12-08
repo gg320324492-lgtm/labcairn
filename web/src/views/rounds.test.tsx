@@ -133,7 +133,7 @@ describe('the round the workbench addresses', () => {
 
   it('tells the reader which round the desk is looking at', async () => {
     render(<Desk />)
-    const note = await screen.findByText(/Live data/)
+    const note = await screen.findByText(/实时数据/)
     expect(note.textContent).toContain(SERVICE_PROJECT_ID)
     expect(note.textContent).toContain(SERVICE_VERSION_ID)
   })
@@ -152,7 +152,7 @@ describe('the round the workbench addresses', () => {
 
   it('tells the reader which round the delivery centre is looking at', async () => {
     render(<Centre />)
-    const note = await screen.findByText(/Fixture data/)
+    const note = await screen.findByText(/样例数据/)
     expect(note.textContent).toContain(SERVICE_PROJECT_ID)
     expect(note.textContent).toContain(SERVICE_VERSION_ID)
   })
@@ -165,14 +165,14 @@ describe('the round the service does not name', () => {
 
   it('falls back to the sample round, and says which round that is', async () => {
     render(<Desk />)
-    const note = await screen.findByText(/Fixture data/)
+    const note = await screen.findByText(/样例数据/)
     expect(note.textContent).toContain(fixtureOpinions.project_id)
     expect(note.textContent).toContain(fixtureOpinions.version_id)
   })
 
   it('falls back to the sample round at the delivery centre too', async () => {
     render(<Centre />)
-    const note = await screen.findByText(/Fixture data/)
+    const note = await screen.findByText(/样例数据/)
     expect(note.textContent).toContain(fixtureOpinions.project_id)
     expect(note.textContent).not.toContain(SERVICE_PROJECT_ID)
   })

@@ -121,7 +121,21 @@ round read came back empty — see finding 2.
    declarations, not from a live round; the empty and refusal shapes
    above are the measured ones.
 
-## 6. Anchors
+## 6. The labels' language, corrected 2026-12-08
+
+**The two shipped labels this record quotes were English, and the quotes are
+left as they were drawn.** `packaged-ui-2026-12-08.md` §5a measured them on
+an installed build and found them in breach of the owner's 2026-12-05
+ruling (the interface is Chinese-primary): the desk's note read `Fixture
+data — …` and the centre's read `… draws no measurement for it. … save
+fixture bytes.` They now come from the string table
+(`TEXT.review.dataSource`, `TEXT.apply.dataSource`) and are Chinese; the
+anchors this record cites moved with that edit — `ReviewDeskView.tsx:538`
+is now `:933` and `DeliveryCenterView.tsx:278` is now `:279`, both the
+`DataSourceNote` function's first branch. The rest of this record is the
+2026-12-06 reading and is not rewritten.
+
+## 7. Anchors
 
 `docs/design/ui-spec-2026-12-05.md:788` (§7.7's open question),
 `:1110` (§10.2's label rule), `web/src/views/rounds.ts:77` (the empty

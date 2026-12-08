@@ -409,6 +409,44 @@ def test_an_artefact_read_may_not_be_approved_at_the_manuscript_ceiling() -> Non
         )
 
 
+def test_the_export_read_stays_below_the_manuscript_ceiling() -> None:
+    """The export's bound is an artefact bound, and the split still holds.
+
+    The delivery centre needs to read back drafts the product wrote, so it
+    passes a bound of its own to ``fs.read``. That number is the artefact
+    door's maximum — above the capability default that refused the pilot, and
+    strictly below the supplied-manuscript ceiling. The two answer different
+    questions: a manuscript ceiling is not a licence to pull that many artefact
+    bytes into memory on one read, and
+    :func:`test_an_artefact_read_may_not_be_approved_at_the_manuscript_ceiling`
+    keeps the registry from being united with it.
+
+    This also ties the number to the registry: the value must be admitted by
+    ``fs.read``, and one byte more must not be, so a schema change that moves
+    the ceiling re-measures the constant instead of leaving it stale.
+    """
+    from labcairn.application.review import MAX_EXPORT_ARTEFACT_BYTES
+
+    assert MAX_EXPORT_ARTEFACT_BYTES < MAX_SOURCE_READ_BYTES, (
+        "the export read was joined to the manuscript ceiling; the drafts are "
+        "artefacts the product wrote, and the two bounds answer different questions"
+    )
+    admitted = cast(
+        FsReadArgs,
+        parse_args(
+            CapabilityId.FS_READ,
+            {"path": "output/draft.docx", "max_bytes": MAX_EXPORT_ARTEFACT_BYTES},
+        ),
+    )
+    assert admitted.max_bytes == MAX_EXPORT_ARTEFACT_BYTES
+
+    with pytest.raises(ValidationError):
+        parse_args(
+            CapabilityId.FS_READ,
+            {"path": "output/draft.docx", "max_bytes": MAX_EXPORT_ARTEFACT_BYTES + 1},
+        )
+
+
 @pytest.mark.parametrize("method", ["write", "delete"])
 def test_source_writes_are_refused_before_any_syscall(
     workspace: Workspace, source_id: str, method: str

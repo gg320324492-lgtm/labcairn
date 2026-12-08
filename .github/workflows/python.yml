@@ -36,7 +36,7 @@
 # here stand in for one.
 #
 # ============================================================================
-# TWO KINDS OF JOB — one `lint`, twelve shard jobs
+# TWO KINDS OF JOB — one `lint`, sixteen shard jobs
 # ============================================================================
 # `lint` runs the three static checks once: `ruff check .`,
 # `ruff format --check .` and `mypy --strict`, on Ubuntu, with no matrix.
@@ -76,7 +76,7 @@ on:
   # A full offline run costs about 40 minutes on an Ubuntu runner (measured
   # per-file costs in `.github/ci-shards.json`, anchored at
   # b9d96638b100ecd37eecd3f3326a29287cf4e7d5), and
-  # the twelve shard jobs already run the same files; adding it to
+  # the sixteen shard jobs already run the same files; adding it to
   # `pull_request` would make it the wall-clock bottleneck for a report that
   # can be produced periodically instead. The job is `evaluation`, below.
   #
@@ -103,16 +103,19 @@ jobs:
     # by name, and a name that carries an expression would be a different
     # check on every run. The owner adds this name to the required list.
     name: lint
-    # The schedule spends one job — `evaluation` — not the thirteen that a
-    # pull-request event spends (this `lint` job plus the twelve shard legs:
-    # 2 platforms × 6 shards). Without this guard, every scheduled run
-    # would also repeat the static checks and all twelve shards. The figure
+    # The schedule spends one job — `evaluation` — not the seventeen that a
+    # pull-request event spends (this `lint` job plus the sixteen shard legs:
+    # 2 platforms × 8 shards). Without this guard, every scheduled run
+    # would also repeat the static checks and all sixteen shards. The figure
     # this comment printed before 2026-11-15 was "eleven" (five shards plus
     # `lint`); six was rejected on 2026-10-25 at `df5ab7c` on the costs of
     # that tree, and the matrix stayed `[0, 1, 2, 3, 4]` until 2026-11-15,
     # when the `test_cli.py` split made a six-shard partition balance
     # (1.03 Ubuntu / 1.00 Windows) and the matrix became
-    # `[0, 1, 2, 3, 4, 5]`.
+    # `[0, 1, 2, 3, 4, 5]`. It became `[0, 1, 2, 3, 4, 5, 6, 7]` on
+    # 2026-12-07 on the owner's decision to buy speed with more legs; the
+    # costs were not re-measured for it, so the balance the eight-way split
+    # gives is the one the six-way table implies (1.000 on both platforms).
     # `.github/CI.md`, "2026-11-03 — the evaluation harness on a schedule",
     # carries the measurement.
     if: ${{ github.event_name != 'schedule' }}
@@ -218,29 +221,34 @@ jobs:
         # apart. A file in no shard is a test CI never runs, and every other
         # check would stay green while it went.
         #
-        # **Six shards, after the floor file was split.** One file was the
+        # **Eight shards since 2026-12-07, on a runner measurement of eight.**
+        # The matrix was six from 2026-11-15; the owner's speed decision of
+        # 2026-12-07 took it to eight, and the costs were re-measured on the
+        # eight-leg run itself (run 47754644278, at 2ec3e01c) rather than
+        # carried over from the six-leg table.
+        #
+        # **Eight shards balance on the split floor.** One file was the
         # floor: `tests/test_cli.py` cost 647.24 seconds on the Windows runner
         # and 350.60 on Ubuntu at b9d96638b100ecd37eecd3f3326a29287cf4e7d5
         # (`.github/ci-shards.json`'s previous anchor), and no arrangement of
         # the other files made the shard it sat in any shorter, so a sixth
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
-        # `test_cli_support.py`), the floor moved with it, and six shards
-        # balance on Windows (428.1 s × 6, ratio 1.000); on Ubuntu the
-        # heaviest file is the single file `test_outsider_claim_count.py`
-        # at 109.2 s, and its shard comes to 258.9 s like the others
-        # (max/min 1.000) — so the balance property is "no file can be moved
-        # to shorten the wait", not "the shards are equal". **The two files
+        # `test_cli_support.py`) and the floor moved with it. Eight shards
+        # balance on Windows (304.0 s × 8, ratio 1.000); on Ubuntu the
+        # heaviest file is the single file `test_outsider_claim_count.py` at 98.6 s, and its shard comes to 182.7 s like the others (max/min
+        # 1.000) — so the balance property is "no file can be moved to
+        # shorten the wait", not "the shards are equal". **The two files
         # that read one walk** (`tests/test_outsider_claim_count.py` and
         # `tests/test_outsider_path.py`, through `tests/outsider_support.py`)
         # are kept in one shard by the shard file's `together` list, so the
         # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
-        # anchored at b6b20b7d61985e1ae3a3ef6f03c43597c2f7b071, re-measured by
-        # this workflow's own run; `tests/test_cli.py` costs 2.49 seconds on
-        # Windows and 2.03 on Ubuntu there, and the shard matrix above
-        # balances on what remains;
+        # anchored at 2ec3e01cd7ecb34d7890ee37adcd57a8faf5d2b7, read from
+        # the eight-shard run's own log; `tests/test_cli.py` costs 2.19
+        # seconds on Windows and 1.14 on Ubuntu there, and the shard matrix
+        # above balances on what remains;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
         # not carried here is red there.
@@ -254,7 +262,7 @@ jobs:
         # give 216 against 169 and the ratio is 1.28. Those four figures belong
         # to the 2026-10-25 measurement and are kept as the record of the
         # decision; they are not the current costs, and the sentence above is.
-        shard: [0, 1, 2, 3, 4, 5]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v7
         # Full history, because `test_status_consistency` decides whether a
@@ -457,10 +465,10 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 26 minutes on an
+  # `pull_request` because a full offline run costs about 24 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at b6b20b7d61985e1ae3a3ef6f03c43597c2f7b071, sum to 1553.5 s over the
-  # five offline classes), and the twelve shard jobs already run the same files. A pull-request job would
+  # at 2ec3e01cd7ecb34d7890ee37adcd57a8faf5d2b7, sum to 1461.5 s over the
+  # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.
   #

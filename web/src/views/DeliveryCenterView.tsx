@@ -276,53 +276,37 @@ function DataSourceNote({
   if (previewRefused) {
     return (
       <p className="panel__note delivery__fixture-note" role="note">
-        The service refused the preview for the round{' '}
-        <code>
-          {round.projectId} / {round.inputVersionId}
-        </code>
-        , so this centre draws no measurement for it. The panels the service did not answer are
-        drawn from the sample fixture (
-        <code>
-          {FIXTURE_APPLY_ROUND.projectId} / {FIXTURE_APPLY_ROUND.inputVersionId}
-        </code>
-        ), and exports clicked there save fixture bytes.
+        {TEXT.apply.dataSource.refused(
+          round.projectId,
+          round.inputVersionId,
+          FIXTURE_APPLY_ROUND.projectId,
+          FIXTURE_APPLY_ROUND.inputVersionId,
+        )}
       </p>
     )
   }
   if (previewFromService && deliverablesFromService) {
     return (
       <p className="panel__note delivery__fixture-note" role="note">
-        Live data — read from the service&rsquo;s <code>/review</code> routes for the round{' '}
-        <code>
-          {round.projectId} / {round.inputVersionId}
-        </code>
-        .
+        {TEXT.apply.dataSource.live(round.projectId, round.inputVersionId)}
       </p>
     )
   }
   if (roundFromService) {
     return (
       <p className="panel__note delivery__fixture-note" role="note">
-        Fixture data — the service named the round{' '}
-        <code>
-          {round.projectId} / {round.inputVersionId}
-        </code>
-        , and this centre draws the sample fixture (
-        <code>
-          {FIXTURE_APPLY_ROUND.projectId} / {FIXTURE_APPLY_ROUND.inputVersionId}
-        </code>
-        ) for the panels the service has not answered. Exports clicked here save fixture bytes.
+        {TEXT.apply.dataSource.namedButSample(
+          round.projectId,
+          round.inputVersionId,
+          FIXTURE_APPLY_ROUND.projectId,
+          FIXTURE_APPLY_ROUND.inputVersionId,
+        )}
       </p>
     )
   }
   return (
     <p className="panel__note delivery__fixture-note" role="note">
-      Fixture data — the service&rsquo;s <code>/review</code> routes did not answer, so this centre
-      is drawn from <code>src/views/deliveryFixture.ts</code> for the sample round{' '}
-      <code>
-        {round.projectId} / {round.inputVersionId}
-      </code>
-      . Exports clicked here save fixture bytes.
+      {TEXT.apply.dataSource.sample(round.projectId, round.inputVersionId)}
     </p>
   )
 }

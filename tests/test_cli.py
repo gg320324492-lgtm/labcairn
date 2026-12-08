@@ -52,10 +52,12 @@ from typing import Any
 
 import pytest
 from deadline_support import bounded_run
+from docx_fixtures import Comment, Fixture, write_fixture
 
 from labcairn.application import (
     ApplicationContext,
 )
+from labcairn.cli.commands import EXIT_REFUSED
 from labcairn.cli.workspace import (
     application_context,
     locate,
@@ -674,3 +676,389 @@ def test_loading_the_cli_costs_less_than_the_budget() -> None:
         f"start-up of {bare:.3f}s, which is over the {budget:.3f}s budget. The "
         "CLI loads without the application layer; something has put it back."
     )
+
+
+# --------------------------------------------------------------------------- #
+# papers: the setup commands a review round is made from
+# --------------------------------------------------------------------------- #
+
+#: The project, version and source the round witnesses address.
+_PROJECT_ID = "proj-round"
+_VERSION_ID = "ver-round"
+_ROUND_SOURCE = "round-paper.docx"
+
+
+def _write_commented_manuscript(directory: Path) -> Path:
+    """A one-paragraph manuscript with one comment, in the fixture's own bytes."""
+    fixture = Fixture(
+        name="round-sample",
+        paragraphs=("The parameter holds across the run.",),
+        comments=(
+            Comment(
+                comment_id="c-1",
+                author="advisor",
+                date="2026-01-20T09:00:00Z",
+                text="Please cite the run this rests on.",
+                paragraph=0,
+                anchor_text="the run",
+            ),
+        ),
+    )
+    return write_fixture(fixture, directory)
+
+
+def _allow_source_read(workspace: Path) -> None:
+    """Add the one rule ``papers feedback-record`` asks for.
+
+    **This is the trial's documented preparation, made explicit.** A fresh
+    ``init`` policy allows ``source.inventory`` but not ``source.read``, so a
+    workspace can name a round and cannot read its comments until the operator
+    adds this rule. The test adds it here rather than pretending the default
+    already allows the read.
+    """
+    path = workspace / ".labcairn" / "policy.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["rules"].append(
+        {
+            "effect": "allow",
+            "pattern": "**",
+            "capabilities": ["source.read"],
+            "note": "the round's comments are read out of the material",
+        }
+    )
+    path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _ingest(workspace: Path) -> str:
+    """Ingest the workspace's material and return the one source id."""
+    result = run_cli("--workspace", str(workspace), "sources", "ingest", "--json")
+    assert result.returncode == 0, result.stderr
+    ids = result.json()["source_ids"]
+    assert len(ids) == 1, ids
+    return str(ids[0])
+
+
+def _read(workspace: Path, task_id: str, path: str) -> Any:
+    """Read one API route from the same workspace, through the product's app."""
+    from fastapi.testclient import TestClient
+
+    from labcairn.api.app import create_app
+
+    with _context(workspace, task_id) as context, TestClient(create_app(context)) as client:
+        response = client.get(path)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _add_round(workspace: Path) -> str:
+    """Grant, project and version, through the public commands. Returns the source id."""
+    source = _ingest(workspace)
+    granted = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "grant-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--granted-by",
+        "owner",
+    )
+    assert granted.returncode == 0, granted.stderr
+    assert f"grant-{_PROJECT_ID}" in granted.stdout
+    project = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "project-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--workspace-id",
+        "ws-pilot",
+        "--subject-pseudonym",
+        "subject-pilot",
+        "--consent-ref",
+        f"grant-{_PROJECT_ID}",
+    )
+    assert project.returncode == 0, project.stderr
+    assert _PROJECT_ID in project.stdout
+    version = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "version-add",
+        "--version-id",
+        _VERSION_ID,
+        "--project-id",
+        _PROJECT_ID,
+        "--source-id",
+        source,
+        "--version-label",
+        _ROUND_SOURCE,
+    )
+    assert version.returncode == 0, version.stderr
+    assert _VERSION_ID in version.stdout
+    return source
+
+
+def test_the_papers_commands_create_the_round_the_desk_reads(workspace: Path, task_id: str) -> None:
+    """A participant's three commands write a round the service can name.
+
+    **This is the witness of the blocker.** Before these commands the project,
+    version and comments were reachable only from the application layer, so a
+    human following the runbook could not open the round the desk reads. Here
+    the same person's commands are run as the console script runs them, and
+    then ``/review/rounds`` answers with the round they wrote.
+    """
+    _write_commented_manuscript(workspace / "materials")
+    source = _add_round(workspace)
+
+    rounds = _read(workspace, task_id, "/review/rounds")
+    assert [row["project_id"] for row in rounds] == [_PROJECT_ID]
+    assert [row["version_id"] for row in rounds] == [_VERSION_ID]
+
+    _allow_source_read(workspace)
+    human = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "feedback-record",
+        "--project-id",
+        _PROJECT_ID,
+        "--version-id",
+        _VERSION_ID,
+    )
+    assert human.returncode == 0, human.stderr
+    assert _VERSION_ID in human.stdout
+    recorded = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "feedback-record",
+        "--project-id",
+        _PROJECT_ID,
+        "--version-id",
+        _VERSION_ID,
+        "--json",
+    )
+    assert recorded.returncode == 0, recorded.stderr
+    payload = recorded.json()
+    assert payload["comment_count"] == 1
+    assert len(payload["feedback_ids"]) == 1
+
+    opinions = _read(
+        workspace,
+        task_id,
+        f"/review/opinions?project_id={_PROJECT_ID}&version_id={_VERSION_ID}",
+    )
+    assert [opinion["feedback_id"] for opinion in opinions["opinions"]] == payload["feedback_ids"]
+    assert source  # the version was made from the material the ingest bound
+
+
+def test_the_grant_command_writes_the_grant_the_project_names(
+    workspace: Path, task_id: str
+) -> None:
+    """The grant is a row the layer's consent check reads, not a string on a project."""
+    granted = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "grant-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--granted-by",
+        "owner",
+        "--json",
+    )
+    assert granted.returncode == 0, granted.stderr
+    payload = granted.json()
+    assert payload["grant_id"] == f"grant-{_PROJECT_ID}"
+    assert payload["permission"] == "store_read"
+    assert payload["purpose"] == "read"
+    assert payload["scope"] == f"{_PROJECT_ID}/**"
+
+    with _context(workspace, task_id) as context:
+        from labcairn.application.approvals import access_grants
+
+        held = [grant for grant in access_grants(context) if grant.grant_id == payload["grant_id"]]
+    assert len(held) == 1
+    assert held[0].subject_ref == _PROJECT_ID
+
+
+def test_version_add_refuses_a_project_the_store_does_not_hold(
+    workspace: Path, task_id: str
+) -> None:
+    """The layer's own word for a project that is not there, not a crash."""
+    _write_commented_manuscript(workspace / "materials")
+    source = _ingest(workspace)
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "version-add",
+        "--version-id",
+        _VERSION_ID,
+        "--project-id",
+        "proj-not-there",
+        "--source-id",
+        source,
+        "--version-label",
+        _ROUND_SOURCE,
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "paper_project_not_found"
+
+
+def test_project_add_refuses_a_consent_ref_that_names_no_grant(
+    workspace: Path, task_id: str
+) -> None:
+    """A reference to a grant the store does not hold is a reference to nothing."""
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "project-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--workspace-id",
+        "ws-pilot",
+        "--subject-pseudonym",
+        "subject-pilot",
+        "--consent-ref",
+        "grant-not-recorded",
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "consent_no_grant"
+
+
+def test_version_add_refuses_a_stage_outside_the_vocabulary(workspace: Path, task_id: str) -> None:
+    """A stage the closed set does not hold is refused in the CLI's own word."""
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "version-add",
+        "--version-id",
+        _VERSION_ID,
+        "--project-id",
+        _PROJECT_ID,
+        "--source-id",
+        "source-not-reached",
+        "--version-label",
+        _ROUND_SOURCE,
+        "--stage",
+        "final-ish",
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "invalid_arguments"
+    assert "is not a stage" in refused.json()["message"]
+    assert "final-ish" in refused.json()["message"]
+
+
+def test_version_add_refuses_a_status_outside_the_vocabulary(workspace: Path, task_id: str) -> None:
+    """The status's closed set is named in the refusal, as the stage's is."""
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "version-add",
+        "--version-id",
+        _VERSION_ID,
+        "--project-id",
+        _PROJECT_ID,
+        "--source-id",
+        "source-not-reached",
+        "--version-label",
+        _ROUND_SOURCE,
+        "--status",
+        "half-done",
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "invalid_arguments"
+    assert "is not a status" in refused.json()["message"]
+    assert "half-done" in refused.json()["message"]
+
+
+def test_grant_add_refuses_an_expiry_that_is_not_a_moment(workspace: Path, task_id: str) -> None:
+    """An expiry that is not an ISO 8601 moment is refused, never defaulted."""
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "grant-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--granted-by",
+        "owner",
+        "--expires-at",
+        "next tuesday",
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "invalid_arguments"
+    assert "is not an ISO 8601 moment" in refused.json()["message"]
+    assert "next tuesday" in refused.json()["message"]
+
+
+def test_project_add_refuses_a_second_write_of_one_id(workspace: Path, task_id: str) -> None:
+    """A project that overwrote another would make the archive say two things."""
+    first = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "project-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--workspace-id",
+        "ws-pilot",
+        "--subject-pseudonym",
+        "subject-pilot",
+        "--json",
+    )
+    assert first.returncode == 0, first.stderr
+    second = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "project-add",
+        "--project-id",
+        _PROJECT_ID,
+        "--workspace-id",
+        "ws-pilot",
+        "--subject-pseudonym",
+        "subject-other",
+        "--json",
+    )
+    assert second.returncode == EXIT_REFUSED, second.stderr
+    assert second.json()["reason"] == "paper_already_recorded"
+
+
+def test_feedback_record_refuses_the_default_policy_without_source_read(
+    workspace: Path, task_id: str
+) -> None:
+    """The default ``init`` policy can open the round and cannot read its comments.
+
+    **This is the trial's second blocker, measured beside the first.** A fresh
+    workspace allows ``source.inventory`` and not ``source.read``, so the three
+    round commands write the round and the comment read refuses with the
+    consent layer's own ``permission_denied``. The remedy is the operator's
+    policy rule, not a product workaround.
+    """
+    _write_commented_manuscript(workspace / "materials")
+    _add_round(workspace)
+    refused = run_cli(
+        "--workspace",
+        str(workspace),
+        "papers",
+        "feedback-record",
+        "--project-id",
+        _PROJECT_ID,
+        "--version-id",
+        _VERSION_ID,
+        "--json",
+    )
+    assert refused.returncode == EXIT_REFUSED, refused.stderr
+    assert refused.json()["reason"] == "permission_denied"

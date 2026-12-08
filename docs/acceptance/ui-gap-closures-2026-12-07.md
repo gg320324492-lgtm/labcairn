@@ -94,7 +94,7 @@ where the ui-spec numbers eleven.
 | 7.7 | measured (added) | `docs/acceptance/review-routes-live-answers-2026-12-06.md` records every status and what each screen drew |
 | 7.8 | ~~open (measured)~~ **closed 2026-12-07** | Overtaken by `48180618`, merged after this record was written: the loop asks for a `GROUNDS:` line, stores the parsed reason and draws it; `ReviewOpinion`'s suggestion carries `grounds` (`web/src/api/generated.ts:883`) |
 | 7.9 | decided (added) | the owner ruled the plan's §3.1 sentence a requirement; the inline verdict control is in `ReviewDeskView.tsx` (`11190055`) |
-| 7.10 | open (narrowed) | **Corrected 2026-12-07:** the template is no longer English — `b955a9f6` writes it in the interface's language (`src/labcairn/application/model_suggestions.py:601`). What remains open is the owner's decision whether the stand-in stays at all |
+| 7.10 | **decided 2026-12-07** | **Corrected 2026-12-07:** the template is no longer English — `b955a9f6` writes it in the interface's language (`src/labcairn/application/model_suggestions.py:601`). **The owner decided on 2026-12-07 that the stand-in stays as it is**, labelled, and is revisited after the first trial (execution plan D-4). The row is closed with no change to the code |
 | 7.11 | closed | §2 above; D-5 |
 
 **Correction:** the four missing rows are added, and the seven existing rows

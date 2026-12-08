@@ -363,6 +363,37 @@ test('a guard verdict arriving while the parser is running does not mount the st
   assert.equal(stripIn(document), null, 'a guard verdict arriving mid-parse mounted the strip early')
 })
 
+test('the strip reads the shell’s own verdicts in Chinese, and the service’s own words as it spells them', () => {
+  // **The interface is Chinese-primary (owner ruling, 2026-12-05).** The
+  // strip's labels were Chinese from the start; the verdict beside them was
+  // not, and on the installed build of 2026-12-08 it read
+  // `会话守卫：401 session_required` — a mixed sentence, half of it the
+  // shell's own words. The shell's two verdicts are its own and are Chinese;
+  // `401 session_required` is the service's status and reason, and ui-spec §8
+  // says the service's own names are drawn as it spells them.
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+
+  const guardText = () => {
+    const strip = stripIn(document)
+    assert.ok(strip !== null, 'the strip was not mounted')
+    const guard = strip.strip.querySelector('[data-shell-guard]')
+    assert.ok(guard !== null, 'the strip has no guard span')
+    return guard
+  }
+
+  // The state stays machine-readable and unchanged.
+  assert.equal(guardText().getAttribute('data-shell-guard'), 'not-run')
+  assert.equal(guardText().textContent, '会话守卫：未运行')
+
+  preload.emit('shell:guard-verdict', { guard: '401 session_required' })
+  assert.equal(guardText().getAttribute('data-shell-guard'), '401 session_required')
+  assert.equal(guardText().textContent, '会话守卫：401 session_required')
+
+  preload.emit('shell:guard-denied', { reason: 'origin' })
+  assert.equal(guardText().textContent, '会话守卫：已拒绝：origin')
+})
+
 // --------------------------------------------------------------------------
 // The rule is in one place, so a new caller cannot forget it.
 // --------------------------------------------------------------------------

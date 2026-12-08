@@ -26,7 +26,7 @@ by `tests/test_type_check_scope.py`, which fails if a Python file is in no
 path the list names — so a script added outside the scope is a file the
 type checker never sees, and every other check would stay green while it
 went.
-| `python-quality (${{ matrix.os }}, shard N)` | `python.yml` | 2 platforms × 6 shards = 12 jobs | `pytest` on that shard's files only |
+| `python-quality (${{ matrix.os }}, shard N)` | `python.yml` | 2 platforms × 8 shards = 16 jobs | `pytest` on that shard's files only |
 | `evaluation` | `python.yml` | `ubuntu-latest`, one runner, no matrix, **schedule event only** | `python -m tests.evaluation --classes unit,integration,negative,e2e,repository` |
 | `shell-test (${{ matrix.os }})` | `shell.yml` | 2 platforms = 2 jobs | `node --test 'test/*.test.mjs'` in `shell/` |
 
@@ -147,6 +147,10 @@ below).
 - `release-dependency-licences (windows-latest)`
 - `shell-test (ubuntu-latest)`
 - `shell-test (windows-latest)`
+- `python-quality (ubuntu-latest, shard 6)`
+- `python-quality (ubuntu-latest, shard 7)`
+- `python-quality (windows-latest, shard 6)`
+- `python-quality (windows-latest, shard 7)`
 <!-- unprotected-jobs:end -->
 
 **`lint` is in that list.** The 2026-11-02 record that introduced the job said it
@@ -450,18 +454,20 @@ keeps `shell.yml`'s `pull_request` trigger unfiltered if it becomes required.
 
 **What changed.** `python.yml` gained a `schedule` trigger and an
 `evaluation` job. On the schedule event `lint` and `python-quality` are
-skipped, so the run spends one job, not the **thirteen** a pull-request event
-spends. **Thirteen, counted from the workflow:** three job templates,
-`python-quality`'s matrix expanding to 2 platforms × 6 shards = 12, and `lint`
-as the thirteenth; `evaluation` is gated to the schedule and is not among them.
-**The workflow names fourteen jobs in total** — the thirteen above plus
+skipped, so the run spends one job, not the **seventeen** a pull-request event
+spends. **Seventeen, counted from the workflow:** three job templates,
+`python-quality`'s matrix expanding to 2 platforms × 8 shards = 16, and `lint`
+as the seventeenth; `evaluation` is gated to the schedule and is not among them.
+**The workflow names eighteen jobs in total** — the seventeen above plus
 `evaluation` — which is what `tests/test_ci_shard_coverage.py`'s
 name-uniqueness check sees (`workflow_job_names.rendered_job_names` returns
-fourteen for this file), and **thirteen** is what a single pull-request run
+eighteen for this file), and **seventeen** is what a single pull-request run
 spends. What this sentence printed before 2026-11-15 was **eleven** —
 `2 platforms × 5 shards = 10` plus `lint` — and it became **thirteen** on
 2026-11-15, when the `test_cli.py` split made a six-shard partition balance
-and the matrix became `[0, 1, 2, 3, 4, 5]`. As history:
+and the matrix became `[0, 1, 2, 3, 4, 5]`; it became **seventeen** on
+2026-12-07, when the owner's speed decision took the matrix to eight shards
+(`[0, 1, 2, 3, 4, 5, 6, 7]`). As history:
 the six-shard matrix `46d17b6` (2026-10-24) tried reported **12** shard jobs
 with no `lint` job (`lint` was split out on 2026-11-02), and with five
 shards and
@@ -471,11 +477,11 @@ this section) and stayed **11** until the split.
 carry the same sentence and are corrected with it.
 
 **Why not on pull requests.** The harness runs the same test files the
-twelve shard jobs already run. Its cost on an Ubuntu runner over the five
-offline classes is 1553.5 s (about 25.9 minutes) — the
+sixteen shard jobs already run. Its cost on an Ubuntu runner over the five
+offline classes is 1461.5 s (about 24.4 minutes) — the
 runner-measured per-file costs in `.github/ci-shards.json`, anchored at
-`b6b20b7d61985e1ae3a3ef6f03c43597c2f7b071`. On a pull request it would add
-about twenty-six minutes to the wall clock and become the new bottleneck.
+`2ec3e01cd7ecb34d7890ee37adcd57a8faf5d2b7`. On a pull request it would add
+about twenty-four minutes to the wall clock and become the new bottleneck.
 A schedule produces the report without touching that clock.
 
 **Why exactly five classes.** A Phase 1 blocker is held only when every one
@@ -546,8 +552,8 @@ required.
 > `eea69e8755e031baef099818400c857133be8686` (`gh api
 > repos/gg320324492-lgtm/labcairn/branches/main/protection --jq
 > '.required_status_checks.contexts | length'` → 15 at that reading, `lint`
-> among them; the matrix has been six shards since 2026-11-15 and the same
-> call's shape now gives seventeen). When
+> among them; the matrix was six shards from 2026-11-15 and is eight since
+> 2026-12-07, and the same call's shape now gives 21). When
 > the owner added it is not recorded anywhere in this repository.
 
 **C-6, stated plainly.** C-6 says *"Python lint/type/test CI on Ubuntu and

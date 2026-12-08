@@ -70,7 +70,7 @@ function headedManuscript(): ReviewManuscript {
 
 /** The round's manuscript, once the service's answer has landed. */
 async function roundLanded(): Promise<void> {
-  await screen.findByText(/Live data/)
+  await screen.findByText(/实时数据/)
 }
 
 /** The outline, or null when the desk draws none. */

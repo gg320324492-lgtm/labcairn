@@ -169,11 +169,13 @@ itself. Their historical-looking names are not permission to prune them.
 | `docs/ROADMAP.md`, `docs/handoff/CURRENT.md` | Current phase, delivery pointer and handoff state. Dated sections below the current pointer are historical snapshots. |
 | `docs/PHASE_1_WORKORDERS.md`, `docs/plans/PHASE_2-work-orders.md`, `docs/plans/PHASE_3-work-orders.md` | Work-order and gate records. Their old rows are evidence of how a phase was judged. |
 | `docs/plans/` | Task breakdowns, ADR impact matrices, the dated Phase 3 scoping pack, the English Phase 3 planning proposal and its execution plan, the Q1–Q96 design traceability, the multisource research-learning supplement of 2026-11-07, the Phase 3 G1 work orders issued 2026-11-08 and other design-only records. |
+| `docs/plans/LC-P4-MS-work-order.md` | The Phase 4 multi-source learning work order: the order the paper trajectory, decks and meeting text enter, the evidence plan for G3-1 through G3-4, and what is explicitly out of scope (no audio processing in the first version). |
 | `docs/adr/` | Architecture decisions. `Proposed`, `Accepted` and archived states are part of the decision record. |
 | `docs/acceptance/` | Named-commit acceptance reports, measured gate verdicts and dated owner decision records. Do not rewrite a frozen verdict to make it look current; add a dated current pointer instead. |
 | `docs/research/`, `docs/UPSTREAM_REFERENCES.md` | Upstream source study and binding exclusion checklist. |
 | `docs/EVALUATION.md`, `docs/THREAT-MODEL.md`, `docs/RELEASE-NOTES.md`, `docs/REVIEW-DOSSIER.md` | Evaluation protocol, threat model, release record and review dossier. |
 | `docs/review-checklist-2026-11-14.md` | The review checklist distilled from the 2026-11-14 multi-round review: six checkable rules (R1–R6) for every gate's review window, each anchored to the day's red run or review catch and its repair commit. |
+| `docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md` | The inventory of the guidance-rule memory outside the tree: the store's path, its counts and per-rule ids, the correction to a count an earlier record carried, and the writing-skills template that had no record. It carries the re-measurement command; read it before quoting any rule or corpus count. |
 
 A stale sentence in a dated acceptance snapshot is a historical fact. A stale
 sentence in a current pointer is a defect. The two cases are handled
@@ -195,8 +197,12 @@ later on 2026-11-18 at `f11fc332278de65c5db8d4d7bb997d10b50e3c75` named
 **seventeen required contexts** — those fifteen and the two `shard 5` legs the
 matrix grew on 2026-11-15, which the owner added to GitHub's protection that
 day — listed in `.github/CI.md`, where `lint` is a required check among them.
-The workflows' shape gives seventeen as well, so the reading and the shape
-agree now; `shell-test (…)`'s
+The workflows' shape gives 21 now — the matrix went to eight shards on
+2026-12-07 — so the reading and the shape no longer agree: the four new legs
+(`shard 6` and `shard 7`, on both platforms) are named in
+`docs/ci/required-checks-reading.json`'s `pending_protection_additions` and in
+the `unprotected-jobs` block of `.github/CI.md`, because adding them to
+GitHub's protection is the owner's setting; `shell-test (…)`'s
 two legs are not in the reading.
 `.github/remeasure_shards.py` and `.github/make_ci_shards.py` maintain the
 measured shard partition from a runner log.

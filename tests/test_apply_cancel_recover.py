@@ -877,6 +877,126 @@ def _closed_round(fixture: BindingFixture) -> BindingClosed:
     )
 
 
+def _export_reading_drafts_of(
+    fixture: BindingFixture,
+    closed: BindingClosed,
+    *,
+    marked_size: int,
+    clean_size: int | None = None,
+) -> tuple[Any, bytes, bytes]:
+    """An export request whose drafts are ``marked_size``/``clean_size`` bytes.
+
+    A closed round's real drafts are small, so this rebinds the manifest to two
+    drafts of the requested size and registers the fresh dossier. Everything
+    else — the project, the versions, the opinions — is the round's own, so the
+    export walks its real read path and only the bytes under the bound differ.
+    """
+    from labcairn.application.artifacts import read_artifact
+    from labcairn.application.review import ExportDeliverablesRequest
+    from labcairn.core.ids import new_id
+    from labcairn.papers.binding import DossierManifest
+    from labcairn.reports.receipt import (
+        ArtifactKind,
+        ArtifactProducerKind,
+        ArtifactReceipt,
+    )
+    from labcairn.workspace.outputs import TaskOutputArea
+
+    def register(key: str, content: bytes, kind: ArtifactKind) -> ArtifactReceipt:
+        written = TaskOutputArea(fixture.context.workspace).write(key, content)
+        receipt = ArtifactReceipt(
+            receipt_id=str(new_id()),
+            task_id=str(fixture.context.task_id),
+            kind=kind,
+            relative_path=written.absolute_path.relative_to(
+                fixture.context.workspace.selected_root
+            ).as_posix(),
+            content_sha256=written.content_hash,
+            size_bytes=written.size_bytes,
+            produced_by=ArtifactProducerKind.STAGE,
+            producer_id="export-read-bound-witness",
+            created_at=MOMENT,
+        )
+        with fixture.context.store.unit(fixture.context.task_id) as work:
+            work.put_artifact(receipt)
+        return receipt
+
+    dossier = read_artifact(fixture.context, closed.dossier_artifact_id)
+    manifest = DossierManifest.model_validate_json(dossier.content)
+    marked_bytes = b"PK\x03\x04" + b"m" * (marked_size - 4)
+    clean_bytes = b"PK\x03\x04" + b"c" * ((clean_size or marked_size) - 4)
+    base = f"output/{fixture.context.task_id}/export-read-bound"
+    marked = register(f"{base}/marked.docx", marked_bytes, ArtifactKind.OTHER)
+    clean = register(f"{base}/clean.docx", clean_bytes, ArtifactKind.OTHER)
+    rebound = manifest.model_copy(
+        update={
+            "marked_receipt_id": marked.receipt_id,
+            "marked_sha256": marked.content_sha256,
+            "clean_receipt_id": clean.receipt_id,
+            "clean_sha256": clean.content_sha256,
+        }
+    )
+    dossier_receipt = register(
+        f"{base}/dossier.json", rebound.model_dump_json().encode(), ArtifactKind.MANIFEST
+    )
+    request = ExportDeliverablesRequest(
+        project_id=fixture.project_id,
+        dossier_artifact_id=dossier_receipt.receipt_id,
+    )
+    return request, marked_bytes, clean_bytes
+
+
+def test_an_export_reads_a_multi_megabyte_draft(
+    fixture: BindingFixture,
+) -> None:
+    """The export reads back drafts far larger than one artefact read's default.
+
+    The G1-1 pilot's marked draft is 8,806,259 bytes and the export refused it
+    with ``limits_exceeded`` because the read carried the capability's
+    1,000,000-byte default. The bound the export passes is its own (the artefact
+    door's maximum), and a draft of several megabytes is exactly the case it is
+    there for. This goes red if any of the three reads loses its ``max_bytes``.
+    """
+    from labcairn.application.review import export_deliverables
+
+    size = 3_000_000
+    request, marked_bytes, clean_bytes = _export_reading_drafts_of(
+        fixture, _closed_round(fixture), marked_size=size
+    )
+    exported = export_deliverables(fixture.context, request)
+
+    drafts = {deliverable.kind: deliverable for deliverable in exported.deliverables}
+    assert drafts["marked"].content == marked_bytes
+    assert drafts["clean"].content == clean_bytes
+    assert drafts["marked"].size_bytes == size
+    assert drafts["clean"].size_bytes == size
+
+
+def test_an_export_refuses_a_draft_over_the_artefact_bound(
+    fixture: BindingFixture,
+) -> None:
+    """The export's bound is a ceiling, not a removal of the bound.
+
+    A draft one byte over the artefact read bound is refused ``limits_exceeded``
+    before its bytes are pulled in — the same refusal the default produced for
+    the pilot, now at the export's own (and much higher) number.
+    """
+    from labcairn.application.review import (
+        MAX_EXPORT_ARTEFACT_BYTES,
+        export_deliverables,
+    )
+
+    request, _marked, _clean = _export_reading_drafts_of(
+        fixture,
+        _closed_round(fixture),
+        marked_size=MAX_EXPORT_ARTEFACT_BYTES + 1,
+        clean_size=1_024,
+    )
+    with pytest.raises(ApplicationRefusedError) as refused:
+        export_deliverables(fixture.context, request)
+    assert refused.value.reason is ApplicationRefusal.LIMITS_EXCEEDED
+
+
 def test_an_interrupted_export_resumes_to_the_full_matching_set(
     fixture: BindingFixture,
 ) -> None:

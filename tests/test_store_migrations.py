@@ -1845,8 +1845,237 @@ def test_a_store_that_never_spilled_was_never_in_danger(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Revision 0038: the two locator kinds P4-MS added reach the ledger
+# --------------------------------------------------------------------------- #
+
+
+def _insert_a_locator_row(
+    path: Path, *, kind: str, key: str, columns: dict[str, Any], suffix: str
+) -> None:
+    """Write one ``source_texts`` row the way a raw writer would.
+
+    The row's typed columns are the caller's; what this fills in is the key's
+    two NOT NULL companions and a well-formed text hash. A row refused by a
+    CHECK raises ``sqlite3.IntegrityError``, which is the property under
+    test -- so the insert is left to raise rather than wrapped.
+    """
+    carried = (
+        "source_content_sha256",
+        "extraction_version",
+        "locator_kind",
+        "locator_key",
+        "text",
+        "text_sha256",
+        "created_at",
+        *columns,
+    )
+    names = ", ".join(carried)
+    placeholders = ", ".join(f":{name}" for name in carried)
+    values: dict[str, Any] = {
+        "source_content_sha256": suffix * 64,
+        "extraction_version": "v1",
+        "locator_kind": kind,
+        "locator_key": key,
+        "text": "x",
+        "text_sha256": "0" * 64,
+        "created_at": "2026-12-08T00:00:00+00:00",
+        **columns,
+    }
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute(f"INSERT INTO source_texts ({names}) VALUES ({placeholders})", values)
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def test_a_store_at_0037_refuses_a_deck_and_accepts_it_after_0038(tmp_path: Path) -> None:
+    """**The ledger gap itself, on a store this test owns.**
+
+    A store at ``0037`` has no ``pptx_*`` or ``meeting_*`` columns and a kind
+    vocabulary that stops at ``docx``, so a deck's or a transcript's text
+    cannot be stored in it at all -- which is why ``sources ingest`` reported
+    both as failed and ``task create`` refused the workspace. A store at
+    ``0038`` accepts both, and a row claiming two kinds at once is still
+    refused, which is the property the widening could have lost.
+
+    **Red by:** the store at ``0037`` accepting the row (so the migration was
+    not needed), or the store at ``0038`` refusing it (so the migration did
+    not do its work), or the widened checks letting a two-kind row through.
+    """
+    path = tmp_path / "ledger-0038.db"
+    upgrade_to_head(path)
+    alembic_command.downgrade(alembic_config(path), "0037")
+
+    deck_key = "k=4:pptx|s=1:1|o=1:2|k2=4:body"
+    meeting_key = "k=7:meeting|f=5:entry|i=1:3|t=12:00:00:09,000"
+    with pytest.raises(sqlite3.OperationalError, match="no column named pptx_slide"):
+        _insert_a_locator_row(
+            path,
+            kind="pptx",
+            key=deck_key,
+            columns={"pptx_slide": 1, "pptx_position": 2, "pptx_object_kind": "body"},
+            suffix="a",
+        )
+
+    upgrade_to_head(path)
+    _insert_a_locator_row(
+        path,
+        kind="pptx",
+        key=deck_key,
+        columns={"pptx_slide": 1, "pptx_position": 2, "pptx_object_kind": "body"},
+        suffix="a",
+    )
+    _insert_a_locator_row(
+        path,
+        kind="meeting",
+        key=meeting_key,
+        columns={
+            "meeting_record_format": "entry",
+            "meeting_record_index": 3,
+            "meeting_timestamp": "00:00:09,000",
+        },
+        suffix="b",
+    )
+
+    # The widening did not open a hole: a slide row carrying a PDF page is
+    # still refused, and so is a meeting row whose entry has no time.
+    with pytest.raises(sqlite3.IntegrityError, match="source_texts_pptx_shape"):
+        _insert_a_locator_row(
+            path,
+            kind="pptx",
+            key="k=4:pptx|s=1:2|o=1:1|k2=4:body",
+            columns={"pptx_slide": 2, "pptx_position": 1, "pptx_object_kind": "body", "page": 4},
+            suffix="c",
+        )
+    with pytest.raises(sqlite3.IntegrityError, match="source_texts_meeting_shape"):
+        _insert_a_locator_row(
+            path,
+            kind="meeting",
+            key="k=7:meeting|f=5:entry|i=1:4|t=12:00:00:11,000",
+            columns={
+                "meeting_record_format": "entry",
+                "meeting_record_index": 4,
+                "meeting_timestamp": None,
+            },
+            suffix="d",
+        )
+
+    connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    try:
+        kinds = sorted(
+            row[0] for row in connection.execute("SELECT locator_kind FROM source_texts")
+        )
+    finally:
+        connection.close()
+    assert kinds == ["meeting", "pptx"], "the upgrade made possible rows the store refused"
+
+
+def test_a_store_at_0037_refuses_a_source_kind_the_source_table_never_carried(
+    tmp_path: Path,
+) -> None:
+    """``sources.kind`` widens by the same two, and only by them.
+
+    The source row is written before its text, so the vocabulary is what
+    refuses a deck even before the locator columns matter. This is the wall
+    the CLI reported second: ``ck_sources_rebuilt_source_kind_vocabulary``.
+    """
+    path = tmp_path / "sources-0038.db"
+    upgrade_to_head(path)
+    alembic_command.downgrade(alembic_config(path), "0037")
+
+    def insert_source(connection: sqlite3.Connection, kind: str) -> None:
+        connection.execute(
+            "INSERT INTO sources (source_id, owner_id, kind, display_name, relative_path, "
+            "content_sha256, size_bytes, readability, readability_disclosure, identifiers, "
+            "ingested_at, schema_version) VALUES "
+            "(?, 'local-user', ?, ?, ?, ?, 1, 'readable', NULL, '[]', "
+            "'2026-12-08T00:00:00+00:00', 1)",
+            (f"src-{kind}", kind, f"{kind}.bin", f"materials/{kind}.bin", "a" * 64),
+        )
+
+    connection = sqlite3.connect(path)
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="source_kind_vocabulary"):
+            insert_source(connection, "meeting_text")
+    finally:
+        connection.close()
+
+    upgrade_to_head(path)
+    connection = sqlite3.connect(path)
+    try:
+        insert_source(connection, "meeting_text")
+        insert_source(connection, "pptx")
+        connection.commit()
+        stored = sorted(row[0] for row in connection.execute("SELECT kind FROM sources"))
+    finally:
+        connection.close()
+    assert stored == ["meeting_text", "pptx"]
+
+
+# --------------------------------------------------------------------------- #
 # The two channels, witnessed
 # --------------------------------------------------------------------------- #
+
+
+def test_a_store_at_0037_can_still_be_read_for_the_text_it_holds(tmp_path: Path) -> None:
+    """**A store older than the tree is readable, and this is the CI's witness.**
+
+    Revision 0038 added six mapped columns. An ORM SELECT names **every**
+    mapped column, so reading ``source_texts`` out of a store that predates
+    them failed with ``no such column: source_texts.pptx_slide`` -- on a
+    workspace that had never held a deck. **Opening a workspace does not
+    migrate it**, so a store at any older revision must stay readable for
+    what it does hold, and that is what ``_columns_a_store_holds`` and
+    ``load_only`` buy.
+
+    **Why this witness exists in this file.** The failure was found on the
+    pilot's own ``0037`` workspace, and the two witnesses that cover it live
+    where that workspace does: ``tests/test_pilot_round_witness.py`` skips
+    when the pilot is not on the machine, which is every CI runner. So
+    without this test the fix would be unwitnessed on CI, and a future change
+    that restored the plain ``select(SourceTextRow)`` would pass the gate
+    while breaking every user with an older store.
+
+    **Red by:** the read raising ``OperationalError`` (the original defect),
+    or the row coming back without its text.
+
+    The store is built here by migrating to head and downgrading to
+    ``0037``, the same way the deck witness beside it builds one -- and the
+    row is written by a raw connection, because the ORM writer is the very
+    thing whose column list the read has to tolerate.
+    """
+    from labcairn.db.materials import current_texts
+    from labcairn.db.session import create_session_factory
+
+    path = tmp_path / "readable-0037.db"
+    upgrade_to_head(path)
+    alembic_command.downgrade(alembic_config(path), "0037")
+
+    _insert_a_locator_row(
+        path,
+        kind="text",
+        key="k=4:text|l=1:7",
+        columns={"line_start": 7},
+        suffix="e",
+    )
+
+    engine = create_db_engine(path)
+    try:
+        session = create_session_factory(engine)()
+        try:
+            rows = current_texts(session, source_content_sha256="e" * 64)
+        finally:
+            session.close()
+    finally:
+        engine.dispose()
+
+    assert [row.locator_key for row in rows] == ["k=4:text|l=1:7"]
+    assert rows[0].text == "x"
+    # The columns the store does not have read as the mapped default, not as
+    # an error -- which is what "readable for what it holds" means.
+    assert rows[0].pptx_slide is None
+    assert rows[0].meeting_record_index is None
 
 
 def test_the_gap_stores_arrive_by_copy_not_by_migration(

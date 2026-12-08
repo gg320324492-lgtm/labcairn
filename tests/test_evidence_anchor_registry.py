@@ -47,7 +47,9 @@ from labcairn.material.addressing import (
 )
 from labcairn.sources.locators import (
     CsvLocator,
+    MeetingTextLocator,
     PdfLocator,
+    PptxLocator,
     SourceLocator,
     TextLocator,
     XlsxLocator,
@@ -94,6 +96,22 @@ ROUND_TRIP: tuple[tuple[SourceLocator, str], ...] = (
     # says a split-first parser got wrong on 12.7% of real keys.
     (CsvLocator(row=1, column="a|b|c"), "k=3:csv|r=1:1|c=5:a|b|c"),
     (TextLocator(line=3, section="# Task | Model"), "k=4:text|l=1:3|s=14:# Task | Model"),
+    # Phase 4 (P4-MS). Revision 0038 let the anchor registry hold these two
+    # kinds; a key it accepts and cannot rebuild is a row that resolves to
+    # nothing, so both are round-tripped here alongside the five above.
+    (PptxLocator(slide=1, position=2, object_kind="body"), "k=4:pptx|s=1:1|o=1:2|k2=4:body"),
+    (
+        PptxLocator(slide=12, position=1, object_kind="image"),
+        "k=4:pptx|s=2:12|o=1:1|k2=5:image",
+    ),
+    (
+        MeetingTextLocator(record_format="entry", record_index=3, timestamp="00:00:09,000"),
+        "k=7:meeting|f=5:entry|i=1:3|t=12:00:00:09,000",
+    ),
+    (
+        MeetingTextLocator(record_format="paragraph", record_index=4, timestamp=None),
+        "k=7:meeting|f=9:paragraph|i=1:4",
+    ),
 )
 
 
@@ -158,6 +176,19 @@ MALFORMED: tuple[tuple[str, str], ...] = (
     ("key has no fields", "|"),
     ("component is not length-prefixed", "k=3:pdf|p=1"),
     ("key ends mid-component", "k=3:pdf|p=9:12345678"),
+    # Phase 4 (P4-MS). The same standard the five older kinds are held to,
+    # applied to the two 0038 added.
+    ("pptx is missing its object kind", "k=4:pptx|s=1:1|o=1:2"),
+    ("pptx object kind is outside the closed vocabulary", "k=4:pptx|s=1:1|o=1:2|k2=5:other"),
+    ("pptx carries a meeting field", "k=4:pptx|s=1:1|o=1:2|k2=4:body|f=5:entry"),
+    (
+        # ``0028``'s rule, restated by the ledger's CHECK: a paragraph has no
+        # cue, so a time on one names a row no reader produced.
+        "a meeting paragraph carries a time",
+        "k=7:meeting|f=9:paragraph|i=1:4|t=12:00:00:09,000",
+    ),
+    ("meeting record shape is outside the closed vocabulary", "k=7:meeting|f=6:heading|i=1:4"),
+    ("meeting is missing its ordinal", "k=7:meeting|f=5:entry|t=12:00:00:09,000"),
 )
 
 
@@ -185,6 +216,47 @@ def test_the_locators_own_validators_are_left_to_speak_for_themselves() -> None:
     """
     with pytest.raises(ValueError):
         locator_from_key("k=3:pdf|p=1:0")
+
+
+def test_the_parser_knows_every_kind_the_ledger_can_hold() -> None:
+    """No kind the schema accepts is one the parser cannot rebuild.
+
+    Revision 0038 widened ``source_anchors.locator_key``'s vocabulary to
+    ``pptx`` and ``meeting``; the parser's table stayed at five. The result
+    was a row the schema accepted and ``load_anchor`` refused -- **a stored
+    address that resolves to nothing**, which is the failure this module's
+    docstring says must never be silent.
+
+    The kinds with text in ``source_texts`` are the ones an anchor can name,
+    so that set and the parser's table must agree. ``computation`` has no
+    extracted text and no address, which is why it is excluded rather than
+    forgotten.
+    """
+    from labcairn.evidence.index import _REQUIRED_COMPONENTS
+    from labcairn.sources.locators import LocatorKind
+
+    addressable = {kind.value for kind in LocatorKind if kind is not LocatorKind.COMPUTATION}
+    assert addressable == set(_REQUIRED_COMPONENTS)
+
+
+def test_the_parser_refuses_every_object_kind_the_locator_does_not_have() -> None:
+    """The deck vocabulary is the ``Literal``'s own, not a copy of it.
+
+    ``_PPTX_OBJECT_KINDS`` is derived from :data:`PptxObjectKind` rather than
+    written out, so this asserts the derivation rather than the five words:
+    a sixth kind added to the locator is accepted by the parser the same
+    day, and a kind removed is refused.
+    """
+    from typing import get_args
+
+    from labcairn.evidence.index import _PPTX_OBJECT_KINDS
+    from labcairn.sources.locators import PptxLocator, PptxObjectKind
+
+    assert set(get_args(PptxObjectKind)) == _PPTX_OBJECT_KINDS
+    for kind in _PPTX_OBJECT_KINDS:
+        rebuilt = locator_from_key(f"k=4:pptx|s=1:1|o=1:1|k2={len(kind)}:{kind}")
+        assert isinstance(rebuilt, PptxLocator)
+        assert rebuilt.object_kind == kind
 
 
 # --------------------------------------------------------------------------- #
