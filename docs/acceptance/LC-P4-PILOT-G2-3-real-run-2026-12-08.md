@@ -231,9 +231,39 @@ is a path.
 request was sent through `suggest_for_version` - the function the route
 calls - with the subject the record names. The route's defect is not a
 reason to skip the authorised request, and the application layer is where
-the subject is passed. **The defect is recorded here and not fixed**: it is
-a code change, it needs its own witness (a real workspace whose project id
-differs from its grant subject), and it is the owner's to schedule.
+the subject is passed. **The defect was recorded here and not fixed at the
+time**; §7.1 below is the fix, made on 2026-12-09.
+
+### 7.1 The fix, and the witness that was missing
+
+**The backend now carries the record's subject.**
+`ModelSuggestionBackend` gained `subject_ref`, set from
+`record["subject_ref"]` where the CLI assembles it (`commands.py`), and the
+route passes `backend.subject_ref` instead of `body.project_id`. A
+substitute run has no backend and passes `""`, which the loop narrows to
+the project id as before — nothing leaves the machine there, so no grant is
+consulted.
+
+**The witness the record asked for is
+`test_the_route_spends_an_approval_whose_subject_is_not_the_project_id`**
+(`tests/test_service_model_wiring.py`). It builds the exact shape the run
+measured: the record names a material pointer
+(`pilot/LC-P4-PILOT/desensitised-copy`), the run is for the fixture's own
+project id, and the two are asserted to differ before anything else
+happens. It then drives `POST /review/suggest` with one granted approval
+per opinion and requires **`requests_made >= 1`** — an approval spent, not
+refused — and **no entry whose detail is `consent_no_grant`**.
+
+**Mutation-checked.** With the route put back to
+`subject_ref=body.project_id`, that witness fails and the other 23 in the
+file stay green. The old wiring test did not catch the defect because its
+fixture's project id *is* its grant subject (`SUBJECT_REF =
+"proj-binding"`); this one makes the two differ by construction.
+
+**What this does not claim.** No real request was sent through the fixed
+route. The witness uses the capturing transport over the same seam, so what
+it proves is that the gate compares the record's subject — not that a paid
+call succeeds end to end.
 
 ## 8. A read-back nuance: `approvals_spent` reads 2 where 1 was consumed
 
@@ -312,10 +342,11 @@ one, and a real round closes its operations.
    still the precedent's reading rather than a measurement of this one.
 2. **Read usage before refusing a truncated answer**, so the spend a
    truncated call cost is recorded. Today it is not (§4).
-3. **Fix the route's subject**: `subject_ref` must come from the
-   authorisation record, which means the backend carries it, and a witness
-   must show a project id that differs from the grant subject still
-   spending an approval (§7).
+3. **Fix the route's subject** — **done on 2026-12-09.** `subject_ref` now
+   comes from the authorisation record: the backend carries it, and the
+   route passes it instead of the project id. The witness the record asked
+   for exists and is mutation-checked — a project id that differs from the
+   grant subject still spends an approval (§7.1).
 4. **Re-run the desensitisation checklist against the annotated
    derivative**, or import the comments into a copy whose digest the
    registration records, so the authorisation covers the bytes and not

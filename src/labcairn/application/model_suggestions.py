@@ -1154,6 +1154,18 @@ class ModelSuggestionBackend:
     transmit gate did not permit. ``grants`` are the material-purpose
     grants the requests are judged against, and ``destination`` is the
     destination they name.
+
+    **``subject_ref`` is the subject the authorisation record names**, and
+    it is carried here rather than taken from the caller. The permission
+    layer matches ``grant.subject_ref == subject_ref`` exactly, and a
+    signed record names a material pointer (``pilot/…/desensitised-copy``)
+    while a project id is ``proj-…``: a route that substituted one for the
+    other refused every opinion ``consent_no_grant`` while spending
+    nothing. That is measured in
+    ``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §7 — 0 requests, 3
+    opinions refused, 5 approvals unspent — and the fix is that the record's
+    own field comes through the assembly instead of being guessed at the
+    edge.
     """
 
     def __init__(
@@ -1163,11 +1175,13 @@ class ModelSuggestionBackend:
         real_transport: ModelSuggestionTransport | None = None,
         grants: Sequence[Grant] = (),
         destination: str = "",
+        subject_ref: str = "",
     ) -> None:
         self.provider = provider
         self.real_transport = real_transport
         self.grants = grants
         self.destination = destination
+        self.subject_ref = subject_ref
 
 
 class SuggestionLoop:
