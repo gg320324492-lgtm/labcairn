@@ -41,6 +41,23 @@
   derivative `73f9311b…`, not the registered copy `04cc31be…`; and in a
   real run that fell back, `approvals_spent` counts the substitute's entry
   too, so the route reads 2 where the ledger holds 1 consumed.
+- **A truncated answer's spend is recorded, not discarded** (2026-12-09,
+  closing G2-3 record §4). The adapter raised
+  `ProviderOutputTruncatedError` *before* it read
+  `usage_capture.report()`, so the one authorised request of 2026-12-08 was
+  paid for and its `tokens_measured` was 0 — the only figure the run held
+  was LabCairn's own 160-token estimate. The usage read now comes before
+  the finish-reason check; the adapter records it in the run ledger and
+  carries it on the refusal, and the suggestion loop's failure path records
+  it on the failed entry, so the entry says what the provider reported.
+  Two witnesses, one per half —
+  `test_a_truncated_answers_spend_is_recorded_before_the_refusal` (adapter
+  and ledger) and
+  `test_a_truncated_answers_spend_is_measured_on_its_failed_entry` (the run
+  entry) — and each is mutation-checked separately: moving the read back
+  below the refusal reddens the first, passing `None` on the failure path
+  reddens the second. **Not claimed:** no new real request has been made
+  under the fix.
 - **The route's subject is the record's, not the project id** (2026-12-09,
   closing G2-3 record §7). `POST /review/suggest` passed
   `subject_ref=body.project_id` while `may_use` matches the grant subject

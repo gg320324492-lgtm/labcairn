@@ -223,7 +223,7 @@ Recorded in `docs/adr/ADR-0002-model-and-tool-execution-boundary.md`.
 | A budget ceiling that warns and proceeds when the cost cannot be priced | Ceilings fail **closed**: an unpriced cost with a cost ceiling halts the run; an unproven usage-reporting capability blocks a token ceiling **before** the request | `src/labcairn/providers/budget.py` | `tests/test_provider_budget.py::test_cost_ceiling_fails_closed_when_price_unknown`, `::test_token_ceiling_fails_closed_when_tokens_unknown`, `tests/test_provider_adapter.py::test_capability_failure_decided_before_request_not_after` |
 | A request counter that excludes provider-side retries | `max_model_requests` bounds LabCairn-issued requests; provider attempts are recorded separately so a report can show the gap | `src/labcairn/providers/ledger.py`, `budget.py` | `tests/test_provider_budget.py::test_provider_retry_does_not_consume_model_request_budget`, `::test_the_ledger_reports_both_counters_so_a_report_can_show_the_gap` |
 | A tool-call counter that counts successes | `max_tool_calls` counts **attempts**, so a failing-tool loop is bounded | `src/labcairn/providers/budget.py` | `tests/test_provider_budget.py::test_tool_calls_are_counted_as_attempts_not_successes` |
-| A closed failure vocabulary with the third-party detail discarded | `FailureKind` + `OperationFailure`: the raw detail is redacted and only a digest is persisted | `src/labcairn/providers/errors.py:60` — `class FailureKind(StrEnum):`, `src/labcairn/providers/redaction.py:119` — `def scrub(self, text: str) -> str:` | `tests/test_provider_redaction.py::test_a_classified_failure_carries_no_field_that_can_hold_third_party_text`, `::test_classification_uses_the_status_code_and_discards_the_body` |
+| A closed failure vocabulary with the third-party detail discarded | `FailureKind` + `OperationFailure`: the raw detail is redacted and only a digest is persisted | `src/labcairn/providers/errors.py:61` — `class FailureKind(StrEnum):`, `src/labcairn/providers/redaction.py:119` — `def scrub(self, text: str) -> str:` | `tests/test_provider_redaction.py::test_a_classified_failure_carries_no_field_that_can_hold_third_party_text`, `::test_classification_uses_the_status_code_and_discards_the_body` |
 
 **Why this is an independent implementation and not a port.** The upstream
 vocabulary does not survive into LabCairn: upstream's confirmation policy returns
@@ -404,7 +404,7 @@ independent checks, and what each one found:
 scanning for copied code will hit at least one name that matches an upstream
 identifier, and the dossier should say so rather than let the reader find it and
 wonder. `FailureKind` is an upstream enum name, and LabCairn has one at
-`src/labcairn/providers/errors.py:60` — `class FailureKind(StrEnum):` — with its own twelve members, a
+`src/labcairn/providers/errors.py:61` — `class FailureKind(StrEnum):` — with its own twelve members, a
 different set from the upstream one. What ADR-0002 §5 records is that the
 upstream *shape* was studied — a closed four-field record whose raw third-party
 detail is discarded rather than persisted — and reimplemented with LabCairn's

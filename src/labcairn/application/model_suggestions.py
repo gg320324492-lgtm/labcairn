@@ -77,10 +77,11 @@ from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedE
 from labcairn.application.review import record_review_suggestion
 from labcairn.core.ids import ApprovalId
 from labcairn.core.providers.protocol import ModelRequest, UsageReport
+from labcairn.core.providers.usage import Known
 from labcairn.db.models import ModelSuggestionRunRow
 from labcairn.editing.drafts import ApprovedEdit
 from labcairn.papers.feedback import FeedbackEvent, list_feedback_events
-from labcairn.providers.errors import classify_exception
+from labcairn.providers.errors import ProviderOutputTruncatedError, classify_exception
 from labcairn.providers.ledger import TokenOrigin, TokenSpend, spend_from_report
 from labcairn.providers.redaction import Redactor
 from labcairn.security.capabilities import CapabilityId, ModelRequestArgs
@@ -178,6 +179,29 @@ def _reported_usage(transport: ModelSuggestionTransport) -> UsageReport | None:
     if isinstance(transport, UsageReportingTransport):
         return transport.last_usage()
     return None
+
+
+def _refused_usage(error: BaseException) -> UsageReport | None:
+    """The provider's report a refusal carries, when it can complete a spend.
+
+    **A truncated answer is the case this exists for.** The adapter reads the
+    provider's usage before it classifies a cut answer and carries it on the
+    error, so the spend the call cost is a measurement rather than the
+    fallback count — the 2026-12-08 run recorded the one authorised request's
+    spend as 0 because the report was read after the refusal
+    (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §4).
+
+    **The output side must be reported.** The failure path has no answer text
+    to count, and ``spend_from_report`` refuses to let a zero estimate stand
+    for an unreported side — so a report that omits the output cannot complete
+    a spend here, and the estimate path stands in for the whole call.
+    """
+    if not isinstance(error, ProviderOutputTruncatedError):
+        return None
+    usage = error.usage
+    if usage is None or not isinstance(usage.output_tokens, Known):
+        return None
+    return usage
 
 
 def _spend_delta(before: TokenSpend, after: TokenSpend) -> TokenSpend:
@@ -482,13 +506,17 @@ class ProviderSuggestionSource:
         estimated_input = _estimate_tokens(prompt)
         try:
             answer = self._transport.send(ModelRequest(prompt=prompt))
-        except Exception:
+        except Exception as error:
             # The request went out and the provider may have spent tokens on
-            # it; nothing came back to measure. The estimate is the fallback,
-            # and it is recorded as one.
+            # it. **A refusal can carry the provider's own report**: a
+            # truncated answer arrived before it was refused, so the adapter
+            # reads usage before it classifies the cut and hands the report
+            # over — the spend is a measurement, not the fallback count. Where
+            # there is no report, nothing came back to measure and the
+            # estimate stands in as one.
             self.accounting.spend = self.accounting.spend.merged(
                 spend_from_report(
-                    None,
+                    _refused_usage(error),
                     estimated_input=estimated_input,
                     estimated_output=0,
                 )

@@ -142,6 +142,21 @@ same place it says `provider_output_truncated`, that the spend is
 unmeasured. The first is a code change and belongs in a task of its own;
 the second is this paragraph.
 
+**Pointer (2026-12-09): the first remedy was taken.** The adapter now reads
+the provider's report *before* it classifies the truncation, records it in
+the run's ledger, and carries it on the `ProviderOutputTruncatedError`;
+the suggestion loop's failure path records it on the failed entry, so the
+entry's `tokens_measured` is the provider's own figure rather than 0. The
+witnesses are
+`tests/test_provider_ceiling.py::test_a_truncated_answers_spend_is_recorded_before_the_refusal`
+and
+`tests/test_model_suggestions.py::test_a_truncated_answers_spend_is_measured_on_its_failed_entry`,
+and both are mutation-checked: moving the usage read back below the
+refusal, or passing `None` on the failure path again, reddens the one that
+watches that half and leaves its neighbours green. **The paragraph above
+describes the 2026-12-08 run as it was measured**, and is not rewritten;
+what this pointer adds is that a run made now would record the spend.
+
 ## 5. The material that was sent, measured against what is registered
 
 **The bytes that went out were not the registered copy, and this record
@@ -341,7 +356,10 @@ one, and a real round closes its operations.
    under the new ceiling, so whether 6,089 is enough for this endpoint is
    still the precedent's reading rather than a measurement of this one.
 2. **Read usage before refusing a truncated answer**, so the spend a
-   truncated call cost is recorded. Today it is not (§4).
+   truncated call cost is recorded — **done on 2026-12-09.** The adapter
+   reads the provider's report before it classifies the cut, records it in
+   the ledger, and carries it on the refusal; the loop records it on the
+   failed entry. Two mutation-checked witnesses hold both halves (§4).
 3. **Fix the route's subject** — **done on 2026-12-09.** `subject_ref` now
    comes from the authorisation record: the backend carries it, and the
    route passes it instead of the project id. The witness the record asked

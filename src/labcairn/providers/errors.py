@@ -42,6 +42,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
+from labcairn.core.providers.protocol import UsageReport
 from labcairn.providers.redaction import Redactor
 
 #: What the operator should do about it. Mirrors ADR-0002's ``UserAction``.
@@ -340,12 +341,27 @@ class ProviderMalformedResponseError(ProviderError):
 
 
 class ProviderOutputTruncatedError(ProviderError):
-    """An answer cut off at the output ceiling; never a blind-sheet item."""
+    """An answer cut off at the output ceiling; never a blind-sheet item.
 
-    def __init__(self, *, max_output_tokens: int | None, finish_reason: str) -> None:
+    **``usage`` is what the provider reported for the refused call**, when it
+    reported anything. The refusal happens after the response arrived, so the
+    report is in hand at that point; carrying it here is what lets the run
+    record the spend a truncated answer cost instead of replacing it with an
+    estimate (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §4). ``None`` means
+    the provider reported nothing, which is the estimate's own case.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_output_tokens: int | None,
+        finish_reason: str,
+        usage: UsageReport | None = None,
+    ) -> None:
         super().__init__(ProviderFailure.of(FailureKind.PROVIDER_OUTPUT_TRUNCATED))
         self.max_output_tokens = max_output_tokens
         self.finish_reason = finish_reason
+        self.usage = usage
 
 
 #: The lowest and highest HTTP status this table claims. Declared so a test can
