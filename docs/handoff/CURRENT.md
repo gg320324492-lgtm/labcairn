@@ -56,9 +56,11 @@
   mutation-checked). The three documents that print the costs
   (`.github/CI.md`, `.github/workflows/python.yml`,
   `docs/plans/LC-P1-13-evaluation-ci.md`) carry the new anchor and totals —
-  offline five-class total 1638.2 s on ubuntu. **Nothing is committed or
-  pushed**; the shard table is a runner measurement that the next run on a
-  changed tree re-measures.
+  offline five-class total 1638.2 s on ubuntu. **Committed as `88162158` and
+  pushed to `g2-3-record-and-shard-swap`**, not to `main` (branch protection
+  refused the direct push and asked for the 17 checks); no pull request is
+  open, so no run has started. The shard table is a runner measurement that
+  the next run on a changed tree re-measures.
 - **The UI is complete by its own plan.** ui-spec §11's nine steps are all
   in `web/src` — router, top bar, the two overlays, the four screens, the
   outline, the U-key undo, the per-change preview, the multi-source

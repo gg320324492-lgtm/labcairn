@@ -6,11 +6,15 @@
 Python 3.12.13 (the checkout's `.venv`).
 **Workspace:** `E:/labcairn-local/g2-3-2026-12-08/ws/` - outside the
 repository, as every pilot workspace is.
-**Status:** measured, local evidence only. No push, no pull request, no CI
-run. **One real request left the machine**, under the owner's signed
+**Status:** measured, local evidence only. No pull request, no CI run.
+**One real request left the machine**, under the owner's signed
 authorisation and on the owner's paid credential; no other request did.
 This record claims G2-3's capability half and does not claim its trial
 half: the slot stays PENDING.
+**Pointer (2026-12-08, after this record was written):** it was committed as
+`88162158` and pushed to `g2-3-record-and-shard-swap`. The push started no
+run — `python.yml`'s `push` trigger names `main` only — and no pull request
+was opened.
 
 **The boundary this record obeys.** The repository stores ids, digests,
 counts and durations - never request or response prose

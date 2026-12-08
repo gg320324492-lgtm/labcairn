@@ -1,12 +1,17 @@
 # The shard file's anchor, and the balance its own witness refuses
 
 **Date:** 2026-12-08.
-**Tree:** `184c9f63` (`main`) plus this session's uncommitted change, Windows 11
-Pro, the checkout's `.venv` (Python 3.12.13).
-**Status:** measured, local evidence only. No push, no pull request, no CI run
-started by this session. **Both defects are fixed in the tree and watched**;
-the fix is not committed or pushed, and the shard table now carries the
-runner's numbers rather than a carried-forward set.
+**Tree:** `184c9f63` (`main`), measured with the fix uncommitted; the fix
+landed as `88162158`. Windows 11 Pro, the checkout's `.venv` (Python 3.12.13).
+**Status:** measured, local evidence only. **Both defects are fixed, committed
+and watched**; the shard table carries the runner's numbers rather than a
+carried-forward set. No pull request and no CI run were started by this
+session.
+**Pointer (2026-12-08, after this record was written):** the work was
+committed as `88162158` and pushed to `g2-3-record-and-shard-swap`. The push
+started no run — `python.yml`'s `push` trigger names `main` only, and no pull
+request was opened. The paragraphs below are the state as measured, and they
+are not rewritten.
 
 **Why this record exists.** It was found while checking a record for G2-3,
 not while working on CI. The two defects below were **already red on `main`
