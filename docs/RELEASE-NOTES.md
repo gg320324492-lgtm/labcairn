@@ -840,7 +840,7 @@ than left for the next reader to find.**
    is answered
    (`src/labcairn/api/routes.py:915` — `@router.get("/events", response_model=EventStreamPage, tags=["events"])`),
    `serve` hands the app an event source
-   (`src/labcairn/cli/commands.py:2878` — `event_source=StoreEventSource(),`),
+   (`src/labcairn/cli/commands.py:2879` — `event_source=StoreEventSource(),`),
    the workspace's rounds are named
    (`src/labcairn/api/routes.py:1281` — `@router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])`),
    and the suggestion run's account is served
@@ -870,7 +870,7 @@ than left for the next reader to find.**
    served by `GET /review/suggest/runs/{run_id}`
    (`src/labcairn/api/routes.py:1518` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`),
    and `serve` hands the app an event source
-   (`src/labcairn/cli/commands.py:2878` — `event_source=StoreEventSource(),`).
+   (`src/labcairn/cli/commands.py:2879` — `event_source=StoreEventSource(),`).
    **What has not happened is a real run whose account was read back, or an
    event stream read during a trial** — the capability record that first
    asked for them was collected on the synthetic workspace, and no
@@ -901,10 +901,10 @@ than left for the next reader to find.**
    so the signed check fails and the import step must not run. Meanwhile the
    authorisation's grant already names the copy's address —
    `"subject_ref": "pilot/LC-P4-PILOT/desensitised-copy"`
-   (`docs/acceptance/LC-P4-PILOT-providers-config.md:197` — `"subject_ref": "pilot/LC-P4-PILOT/desensitised-copy",`) —
+   (`docs/acceptance/LC-P4-PILOT-providers-config.md:206` — `"subject_ref": "pilot/LC-P4-PILOT/desensitised-copy",`) —
    and the record that carries it calls that *"a shape, not a signed
    pointer"*
-   (`docs/acceptance/LC-P4-PILOT-providers-config.md:232` — `is a shape, not a signed pointer`).
+   (`docs/acceptance/LC-P4-PILOT-providers-config.md:241` — `is a shape, not a signed pointer`).
    **So the grant's scope reaches a copy that no registration record
    describes, and which copy it is remains the owner's to choose.**
    *Evidence:* the checklist's part D, the authorisation's §7, and the

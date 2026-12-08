@@ -363,6 +363,15 @@ class ProviderFinding(Result):
     unprobed — ADR-0002's ``probed: false`` override. The provider is then
     reported as unverified whether or not the store holds a record for it,
     and the report says the configuration is the reason.
+
+    ``max_output_tokens`` is the ceiling the configuration states, and
+    ``None`` is a fact rather than a missing value: it means **the
+    provider's own default decides how long an answer may be**. That was
+    the gap the 2026-12-08 run measured — the answer was cut at a ceiling
+    nobody chose, and the product refused it with no surface saying the
+    workspace had never set one. A doctor that printed the ceiling only
+    when it was set would leave a reader unable to tell "no ceiling
+    configured" from "this report does not carry ceilings".
     """
 
     name: str
@@ -375,6 +384,7 @@ class ProviderFinding(Result):
     observed_at: str | None = None
     probe_error: str | None = None
     probed_override: bool = False
+    max_output_tokens: int | None = None
 
 
 class ApiSessionFinding(Result):

@@ -179,6 +179,15 @@ Every field filled, with the values the signed authorisation record names.
 output ceiling, so the ceiling was added where the transport was assembled and
 the digest recorded there is of the file without it.
 
+**Pointer (2026-12-08): the workspace files now carry it.** The two pilot
+workspaces' `providers.json` files named no `max_output_tokens` until
+2026-12-08, which is why the G2-3 run was cut at a ceiling nobody chose
+(`LC-P4-PILOT-G2-3-real-run-2026-12-08.md` §3). Both now name `6089`, the
+figure this section's table gives, and `load_providers_config` reads it back
+through the product's own reader. `doctor` also prints the ceiling, or says
+in words that none is set — a surface that did not exist before, and the
+reason a workspace with no ceiling could not be noticed from the product.
+
 ```json
 {
   "providers": {
