@@ -86,7 +86,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final, Literal, cast
+from typing import Final, Literal, cast, get_args
 
 from sqlalchemy import text as sql_text
 from sqlalchemy.engine import Connection
@@ -96,7 +96,11 @@ from labcairn.material.addressing import LocatorKeyError, render_locator_key, sp
 from labcairn.sources.locators import (
     CsvLocator,
     DocxLocator,
+    MeetingTextFormat,
+    MeetingTextLocator,
     PdfLocator,
+    PptxLocator,
+    PptxObjectKind,
     SourceLocator,
     TextLocator,
     XlsxLocator,
@@ -387,7 +391,46 @@ def locator_from_key(locator_key: str) -> SourceLocator:
             char_start=_span_start(span),
             char_end=_span_end(span),
         )
+    if kind == "pptx":
+        # Phase 4 (P4-MS). A deck address names the slide, the object's
+        # position in it and the object's kind -- the three fields the
+        # renderer writes, and the three the reader emitted. **The object
+        # kind is part of the address** for the DOCX view's reason: a title
+        # and a note can carry the same words at the same position.
+        return PptxLocator(
+            slide=_integer(fields, "s"),
+            position=_integer(fields, "o"),
+            object_kind=_pptx_object_kind(fields["k2"]),
+        )
+    if kind == "meeting":
+        # Phase 4 (P4-MS). A meeting address names the record's shape, its
+        # 1-based ordinal and, for an entry only, the container's own
+        # timestamp. **The shape is part of the address**: entry 3 and
+        # paragraph 3 are different places, and a paragraph that carried a
+        # time would be a row no reader produced -- ``0028``'s own rule,
+        # restated by the ledger's CHECK.
+        record_format = _meeting_format(fields["f"])
+        index = _integer(fields, "i")
+        timestamp = fields.get("t")
+        if record_format == "paragraph" and timestamp is not None:
+            raise LocatorKeyError(
+                f"locator_key {locator_key!r} names a meeting paragraph and "
+                f"carries a time ({timestamp!r}). A paragraph is organised "
+                f"text with no cue behind it; a time on one is a row the "
+                f"reader never produced."
+            )
+        return MeetingTextLocator(
+            record_format=record_format, record_index=index, timestamp=timestamp
+        )
     return XlsxLocator(sheet_name=fields["sh"], cell_ref=fields["c"])
+
+
+#: The object kinds a deck address may name, **read out of the type rather
+#: than restated**. The vocabulary is already a ``Literal`` in
+#: :mod:`labcairn.sources.locators`; a second spelling here would be exactly
+#: the fork ADR-0009's ``locator_key`` exists to stop, and it would drift the
+#: first time the reader learned a sixth kind.
+_PPTX_OBJECT_KINDS: Final[frozenset[str]] = frozenset(get_args(PptxObjectKind))
 
 
 #: The components each kind must carry, and the ones it may. Generated from the
@@ -399,6 +442,8 @@ _REQUIRED_COMPONENTS: Final[dict[str, frozenset[str]]] = {
     "csv": frozenset({"k", "r", "c"}),
     "xlsx": frozenset({"k", "sh", "c"}),
     "docx": frozenset({"k", "p", "e", "v"}),
+    "pptx": frozenset({"k", "s", "o", "k2"}),
+    "meeting": frozenset({"k", "f", "i"}),
 }
 
 _OPTIONAL_COMPONENTS: Final[dict[str, frozenset[str]]] = {
@@ -407,6 +452,11 @@ _OPTIONAL_COMPONENTS: Final[dict[str, frozenset[str]]] = {
     "csv": frozenset(),
     "xlsx": frozenset(),
     "docx": frozenset({"c"}),
+    "pptx": frozenset(),
+    # The container's own timestamp, present for an entry and absent for a
+    # paragraph -- ``_meeting_format``'s rule, enforced below rather than by
+    # the component table because it is conditional on ``f``.
+    "meeting": frozenset({"t"}),
 }
 
 
@@ -441,6 +491,38 @@ def _docx_view(value: str) -> Literal["accepted", "rejected"]:
         f"component 'v' holds {value!r}, which is not one of 'accepted' or "
         f"'rejected'. A Word address names the view its range is in, and a "
         f"third view would be an address that resolves to nothing."
+    )
+
+
+def _pptx_object_kind(value: str) -> PptxObjectKind:
+    """The deck object kind an address names, or refused.
+
+    **The vocabulary is closed** -- the five kinds the deck reader emits --
+    for the DOCX view's reason: rebuilding an unknown kind as ``body``
+    because that is the first one would resolve a citation against the
+    wrong object, and nothing would raise.
+    """
+    if value in _PPTX_OBJECT_KINDS:
+        return cast("PptxObjectKind", value)
+    raise LocatorKeyError(
+        f"component 'k2' holds {value!r}, which is not one of "
+        f"{sorted(_PPTX_OBJECT_KINDS)}. A deck address names the kind of "
+        f"object it points at, and a sixth kind would be an address that "
+        f"resolves to nothing."
+    )
+
+
+def _meeting_format(value: str) -> MeetingTextFormat:
+    """The record shape a meeting address names, or refused."""
+    if value == "entry":
+        return "entry"
+    if value == "paragraph":
+        return "paragraph"
+    raise LocatorKeyError(
+        f"component 'f' holds {value!r}, which is not one of 'entry' or "
+        f"'paragraph'. A meeting address names the shape of the record it "
+        f"points at, and a third shape would be an address that resolves "
+        f"to nothing."
     )
 
 
@@ -520,6 +602,10 @@ def load_anchor(connection: Connection, anchor_id: str) -> SourceAnchor | None:
         k=4:text|l=1:7|le=1:9|s=7:Methods
         k=3:csv|r=2:12|c=4:mean
         k=4:xlsx|sh=2:S1|c=2:B2
+        k=4:docx|p=18:word/document.xml|e=30:/w:document/…|v=8:accepted
+        k=4:pptx|s=1:1|o=1:2|k2=4:body
+        k=7:meeting|f=5:entry|i=1:3|t=12:00:00:09,000
+        k=7:meeting|f=9:paragraph|i=1:4
 
     Note that ``c`` is three different things depending on the kind: a PDF's
     character span (``start-end``), a CSV's column header, and an XLSX's cell

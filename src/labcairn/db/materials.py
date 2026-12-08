@@ -26,8 +26,8 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import insert, inspect, select
+from sqlalchemy.orm import Session, attributes, load_only
 
 from labcairn.db.models import (
     LOCAL_USER_ID,
@@ -211,6 +211,18 @@ def put_source_texts(
     re-ingesting an unchanged file*, so it is counted rather than hidden --
     and it is counted by an explicit lookup so that a row the constraints
     reject is still an error instead of looking like a duplicate.
+
+    **The statement names only the columns the row carries.** An ORM insert
+    names every mapped column, and a store that predates one of them refuses
+    the statement with ``no such column`` -- which is not hypothetical:
+    opening a workspace does not migrate it, and the feedback chain's legacy
+    witnesses write today's docx rows into a store still at revision 0022.
+    Revision 0038 added six columns for the two locator kinds P4-MS brought,
+    and an ORM insert turned those witnesses from green to a failed ingest
+    over a column the row never used. Naming only the columns that hold a
+    value keeps a store that lacks the others able to hold what it can, and
+    the absent columns take their NULL default exactly as an explicit NULL
+    would.
     """
     written = 0
     present = 0
@@ -225,12 +237,12 @@ def put_source_texts(
         if exists is not None:
             present += 1
             continue
-        values = row._values()
-        session.add(
-            SourceTextRow(
+        carried = {name: value for name, value in row._values().items() if value is not None}
+        session.execute(
+            insert(SourceTextRow).values(
                 source_content_sha256=source_content_sha256,
                 extraction_version=extraction_version,
-                **values,
+                **carried,
             )
         )
         written += 1
@@ -254,13 +266,81 @@ def text_at(
     )
 
 
+def _columns_a_store_holds(session: Session) -> tuple[str, ...]:
+    """The ``source_texts`` columns the session's store actually has.
+
+    **An ORM SELECT names every mapped column, so a store that predates one
+    of them cannot be read at all.** Revision 0038 added six, and the pilot's
+    workspace is at 0037 -- opening it does not migrate it, so
+    ``sources addresses`` failed with ``no such column: source_texts.pptx_slide``
+    on a workspace that had never used a deck. The write path was fixed the
+    same way (:func:`put_source_texts`); this is the read half.
+
+    The columns are read from the live schema rather than from the model, so
+    a store at any revision can be read for what it holds. A column the
+    store lacks is left out of the SELECT, and the row's attribute is the
+    mapped default -- ``None`` -- exactly as a stored NULL would be.
+
+    **The reflection goes through the session's own connection, and that is
+    load-bearing.** ``inspect(engine)`` takes a connection out of the pool to
+    ask SQLite's ``PRAGMA table_info``. This module's callers run inside a
+    write transaction, and the store is opened with ``BEGIN IMMEDIATE``: the
+    session already holds the write lock, so a second pooled connection waits
+    for a lock its own caller will never release. Measured on 2026-12-08, that
+    turned **121 tests** across the suite into ``database is locked`` -- the
+    failure mode is not "slow", it is "every writer deadlocks".
+    ``session.connection()`` is the connection the session is already using,
+    so the reflection rides the same transaction.
+    """
+    connection = session.connection()
+    return tuple(
+        column["name"] for column in inspect(connection).get_columns(SourceTextRow.__tablename__)
+    )
+
+
+def _text_row_load_option(session: Session) -> tuple[Any, tuple[str, ...]]:
+    """What to load, and which mapped attributes this store has no column for.
+
+    The second half is not decoration. ``load_only`` excludes a column from
+    the SELECT but leaves the attribute **deferred**, so reading it later
+    issues another SELECT that names the very column the store lacks -- the
+    original ``no such column`` error, arriving one attribute access later
+    (and, if the row has been detached, as ``DetachedInstanceError``
+    instead). Measured on 2026-12-08 while writing the witness for this:
+    ``rows[0].pptx_slide`` raised exactly that.
+
+    So the caller fills the absent attributes in with ``None`` -- what a
+    stored NULL would have given -- and no read ever names a column the
+    store does not have.
+    """
+    present = set(_columns_a_store_holds(session))
+    attributes = tuple(column.key for column in inspect(SourceTextRow).mapper.column_attrs)
+    loaded = tuple(name for name in attributes if name in present)
+    absent = tuple(name for name in attributes if name not in present)
+    return load_only(*(getattr(SourceTextRow, name) for name in loaded)), absent
+
+
+def _fill_absent_columns(rows: Sequence[SourceTextRow], absent: tuple[str, ...]) -> None:
+    """Give each row ``None`` for every column its store does not declare.
+
+    ``set_committed_value`` rather than ``setattr``: the value is what the
+    database would have answered, so it must not be marked dirty and must
+    not make the session think the row changed.
+    """
+    for row in rows:
+        for name in absent:
+            attributes.set_committed_value(row, name, None)
+
+
 def texts_for(
     session: Session, *, source_content_sha256: str, extraction_version: str
 ) -> Sequence[SourceTextRow]:
     """Every extracted row for one material under one extraction."""
-    return tuple(
+    option, absent = _text_row_load_option(session)
+    rows = tuple(
         session.scalars(
             select(SourceTextRow)
+            .options(option)
             .where(
                 SourceTextRow.source_content_sha256 == source_content_sha256,
                 SourceTextRow.extraction_version == extraction_version,
@@ -268,6 +348,8 @@ def texts_for(
             .order_by(SourceTextRow.id)
         )
     )
+    _fill_absent_columns(rows, absent)
+    return rows
 
 
 def current_texts(session: Session, *, source_content_sha256: str) -> Sequence[SourceTextRow]:
@@ -295,8 +377,10 @@ def current_texts(session: Session, *, source_content_sha256: str) -> Sequence[S
     The rows come back ordered by ``locator_key``, so the result is the same
     whichever order the rows were written in.
     """
+    option, absent = _text_row_load_option(session)
     rows = session.scalars(
         select(SourceTextRow)
+        .options(option)
         .where(SourceTextRow.source_content_sha256 == source_content_sha256)
         .order_by(
             SourceTextRow.locator_key,
@@ -307,7 +391,9 @@ def current_texts(session: Session, *, source_content_sha256: str) -> Sequence[S
     current: dict[str, SourceTextRow] = {}
     for row in rows:
         current.setdefault(row.locator_key, row)
-    return tuple(current.values())
+    result = tuple(current.values())
+    _fill_absent_columns(result, absent)
+    return result
 
 
 def put_anchor(session: Session, anchor: SourceAnchor) -> SourceAnchorRow:

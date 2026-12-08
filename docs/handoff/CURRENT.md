@@ -94,14 +94,47 @@
   at `docx`; the last widening was `0009_docx_locator.py`). The two commands
   disagree about the same file: `task create` exits **3**
   (`material_incomplete`), `sources ingest` exits **0** with `failed 1` in
-  its report. **Recorded, not repaired** — it needs a migration, and it is
-  outside a card about running exercises. Both are in
+  its report. Both are in
   `docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md` §2.3–§2.5, and
   the skeleton's G3-1 verdict now reads exercised for all three kinds.
+- **The gap was then repaired, and the repair uncovered two more walls.**
+  The owner's word was to fix it now. `0038_multisource_locators_in_the_ledger.py`
+  adds six typed columns, widens both vocabularies and the five exhaustive
+  shape checks, and `to_text_row` gained the two branches. Two things the
+  migration alone did not fix: the meeting adapter sniffed the container
+  from its **first line only**, so the real SRT (whose first line is `1`)
+  came back as 44 paragraphs with every timestamp dropped; and 0038 widened
+  `source_anchors`' key vocabulary to the two new kinds while
+  `locator_from_key` stayed at five, so **the schema accepted an anchor the
+  loader refused** — a row that writes and can never be read back. Both are
+  fixed with witnesses and mutation checks (§2.4a, §2.4b). One regression
+  the repair caused and then fixed: an ORM `session.add` names every mapped
+  column, so the feedback chain's legacy-0022 witnesses failed with
+  `no such column: pptx_slide`; `put_source_texts` now issues a core
+  `insert` naming only the columns the row carries, and reverting it
+  reddens exactly those five witnesses.
 - **The full local suite found one red, and it was real**: prettier had five
   files to reformat (the new `screenWords.test.ts` and four view tests),
   which `test_readme_accuracy.py` caught by running `pnpm format:check`.
   Reformatted; the file then passes alone and the web suite is 607 green.
+- **Then the suite found three more, and one of them was an assertion that
+  was never holdable.** (a) The **read** path had the write path's defect:
+  `texts_for` / `current_texts` / `text_at` selected every mapped column, so
+  `sources addresses` died with `no such column: source_texts.pptx_slide` on
+  the pilot's `0037` store. `_columns_a_store_holds` + `load_only` narrow the
+  SELECT to what the store has; `tests/test_pilot_round_witness.py` went from
+  6 failed to 9 passed. (b) `mypy --strict` covers **647 files** (tests and
+  migrations included) — my earlier `mypy --strict src` was the wrong scope,
+  and the full one found three errors, all now fixed. (c) The migration
+  rehearsal's **byte-for-byte DDL assertion** failed at `0038` because
+  SQLite emits constraint clauses in SQLAlchemy's iteration order, which
+  moves with `PYTHONHASHSEED`: **two builds of `0034` in one process already
+  differ in five tables' DDL text**. The assertion was only ever passing
+  because `0035` rebuilds nothing but `events`. It now compares columns in
+  order, the constraint **set**, and indexes — two mutations hold it (a
+  downgrade that leaves `meeting_timestamp`, one that narrows the columns
+  but not the vocabulary). The record is
+  `docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md` §2.4c.
 
 
 ## 2026-12-07 (the rule memory, and the template nobody recorded) — the corpora were real, the record was not

@@ -1883,9 +1883,7 @@ def _insert_a_locator_row(
     }
     connection = sqlite3.connect(path)
     try:
-        connection.execute(
-            f"INSERT INTO source_texts ({names}) VALUES ({placeholders})", values
-        )
+        connection.execute(f"INSERT INTO source_texts ({names}) VALUES ({placeholders})", values)
         connection.commit()
     finally:
         connection.close()
@@ -2018,6 +2016,66 @@ def test_a_store_at_0037_refuses_a_source_kind_the_source_table_never_carried(
 # --------------------------------------------------------------------------- #
 # The two channels, witnessed
 # --------------------------------------------------------------------------- #
+
+
+def test_a_store_at_0037_can_still_be_read_for_the_text_it_holds(tmp_path: Path) -> None:
+    """**A store older than the tree is readable, and this is the CI's witness.**
+
+    Revision 0038 added six mapped columns. An ORM SELECT names **every**
+    mapped column, so reading ``source_texts`` out of a store that predates
+    them failed with ``no such column: source_texts.pptx_slide`` -- on a
+    workspace that had never held a deck. **Opening a workspace does not
+    migrate it**, so a store at any older revision must stay readable for
+    what it does hold, and that is what ``_columns_a_store_holds`` and
+    ``load_only`` buy.
+
+    **Why this witness exists in this file.** The failure was found on the
+    pilot's own ``0037`` workspace, and the two witnesses that cover it live
+    where that workspace does: ``tests/test_pilot_round_witness.py`` skips
+    when the pilot is not on the machine, which is every CI runner. So
+    without this test the fix would be unwitnessed on CI, and a future change
+    that restored the plain ``select(SourceTextRow)`` would pass the gate
+    while breaking every user with an older store.
+
+    **Red by:** the read raising ``OperationalError`` (the original defect),
+    or the row coming back without its text.
+
+    The store is built here by migrating to head and downgrading to
+    ``0037``, the same way the deck witness beside it builds one -- and the
+    row is written by a raw connection, because the ORM writer is the very
+    thing whose column list the read has to tolerate.
+    """
+    from labcairn.db.materials import current_texts
+    from labcairn.db.session import create_session_factory
+
+    path = tmp_path / "readable-0037.db"
+    upgrade_to_head(path)
+    alembic_command.downgrade(alembic_config(path), "0037")
+
+    _insert_a_locator_row(
+        path,
+        kind="text",
+        key="k=4:text|l=1:7",
+        columns={"line_start": 7},
+        suffix="e",
+    )
+
+    engine = create_db_engine(path)
+    try:
+        session = create_session_factory(engine)()
+        try:
+            rows = current_texts(session, source_content_sha256="e" * 64)
+        finally:
+            session.close()
+    finally:
+        engine.dispose()
+
+    assert [row.locator_key for row in rows] == ["k=4:text|l=1:7"]
+    assert rows[0].text == "x"
+    # The columns the store does not have read as the mapped default, not as
+    # an error -- which is what "readable for what it holds" means.
+    assert rows[0].pptx_slide is None
+    assert rows[0].meeting_record_index is None
 
 
 def test_the_gap_stores_arrive_by_copy_not_by_migration(

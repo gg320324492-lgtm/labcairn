@@ -258,6 +258,116 @@ it could not read and `sources ingest` still exits **0** with a count. That
 is a separate question about what a partial ingest means to a caller, and
 it is not answered here.
 
+### 2.4b The third wall, found by asking whether the repair was whole
+
+`0038` widened the anchor registry's key vocabulary to `pptx` and `meeting`
+and left `locator_from_key` at five kinds. **The schema accepted an anchor
+the loader refused**, which is worse than the original gap in one specific
+way: the original refused at write time, where a caller sees it, and this
+one writes a row and fails every later read. Measured on a store migrated
+to head, with one anchor per kind:
+
+| step | `pptx` | `meeting` |
+|---|---|---|
+| `INSERT INTO source_anchors` | accepted | accepted |
+| `load_anchor` | **`LocatorKeyError`** — kind not one the parser rebuilds | **`LocatorKeyError`** |
+
+`locator_from_key` now rebuilds both, with the closed vocabularies the
+locators themselves enforce: `k2` must be one of the five deck object
+kinds, `f` one of `entry`/`paragraph`, and a `paragraph` carrying a `t`
+component is refused rather than read — `0028`'s rule, restated by the
+ledger's own CHECK. The component table and the kind's dispatch gained the
+two rows; `tests/test_evidence_anchor_registry.py` gained four round-trip
+shapes, five malformed keys, and two completeness witnesses:
+`test_the_parser_knows_every_kind_the_ledger_can_hold` compares the
+parser's table against `LocatorKind` minus `computation`, and
+`test_the_parser_refuses_every_object_kind_the_locator_does_not_have`
+compares the deck vocabulary against `PptxObjectKind` itself.
+
+**The deck vocabulary is read out of the type, not restated.** It was
+already written twice (`sources/locators.py` and `material/pptx.py`); a
+third copy in the parser would be the same grammar spelled a third way, and
+it would drift the first time the reader learned a sixth kind.
+`_PPTX_OBJECT_KINDS` is `frozenset(get_args(PptxObjectKind))`, so the
+parser cannot fall behind the type.
+
+Three mutations, each turning exactly the intended witnesses red: disabling
+both new branches (14 failed), dropping `pptx` from the component table
+(7 failed), and removing the paragraph-with-a-time rule (1 failed).
+
+**What this does not do.** It does not make `computation` addressable in
+the ledger, which is correct: a derived number has no extracted text and no
+`locator_key` in `source_texts`, and the parser's table excludes it for
+that reason rather than by omission.
+
+### 2.4c Two more walls the full suite found, and one assertion that was never holdable
+
+**The read path had the write path's defect.** `put_source_texts` was fixed
+to name only the columns a row carries (§2.4a's tail), but the three ORM
+**reads** -- `texts_for`, `current_texts`, `text_at` -- still selected every
+mapped column. On the pilot's workspace at revision `0037`, `sources
+addresses` exited non-zero with `no such column: source_texts.pptx_slide`,
+on a workspace that had never held a deck. Opening a workspace does not
+migrate it, so a store at any older revision must remain readable for what
+it holds. `_columns_a_store_holds` asks the live schema which columns
+exist and `load_only` narrows the SELECT to them; a column the store lacks
+comes back as the mapped default, `None`, exactly as a stored NULL would.
+Measured: `tests/test_pilot_round_witness.py` went from 6 failed to 9
+passed against the real `0037` workspace.
+
+**Three things that fix got wrong on the way, each caught by measurement.**
+
+1. **It deadlocked every writer.** `inspect(engine)` takes a connection out
+   of the pool to ask SQLite's `PRAGMA table_info`; the callers run inside
+   `BEGIN IMMEDIATE`, so the session already holds the write lock and the
+   second connection waits for a lock its own caller will never release.
+   **121 tests across the suite** turned into `database is locked`. The
+   reflection now goes through `session.connection()`, which is the
+   connection the session is already using.
+2. **`load_only` alone was not enough.** An excluded column is *deferred*,
+   not absent: reading the attribute issues a second SELECT naming the very
+   column the store lacks -- the original `no such column` one attribute
+   access later, and `DetachedInstanceError` once the row is detached. The
+   absent attributes are filled with `attributes.set_committed_value(row,
+   name, None)`, so no read ever names a column the store does not have.
+3. **The fix had no CI witness.** Both witnesses for it live where the pilot
+   workspace does, and `tests/test_pilot_round_witness.py` **skips when the
+   pilot is not on the machine** -- which is every runner. So a change that
+   restored the plain `select(SourceTextRow)` would have passed the gate
+   while breaking every user with an older store.
+   `tests/test_store_migrations.py::test_a_store_at_0037_can_still_be_read_for_the_text_it_holds`
+   builds a store at `0037`, writes a docx row by raw connection, and reads
+   it back through `current_texts`. **Mutation:** removing the narrowing
+   turns it red with `no such column: source_texts.pptx_slide`, which is the
+   defect it exists for.
+
+**The migration rehearsal's byte-for-byte assertion was never holdable.**
+`0034 -> head -> 0034` reproduced every table's DDL text exactly through
+`0035`, `0036` and `0037` -- and stopped at `0038`, which is the first
+revision in the chain to rebuild `source_texts`, `source_anchors` and
+`sources`. The cause is not the rebuild: SQLite emits a table's clauses in
+the order SQLAlchemy's constraint collection iterated them, and **that order
+moves with `PYTHONHASHSEED`**. Measured on this tree: two builds of revision
+`0034` in one process already differ in **five** tables' DDL text, and the
+same build under three different seeds differs in clause order. So the
+assertion passed only because `0035` rebuilds nothing but `events`, whose
+clause order `0035` fixes by listing it in an explicit `op.create_table`.
+It was comparing two strings that were never guaranteed equal, and it
+passed or failed by luck of the seed.
+
+The test now compares what a reader can act on: each table's **columns in
+order, constraint set, and indexes**. Two mutations hold it -- a downgrade
+that leaves `meeting_timestamp` behind (fails), and one that narrows the
+columns but not the kind vocabulary (fails) -- and neither of them is a
+difference the old byte-for-byte assertion would have caught any more
+reliably than the new one.
+
+**The `0038` constraint texts are now byte-identical to `db/models.py`'s.**
+Two of them were not: `_text_shape` and `_docx_shape` carried an extra space
+before the appended clause, so the rebuilt table's CHECK text differed from
+the model's by one byte. That is a real defect independent of clause order,
+and it is fixed.
+
 ### 2.5 G3-1 closes on the material, not on the ledger
 
 **All three source kinds are now exercised end to end with provenance**:
@@ -354,7 +464,7 @@ aim the refusal at, which is why the live arm is missing.
 
 | slot | before | now | what is missing |
 |---|---|---|---|
-| G3-1 | UNKNOWN — no indexed source | **all three kinds exercised** with provenance (§2.1, §2.2, §2.3), and all three bind to a task through the ledger since `0038` (§2.4a) | — |
+| G3-1 | UNKNOWN — no indexed source | **all three kinds exercised** with provenance (§2.1, §2.2, §2.3), and all three bind to a task through the ledger since `0038` (§2.4a), and an anchor of either new kind can be loaded back (§2.4b) | — |
 | G3-2 | UNKNOWN | **walked** on one rule; 32 of 63 source keys resolve into the index | the 31 `rv-*` keys the index does not carry |
 | G3-3 | UNKNOWN | **walked** — the published rule is served to all four projects | — |
 | G3-4 | UNKNOWN | **witnessed in the suite**; not measurable live | a store holding a candidate, and a surface that makes one |

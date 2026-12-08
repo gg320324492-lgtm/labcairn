@@ -55,6 +55,7 @@ are exactly this shape.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 import sqlalchemy as sa
 from alembic import op
@@ -65,12 +66,15 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 #: The two kinds' typed columns, in the order they are added and dropped.
-_PPTX_COLUMNS: tuple[tuple[str, sa.types.TypeEngine[object]], ...] = (
+#: ``sa.types.TypeEngine[Any]`` rather than ``[object]``: the concrete types
+#: are ``Integer`` and ``String``, and a type checker holds an invariant
+#: ``TypeEngine[object]`` too wide to accept them.
+_PPTX_COLUMNS: tuple[tuple[str, sa.types.TypeEngine[Any]], ...] = (
     ("pptx_slide", sa.Integer()),
     ("pptx_position", sa.Integer()),
     ("pptx_object_kind", sa.String(16)),
 )
-_MEETING_COLUMNS: tuple[tuple[str, sa.types.TypeEngine[object]], ...] = (
+_MEETING_COLUMNS: tuple[tuple[str, sa.types.TypeEngine[Any]], ...] = (
     ("meeting_record_format", sa.String(16)),
     ("meeting_record_index", sa.Integer()),
     ("meeting_timestamp", sa.String(64)),
@@ -114,11 +118,15 @@ def _pdf_shape(extra: str) -> str:
 
 
 def _text_shape(extra: str) -> str:
+    # No space before ``extra``: it already begins with one, and a second
+    # space here makes the constraint text differ from ``db/models.py``'s by
+    # a byte -- which the migration rehearsal's byte-for-byte DDL comparison
+    # catches, because a rebuilt table is not the table the owner had.
     return (
         "locator_kind <> 'text' OR (line_start IS NOT NULL AND page IS NULL "
         "AND row_number IS NULL AND column_name IS NULL AND sheet_name IS NULL "
         "AND cell_ref IS NULL AND docx_part IS NULL AND docx_element_path IS NULL "
-        "AND docx_view IS NULL AND docx_char_start IS NULL AND docx_char_end IS NULL " + extra + ")"
+        "AND docx_view IS NULL AND docx_char_start IS NULL AND docx_char_end IS NULL" + extra + ")"
     )
 
 
@@ -154,7 +162,7 @@ def _docx_shape(extra: str) -> str:
         "AND docx_char_end >= docx_char_start)) "
         "AND page IS NULL AND line_start IS NULL AND line_end IS NULL "
         "AND section IS NULL AND row_number IS NULL AND column_name IS NULL "
-        "AND sheet_name IS NULL AND cell_ref IS NULL " + extra + ")"
+        "AND sheet_name IS NULL AND cell_ref IS NULL" + extra + ")"
     )
 
 

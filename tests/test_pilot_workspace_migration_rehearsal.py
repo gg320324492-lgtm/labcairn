@@ -266,6 +266,82 @@ def _ddl(db: Path) -> dict[str, str]:
         connection.close()
 
 
+def _declared_parts(sql: str) -> tuple[tuple[str, ...], frozenset[str]]:
+    """A table's columns **in order** and its constraint clauses **as a set**.
+
+    **The order of the clauses is not a property anything can hold.** SQLite
+    emits the clauses in whatever order SQLAlchemy's constraint collection
+    iterated them, and that order moves with ``PYTHONHASHSEED``: measured on
+    this tree, **two builds of revision 0034 in one process differ in five
+    tables' DDL text** (``source_texts`` and ``source_anchors`` among them).
+    So a byte-for-byte comparison of the text is comparing two strings that
+    were never guaranteed equal, and it passes or fails by luck of the seed.
+
+    What *is* holdable is what a reader can act on: the same columns in the
+    same order, and the same set of declared constraints. A rebuild that
+    dropped a CHECK, renamed one, or changed its condition fails this; a
+    rebuild that emitted the same clauses in a different order does not,
+    because nothing reads the order.
+    """
+    body = sql[sql.index("(") + 1 : sql.rindex(")")]
+    clauses: list[str] = []
+    depth = 0
+    current = ""
+    quote: str | None = None
+    for character in body:
+        if quote is not None:
+            current += character
+            if character == quote:
+                quote = None
+            continue
+        if character in "'\"":
+            quote = character
+            current += character
+            continue
+        if character == "(":
+            depth += 1
+        elif character == ")":
+            depth -= 1
+        if character == "," and depth == 0:
+            clauses.append(current.strip())
+            current = ""
+        else:
+            current += character
+    if current.strip():
+        clauses.append(current.strip())
+    columns = tuple(clause for clause in clauses if not clause.startswith("CONSTRAINT "))
+    constraints = frozenset(clause for clause in clauses if clause.startswith("CONSTRAINT "))
+    return columns, constraints
+
+
+def _schema(db: Path) -> dict[str, tuple[tuple[str, ...], frozenset[str], tuple[str, ...]]]:
+    """Every table's columns, constraint set and indexes -- the holdable shape."""
+    connection = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        names = [
+            str(row[0])
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            )
+        ]
+        schema = {}
+        for name in names:
+            sql = str(
+                connection.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (name,)
+                ).fetchone()[0]
+            )
+            columns, constraints = _declared_parts(sql)
+            indexes = tuple(
+                sorted(str(row[1]) for row in connection.execute(f'PRAGMA index_list("{name}")'))
+            )
+            schema[name] = (columns, constraints, indexes)
+        return schema
+    finally:
+        connection.close()
+
+
 def _vocabulary(db: Path) -> list[str]:
     """The closed vocabulary the ``events`` table declares."""
     ddl = _ddl(db).get("events", "")
@@ -411,17 +487,31 @@ def test_the_migration_leaves_the_store_sound(tmp_path: Path) -> None:
 
 
 def test_the_migration_can_be_undone_and_the_store_is_put_back(tmp_path: Path) -> None:
-    """**The undo is complete, and the tree's DDL text comes back too.**
+    """**The undo is complete, and the tables come back declared the same.**
 
-    The rows coming back is not enough: the rebuild rewrites the table, and
-    **SQLite emits a constraint list in an order that is not the same after
-    a rebuild**. So this watches the row counts, the object set, **and every
-    table's DDL text, byte for byte** -- because a store that holds the
-    right rows under a table declared differently is not the store the
-    owner had.
+    The rows coming back is not enough: the rebuild rewrites the table. So
+    this watches the row counts, the object set, and every table's
+    **columns in order, constraint set and indexes** -- because a store that
+    holds the right rows under a table that lost a CHECK, gained one, or
+    renamed one is not the store the owner had.
+
+    **Why not the DDL text, byte for byte.** It was written that way, and it
+    was wrong: SQLite emits a table's clauses in the order SQLAlchemy's
+    constraint collection iterated them, and that order moves with
+    ``PYTHONHASHSEED``. Measured on this tree, **two builds of revision 0034
+    in one process already differ in five tables' DDL text** -- so the text
+    was never a value the store could be expected to reproduce, and the
+    byte-for-byte assertion passed only because revision 0035 rebuilds
+    nothing but ``events`` (whose clause order is fixed, because 0035 lists
+    it in an explicit ``op.create_table``). Revision 0038 rebuilds
+    ``source_texts``, ``source_anchors`` and ``sources`` through batch mode,
+    and the assertion started failing for a reason that has nothing to do
+    with whether the undo was complete. ``_declared_parts`` says what is
+    holdable instead.
 
     **Red by:** the downgrade leaving a row count different, an object
-    added or removed, or a single table's DDL text different.
+    added or removed, a table's columns in a different order, or a
+    constraint clause added, dropped or changed.
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 256)
@@ -429,7 +519,7 @@ def test_the_migration_can_be_undone_and_the_store_is_put_back(tmp_path: Path) -
     digest_before = _event_log_digest(db)
     rows_before = _row_counts(db)
     objects_before = _objects(db)
-    ddl_before = _ddl(db)
+    schema_before = _schema(db)
 
     _migrate(db)
     assert db_migrations.current_revision(db) == REVISION
@@ -442,11 +532,11 @@ def test_the_migration_can_be_undone_and_the_store_is_put_back(tmp_path: Path) -
     assert _row_counts(db) == rows_before, "the undo did not restore the rows"
     assert _objects(db) == objects_before, "the undo did not restore the objects"
 
-    ddl_after = _ddl(db)
+    schema_after = _schema(db)
     differing = [
         name
-        for name in sorted(set(ddl_before) | set(ddl_after))
-        if ddl_before.get(name) != ddl_after.get(name)
+        for name in sorted(set(schema_before) | set(schema_after))
+        if schema_before.get(name) != schema_after.get(name)
     ]
     assert differing == [], f"the undo left the tables declared differently: {differing}"
 

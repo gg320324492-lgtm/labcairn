@@ -213,11 +213,15 @@ def test_the_registry_adapter_reads_an_ordinal_first_cue_as_a_transcript() -> No
     format flips and every timestamp is ``None``, which is the defect.
     """
     from labcairn.material.meetingtext import MeetingTextAdapter
+    from labcairn.sources.locators import MeetingTextLocator
 
     result = MeetingTextAdapter().extract(srt_bytes())
     assert result.units, "the adapter produced no units"
-    assert {unit.locator.record_format for unit in result.units} == {"entry"}
-    assert [unit.locator.timestamp for unit in result.units] == [
+    locators = [unit.locator for unit in result.units]
+    assert all(isinstance(locator, MeetingTextLocator) for locator in locators)
+    meeting_locators = [locator for locator in locators if isinstance(locator, MeetingTextLocator)]
+    assert {locator.record_format for locator in meeting_locators} == {"entry"}
+    assert [locator.timestamp for locator in meeting_locators] == [
         "00:00:01,000",
         "00:00:05,200",
     ]
@@ -231,10 +235,15 @@ def test_prose_that_mentions_an_arrow_is_not_a_transcript() -> None:
     then record as untimed cues.
     """
     from labcairn.material.meetingtext import MeetingTextAdapter
+    from labcairn.sources.locators import MeetingTextLocator
 
     prose = b"Notes on the review.\n\nUse the arrow -> in the diagram.\n"
     result = MeetingTextAdapter().extract(prose)
-    assert {unit.locator.record_format for unit in result.units} == {"paragraph"}
+    locators = [unit.locator for unit in result.units]
+    assert all(isinstance(locator, MeetingTextLocator) for locator in locators)
+    assert {
+        locator.record_format for locator in locators if isinstance(locator, MeetingTextLocator)
+    } == {"paragraph"}
 
 
 def test_an_srt_transcript_yields_one_timed_entry_per_cue() -> None:

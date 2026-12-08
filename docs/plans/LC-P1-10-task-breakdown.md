@@ -490,7 +490,7 @@ expression language is a program and §1.4.2 rules those out.
 
 **Where the values come from.** The values are read from `source_texts` through
 the anchor registry, **not** by re-opening the file. That is what
-`locate_anchor` does (`src/labcairn/evidence/index.py:584` — `def locate_anchor(connection: Connection, anchor: SourceAnchor) -> LocatedContent:`): it reads the stored text for
+`locate_anchor` does (`src/labcairn/evidence/index.py:670` — `def locate_anchor(connection: Connection, anchor: SourceAnchor) -> LocatedContent:`): it reads the stored text for
 the anchor's `locator_key` and joins `sources` for the `readability`.
 
 This is worth being precise about, because the work order's phrase *"numerics

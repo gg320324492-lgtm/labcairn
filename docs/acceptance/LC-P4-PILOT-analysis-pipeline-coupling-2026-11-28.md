@@ -333,7 +333,7 @@ a rule's pass to exist at all**:
 | `verify_claim(context, evidence_id, *, check)` | `application/evidence.py:508` | **The operation.** It is the one caller of `advance` in `src/` (`application/evidence.py:590`) and it runs the check the caller names. A pipeline-driven verification would *call this operation*, not the store. |
 | The refusal vocabulary | `application/refusal.py` — `verification_refused` | A refusal a pipeline-driven failure can be reported as. |
 | The store's `advance` | `evidence/store.py:466` | The only writer of the status; it runs the check, appends the verdict, and judges the preconditions. **Unchanged by option A and unchanged by anything option B would need.** |
-| `LabCairnIndex` | `evidence/index.py:554` | The `SourceIndex` implementation `advance` needs (`application/evidence.py:594`). |
+| `LabCairnIndex` | `evidence/index.py:640` | The `SourceIndex` implementation `advance` needs (`application/evidence.py:594`). |
 | The gate's re-verification | `evidence/gate.py:367` (`_reverify`) | The gate already re-runs the logged checks and compares, so a pipeline-driven pass is checked twice: once when it was earned, once when a report cites it. |
 | The status is citable | `evidence/states.py:87` (`CITABLE_STATUSES`) | A rule-backed record can be cited by a report. |
 
