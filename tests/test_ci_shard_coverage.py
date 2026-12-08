@@ -346,6 +346,179 @@ def test_the_shards_are_balanced(repo_root: Path) -> None:
                 )
 
 
+def _load_shard_generator(repo_root: Path) -> Any:
+    """`.github/make_ci_shards.py`, loaded the way the tool runs it."""
+    script = repo_root / ".github" / "make_ci_shards.py"
+    spec = importlib.util.spec_from_file_location("make_ci_shards_for_swap_witness", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+#: The synthetic costs the swap witness is driven with. Integer seconds, so a
+#: reader can check every load by hand. Ubuntu's leg 1 is 18 s and its leg 0 is
+#: 11 s; `test_f.py` costs 8 s and sits in leg 1, and the shortest leg is leg 3
+#: at 8 s. Windows' costs differ, so the same file lands in different legs and
+#: the two platforms are not one case twice.
+SWAP_WITNESS_COSTS: Final[dict[str, dict[str, float]]] = {
+    "ubuntu-latest": {
+        "test_a.py": 6.0,
+        "test_b.py": 8.0,
+        "test_c.py": 9.0,
+        "test_d.py": 3.0,
+        "test_e.py": 8.0,
+        "test_f.py": 8.0,
+        "test_g.py": 2.0,
+        "test_h.py": 10.0,
+    },
+    "windows-latest": {
+        "test_a.py": 5.0,
+        "test_b.py": 9.0,
+        "test_c.py": 4.0,
+        "test_d.py": 6.0,
+        "test_e.py": 3.0,
+        "test_f.py": 1.0,
+        "test_g.py": 4.0,
+        "test_h.py": 7.0,
+    },
+}
+
+#: The layout the witness starts from. Ubuntu's slowest leg is 18 s
+#: (`test_f.py` and `test_h.py`), its shortest is 8 s (`test_b.py`), and the
+#: file that would close the gap -- `test_f.py` -- is in no leg branch
+#: protection waits for on windows, so the coverage rule must refuse to move it
+#: into ubuntu's unprotected leg 3. Only a swap closes this.
+SWAP_WITNESS_LAYOUT: Final[dict[str, list[list[str]]]] = {
+    "ubuntu-latest": [
+        ["test_a.py", "test_d.py", "test_g.py"],
+        ["test_f.py", "test_h.py"],
+        ["test_c.py", "test_e.py"],
+        ["test_b.py"],
+    ],
+    "windows-latest": [
+        ["test_g.py"],
+        ["test_b.py", "test_c.py", "test_d.py", "test_e.py"],
+        ["test_f.py"],
+        ["test_a.py", "test_h.py"],
+    ],
+}
+
+
+def _swap_witness_loads(groups: list[list[str]], costs: dict[str, float]) -> list[float]:
+    return [sum(costs[Path(name).name] for name in group) for group in groups]
+
+
+def _swap_witness_violations(
+    groups: list[list[str]], costs: dict[str, float]
+) -> list[tuple[str, float]]:
+    """The files the balance witness would refuse, and the wait each would give.
+
+    This is `test_the_shards_are_balanced`'s question, asked of a partition the
+    generator was handed rather than of the file on disk: a file moved into the
+    shortest leg must not shorten the wait.
+    """
+    loads = _swap_witness_loads(groups, costs)
+    floor = max(loads)
+    shortest = min(range(len(loads)), key=lambda index: loads[index])
+    out: list[tuple[str, float]] = []
+    for index, group in enumerate(groups):
+        if index == shortest:
+            continue
+        for name in group:
+            cost = costs[Path(name).name]
+            moved = list(loads)
+            moved[index] -= cost
+            moved[shortest] += cost
+            if max(moved) < floor - 0.001:
+                out.append((name, max(moved)))
+    return out
+
+
+def test_the_swap_pass_closes_a_balance_the_coverage_rule_would_refuse(
+    repo_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The swap pass answers the witness where the coverage rule forbids a move.
+
+    **The defect this closes.** On 2026-12-08 the shard costs were re-measured
+    at `184c9f63` and `test_the_shards_are_balanced` went red on four ubuntu
+    files of 0.04 to 0.13 s. Each sat in an unprotected leg on both platforms,
+    so `rebalance_protected_legs` must refuse to move it -- the move would open
+    a hole in what a merge waits for -- while the witness asks for it anyway.
+    The generator and its witness were asking different questions, and the gap
+    between them is what this test pins.
+
+    **What is driven.** The generator itself, on a fixture whose numbers a
+    reader can check by hand: four legs per platform, legs 0 and 1 protected,
+    ubuntu's slowest leg 18 s against a shortest of 8 s. `test_f.py` (8 s) would
+    close that gap and is unprotected on windows, so a single move is refused.
+
+    **What is asserted, and the mutation it is checked against.**
+    `rebalance_protected_legs` is run twice: once with `_swap` replaced by a
+    pass-through, and once as written. The first run must leave the violation
+    standing -- that is the red state the swap exists to fix -- and the second
+    must remove it. Both runs must leave every file's protection status as it
+    was, so the pass cannot buy the balance with a hole on either platform.
+    """
+    module = _load_shard_generator(repo_root)
+    protected: dict[str, set[int]] = {platform: {0, 1} for platform in PLATFORMS}
+
+    def coverage(partitions: dict[str, list[list[str]]]) -> dict[str, bool]:
+        """Per file: is it in a leg a merge waits for, on either platform?"""
+        covered: dict[str, bool] = {}
+        for platform in PLATFORMS:
+            for index, group in enumerate(partitions[platform]):
+                for name in group:
+                    covered[name] = covered.get(name, False) or index in protected[platform]
+        return covered
+
+    def run(disable_swap: bool) -> dict[str, list[list[str]]]:
+        partitions = {
+            platform: [list(group) for group in SWAP_WITNESS_LAYOUT[platform]]
+            for platform in PLATFORMS
+        }
+        with monkeypatch.context() as patch:
+            if disable_swap:
+                patch.setattr(module, "_swap", lambda groups, *_args, **_kwargs: groups)
+            module.rebalance_protected_legs(partitions, SWAP_WITNESS_COSTS, protected, together=[])
+        return partitions
+
+    before = coverage(
+        {
+            platform: [list(group) for group in SWAP_WITNESS_LAYOUT[platform]]
+            for platform in PLATFORMS
+        }
+    )
+    assert all(before.values()), (
+        "the fixture starts with a file outside every protected leg, so it is "
+        "testing the coverage repair rather than the balance it is about"
+    )
+
+    without = run(disable_swap=True)
+    standing = _swap_witness_violations(
+        without["ubuntu-latest"], SWAP_WITNESS_COSTS["ubuntu-latest"]
+    )
+    assert standing, (
+        "with the swap pass disabled the fixture's ubuntu partition has no "
+        "violation left, so this test would pass with the pass removed and is "
+        "not a witness of it"
+    )
+
+    with_swap = run(disable_swap=False)
+    for platform in PLATFORMS:
+        remaining = _swap_witness_violations(with_swap[platform], SWAP_WITNESS_COSTS[platform])
+        assert not remaining, (
+            f"with the swap pass the {platform} partition still has "
+            f"{len(remaining)} file(s) whose move would shorten the wait "
+            f"({', '.join(name for name, _wait in remaining)})"
+        )
+    assert coverage(with_swap) == before, (
+        "the swap pass changed a file's protection status: "
+        f"{sorted(name for name, kept in coverage(with_swap).items() if kept != before[name])}"
+    )
+
+
 def _groups_split_across_shards(
     document: dict[str, Any],
     platform: str,

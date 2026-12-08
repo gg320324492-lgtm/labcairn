@@ -123,25 +123,25 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `2ec3e01cd7ecb34d7890ee37adcd57a8faf5d2b7` (run 47754644278, the
-eight-shard run of 2026-12-07). Summed over the
+anchored at `184c9f63b7198fb87aa7d6f0a008886d7f28074f` (run 48012979254, the
+eight-shard run on `main` after PR #252 landed). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 149.3 s | 311.6 s | 98.3 s | 578.4 s | 323.9 s | **1461.5 s ≈ 24.4 min** |
-| windows-latest | 182.8 s | 675.5 s | 144.8 s | 884.3 s | 544.6 s | **2432.1 s ≈ 40.5 min** |
+| ubuntu-latest | 144.3 s | 329.8 s | 129.7 s | 725.5 s | 309.1 s | **1638.2 s ≈ 27.3 min** |
+| windows-latest | 173.7 s | 651.9 s | 140.3 s | 948.6 s | 455.8 s | **2370.3 s ≈ 39.5 min** |
 
-The current pull-request wall clock is set by the slowest shard: about 304.0 s
-on Windows (5.1 min) and 182.7 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 296.3 s
+on Windows (4.9 min) and 204.8 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 24 minutes — roughly a nineteen-minute increase on
+bottleneck at about 27 minutes — roughly a twenty-two-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 41 minutes, which is not a
+shard jobs. On Windows it would be about 40 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable

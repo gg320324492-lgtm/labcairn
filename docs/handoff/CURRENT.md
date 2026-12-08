@@ -22,6 +22,45 @@
   2 of 4 accepted edits applied with 2 handed over, and the round opened by
   the public `papers` commands. G1-1's system-capability condition is met;
   the gate stays PENDING for G1-2..G1-4 and for the packaged-build walk.
+- **G2-3's real request was sent, and four things it measured are recorded**
+  (`docs/acceptance/LC-P4-PILOT-G2-3-real-run-2026-12-08.md`, machine record
+  `docs/acceptance/LC-P4-PILOT-G2-3-account-2026-12-08.json`). Run
+  `01a254cd-96f4-7698-8078-55e6e9293940`: mode `real`, model asked
+  `MiniMax-M3.1-Flash`, **one real request, 50.172 s**, refused
+  `provider_output_truncated` (no `max_output_tokens` configured, so the
+  provider's default cut the answer), the substitute answering that opinion,
+  `request_budget` stopping the run, **1 approval consumed and 4 unspent**.
+  The capability half is PASS through `GET /review/suggest/runs/{run_id}`;
+  the slot stays PENDING because the one recorded suggestion is the
+  substitute's. **Four findings, none of them fixed here:** a truncated
+  answer's usage is never read (`adapter.py:555` refuses before
+  `report()` at 566), so the paid request has no measured cost;
+  `POST /review/suggest` passes the project id where the grant names the
+  material pointer and so refuses every opinion `consent_no_grant`
+  (run `01a254c9…`, 0 requests); the bytes sent were the annotated
+  derivative `73f9311b…`, not the registered copy `04cc31be…`; and in a
+  real run that fell back, `approvals_spent` counts the substitute's entry
+  too, so the route reads 2 where the ledger holds 1 consumed.
+- **The two shard defects are fixed in the tree, and the table is the
+  runner's** (`docs/acceptance/ci-shard-anchor-and-balance-2026-12-08.md`).
+  `.github/ci-shards.json` anchors at `184c9f63…` (run `48012979254`, the
+  eight-leg run on `main`), so `test_the_costs_were_measured_on_an_ancestor_of_this_tree`
+  passes. Re-measuring turned `test_the_shards_are_balanced` red on four
+  ubuntu files in unprotected legs on both platforms, which the coverage
+  rule must refuse to move and the witness asked to move anyway;
+  `make_ci_shards.py` gained a `_swap` pass that exchanges two single files
+  between the slowest and shortest leg without changing either file's
+  protection status, and eight ubuntu legs now sit at 204.79 s with zero
+  violations. The pass has its own witness
+  (`test_the_swap_pass_closes_a_balance_the_coverage_rule_would_refuse`,
+  mutation-checked). The three documents that print the costs
+  (`.github/CI.md`, `.github/workflows/python.yml`,
+  `docs/plans/LC-P1-13-evaluation-ci.md`) carry the new anchor and totals —
+  offline five-class total 1638.2 s on ubuntu. **Committed as `88162158` and
+  pushed to `g2-3-record-and-shard-swap`**, not to `main` (branch protection
+  refused the direct push and asked for the 17 checks); no pull request is
+  open, so no run has started. The shard table is a runner measurement that
+  the next run on a changed tree re-measures.
 - **The UI is complete by its own plan.** ui-spec §11's nine steps are all
   in `web/src` — router, top bar, the two overlays, the four screens, the
   outline, the U-key undo, the per-change preview, the multi-source

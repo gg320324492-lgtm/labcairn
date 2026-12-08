@@ -1226,6 +1226,19 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/g2-3-2026-12-08/ws",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-G2-3-account-2026-12-08.json",
+        "docs/acceptance/LC-P4-PILOT-G2-3-real-run-2026-12-08.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/g4-t9-review-prep-20261118/reader-b/READER-B-PREP-NOTES-2026-11-18.md",
       "expectation": "present",
       "kind": "material",
@@ -1602,7 +1615,8 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
-        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md"
+        "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md",
+        "docs/handoff/CURRENT.md"
       ]
     },
     {
