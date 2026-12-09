@@ -182,16 +182,30 @@ export const DELIVERABLE_LABELS: Readonly<Record<string, string>> = {
 }
 
 /**
- * Decode one deliverable's bytes, and hand them to the browser to save.
+ * The name one deliverable lands on with when the browser saves it, and the
+ * bytes it lands on with.
  *
- * **The download is the wire's base64, decoded.** The file is named by the
- * path's own tail — the name the service bound the bytes under — and a
- * decode failure is the caller's to show, because a saved file whose bytes
- * are not the binding's bytes is a lie with a filename on it.
+ * **The download is the wire's base64, decoded.** A decode failure is the
+ * caller's to show, because a saved file whose bytes are not the binding's
+ * bytes is a lie with a filename on it.
+ *
+ * **The name is the kind, and only the tail's extension.** Two drafts of
+ * one binding carry the same tail — the measured 2026-12-09 export's two
+ * `published.bin` names were the defect — so a name that is only the tail is
+ * a name the browser keeps apart by renaming the second. The kind the wire
+ * already carries is exactly what the tail does not say, and it is one of
+ * the four the contract binds, so two of the four can never land on one
+ * name. The extension comes from the tail alone, because it is the only
+ * thing the service knows about the bytes' own shape: a tail with no
+ * extension keeps the kind and gives up the dot, and a tail that starts
+ * with a dot is a mark, not an extension.
  */
 export function deliverableFileName(deliverable: DeliverableFileWire): string {
   const tail = deliverable.relative_path.split(/[\\/]/).pop()
-  return tail === undefined || tail === '' ? deliverable.kind : tail
+  if (tail === undefined || tail === '') return deliverable.kind
+  const dot = tail.lastIndexOf('.')
+  const extension = dot > 0 ? tail.slice(dot) : ''
+  return `${deliverable.kind}${extension}`
 }
 
 export function deliverableBlob(deliverable: DeliverableFileWire): Blob {

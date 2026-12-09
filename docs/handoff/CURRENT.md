@@ -160,6 +160,13 @@
   pointer. **Landed as `826337da`** (PR #259, with the packaged
   rebuild and the apply note fix); the witness ledger from
   `a82778b9` reports none lost.
+- **The packaged export was re-tested, and PR #260 landed it** (2026-12-09,
+  `31a9560e`): the installed package was taken through apply and the four
+  export controls; the two drafts' bytes are identical to the G1-4
+  record's digests, the response table and quality report carry the same
+  sizes with new digests because the walk re-applied the round, and both
+  drafts' download names are `published.bin` (measured, not fixed).
+  Witness ledger `826337da` -> `31a9560e`: none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure

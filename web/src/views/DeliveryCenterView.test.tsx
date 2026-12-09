@@ -608,9 +608,10 @@ describe('the four deliverables', () => {
     try {
       fireEvent.click(within(exportPanel).getAllByRole('button', { name: TEXT.apply.export })[0]!)
 
-      // The download is the wire's base64, decoded, named by the path's tail.
+      // The download is the wire's base64, decoded, named by the kind and
+      // the tail's extension.
       expect(anchors).toHaveLength(1)
-      expect(anchors[0]?.download).toBe('binding-sample-marked.docx')
+      expect(anchors[0]?.download).toBe('marked.docx')
       expect(anchors[0]?.href).toContain('blob:fixture')
       expect(revoked).toEqual(['blob:fixture'])
       expect(
