@@ -4471,9 +4471,7 @@ class ConversationMessageRow(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     __table_args__ = (
-        UniqueConstraint(
-            "conversation_id", "seq", name="conversation_messages_seq_unique"
-        ),
+        UniqueConstraint("conversation_id", "seq", name="conversation_messages_seq_unique"),
         CheckConstraint("length(message_id) > 0", name="conversation_messages_id_present"),
         CheckConstraint("seq > 0", name="conversation_messages_seq_positive"),
         CheckConstraint(
