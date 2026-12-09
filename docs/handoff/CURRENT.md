@@ -74,6 +74,57 @@
   `requests_made >= 1` with no `consent_no_grant`; mutation-checked against
   the old `body.project_id`. **Not claimed:** no real request went through
   the fixed route.
+- **The two G2-3 fixes and the CI watcher are merged** (2026-12-09, PR #255
+  squashed as `63c9f3b0`; merged head `90a48185` at 26 pass, 1 skipping, 0
+  fail; `route-subject-from-record` deleted). The watcher is
+  `scripts/watch_ci.py`: it polls `gh pr checks`, prints the tally when it
+  moves, and exits when nothing is pending — because the app's CI monitor
+  wakes a session only on failure, conflict or a new comment, and a green
+  run is silent (PR #255 itself sat three hours over a run that finished in
+  7m42s). Its first run on the runner reddened five shards on one line —
+  the `gh` read had no deadline, no encoding and no error policy — fixed in
+  `90a48185`; the local gate had been green because the tree witnesses
+  enumerate tracked files and the script was still untracked when they ran.
+  `CLAUDE.md` states the rule: a session that has pushed starts the watcher
+  and does not end its turn to wait. The witness ledger from `ab221390` to
+  `63c9f3b0` reports six added and none lost.
+- **The G2-3 material, the ceiling and the approvals count are each
+  measured, and a real suggestion exists** (2026-12-09). The
+  desensitisation checklist was re-run against the annotated derivative:
+  **11 pass, 3 fail, 7 undecided** — A-7 (the file name is not the
+  registered material's), B-1 (the copy carries 5 comments where the
+  original carries 0) and D-4 (the digest is not the registered one) — so
+  the authorisation still covers the pointer until a new registration is
+  signed. **The derivative was then registered and signed** (2026-12-09):
+  the run's bytes now sit in the authorised root as
+  `pilot-paper-002-annotated-20261208.docx` (sha256 `73f9311b…`), the
+  record is `docs/pilot/registrations/pilot-paper-002-annotated-20261208.json`,
+  and the owner's signature records nineteen items `pass` with **B-1
+  `fail`** — so the registration names the bytes, and the import gate is
+  not cleared by an all-pass result
+  (`docs/acceptance/LC-P4-PILOT-g2-3-material-checklist-2026-12-09.md`).
+  Three paid real requests measured the ceiling: **6,089 cuts the answer**
+  (6,558 measured tokens on the failed entry), **16,384 answers in 87.5 s**
+  and the loop records a real suggestion (run `01a2596b…`); the workspace
+  now carries `max_output_tokens: 16384` and `timeout_s: 300`
+  (`docs/acceptance/LC-P4-PILOT-output-ceiling-measured-2026-12-09.md`).
+  `approvals_spent` no longer counts the fallback's substitute entry, so a
+  fallback run's account agrees with the ledger (§8), held by
+  `test_a_real_runs_substitute_entry_does_not_read_as_an_approval_spent`.
+  An independent agent session then walked G1-2..G1-4 and G2-3's trial
+  half at the owner's direction
+  (`docs/acceptance/LC-P4-PILOT-g1-agent-trial-2026-12-09.md`): G1-2's
+  three columns and opinion location held on real data; **two interface
+  gaps were measured** — the phase rail does not describe the current
+  round (G1-3, it said apply/deliver completed beside a pending suggest),
+  and the apply screen sends the **sample fixture's** material address, so
+  a real round cannot be previewed, applied or exported from the interface
+  (G1-4; the path completes through the product's own routes, four
+  deliverables measured). The real suggestion was read back through the
+  product and judged by the agent participant, with its two limits named
+  (empty `evidence_refs`; the rewrite is 56 characters longer). The record
+  is explicit that an agent's walk is not a person's usability judgement;
+  the owner decides the slots.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure

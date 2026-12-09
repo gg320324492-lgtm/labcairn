@@ -832,20 +832,30 @@ class ModelSuggestionRunSummary:
 _TRANSPORT_OUTCOMES: Final[frozenset[str]] = frozenset({"answered", "empty", "failed", "exhausted"})
 
 
-def _approval_spent(mode: str, outcome: str, approval_id: object) -> bool:
+def _approval_spent(mode: str, outcome: str, approval_id: object, *, source: str) -> bool:
     """Whether an approval was consumed for one opinion's request.
 
     **The recorded id settles it; the outcome settles it for the runs that
     predate the id.** A run that recorded which approval it spent needs no
     inference: the id is there. A run written before the id was recorded
     still says, from the outcome, whether the request happened — and in a
-    real run a request that happened is a request an approval paid for. A
-    substitute run spent nothing at all, whatever the outcome says, because
-    nothing left the machine.
+    real run a request that happened is a request an approval paid for.
+
+    **The substitute's own entry never spent one, whatever the run's mode
+    is.** A real run falls back to the local substitute when the provider
+    refuses or fails; that entry's request never left the machine, so no
+    approval paid for it, and its `approval_id` is null. Reading the run's
+    mode instead of the entry's source made a fallback run count two spent
+    approvals where the ledger held one
+    (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §8). The source is the
+    entry's own fact; the mode is the run's, and the two differ exactly
+    there.
     """
     if approval_id is not None:
         return True
     if mode != MODEL_SUGGESTION_MODE_REAL:
+        return False
+    if source == SUBSTITUTE_AUTHOR:
         return False
     return outcome in _TRANSPORT_OUTCOMES
 
@@ -934,9 +944,10 @@ def _entry_from_record(record: Mapping[str, object], *, mode: str) -> Suggestion
     approval_id = record.get("approval_id")
     retryable = record.get("retryable")
     user_action = record.get("user_action")
+    source = str(record.get("source", ""))
     return SuggestionRequestEntry(
         feedback_id=str(record.get("feedback_id", "")),
-        source=str(record.get("source", "")),
+        source=source,
         outcome=outcome,
         attempts=_measured_int(record, "attempts"),
         elapsed_s=_measured_seconds(record, "elapsed_s"),
@@ -946,7 +957,7 @@ def _entry_from_record(record: Mapping[str, object], *, mode: str) -> Suggestion
         retryable=None if retryable is None else bool(retryable),
         user_action=None if user_action is None else str(user_action),
         approval_id=None if approval_id is None else str(approval_id),
-        approval_spent=_approval_spent(mode, outcome, approval_id),
+        approval_spent=_approval_spent(mode, outcome, approval_id, source=source),
     )
 
 
