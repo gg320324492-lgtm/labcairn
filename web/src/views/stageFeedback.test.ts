@@ -7,7 +7,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { PlanStage, Stage, StageStatus, TaskPlan, TaskState } from '../api/generated'
 import { taskFailure } from '../app/taskFailure'
-import type { LocationState, ReviewDecision, ReviewOpinion } from './reviewContract'
+import type {
+  LocationState,
+  ReviewDecision,
+  ReviewOpinion,
+  ReviewSuggestion,
+} from './reviewContract'
 import type { DeskAction } from './reviewDeskModel'
 import { phaseSegments, REVISION_COPY_STAGE, REVISION_PUBLICATION_STAGE } from './stageFeedback'
 import type { RoundStanding } from './stageFeedback'
@@ -111,8 +116,28 @@ function action(feedbackId: string, verdict: DeskAction['verdict']): DeskAction 
 function round(
   opinions: readonly ReviewOpinion[],
   actions: readonly DeskAction[] = [],
+  applied: boolean | null = null,
 ): RoundStanding {
-  return { opinions, actions }
+  return { opinions, actions, applied }
+}
+
+/** One suggestion, as the service records it against an opinion. */
+function suggestion(): ReviewSuggestion {
+  return {
+    part: 'word/document.xml',
+    paragraph: 1,
+    old_text: 'before',
+    new_text: 'after',
+    author: 'model:test',
+    proposed_at: '2026-12-06T00:00:00Z',
+    evidence_refs: [],
+    grounds: null,
+  }
+}
+
+/** One opinion that already carries a suggestion. */
+function suggested(id: string, location: LocationState): ReviewOpinion {
+  return { ...opinion(id, location), suggestion: suggestion() }
 }
 
 const DECLARED: ReadonlyArray<readonly [string, StageStatus]> = [
@@ -129,7 +154,7 @@ describe('what each phase is read from', () => {
     expect(segments.map((segment) => [segment.phase, segment.source])).toEqual([
       ['import', 'plan'],
       ['locate', 'opinions'],
-      ['suggest', 'plan'],
+      ['suggest', 'opinions'],
       ['review', 'decisions'],
       ['apply', 'runtime'],
       ['deliver', 'plan'],
@@ -481,5 +506,50 @@ describe('the stage names this module copies', () => {
     const analysisName =
       /^ANALYSIS_STAGE_NAME(?::[^=]+)?\s*=\s*"([^"]+)"/m.exec(analysisSource)?.[1] ?? null
     expect(analysisName).toBe(sent[0])
+  })
+})
+
+/**
+ * The rail on a workspace whose plan carries an earlier round.
+ *
+ * **The G1-3 witness.** The plan is one set of rows for the workspace, not
+ * one per round, so a second round on the same paper inherits `apply` and
+ * `export` as `completed` from the round before it. The trial measured the
+ * rail drawing exactly that beside a `suggest` step still `pending`, over a
+ * round whose fourteen opinions already carried suggestions. These tests
+ * give the rail that contradictory plan and a round of the current round's
+ * own facts, and hold it to the facts.
+ */
+describe('the round the rail describes', () => {
+  // An earlier round's apply and export, accumulated in the shared plan.
+  const CUMULATIVE: ReadonlyArray<readonly [string, StageStatus]> = [
+    ['import', 'completed'],
+    ['suggest', 'pending'],
+    ['apply', 'completed'],
+    ['export', 'completed'],
+  ]
+  const FINISHED_APPLY: ReadonlyArray<readonly [string, StageStatus]> = [
+    [REVISION_COPY_STAGE, 'completed'],
+    [REVISION_PUBLICATION_STAGE, 'completed'],
+  ]
+
+  it('reads suggest, apply and deliver from the current round, not the cumulative plan', () => {
+    // Two opinions that each already carry a suggestion, in a round that has
+    // not been applied; the plan still claims the previous round's apply.
+    const current = round([suggested('a', 'located'), suggested('b', 'located')], [], false)
+    const segments = phaseSegments(plan(CUMULATIVE), state(FINISHED_APPLY), current)
+    const statuses = Object.fromEntries(segments.map((segment) => [segment.phase, segment.status]))
+
+    expect(statuses.suggest).toBe('completed')
+    expect(statuses.apply).toBe('pending')
+    expect(statuses.deliver).toBe('pending')
+  })
+
+  it("draws apply and deliver complete only when the round's own applied fact says so", () => {
+    const applied = phaseSegments(plan(DECLARED), state([]), round([], [], true))
+    const statuses = Object.fromEntries(applied.map((segment) => [segment.phase, segment.status]))
+
+    expect(statuses.apply).toBe('completed')
+    expect(statuses.deliver).toBe('completed')
   })
 })

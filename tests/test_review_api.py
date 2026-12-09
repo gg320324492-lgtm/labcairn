@@ -1138,6 +1138,39 @@ def test_a_round_the_policy_denies_is_not_named(
     assert response.json() == [], "a denied version was named in the listing"
 
 
+def test_the_round_read_names_the_apply_address_and_the_rounds_own_apply(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """The library names no file; this read names the one the apply needs.
+
+    **The listing stays addresses and the apply cannot invent one.** ``GET
+    /review/rounds`` names the round and no material; the apply body needs
+    the root and the key the round's material was ingested under. This read
+    carries them, and it carries the round's own applied state so a rail can
+    stop reading the plan's accumulating ``apply`` and ``export`` steps.
+
+    **Before the apply, this round is not applied; after it, it is.** The
+    apply writes a human version edge whose parent is the input version, and
+    the listing does not name the output version, so the input version stays
+    the newest round and the field turns true when that edge exists.
+    """
+    wired, token = client
+    before = wired.get("/review/round", headers=_headers(token))
+    assert before.status_code == 200, before.text
+    named = before.json()
+    assert named["project_id"] == fixture.project_id
+    assert named["version_id"] == fixture.version_id
+    assert named["source_root_id"] == fixture.source_root_id
+    assert named["source_key"] == fixture.source_key
+    assert named["applied"] is False
+
+    _apply_round(wired, token, fixture)
+
+    after = wired.get("/review/round", headers=_headers(token))
+    assert after.status_code == 200, after.text
+    assert after.json()["applied"] is True
+
+
 # --------------------------------------------------------------------------- #
 # the run's own record, read back
 # --------------------------------------------------------------------------- #

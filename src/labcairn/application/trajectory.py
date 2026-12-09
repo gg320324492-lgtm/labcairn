@@ -71,6 +71,7 @@ from labcairn.papers.chain import (
     project_row,
     project_version_rows,
 )
+from labcairn.papers.versions import EdgeSource
 from labcairn.security.capabilities import CapabilityId
 
 #: The default result size, for the same reason the guidance retrieval pins
@@ -171,6 +172,41 @@ class ReviewRoundListed(Result):
     project_id: str
     version_id: str
     created_at: str
+
+
+class ReviewRoundCurrent(Result):
+    """The newest round the workspace holds, with its material address.
+
+    **The listing stays addresses, and the apply needs one.** ``GET
+    /review/rounds`` names a round and deliberately no file; the apply body
+    needs the root and the key the round's material was ingested under, and
+    a surface cannot derive them. This read carries that address for the one
+    round the workbench draws, and the round's own applied state beside it,
+    so a rail can say whether *this* round has been applied without reading
+    a plan that accumulates every earlier round's steps.
+
+    **The address is the permitted version's.** The round is the first row
+    of :func:`list_review_rounds`, which asks the permission on each
+    version's own material; a round the policy denies is not named here
+    either. ``source_root_id`` and ``source_key`` are the two spellings
+    :func:`~labcairn.application.model_suggestions.suggestion_material_address`
+    returns — the same resource the approval ask and the apply body must
+    name.
+
+    **``applied`` is the round's own fact, not the plan's.** An apply closes
+    the round by writing a human version edge from the input version to the
+    output version, so the edge is the round-scoped answer: no earlier
+    round's apply can make this field true, and no later read of the plan
+    can make it false. The output version is not a round the listing names,
+    so the input version stays the newest row and the parent edge is the
+    fact to read.
+    """
+
+    project_id: str
+    version_id: str
+    source_root_id: str
+    source_key: str
+    applied: bool
 
 
 class TrajectoryHit(Result):
@@ -370,6 +406,62 @@ def list_review_rounds(context: ApplicationContext) -> tuple[ReviewRoundListed, 
             created_at=created_at.isoformat(),
         )
         for created_at, project_id, version_id in dated
+    )
+
+
+def current_review_round(context: ApplicationContext) -> ReviewRoundCurrent:
+    """The newest permitted round, with the material address the apply needs.
+
+    **The round is the listing's first row**, so this read and the listing
+    cannot name two different rounds: the same permission is asked, on the
+    same material, in the same order. The address is resolved through
+    :func:`~labcairn.application.model_suggestions.suggestion_material_address`,
+    which is the spelling the approval ask and the apply body share — a
+    second derivation here would be a second address to keep in step.
+
+    **``applied`` reads the round's own edge.** The apply writes a version
+    edge from the input version to the output version, so the row is the
+    round-scoped answer to "was *this* round applied?"; the plan's ``apply``
+    and ``export`` steps accumulate across rounds and cannot answer it.
+
+    :raises ApplicationRefusedError: the workspace holds no round, or the
+        newest round's material cannot be named.
+    """
+    rounds = list_review_rounds(context)
+    if not rounds:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.SOURCE_NOT_FOUND,
+            "this workspace holds no revision round to address.",
+        )
+    newest = rounds[0]
+    from labcairn.application.model_suggestions import suggestion_material_address
+
+    root_id, source_key = suggestion_material_address(context, newest.version_id)
+    # **The apply's edge, from the round's own end.** The apply writes a human
+    # version edge whose parent is the input version and whose child is the
+    # output version; the listing does not name the output version, so the
+    # input version stays the newest round and this parent row is the fact.
+    # The human source and the operator's acceptance are what separate it
+    # from a proposal edge; a proposal an operator has not accepted is not an
+    # apply.
+    applied = (
+        context.store.session.execute(
+            select(VersionEdgeRow.edge_id)
+            .where(
+                VersionEdgeRow.project_id == newest.project_id,
+                VersionEdgeRow.parent_version_id == newest.version_id,
+                VersionEdgeRow.source == EdgeSource.HUMAN.value,
+            )
+            .limit(1)
+        ).first()
+        is not None
+    )
+    return ReviewRoundCurrent(
+        project_id=newest.project_id,
+        version_id=newest.version_id,
+        source_root_id=root_id,
+        source_key=source_key,
+        applied=applied,
     )
 
 

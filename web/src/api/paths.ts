@@ -59,6 +59,8 @@ export const API_PATHS = {
   reviewOpinions: '/review/opinions',
   /** The revision rounds this workspace holds, newest first. */
   reviewRounds: '/review/rounds',
+  /** The newest round's material address and whether this round was applied. */
+  reviewRoundCurrent: '/review/round',
   /** Whether the workspace authorises a real-model suggestion run. */
   reviewAuthorisation: '/review/authorisation',
   /** One review round's manuscript, in the anchors' own numbering. */

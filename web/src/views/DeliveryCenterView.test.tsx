@@ -44,6 +44,25 @@ let cancelAnswer: unknown = {
  */
 let holdApply = false
 let releaseApply: (() => void) | null = null
+/**
+ * The material address the frame is told for the round it drew.
+ *
+ * **Deliberately not the sample binding's.** `sources` /
+ * `binding-sample.docx` is what the fixture carries; this answer names a
+ * different root and key, so a witness can tell which one an apply body
+ * carried. The ids match the fixture round, because the frame drew the
+ * sample round (the fake does not answer `/review/rounds` here) and the
+ * read only accepts an answer for the round it asked about.
+ */
+let currentAnswer: unknown = {
+  project_id: 'proj-lc-p4-cap',
+  version_id: 'ver-baseline-04',
+  source_root_id: 'source:0',
+  source_key: 'round-material.docx',
+  applied: false,
+}
+/** The bodies the centre posted to the preview and apply routes. */
+let postedBodies: Array<Record<string, unknown>> = []
 /** The paths the screen asked for, in order. */
 let asked: string[] = []
 /** What the screen says when a cancellation has been accepted. */
@@ -88,6 +107,11 @@ function applyResultBody(): unknown {
   }
 }
 
+/** The request body as text, or an empty object when the init carried none. */
+function bodyText(body: BodyInit | null | undefined): string {
+  return typeof body === 'string' ? body : '{}'
+}
+
 beforeEach(() => {
   previewAnswer = fixturePreview
   deliverablesAnswer = fixtureDeliverablesExport
@@ -104,6 +128,14 @@ beforeEach(() => {
   holdApply = false
   releaseApply = null
   asked = []
+  postedBodies = []
+  currentAnswer = {
+    project_id: 'proj-lc-p4-cap',
+    version_id: 'ver-baseline-04',
+    source_root_id: 'source:0',
+    source_key: 'round-material.docx',
+    applied: false,
+  }
   applyRefusalBody = null
   vi.stubGlobal(
     'fetch',
@@ -113,7 +145,11 @@ beforeEach(() => {
         typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       ).replace(/^\/api/, '')
       asked.push(url)
+      if (url === '/review/round') {
+        return jsonResponse(200, currentAnswer)
+      }
       if (url.startsWith('/review/preview')) {
+        postedBodies.push(JSON.parse(bodyText(init?.body)) as Record<string, unknown>)
         return jsonResponse(previewStatus, previewAnswer)
       }
       if (url.startsWith('/review/deliverables')) {
@@ -126,6 +162,7 @@ beforeEach(() => {
         return jsonResponse(cancelStatus, cancelAnswer)
       }
       if (url.startsWith('/review/apply')) {
+        postedBodies.push(JSON.parse(bodyText(init?.body)) as Record<string, unknown>)
         if (holdApply) {
           return new Promise<Response>((resolve) => {
             releaseApply = () => resolve(jsonResponse(applyStatus, applyResultBody()))
@@ -370,6 +407,36 @@ describe('the delivery centre', () => {
     expect(screen.getByText(new RegExp(TEXT.apply.willWrite(3, 3)))).toBeInTheDocument()
     expect(preview.getAttribute('data-applied')).toBe('3')
     expect(screen.getByText(/样例数据/)).toBeInTheDocument()
+  })
+
+  it('sends the round’s own material address, not the sample binding’s', async () => {
+    // **The G1-4 witness.** The apply screen used to send `sources` /
+    // `binding-sample.docx` — the sample binding's address — under a real
+    // round, and the service refused by a root the workspace never bound.
+    // The frame reads the address at `GET /review/round`; this test tells it
+    // one that is deliberately not the sample's and checks both request
+    // bodies carry it.
+    render(<Centre />)
+    await measured()
+
+    const previewBodies = postedBodies.filter((body) => 'source_root_id' in body)
+    expect(previewBodies.length).toBeGreaterThan(0)
+    for (const body of previewBodies) {
+      expect(body['source_root_id']).toBe('source:0')
+      expect(body['source_key']).toBe('round-material.docx')
+    }
+
+    fireEvent.click(applyButton())
+    await waitFor(() => {
+      expect(asked).toContain('/review/apply')
+    })
+
+    // No body the screen sent names the sample binding's material: a
+    // regression to the fixture address would carry both of these.
+    for (const body of postedBodies) {
+      expect(body['source_root_id']).not.toBe('sources')
+      expect(body['source_key']).not.toBe('binding-sample.docx')
+    }
   })
 
   it('shows the cancel button only while the apply is running, and it asks the route', async () => {

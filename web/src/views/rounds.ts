@@ -23,12 +23,34 @@
  */
 
 import { api } from '../api/client'
-import type { ReviewRoundListed } from '../api/generated'
+import type { ReviewRoundCurrent, ReviewRoundListed } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 import { fixtureOpinions } from './reviewFixture'
 
 /** `GET /review/rounds` — the rounds this workspace holds. */
 export const REVIEW_ROUNDS_PATH = API_PATHS.reviewRounds
+
+/** `GET /review/round` — the newest round's material address and applied state. */
+export const REVIEW_ROUND_CURRENT_PATH = API_PATHS.reviewRoundCurrent
+
+/**
+ * The newest round's material address and applied state, as the service
+ * names them.
+ *
+ * **The address the listing deliberately withholds.** A round is an address
+ * and the listing names no file; the apply body needs the root and key the
+ * round's material was ingested under, and this is that address for the one
+ * round the workbench draws. `applied` is the round's own state: the apply
+ * writes a version edge from the input version, so this field answers for
+ * *this* round and no earlier round's apply can make it true.
+ */
+export interface RoundCurrentData {
+  readonly projectId: string
+  readonly versionId: string
+  readonly sourceRootId: string
+  readonly sourceKey: string
+  readonly applied: boolean
+}
 
 /** One round, as the workbench addresses it. */
 export interface WorkbenchRound {
@@ -104,5 +126,37 @@ export async function readWorkbenchRound(): Promise<RoundData> {
     }
   } catch {
     return { round: FIXTURE_ROUND, fromService: false, roundsAnswered: false }
+  }
+}
+
+/**
+ * Read the newest round's material address and applied state.
+ *
+ * **No answer is a real answer here.** When the route does not answer, or
+ * names a round other than the one the workbench drew, the caller gets
+ * `null` and must fall back to the sample — the address is what the apply
+ * body carries, and an address that was guessed would be an apply about
+ * material nobody named. The answer is matched to the round the caller
+ * asked about, because the route serves the newest round and a read that
+ * raced a newly recorded round must not silently address the wrong one.
+ */
+export async function readCurrentRound(
+  projectId: string,
+  versionId: string,
+): Promise<RoundCurrentData | null> {
+  try {
+    const current = await api.get<ReviewRoundCurrent>(REVIEW_ROUND_CURRENT_PATH)
+    if (current.project_id !== projectId || current.version_id !== versionId) {
+      return null
+    }
+    return {
+      projectId: current.project_id,
+      versionId: current.version_id,
+      sourceRootId: current.source_root_id,
+      sourceKey: current.source_key,
+      applied: current.applied,
+    }
+  } catch {
+    return null
   }
 }
