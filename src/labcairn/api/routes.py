@@ -52,6 +52,8 @@ from labcairn.api.contracts import (
     ClaimBody,
     ClaimExtractionBody,
     CommentResponses,
+    ConversationMessageBody,
+    ConversationStartBody,
     DeliverableFileWire,
     DeliverablesExportWire,
     GuidanceRulePublishBody,
@@ -141,6 +143,20 @@ from labcairn.application import (
 from labcairn.application.approvals import ApprovalRequest, ApprovalUse
 from labcairn.application.chain import read_issue_keys
 from labcairn.application.context import approval_ledger_for
+from labcairn.application.home import (
+    AgentConfiguration,
+    ConversationListed,
+    ConversationRead,
+    ConversationStarted,
+    ConversationTurn,
+    ProjectCard,
+    agent_configuration,
+    list_conversations,
+    list_project_cards,
+    read_conversation,
+    send_conversation_message,
+    start_conversation,
+)
 from labcairn.application.issues import (
     IssueData,
     IssueStatusUpdate,
@@ -220,6 +236,7 @@ from labcairn.application.trajectory import (
     ingest_paper_trajectory,
     list_paper_projects,
     list_review_rounds,
+    review_round_address,
     search_trajectory,
     usable_guidance,
 )
@@ -1280,6 +1297,125 @@ def get_projects(
     return list(list_paper_projects(context))
 
 
+@router.get("/projects/cards", response_model=list[ProjectCard], tags=["review"])
+def get_project_cards(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[ProjectCard]:
+    """Every paper project as the home's project list draws it, oldest first.
+
+    **The home needed a card per project, and ``/projects`` is addresses
+    alone.** This read adds what the design asks a card to carry: a title
+    (derived from the newest permitted version's own label), that version as
+    the project's latest round, and the round's opinion and undecided counts.
+    ``/projects`` is left as it was -- a caller that wants addresses keeps
+    them.
+
+    **It is a listing, and it names no material.** The counts are computed
+    through the review desk's own opinion read, so an "opinion" here is the
+    desk's opinion; no paragraph, comment or file is carried on the card. A
+    version the policy denies is not named as a round, and a project with no
+    permitted round is still listed with ``latest_round`` null.
+
+    **The title decision is documented, not hidden.** ``title_source`` says
+    whether the title came from the version label, the ingested file's name,
+    or nowhere; see :mod:`labcairn.application.home`.
+    """
+    return list(list_project_cards(context))
+
+
+@router.get("/agent/configuration", response_model=AgentConfiguration, tags=["settings"])
+def get_agent_configuration(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> AgentConfiguration:
+    """Whether the workspace configures a model the reader can talk to.
+
+    **The conversation's model chip needed this read.** The workspace's
+    ``providers.json`` names one of ``anthropic``, ``openai`` or
+    ``openai_compatible`` with a destination, a model and a credential
+    source; no route reported whether that configuration is usable, so the
+    home could not say whether a conversation could start.
+
+    **No secret and no path.** Only the protocol, the destination, the model,
+    whether a credential resolves and whether it came from an environment
+    variable or a file are served. The key's value, the variable's name and
+    the file's path are never read into the answer.
+    """
+    return agent_configuration(context)
+
+
+@router.get("/conversations", response_model=list[ConversationListed], tags=["conversation"])
+def get_conversations(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[ConversationListed]:
+    """The conversations this workspace holds, newest first.
+
+    **Addresses, counts and timestamps.** The list names each thread by its
+    id and project, counts its turns and gives its two times; **it carries no
+    turn's words**. The words are the message read's, one conversation at a
+    time.
+    """
+    return list(list_conversations(context))
+
+
+@router.post(
+    "/conversations",
+    response_model=ConversationStarted,
+    status_code=201,
+    tags=["conversation"],
+)
+def post_conversation(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    body: ConversationStartBody,
+) -> ConversationStarted:
+    """Open a conversation about one paper project.
+
+    **It changes something, so the session token covers it** like every other
+    mutating route. The thread is bound to a project the store holds; a
+    project it does not hold is refused in the layer's own vocabulary.
+    """
+    return start_conversation(context, project_id=body.project_id, title=body.title)
+
+
+@router.get(
+    "/conversations/{conversation_id}",
+    response_model=ConversationRead,
+    tags=["conversation"],
+)
+def get_conversation(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    conversation_id: str,
+) -> ConversationRead:
+    """One conversation and its turns, in the order they were spoken."""
+    return read_conversation(context, conversation_id)
+
+
+@router.post(
+    "/conversations/{conversation_id}/messages",
+    response_model=ConversationTurn,
+    tags=["conversation"],
+)
+def post_conversation_message(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    conversation_id: str,
+    body: ConversationMessageBody,
+) -> ConversationTurn:
+    """Record the reader's turn in a conversation.
+
+    **The agent's reply is deferred, and the answer says so.** The product has
+    no conversation transport yet -- what may be sent, under what consent and
+    against what ceiling is the design's own open question -- so the turn is
+    kept and the response reports ``reply_deferred`` true with no agent
+    message. A send that invented a reply would claim a model answered when
+    nothing was asked.
+
+    **It changes something, so the session token covers it.** Nothing here
+    decides, applies or exports: the conversation is read-only and
+    propose-only by construction, and the suggestion route the desk already
+    uses is where a draft would become a proposal.
+    """
+    return send_conversation_message(context, conversation_id=conversation_id, text=body.text)
+
+
 @router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])
 def get_review_rounds(
     context: Annotated[ApplicationContext, Depends(_context)],
@@ -1308,15 +1444,22 @@ def get_review_rounds(
 @router.get("/review/round", response_model=ReviewRoundCurrent, tags=["review"])
 def get_review_round_current(
     context: Annotated[ApplicationContext, Depends(_context)],
+    project_id: Annotated[str | None, Query()] = None,
+    version_id: Annotated[str | None, Query()] = None,
 ) -> ReviewRoundCurrent:
-    """The newest round, with its material address and whether it was applied.
+    """One round's material address and whether it was applied.
+
+    **Without the pair, the newest round** -- the one round the workbench
+    drew before the home could enter an older project. **With the pair, that
+    exact round**, which is the entry an older project needs: the opinions
+    and manuscript reads already take ``(project_id, version_id)``, and this
+    is the frame's address for the same pair.
 
     **This is the address the apply body must carry, and the listing cannot
     carry it.** ``GET /review/rounds`` names a round and no file on purpose;
     the apply needs the root and key the round's material was ingested
-    under, which no surface can derive. This read is that address for the
-    one round the workbench draws, resolved by the same helper the approval
-    ask uses, so the two cannot name two resources.
+    under, which no surface can derive. This read resolves it by the same
+    helper the approval ask uses, so the two cannot name two resources.
 
     **``applied`` is the round's own state.** The apply closes the round by
     writing a version edge from the input version to the output version, so
@@ -1324,12 +1467,21 @@ def get_review_round_current(
     and ``export`` steps - a previous round's apply cannot make this round
     look applied.
 
-    **The permission is asked on the material.** The round is the first row
-    of the same policy-filtered listing, so a denied round is not addressed
-    here, and a workspace with no round gets an explicit refusal rather than
-    a row naming nothing.
+    **The permission is asked on the material.** Both forms apply the
+    policy-filtered read, so a denied round is not addressed here, and a
+    workspace with no round gets an explicit refusal rather than a row
+    naming nothing. The pair is all-or-nothing: one id without the other is
+    a malformed ask and is refused as one.
     """
-    return current_review_round(context)
+    if (project_id is None) != (version_id is None):
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ARGUMENTS_INVALID,
+            "project_id and version_id must be given together, or neither: "
+            "a round is the pair, and one id alone names nothing.",
+        )
+    if project_id is None or version_id is None:
+        return current_review_round(context)
+    return review_round_address(context, project_id=project_id, version_id=version_id)
 
 
 @router.get("/review/authorisation", response_model=ReviewAuthorisation, tags=["review"])
