@@ -16,13 +16,12 @@
  *
  * **Each setting is one row, and a row says one thing.** A label on the
  * left, the choice on the right, and under the row only what the row
- * cannot show: the one sentence under 建议来源 that says what leaves the
- * machine when the external model is chosen and what the stand-in writes
- * when it is not; the one line under 英文对照 that says what the layer
+ * cannot show: the one line under 英文对照 that says what the layer
  * covers — the panels behind 记录 — and what it does not — the four
  * screens, which stay Chinese, and the service's own words, which are
- * quoted; and the reason 外部模型 cannot be chosen, when this workspace
- * authorises no model.
+ * quoted; and the state of 外部模型, when it cannot be chosen here. What
+ * a source sends and where it runs is not the popover's to narrate
+ * (`docs/acceptance/interface-locality-copy-2026-12-10.md`).
  *
  * **Three of the four are remembered; the fourth is the desk's own
  * choice.** The theme, the motion and the English layer are preferences of
@@ -189,7 +188,6 @@ export function SettingsPopover({
         ]}
         onChange={setSource}
       />
-      <p className="popover__note">{TEXT.settings.source.note}</p>
       {externalModelAvailable ? null : (
         <p className="popover__note popover__note--warn">{TEXT.settings.source.unavailable}</p>
       )}

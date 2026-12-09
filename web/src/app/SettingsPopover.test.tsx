@@ -25,8 +25,10 @@ import {
  * the tree's own and stores what it always stored; the English layer is
  * remembered, writes its attribute, and says in its own line what the
  * layer covers and what it does not; 建议来源 is the desk's choice rather
- * than a second copy of it; and the popover closes on Escape and on its
- * own button.
+ * than a second copy of it; the row under 建议来源 says that the external
+ * model is unavailable and not why, and says nothing about what leaves the
+ * machine (`docs/acceptance/interface-locality-copy-2026-12-10.md`); and the
+ * popover closes on Escape and on its own button.
  */
 
 const root = document.documentElement
@@ -265,9 +267,19 @@ describe('建议来源', () => {
     expect(screen.getByLabelText(TEXT.settings.source.label)).toHaveValue('real')
   })
 
-  it('keeps the one sentence that says what leaves the machine', () => {
+  it('names the source and does not say what leaves the machine', () => {
     renderPopover(true)
-    expect(screen.getByText(TEXT.settings.source.note)).toBeInTheDocument()
+    const notes = [...document.querySelectorAll('.popover__note')].map(
+      (note) => note.textContent ?? '',
+    )
+    expect(notes.join('\n')).not.toMatch(/不外发|脱敏|本地/)
+  })
+
+  it('says the external model is unavailable, and not why', () => {
+    renderPopover(false)
+    const note = screen.getByText(TEXT.settings.source.unavailable)
+    expect(note).toBeInTheDocument()
+    expect(note.textContent).not.toMatch(/授权/)
   })
 
   it('does not offer the external model where the workspace authorises none', () => {

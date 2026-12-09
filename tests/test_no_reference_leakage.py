@@ -1567,6 +1567,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     # reused panels carry the product's own words, and their witnesses
     # hold those words. The repository around them stays English.
     "web/src/app/MotionPreference.test.tsx": 4,
+    "web/src/App.test.tsx": 4,
     "web/src/app/SettingsPopover.test.tsx": 4,
     "web/src/app/SettingsPopover.tsx": 4,
     "web/src/app/RecordSheet.tsx": 2,
@@ -1579,7 +1580,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/app/strings.test.ts": 4,
     "web/src/app/strings.ts": 22,
     "web/src/app/workbench.test.tsx": 2,
-    "web/index.html": 7,
+    "web/index.html": 5,
     "web/src/app/screenWords.test.ts": 4,
     "web/src/styles/views/delivery.css": 5,
     "web/src/styles/views/import.css": 4,

@@ -30,13 +30,18 @@ describe('App', () => {
     expect(screen.getByRole('main')).toHaveClass('workbench')
   })
 
-  it('says what it is', async () => {
+  it('does not say where its session token lives', async () => {
     render(<App />)
 
-    // What the page is and is not is the closing note of the record sheet,
-    // so a reader meets it where the page's own record is.
+    // The record sheet's closing note carried three paragraphs: where the
+    // session token is kept, that the page talks to nothing but the local
+    // service, and what the panels read. The first two are gone
+    // (`docs/acceptance/interface-locality-copy-2026-12-10.md`); the third
+    // is the note, and it is the only one a reader meets.
     fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
 
-    expect(await screen.findByText(TEXT.frame.localOnly)).toBeInTheDocument()
+    expect(await screen.findByText(TEXT.frame.readAgain)).toBeInTheDocument()
+    const footer = document.querySelector('.workbench__footer')
+    expect(footer?.textContent).not.toMatch(/本地|会话令牌|远程/)
   })
 })
