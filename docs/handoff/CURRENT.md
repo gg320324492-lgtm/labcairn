@@ -167,6 +167,11 @@
   sizes with new digests because the walk re-applied the round, and both
   drafts' download names are `published.bin` (measured, not fixed).
   Witness ledger `826337da` -> `31a9560e`: none lost.
+- **The delivery centre's exports are named by kind, and PR #261 landed it**
+  (2026-12-09, `5c9b0e23`): `marked.bin`, `clean.bin`,
+  `response_table.md`, `quality_report.md`, with a mutation-checked
+  witness and the record's walk workspace in the ledger. Witness ledger
+  `31a9560e` -> `5c9b0e23`: none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure
