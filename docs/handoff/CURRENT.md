@@ -104,8 +104,20 @@
   `approvals_spent` no longer counts the fallback's substitute entry, so a
   fallback run's account agrees with the ledger (§8), held by
   `test_a_real_runs_substitute_entry_does_not_read_as_an_approval_spent`.
-  An independent agent session is walking G1-2..G1-4 and the G2-3 trial
-  half, at the owner's direction.
+  An independent agent session then walked G1-2..G1-4 and G2-3's trial
+  half at the owner's direction
+  (`docs/acceptance/LC-P4-PILOT-g1-agent-trial-2026-12-09.md`): G1-2's
+  three columns and opinion location held on real data; **two interface
+  gaps were measured** — the phase rail does not describe the current
+  round (G1-3, it said apply/deliver completed beside a pending suggest),
+  and the apply screen sends the **sample fixture's** material address, so
+  a real round cannot be previewed, applied or exported from the interface
+  (G1-4; the path completes through the product's own routes, four
+  deliverables measured). The real suggestion was read back through the
+  product and judged by the agent participant, with its two limits named
+  (empty `evidence_refs`; the rewrite is 56 characters longer). The record
+  is explicit that an agent's walk is not a person's usability judgement;
+  the owner decides the slots.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure

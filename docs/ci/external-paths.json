@@ -1226,6 +1226,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/g2-3-2026-12-08/pilot-paper-002-annotated.docx",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-g2-3-material-checklist-2026-12-09.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/g2-3-2026-12-08/ws",
       "expectation": "present",
       "kind": "material",
@@ -1235,7 +1247,8 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-G2-3-account-2026-12-08.json",
-        "docs/acceptance/LC-P4-PILOT-G2-3-real-run-2026-12-08.md"
+        "docs/acceptance/LC-P4-PILOT-G2-3-real-run-2026-12-08.md",
+        "docs/acceptance/LC-P4-PILOT-output-ceiling-measured-2026-12-09.md"
       ]
     },
     {
