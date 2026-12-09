@@ -183,6 +183,7 @@
         "tests/test_docx_edit_refusal.py",
         "tests/test_analysis_report_build.py",
         "tests/test_declared_workflow_is_executed.py",
+        "tests/test_home_api.py",
         "tests/test_application_layer.py",
         "tests/test_surface_status_reach.py",
         "tests/test_operation_states.py"
@@ -586,6 +587,7 @@
         "tests/test_real_provider_smoke.py",
         "tests/test_declared_workflow_is_executed.py",
         "tests/test_material_addressing.py",
+        "tests/test_home_api.py",
         "tests/test_recovery_crash_matrix.py",
         "tests/test_version_alignment.py",
         "tests/test_quickstart_commands.py"
@@ -725,6 +727,7 @@
       "test_guidance_rules.py": 0.99,
       "test_history_exposure.py": 17.22,
       "test_history_rewrite.py": 4.17,
+      "test_home_api.py": 0.0,
       "test_id_aliases_are_nominal.py": 10.38,
       "test_identifier_records.py": 0.21,
       "test_intake_guards.py": 0.07,
@@ -1004,6 +1007,7 @@
       "test_guidance_rules.py": 1.19,
       "test_history_exposure.py": 13.07,
       "test_history_rewrite.py": 35.75,
+      "test_home_api.py": 0.0,
       "test_id_aliases_are_nominal.py": 5.43,
       "test_identifier_records.py": 0.7,
       "test_intake_guards.py": 0.2,

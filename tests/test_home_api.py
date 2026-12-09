@@ -401,7 +401,7 @@ def test_a_conversation_about_an_unknown_project_is_refused(
         headers=_auth(token),
     )
     assert response.status_code == 403
-    assert response.json()["reason"] == "project_not_found"
+    assert response.json()["reason"] == "chain_project_not_found"
 
 
 def test_sending_to_an_unknown_conversation_is_refused(
