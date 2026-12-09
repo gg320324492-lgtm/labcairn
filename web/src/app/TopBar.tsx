@@ -23,6 +23,7 @@ import type { ApiRead } from './useWorkbench'
 import type { Screen } from './router'
 import { TEXT } from './strings'
 import { useEscape } from './useEscape'
+import { Chip } from '../accounts/Chip'
 import { StageFeedbackBar } from '../views/StageFeedbackBar'
 import type { RoundStanding, WorkbenchPhase } from '../views/stageFeedback'
 
@@ -282,6 +283,7 @@ export function TopBar({
         >
           <CogIcon />
         </button>
+        <Chip />
       </div>
     </header>
   )

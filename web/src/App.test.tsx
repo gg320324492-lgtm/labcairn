@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
@@ -24,15 +24,16 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('is the workbench', () => {
+  it('is the workbench once the account is read', async () => {
     render(<App />)
 
-    expect(screen.getByRole('main')).toHaveClass('workbench')
+    await waitFor(() => expect(screen.getByRole('main')).toHaveClass('workbench'))
   })
 
   it('does not say where its session token lives', async () => {
     render(<App />)
 
+    await waitFor(() => expect(screen.getByRole('main')).toHaveClass('workbench'))
     // The record sheet's closing note carried three paragraphs: where the
     // session token is kept, that the page talks to nothing but the local
     // service, and what the panels read. The first two are gone

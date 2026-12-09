@@ -253,6 +253,7 @@
         "tests/test_runtime_contracts.py",
         "tests/test_evidence_gate.py",
         "tests/test_paperqa_adapter.py",
+        "tests/test_accounts_api.py",
         "tests/test_followup_assessments.py",
         "tests/test_guidance_rules.py",
         "tests/test_store_queries.py",
@@ -332,7 +333,8 @@
         "tests/test_loop_source_id_alignment.py",
         "tests/test_docx_fixture_corpus.py",
         "tests/test_provider_adapter.py",
-        "tests/test_security_injection.py"
+        "tests/test_security_injection.py",
+        "tests/test_accounts_api.py"
       ],
       [
         "tests/test_smoke_path.py",
@@ -597,6 +599,7 @@
   "costs": {
     "ubuntu-latest": {
       "test_access_grant_schema.py": 0.49,
+      "test_accounts_api.py": 0.0,
       "test_agent_role_specs.py": 0.1,
       "test_analysis_catalog.py": 0.39,
       "test_analysis_demo.py": 2.8,
@@ -877,6 +880,7 @@
     },
     "windows-latest": {
       "test_access_grant_schema.py": 18.92,
+      "test_accounts_api.py": 0.0,
       "test_agent_role_specs.py": 0.31,
       "test_analysis_catalog.py": 0.67,
       "test_analysis_demo.py": 9.87,

@@ -12,6 +12,16 @@
 // single quotes and a hundred-column width -- so that a regeneration does
 // not produce a file that prettier would then rewrite.
 
+export type AccountResponse = {
+  account_id: string
+  display_name: string
+  destination: string
+  created_at: string
+  password_changed_at: string
+  organization: OrganizationResponse
+  session: SessionResponse
+}
+
 export type AgentConfiguration = {
   configured: boolean
   provider: string | null
@@ -163,6 +173,15 @@ export type ChainEdit = {
   grade: string
 }
 
+export type ChallengeResponse = {
+  challenge_id: string
+  destination: string
+  purpose: string
+  expires_in_minutes: number
+  resend_after_seconds: number
+  code_length: number
+}
+
 export type CheckKind = 'c1' | 'c2' | 'c3' | 'c4'
 
 export type ClaimBody = {
@@ -308,6 +327,10 @@ export type DerivationRef = {
 
 export type DerivationTargetKind =
   'evidence_record' | 'source' | 'source_anchor' | 'artifact' | 'material_file'
+
+export type DisplayNameBody = {
+  display_name: string
+}
 
 export type Event = {
   schema_version?: number
@@ -529,6 +552,20 @@ export type InterruptedResolveBody = {
   expected_sha256: string
 }
 
+export type InviteBody = {
+  role?: 'owner' | 'member'
+  expires_in_hours?: number
+}
+
+export type InviteResponse = {
+  code: string
+  role: string
+  organization_id: string
+  organization_display_name: string
+  expires_at: string
+  revoked: boolean
+}
+
 export type IssueData = {
   issue_id: string
   project_id: string
@@ -579,6 +616,10 @@ export type IssueStatusUpdate = {
   issue: IssueData
 }
 
+export type JoinBody = {
+  invite_code: string
+}
+
 export type JsonValue = unknown
 
 export type MeetingHit = {
@@ -618,6 +659,10 @@ export type NormalizationProfile =
   | 'nfkc_whitespace_collapsed_ligatures'
   | 'word_boundaries_removed'
 
+export type OkResponse = {
+  ok?: boolean
+}
+
 export type Operation = {
   schema_version?: number
   operation_id?: RawId
@@ -641,6 +686,12 @@ export type OperationState =
   | 'failed'
   | 'uncertain'
 
+export type OrganizationResponse = {
+  organization_id: string
+  display_name: string
+  role: string
+}
+
 export type PaperProjectListed = {
   project_id: string
   workspace_id: string
@@ -649,10 +700,26 @@ export type PaperProjectListed = {
   created_at: string
 }
 
+export type PasswordChangeBody = {
+  current_password: string
+  new_password: string
+}
+
 export type PlanStage = {
   stage: RoundStage
   status: StageStatus
   blocked_reason?: string | null
+}
+
+export type PolicyResponse = {
+  password_min_length: number
+  password_max_length: number
+  code_length: number
+  code_lifetime_minutes: number
+  resend_cooldown_seconds: number
+  max_code_attempts: number
+  idle_timeout_minutes: number
+  absolute_lifetime_days: number
 }
 
 export type PptDeckIngested = {
@@ -744,6 +811,12 @@ export type RawSourceId = string
 
 export type RecordVerificationBody = {
   check: CheckKind
+}
+
+export type RecoveryBody = {
+  challenge_id: string
+  code: string
+  new_password: string
 }
 
 export type RefusalBody = {
@@ -1202,6 +1275,35 @@ export type SessionInfo = {
   path: string
 }
 
+export type SessionIssuedResponse = {
+  token: string | null
+  account: AccountResponse
+}
+
+export type SessionResponse = {
+  session_id: string
+  stay_signed_in: boolean
+  created_at: string
+  idle_expires_at: string
+  absolute_expires_at: string
+}
+
+export type SignInBody = {
+  destination: string
+  password: string
+  stay_signed_in?: boolean
+}
+
+export type SignUpBody = {
+  challenge_id: string
+  code: string
+  display_name: string
+  password: string
+  organization_name?: string | null
+  invite_code?: string | null
+  stay_signed_in?: boolean
+}
+
 export type Source = {
   schema_version?: number
   source_id: string
@@ -1399,6 +1501,11 @@ export type ValidationError = {
   type: string
   input?: unknown
   ctx?: Record<string, never>
+}
+
+export type VerificationBody = {
+  destination: string
+  purpose: 'signup' | 'recovery'
 }
 
 export type VerificationRecord = {

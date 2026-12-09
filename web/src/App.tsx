@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 
 import { Workbench } from './app/Workbench'
+import { AccountsRoot } from './accounts/AccountsRoot'
 
 /**
  * The workbench.
@@ -10,5 +11,9 @@ import { Workbench } from './app/Workbench'
  * drawn.
  */
 export function App(): JSX.Element {
-  return <Workbench />
+  return (
+    <AccountsRoot>
+      <Workbench />
+    </AccountsRoot>
+  )
 }

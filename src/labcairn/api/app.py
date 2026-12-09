@@ -118,6 +118,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -125,6 +126,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from labcairn.accounts.mail import Mailer, mailer_from_environment
+from labcairn.accounts.service import AccountRefusedError
+from labcairn.api.accounts_routes import router as accounts_router
 from labcairn.api.bind import (
     DEFAULT_BIND_HOST,
     DEFAULT_BIND_PORT,
@@ -254,6 +258,8 @@ def create_app(
     role_runs: RoleRunBackend | None = None,
     stage_work: StageWork | None = None,
     static_dir: Path | None = None,
+    accounts_mailer: Mailer | None = None,
+    accounts_clock: Callable[[], datetime] | None = None,
 ) -> FastAPI:
     """The service, bound to a task.
 
@@ -317,7 +323,15 @@ def create_app(
     app.state.model_suggestions = model_suggestions
     app.state.role_runs = role_runs
     app.state.stage_work = stage_work
+    #: The account mailer. Without configuration this is a capturing mailer:
+    #: a service that was not told how to send mail sends none, and a
+    #: development run exercises the same path a test does.
+    app.state.accounts_mailer = (
+        accounts_mailer if accounts_mailer is not None else mailer_from_environment()
+    )
+    app.state.accounts_clock = accounts_clock
     app.include_router(router)
+    app.include_router(accounts_router)
     _install_guards(app)
     _install_refusal_handlers(app)
     _mount_workbench(app, static_dir)
@@ -335,6 +349,7 @@ def contract_app() -> FastAPI:
     """
     app = _base_app()
     app.include_router(router)
+    app.include_router(accounts_router)
     return app
 
 
@@ -449,6 +464,15 @@ def _install_refusal_handlers(app: FastAPI) -> None:
     async def _refused(request: Request, error: ApplicationRefusedError) -> JSONResponse:
         del request
         return refusal_response(error, LAYER_REFUSAL_STATUS)
+
+    @app.exception_handler(AccountRefusedError)
+    async def _account_refused(request: Request, error: AccountRefusedError) -> JSONResponse:
+        """An account rule's refusal, in the same two fields as every other."""
+        del request
+        return JSONResponse(
+            status_code=error.status,
+            content={"reason": error.reason, "detail": error.detail},
+        )
 
 
 def _mount_workbench(app: FastAPI, static_dir: Path | None) -> None:

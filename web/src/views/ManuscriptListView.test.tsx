@@ -44,20 +44,6 @@ function theCard(): HTMLElement {
   return screen.getByRole('article')
 }
 
-/** The rows of the other manuscripts, by the region they are drawn in. */
-function theRows(): HTMLElement {
-  return within(screen.getByRole('region', { name: TEXT.manuscripts.title })).getByRole('list')
-}
-
-/** The row of another manuscript, by its name. */
-function theRow(title: string): HTMLElement {
-  const row = within(theRows()).getByText(title).closest('li')
-  if (row === null) {
-    throw new Error(`the list draws no row for ${title}`)
-  }
-  return row
-}
-
 /** The sample round's opinion at a position, asserted present. */
 function opinionAt(position: number): ReviewOpinion {
   const opinion = fixtureOpinions.opinions[position]
@@ -92,7 +78,9 @@ describe('the open manuscript', () => {
     expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
     const card = theCard()
     expect(
-      within(card).getByRole('heading', { name: 'What the sediment record says about the winter' }),
+      await within(card).findByRole('heading', {
+        name: 'What the sediment record says about the winter',
+      }),
     ).toBeInTheDocument()
     expect(card).toHaveTextContent(TEXT.manuscripts.opinions(5))
     expect(card).toHaveTextContent(TEXT.manuscripts.lastChanged('2026-10-20'))
@@ -106,7 +94,7 @@ describe('the open manuscript', () => {
     await screen.findByRole('heading', { name: TEXT.manuscripts.title })
 
     const card = theCard()
-    expect(within(card).getByText(TEXT.manuscripts.nextComment)).toBeInTheDocument()
+    expect(await within(card).findByText(TEXT.manuscripts.nextComment)).toBeInTheDocument()
     expect(within(card).getByText(opinionAt(0).comment_text)).toBeInTheDocument()
   })
 
@@ -148,7 +136,7 @@ describe('the open manuscript', () => {
     )
     render(<App />)
 
-    const card = theCard()
+    const card = await screen.findByRole('article')
     expect(await within(card).findByText(TEXT.manuscripts.allDecided(5))).toBeInTheDocument()
     expect(within(card).getByText(TEXT.manuscripts.allHandled)).toBeInTheDocument()
     // A row that asks a reader to look at nothing is noise, so it is not
@@ -175,7 +163,7 @@ describe('the open manuscript', () => {
     }
     render(<App />)
 
-    const card = theCard()
+    const card = await screen.findByRole('article')
     expect(await within(card).findByText(TEXT.manuscripts.failedSuggest)).toBeInTheDocument()
     expect(within(card).getByText('the provider refused every request.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: TEXT.manuscripts.failed(1) })).toBeInTheDocument()
@@ -202,7 +190,10 @@ describe('the other manuscripts', () => {
     render(<App />)
     await screen.findByRole('heading', { name: TEXT.manuscripts.title })
 
-    const row = theRow('The second manuscript')
+    const row = (
+      await screen.findByText('The second manuscript', { selector: '.manuscripts__row-name' })
+    ).closest('li')
+    if (row === null) throw new Error('the second manuscript has no row')
     expect(within(row).getByText(TEXT.manuscripts.lastChanged('2026-10-21'))).toBeInTheDocument()
     // The service names no opinions for a manuscript it is not bound to, so
     // the row claims no count and no standing.
@@ -214,12 +205,7 @@ describe('the other manuscripts', () => {
     withSecondManuscript()
     render(<App />)
 
-    fireEvent.click(
-      within(await screen.findByRole('region', { name: TEXT.manuscripts.title })).getByRole(
-        'button',
-        { name: TEXT.manuscripts.open },
-      ),
-    )
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.manuscripts.open }))
 
     expect(
       await within(theCard()).findByRole('heading', { name: 'The second manuscript' }),
@@ -328,11 +314,14 @@ describe('where the numbers come from', () => {
     expect(note).not.toHaveTextContent(TEXT.manuscripts.sampleNote.roundUnread)
   })
 
-  it('says only that the page is still reading before the first read has landed', () => {
+  it('says only that the page is still reading before the first read has landed', async () => {
+    // The review read is held open so the state is a fact rather than a race
+    // against the test runner; the account gate mounts the page first, and
+    // the page's own note says what it is doing while it waits.
+    fake.reviewReadDelayMs = 60
     render(<App />)
+    await screen.findByRole('heading', { name: TEXT.manuscripts.title })
 
-    // No await: nothing has been read yet, and the page is already drawing
-    // the sample's counts.
     expect(theNote().textContent).toBe(
       TEXT.manuscripts.sampleNote.sentence(TEXT.manuscripts.sampleNote.reading),
     )

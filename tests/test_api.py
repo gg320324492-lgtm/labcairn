@@ -1309,6 +1309,25 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         # propose-only by construction.
         "POST /conversations",
         "POST /conversations/{conversation_id}/messages",
+        # The account system (Phase 5, workstream 5.1). Four of these are
+        # the no-account routes a signed-out reader must be able to reach --
+        # asking for a code, signing up with it, signing in, and resetting a
+        # forgotten password -- and they sit behind the *service* token the
+        # guard requires of every mutation. The rest are the account's own
+        # writes, and each authenticates the person's session and is scoped
+        # to the caller's organization.
+        "POST /accounts/verifications",
+        "POST /accounts/verifications/{challenge_id}/resend",
+        "POST /accounts/signup",
+        "POST /accounts/signin",
+        "POST /accounts/recover",
+        "PATCH /accounts/me",
+        "POST /accounts/me/password",
+        "POST /accounts/me/session/extend",
+        "POST /accounts/me/join",
+        "POST /accounts/signout",
+        "POST /organizations/invites",
+        "DELETE /organizations/invites/{code}",
     }
 
 
