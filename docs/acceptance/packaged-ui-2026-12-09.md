@@ -95,13 +95,42 @@ Re-read twice:
 The rebuilt installation is left installed at
 `E:/labcairn-local/install/packaged-ui-20261209b`.
 
-## 5. What this does not claim
+## 5. The export re-tested in the packaged app
+
+The apply screen drew the round's summary and four deliverable cards; this
+walk applied the round again (the apply button pressed, the four export
+controls appeared as the export control) and clicked all four. The page builds a Blob
+and clicks a download anchor; the probe replaced `URL.createObjectURL` and
+the anchor's click, read each Blob and computed its SHA-256 — the OS save
+dialog never opens, and the bytes the page would hand the browser are what
+is measured.
+
+| deliverable | bytes | sha256 |
+|---|---|---|
+| marked draft | 12,433,956 | `13bf32eb0489470f4527cdc3387972f683be44440f3c047e8ca2dab661dfd3f5` |
+| clean draft | 12,433,252 | `38eb1186986805773ed0c0c500966eb1e2438c7dbaf5d17ffdb30f9311d86e3e` |
+| response table | 2,671 | `ac949c19ee83c4e854e41d5929004537aa996a7ad96ebb9548e3ab266859ab3f` |
+| quality report | 3,449 | `56716e4e5d6ba0370e7aca7470f87a058903e77f5096c4a89b723db373af9de0` |
+
+The two drafts are **byte-identical** to the digests the 2026-12-09 fix
+record measured for the same round; the two markdown deliverables have the
+same sizes but different digests because this walk re-applied the round (a
+new output version), and those documents are the round's current output.
+The four sizes are the round's, not the sample's. After the clicks each
+control read as the export-again control — the row's exported state.
+
+**One measured detail, not fixed here.** The two drafts' download names are
+both `published.bin` — the tail of their `relative_path` — so a browser
+save would keep them apart by renaming the second. The screen distinguishes
+the two by their own labels.
+
+## 6. What this does not claim
 
 - **Not a usability judgement.** The screenshot is one window; G1-2..G1-4
   were signed on their own record and this walk does not re-judge them.
 - **Not a fresh-workspace walk.** The workspace was a copy of the fix
   walk's; import was not exercised.
-- **The export itself was not clicked in the packaged app**; the banner's export sentence was fixed and its note re-read (sections 3 and 4).
+- **The saved file on disk was not written.** The export bytes were captured at the page's Blob (the four digests in section 5); the OS save path, its file names and the browser's rename of the second `published.bin` were not exercised.
 - **No code signing.** The build printed "no code signing certificate
   configured".
 - **The installer is not published.** The previous installation was

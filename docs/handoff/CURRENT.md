@@ -157,7 +157,9 @@
   student-participant condition stated as not met literally. The verdict
   lines and the slots' cells stay PENDING — the skeleton writes no result,
   and its guards hold that open. G2-3's record carries the matching
-  pointer.
+  pointer. **Landed as `826337da`** (PR #259, with the packaged
+  rebuild and the apply note fix); the witness ledger from
+  `a82778b9` reports none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure
