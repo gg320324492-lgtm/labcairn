@@ -179,6 +179,7 @@ def _build_docx(
     insertions: tuple[tuple[str, str], ...] = (),
     deletions: tuple[tuple[str, str], ...] = (),
     comments: tuple[tuple[str, str, str], ...] = (),
+    anchor_comments: bool = True,
     custom_properties: tuple[str, ...] = (),
 ) -> Path:
     """A document whose parts are written out one by one.
@@ -187,7 +188,7 @@ def _build_docx(
     parts the tool reads, and nothing else. The tool reads the archive, so
     that is what a witness of the tool needs.
     """
-    comment_ids = tuple(comment_id for comment_id, _, _ in comments)
+    comment_ids = tuple(comment_id for comment_id, _, _ in comments) if anchor_comments else ()
     parts: dict[str, str] = {
         "word/document.xml": _document_xml(paragraphs, insertions, deletions, comment_ids),
         "docProps/core.xml": _core_xml(creator, last_modified_by),
@@ -527,3 +528,182 @@ def test_the_report_says_how_big_each_visible_text_is(tmp_path: Path) -> None:
     facts = _facts(items, "B-3")
     assert facts["visible_text_characters_copy"] > 0
     assert facts["visible_text_characters_copy"] == facts["visible_text_characters_original"]
+
+
+# ---------------------------------------------------------------------------
+# B-1's provision for annotated derivatives
+# ---------------------------------------------------------------------------
+#
+# The G2-3 run sent a derivative of the registered copy: the registered bytes
+# plus a comment layer that is the round's own opinions.  B-1's original check
+# -- the two comment counts match -- fails on it by construction, and it
+# should, because the check is about a copy of the advisor's file.  The
+# provision decides the derivative instead: everything outside the comments is
+# the registered copy's own, and the comments are the round's opinions (role
+# labels, anchored, no contact or identifier shape in a body).  Each test
+# below names the mutation that would make it red.
+
+
+def _derivative_pair(tmp_path: Path, **copy_kwargs: Any) -> tuple[Path, Path]:
+    """A registered copy and a derivative of it, built from the same parts."""
+    base = _build_docx(
+        tmp_path / "registered.docx",
+        paragraphs=("first paragraph", "second paragraph"),
+        insertions=(("advisor", "an inserted sentence"),),
+    )
+    copy_kwargs.setdefault("comments", (("0", "advisor", "a round opinion"),))
+    derivative = _build_docx(
+        tmp_path / "derivative.docx",
+        paragraphs=("first paragraph", "second paragraph"),
+        insertions=(("advisor", "an inserted sentence"),),
+        **copy_kwargs,
+    )
+    return base, derivative
+
+
+def test_a_derivative_whose_comment_layer_is_the_round_s_passes_item_b1(
+    tmp_path: Path,
+) -> None:
+    """The provision passes when the base is unchanged and the opinions are clean.
+
+    Red by: the provision refusing a derivative that meets every one of its
+    parts, or reading the base as the copy.
+    """
+    base, derivative = _derivative_pair(tmp_path)
+    base_measurement = check.measure(base)
+    items = check.judge(
+        base_measurement,
+        check.measure(derivative),
+        derivative_of=base_measurement,
+    )
+    assert _verdicts(items)["B-1"] == "pass"
+    facts = _facts(items, "B-1")
+    assert facts["opinions_added"] == 1
+    assert facts["comment_count_registered_copy"] == 0
+    assert facts["comment_bodies_with_a_contact_or_identifier_shape"] == 0
+
+
+def test_b1_without_the_derivative_provision_still_fails_the_derivative(tmp_path: Path) -> None:
+    """The amendment does not weaken B-1 for a copy of the advisor's file.
+
+    The same derivative that passes under the provision still fails B-1's
+    original count match when no base is named, and the registered copy still
+    passes that match for its own reason.
+
+    Red by: the tool deciding the derivative rule without being asked for it,
+    or the count match no longer being read.
+    """
+    base, derivative = _derivative_pair(tmp_path)
+    derivative_items = check.judge(check.measure(base), check.measure(derivative))
+    assert _verdicts(derivative_items)["B-1"] == "fail"
+    assert _facts(derivative_items, "B-1")["comment_count_original"] == 0
+    assert _facts(derivative_items, "B-1")["comment_count_copy"] == 1
+
+    registered = check.measure(
+        _build_docx(tmp_path / "plain.docx", paragraphs=("first paragraph",))
+    )
+    registered_items = check.judge(registered, registered)
+    assert _verdicts(registered_items)["B-1"] == "pass"
+
+
+def test_a_derivative_whose_non_comment_layer_differs_fails_item_b1(tmp_path: Path) -> None:
+    """An addition outside the comment layer is not a derivative of the base.
+
+    Red by: the provision passing a copy whose visible text or revision counts
+    are not the registered copy's own.
+    """
+    base, _ = _derivative_pair(tmp_path)
+    changed = _build_docx(
+        tmp_path / "changed.docx",
+        paragraphs=("first paragraph", "second paragraph", "a sentence nobody added"),
+        insertions=(("advisor", "an inserted sentence"),),
+        comments=(("0", "advisor", "a round opinion"),),
+    )
+    base_measurement = check.measure(base)
+    items = check.judge(
+        base_measurement,
+        check.measure(changed),
+        derivative_of=base_measurement,
+    )
+    assert _verdicts(items)["B-1"] == "fail"
+    facts = _facts(items, "B-1")
+    assert facts["visible_text_matches_the_registered_copy"] is False
+    assert facts["non_comment_layer_matches_the_registered_copy"] is False
+
+
+def test_a_derivative_whose_comment_author_is_a_person_fails_item_b1(tmp_path: Path) -> None:
+    """The round's opinions carry role labels, never a person's name.
+
+    Red by: the provision accepting a comment author that is not a role
+    label.
+    """
+    base, derivative = _derivative_pair(
+        tmp_path,
+        comments=(("0", "Ada Lovelace", "a round opinion"),),
+    )
+    base_measurement = check.measure(base)
+    items = check.judge(
+        base_measurement,
+        check.measure(derivative),
+        derivative_of=base_measurement,
+    )
+    assert _verdicts(items)["B-1"] == "fail"
+    assert _facts(items, "B-1")["comment_authors_are_role_labels"] is False
+
+
+def test_a_derivative_whose_comment_body_carries_a_contact_shape_fails_item_b1(
+    tmp_path: Path,
+) -> None:
+    """A body with an address shape is not an opinion the round may send.
+
+    Red by: the provision accepting a body that carries an e-mail address, a
+    project-number pattern or a numbered street address.
+    """
+    base, derivative = _derivative_pair(
+        tmp_path,
+        comments=(("0", "advisor", "write to ada@example.org"),),
+    )
+    base_measurement = check.measure(base)
+    items = check.judge(
+        base_measurement,
+        check.measure(derivative),
+        derivative_of=base_measurement,
+    )
+    assert _verdicts(items)["B-1"] == "fail"
+    assert _facts(items, "B-1")["comment_bodies_with_a_contact_or_identifier_shape"] == 1
+
+
+def test_a_derivative_whose_comment_is_not_anchored_fails_item_b1(tmp_path: Path) -> None:
+    """An unanchored comment is not an opinion about a passage.
+
+    Red by: the provision accepting a comment with no range marker in the
+    document.
+    """
+    base, derivative = _derivative_pair(tmp_path, anchor_comments=False)
+    base_measurement = check.measure(base)
+    items = check.judge(
+        base_measurement,
+        check.measure(derivative),
+        derivative_of=base_measurement,
+    )
+    assert _verdicts(items)["B-1"] == "fail"
+    assert _facts(items, "B-1")["all_comments_anchored"] is False
+
+
+def test_a_copy_that_is_the_registered_copy_itself_fails_the_derivative_rule(
+    tmp_path: Path,
+) -> None:
+    """Naming the copy as its own base is not a derivative reading.
+
+    Red by: the provision passing a copy because its layers trivially equal
+    their own.
+    """
+    base, _ = _derivative_pair(tmp_path)
+    base_measurement = check.measure(base)
+    items = check.judge(
+        base_measurement,
+        base_measurement,
+        derivative_of=base_measurement,
+    )
+    assert _verdicts(items)["B-1"] == "fail"
+    assert _facts(items, "B-1")["copy_differs_from_the_registered_copy"] is False

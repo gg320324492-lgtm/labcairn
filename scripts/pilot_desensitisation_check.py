@@ -32,7 +32,13 @@ Usage::
 
     python scripts/pilot_desensitisation_check.py \\
         --copy <path> --original <path> [--outline <path>] \\
+        [--derivative-of <the registered copy>] \\
         [--pseudonym NAME] [--json OUT.json]
+
+With ``--derivative-of`` the copy is read as an annotated derivative of a
+registered copy, and item B-1 is decided by the checklist's derivative
+provision (the comment layer is the round's opinions; everything outside it
+is the registered copy's own).  Without it B-1 is the original count match.
 
 The ``--outline`` argument is the heading outline exported from the copy (the
 same file the registration tool hashes); without it item B-3 is decided from
@@ -108,6 +114,17 @@ PROJECT_NUMBER = re.compile(
     re.IGNORECASE,
 )
 
+#: A street-address-shaped string in a comment body.  Like ``EMAIL`` and
+#: ``PROJECT_NUMBER`` this is a search: a miss is reported as a miss, never
+#: as a verdict.  It catches the numbered-street form and nothing else, which
+#: is the shape a comment body would carry if an address were pasted into it.
+ADDRESS = re.compile(
+    r"\b\d{1,6}\s+[A-Za-z][A-Za-z .'-]{1,40}?\s"
+    r"(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Lane|Ln\.?|Boulevard|Blvd\.?|"
+    r"Drive|Dr\.?|Court|Ct\.?|Place|Pl\.?|Way)\b",
+    re.IGNORECASE,
+)
+
 #: The role-label shape a pseudonym takes: a short label, not a sentence.
 PSEUDONYM = re.compile(r"^[A-Za-z][A-Za-z0-9 ._-]{0,39}$")
 
@@ -131,6 +148,7 @@ class Measurement:
     comment_count: int
     comment_authors: tuple[str, ...]
     comment_text_chars: int
+    comment_texts: tuple[str, ...]
     comment_anchored: int
     outline: tuple[str, ...]
     visible_text: str
@@ -293,6 +311,7 @@ def measure(path: Path) -> Measurement:
     comment_count = 0
     comment_authors: set[str] = set()
     comment_text = 0
+    comment_texts: list[str] = []
     comment_anchored = 0
     if comments is not None:
         root = ElementTree.fromstring(comments)
@@ -302,7 +321,9 @@ def measure(path: Path) -> Measurement:
             author = node.get(f"{W}author")
             if author is not None:
                 comment_authors.add(author)
-            comment_text += len(_text_of(node))
+            body = _text_of(node)
+            comment_text += len(body)
+            comment_texts.append(body)
             comment_id = node.get(f"{W}id", "")
             if comment_id in anchored:
                 comment_anchored += 1
@@ -320,6 +341,7 @@ def measure(path: Path) -> Measurement:
         comment_count=comment_count,
         comment_authors=tuple(sorted(comment_authors)),
         comment_text_chars=comment_text,
+        comment_texts=tuple(comment_texts),
         comment_anchored=comment_anchored,
         outline=tuple(outline),
         visible_text=visible,
@@ -371,8 +393,15 @@ def judge(
     original_outline: tuple[str, ...] | None = None,
     material_id: str | None = None,
     registration: dict[str, Any] | None = None,
+    derivative_of: Measurement | None = None,
 ) -> list[Item]:
-    """Turn two measurements into the checklist's items and their verdicts."""
+    """Turn two measurements into the checklist's items and their verdicts.
+
+    When ``derivative_of`` names the registered copy an annotated derivative
+    was made from, item B-1 is decided by the derivative provision below
+    instead of by the count match.  Every other item still reads the copy
+    against the advisor's original.
+    """
     items: list[Item] = []
     states = {
         name: _property_state(copy.properties.get(name, ""), pseudonym)
@@ -530,21 +559,24 @@ def judge(
         )
     )
 
-    same_comments = original.comment_count == copy.comment_count
-    items.append(
-        Item(
-            item="B-1",
-            title="Advisor annotations",
-            verdict="pass" if same_comments else "fail",
-            facts={
-                "comment_count_original": original.comment_count,
-                "comment_count_copy": copy.comment_count,
-                "anchored_comments_in_copy": copy.comment_anchored,
-                "spot_check_of_three_anchors": "undecided",
-            },
-            human="the spot-check of three anchors is read by a person",
+    if derivative_of is None:
+        same_comments = original.comment_count == copy.comment_count
+        items.append(
+            Item(
+                item="B-1",
+                title="Advisor annotations",
+                verdict="pass" if same_comments else "fail",
+                facts={
+                    "comment_count_original": original.comment_count,
+                    "comment_count_copy": copy.comment_count,
+                    "anchored_comments_in_copy": copy.comment_anchored,
+                    "spot_check_of_three_anchors": "undecided",
+                },
+                human="the spot-check of three anchors is read by a person",
+            )
         )
-    )
+    else:
+        items.append(_derivative_b1(copy, derivative_of, role_labels))
 
     revision_equal = original.revision_counts == copy.revision_counts
     items.append(
@@ -725,6 +757,95 @@ def judge(
         )
     )
     return items
+
+
+def _derivative_b1(
+    copy: Measurement,
+    base: Measurement,
+    role_labels: tuple[str, ...],
+) -> Item:
+    """B-1's provision for an annotated derivative.
+
+    The provision is a rule about *where the comments came from*, and every
+    part of it is a machine reading.  The derivative's layer outside the
+    comments must be the registered copy's own bytes: same visible text,
+    same revision counts, same built-in properties, same header and footer
+    text, same paragraph count and -- when both outlines were exported --
+    the same heading outline.  On top of that layer the comments must be
+    the round's opinions: at least one of them, every author a role label,
+    every comment anchored, and no comment body carrying an e-mail address,
+    a project-number pattern or a numbered street address.
+    """
+    same_visible_text = copy.visible_text == base.visible_text
+    same_revisions = copy.revision_counts == base.revision_counts
+    same_properties = all(
+        copy.properties.get(name, "") == base.properties.get(name, "")
+        for name in BUILTIN_PROPERTIES
+    )
+    same_header_footer = copy.header_footer_text == base.header_footer_text
+    same_paragraphs = copy.paragraph_count == base.paragraph_count
+    same_outline = copy.outline == base.outline
+    not_the_base = copy.sha256 != base.sha256
+    opinions_added = copy.comment_count - base.comment_count
+    has_opinions = opinions_added >= 1
+    authors_are_role_labels = _authors_replaced(copy.comment_authors, role_labels)
+    all_anchored = copy.comment_anchored == copy.comment_count
+    bodies_with_contact_or_identifier = sum(
+        1
+        for body in copy.comment_texts
+        if EMAIL.search(body) or PROJECT_NUMBER.search(body) or ADDRESS.search(body)
+    )
+    bodies_clean = bodies_with_contact_or_identifier == 0
+
+    parts = [
+        same_visible_text,
+        same_revisions,
+        same_properties,
+        same_header_footer,
+        same_paragraphs,
+        not_the_base,
+        has_opinions,
+        authors_are_role_labels,
+        all_anchored,
+        bodies_clean,
+        same_outline,
+    ]
+    return Item(
+        item="B-1",
+        title="Advisor annotations (annotated derivative)",
+        verdict="pass" if all(parts) else "fail",
+        facts={
+            "derivative_rule": "B-1 provision for annotated derivatives",
+            "comment_count_registered_copy": base.comment_count,
+            "comment_count_copy": copy.comment_count,
+            "opinions_added": opinions_added,
+            "non_comment_layer_matches_the_registered_copy": (
+                same_visible_text
+                and same_revisions
+                and same_properties
+                and same_header_footer
+                and same_paragraphs
+                and same_outline
+            ),
+            "visible_text_matches_the_registered_copy": same_visible_text,
+            "revision_counts_match_the_registered_copy": same_revisions,
+            "built_in_properties_match_the_registered_copy": same_properties,
+            "header_and_footer_text_matches_the_registered_copy": same_header_footer,
+            "paragraph_count_matches_the_registered_copy": same_paragraphs,
+            "heading_outline_matches_the_registered_copy": same_outline,
+            "copy_differs_from_the_registered_copy": not_the_base,
+            "comment_authors_are_role_labels": authors_are_role_labels,
+            "all_comments_anchored": all_anchored,
+            "comment_bodies_with_a_contact_or_identifier_shape": (
+                bodies_with_contact_or_identifier
+            ),
+            "spot_check_of_three_anchors": "undecided",
+        },
+        human=(
+            "the spot-check of three anchors is read by a person; the tool "
+            "decides the provision's machine parts"
+        ),
+    )
 
 
 def _property_verdict(state: str) -> str:
@@ -955,6 +1076,14 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="the registration record to read D-1..D-6 from",
     )
+    parser.add_argument(
+        "--derivative-of",
+        default=None,
+        help=(
+            "the registered copy this copy is an annotated derivative of; "
+            "item B-1 is then decided by the checklist's derivative provision"
+        ),
+    )
     parser.add_argument("--json", default=None, help="where to write the report as JSON")
     parser.add_argument(
         "--require-signed",
@@ -987,6 +1116,7 @@ def main(argv: list[str] | None = None) -> int:
         original_outline = _read_outline(
             Path(arguments.original_outline) if arguments.original_outline else None
         )
+        derivative_of = measure(Path(arguments.derivative_of)) if arguments.derivative_of else None
     except CheckError as error:
         print(str(error))
         return 2
@@ -999,6 +1129,7 @@ def main(argv: list[str] | None = None) -> int:
         original_outline=original_outline,
         material_id=arguments.material_id,
         registration=registration,
+        derivative_of=derivative_of,
     )
     report = build_report(
         original,
