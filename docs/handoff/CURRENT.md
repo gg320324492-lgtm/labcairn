@@ -129,6 +129,17 @@
   findings rather than passed steps. **The batch merged as `5c8f5f8c`**
   (PR #256: 26 pass, 1 skipping, 0 fail); the witness ledger from
   `63c9f3b0` reports one added and none lost.
+- **G1-3 and G1-4 are fixed and merged** (2026-12-09, PR #257 ->
+  `3e2497e7`): the phase rail reads the round's own opinion rows and its
+  applied fact instead of the workspace-wide plan steps, and the
+  preview/apply/export bodies carry the round's own material address via a
+  new `GET /review/round`; the interface walk on a workspace copy completed
+  preview, apply and export with four deliverables, and the witnesses are
+  mutation-checked (walk and boundaries in
+  `docs/acceptance/LC-P4-PILOT-g1-3-g1-4-2026-12-09.md`). The round also
+  moved 23 anchors across 18 documents and two external-path ledger
+  entries, repaired from the witnesses' own readings. Witness ledger
+  `5c8f5f8c` -> `3e2497e7`: one added, none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure
