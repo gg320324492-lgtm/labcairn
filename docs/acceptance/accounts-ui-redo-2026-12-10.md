@@ -237,6 +237,13 @@ files classified as `product-vocabulary`. The totals in
 - **The shard anchor on `main`** names a commit that is not an ancestor of
   `main`; a runner re-measurement fixes both that and the accounts file's
   estimated cost.
+- **The landing merge.** After this branch was cut, `main` was re-anchored to
+  a runner measurement at `9d6a0427`. This branch does not carry that commit,
+  so its shard anchor test is still the red one of section 1. Merging `main`
+  in conflicts in `.github/ci-shards.json` and in the workflow's narration:
+  the merged file must keep the new anchor and costs, register
+  `tests/test_accounts_api.py` at a measured cost, and have its partition
+  regenerated, with the `together` defect above in mind.
 - **The record-citation test is red on `main`**, with sixteen findings in
   older records that cite revisions no branch contains. This branch adds
   none; the two accounts records cite no unpublished revision but this
