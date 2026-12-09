@@ -28,21 +28,40 @@ Han characters.
 
 ## 2. Workstreams, one card at a time
 
-### 5.1 Accounts and authentication
+### 5.1 Accounts and authentication (organization-based, owner's answers 2026-12-10)
 
-**Backend.** A user record (id, display name, avatar, credentials, created at),
-sessions (sign-in, sign-out, expiry), and the session boundary extended from the
-service token to the user session. Every mutating route authenticates; reads
-are scoped to the account's workspaces. Password handling should use a standard
-slow hash; no plaintext, no credential in logs.
+**The model: organizations, not a pre-created user list.** No account exists
+before the product runs; **the first user is any user** — they create an account
+in the frontend and choose (or create) their organization in the same flow.
+The organization's people then join by **invite code or another explicit
+channel**. For now **one account belongs to exactly one organization**; the
+model should allow multiple organizations per account later without a rewrite.
+Registration and recovery use **email, phone, or another common method with a
+verification code**, so the service needs an **email and/or SMS delivery
+channel** (the provider choice is open; see section 4).
 
-**Frontend.** The sign-in screen and the account screen — avatar, display name,
-password change, sign-out — plus the signed-in state in the top bar. The
-owner's word: design the avatar, the name, and the account/password screens.
+**Sessions.** Idle timeout **2 hours**, absolute lifetime **30 days**, and an
+opt-in "stay signed in on this device" control (owner's answer 2026-12-10).
 
-**Acceptance.** An account can be created, signed in, signed out; a password can
-be changed; an unauthenticated mutating request is refused with a witness; the
-screens exist in the light and dark themes.
+**Backend.** Organizations (id, display name, created at), accounts (id, display
+name, avatar, credentials, organization membership), invitations (code, expiry,
+role), verification codes and their delivery channel, sessions (sign-in,
+sign-out, expiry), and the session boundary extended from the service token to
+the user session. Every mutating route authenticates; reads are scoped to the
+account's organization. Password handling uses a standard slow hash; no
+plaintext, no credential in logs.
+
+**Frontend.** Sign-in and sign-up (first user: account + organization), the
+invite-join flow, and the account screen — avatar, display name, password
+change, sign-out — plus the signed-in state in the top bar. The owner's word:
+design the avatar, the name, and the account/password screens.
+
+**Acceptance.** The first user can create an account and an organization; a
+second person joins that organization by invite code; an account in two
+organizations is refused while the one-organization rule holds; verification
+codes are delivered and consumed; the session values above hold; an
+unauthenticated mutating request is refused with a witness; the screens exist in
+the light and dark themes.
 
 ### 5.2 Hosted backend alignment
 
@@ -101,14 +120,24 @@ order; each workstream is one card.
 
 ## 4. Open questions for the owner
 
-1. Account creation: open sign-up, invite-only, or administrator-created?
-2. Tenancy: one workspace per account, or shared team workspaces?
-3. Where the hosted store lives; data residency; backup and retention.
-4. Whether a Skill is private to its owner, shared with the account, or public
-   in the library; who may select whose style.
-5. Consent for distilling a mentor's style from their marked-up papers — the
+1. ~~Account creation~~ **Answered 2026-12-10:** self-serve; the first user
+   creates an account and their organization; others join by invite code;
+   one organization per account for now, multiple later; email/phone/other
+   with verification codes.
+2. ~~Account name and recovery~~ **Answered 2026-12-10:** an email address,
+   a phone number, or another common method, with verification codes; the
+   service needs a delivery channel.
+3. ~~Session lifetime~~ **Answered 2026-12-10:** idle 2 hours, absolute 30
+   days, opt-in "stay signed in on this device".
+4. **Which channel first** — email (SMTP provider) or SMS (which provider),
+   and who holds the credentials (service-side, outside the repository).
+5. Where the hosted store lives; data residency; backup and retention.
+6. Invite-code semantics: expiry, role granted on join, revocation.
+7. Whether a Skill is private to its owner, shared with the organization, or
+   public in the library; who may select whose style.
+8. Consent for distilling a mentor's style from their marked-up papers — the
    material and consent rules still apply to the hosted product.
-6. Which models the registry exposes first, and their quotas/pricing.
+9. Which models the registry exposes first, and their quotas/pricing.
 
 ## 5. What this plan does not claim
 
