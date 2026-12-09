@@ -69,13 +69,39 @@ its four deliverable cards were drawn. The banner's wording predates the
 G1-4 fix; whether it is stale is the owner's judgement, and this record
 does not decide it.
 
-## 4. What this does not claim
+## 4. The note's export sentence: fixed and re-read
+
+The note section 3 measured was fixed in the tree. `apply.dataSource.namedButSample`
+no longer says the exported files are the sample's bytes; it says the
+unanswered panels are the sample round's and that **the export is requested
+for this round's material address**. The `refused` note drops the same
+claim; the `sample` note keeps it, because there the apply body really is
+the sample round's.
+
+A witness holds it: `DeliveryCenterView.test.tsx`'s "does not claim the
+sample's bytes when the round is the service's" builds the named-but-sample
+state (the round list answers, the preview does not) and requires the note
+to carry the round-address sentence and not the sample-bytes one.
+Mutation-checked: restoring the old sentence reddens that test alone (one
+failure, twenty green).
+
+Re-read twice:
+
+| read | note |
+|---|---|
+| the tree's bundle served by the service on the walk workspace, `#/apply` | the round (`proj-agent-trial-2026-12-09 / ver-g1fix-walk2-2026-12-09`), the sample round (`proj-lc-p4-cap / ver-baseline-04`), **"exports are requested for this round's address"** |
+| the packaged app, rebuilt and installed from `E:/labcairn-local/dist/packaged-ui-20261209b` (354,706,638 B, sha256 `16f74153d7f2175dc1f04d7fcc03c00c3362eb5c1952d4d0262c457b1f974298`; **3,082 files**) | the same sentence, verbatim; graceful quit leaves 0 processes and the service port closed |
+
+The rebuilt installation is left installed at
+`E:/labcairn-local/install/packaged-ui-20261209b`.
+
+## 5. What this does not claim
 
 - **Not a usability judgement.** The screenshot is one window; G1-2..G1-4
   were signed on their own record and this walk does not re-judge them.
 - **Not a fresh-workspace walk.** The workspace was a copy of the fix
   walk's; import was not exercised.
-- **The banner's export sentence was not exercised** (section 3).
+- **The export itself was not clicked in the packaged app**; the banner's export sentence was fixed and its note re-read (sections 3 and 4).
 - **No code signing.** The build printed "no code signing certificate
   configured".
 - **The installer is not published.** The previous installation was

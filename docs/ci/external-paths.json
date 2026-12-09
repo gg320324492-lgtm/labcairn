@@ -1079,6 +1079,30 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261209",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-09.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261209b",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-09.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/dist/v0.1.0",
       "expectation": "present",
       "kind": "material",
@@ -1415,6 +1439,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/install/packaged-ui-20261209b",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-09.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/install/packaged-window-20261208c.png",
       "expectation": "present",
       "kind": "material",
@@ -1424,6 +1460,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/packaged-ui-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-window-20261209.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-09.md"
       ]
     },
     {
@@ -2155,6 +2203,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-08-review-2026-11-22-1.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/packaged-walk-20261209/ws",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-09.md"
       ]
     },
     {
