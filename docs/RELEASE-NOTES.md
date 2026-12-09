@@ -355,7 +355,7 @@ rather than inventing an empty log.
 one bound workspace plus four mutating consent routes; none selects a
 workspace. The CLI can.~~
 
-**Closed by `3b858d6`.** `POST /task/select` (`src/labcairn/api/routes.py:387` — `@router.post("/task/select", response_model=Health, tags=["task"])`)
+**Closed by `3b858d6`.** `POST /task/select` (`src/labcairn/api/routes.py:389` — `@router.post("/task/select", response_model=Health, tags=["task"])`)
 moves the workspace's `current_task` through a host-supplied port; the task is
 validated through the application layer before anything is written, and the
 route needs the session token like every other change. The CLI and the page are
@@ -838,13 +838,13 @@ than left for the next reader to find.**
    publishes a suggestion run's account"*. All three were true when the
    record was collected; **none of them is true of this tree.** `GET /events`
    is answered
-   (`src/labcairn/api/routes.py:915` — `@router.get("/events", response_model=EventStreamPage, tags=["events"])`),
+   (`src/labcairn/api/routes.py:917` — `@router.get("/events", response_model=EventStreamPage, tags=["events"])`),
    `serve` hands the app an event source
    (`src/labcairn/cli/commands.py:2879` — `event_source=StoreEventSource(),`),
    the workspace's rounds are named
-   (`src/labcairn/api/routes.py:1281` — `@router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])`),
+   (`src/labcairn/api/routes.py:1283` — `@router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])`),
    and the suggestion run's account is served
-   (`src/labcairn/api/routes.py:1518` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`).
+   (`src/labcairn/api/routes.py:1547` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`).
    **The slots stay `PENDING` because the trial has not run and the workspace
    the record was taken in held no material — not because the service still
    refuses.** A slot whose reason has expired must not be read as a defect
@@ -857,10 +857,10 @@ than left for the next reader to find.**
    centre ask it rather than naming a round themselves. **What has not
    happened is a pilot paper going through them.** The centre's apply still
    carries the sample binding's own material and consent-window arguments
-   (`web/src/views/deliveryRound.ts:31` — `The sample round, with the arguments the sample binding was built with.`);
+   (`web/src/views/deliveryRound.ts:30` — `The sample round, with the arguments the sample binding was built with.`);
    the fixture remains as a declared fallback for when the service does not
    answer
-   (`web/src/views/deliveryRound.ts:22` — `**The fixture stays, and it is a fallback.** When the service does not`);
+   (`web/src/views/deliveryRound.ts:22` — `**The fixture stays, and it is the whole fallback.** When the service`);
    and the only workspace any of this was exercised against is the synthetic
    one that holds *"no paper, no closed binding, no rule"*.
    *Evidence:* the workbench's own round reader, and the capability record.
@@ -868,7 +868,7 @@ than left for the next reader to find.**
    only in this batch.** Both were service gaps the eleventh batch's
    measurement found, and both are closed in this tree: the run's record is
    served by `GET /review/suggest/runs/{run_id}`
-   (`src/labcairn/api/routes.py:1518` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`),
+   (`src/labcairn/api/routes.py:1547` — `@router.get("/review/suggest/runs/{run_id}", response_model=ReviewSuggestRun, tags=["review"])`),
    and `serve` hands the app an event source
    (`src/labcairn/cli/commands.py:2879` — `event_source=StoreEventSource(),`).
    **What has not happened is a real run whose account was read back, or an
