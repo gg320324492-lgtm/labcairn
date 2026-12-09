@@ -88,6 +88,31 @@ the check is repeated until A-1…A-7 all pass on the same copy.
 | B-3 | Paper structure | Section numbering, headings, figure/table numbering, references — the deliverables must map onto the real paper's shape | Compare the heading outline of original and copy (same headings, same order, same levels); the outline match is the pass condition |
 | B-4 | Content needed by the loop | Abstract, body, figures/tables with captions, reference list | The copy's page/word counts are within a small delta of the original's (the delta equals only the removed A-items); no section body is blanked |
 
+**B-1 provision for annotated derivatives (added 2026-12-09).** B-1's
+check above is written for a copy of the advisor's file, and its pass
+condition is the count match. A copy that is instead an **annotated
+derivative** - a registered copy with a comment layer added, whose comments
+are the round's own opinions rather than the advisor's annotations - cannot
+pass that check, because the original has no comment layer to match. The
+derivative satisfies B-1 when every one of the following holds, and
+[`scripts/pilot_desensitisation_check.py`](../../scripts/pilot_desensitisation_check.py)
+decides them together when `--derivative-of <the registered copy>` is given:
+
+1. everything outside the comment layer is the registered copy's own: same
+   visible text, same revision counts, same heading outline, same built-in
+   property values, same header and footer text, same paragraph count;
+2. the copy differs from the registered copy (it is a derivative, not the
+   base itself), and it carries at least one comment beyond the base's count;
+3. every comment author is a role label (C-2);
+4. every comment is anchored (C-4);
+5. no comment body carries an e-mail address, a project-number pattern or a
+   numbered street address.
+
+B-1's spot-check of three anchors stays a person's reading. **The provision
+is not a second rule for a copy of the advisor's file:** without
+`--derivative-of`, B-1 is the count match above, unchanged, and the
+registered copy `pilot-paper-002` passes it for that reason.
+
 ## C. Format and trace handling
 
 | # | Item | Rule | Check (executable) |
