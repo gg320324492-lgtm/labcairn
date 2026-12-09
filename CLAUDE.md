@@ -157,6 +157,32 @@ workflow runs unfiltered, and `tests/test_no_reference_leakage.py` watches
 that. This is about **when a session starts a run**, not about what the gate
 checks.
 
+## Watching a run: a green run is not an event
+
+**The owner's rule, 2026-12-09, after the third time a session sat idle for
+hours over a run that had finished in minutes.** The CI monitor wakes a
+session only on **failure, merge conflict or a new review comment**. A run
+that **passes** produces no notification at all, so "wait for the CI" under
+that monitor alone is waiting for a message that is never sent: PR #255 sat
+three hours over a run that finished green in **7m42s**.
+
+**So a session that has pushed starts the watcher, and does not end its turn
+to wait.** `scripts/watch_ci.py` polls the checks, prints the tally when it
+moves, and **exits when nothing is pending** — the exit is the wake, and it
+fires green and red alike:
+
+```
+python scripts/watch_ci.py <pr> --repo <owner/repo>
+```
+
+Run it as a **background command** (one completion notification, the final
+line in its output), or under `Monitor` (each printed line becomes a
+notification, so a person sees progress). The watcher says the tally and
+the exit code says the outcome: **0** settled with nothing failing, **1**
+settled with a failure or cancellation, **2** the checks could not be read.
+**Do not report "waiting for CI" as a state the session will return from by
+itself** — nothing will call it back.
+
 ## The CI runs in shards, and the shard list is a hand-edited file
 
 **Changing a test file means re-measuring the shard costs.** The shard file

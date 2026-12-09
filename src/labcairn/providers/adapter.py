@@ -549,21 +549,33 @@ class PydanticAiModelProvider:
                 "was spent and the response is refused"
             )
 
+        # **Usage is read before the reply is classified, because a refusal
+        # does not un-spend the tokens.** A length-limited answer cost what it
+        # cost; reading the report after the refusal threw it away, and the
+        # 2026-12-08 run recorded the one authorised request's spend as 0
+        # (`LC-P4-PILOT-G2-3-real-run-2026-12-08.md` §4).
+        usage = self._usage_capture.report()
+
         # A length-limited reply is not a complete answer. Refuse it before any
         # artefact, blind packet or rating can carry the truncated text.
         finish_reason = getattr(upstream, "finish_reason", None)
         if finish_reason == "length" or (
             isinstance(finish_reason, str) and finish_reason.startswith("max_")
         ):
+            # The ledger records the spend the refusal cannot return. The
+            # provider answered, so the report is the provider's own — not an
+            # estimate — and the run's budget sees what it paid for.
+            self._ledger.record_usage(
+                input_tokens=usage.input_tokens, output_tokens=usage.output_tokens
+            )
             raise ProviderOutputTruncatedError(
                 # The ceiling is None when no run-level cap was configured and
                 # the cut came from the provider's own default; folding that
                 # unknown into a zero would be a usage fold.
                 max_output_tokens=self._max_output_tokens,
                 finish_reason=str(finish_reason),
+                usage=usage,
             )
-
-        usage = self._usage_capture.report()
         response = translate_response(upstream, usage=usage, transcript_step=step)
         self._ledger.record_usage(
             input_tokens=usage.input_tokens, output_tokens=usage.output_tokens

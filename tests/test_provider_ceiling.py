@@ -28,6 +28,7 @@ from labcairn.core.providers.protocol import ModelRequest
 from labcairn.core.providers.usage import Known
 from labcairn.providers.adapter import PydanticAiModelProvider
 from labcairn.providers.credentials import Credential, Protocol, ProviderSettings
+from labcairn.providers.errors import ProviderOutputTruncatedError
 from labcairn.providers.usage_capture import RecordingUsageCapture
 
 #: The class this file belongs to, declared so that nothing outside the
@@ -135,6 +136,49 @@ def test_a_misspelled_ceiling_key_is_still_refused() -> None:
 
 
 # --- the ceiling reaching the model call ----------------------------------
+
+
+def test_a_truncated_answers_spend_is_recorded_before_the_refusal() -> None:
+    """The tokens a cut-off answer cost are in the ledger and on the error.
+
+    **Why this is watched.** The refusal is correct — a truncated answer must
+    not become an artefact — but the call was paid for. On 2026-12-08 the
+    adapter read the provider's usage *after* it classified the truncation, so
+    the one authorised request's spend was recorded as 0
+    (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §4). The report is in hand
+    when the response arrives; reading it first costs nothing.
+
+    **What is asserted.** The error still raises with its ceiling and finish
+    reason, the ledger holds the provider's own counts, and the error carries
+    the same report so the run above can record it.
+
+    Red when: the usage read moves back below the finish-reason check.
+    """
+    endpoint = FakeEndpoint(
+        replies=(
+            Reply(
+                name="cut",
+                text="an answer cut off",
+                finish_reason="length",
+                usage_body={"input_tokens": 40, "output_tokens": 12000},
+            ),
+        )
+    )
+    provider = _adapter(endpoint, max_output_tokens=12000)
+
+    with pytest.raises(ProviderOutputTruncatedError) as raised:
+        provider.send(ModelRequest(prompt="hello"))
+
+    assert raised.value.max_output_tokens == 12000
+    assert raised.value.finish_reason == "length"
+    assert raised.value.usage is not None, (
+        "the report the response carried travels with the refusal"
+    )
+    assert raised.value.usage.output_tokens == Known(12000)
+
+    snapshot = provider.ledger_snapshot()
+    assert snapshot.input_tokens == Known(40), "the spend is in the run's ledger, not discarded"
+    assert snapshot.output_tokens == Known(12000)
 
 
 def test_the_ceiling_reaches_the_model_call() -> None:

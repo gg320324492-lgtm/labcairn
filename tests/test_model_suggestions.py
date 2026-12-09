@@ -83,6 +83,7 @@ from labcairn.core.ids import ApprovalId
 from labcairn.core.providers.protocol import ModelRequest, UsageReport
 from labcairn.core.providers.usage import Known, Unknown, UnknownReason
 from labcairn.papers.feedback import FeedbackEvent, list_feedback_events, record_feedback
+from labcairn.providers.errors import ProviderOutputTruncatedError
 from labcairn.providers.redaction import _SHAPES, PLACEHOLDER, Redactor
 from labcairn.runtime.operation import ApprovalState, compute_args_digest
 from labcairn.security.capabilities import (
@@ -632,6 +633,45 @@ def test_the_token_ceiling_is_checked_against_the_provider_s_own_report(
     assert run.tokens_measured == 6595
     assert run.tokens_estimated == 6595, "the run's token figure is the provider's report"
     assert run.token_origin == "measured"
+
+
+def test_a_truncated_answers_spend_is_measured_on_its_failed_entry(
+    commented: BindingFixture,
+) -> None:
+    """A refusal that carries the provider's report records the spend, not a zero.
+
+    **Why this is watched.** The adapter refuses a length-limited answer, and
+    it reads the provider's usage before it does — 2026-12-08 measured the
+    opposite: the spend of the one authorised request was recorded as 0
+    because the report was read after the refusal
+    (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §4). The failed entry is
+    where a reader looks for what an opinion cost, and it says *estimated 160*
+    for a call the provider priced at 6,595.
+
+    **What is asserted.** The entry for the refused opinion reports the
+    provider's own counts as measured, and its `detail` still names the
+    truncation — the spend is recorded *beside* the refusal, not instead of it.
+
+    Red when: ``_refused_usage`` stops reading the error's report, or the
+    adapter stops carrying it.
+    """
+    usage = UsageReport(input_tokens=Known(506), output_tokens=Known(6089))
+    transport = CapturingTransport(
+        error=ProviderOutputTruncatedError(
+            max_output_tokens=6089,
+            finish_reason="length",
+            usage=usage,
+        )
+    )
+    run = _run_real(commented, transport, run_id="run-truncated-usage")
+
+    failed = [entry for entry in run.requests if entry.outcome == "failed"]
+    assert failed, "the refusal is recorded as a failure, not papered over"
+    assert failed[0].detail == "provider_output_truncated"
+    assert failed[0].tokens_measured == 6595, (
+        "the provider reported this call's usage and the entry must carry it"
+    )
+    assert run.tokens_measured >= 6595, "the run's account holds what the call cost"
 
 
 def test_a_run_whose_provider_reported_nothing_is_recorded_as_an_estimate(

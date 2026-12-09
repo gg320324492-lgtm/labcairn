@@ -3043,6 +3043,7 @@ def _real_suggestion_backend(
         real_transport=transport,
         grants=grants,
         destination=record["destination"],
+        subject_ref=record["subject_ref"],
     )
 
 

@@ -1477,7 +1477,7 @@ def post_review_suggest(
         approvals=parse_approval_ids(body.approval_ids),
         grants=() if backend is None else backend.grants,
         destination="" if backend is None else backend.destination,
-        subject_ref=body.project_id,
+        subject_ref="" if backend is None else backend.subject_ref,
         config=SuggestionLoopConfig(
             max_requests=body.max_requests,
             max_tokens=body.max_tokens,

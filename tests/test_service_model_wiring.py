@@ -71,6 +71,14 @@ DESTINATION = "api.pilot-provider.example"
 #: The subject the record names — the project the suggestions are made for.
 SUBJECT_REF = "proj-binding"
 
+#: A subject a signed record names instead: the material pointer, not the
+#: project id. ``may_use`` matches ``grant.subject_ref == subject_ref``
+#: exactly, so the two are not interchangeable — and the 2026-12-08 run
+#: measured what happens when the route substitutes one for the other
+#: (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §7: 0 requests, every
+#: opinion ``consent_no_grant``, 5 approvals unspent).
+MATERIAL_SUBJECT_REF = "pilot/LC-P4-PILOT/desensitised-copy"
+
 #: The credential variable the provider entry names. Set for the tests that
 #: wire a backend; deliberately unset everywhere else.
 CREDENTIAL_ENV = "LABCAIRN_TEST_ONLY_KEY"
@@ -296,6 +304,122 @@ def test_a_real_run_through_the_route_reaches_the_wired_transport(
     assert run.suggestions_recorded == 0, "an unchanged passage is an honest empty set"
     for request in wired_backend:
         assert "Prof. Lin" not in request.prompt, "the request is desensitised"
+
+
+def test_the_route_spends_an_approval_whose_subject_is_not_the_project_id(
+    fixture: Any,
+    workspace: Path,
+    wired_backend: list[ModelRequest],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The subject the grant names is the record's, not the caller's project id.
+
+    **The defect this closes.** ``POST /review/suggest`` passed
+    ``subject_ref=body.project_id`` while the permission layer matches
+    ``grant.subject_ref == subject_ref`` exactly. A signed authorisation
+    names a material pointer (``pilot/…/desensitised-copy``) and a real
+    workspace's project id is ``proj-…``, so a project id never matched the
+    grant and **every opinion was refused ``consent_no_grant`` before
+    anything was spent**. That is measured, not supposed: run
+    ``01a254c9…`` recorded 0 requests, 3 opinions refused, 5 approvals
+    unspent, 113 ms (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §7).
+
+    **Why the existing witness did not catch it.** Its fixture's project id
+    *is* its grant subject (``proj-binding``), so the substitution was
+    invisible — a green test over the same wiring. Here the two differ by
+    construction: the record names the material pointer and the run is for
+    the fixture's own project id.
+
+    **What is asserted.** The run reaches the transport — so an approval was
+    spent, not refused — and no entry says ``consent_no_grant``.
+
+    Red when: the route passes ``body.project_id`` again, or the backend
+    stops carrying the record's ``subject_ref``.
+    """
+    from labcairn.application.approvals import (
+        ApprovalRequest,
+        grant_approval,
+        request_approval,
+    )
+    from labcairn.application.model_suggestions import suggestion_approval_use
+    from labcairn.cli.commands import service_app
+    from labcairn.papers.feedback import list_feedback_events
+
+    monkeypatch.setenv(CREDENTIAL_ENV, FAKE_KEY)
+    _write_providers(
+        workspace,
+        _providers_file(_authorisation(subject_ref=MATERIAL_SUBJECT_REF)),
+    )
+    context = fixture.context
+    assert fixture.project_id != MATERIAL_SUBJECT_REF, (
+        "the fixture's project id must differ from the grant subject, or this "
+        "test would pass over the defect it exists to catch"
+    )
+
+    backend = model_suggestion_backend(context)
+    assert backend is not None
+    assert backend.subject_ref == MATERIAL_SUBJECT_REF, (
+        "the backend must carry the record's subject, not the caller's project id"
+    )
+
+    approval_ids: dict[str, str] = {}
+    for event in list_feedback_events(
+        context, project_id=fixture.project_id, version_id=fixture.version_id
+    ):
+        if not event.comment_text.strip():
+            continue
+        if event.anchor_text is None or not event.anchor_text.strip():
+            continue
+        result = request_approval(
+            context,
+            ApprovalRequest(
+                use=suggestion_approval_use(
+                    context, event, provider=backend.provider, model="pilot-model"
+                ),
+                expires_at=MOMENT.replace(year=2027),
+            ),
+        )
+        grant_approval(context, result.approval.approval_id, now=MOMENT)
+        # The route's body is JSON, and the ledger's id is a UUID: the string
+        # form is what crosses the wire, and the route parses it back.
+        approval_ids[event.feedback_id] = str(result.approval.approval_id)
+    context.store.session.commit()
+    assert approval_ids, "the fixture holds locatable opinions to ask about"
+
+    app = service_app(
+        context,
+        host="127.0.0.1",
+        port=8000,
+        extra_origins=(),
+        static_dir=None,
+    )
+    with TestClient(app) as client:
+        token = client.get("/session").json()["token"]
+        response = client.post(
+            "/review/suggest",
+            json={
+                "project_id": fixture.project_id,
+                "version_id": fixture.version_id,
+                "mode": "real",
+                "approval_ids": approval_ids,
+            },
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 201, response.text
+        payload = response.json()
+
+    assert payload["requests_made"] >= 1, (
+        "no request was made, so the run never spent an approval: the subject "
+        "the gate compared was not the one the grant names"
+    )
+    assert wired_backend, "the wired transport was never asked"
+    refused = [
+        entry["detail"] for entry in payload["requests"] if entry["detail"] == "consent_no_grant"
+    ]
+    assert not refused, (
+        f"{len(refused)} opinion(s) were refused consent_no_grant, so the route "
+        "passed a subject the grant does not name"
+    )
 
 
 def test_the_wired_service_refuses_no_more_and_the_substitute_still_runs(
