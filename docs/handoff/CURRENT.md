@@ -140,6 +140,17 @@
   moved 23 anchors across 18 documents and two external-path ledger
   entries, repaired from the witnesses' own readings. Witness ledger
   `5c8f5f8c` -> `3e2497e7`: one added, none lost.
+- **B-1 is resolved for the annotated derivative, and the owner's
+  re-signature is landed** (2026-12-09, PR #258 -> `a82778b9`): the
+  checklist carries an explicitly marked annotated-derivative provision,
+  `pilot_desensitisation_check.py` reads it with `--derivative-of`, and
+  the derivative's signed result now records B-1 `pass` under it — five
+  comments, the non-comment layer identical to the registered copy, every
+  author a role label, five of five anchored, no risk-shaped body
+  strings; the registered copy keeps the original 0=0 rule. Six new
+  witnesses with five mutation checks (witness ledger `3e2497e7` ->
+  `a82778b9`: seven added, none lost). The round also moved one checklist
+  anchor and one ledger entry, repaired from the witnesses' readings.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure
