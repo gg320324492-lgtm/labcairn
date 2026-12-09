@@ -292,6 +292,13 @@ approval ledger holds exactly **1** consumed. Only the real entry names an
 approval id; the substitute's is `null`. **The ledger is the authority on
 spend; the run's count is a count of entries, not of approvals.**
 
+**Pointer (2026-12-09): the count now agrees with the ledger.**
+`_approval_spent` reads the entry's own `source`, so a fallback's substitute
+entry — which names no approval — no longer reads as spent; a real run that
+falls back now counts **1**, as the ledger holds. Watched by
+`tests/test_model_suggestions.py::test_a_real_runs_substitute_entry_does_not_read_as_an_approval_spent`,
+mutation-checked (restoring the old fallback reddens that witness alone).
+
 ## 9. What the collector read back, and what the slot now says
 
 `scripts/pilot_gate_evidence.py` was run against the workspace with
@@ -355,6 +362,15 @@ one, and a real round closes its operations.
    and its JSON twin. **What is not claimed:** no request has been sent
    under the new ceiling, so whether 6,089 is enough for this endpoint is
    still the precedent's reading rather than a measurement of this one.
+
+   **Pointer (2026-12-09): the ceiling was then measured with three paid
+   real requests.** At 6,089 the answer is cut — `provider_output_truncated`
+   with **6,558 measured tokens** on the failed entry — and at 16,384 the
+   same opinion answers in 87.5 s and the loop records a real suggestion
+   (run `01a2596b…`). The workspace now carries `max_output_tokens: 16384`
+   and `timeout_s: 300`; the readings are in
+   [the ceiling record](LC-P4-PILOT-output-ceiling-measured-2026-12-09.md).
+   That suggestion is also what G2-3's trial half now reads.
 2. **Read usage before refusing a truncated answer**, so the spend a
    truncated call cost is recorded — **done on 2026-12-09.** The adapter
    reads the provider's report before it classifies the cut, records it in
@@ -372,3 +388,14 @@ one, and a real round closes its operations.
 5. **Then** the trial: a person reads a real model's suggestions and says
    whether they were usable. That is G2-3's remaining half, and no run of
    this loop can supply it.
+
+**Pointer (2026-12-09):** item 4 was re-run against the derivative; the
+readings are in
+[the checklist record](LC-P4-PILOT-g2-3-material-checklist-2026-12-09.md).
+**Three items fail** — A-7 (the file name is not the registered material's),
+B-1 (the copy carries 5 comments where the original carries 0) and D-4 (the
+digest is not the registered one) — and D-6 says the signed result applies
+to `04cc31be…`, not to these bytes. So §5's sentence stands as measured: the
+authorisation covers the pointer. Closing item 4 now means a **new
+registration** for the derivative with its own digest and its own checklist
+result, and the owner's signature on the person items.

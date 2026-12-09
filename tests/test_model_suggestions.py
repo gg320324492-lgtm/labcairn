@@ -674,6 +674,45 @@ def test_a_truncated_answers_spend_is_measured_on_its_failed_entry(
     assert run.tokens_measured >= 6595, "the run's account holds what the call cost"
 
 
+def test_a_real_runs_substitute_entry_does_not_read_as_an_approval_spent(
+    commented: BindingFixture,
+) -> None:
+    """The fallback's entry spent nothing, and the run's count says one.
+
+    **Why this is watched.** A real run that falls back records two entries
+    for one opinion: the real request that failed, and the local substitute
+    that answered. The substitute's entry names no approval because no
+    approval paid for it — the ledger holds exactly one consumed approval
+    for the run. Reading the run's *mode* instead of the entry's own
+    *source* made the route's account read 2 where the ledger held 1
+    (``LC-P4-PILOT-G2-3-real-run-2026-12-08.md`` §8).
+
+    Red when: ``_approval_spent`` falls back to the run's mode for an entry
+    whose source is the substitute.
+    """
+    usage = UsageReport(input_tokens=Known(506), output_tokens=Known(6089))
+    transport = CapturingTransport(
+        error=ProviderOutputTruncatedError(
+            max_output_tokens=6089,
+            finish_reason="length",
+            usage=usage,
+        )
+    )
+    run = _run_real(commented, transport, run_id="run-fallback-not-spent")
+
+    substitutes = [entry for entry in run.requests if entry.source == SUBSTITUTE_AUTHOR]
+    assert substitutes, "the truncated answer falls back to the local substitute"
+    assert substitutes[0].approval_id is None
+    assert substitutes[0].approval_spent is False, (
+        "the substitute asked nobody: no approval paid for its entry"
+    )
+    spent = [entry for entry in run.requests if entry.approval_spent]
+    assert len(spent) == 1, (
+        "the run made one real request and the ledger holds one consumed "
+        "approval; the account must say one, not one per entry"
+    )
+
+
 def test_a_run_whose_provider_reported_nothing_is_recorded_as_an_estimate(
     commented: BindingFixture,
 ) -> None:

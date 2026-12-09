@@ -88,6 +88,24 @@
   `CLAUDE.md` states the rule: a session that has pushed starts the watcher
   and does not end its turn to wait. The witness ledger from `ab221390` to
   `63c9f3b0` reports six added and none lost.
+- **The G2-3 material, the ceiling and the approvals count are each
+  measured, and a real suggestion exists** (2026-12-09). The
+  desensitisation checklist was re-run against the annotated derivative:
+  **11 pass, 3 fail, 7 undecided** — A-7 (the file name is not the
+  registered material's), B-1 (the copy carries 5 comments where the
+  original carries 0) and D-4 (the digest is not the registered one) — so
+  the authorisation still covers the pointer until a new registration is
+  signed (`docs/acceptance/LC-P4-PILOT-g2-3-material-checklist-2026-12-09.md`).
+  Three paid real requests measured the ceiling: **6,089 cuts the answer**
+  (6,558 measured tokens on the failed entry), **16,384 answers in 87.5 s**
+  and the loop records a real suggestion (run `01a2596b…`); the workspace
+  now carries `max_output_tokens: 16384` and `timeout_s: 300`
+  (`docs/acceptance/LC-P4-PILOT-output-ceiling-measured-2026-12-09.md`).
+  `approvals_spent` no longer counts the fallback's substitute entry, so a
+  fallback run's account agrees with the ledger (§8), held by
+  `test_a_real_runs_substitute_entry_does_not_read_as_an_approval_spent`.
+  An independent agent session is walking G1-2..G1-4 and the G2-3 trial
+  half, at the owner's direction.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure
