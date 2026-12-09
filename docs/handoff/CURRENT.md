@@ -151,11 +151,13 @@
   witnesses with five mutation checks (witness ledger `3e2497e7` ->
   `a82778b9`: seven added, none lost). The round also moved one checklist
   anchor and one ledger entry, repaired from the witnesses' readings.
-- **The gate skeleton now carries the owner's signature on G1-2..G1-4**
-  (2026-12-09): the three rows and the gate verdict read SIGNED, with the
-  participant recorded as an agent session and G1-4's student-participant
-  condition stated as not met literally — the owner's signature is the
-  decision. G2-3's record carries the matching pointer.
+- **The gate skeleton carries the owner's signature as a dated note**
+  (2026-12-09): the owner accepted the agent walk as the trial evidence for
+  G1-2..G1-4, the participant recorded as an agent session and G1-4's
+  student-participant condition stated as not met literally. The verdict
+  lines and the slots' cells stay PENDING — the skeleton writes no result,
+  and its guards hold that open. G2-3's record carries the matching
+  pointer.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure

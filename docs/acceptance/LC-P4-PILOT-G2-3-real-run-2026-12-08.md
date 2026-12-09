@@ -329,8 +329,9 @@ row carries a dated pointer to this record; its verdict does not move.
 signed.** A real suggestion now exists (run `01a2596b-5bb6-73f6-bb97-7328e9901629`,
 16,384-token ceiling, answered in 87.5 s); an agent session read it back
 through the product and judged it, and the owner signed the walk as the
-trial evidence (trial record §8; the gate skeleton's G1-2..G1-4 rows and
-gate verdict now read SIGNED). The participant was an agent, not a
+trial evidence (trial record §8; the gate skeleton carries the owner's
+signature as a dated note, its verdict lines and slots held PENDING by
+the skeleton's own rule). The participant was an agent, not a
 person — the trial record states that — and the owner's signature is the
 decision that the walk fills the slot.
 

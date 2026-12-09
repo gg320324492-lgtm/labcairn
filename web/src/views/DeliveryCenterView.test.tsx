@@ -421,9 +421,7 @@ describe('the delivery centre', () => {
     // round's own address (the G1-4 fix); a note that still said the
     // exported files were the sample's bytes would be false about the
     // request that is actually made.
-    roundsAnswer = [
-      { project_id: 'proj-lc-p4-cap', version_id: 'ver-baseline-04', created_at: '' },
-    ]
+    roundsAnswer = [{ project_id: 'proj-lc-p4-cap', version_id: 'ver-baseline-04', created_at: '' }]
     previewStatus = 500
     previewAnswer = { detail: 'the service is not answering on this port.' }
     render(<Centre />)
