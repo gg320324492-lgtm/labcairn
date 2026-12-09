@@ -124,7 +124,11 @@
   product and judged by the agent participant, with its two limits named
   (empty `evidence_refs`; the rewrite is 56 characters longer). The record
   is explicit that an agent's walk is not a person's usability judgement;
-  the owner decides the slots.
+  **the owner signed the walk as the trial evidence on 2026-12-09**
+  (section 8 of the record), with the two interface gaps signed as open
+  findings rather than passed steps. **The batch merged as `5c8f5f8c`**
+  (PR #256: 26 pass, 1 skipping, 0 fail); the witness ledger from
+  `63c9f3b0` reports one added and none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure
