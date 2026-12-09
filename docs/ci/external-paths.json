@@ -1103,6 +1103,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261209c",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-export-filenames-2026-12-09.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/dist/v0.1.0",
       "expectation": "present",
       "kind": "material",
@@ -1452,12 +1464,14 @@
     },
     {
       "path": "E:/labcairn-local/install/packaged-ui-20261209b",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "the 2026-12-09b installation was replaced in place by the 2026-12-09c rebuild, so the directory is gone",
+      "announcements": [
+        "not on disk"
+      ],
       "sites": [
         "docs/acceptance/packaged-ui-2026-12-09.md"
       ]
