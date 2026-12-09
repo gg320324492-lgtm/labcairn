@@ -95,7 +95,14 @@
   registered material's), B-1 (the copy carries 5 comments where the
   original carries 0) and D-4 (the digest is not the registered one) — so
   the authorisation still covers the pointer until a new registration is
-  signed (`docs/acceptance/LC-P4-PILOT-g2-3-material-checklist-2026-12-09.md`).
+  signed. **The derivative was then registered and signed** (2026-12-09):
+  the run's bytes now sit in the authorised root as
+  `pilot-paper-002-annotated-20261208.docx` (sha256 `73f9311b…`), the
+  record is `docs/pilot/registrations/pilot-paper-002-annotated-20261208.json`,
+  and the owner's signature records nineteen items `pass` with **B-1
+  `fail`** — so the registration names the bytes, and the import gate is
+  not cleared by an all-pass result
+  (`docs/acceptance/LC-P4-PILOT-g2-3-material-checklist-2026-12-09.md`).
   Three paid real requests measured the ceiling: **6,089 cuts the answer**
   (6,558 measured tokens on the failed entry), **16,384 answers in 87.5 s**
   and the loop records a real suggestion (run `01a2596b…`); the workspace

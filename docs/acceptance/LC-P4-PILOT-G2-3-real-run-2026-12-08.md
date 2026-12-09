@@ -399,3 +399,15 @@ to `04cc31be…`, not to these bytes. So §5's sentence stands as measured: the
 authorisation covers the pointer. Closing item 4 now means a **new
 registration** for the derivative with its own digest and its own checklist
 result, and the owner's signature on the person items.
+
+**Pointer (2026-12-09, later): the derivative is registered and signed.**
+The bytes the run sent were placed in the authorised root as
+`pilot/LC-P4-PILOT/desensitised-copy/pilot-paper-002-annotated-20261208.docx`
+(sha256 `73f9311b…`) and registered as
+`docs/pilot/registrations/pilot-paper-002-annotated-20261208.json`; the
+owner signed the checklist result on 2026-12-09 with **B-1 recorded as
+`fail`** (the count mismatch is signed over as measured). The registration
+names the bytes and the authorisation whose scope covers them; it is **not
+an all-pass signature**, so the import gate is not cleared by it. The
+readings and the two ways to close B-1 are in
+[the checklist record](LC-P4-PILOT-g2-3-material-checklist-2026-12-09.md).

@@ -96,11 +96,54 @@ a `pilot-paper-002-annotated.docx` at sha256 `839e8141…` - neither the
 registered digest nor the digest the run sent. This record does not say
 what produced it.
 
+## What was registered and signed (2026-12-09, after the readings above)
+
+The owner directed that the derivative be registered and the result signed.
+The acts, and what they mean:
+
+- **The bytes were placed in the authorised root** as
+  `pilot/LC-P4-PILOT/desensitised-copy/pilot-paper-002-annotated-20261208.docx`;
+  its sha256 was re-measured after the copy and is
+  `73f9311b710a79d66ce4235e3173a79762d512e558c246335e0da86561c9d18a`, the
+  digest the real run sent. Nothing existing was overwritten.
+- **The registration record is**
+  `docs/pilot/registrations/pilot-paper-002-annotated-20261208.json`,
+  material id `pilot-paper-002-annotated-20261208` — the file name carries
+  the id, which is what A-7 reads. Created with
+  `scripts/pilot_material_registration.py create`; every digest in it was
+  measured at the moment it was written.
+- **The heading outline is the registered copy's** `pilot-paper-002.outline.txt`
+  (9 non-empty lines). That reuse is a measurement, not a carry: the
+  derivative's visible text is **byte-identical** to the registered copy's
+  (sha256 `b9cacece…`, 22,443 characters, 155 paragraphs each) and
+  `word/styles.xml` is identical, so the outline describes the same
+  headings. The outline file's digest is recorded in the registration.
+- **The owner signed the checklist result on 2026-12-09** (operator
+  `owner`), bound to the copy's digest. Of the twenty signed items,
+  **nineteen are recorded `pass` and B-1 is recorded `fail`** — the count
+  mismatch is signed over as measured, not asserted away. A-1, A-2, A-3,
+  A-4, A-6 and B-4 are the person items; the signature is the owner's
+  reading of them.
+- **What the signature means.** The registration names the bytes the run
+  sent, its digest, and the authorisation whose scope covers its path. It
+  is **not an all-pass signature**: the checklist's own description of a
+  valid signature is every item `pass`, so this registration does not by
+  itself clear the import gate. Closing B-1 needs an instrument decision
+  (a checklist for annotated derivatives, or a copy whose comment layer
+  the checklist admits) — the owner's, not this record's.
+
+The check tool's final read of the signed registration:
+**14 pass, 1 fail (B-1), 6 undecided** (the person items its reader still
+leaves to a person, and D-6 now reads `pass`).
+
 ## What this does not claim
 
 - **No request was sent.** This is a checklist reading, not a run; it does
   not measure the provider, the ceiling, or the route.
-- **The person items were not judged.** A-1, A-2, A-3, A-4 and A-6 remain
-  undecided, and D-6 remains unsigned for this copy.
+- **The person items were not judged by the tool.** A-1, A-2, A-3, A-4,
+  A-6 and B-4 are the owner's signature; the tool still reports them as
+  undecided, which is what it is for.
+- **B-1 is not resolved.** The signature records it as `fail`; whether the
+  comment layer is admissible is a checklist question, not a signing one.
 - **No material prose is recorded here.** The tool prints counts, booleans
   and digests; this record repeats those and nothing else.
