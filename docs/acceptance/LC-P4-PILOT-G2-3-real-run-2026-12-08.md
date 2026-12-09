@@ -325,6 +325,15 @@ model produced were usable. This run produced **one** suggestion, from the
 capability is shown and the trial's evidence is not. The skeleton's G2-3
 row carries a dated pointer to this record; its verdict does not move.
 
+**Pointer (2026-12-09, after this record was written): the trial half is
+signed.** A real suggestion now exists (run `01a2596b-5bb6-73f6-bb97-7328e9901629`,
+16,384-token ceiling, answered in 87.5 s); an agent session read it back
+through the product and judged it, and the owner signed the walk as the
+trial evidence (trial record §8; the gate skeleton's G1-2..G1-4 rows and
+gate verdict now read SIGNED). The participant was an agent, not a
+person — the trial record states that — and the owner's signature is the
+decision that the walk fills the slot.
+
 **One more reading from `GET /task`, stated because it is odd.** It
 reports `run_count: 5` with `run_statuses: {"running": 5}`. Those are the
 runtime's operation rows, created when each approval was requested by the
