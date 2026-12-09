@@ -22,9 +22,11 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import types
 from pathlib import Path
 from typing import Any
 
+import pytest
 from deadline_support import bounded_git, bounded_run
 
 import labcairn
@@ -570,4 +572,134 @@ def test_the_gate_ledger_refuses_a_record_that_is_not_a_publish(tmp_path: Path) 
     )
     assert "NOT A PUBLISH" in finished.stdout, (
         "the tool did not say why it declined to judge:\n" + finished.stdout
+    )
+
+
+# --------------------------------------------------------------------------- #
+# the CI watcher
+# --------------------------------------------------------------------------- #
+#
+# `CLAUDE.md` now asks a session that has pushed to start this watcher instead
+# of ending its turn to wait: the app's monitor fires only on failure,
+# conflict or review comment, so a run that *passes* notifies nobody and a
+# session "waiting for the CI" waits for a message that is never sent. The
+# rule leans on the script's contract, so the contract has a witness here --
+# and the two properties are the two ways a watcher can lie: settle while the
+# run is still going, or call a run green that was not.
+
+WATCHER = Path(__file__).resolve().parent.parent / "scripts" / "watch_ci.py"
+
+
+def _load_watcher() -> Any:
+    """`scripts/watch_ci.py`, loaded the way the tool runs."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("watch_ci_for_test", WATCHER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _scripted_polls(
+    monkeypatch: pytest.MonkeyPatch,
+    module: Any,
+    polls: list[list[dict[str, str]]],
+) -> None:
+    """Feed the watcher scripted `gh` answers, and make its clock not wait.
+
+    **The clock is replaced, not shortened.** `--interval` would still put the
+    test's wall time in the tool's hands; a clock that never sleeps means one
+    scripted poll is one iteration, and the assertion is about the watcher's
+    decision rather than about timing.
+    """
+    remaining = list(polls)
+
+    def _next_checks(pr: int, repo: str | None) -> list[dict[str, str]]:
+        del pr, repo
+        return remaining.pop(0)
+
+    monkeypatch.setattr(module, "_checks", _next_checks)
+    monkeypatch.setattr(
+        module, "time", types.SimpleNamespace(monotonic=lambda: 0.0, sleep=lambda _s: None)
+    )
+    monkeypatch.setattr(sys, "argv", ["watch_ci.py", "255"])
+
+
+def test_the_ci_watcher_settles_only_when_nothing_is_pending(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pending check keeps the watcher going; the settled line comes last.
+
+    **What makes this red:** a watcher that settles on the first answer it
+    reads. A run's first poll is usually a handful of pending checks, and a
+    script that called that "settled" would report the gate as finished while
+    most of it had not started.
+    """
+    module = _load_watcher()
+    _scripted_polls(
+        monkeypatch,
+        module,
+        [
+            [{"bucket": "pending"}, {"bucket": "pass"}],
+            [{"bucket": "pass"}, {"bucket": "pass"}, {"bucket": "skipping"}],
+        ],
+    )
+
+    assert module.main() == 0, "a settled run with nothing failing is a green result"
+    out = capsys.readouterr().out
+    assert "1 pending, 1 pass" in out, "the first poll's tally is reported:\n" + out
+    assert "settled: 2 pass, 0 fail, 1 skipping" in out, (
+        "the settled line is the last thing the watcher says, and it says the final counts:\n" + out
+    )
+
+
+def test_the_ci_watcher_exits_nonzero_when_a_check_failed(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A failed check is the watcher's own non-zero exit, not a line to notice.
+
+    **What makes this red:** exiting 0 over a failing run. The exit code is
+    what a background watcher delivers, so a green exit over a red run is a
+    gate reported as passed -- the failure this tool exists to end, told the
+    other way round.
+    """
+    module = _load_watcher()
+    _scripted_polls(
+        monkeypatch,
+        module,
+        [[{"bucket": "pass"}, {"bucket": "fail"}, {"bucket": "cancel"}]],
+    )
+
+    assert module.main() == 1, "a settled run with a failure is a red result"
+    assert "settled: 1 pass, 1 fail" in capsys.readouterr().out
+
+
+def test_the_ci_watcher_counts_a_check_by_its_state_when_the_bucket_is_absent() -> None:
+    """A check whose bucket is missing is counted by its state, not dropped.
+
+    **What makes this red:** a tally that silently ignores the check. `gh`'s
+    JSON shape is not this tree's to pin; a field that moves would drop a
+    pending check from the count, and the watcher would settle early over a
+    run that still had work in it.
+
+    **An unknown state counts as pending, not as pass.** The two mistakes are
+    not symmetric: settling early reports a gate as finished while it runs,
+    which is the failure this tool exists to end; waiting one poll longer
+    costs a minute. The table's default is the safe direction on purpose.
+    """
+    module = _load_watcher()
+    tally = module._tally(
+        [
+            {"bucket": "pass"},
+            {"state": "FAILURE"},
+            {"state": "SUCCESS"},
+            {"state": "PENDING"},
+            {},
+        ]
+    )
+    assert tally == {"pending": 2, "pass": 2, "fail": 1, "skipping": 0, "cancel": 0}, (
+        "a check with no bucket falls back to its state, and a state the table "
+        "does not know counts as pending rather than vanishing or passing"
     )
