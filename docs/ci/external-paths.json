@@ -1238,6 +1238,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/export-filenames-20261209-ws",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-export-filenames-2026-12-09.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/freshroot/tmp/mpl",
       "expectation": "absent",
       "kind": "created",
@@ -2214,6 +2226,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/packaged-export-filenames-2026-12-09.md",
         "docs/acceptance/packaged-ui-2026-12-09.md"
       ]
     },
