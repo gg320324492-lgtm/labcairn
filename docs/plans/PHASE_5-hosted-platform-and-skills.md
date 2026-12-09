@@ -129,8 +129,9 @@ order; each workstream is one card.
    service needs a delivery channel.
 3. ~~Session lifetime~~ **Answered 2026-12-10:** idle 2 hours, absolute 30
    days, opt-in "stay signed in on this device".
-4. **Which channel first** — email (SMTP provider) or SMS (which provider),
-   and who holds the credentials (service-side, outside the repository).
+4. ~~Which channel first~~ **Answered 2026-12-10:** email over SMTP first;
+   SMS is added later. The SMTP credentials live service-side, outside the
+   repository, like every other key.
 5. Where the hosted store lives; data residency; backup and retention.
 6. Invite-code semantics: expiry, role granted on join, revocation.
 7. Whether a Skill is private to its owner, shared with the organization, or
