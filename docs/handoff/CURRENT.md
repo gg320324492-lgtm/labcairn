@@ -74,6 +74,20 @@
   `requests_made >= 1` with no `consent_no_grant`; mutation-checked against
   the old `body.project_id`. **Not claimed:** no real request went through
   the fixed route.
+- **The two G2-3 fixes and the CI watcher are merged** (2026-12-09, PR #255
+  squashed as `63c9f3b0`; merged head `90a48185` at 26 pass, 1 skipping, 0
+  fail; `route-subject-from-record` deleted). The watcher is
+  `scripts/watch_ci.py`: it polls `gh pr checks`, prints the tally when it
+  moves, and exits when nothing is pending — because the app's CI monitor
+  wakes a session only on failure, conflict or a new comment, and a green
+  run is silent (PR #255 itself sat three hours over a run that finished in
+  7m42s). Its first run on the runner reddened five shards on one line —
+  the `gh` read had no deadline, no encoding and no error policy — fixed in
+  `90a48185`; the local gate had been green because the tree witnesses
+  enumerate tracked files and the script was still untracked when they ran.
+  `CLAUDE.md` states the rule: a session that has pushed starts the watcher
+  and does not end its turn to wait. The witness ledger from `ab221390` to
+  `63c9f3b0` reports six added and none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure
