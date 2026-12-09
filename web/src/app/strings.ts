@@ -425,7 +425,7 @@ export const TEXT = {
         sampleVersion: string,
       ): string =>
         `服务拒绝了本轮 ${project} / ${version} 的预览，因此本页不为这一轮绘制任何测量。` +
-        `服务没有应答的面板取自样例轮次 ${sampleProject} / ${sampleVersion}；在那里点击导出的文件是样例的字节。`,
+        `服务没有应答的面板取自样例轮次 ${sampleProject} / ${sampleVersion}。`,
       live: (project: string, version: string): string =>
         `实时数据：读自本地服务的 /review 路由，本轮为 ${project} / ${version}。`,
       namedButSample: (
@@ -435,7 +435,7 @@ export const TEXT = {
         sampleVersion: string,
       ): string =>
         `样例数据：本地服务给出了轮次 ${project} / ${version}，服务尚未应答的面板取自样例轮次 ` +
-        `${sampleProject} / ${sampleVersion}。在这里点击导出的文件是样例的字节。`,
+        `${sampleProject} / ${sampleVersion}；导出按本轮的页面地址请求。`,
       sample: (project: string, version: string): string =>
         `样例数据：本地服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。` +
         `在这里点击导出的文件是样例的字节。`,

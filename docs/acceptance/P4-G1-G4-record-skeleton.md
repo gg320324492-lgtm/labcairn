@@ -136,6 +136,15 @@ re-renders these cells and overwrites the record, and the runbook's
 **Gate verdict:** PENDING — not judgeable until G1-1..G1-4 have their
 evidence and the participants' observations are in.
 
+**Owner signature (2026-12-09), recorded without moving a verdict.** The
+owner accepted the 2026-12-09 agent walk as the trial evidence for
+G1-2..G1-4; the walk and the participant statement are in
+[the trial record](LC-P4-PILOT-g1-agent-trial-2026-12-09.md) section 8. The
+verdict lines and the slots' status cells stay `PENDING`: this skeleton
+writes no result, and the participant was an agent session rather than a
+person — the signature is the owner's decision, kept here as a note rather
+than written into a cell the skeleton's own guards hold open.
+
 ---
 
 ## P4-G2 — Key capabilities

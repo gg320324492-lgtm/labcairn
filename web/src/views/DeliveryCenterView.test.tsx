@@ -25,6 +25,8 @@ let previewAnswer: unknown = fixturePreview
 let deliverablesAnswer: unknown = fixtureDeliverablesExport
 let qualityAnswer: unknown = QUALITY_REPORT_FIXTURE
 let previewStatus = 200
+/** The workbench round list; null keeps the frame on the sample round. */
+let roundsAnswer: unknown = null
 let applyStatus = 200
 let qualityStatus = 200
 let cancelStatus = 200
@@ -117,6 +119,7 @@ beforeEach(() => {
   deliverablesAnswer = fixtureDeliverablesExport
   qualityAnswer = QUALITY_REPORT_FIXTURE
   previewStatus = 200
+  roundsAnswer = null
   applyStatus = 200
   qualityStatus = 200
   cancelStatus = 200
@@ -147,6 +150,9 @@ beforeEach(() => {
       asked.push(url)
       if (url === '/review/round') {
         return jsonResponse(200, currentAnswer)
+      }
+      if (url === '/review/rounds' && roundsAnswer !== null) {
+        return jsonResponse(200, roundsAnswer)
       }
       if (url.startsWith('/review/preview')) {
         postedBodies.push(JSON.parse(bodyText(init?.body)) as Record<string, unknown>)
@@ -407,6 +413,24 @@ describe('the delivery centre', () => {
     expect(screen.getByText(new RegExp(TEXT.apply.willWrite(3, 3)))).toBeInTheDocument()
     expect(preview.getAttribute('data-applied')).toBe('3')
     expect(screen.getByText(/样例数据/)).toBeInTheDocument()
+  })
+
+  it('does not claim the sample’s bytes when the round is the service’s', async () => {
+    // **The note names which panels are the sample’s, not what the export
+    // writes.** The round route answered, so the apply body carries the
+    // round's own address (the G1-4 fix); a note that still said the
+    // exported files were the sample's bytes would be false about the
+    // request that is actually made.
+    roundsAnswer = [{ project_id: 'proj-lc-p4-cap', version_id: 'ver-baseline-04', created_at: '' }]
+    previewStatus = 500
+    previewAnswer = { detail: 'the service is not answering on this port.' }
+    render(<Centre />)
+    await measured()
+
+    await waitFor(() => {
+      expect(screen.getByText(/样例数据/)).toHaveTextContent(/导出按本轮的页面地址请求/)
+    })
+    expect(screen.getByText(/样例数据/)).not.toHaveTextContent(/样例的字节/)
   })
 
   it('sends the round’s own material address, not the sample binding’s', async () => {

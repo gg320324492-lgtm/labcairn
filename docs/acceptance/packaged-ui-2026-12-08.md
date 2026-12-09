@@ -136,6 +136,7 @@ packager's `win-unpacked/resources/web-dist`, and the installed
 marker counts are `grep -o -- "<marker>" assets/*.js | wc -l` summed over the
 JS assets; the Han count is the number of characters in the CJK Unified
 Ideographs block (U+4E00–U+9FFF) over the same text.
+**Pointer (2026-12-09):** this install directory is **not on disk**; the 2026-12-09 rebuild replaced it in place ([packaged-ui-2026-12-09.md](packaged-ui-2026-12-09.md)).
 
 | measurement | `web/dist` | packaged `web-dist` | installed `web-dist` |
 |---|---|---|---|
@@ -176,6 +177,7 @@ installation is mixed into the measurement:
 powershell> Start-Process -FilePath "E:\labcairn-local\dist\packaged-ui-20261208\LabCairn Setup 0.1.0.exe" `
               -ArgumentList "/S","/D=E:\labcairn-local\install\packaged-ui-20261208" -Wait
 ```
+**Pointer (2026-12-09):** this install directory is **not on disk**; the 2026-12-09 rebuild replaced it in place ([packaged-ui-2026-12-09.md](packaged-ui-2026-12-09.md)).
 
 Exit **0**. The install materialized its own configuration, as the NSIS
 include intends (a template is not a default):
@@ -187,6 +189,7 @@ E:/labcairn-local/install/packaged-ui-20261208/resources/shell-env.json
   "workspace": "%APPDATA%\\@labcairn\\workspace"
 }
 ```
+**Pointer (2026-12-09):** this path is **not on disk**; the 2026-12-09 rebuild replaced the installation in place ([packaged-ui-2026-12-09.md](packaged-ui-2026-12-09.md)).
 
 `resources/` after install: `app.asar`, `app.asar.unpacked`, `backend`,
 `elevate.exe`, `labcairn-shell.cmd`, `shell-env.json`,
@@ -202,6 +205,7 @@ Launched with Chromium's debugging port so the rendered DOM could be read:
 powershell> Start-Process "E:\labcairn-local\install\packaged-ui-20261208\LabCairn.exe" `
               -ArgumentList "--remote-debugging-port=9333","--user-data-dir=E:\labcairn-local\install\uprofile-20261208"
 ```
+**Pointer (2026-12-09):** this path is **not on disk**; the 2026-12-09 rebuild replaced the installation in place ([packaged-ui-2026-12-09.md](packaged-ui-2026-12-09.md)).
 
 The shell's own argv classifier **refused both switches** in its log
 (`refused argv --remote-debugging-port=9333`, `refused argv
