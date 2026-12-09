@@ -400,7 +400,10 @@ def _message_count(context: ApplicationContext, conversation_id: str) -> int:
         .select_from(ConversationMessageRow)
         .where(ConversationMessageRow.conversation_id == conversation_id)
     )
-    return int(count or 0)
+    #: COUNT answers a row even for an empty thread: 0 is the measured
+    #: count, and None would be a damaged read rather than a zero.
+    assert count is not None, "the store returned no count for a conversation's messages"
+    return int(count)
 
 
 def list_conversations(context: ApplicationContext) -> tuple[ConversationListed, ...]:
@@ -523,10 +526,14 @@ def send_conversation_message(
         .order_by(ConversationMessageRow.seq.desc())
         .limit(1)
     )
+    #: An empty thread has no last seq: max() answers None because no row
+    #: exists -- a measured absence, not an unknown number; the first
+    #: message of a thread is seq 1.
+    seq = int(last_seq) + 1 if last_seq is not None else 1
     message = ConversationMessageRow(
         message_id=str(new_id()),
         conversation_id=conversation_id,
-        seq=int(last_seq or 0) + 1,
+        seq=seq,
         role=ROLE_READER,
         kind=KIND_TEXT,
         text=text,

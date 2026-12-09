@@ -432,12 +432,19 @@ def test_the_migration_changes_no_event_and_adds_no_object(tmp_path: Path) -> No
     The owner's decision to run it rests on this: the migration rebuilds the
     ``events`` table, and a rebuild that lost or altered an event would be a
     different thing from one that did not. So this watches three readings at
-    once -- the event log's digest, every table's row count, and the store's
-    object set -- and asks that all three agree before and after.
+    once -- the event log's digest, every pre-existing table's row count, and
+    every pre-existing object -- and asks that all three survive the migration
+    unchanged.
+
+    **New schema objects are permitted, and must arrive empty.** The head
+    legitimately moves (the comment above ``REVISION`` says so): a later
+    revision that adds a table adds an object. What the pilot's store must
+    not lose is a row or an object it already held, and what a migration
+    must not do is write through a new object during the upgrade.
 
     **Red by:** a migration that rewrote a row (the digest moves), that lost
-    a row (a count differs), or that added or dropped an object (the object
-    sets differ).
+    a row (a count differs), that wrote rows into a table it added, or that
+    dropped an object the store already held.
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     _seed_events(db, 40, 256)
@@ -450,8 +457,23 @@ def test_the_migration_changes_no_event_and_adds_no_object(tmp_path: Path) -> No
 
     assert db_migrations.current_revision(db) == REVISION
     assert _event_log_digest(db) == digest_before, "the migration rewrote an event"
-    assert _row_counts(db) == rows_before, "the migration changed a table's row count"
-    assert _objects(db) == objects_before, "the migration added or removed an object"
+    rows_after = _row_counts(db)
+    changed = {
+        table: (rows_before[table], rows_after.get(table))
+        for table in rows_before
+        if rows_after.get(table) != rows_before[table]
+    }
+    assert not changed, f"the migration changed a table's row count: {changed}"
+    added_tables = sorted(set(rows_after) - set(rows_before))
+    written = {table: rows_after[table] for table in added_tables if rows_after[table]}
+    assert not written, f"the migration wrote rows into a table it added: {written}"
+    objects_after = _objects(db)
+    removed = {
+        kind: sorted(set(names) - set(objects_after.get(kind, [])))
+        for kind, names in objects_before.items()
+        if set(names) - set(objects_after.get(kind, []))
+    }
+    assert not removed, f"the migration removed an object: {removed}"
 
 
 def test_the_migration_leaves_the_store_sound(tmp_path: Path) -> None:
