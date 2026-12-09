@@ -1,4 +1,4 @@
-"""The forty-four tables that make SQLite the task authority.
+"""The forty-seven tables that make SQLite the task authority.
 
 Thirty-seven is not a claim to be trusted: ``tests/test_store_migrations.py``'s
 parity test walks ``Base.metadata`` and the migrated schema independently, and
@@ -16,7 +16,9 @@ The count reads **forty-five** at this writing: the two review tables
 ``ppt_fts``), the meeting-text index's two (``meeting_index_rows``,
 ``meeting_fts``), the pilot's in-system issue record (``pilot_issues``)
 and the capability probe's record (``probe_records``) are this phase's
-additions. The number is re-derived from the
+additions. The home workbench added the conversation pair
+(``conversations``, ``conversation_messages``) in revision 0039, which
+brings the count to forty-seven. The number is re-derived from the
 ``__tablename__`` lines, never carried forward.
 
 Three decisions in this file are load bearing, and two of them were corrections
@@ -4384,4 +4386,101 @@ class ProbeRecordRow(Base):
             "length(endpoint_fingerprint) > 0 AND length(model) > 0 AND length(protocol) > 0",
             name="probe_records_key_present",
         ),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# the home workbench's conversations
+# --------------------------------------------------------------------------- #
+
+
+class ConversationRow(Base):
+    """One conversation the reader holds with their own agent, about one project.
+
+    **A conversation is an address, not a transcript.** The row names the
+    project it is bound to and when it was opened and last spoken in; its
+    turns live in :class:`ConversationMessageRow`, one row per turn. A listing
+    that carried a turn would carry prose, and the home's conversation list is
+    drawn from addresses, counts and timestamps.
+
+    **The binding is to a project, not to a Task.** The agent speaks about the
+    material of the project the conversation names; the task binding is the
+    top bar's, and the design deliberately keeps the two apart. A conversation
+    whose project the store no longer holds is deleted with the project: a
+    thread that outlived its subject would be a thread about nothing.
+    """
+
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    #: Caller-minted identity, so a conversation may be cited from an earlier
+    #: request and identity cannot depend on insertion order.
+    conversation_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    project_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("paper_projects.project_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    #: A short label the reader gave the thread. ``None`` means the surface
+    #: names it by the project's title, which is derived rather than stored.
+    title: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("length(conversation_id) > 0", name="conversations_id_present"),
+        Index("ix_conversations_project", "project_id"),
+    )
+
+
+class ConversationMessageRow(Base):
+    """One turn of a conversation: the reader's words, or the agent's.
+
+    **The prose lives here and nowhere in the repository's records.** The
+    store is the workspace's own database, outside the checkout; a record
+    committed to the tree names a conversation by its ids, counts and
+    timestamps and never repeats what either side said.
+
+    **``seq`` is the order, and ``role`` is a closed vocabulary.** A turn's
+    position is per-conversation and contiguous, so re-reading a thread
+    returns the same order it was written in; the role is ``reader`` or
+    ``agent`` because the conversation has exactly two speakers.
+
+    ``kind`` says what a turn is: ``text`` is ordinary speech, and
+    ``proposal`` is the agent's draft for a comment, which the reader sends
+    to the review desk through the existing suggestion route. A proposal is
+    a record of what was drafted, not a decision; nothing here applies.
+    """
+
+    __tablename__ = "conversation_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    message_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    conversation_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("conversations.conversation_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    #: 1-based position within the conversation.
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: The turn's prose. Nullable because a turn may be a count or a marker
+    #: rather than speech; a non-null row holds what was said.
+    text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "seq", name="conversation_messages_seq_unique"),
+        CheckConstraint("length(message_id) > 0", name="conversation_messages_id_present"),
+        CheckConstraint("seq > 0", name="conversation_messages_seq_positive"),
+        CheckConstraint(
+            "role IN ('reader', 'agent')",
+            name="conversation_messages_role_vocabulary",
+        ),
+        CheckConstraint(
+            "kind IN ('text', 'proposal')",
+            name="conversation_messages_kind_vocabulary",
+        ),
+        Index("ix_conversation_messages_conversation", "conversation_id"),
     )

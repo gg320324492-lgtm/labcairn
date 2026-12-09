@@ -185,6 +185,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # -- the application surfaces ----------------------------------------
     "test_capability_namespaces.py": ("unit", "typed-contracts"),
     "test_api.py": ("integration", "api-auth"),
+    # The home workbench's reads and conversations: the project cards,
+    # the named round, the agent configuration and the conversation
+    # surface, all through the service and the session token.
+    "test_home_api.py": ("integration", "api-auth"),
     "test_api_concurrency.py": ("integration", "event-append"),
     # Phase 4 (LC-P4-CAP). The review workbench's seam: opinions read with
     # their suggestion and decision as separate records, the manuscript in

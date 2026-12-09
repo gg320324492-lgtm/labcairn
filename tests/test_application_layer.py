@@ -357,6 +357,10 @@ _ALLOWED_STORE_READERS = frozenset(
         "labcairn.application.artifacts",
         "labcairn.application.context",
         "labcairn.application.events",
+        # The home workbench's application module: the paper-project and
+        # round facts the home lists, and its own conversations. It reads
+        # and writes only those rows; no material read passes through it.
+        "labcairn.application.home",
         # The mentor line's layer: the guidance memory's rules, the role
         # contracts, and the chain's own facts. They are the operations the
         # mentor line's modules call, so the memory, the contracts and the

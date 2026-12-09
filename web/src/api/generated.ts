@@ -12,6 +12,16 @@
 // single quotes and a hundred-column width -- so that a regeneration does
 // not produce a file that prettier would then rewrite.
 
+export type AgentConfiguration = {
+  configured: boolean
+  provider: string | null
+  protocol: string | null
+  model: string | null
+  destination: string | null
+  credential_present: boolean
+  credential_source: string | null
+}
+
 export type AnalysisBody = {
   root_id: string
   path: string
@@ -218,6 +228,56 @@ export type ConflictSide = {
   evidence_id: string
   value: number | null
   unit: string | null
+}
+
+export type ConversationListed = {
+  conversation_id: string
+  project_id: string
+  title: string | null
+  message_count: number
+  created_at: string
+  updated_at: string
+}
+
+export type ConversationMessage = {
+  message_id: string
+  seq: number
+  role: string
+  kind: string
+  text: string | null
+  created_at: string
+}
+
+export type ConversationMessageBody = {
+  text: string
+}
+
+export type ConversationRead = {
+  conversation_id: string
+  project_id: string
+  title: string | null
+  messages: ConversationMessage[]
+  created_at: string
+  updated_at: string
+}
+
+export type ConversationStartBody = {
+  project_id: string
+  title?: string | null
+}
+
+export type ConversationStarted = {
+  conversation_id: string
+  project_id: string
+  title: string | null
+  created_at: string
+}
+
+export type ConversationTurn = {
+  conversation_id: string
+  reader_message: ConversationMessage
+  agent_reply: ConversationMessage | null
+  reply_deferred: boolean
 }
 
 export type DeliverableFileWire = {
@@ -635,6 +695,20 @@ export type PreviewEditSummary = {
   old_text: string
   new_text: string
   author: string
+}
+
+export type ProjectCard = {
+  kind: string
+  project_id: string
+  workspace_id: string
+  subject_pseudonym: string
+  consent_ref: string | null
+  created_at: string
+  title: string | null
+  title_source: string
+  latest_round: ReviewRoundListed | null
+  opinion_count: number
+  undecided_count: number
 }
 
 export type ProjectGraph = {

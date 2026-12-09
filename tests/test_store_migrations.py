@@ -343,6 +343,13 @@ EXPECTED_TABLES = frozenset(
         # not -- ``doctor`` reported every capability as unverified however
         # many times the endpoint had actually been asked.
         "probe_records",
+        # The home workbench's conversation pair (revision 0039). A
+        # conversation is an address bound to a paper project; its turns are
+        # separate rows, so the thread list carries ids and counts and no
+        # prose. The prose lives in the workspace's store, never in a record
+        # committed to the repository.
+        "conversations",
+        "conversation_messages",
     }
 )
 

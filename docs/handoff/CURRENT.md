@@ -172,6 +172,12 @@
   `response_table.md`, `quality_report.md`, with a mutation-checked
   witness and the record's walk workspace in the ledger. Witness ledger
   `31a9560e` -> `5c9b0e23`: none lost.
+- **The installer was rebuilt with the export names, and #262 landed it**
+  (2026-12-09, `8c1d590a`): `packaged-ui-20261209c` installed, the four
+  exports re-read as `marked.bin` / `clean.bin` / `response_table.md` /
+  `quality_report.md`; the 2026-12-09b installation was replaced in place
+  and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
+  `8c1d590a`: none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure

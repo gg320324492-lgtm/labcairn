@@ -61,14 +61,14 @@ export const PHASE_STATES = {
 /** The words the frame and the four screens draw. */
 export const TEXT = {
   frame: {
-    serviceUnanswered: '本地服务未应答：',
+    // The frame says what state the service is in, and nothing about where
+    // the service runs or where a session token is kept: the interface
+    // describes what the reader can do, not what stays on the machine
+    // (`docs/acceptance/interface-locality-copy-2026-12-10.md`).
+    serviceUnanswered: '服务未应答：',
     serviceRefused: '服务拒绝了这次操作：',
     renderReport: '渲染报告',
     renderingReport: '正在渲染…',
-    sessionToken:
-      '会话令牌只保存在本页内存中，并作为请求头发送。它不在 URL 里，不在 DOM 里，也不在任何日志里。',
-    sessionTokenPath: (path: string): string => `服务把它写到了 ${path}。`,
-    localOnly: '本页面只与本地服务通信，不加载远程字体、远程脚本或统计分析。',
     readAgain:
       '事件面板读取服务的事件流，并说明连接状态；本页其余内容显示服务所答的任务现状，并在发生变化时重新读取。',
   },
@@ -124,8 +124,11 @@ export const TEXT = {
       label: '建议来源',
       placeholder: '本机占位',
       external: '外部模型',
-      note: '外部模型：逐条批准后，把每条可定位意见的脱敏片段发给已授权的模型；本机占位：不调用模型、不外发，只在原文后追加意见。',
-      unavailable: '此工作区没有授权外部模型。',
+      // Said under the row when the choice cannot be made here. It names
+      // the state and not the reason: the reason is the service's to give,
+      // and a sentence about what a workspace authorises is a sentence the
+      // interface has to take back when the model is reached another way.
+      unavailable: '外部模型暂不可用。',
     },
     glossary: '词汇表',
   },
@@ -138,8 +141,8 @@ export const TEXT = {
     stepsLabel: '导入步骤',
     steps: {
       copy: { name: '拷入工作区', does: '把所选文件拷入工作区的素材目录。' },
-      parse: { name: '解析批注', does: '本地服务从素材目录读出段落与批注。' },
-      locate: { name: '定位意见', does: '本地服务把每条批注定位到它所在的段落。' },
+      parse: { name: '解析批注', does: '服务从素材目录读出段落与批注。' },
+      locate: { name: '定位意见', does: '服务把每条批注定位到它所在的段落。' },
     },
     state: {
       waiting: '等待',
@@ -147,10 +150,10 @@ export const TEXT = {
       done: '已完成',
       canceled: '已取消',
       refused: '被拒绝',
-      service: '由本地服务完成',
+      service: '由服务完成',
     },
     bridgeAbsent: '这个页面没有连到应用外壳，打不开文件选择框。请在 LabCairn 桌面应用里打开导入。',
-    serviceSteps: '解析批注与定位意见由本地服务完成；本页只显示文件是否拷入，不显示这两步的结果。',
+    serviceSteps: '解析批注与定位意见由服务完成；本页只显示文件是否拷入，不显示这两步的结果。',
     whereNotYet: '文件还没有拷入工作区的素材目录。',
     whereWaiting: '文件拷入工作区的素材目录后开始。',
     whereCopied: '位置：工作区的素材目录。',
@@ -168,7 +171,7 @@ export const TEXT = {
         '不支持的文件类型：只接受 Word、PowerPoint、Excel、Markdown 和 PDF。',
       'source-missing': '找不到这个文件，它可能已被移动或删除。',
       'not-a-file': '这不是一个文件。',
-      'too-large': '文件超过大小上限：本地服务读不了更大的文件。',
+      'too-large': '文件超过大小上限：服务读不了更大的文件。',
       'outside-source-root': '目标位置不在素材目录之内，应用没有写入。',
       'name-exhausted': '素材目录里已有同名文件，应用找不到可用的新名字，没有覆盖已有文件。',
       'copy-failed': '拷贝失败，文件没有拷入。',
@@ -216,10 +219,10 @@ export const TEXT = {
      * back empty is not one that did not answer.
      */
     sampleNote: {
-      reading: '正在读取本地服务；读到之前，',
-      roundNamed: '本地服务给出了轮次，但这一轮的意见没有读到；',
-      noRound: '本地服务应答了，但没有返回轮次；',
-      roundUnread: '没有读到本地服务的轮次；',
+      reading: '正在读取服务；读到之前，',
+      roundNamed: '服务给出了轮次，但这一轮的意见没有读到；',
+      noRound: '服务应答了，但没有返回轮次；',
+      roundUnread: '没有读到服务的轮次；',
       sentence: (reason: string): string =>
         `样例数据：${reason}本页的意见数字与引用的导师意见来自样例轮次。`,
     },
@@ -236,17 +239,17 @@ export const TEXT = {
     // the packaged build drew it in English on `#/apply` and `#/review`.
     dataSource: {
       live: (project: string, version: string): string =>
-        `实时数据：读自本地服务的 /review 路由，本轮为 ${project} / ${version}。`,
+        `实时数据：读自服务的 /review 路由，本轮为 ${project} / ${version}。`,
       namedButSample: (
         project: string,
         version: string,
         sampleProject: string,
         sampleVersion: string,
       ): string =>
-        `样例数据：本地服务给出了轮次 ${project} / ${version}，但它的 /review 路由没有应答，` +
+        `样例数据：服务给出了轮次 ${project} / ${version}，但它的 /review 路由没有应答，` +
         `本页取自样例轮次 ${sampleProject} / ${sampleVersion}。`,
       sample: (project: string, version: string): string =>
-        `样例数据：本地服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。`,
+        `样例数据：服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。`,
     },
     count: (total: number): string => `${total} 条`,
     filter: '意见筛选',
@@ -311,13 +314,12 @@ export const TEXT = {
     refused: '服务拒绝了这次裁决：',
     undo: '撤销',
     undoStrip: (chip: string, ordinal: number): string => `${chip}意见 ${ordinal}`,
-    // The suggestion loop.
+    // The suggestion loop. What the note says is what the control does; what
+    // each source sends and where it runs is not the interface's to narrate.
     loop: '生成建议改文',
-    loopNote:
-      '为本轮待处理的意见生成改写建议。本机占位在本机作答，不外发任何内容；外部模型会收到每条意见的脱敏片段，需要工作区的授权记录。',
-    loopNoProvider:
-      '外部模型暂不可用：工作区的授权记录（外部模型会使用的提供方与模型）没有交给本页。没有提供方的批准申请，问的是一件不存在的事。',
-    loopModePlaceholder: '本机占位（不调用模型，不外发）',
+    loopNote: '为本轮待处理的意见生成改写建议。',
+    loopNoProvider: '外部模型暂不可用。',
+    loopModePlaceholder: '本机占位',
     loopModeExternal: '外部模型（经过授权，逐条批准）',
     loopRun: '生成建议',
     loopRunning: '正在生成…',
@@ -427,17 +429,17 @@ export const TEXT = {
         `服务拒绝了本轮 ${project} / ${version} 的预览，因此本页不为这一轮绘制任何测量。` +
         `服务没有应答的面板取自样例轮次 ${sampleProject} / ${sampleVersion}。`,
       live: (project: string, version: string): string =>
-        `实时数据：读自本地服务的 /review 路由，本轮为 ${project} / ${version}。`,
+        `实时数据：读自服务的 /review 路由，本轮为 ${project} / ${version}。`,
       namedButSample: (
         project: string,
         version: string,
         sampleProject: string,
         sampleVersion: string,
       ): string =>
-        `样例数据：本地服务给出了轮次 ${project} / ${version}，服务尚未应答的面板取自样例轮次 ` +
+        `样例数据：服务给出了轮次 ${project} / ${version}，服务尚未应答的面板取自样例轮次 ` +
         `${sampleProject} / ${sampleVersion}；导出按本轮的页面地址请求。`,
       sample: (project: string, version: string): string =>
-        `样例数据：本地服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。` +
+        `样例数据：服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。` +
         `在这里点击导出的文件是样例的字节。`,
     },
   },
@@ -1006,7 +1008,7 @@ export const PANELS: PanelWords = {
   },
   artefacts: {
     title: '产物',
-    note: '本任务已产出的内容。预览显示的是产物自身的字节，由本地服务提供。',
+    note: '本任务已产出的内容。预览显示的是产物自身的字节，由服务提供。',
     nothing: '尚未产出任何内容。',
     sha256: (hash) => `sha256 ${hash}`,
     bytes: (size) => `${size} 字节`,
@@ -1465,7 +1467,7 @@ export const PANELS_EN: PanelWords = {
   },
   artefacts: {
     title: 'Artefacts',
-    note: 'What this task has produced. The preview is the artefact’s own bytes, served by the local service.',
+    note: 'What this task has produced. The preview is the artefact’s own bytes, served by the service.',
     nothing: 'Nothing has been produced yet.',
     sha256: (hash) => `sha256 ${hash}`,
     bytes: (size) => `${size} bytes`,

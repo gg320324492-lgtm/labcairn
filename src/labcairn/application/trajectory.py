@@ -434,9 +434,47 @@ def current_review_round(context: ApplicationContext) -> ReviewRoundCurrent:
             "this workspace holds no revision round to address.",
         )
     newest = rounds[0]
+    return review_round_address(context, project_id=newest.project_id, version_id=newest.version_id)
+
+
+def review_round_address(
+    context: ApplicationContext, *, project_id: str, version_id: str
+) -> ReviewRoundCurrent:
+    """One **named** round's material address, whether or not it is the newest.
+
+    **The listing can only draw the newest round; a project chooser needs an
+    older one.** ``GET /review/round`` resolved the first row of
+    :func:`list_review_rounds`, so a surface that wanted to enter a project
+    whose recent version was not the workspace's most recent one had no way
+    to ask for it: the opinions and manuscript reads already take a
+    ``(project_id, version_id)`` pair, and only the frame's entry into an
+    older pair was missing. This read is that entry.
+
+    **The permission is asked on the named version's own material**, exactly
+    as the listing asks it. A version the policy denies, a version of
+    another project, and a version the store does not hold are one answer —
+    :data:`~labcairn.application.refusal.ApplicationRefusal.SOURCE_NOT_FOUND`
+    — because telling the three apart would disclose which of them exists
+    (ADR-0003 C5).
+
+    **``applied`` is the round's own edge**, read the same way
+    :func:`current_review_round` reads it for the newest round; the apply
+    writes a human version edge from the input version, and that parent row
+    is the round-scoped fact.
+
+    :raises ApplicationRefusedError: the pair names no permitted round, or
+        the version's material cannot be named.
+    """
+    permitted = _permitted_versions(context, project_id)
+    if version_id not in {version.version_id for version in permitted}:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.SOURCE_NOT_FOUND,
+            f"the workspace holds no permitted round {version_id!r} of project {project_id!r}.",
+        )
+
     from labcairn.application.model_suggestions import suggestion_material_address
 
-    root_id, source_key = suggestion_material_address(context, newest.version_id)
+    root_id, source_key = suggestion_material_address(context, version_id)
     # **The apply's edge, from the round's own end.** The apply writes a human
     # version edge whose parent is the input version and whose child is the
     # output version; the listing does not name the output version, so the
@@ -448,8 +486,8 @@ def current_review_round(context: ApplicationContext) -> ReviewRoundCurrent:
         context.store.session.execute(
             select(VersionEdgeRow.edge_id)
             .where(
-                VersionEdgeRow.project_id == newest.project_id,
-                VersionEdgeRow.parent_version_id == newest.version_id,
+                VersionEdgeRow.project_id == project_id,
+                VersionEdgeRow.parent_version_id == version_id,
                 VersionEdgeRow.source == EdgeSource.HUMAN.value,
             )
             .limit(1)
@@ -457,8 +495,8 @@ def current_review_round(context: ApplicationContext) -> ReviewRoundCurrent:
         is not None
     )
     return ReviewRoundCurrent(
-        project_id=newest.project_id,
-        version_id=newest.version_id,
+        project_id=project_id,
+        version_id=version_id,
         source_root_id=root_id,
         source_key=source_key,
         applied=applied,

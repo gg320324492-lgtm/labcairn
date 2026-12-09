@@ -1,0 +1,557 @@
+"""The home workbench's reads: project cards, the agent's configuration, and
+the reader's conversations.
+
+**What this module is.** The home screen
+(``docs/design/home-workbench-2026-12-10.md``) is two things: a list of paper
+projects a reader can click into, and a conversation with the model agent the
+reader holds a key for. The review reads already serve one round's material;
+this module serves the facts *about* the projects -- what to call each one,
+which round is its newest, how many opinions that round holds and how many are
+still undecided -- and the conversation's own record.
+
+**The project title is derived, not stored.** The store holds no project
+title, and this round did not add one: a title written down at ingest would be
+a second place to keep a manuscript's name in step with the file it came from.
+The card uses the newest permitted version's own label (``version_label_raw``,
+the name the author's file carried) and falls back to the ingested file's
+``display_name`` when that label is empty. The design's own wording -- *"the
+title is the manuscript's own first paragraph"* -- is deliberately **not**
+used here: a listing that read each manuscript's first paragraph would be a
+material read under the policy for every card, and the home is a chooser, not
+a reader. `title_source` says which of the three answers produced the title,
+and ``None`` says the project has no version yet.
+
+**The conversation stores speech and serves addresses.** A conversation row
+names its project and its times; its turns live one row each. The *list* read
+composes ids, counts and timestamps and no sentence, so the home's thread
+list never carries prose. The prose itself is in the workspace's database,
+outside the checkout; no record committed to the repository repeats it.
+
+**The agent's transport is deliberately deferred.** The design says plainly
+that what a conversation may send, under what consent and against what
+ceiling, is a design of its own (section 3.1), and the product has no
+conversation transport today. So :func:`send_conversation_message` records
+the reader's turn and returns with ``reply_deferred`` true and no agent turn:
+a send that invented a reply would be a product claiming a model answered
+when nothing was asked. The route exists, the turn is kept, and the answer
+arrives with the transport's design.
+
+**Reads do not decide and writes do not apply.** Nothing here records a review
+decision, applies an edit, or exports: an agent proposal (once the transport
+exists) is a ``proposal`` turn the reader sends to the existing suggestion
+route, where the per-item approval decides. This module holds no path to the
+approval ledger.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from typing import Final
+
+from sqlalchemy import func, select
+
+from labcairn.application.context import ApplicationContext
+from labcairn.application.models import Result
+from labcairn.application.refusal import chain_refused
+from labcairn.application.review import _require_project, read_review_opinions
+from labcairn.application.trajectory import (
+    ReviewRoundListed,
+    list_paper_projects,
+    list_review_rounds,
+)
+from labcairn.core.ids import new_id
+from labcairn.db.models import (
+    ConversationMessageRow,
+    ConversationRow,
+    PaperVersionRow,
+    SourceRow,
+)
+from labcairn.papers.chain import ChainRefusal
+from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
+from labcairn.providers.credentials import (
+    DEFAULT_BASE_URLS,
+    load_providers_config,
+)
+
+#: The closed vocabulary for :attr:`ProjectCard.title_source`.
+TITLE_FROM_VERSION_LABEL: Final[str] = "version_label"
+TITLE_FROM_SOURCE_NAME: Final[str] = "source_display_name"
+TITLE_ABSENT: Final[str] = "none"
+
+#: The one kind of project the home lists today. The card carries a slot for a
+#: second kind rather than deciding that "project" means "paper" for ever.
+PROJECT_KIND_PAPER: Final[str] = "paper"
+
+#: The two speakers a conversation has.
+ROLE_READER: Final[str] = "reader"
+ROLE_AGENT: Final[str] = "agent"
+
+#: The two kinds of turn. ``proposal`` is reserved for the agent's draft for a
+#: comment once the transport lands; nothing here writes one.
+KIND_TEXT: Final[str] = "text"
+
+#: A verdict of ``pending`` is the reviewer's explicit *not decided yet*, and
+#: an opinion with no verdict row is undecided for the same reason: nobody has
+#: said what stands.
+_PENDING: Final[str] = "pending"
+
+
+class ProjectCard(Result):
+    """One paper project, as the home's project list draws it.
+
+    **Addresses and counts, not material.** ``project_id`` says which project;
+    ``title`` is a label derived from the project's newest permitted version;
+    ``latest_round`` names that version and when it was recorded; the two
+    counts say how many opinions the round holds and how many are still
+    undecided. **No paragraph, comment or file name is carried here** -- the
+    material is reached through the review reads, which apply the policy on
+    the version's own bytes.
+    """
+
+    kind: str
+    project_id: str
+    workspace_id: str
+    subject_pseudonym: str
+    consent_ref: str | None
+    created_at: datetime
+    title: str | None
+    #: One of :data:`TITLE_FROM_VERSION_LABEL`, :data:`TITLE_FROM_SOURCE_NAME`
+    #: or :data:`TITLE_ABSENT`.
+    title_source: str
+    latest_round: ReviewRoundListed | None
+    opinion_count: int
+    undecided_count: int
+
+
+class AgentConfiguration(Result):
+    """Whether the workspace configures a model the reader can talk to.
+
+    **No secret and no path.** ``credential_present`` says only whether the
+    configured source resolves to a non-empty value, and ``credential_source``
+    is ``environment`` or ``file``; the value, the variable's name and the
+    file's path are all absent. The destination is the operator's base URL, or
+    the protocol's documented default when the entry names none.
+    """
+
+    configured: bool
+    provider: str | None
+    protocol: str | None
+    model: str | None
+    destination: str | None
+    credential_present: bool
+    credential_source: str | None
+
+
+class ConversationListed(Result):
+    """One conversation in the home's thread list: an address and its counts.
+
+    ``title`` is the reader's own label when they gave one, otherwise the
+    project card's derived title; ``message_count`` is how many turns the
+    thread holds. **No turn's words are here** -- the list is drawn from the
+    conversation row and a count, and the turns are the read's alone.
+    """
+
+    conversation_id: str
+    project_id: str
+    title: str | None
+    message_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ConversationStarted(Result):
+    """A conversation the store now holds, as the route answers it."""
+
+    conversation_id: str
+    project_id: str
+    title: str | None
+    created_at: datetime
+
+
+class ConversationMessage(Result):
+    """One turn: who spoke, what kind of turn it was, and its words."""
+
+    message_id: str
+    seq: int
+    role: str
+    kind: str
+    text: str | None
+    created_at: datetime
+
+
+class ConversationRead(Result):
+    """One conversation with its turns, in the order they were spoken."""
+
+    conversation_id: str
+    project_id: str
+    title: str | None
+    messages: tuple[ConversationMessage, ...]
+    created_at: datetime
+    updated_at: datetime
+
+
+class ConversationTurn(Result):
+    """What one send produced.
+
+    ``agent_reply`` is ``None`` and ``reply_deferred`` is ``True`` until the
+    conversation transport is designed: the reader's turn is kept, and the
+    product does not pretend a model answered it.
+    """
+
+    conversation_id: str
+    reader_message: ConversationMessage
+    agent_reply: ConversationMessage | None
+    reply_deferred: bool
+
+
+# --------------------------------------------------------------------------- #
+# project cards
+# --------------------------------------------------------------------------- #
+
+
+def _title_for_version(context: ApplicationContext, version_id: str) -> tuple[str | None, str]:
+    """The newest version's label, then its file's name, then nothing."""
+    session = context.store.session
+    version = session.get(PaperVersionRow, version_id)
+    if version is None:
+        return None, TITLE_ABSENT
+    label = (version.version_label_raw or "").strip()
+    if label:
+        return label, TITLE_FROM_VERSION_LABEL
+    display_name = session.scalar(
+        select(SourceRow.display_name).where(SourceRow.source_id == version.source_id)
+    )
+    if display_name and display_name.strip():
+        return display_name.strip(), TITLE_FROM_SOURCE_NAME
+    return None, TITLE_ABSENT
+
+
+def list_project_cards(context: ApplicationContext) -> tuple[ProjectCard, ...]:
+    """Every paper project, oldest first, with the newest round's facts.
+
+    **The newest round is the listing's first row per project**, so the card
+    and ``GET /review/rounds`` cannot name two different rounds, and a round
+    the policy denies is not named on a card either. A project with no
+    permitted round is still listed -- a project is an address, and its
+    material being out of reach does not hide that the project exists -- with
+    ``latest_round=None`` and zero counts.
+
+    **The counts are the desk's own opinions.** The read reuses
+    :func:`~labcairn.application.review.read_review_opinions`, so "an opinion"
+    and "undecided" mean on the card exactly what they mean on the review
+    desk: an opinion with no stored verdict, or one whose verdict is
+    ``pending``, is undecided.
+
+    :raises ApplicationRefusedError: the task's own store session is not
+        usable.
+    """
+    newest_round: dict[str, ReviewRoundListed] = {}
+    for listed in list_review_rounds(context):
+        newest_round.setdefault(listed.project_id, listed)
+
+    cards: list[ProjectCard] = []
+    for project in list_paper_projects(context):
+        round_ = newest_round.get(project.project_id)
+        title: str | None = None
+        title_source = TITLE_ABSENT
+        opinion_count = 0
+        undecided_count = 0
+        if round_ is not None:
+            title, title_source = _title_for_version(context, round_.version_id)
+            opinions = read_review_opinions(
+                context,
+                project_id=round_.project_id,
+                version_id=round_.version_id,
+            ).opinions
+            opinion_count = len(opinions)
+            undecided_count = sum(
+                1
+                for opinion in opinions
+                if opinion.decision is None or opinion.decision.verdict == _PENDING
+            )
+        cards.append(
+            ProjectCard(
+                kind=PROJECT_KIND_PAPER,
+                project_id=project.project_id,
+                workspace_id=project.workspace_id,
+                subject_pseudonym=project.subject_pseudonym,
+                consent_ref=project.consent_ref,
+                created_at=project.created_at,
+                title=title,
+                title_source=title_source,
+                latest_round=round_,
+                opinion_count=opinion_count,
+                undecided_count=undecided_count,
+            )
+        )
+    return tuple(cards)
+
+
+# --------------------------------------------------------------------------- #
+# the agent's configuration
+# --------------------------------------------------------------------------- #
+
+
+def agent_configuration(context: ApplicationContext) -> AgentConfiguration:
+    """Whether a model the reader can talk to is configured, and which one.
+
+    **The entry the product would use is the one reported.** The
+    authorisation record names the provider when it names one; otherwise the
+    first configured entry in sorted order is reported, so a workspace with a
+    single provider answers the same way however its file is ordered.
+
+    **A credential is present, not read.** The environment variable's value
+    and the file's bytes are never loaded here: an empty variable and a
+    missing file both mean "not present", and nothing about either reaches
+    the answer beyond that boolean and the source's kind.
+
+    **``configured`` is the honest product of the two.** An entry with no
+    reachable credential, or with no destination at all (an
+    ``openai_compatible`` entry that named no ``base_url``), is not a usable
+    configuration and is not reported as one.
+
+    :raises ApplicationRefusedError: never; an unreadable or absent
+        ``providers.json`` is the unauthorised state, not a failure.
+    """
+    path = context.workspace.selected_root / PROVIDERS_FILE_NAME
+    if not path.is_file():
+        return _unconfigured()
+
+    try:
+        providers = load_providers_config(path)
+    except (OSError, ValueError, RuntimeError):
+        # The file is there and this build cannot read it. That is the
+        # operator's to fix and authorises nothing a conversation could ask.
+        return _unconfigured()
+
+    record = read_authorisation_record(path)
+    provider_name = record.get("provider") if record is not None else None
+    if provider_name is None or provider_name not in providers:
+        provider_name = sorted(providers)[0] if providers else None
+    if provider_name is None:
+        return _unconfigured()
+
+    settings = providers[provider_name]
+    destination = settings.base_url or DEFAULT_BASE_URLS.get(settings.protocol)
+    credential_present, credential_source = _credential_presence(settings)
+    return AgentConfiguration(
+        configured=credential_present and destination is not None,
+        provider=provider_name,
+        protocol=settings.protocol.value,
+        model=settings.model,
+        destination=destination,
+        credential_present=credential_present,
+        credential_source=credential_source,
+    )
+
+
+def _unconfigured() -> AgentConfiguration:
+    return AgentConfiguration(
+        configured=False,
+        provider=None,
+        protocol=None,
+        model=None,
+        destination=None,
+        credential_present=False,
+        credential_source=None,
+    )
+
+
+def _credential_presence(settings: object) -> tuple[bool, str | None]:
+    """Whether the configured source resolves, without reading its value."""
+    environment = getattr(settings, "credential_env", None)
+    if environment:
+        value = os.environ.get(environment)
+        if value is not None and value.strip():
+            return True, "environment"
+
+    credential_file = getattr(settings, "credential_file", None)
+    if credential_file is not None:
+        try:
+            return credential_file.is_file(), "file"
+        except OSError:
+            return False, "file"
+
+    return False, None
+
+
+# --------------------------------------------------------------------------- #
+# conversations
+# --------------------------------------------------------------------------- #
+
+
+def _conversation_row(context: ApplicationContext, conversation_id: str) -> ConversationRow:
+    row = context.store.session.scalar(
+        select(ConversationRow).where(ConversationRow.conversation_id == conversation_id)
+    )
+    if row is None:
+        raise chain_refused(
+            ChainRefusal.PROJECT_NOT_FOUND,
+            f"the store holds no conversation with the id {conversation_id!r}.",
+        )
+    return row
+
+
+def _message_count(context: ApplicationContext, conversation_id: str) -> int:
+    session = context.store.session
+    count = session.scalar(
+        select(func.count())
+        .select_from(ConversationMessageRow)
+        .where(ConversationMessageRow.conversation_id == conversation_id)
+    )
+    #: COUNT answers a row even for an empty thread: 0 is the measured
+    #: count, and None would be a damaged read rather than a zero.
+    assert count is not None, "the store returned no count for a conversation's messages"
+    return int(count)
+
+
+def list_conversations(context: ApplicationContext) -> tuple[ConversationListed, ...]:
+    """Every conversation this workspace holds, newest first.
+
+    **The title falls back to the project's.** A thread the reader did not name
+    is shown by its project's derived title, so the home's list is readable
+    without asking for the project cards twice. The count is the number of
+    turns stored; the message read is what returns their words.
+    """
+    rows = context.store.session.scalars(
+        select(ConversationRow).order_by(
+            ConversationRow.updated_at.desc(), ConversationRow.conversation_id
+        )
+    ).all()
+    titles = {card.project_id: card.title for card in list_project_cards(context)}
+    return tuple(
+        ConversationListed(
+            conversation_id=row.conversation_id,
+            project_id=row.project_id,
+            title=row.title or titles.get(row.project_id),
+            message_count=_message_count(context, row.conversation_id),
+            created_at=row.created_at,
+            updated_at=row.updated_at,
+        )
+        for row in rows
+    )
+
+
+def start_conversation(
+    context: ApplicationContext,
+    *,
+    project_id: str,
+    title: str | None,
+    now: datetime | None = None,
+) -> ConversationStarted:
+    """Open a conversation about one project.
+
+    **The project is required and is an address, not evidence.** The row binds
+    the thread to a project the store holds; a conversation about a project
+    the store does not hold would be a thread about nothing.
+
+    :raises ApplicationRefusedError: the project is not in the store.
+    """
+    _require_project(context, project_id)
+    moment = now if now is not None else datetime.now(UTC)
+    conversation_id = str(new_id())
+    context.store.session.add(
+        ConversationRow(
+            conversation_id=conversation_id,
+            project_id=project_id,
+            title=title,
+            created_at=moment,
+            updated_at=moment,
+        )
+    )
+    context.store.session.commit()
+    return ConversationStarted(
+        conversation_id=conversation_id,
+        project_id=project_id,
+        title=title,
+        created_at=moment,
+    )
+
+
+def read_conversation(context: ApplicationContext, conversation_id: str) -> ConversationRead:
+    """One conversation and its turns, in the order they were spoken.
+
+    :raises ApplicationRefusedError: the store holds no such conversation.
+    """
+    row = _conversation_row(context, conversation_id)
+    messages = context.store.session.scalars(
+        select(ConversationMessageRow)
+        .where(ConversationMessageRow.conversation_id == conversation_id)
+        .order_by(ConversationMessageRow.seq)
+    ).all()
+    return ConversationRead(
+        conversation_id=row.conversation_id,
+        project_id=row.project_id,
+        title=row.title,
+        messages=tuple(
+            ConversationMessage(
+                message_id=message.message_id,
+                seq=message.seq,
+                role=message.role,
+                kind=message.kind,
+                text=message.text,
+                created_at=message.created_at,
+            )
+            for message in messages
+        ),
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def send_conversation_message(
+    context: ApplicationContext,
+    *,
+    conversation_id: str,
+    text: str,
+    now: datetime | None = None,
+) -> ConversationTurn:
+    """Record the reader's turn in a conversation.
+
+    **The agent's turn is deferred, and the answer says so.** The product has
+    no conversation transport: what may be sent, under what consent and
+    against what ceiling is the design's own open question. Keeping the
+    reader's turn while ``agent_reply`` stays ``None`` and ``reply_deferred``
+    is true is the minimal honest shape -- the thread is a record, and no
+    model is claimed to have read anything.
+
+    :raises ApplicationRefusedError: the store holds no such conversation.
+    """
+    row = _conversation_row(context, conversation_id)
+    moment = now if now is not None else datetime.now(UTC)
+    last_seq = context.store.session.scalar(
+        select(ConversationMessageRow.seq)
+        .where(ConversationMessageRow.conversation_id == conversation_id)
+        .order_by(ConversationMessageRow.seq.desc())
+        .limit(1)
+    )
+    #: An empty thread has no last seq: max() answers None because no row
+    #: exists -- a measured absence, not an unknown number; the first
+    #: message of a thread is seq 1.
+    seq = int(last_seq) + 1 if last_seq is not None else 1
+    message = ConversationMessageRow(
+        message_id=str(new_id()),
+        conversation_id=conversation_id,
+        seq=seq,
+        role=ROLE_READER,
+        kind=KIND_TEXT,
+        text=text,
+        created_at=moment,
+    )
+    context.store.session.add(message)
+    row.updated_at = moment
+    context.store.session.commit()
+    return ConversationTurn(
+        conversation_id=conversation_id,
+        reader_message=ConversationMessage(
+            message_id=message.message_id,
+            seq=message.seq,
+            role=message.role,
+            kind=message.kind,
+            text=message.text,
+            created_at=message.created_at,
+        ),
+        agent_reply=None,
+        reply_deferred=True,
+    )

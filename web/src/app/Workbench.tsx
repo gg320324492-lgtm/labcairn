@@ -356,11 +356,6 @@ export function Workbench(): JSX.Element {
           }
         >
           <footer className="workbench__footer">
-            <p>
-              {TEXT.frame.sessionToken}
-              {reads.session.data !== null ? TEXT.frame.sessionTokenPath(reads.session.data) : ''}
-            </p>
-            <p>{TEXT.frame.localOnly}</p>
             <p>{TEXT.frame.readAgain}</p>
           </footer>
         </RecordSheet>

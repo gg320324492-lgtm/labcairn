@@ -13054,6 +13054,11 @@
      "product-vocabulary"
     ],
     [
+     "bd6ad21243ffe523",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "217cfe7db1e3d10a",
      4,
      "product-vocabulary"
@@ -13121,6 +13126,26 @@
     [
      "bd6ad21243ffe523",
      4,
+     "product-vocabulary"
+    ],
+    [
+     "e554042953f5ea99",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "d79753365f454c1e",
+     2,
+     "project-voice"
+    ],
+    [
+     "bf4ad761840fcd0a",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "6cf2531ab1119b67",
+     2,
      "product-vocabulary"
     ],
     [
@@ -13200,11 +13225,6 @@
     ],
     [
      "3bd00a7632749f47",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "bd6ad21243ffe523",
      4,
      "product-vocabulary"
     ],
@@ -13429,6 +13449,51 @@
      "product-vocabulary"
     ],
     [
+     "5d541b6bf3d32e8b",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "bf4ad761840fcd0a",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "99b93dec6b61f6fc",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "f67bca8f42bcf073",
+     2,
+     "project-voice"
+    ],
+    [
+     "7d8f8c37ec7885bc",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "e554042953f5ea99",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "7ba00927dde9122f",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "d79753365f454c1e",
+     2,
+     "project-voice"
+    ],
+    [
+     "bf4ad761840fcd0a",
+     2,
+     "product-vocabulary"
+    ],
+    [
      "576d81bb0631b165",
      2,
      "product-vocabulary"
@@ -13534,8 +13599,8 @@
      "product-vocabulary"
     ],
     [
-     "d81da8d4da79b29f",
-     7,
+     "c0e652d773a3e223",
+     5,
      "product-vocabulary"
     ],
     [
@@ -13551,61 +13616,6 @@
     [
      "cb9b965b6dee47ac",
      4,
-     "product-vocabulary"
-    ],
-    [
-     "8c2ec020e75a1bcf",
-     13,
-     "product-vocabulary"
-    ],
-    [
-     "3bef5f2b54cd7d25",
-     8,
-     "product-vocabulary"
-    ],
-    [
-     "aa53b4933cc21eae",
-     3,
-     "product-vocabulary"
-    ],
-    [
-     "79f43de6e3bc9fd5",
-     1,
-     "product-vocabulary"
-    ],
-    [
-     "71cd309374c44fa3",
-     2,
-     "product-vocabulary"
-    ],
-    [
-     "79f43de6e3bc9fd5",
-     1,
-     "product-vocabulary"
-    ],
-    [
-     "eb6640e2abace292",
-     8,
-     "product-vocabulary"
-    ],
-    [
-     "c8c62413e8be0f17",
-     7,
-     "product-vocabulary"
-    ],
-    [
-     "986e0d98b42b032c",
-     11,
-     "product-vocabulary"
-    ],
-    [
-     "946d47fb831df899",
-     7,
-     "product-vocabulary"
-    ],
-    [
-     "9a4578f1a89ef4bb",
-     9,
      "product-vocabulary"
     ],
     [
@@ -13849,43 +13859,8 @@
      "product-vocabulary"
     ],
     [
-     "3bd00a7632749f47",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "9b67100b958bcaac",
-     5,
-     "product-vocabulary"
-    ],
-    [
-     "1e7b636eb85e4c6f",
-     21,
-     "product-vocabulary"
-    ],
-    [
-     "5d541b6bf3d32e8b",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "239f2d0f2cdb0608",
-     5,
-     "product-vocabulary"
-    ],
-    [
-     "e554042953f5ea99",
-     3,
-     "product-vocabulary"
-    ],
-    [
-     "f5e3a95b82d882e0",
-     9,
-     "product-vocabulary"
-    ],
-    [
-     "78c8e11170181332",
-     12,
+     "0b9692e8102a1691",
+     8,
      "product-vocabulary"
     ],
     [
@@ -13954,8 +13929,8 @@
      "product-vocabulary"
     ],
     [
-     "bbf9013591688bfa",
-     16,
+     "fb88b1c874a0f76e",
+     14,
      "product-vocabulary"
     ],
     [
@@ -13964,8 +13939,8 @@
      "product-vocabulary"
     ],
     [
-     "c730d9c4e48ca9c3",
-     18,
+     "8c17f5bd4b187b6f",
+     16,
      "product-vocabulary"
     ],
     [
@@ -13994,8 +13969,8 @@
      "product-vocabulary"
     ],
     [
-     "fe54b5eda3ef75eb",
-     7,
+     "347b929df282d1c8",
+     5,
      "product-vocabulary"
     ],
     [
@@ -14019,8 +13994,8 @@
      "product-vocabulary"
     ],
     [
-     "06820664046fbade",
-     16,
+     "0c1afa00b574b972",
+     14,
      "product-vocabulary"
     ],
     [
@@ -14164,8 +14139,8 @@
      "product-vocabulary"
     ],
     [
-     "0308051d06692238",
-     12,
+     "ceaacf4591afec0e",
+     10,
      "product-vocabulary"
     ],
     [
@@ -14379,8 +14354,8 @@
      "product-vocabulary"
     ],
     [
-     "e446155f3703f586",
-     8,
+     "eb7f7991cd7de2d0",
+     6,
      "product-vocabulary"
     ],
     [
@@ -14389,8 +14364,8 @@
      "product-vocabulary"
     ],
     [
-     "72e61c2b2696315b",
-     9,
+     "d96d047431513515",
+     7,
      "product-vocabulary"
     ],
     [
@@ -14399,8 +14374,8 @@
      "product-vocabulary"
     ],
     [
-     "c11f988e63423419",
-     7,
+     "fdaa673a863b6314",
+     5,
      "product-vocabulary"
     ],
     [
@@ -14409,8 +14384,8 @@
      "product-vocabulary"
     ],
     [
-     "0ec462e8a358772b",
-     11,
+     "99bccdadd89b2703",
+     9,
      "product-vocabulary"
     ],
     [
@@ -14444,8 +14419,8 @@
      "product-vocabulary"
     ],
     [
-     "54e44b4fc73d3f2b",
-     7,
+     "b96f3308da345ff7",
+     5,
      "product-vocabulary"
     ],
     [
@@ -14464,8 +14439,8 @@
      "product-vocabulary"
     ],
     [
-     "72e61c2b2696315b",
-     9,
+     "d96d047431513515",
+     7,
      "product-vocabulary"
     ],
     [
@@ -14489,8 +14464,8 @@
      "product-vocabulary"
     ],
     [
-     "506bd4d5764ff040",
-     5,
+     "bb603bad6dffe80b",
+     3,
      "product-vocabulary"
     ],
     [
@@ -14864,68 +14839,13 @@
      "product-vocabulary"
     ],
     [
-     "53b42af49a160b16",
-     9,
-     "product-vocabulary"
-    ],
-    [
-     "2b6c09dc02ed6c5b",
-     7,
-     "product-vocabulary"
-    ],
-    [
-     "d3abe9e67f10ae71",
-     16,
-     "product-vocabulary"
-    ],
-    [
-     "7a0d0cb0fe273905",
-     10,
-     "product-vocabulary"
-    ],
-    [
      "0b9692e8102a1691",
      8,
      "product-vocabulary"
     ],
     [
-     "08508a7fc1ef59a3",
-     8,
-     "product-vocabulary"
-    ],
-    [
-     "b30e12aa36ee21b4",
-     14,
-     "product-vocabulary"
-    ],
-    [
-     "fecba40a15e42af6",
-     6,
-     "product-vocabulary"
-    ],
-    [
-     "c3cfefef60c9179d",
-     10,
-     "product-vocabulary"
-    ],
-    [
-     "90a189447e2e08d0",
-     10,
-     "product-vocabulary"
-    ],
-    [
      "5d541b6bf3d32e8b",
      4,
-     "product-vocabulary"
-    ],
-    [
-     "239f2d0f2cdb0608",
-     5,
-     "product-vocabulary"
-    ],
-    [
-     "e554042953f5ea99",
-     3,
      "product-vocabulary"
     ],
     [
@@ -15509,8 +15429,8 @@
      "product-vocabulary"
     ],
     [
-     "54e44b4fc73d3f2b",
-     7,
+     "b96f3308da345ff7",
+     5,
      "product-vocabulary"
     ],
     [
@@ -15529,8 +15449,8 @@
      "product-vocabulary"
     ],
     [
-     "72e61c2b2696315b",
-     9,
+     "d96d047431513515",
+     7,
      "product-vocabulary"
     ],
     [
@@ -15549,8 +15469,8 @@
      "product-vocabulary"
     ],
     [
-     "506bd4d5764ff040",
-     5,
+     "bb603bad6dffe80b",
+     3,
      "product-vocabulary"
     ],
     [
@@ -15959,8 +15879,8 @@
      "product-vocabulary"
     ],
     [
-     "116d5982d87fd02e",
-     7,
+     "bdbc9ae4da3fd7ab",
+     5,
      "product-vocabulary"
     ],
     [
@@ -19449,9 +19369,9 @@
    "reason": "the window's own title, drawn by the browser",
    "runs": [
     [
-     "03c73d458ebaa1e6",
-     7,
-     "product-vocabulary"
+     "3e6ea28dfd58a180",
+     5,
+     "project-voice"
     ]
    ]
   },
@@ -19496,6 +19416,26 @@
     [
      "8aeaa0398dc91606",
      4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/App.test.tsx": {
+   "reason": "the Chinese words the shell's test refuses in the record sheet's note (the interface's own strings)",
+   "runs": [
+    [
+     "bf4ad761840fcd0a",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "99b93dec6b61f6fc",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "7ba00927dde9122f",
+     2,
      "product-vocabulary"
     ]
    ]

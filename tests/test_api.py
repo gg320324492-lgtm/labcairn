@@ -1302,6 +1302,13 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         # reaches the same operation.
         "POST /roles/run-questions",
         "POST /roles/run",
+        # The home workbench's conversations (2026-12-10). Opening a thread
+        # binds it to a project; sending records the reader's turn. Both are
+        # writes and both present the session token. Nothing here decides,
+        # applies or exports -- the conversation is read-only and
+        # propose-only by construction.
+        "POST /conversations",
+        "POST /conversations/{conversation_id}/messages",
     }
 
 

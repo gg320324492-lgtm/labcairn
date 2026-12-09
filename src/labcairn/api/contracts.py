@@ -936,6 +936,30 @@ class RoleCritiqueJudgement(Result):
     handover_reason: str | None = None
 
 
+class ConversationStartBody(Result):
+    """Which project a new conversation is about, and its optional label.
+
+    **The body names the project and nothing it must carry.** The conversation
+    is bound to a project the store holds; the label is the reader's own and
+    may be absent, in which case the home shows the project's derived title.
+    """
+
+    project_id: str = Field(min_length=1)
+    title: str | None = Field(default=None, max_length=300)
+
+
+class ConversationMessageBody(Result):
+    """One turn the reader is sending: its words, and nothing else.
+
+    **The reader's turn is speech, not a request to act.** A conversation has
+    no field for a verdict, an apply or an export; those are the review desk's
+    own writes, and a conversation that carried one would be a second way to
+    decide something the desk owns.
+    """
+
+    text: str = Field(min_length=1)
+
+
 __all__ = [
     "AnalysisBody",
     "ApplyReviewBody",
@@ -943,6 +967,8 @@ __all__ = [
     "ApprovalUseBody",
     "ClaimBody",
     "CommentResponses",
+    "ConversationMessageBody",
+    "ConversationStartBody",
     "DeliverableFileWire",
     "DeliverablesExportWire",
     "GuidanceRulePublishBody",
