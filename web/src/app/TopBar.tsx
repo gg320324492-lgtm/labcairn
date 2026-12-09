@@ -117,6 +117,8 @@ export interface TopBarProps {
   readonly onToggleSettings: () => void
   /** The record button, so a closing sheet can return focus to it. */
   readonly recordButton: RefObject<HTMLButtonElement | null>
+  /** The account menu is opening: the frame closes its own overlays. */
+  readonly onOpenAccountMenu: () => void
 }
 
 /** The open manuscript's name, and the list it opens. */
@@ -247,6 +249,7 @@ export function TopBar({
   settingsOpen,
   onToggleSettings,
   recordButton,
+  onOpenAccountMenu,
 }: TopBarProps): JSX.Element {
   return (
     <header className="top-bar">
@@ -264,6 +267,7 @@ export function TopBar({
       </div>
       <StageFeedbackBar plan={plan} state={state} round={round} onOpenPhase={onOpenPhase} />
       <div className="top-bar__right">
+        <Chip onOpen={onOpenAccountMenu} />
         <button
           type="button"
           className="top-bar__button"
@@ -283,7 +287,6 @@ export function TopBar({
         >
           <CogIcon />
         </button>
-        <Chip />
       </div>
     </header>
   )

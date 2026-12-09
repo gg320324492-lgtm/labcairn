@@ -1,38 +1,54 @@
 /**
  * The account gate: who is signed in, and every surface that depends on it.
  *
- * The root reads the policy and the current account once, then decides what
- * the page is: a signed-out sheet, the account screen, or the workbench.
- * The workbench is a child, so it mounts only for a signed-in account and
- * its own reads are the account's.
+ * **What the root decides.** It reads the policy and the current account
+ * once, then decides what the page is: a signed-out sheet, the account
+ * screen, or the workbench. The workbench is a child, so it mounts only for
+ * a signed-in account and its own reads are the account's.
  *
  * **Expiry is an event, not a clock the page trusts.** A refused session
- * anywhere in the account client calls the listener here; the gate opens
- * over the page and the page behind it stays mounted, so what a reader had
- * typed is still there when they sign in again. A warning five minutes
- * before the service's stated deadline is computed from that deadline and
- * recomputed when the tab becomes visible.
+ * anywhere in the account client calls the listener here, and the gate opens
+ * over the page; the page behind it stays mounted, so what a reader had
+ * typed is still there when they sign in again. "Later" dismisses the gate
+ * for now: the page is read-only, a banner says so, and the chip reopens the
+ * gate. The warning five minutes before the service's stated deadline is
+ * computed from that deadline and recomputed when the tab becomes visible.
+ *
+ * **Nothing is written to browser storage.** The account this tab last
+ * signed in as is remembered in memory, so the sign-in screen after a
+ * sign-out can offer it; a reload forgets it.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 
-import { accounts, onSessionExpired } from './client'
-import { AccountScreen } from './AccountScreen'
-import { InviteJoinSheet, RecoverySheet, SignInSheet, SignUpSheet } from './AuthSheets'
-import { ACCOUNT_TEXT } from './strings'
+import { AccountError, accounts, onSessionExpired } from './client'
+import { AccountScreen, tabFromHash } from './AccountScreen'
+import { JoinRefusedSheet, RecoverySheet, SignInSheet, SignUpSheet } from './AuthSheets'
+import { Notice } from './controls'
+import type { NoticeData } from './controls'
+import { BRAND, t } from './copy'
+import { Spinner } from './Icons'
+import { ExpiredBanner, ExpiryBanner } from './SessionNotice'
 import type { Account, Invite, Policy } from './types'
 
-type View = 'signin' | 'signup' | 'recover' | 'join'
+type View = 'signin' | 'signup' | 'recover'
+
+/** What an ended session looks like: the gate is open, or it was dismissed for now. */
+type Expired = 'no' | 'gate' | 'later'
 
 export interface AccountContextValue {
   readonly account: Account
   readonly policy: Policy
   readonly signOut: () => Promise<void>
   readonly replaceAccount: (account: Account) => void
+  /** The session has ended: the gate is open, or it was dismissed and the page is read-only. */
+  readonly expired: boolean
+  /** Open the gate again over the read-only page. */
+  readonly reopenGate: () => void
 }
 
-const AccountContext = createContext<AccountContextValue | null>(null)
+export const AccountContext = createContext<AccountContextValue | null>(null)
 
 /** The signed-in account, for a component that only mounts when one exists. */
 export function useAccount(): AccountContextValue {
@@ -46,20 +62,112 @@ export function useAccountOptional(): AccountContextValue | null {
   return useContext(AccountContext)
 }
 
-function joinCodeFromHash(): string | null {
-  const hash = window.location.hash
-  const prefix = '#/join/'
-  return hash.startsWith(prefix) ? decodeURIComponent(hash.slice(prefix.length)) : null
+const JOIN_PREFIX = '#/join/'
+const WARNING_MS = 5 * 60 * 1000
+
+function isAccountHash(hash: string): boolean {
+  return hash === '#/account' || hash.startsWith('#/account/')
 }
 
-function warningMinutes(account: Account, now: number): number | null {
-  const deadline = Math.min(
+/** The invite code a join link carries, or `null` when the address is not one. */
+function joinCodeFromHash(hash: string): string | null {
+  if (!hash.startsWith(JOIN_PREFIX)) return null
+  try {
+    const code = decodeURIComponent(hash.slice(JOIN_PREFIX.length))
+    return code === '' ? null : code
+  } catch {
+    return null
+  }
+}
+
+/** The workbench screen an address names, or `null` when it names an account surface. */
+function workbenchHash(hash: string): string | null {
+  if (isAccountHash(hash) || hash.startsWith(JOIN_PREFIX)) return null
+  return hash === '' ? '#/manuscripts' : hash
+}
+
+function deadlineOf(account: Account): number {
+  return Math.min(
     new Date(account.session.idle_expires_at).getTime(),
     new Date(account.session.absolute_expires_at).getTime(),
   )
-  const left = deadline - now
-  if (left <= 0 || left > 5 * 60 * 1000) return null
+}
+
+/** The minutes the warning names, or `null` when it is not time to warn. */
+function warningMinutes(account: Account, now: number): number | null {
+  const left = deadlineOf(account) - now
+  if (left <= 0 || left > WARNING_MS) return null
   return Math.max(1, Math.ceil(left / 60000))
+}
+
+/**
+ * What the gate, and the sign-in screen, say about a session that has ended.
+ *
+ * The gate carries the one sentence: its own lead already says what happens
+ * next. The sign-in screen, which has no such lead, carries the second.
+ */
+function sessionNotice(reason: string | null, withBody: boolean): NoticeData {
+  if (reason === 'session_revoked') {
+    return { tone: 'neutral', title: t('signin.notice.revoked'), text: null, reason: null }
+  }
+  return {
+    tone: 'warn',
+    title: t('signin.notice.expired.title'),
+    text: withBody ? t('signin.notice.expired.body') : null,
+    reason: null,
+  }
+}
+
+/** The product's identity, at the top left of every sheet. */
+function Identity(): JSX.Element {
+  return (
+    <div className="auth-id">
+      <span className="mark" aria-hidden="true" />
+      <span className="auth-id__name">{BRAND}</span>
+      <span className="auth-id__desc">{t('app.descriptor')}</span>
+    </div>
+  )
+}
+
+/** The sheet while the page is still finding out who is signed in. */
+function Checking(): JSX.Element {
+  return (
+    <main className="auth-desk">
+      <div className="auth-stack">
+        <div className="auth-sheet">
+          <Identity />
+          <p className="auth-checking" role="status">
+            <Spinner />
+            {t('signin.action.checking')}
+          </p>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+/** The sheet when the service could not be reached at all. */
+function Unreachable(): JSX.Element {
+  return (
+    <main className="auth-desk">
+      <div className="auth-stack">
+        <div className="auth-sheet">
+          <Identity />
+          <h1 className="auth-title">{t('signin.title')}</h1>
+          <p className="auth-lead">{t('signin.lead.first')}</p>
+          <Notice
+            notice={{
+              tone: 'danger',
+              title: t('signin.error.unreachable.title'),
+              text: t('signin.error.unreachable.body'),
+              reason: null,
+            }}
+          />
+        </div>
+        <p className="auth-footnote">{t('signin.footnote')}</p>
+      </div>
+    </main>
+  )
 }
 
 export function AccountsRoot({ children }: { readonly children: ReactNode }): JSX.Element {
@@ -67,71 +175,163 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
   const [account, setAccount] = useState<Account | null>(null)
   const [booting, setBooting] = useState(true)
   const [view, setView] = useState<View>('signin')
+  const [inviteFirst, setInviteFirst] = useState(false)
   const [invite, setInvite] = useState<Invite | null>(null)
-  const [expired, setExpired] = useState(false)
-  const [accountRoute, setAccountRoute] = useState(window.location.hash === '#/account')
+  const [inviteCode, setInviteCode] = useState('')
+  const [remembered, setRemembered] = useState('')
+  const [returning, setReturning] = useState(false)
+  const [signInNotice, setSignInNotice] = useState<NoticeData | null>(null)
+  const [expired, setExpired] = useState<Expired>('no')
+  const [expiredReason, setExpiredReason] = useState<string | null>(null)
+  const [hash, setHash] = useState(() => window.location.hash)
   const [minutes, setMinutes] = useState<number | null>(null)
-  const warnedFor = useRef<string | null>(null)
+  const [extending, setExtending] = useState(false)
+  const [joinRefusal, setJoinRefusal] = useState<{
+    readonly organization: string | null
+    readonly reason: string
+  } | null>(null)
+  const accountRef = useRef<Account | null>(null)
+  const lastScreen = useRef(workbenchHash(window.location.hash) ?? '#/manuscripts')
+  const pageTitle = useRef(document.title)
 
-  const loadInvite = useCallback(async (code: string) => {
-    try {
-      setInvite(await accounts.previewInvite(code))
-    } catch {
-      setInvite(null)
-    }
-    setView('join')
+  const replaceAccount = useCallback((next: Account) => {
+    accountRef.current = next
+    setAccount(next)
   }, [])
 
+  /** A join link: the invite order of sign-up when signed out, the refusal when signed in. */
+  const openJoin = useCallback((code: string, signedIn: boolean) => {
+    if (!signedIn) {
+      setInviteCode(code)
+      setInviteFirst(true)
+      setView('signup')
+      void accounts.previewInvite(code).then(
+        (found) => setInvite(found),
+        () => setInvite(null),
+      )
+      return
+    }
+    // An account belongs to one organization, so the service is asked and
+    // its refusal is what the sheet quotes. The code is read first, so the
+    // sheet can say which organization the code is for. A refusal is drawn
+    // over the organization tab, where the rule it breaks is written.
+    const refuse = (organization: string | null, error: unknown): void => {
+      window.location.hash = '#/account/organization'
+      setJoinRefusal({
+        organization,
+        reason: error instanceof AccountError ? error.reason : 'network',
+      })
+    }
+    void accounts.previewInvite(code).then(
+      (found) => {
+        void accounts.join(code).then(
+          (answer) => {
+            accountRef.current = answer
+            setAccount(answer)
+            window.location.hash = lastScreen.current
+          },
+          (error: unknown) => refuse(found.organization_display_name, error),
+        )
+      },
+      (error: unknown) => refuse(null, error),
+    )
+  }, [])
+
+  // The first read: the policy, the current account, and a join link.
   useEffect(() => {
     let live = true
-    void accounts
-      .policy()
-      .then((answer) => {
+    void accounts.policy().then(
+      (answer) => {
         if (live) setPolicy(answer)
-      })
-      .catch(() => {
+      },
+      () => {
         if (live) setPolicy(null)
-      })
-    void accounts
-      .me()
-      .then((answer) => {
+      },
+    )
+    void accounts.me().then(
+      (answer) => {
         if (!live) return
+        accountRef.current = answer
         setAccount(answer)
         setBooting(false)
-      })
-      .catch(() => {
+        const code = joinCodeFromHash(window.location.hash)
+        if (code !== null) openJoin(code, true)
+      },
+      (error: unknown) => {
         if (!live) return
         setBooting(false)
-        const code = joinCodeFromHash()
-        if (code !== null) void loadInvite(code)
-      })
-    const stop = onSessionExpired(() => setExpired(true))
-    function onHash(): void {
-      setAccountRoute(window.location.hash === '#/account')
-    }
-    window.addEventListener('hashchange', onHash)
+        // A session that has ended is not a reader who was never signed in:
+        // the sign-in screen says the session expired rather than nothing.
+        if (
+          error instanceof AccountError &&
+          error.status === 401 &&
+          error.reason !== 'session_missing'
+        ) {
+          setSignInNotice(sessionNotice(error.reason, true))
+        }
+        const code = joinCodeFromHash(window.location.hash)
+        if (code !== null) openJoin(code, false)
+      },
+    )
+    const stop = onSessionExpired((reason) => {
+      setExpiredReason(reason)
+      setExpired('gate')
+    })
     return () => {
       live = false
       stop()
-      window.removeEventListener('hashchange', onHash)
     }
-  }, [loadInvite])
+  }, [openJoin])
+
+  // The address: the account screen, a join link, or a workbench screen to
+  // come back to.
+  useEffect(() => {
+    function onHash(): void {
+      const next = window.location.hash
+      setHash(next)
+      const screen = workbenchHash(next)
+      if (screen !== null) {
+        lastScreen.current = screen
+        return
+      }
+      const code = joinCodeFromHash(next)
+      if (code !== null) openJoin(code, accountRef.current !== null)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [openJoin])
 
   // The warning is computed from the service's deadline, and the tab's
   // visibility is a reason to recompute: a sleeping laptop must not turn the
   // five-minute warning into none.
   useEffect(() => {
-    if (account === null) {
+    if (account === null || expired !== 'no') {
       setMinutes(null)
       return
     }
+    let asking = false
     function tick(): void {
       if (account === null) return
-      const remaining = warningMinutes(account, Date.now())
-      if (remaining !== null && warnedFor.current !== account.session.session_id) {
-        warnedFor.current = account.session.session_id
-      }
-      setMinutes(remaining)
+      const now = Date.now()
+      setMinutes(warningMinutes(account, now))
+      if (deadlineOf(account) > now || asking) return
+      // The page's clock says the session is over. The service is asked, so
+      // that a clock running fast does not draw a gate over a live session,
+      // and a network that is merely down does not draw one either.
+      asking = true
+      void accounts.me().then(
+        (answer) => {
+          asking = false
+          replaceAccount(answer)
+        },
+        (error: unknown) => {
+          asking = false
+          if (error instanceof AccountError && error.status === 401) {
+            setExpiredReason(error.reason)
+            setExpired('gate')
+          }
+        },
+      )
     }
     tick()
     const timer = window.setInterval(tick, 30_000)
@@ -140,163 +340,216 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [account])
+  }, [account, expired, replaceAccount])
+
+  // The page's title names the screen and the product while an account
+  // surface is drawn, and goes back to what it was for the workbench.
+  const accountRoute = isAccountHash(hash)
+  useEffect(() => {
+    let surface: string | null = null
+    if (!booting) {
+      if (account === null) {
+        surface =
+          view === 'signup'
+            ? t('signup.title.account')
+            : view === 'recover'
+              ? t('recover.title.request')
+              : t('signin.title')
+      } else if (accountRoute) {
+        surface = t('account.title')
+      }
+    }
+    document.title = surface === null ? pageTitle.current : `${surface} · ${BRAND}`
+  }, [booting, account, view, accountRoute])
+
+  const signedIn = useCallback((next: Account) => {
+    accountRef.current = next
+    setAccount(next)
+    setExpired('no')
+    setExpiredReason(null)
+    setSignInNotice(null)
+    setReturning(false)
+    setRemembered(next.destination)
+    setView('signin')
+    setInvite(null)
+    setInviteFirst(false)
+    setInviteCode('')
+    if (workbenchHash(window.location.hash) === null) window.location.hash = lastScreen.current
+  }, [])
 
   const signOut = useCallback(async () => {
+    const destination = accountRef.current?.destination ?? ''
     try {
       await accounts.signOut()
     } catch {
       // The session may already be gone; forgetting it here is still right.
     }
+    accountRef.current = null
     setAccount(null)
-    setExpired(false)
-    warnedFor.current = null
-    window.location.hash = ''
+    setExpired('no')
+    setMinutes(null)
+    setJoinRefusal(null)
+    setRemembered(destination)
+    setReturning(destination !== '')
+    setSignInNotice({
+      tone: 'neutral',
+      title: t('signin.notice.signed_out'),
+      text: null,
+      reason: null,
+    })
+    setView('signin')
+    if (window.location.hash !== '') window.location.hash = ''
   }, [])
 
-  const context = useMemo<AccountContextValue | null>(
+  const extend = useCallback(async () => {
+    const current = accountRef.current
+    if (current === null) return
+    setExtending(true)
+    try {
+      const session = await accounts.extend()
+      replaceAccount({ ...current, session })
+    } catch {
+      // A refused extension is a refused session, and the client has already
+      // announced it; anything else leaves the warning where it is.
+    }
+    setExtending(false)
+  }, [replaceAccount])
+
+  const value = useMemo<AccountContextValue | null>(
     () =>
-      account === null
+      account === null || policy === null
         ? null
         : {
             account,
-            policy: policy ?? fallbackPolicy(),
+            policy,
             signOut,
-            replaceAccount: setAccount,
+            replaceAccount,
+            expired: expired !== 'no',
+            reopenGate: () => setExpired('gate'),
           },
-    [account, policy, signOut],
+    [account, policy, signOut, replaceAccount, expired],
   )
 
-  if (booting) {
+  if (booting || (account !== null && policy === null)) return <Checking />
+  if (policy === null) return <Unreachable />
+
+  if (account === null || value === null) {
     return (
-      <main className="accounts-loading" aria-live="polite">
-        {ACCOUNT_TEXT.loading}
+      <main className="auth-desk">
+        {view === 'signin' ? (
+          <SignInSheet
+            key={returning ? 'returning' : 'first'}
+            policy={policy}
+            mode={returning ? 'returning' : 'first'}
+            prefill={returning ? remembered : ''}
+            notice={signInNotice}
+            onSignedIn={signedIn}
+            onCreateAccount={() => {
+              setInviteFirst(false)
+              setInvite(null)
+              setInviteCode('')
+              setView('signup')
+            }}
+            onJoinWithCode={() => {
+              setInviteFirst(true)
+              setInvite(null)
+              setInviteCode('')
+              setView('signup')
+            }}
+            onForgot={() => setView('recover')}
+            onChangeAccount={() => setReturning(false)}
+          />
+        ) : null}
+        {view === 'signup' ? (
+          <SignUpSheet
+            policy={policy}
+            inviteFirst={inviteFirst}
+            invite={invite}
+            inviteCode={inviteCode}
+            onSignedIn={signedIn}
+            onSignIn={() => setView('signin')}
+          />
+        ) : null}
+        {view === 'recover' ? (
+          <RecoverySheet
+            policy={policy}
+            onSignIn={() => setView('signin')}
+            onReset={(destination) => {
+              setReturning(false)
+              setRemembered(destination)
+              setSignInNotice({
+                tone: 'ok',
+                title: t('signin.notice.password_reset'),
+                text: null,
+                reason: null,
+              })
+              setView('signin')
+            }}
+          />
+        ) : null}
       </main>
     )
   }
 
-  if (policy === null) {
-    return (
-      <main className="accounts-loading" aria-live="polite">
-        <p className="accounts-refused" role="alert">
-          {ACCOUNT_TEXT.signIn.closed}
-          <code className="accounts-refused__code">service_unreachable</code>
-        </p>
-      </main>
-    )
-  }
-
-  if (account === null) {
-    const common = {
-      policy,
-      go: setView,
-      invite,
-      onSignedIn: (next: Account) => {
-        setAccount(next)
-        setExpired(false)
-        setView('signin')
-        setInvite(null)
-      },
-    } as const
-    return (
-      <main className="accounts-auth">
-        {view === 'signin' ? <SignInSheet {...common} /> : null}
-        {view === 'signup' ? <SignUpSheet {...common} /> : null}
-        {view === 'recover' ? <RecoverySheet {...common} /> : null}
-        {view === 'join' ? <InviteJoinSheet {...common} /> : null}
-      </main>
-    )
-  }
-
-  const value = context ?? {
-    account,
-    policy,
-    signOut,
-    replaceAccount: setAccount,
-  }
+  const banner =
+    expired === 'later' ? (
+      <ExpiredBanner onSignIn={() => setExpired('gate')} />
+    ) : minutes !== null ? (
+      <ExpiryBanner
+        minutes={minutes}
+        busy={extending}
+        onContinue={() => void extend()}
+        onSignOut={() => void signOut()}
+      />
+    ) : null
 
   return (
     <AccountContext.Provider value={value}>
-      {accountRoute ? (
-        <AccountScreen
-          account={account}
-          policy={policy}
-          onUpdated={(next) => setAccount(next)}
-          onSignedOut={() => void signOut()}
-          onBack={() => {
-            window.location.hash = ''
+      <div inert={expired === 'gate'}>
+        {accountRoute ? (
+          <AccountScreen
+            account={account}
+            policy={policy}
+            tab={tabFromHash(hash)}
+            onTab={(next) => {
+              window.location.hash = `#/account/${next}`
+            }}
+            onUpdated={replaceAccount}
+            onSignedOut={() => void signOut()}
+            backHref={lastScreen.current}
+            banner={banner}
+          />
+        ) : (
+          children
+        )}
+      </div>
+      {accountRoute ? null : banner}
+      {joinRefusal !== null ? (
+        <JoinRefusedSheet
+          organization={joinRefusal.organization}
+          own={account.organization.display_name}
+          reason={joinRefusal.reason}
+          onClose={() => {
+            setJoinRefusal(null)
+            window.location.hash = lastScreen.current
           }}
         />
-      ) : (
-        children
-      )}
-      {minutes !== null && !expired ? (
-        <div className="accounts-banner" role="alert">
-          <span>{ACCOUNT_TEXT.expiry.title(minutes)}</span>
-          <span className="accounts-banner__body">{ACCOUNT_TEXT.expiry.body}</span>
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              void accounts
-                .extend()
-                .then((session) => {
-                  setAccount((current) => (current === null ? current : { ...current, session }))
-                  warnedFor.current = session.session_id
-                  setMinutes(null)
-                })
-                .catch(() => setExpired(true))
-            }}
-          >
-            {ACCOUNT_TEXT.expiry.continue}
-          </button>
-          <button type="button" className="accounts-link" onClick={() => void signOut()}>
-            {ACCOUNT_TEXT.expiry.signOut}
-          </button>
-        </div>
       ) : null}
-      {expired ? (
-        <div
-          className="accounts-gate"
-          role="dialog"
-          aria-modal="true"
-          aria-label={ACCOUNT_TEXT.gate.title}
-        >
-          <div className="accounts-gate__panel">
-            <p className="accounts-notice">{ACCOUNT_TEXT.gate.body}</p>
+      {expired === 'gate' ? (
+        <div className="gate-backdrop">
+          <div className="auth-desk">
             <SignInSheet
+              key="gate"
               policy={policy}
-              go={() => {
-                setExpired(false)
-                setAccount(null)
-              }}
-              invite={null}
-              onSignedIn={(next) => {
-                setAccount(next)
-                setExpired(false)
-                void accounts
-                  .me()
-                  .then(setAccount)
-                  .catch(() => setAccount(null))
-              }}
+              mode="reauth"
+              prefill={account.destination}
+              notice={sessionNotice(expiredReason, false)}
+              onSignedIn={signedIn}
+              onLater={() => setExpired('later')}
             />
           </div>
         </div>
       ) : null}
     </AccountContext.Provider>
   )
-}
-
-/** The policy a screen gets before the service answered; never a rule. */
-function fallbackPolicy(): Policy {
-  return {
-    password_min_length: 12,
-    password_max_length: 128,
-    code_length: 6,
-    code_lifetime_minutes: 10,
-    resend_cooldown_seconds: 60,
-    max_code_attempts: 5,
-    idle_timeout_minutes: 120,
-    absolute_lifetime_days: 30,
-  }
 }

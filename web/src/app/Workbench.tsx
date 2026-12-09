@@ -40,6 +40,7 @@ import type { JSX } from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { api, describeError } from '../api/client'
+import { useAccountOptional } from '../accounts/AccountsRoot'
 import { suggestionAuthorisation } from './authorisation'
 import type { ApprovalGranted, Health, ReportRendered } from '../api/generated'
 import {
@@ -95,6 +96,7 @@ export function Workbench(): JSX.Element {
   const { reads, readAgain, readCycle } = useWorkbench(api)
   const round = useReviewRound()
   const screen = useScreen()
+  const session = useAccountOptional()
   const [action, setAction] = useState<ActionState>(IDLE)
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -275,6 +277,12 @@ export function Workbench(): JSX.Element {
           setSheetOpen(false)
           setSettingsOpen((current) => !current)
         }}
+        onOpenAccountMenu={() => {
+          // The account menu is the third overlay the top bar opens, and the
+          // frame opens one at a time.
+          setSheetOpen(false)
+          setSettingsOpen(false)
+        }}
         recordButton={recordButton}
       />
 
@@ -291,7 +299,7 @@ export function Workbench(): JSX.Element {
         </p>
       ) : null}
 
-      <div className="workbench__area">
+      <div className="workbench__area" inert={session?.expired === true}>
         {screen === 'review' ? (
           <ReviewDeskView
             round={round}

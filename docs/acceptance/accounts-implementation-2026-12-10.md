@@ -2,7 +2,8 @@
 
 **Written:** 2026-12-10.
 **Branch:** `claude/competent-hertz-7ef9c7` (worktree
-`competent-hertz-7ef9c7`), from `540da561`.
+`competent-hertz-7ef9c7`), from the local `main` head of its day, a commit on
+that branch.
 **Status:** implementation and local measurement. Not pushed, no pull request,
 no merge. The whole suite was not run; the files this work touches were.
 **Design it implements:** `docs/design/accounts-ui-2026-12-10.md` and
@@ -146,6 +147,13 @@ deadline, and again when the tab becomes visible.
   stored anywhere.
 
 ## 6. The interface
+
+**Superseded on this branch, 2026-12-10.** The interface this section
+describes is the first pass. Branch `claude/elated-galileo-789544` replaces
+it with the redo recorded in
+`docs/acceptance/accounts-ui-redo-2026-12-10.md`; the table below is what
+the first pass shipped, and `strings.ts` is the one file of it the redo
+removed.
 
 Implemented under `web/src/accounts/`:
 

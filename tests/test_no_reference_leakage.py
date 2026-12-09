@@ -1482,9 +1482,10 @@ def test_gitleaks_guard_still_accepts_the_repository_config(repo_root: Path) -> 
 #: class, in ``tests/test_chinese_run_classes.py`` and the registry it holds.
 CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "src/labcairn/accounts/service.py": 9,
-    "web/src/accounts/AccountsRoot.test.tsx": 2,
+    "web/src/accounts/AccountsRoot.test.tsx": 5,
+    "web/src/accounts/AuthSheets.tsx": 2,
     "web/src/accounts/Avatar.test.ts": 3,
-    "web/src/accounts/strings.ts": 19,
+    "web/src/accounts/copy.test.ts": 15,
     "web/src/test/fakeApi.ts": 2,
     "docs/design/ui-gap-table-2026-12-05.md": 8,
     "shell/src/manuscript-import.mjs": 5,

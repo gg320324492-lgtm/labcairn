@@ -2,15 +2,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccountsRoot } from './AccountsRoot'
-import { ACCOUNT_TEXT, refusedSentence } from './strings'
+import { t } from './copy'
 
 /**
  * The gate, at the network boundary.
  *
  * The signed-out page is the sign-in sheet; a refused sign-in says so without
- * saying which half was wrong; and a successful sign-in mounts the page
- * behind the gate. The fake is `fetch`, so the client's paths, the service
- * token and the cookie mode are all exercised as they are in a browser.
+ * saying which half was wrong, and the password node is cleared; sign-up asks
+ * for a code, offers the next step, and creates the account with the
+ * organization at the last step; a sign-out leaves the account this tab
+ * remembers on the sign-in screen; and a session that has ended opens the
+ * gate over the page, which stays mounted behind it. The fake is `fetch`, so
+ * the client's paths, the service token and the cookie mode are all exercised
+ * as they are in a browser.
  */
 
 const POLICY = {
@@ -24,20 +28,23 @@ const POLICY = {
   absolute_lifetime_days: 30,
 }
 
-const ACCOUNT = {
-  account_id: 'acct_1',
-  display_name: '林可',
-  destination: 'l**e@example.com',
-  created_at: '2026-12-10T09:00:00Z',
-  password_changed_at: '2026-12-10T09:00:00Z',
-  organization: { organization_id: 'org_1', display_name: 'Cairn Lab', role: 'owner' },
-  session: {
-    session_id: 'sess_1',
-    stay_signed_in: false,
+function account(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    account_id: 'acct_1',
+    display_name: '林可',
+    destination: 'l**e@example.com',
     created_at: '2026-12-10T09:00:00Z',
-    idle_expires_at: '2026-12-10T11:00:00Z',
-    absolute_expires_at: '2027-01-09T09:00:00Z',
-  },
+    password_changed_at: '2026-12-10T09:00:00Z',
+    organization: { organization_id: 'org_1', display_name: 'Cairn Lab', role: 'owner' },
+    session: {
+      session_id: 'sess_1',
+      stay_signed_in: false,
+      created_at: '2026-12-10T09:00:00Z',
+      idle_expires_at: '2026-12-10T11:00:00Z',
+      absolute_expires_at: '2027-01-09T09:00:00Z',
+    },
+    ...overrides,
+  }
 }
 
 type Answer = { status: number; body: unknown }
@@ -46,24 +53,82 @@ function json(status: number, body: unknown): Answer {
   return { status, body }
 }
 
-function fakeFetch(answers: { signin?: Answer }): typeof fetch {
-  return (async (input: RequestInfo | URL) => {
+const SIGNED_OUT = json(401, { reason: 'session_missing', detail: '' })
+
+interface Fake {
+  readonly fetch: typeof fetch
+  /** The bodies sent to the account routes, by path. */
+  readonly sent: { path: string; body: unknown }[]
+}
+
+function fakeFetch(
+  answers: {
+    me?: Answer[]
+    signin?: Answer
+    signup?: Answer
+    signout?: Answer
+  } = {},
+): Fake {
+  const sent: { path: string; body: unknown }[] = []
+  const me = [...(answers.me ?? [SIGNED_OUT])]
+  const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input)
     if (path === '/session') return Response.json({ token: 'service-token' })
     if (path === '/accounts/policy') return Response.json(POLICY)
     if (path === '/accounts/me') {
-      return Response.json({ reason: 'session_missing', detail: '' }, { status: 401 })
-    }
-    if (path === '/accounts/signin') {
-      const answer = answers.signin ?? json(200, { token: 'person-token', account: ACCOUNT })
+      const answer = me.shift() ?? SIGNED_OUT
       return Response.json(answer.body, { status: answer.status })
     }
+    if (init?.body !== undefined) {
+      sent.push({ path, body: JSON.parse(String(init.body)) as unknown })
+    }
+    if (path === '/accounts/verifications') {
+      return Response.json({
+        challenge_id: 'chal_1',
+        destination: 'l***o@example.com',
+        purpose: 'signup',
+        expires_in_minutes: 10,
+        resend_after_seconds: 60,
+        code_length: 6,
+      })
+    }
+    if (path.startsWith('/accounts/invites/')) {
+      return Response.json({
+        code: path.slice('/accounts/invites/'.length),
+        role: 'member',
+        organization_id: 'org_2',
+        organization_display_name: 'North Shore Lab',
+        expires_at: '2027-01-09T09:00:00Z',
+        revoked: false,
+      })
+    }
+    if (path === '/accounts/signin') {
+      const answer = answers.signin ?? json(200, { account: account() })
+      return Response.json(answer.body, { status: answer.status })
+    }
+    if (path === '/accounts/signup') {
+      const answer = answers.signup ?? json(200, { account: account() })
+      return Response.json(answer.body, { status: answer.status })
+    }
+    if (path === '/accounts/signout') {
+      const answer = answers.signout ?? json(204, null)
+      return new Response(null, { status: answer.status })
+    }
     return Response.json({ reason: 'not_found', detail: path }, { status: 404 })
-  }) as typeof fetch
+  }
+  return { fetch: fetchFake as typeof fetch, sent }
+}
+
+function renderRoot(): void {
+  render(
+    <AccountsRoot>
+      <main className="workbench">work</main>
+    </AccountsRoot>,
+  )
 }
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', fakeFetch({}))
+  window.location.hash = ''
 })
 
 afterEach(() => {
@@ -72,49 +137,154 @@ afterEach(() => {
 
 describe('the account gate', () => {
   it('draws the sign-in sheet when no session is held', async () => {
-    render(
-      <AccountsRoot>
-        <main className="workbench">work</main>
-      </AccountsRoot>,
-    )
-    expect(await screen.findByText(ACCOUNT_TEXT.signIn.title)).toBeInTheDocument()
+    vi.stubGlobal('fetch', fakeFetch().fetch)
+    renderRoot()
+    expect(await screen.findByRole('heading', { name: t('signin.title') })).toBeInTheDocument()
     expect(screen.queryByText('work')).not.toBeInTheDocument()
   })
 
-  it('does not say which half of the credentials was wrong', async () => {
+  it('does not say which half of the credentials was wrong, and keeps no password', async () => {
     vi.stubGlobal(
       'fetch',
-      fakeFetch({ signin: json(401, { reason: 'credentials_invalid', detail: 'no' }) }),
+      fakeFetch({ signin: json(401, { reason: 'credentials_invalid', detail: 'no' }) }).fetch,
     )
-    render(
-      <AccountsRoot>
-        <main className="workbench">work</main>
-      </AccountsRoot>,
-    )
-    fireEvent.change(await screen.findByLabelText(ACCOUNT_TEXT.signIn.account), {
+    renderRoot()
+    fireEvent.change(await screen.findByLabelText(t('signin.field.account')), {
       target: { value: 'nobody@example.com' },
     })
-    fireEvent.change(screen.getByLabelText(ACCOUNT_TEXT.signIn.password), {
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
       target: { value: 'a wrong password' },
     })
-    fireEvent.click(screen.getByRole('button', { name: ACCOUNT_TEXT.signIn.submit }))
-    expect(await screen.findByText(refusedSentence('credentials_invalid'))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('signin.action.submit') }))
+    expect(await screen.findByText(t('signin.error.credentials.title'))).toBeInTheDocument()
     expect(screen.getByText('credentials_invalid')).toBeInTheDocument()
+    expect(screen.getByLabelText(t('signin.field.password'))).toHaveValue('')
   })
 
   it('mounts the page after a successful sign-in', async () => {
-    render(
-      <AccountsRoot>
-        <main className="workbench">work</main>
-      </AccountsRoot>,
-    )
-    fireEvent.change(await screen.findByLabelText(ACCOUNT_TEXT.signIn.account), {
+    vi.stubGlobal('fetch', fakeFetch().fetch)
+    renderRoot()
+    fireEvent.change(await screen.findByLabelText(t('signin.field.account')), {
       target: { value: 'someone@example.com' },
     })
-    fireEvent.change(screen.getByLabelText(ACCOUNT_TEXT.signIn.password), {
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
       target: { value: 'a sentence of twelve' },
     })
-    fireEvent.click(screen.getByRole('button', { name: ACCOUNT_TEXT.signIn.submit }))
+    fireEvent.click(screen.getByRole('button', { name: t('signin.action.submit') }))
     await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+  })
+
+  it('creates the account with its organization at the last step of sign-up', async () => {
+    const fake = fakeFetch()
+    vi.stubGlobal('fetch', fake.fetch)
+    renderRoot()
+    fireEvent.click(await screen.findByRole('button', { name: t('signin.action.create_account') }))
+    fireEvent.change(screen.getByLabelText(t('signin.field.account')), {
+      target: { value: 'linxiao@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
+      target: { value: 'a sentence of twelve' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.next') }))
+    expect(
+      await screen.findByRole('heading', { name: t('signup.title.verify') }),
+    ).toBeInTheDocument()
+    // The account does not exist yet, so the step does not claim to create it.
+    expect(screen.getByRole('button', { name: t('signup.action.next') })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(t('code.field')), { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.next') }))
+    fireEvent.change(await screen.findByLabelText(t('signup.field.organization_name')), {
+      target: { value: '星海课题组' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.create_organization') }))
+    await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+    expect(fake.sent.find((call) => call.path === '/accounts/signup')?.body).toEqual({
+      challenge_id: 'chal_1',
+      code: '123456',
+      display_name: 'linxiao',
+      password: 'a sentence of twelve',
+      organization_name: '星海课题组',
+      invite_code: null,
+      stay_signed_in: false,
+    })
+  })
+
+  it('shows which organization an invite code is for before it asks anything about the reader', async () => {
+    const fake = fakeFetch()
+    vi.stubGlobal('fetch', fake.fetch)
+    renderRoot()
+    fireEvent.click(await screen.findByRole('button', { name: t('signin.action.join_with_code') }))
+    fireEvent.change(screen.getByLabelText(t('signup.field.invite_code')), {
+      target: { value: 'INVITE01' },
+    })
+    // The choice and the form's button carry the same words; the form's is the submit.
+    fireEvent.click(document.querySelector('button[type=submit]') as HTMLElement)
+    expect(
+      await screen.findByText(t('signup.join.resolved', { organization: 'North Shore Lab' })),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.next') }))
+    fireEvent.change(await screen.findByLabelText(t('signin.field.account')), {
+      target: { value: 'linxiao@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
+      target: { value: 'a sentence of twelve' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.next') }))
+    fireEvent.change(await screen.findByLabelText(t('code.field')), { target: { value: '123456' } })
+    // The invite order ends on the verification, and that step creates the account.
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.verify') }))
+    await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+    expect(fake.sent.find((call) => call.path === '/accounts/signup')?.body).toEqual({
+      challenge_id: 'chal_1',
+      code: '123456',
+      display_name: 'linxiao',
+      password: 'a sentence of twelve',
+      organization_name: null,
+      invite_code: 'INVITE01',
+      stay_signed_in: false,
+    })
+  })
+
+  it('offers the account this tab remembers after a sign-out', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ me: [json(200, account())] }).fetch)
+    window.location.hash = '#/account'
+    renderRoot()
+    // The way out is on the session tab; the tab is named in the address.
+    fireEvent.click(await screen.findByRole('tab', { name: t('account.tab.session') }))
+    expect(window.location.hash).toBe('#/account/session')
+    fireEvent.click(await screen.findByRole('button', { name: t('account.action.sign_out') }))
+    expect(await screen.findByText(t('signin.notice.signed_out'))).toBeInTheDocument()
+    expect(screen.getByLabelText(t('signin.field.account'))).toHaveValue('l**e@example.com')
+    expect(
+      screen.getByRole('button', { name: t('signin.action.change_account') }),
+    ).toBeInTheDocument()
+  })
+
+  it('opens the gate over the page when the session has ended, and later leaves it read-only', async () => {
+    const ended = account({
+      session: {
+        session_id: 'sess_1',
+        stay_signed_in: false,
+        created_at: '2026-12-10T09:00:00Z',
+        idle_expires_at: new Date(Date.now() - 60_000).toISOString(),
+        absolute_expires_at: '2027-01-09T09:00:00Z',
+      },
+    })
+    vi.stubGlobal(
+      'fetch',
+      fakeFetch({
+        me: [json(200, ended), json(401, { reason: 'session_idle_expired', detail: '' })],
+      }).fetch,
+    )
+    renderRoot()
+    expect(
+      await screen.findByRole('heading', { name: t('signin.title.reauth') }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('work')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('gate.action.later') }))
+    expect(screen.getByText(t('banner.expired'))).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: t('signin.title.reauth') }),
+    ).not.toBeInTheDocument()
   })
 })

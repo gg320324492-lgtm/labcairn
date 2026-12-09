@@ -296,3 +296,450 @@
 .figure-form textarea:focus {
   border-color: var(--labcairn-fg);
 }
+
+/* --- The accounts surfaces' controls -------------------------------------
+ *
+ * The approved accounts design (docs/design/accounts-ui-2026-12-10.md) draws
+ * its own button, field, notice, checklist and monogram, and more than one
+ * accounts view draws each of them: the sign-in, sign-up, recovery and join
+ * sheets, the account screen, the chip menu and the two session banners. They
+ * are components by the rule at the top of this file, and they are scoped to
+ * the accounts roots because the frame has a button and a panel of its own
+ * under the same names. Every value is the one the design measured on its
+ * prototype, written as a token.
+ */
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .mark {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--accounts-accent);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .icon--spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+    .icon--spin {
+    animation: none;
+  }
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-4);
+  height: 38px;
+  padding: 0 var(--labcairn-space-6);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: none;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button--primary {
+  background: var(--accounts-accent);
+  border-color: var(--accounts-accent);
+  color: var(--accounts-on-accent);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button--quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accounts-ink-2);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button--sm {
+  height: 32px;
+  padding: 0 var(--labcairn-space-5);
+  font-size: var(--labcairn-text-caption);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button--block {
+  width: 100%;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .link {
+  color: var(--accounts-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field {
+  margin: 0 0 var(--labcairn-space-6);
+  position: relative;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__label {
+  display: block;
+  margin: 0 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-caption);
+  font-weight: 500;
+  color: var(--accounts-ink-2);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__row {
+  display: flex;
+  gap: var(--accounts-space-10);
+  align-items: center;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__row
+  .input {
+  flex: 1;
+  min-width: 0;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .input {
+  width: 100%;
+  height: 38px;
+  padding: 0 var(--labcairn-space-5);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-body);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .input--reveal {
+  padding-right: var(--accounts-space-42);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .input[readonly] {
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .input[aria-invalid='true'] {
+  border-color: var(--accounts-danger);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .reveal {
+  position: absolute;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--accounts-radius-control);
+  background: transparent;
+  color: var(--accounts-ink-3);
+  cursor: pointer;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .reveal[aria-pressed='true'] {
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .reveal:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__help {
+  margin: var(--labcairn-space-3) 0 0;
+  font-size: var(--labcairn-text-caption);
+  color: var(--accounts-ink-3);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__error {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin: var(--labcairn-space-3) 0 0;
+  font-size: var(--labcairn-text-caption);
+  color: var(--accounts-danger);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__message {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin: var(--labcairn-space-3) 0 0;
+  font-size: var(--labcairn-text-caption);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__message--ok {
+  color: var(--accounts-ok);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  font-size: var(--labcairn-text-caption);
+  color: var(--accounts-ink-2);
+  cursor: pointer;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .check
+  input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accounts-accent);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--accounts-space-10);
+  padding: var(--labcairn-space-5) var(--accounts-space-14);
+  border: 1px solid var(--accounts-line-2);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-ui);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice--danger {
+  border-color: var(--accounts-danger-line);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice--warn {
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice--ok {
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice__glyph {
+  margin-top: var(--labcairn-space-1);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice__title {
+  font-weight: 600;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice__text {
+  margin-top: var(--labcairn-space-1);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice__reason {
+  margin-top: var(--labcairn-space-3);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--labcairn-text-fine);
+  opacity: 0.85;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-fill-2);
+  border: 1px solid var(--accounts-line-2);
+  color: var(--accounts-ink-2);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .avatar--sm {
+  width: 24px;
+  height: 24px;
+  font-size: var(--labcairn-text-monogram-sm);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .avatar--md {
+  width: 40px;
+  height: 40px;
+  font-size: var(--labcairn-text-ui);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .avatar--lg {
+  width: 64px;
+  height: 64px;
+  font-size: var(--labcairn-text-monogram-lg);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .rules {
+  list-style: none;
+  margin: var(--labcairn-space-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  font-size: var(--labcairn-text-caption);
+  color: var(--accounts-ink-3);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .rule {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .rule--met {
+  color: var(--accounts-ok);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .rule--unmet {
+  color: var(--accounts-danger);
+  font-weight: 500;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--labcairn-space-5);
+  margin: 0 0 var(--labcairn-space-3);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__label-row
+  .field__label {
+  margin: 0;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__label-row
+  .link {
+  font-size: var(--labcairn-text-caption);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .input--code {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--labcairn-text-code);
+  letter-spacing: 0.32em;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__link {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: var(--labcairn-text-caption);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .link--button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--labcairn-text-caption);
+  color: var(--accounts-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .link--button:disabled {
+  color: var(--accounts-ink-3);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button:hover:not(:disabled) {
+  border-color: var(--accounts-control);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button--primary:hover:not(:disabled) {
+  border-color: var(--accounts-accent);
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .button--quiet:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .notice__body {
+  min-width: 0;
+  flex: 1;
+}
+
+:is(.auth-desk, .account-screen, .account-menu, .account-chip, .expiry-banner, .expired-banner)
+  .field__code {
+  margin-left: var(--labcairn-space-3);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--labcairn-text-fine);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

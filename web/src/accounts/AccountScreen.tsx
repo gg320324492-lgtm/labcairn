@@ -1,85 +1,221 @@
 /**
- * The account screen: identity, organization, password, session.
+ * The account screen: the reader's own name, organization, password and
+ * session.
  *
- * Four tabs, one thing to do at a time. The display name saves explicitly;
- * the password change asks for the current password and then says that the
- * other devices were signed out, which is what the service does. The
- * session tab reads its deadlines from the service, not from a clock this
- * page keeps.
+ * **Four tabs, one panel at a time.** The tab bar is a `tablist` with a
+ * roving tabindex: the arrow keys move the selection, and the open tab is in
+ * the page's address, so a reload and the back button keep it. With tabs the
+ * longest panel fits the window without scrolling, and the reader does one
+ * thing at a time.
+ *
+ * **What each tab holds is the design's.** The identity tab is the monogram,
+ * the display name and the facts; the organization tab is three facts and one
+ * rule, with no field on it; the password tab is the two password fields and
+ * the checklist; the session tab is the current session and the way out.
+ *
+ * **A number is the service's.** The password's least and greatest length
+ * come from the policy the root read, and the dates are the service's own
+ * timestamps, drawn in the reader's own time.
  */
 
-import { useEffect, useId, useState } from 'react'
-import type { FormEvent, JSX } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { FormEvent, JSX, KeyboardEvent, ReactNode } from 'react'
 
 import { AccountError, accounts } from './client'
+import {
+  Notice,
+  PENDING_RULES,
+  PasswordField,
+  RulesList,
+  rulesFor,
+  rulesMet,
+  useSecretField,
+} from './controls'
+import type { NoticeData, RuleStates } from './controls'
+import { t } from './copy'
 import { Avatar } from './Avatar'
-import { ACCOUNT_TEXT, refusedSentence } from './strings'
-import type { Account, Invite, Policy } from './types'
+import { Icon, Spinner } from './Icons'
+import type { Account, Policy } from './types'
 
-type Tab = 'identity' | 'organization' | 'password' | 'session'
+/** The four tabs, in the order the bar draws them. */
+export const ACCOUNT_TABS = ['identity', 'organization', 'password', 'session'] as const
+
+/** One tab of the account screen. */
+export type AccountTab = (typeof ACCOUNT_TABS)[number]
+
+/** The tab an address names, or the first one. */
+export function tabFromHash(hash: string): AccountTab {
+  const named = hash.replace(/^#\/account\/?/, '')
+  const found = ACCOUNT_TABS.find((tab) => tab === named)
+  return found ?? 'identity'
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+/** A date the service sent, as the reader's own day. */
+function day(iso: string): string {
+  const date = new Date(iso)
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** A moment the service sent, as the reader's own day and minute. */
+function moment(iso: string): string {
+  const date = new Date(iso)
+  return `${day(iso)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** The service's reason code, with its own sentence beside it when it sent one. */
+function quoted(error: unknown): string | null {
+  if (!(error instanceof AccountError)) return null
+  return error.detail === '' ? error.reason : `${error.reason} — ${error.detail}`
+}
+
+interface Message {
+  readonly ok: boolean
+  readonly text: string
+  readonly code: string | null
+}
 
 interface AccountScreenProps {
   readonly account: Account
   readonly policy: Policy
+  readonly tab: AccountTab
+  readonly onTab: (tab: AccountTab) => void
   readonly onUpdated: (account: Account) => void
   readonly onSignedOut: () => void
-  readonly onBack: () => void
+  /** Where the reader came from, so the page can offer the way back. */
+  readonly backHref: string
+  /** The session banner, when the frame has one to show above the page head. */
+  readonly banner: ReactNode
 }
 
-function when(value: string): string {
-  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
-  )
-}
-
-function reasonOf(error: unknown): string {
-  return error instanceof AccountError ? error.reason : 'network'
-}
-
+/** The account screen. */
 export function AccountScreen({
   account,
   policy,
+  tab,
+  onTab,
   onUpdated,
   onSignedOut,
-  onBack,
+  backHref,
+  banner,
 }: AccountScreenProps): JSX.Element {
-  const [tab, setTab] = useState<Tab>('identity')
+  const id = useId()
+  const tabRefs = useRef(new Map<AccountTab, HTMLButtonElement>())
+
+  function move(from: AccountTab, step: number): void {
+    const index = ACCOUNT_TABS.indexOf(from)
+    const next = ACCOUNT_TABS[(index + step + ACCOUNT_TABS.length) % ACCOUNT_TABS.length]
+    if (next === undefined) return
+    onTab(next)
+    tabRefs.current.get(next)?.focus()
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, current: AccountTab): void {
+    if (event.key === 'ArrowRight') move(current, 1)
+    else if (event.key === 'ArrowLeft') move(current, -1)
+    else if (event.key === 'Home') move(current, -ACCOUNT_TABS.indexOf(current))
+    else if (event.key === 'End')
+      move(current, ACCOUNT_TABS.length - 1 - ACCOUNT_TABS.indexOf(current))
+    else return
+    event.preventDefault()
+  }
+
+  const labels: Readonly<Record<AccountTab, string>> = {
+    identity: t('account.tab.identity'),
+    organization: t('account.tab.organization'),
+    password: t('account.tab.password'),
+    session: t('account.tab.session'),
+  }
 
   return (
-    <main className="accounts-screen">
-      <header className="accounts-screen__head">
-        <p className="accounts-sheet__eyebrow">{ACCOUNT_TEXT.account.eyebrow}</p>
-        <h1 className="accounts-screen__title">{ACCOUNT_TEXT.account.title}</h1>
-        <p className="accounts-sheet__lead">{ACCOUNT_TEXT.account.lead}</p>
-        <button type="button" className="accounts-link" onClick={onBack}>
-          {ACCOUNT_TEXT.account.back}
-        </button>
-      </header>
-      <div className="accounts-tabs" role="tablist" aria-label={ACCOUNT_TEXT.account.title}>
-        {(
-          [
-            ['identity', ACCOUNT_TEXT.account.tabIdentity],
-            ['organization', ACCOUNT_TEXT.account.tabOrganization],
-            ['password', ACCOUNT_TEXT.account.tabPassword],
-            ['session', ACCOUNT_TEXT.account.tabSession],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={tab === key ? 'accounts-tab accounts-tab--current' : 'accounts-tab'}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </button>
-        ))}
+    <main className="account-screen">
+      <div className="account-screen__inner">
+        {banner}
+        <header className="page-head">
+          <p className="page-head__eyebrow">{t('account.eyebrow')}</p>
+          <h1 className="page-head__title">{t('account.title')}</h1>
+          <p className="page-head__lead">{t('account.lead')}</p>
+          <a className="back-link link" href={backHref}>
+            <Icon name="back" />
+            {t('account.action.back_to_project')}
+          </a>
+        </header>
+        <div className="tabs" role="tablist" aria-label={t('account.title')}>
+          {ACCOUNT_TABS.map((candidate) => (
+            <button
+              key={candidate}
+              className={candidate === tab ? 'tabs__tab tabs__tab--selected' : 'tabs__tab'}
+              role="tab"
+              type="button"
+              id={`${id}-tab-${candidate}`}
+              aria-selected={candidate === tab}
+              aria-controls={`${id}-panel-${candidate}`}
+              tabIndex={candidate === tab ? 0 : -1}
+              ref={(node) => {
+                if (node !== null) tabRefs.current.set(candidate, node)
+                else tabRefs.current.delete(candidate)
+              }}
+              onClick={() => onTab(candidate)}
+              onKeyDown={(event) => onTabKey(event, candidate)}
+            >
+              {labels[candidate]}
+            </button>
+          ))}
+        </div>
+        <section
+          className="panel"
+          role="tabpanel"
+          id={`${id}-panel-identity`}
+          aria-labelledby={`${id}-tab-identity`}
+          tabIndex={0}
+          hidden={tab !== 'identity'}
+        >
+          <IdentityPanel account={account} onUpdated={onUpdated} />
+        </section>
+        <section
+          className="panel"
+          role="tabpanel"
+          id={`${id}-panel-organization`}
+          aria-labelledby={`${id}-tab-organization`}
+          tabIndex={0}
+          hidden={tab !== 'organization'}
+        >
+          <OrganizationPanel account={account} />
+        </section>
+        <section
+          className="panel"
+          role="tabpanel"
+          id={`${id}-panel-password`}
+          aria-labelledby={`${id}-tab-password`}
+          tabIndex={0}
+          hidden={tab !== 'password'}
+        >
+          <PasswordPanel policy={policy} />
+        </section>
+        <section
+          className="panel"
+          role="tabpanel"
+          id={`${id}-panel-session`}
+          aria-labelledby={`${id}-tab-session`}
+          tabIndex={0}
+          hidden={tab !== 'session'}
+        >
+          <div className="session-row">
+            <div>
+              <p className="session-row__title">{t('account.session.current')}</p>
+              <p className="session-row__meta">
+                {t('account.session.signed_in_at', { time: moment(account.session.created_at) })}
+              </p>
+            </div>
+            <button className="button" type="button" onClick={onSignedOut}>
+              {t('account.action.sign_out')}
+            </button>
+          </div>
+        </section>
       </div>
-      {tab === 'identity' ? <IdentityTab account={account} onUpdated={onUpdated} /> : null}
-      {tab === 'organization' ? <OrganizationTab account={account} /> : null}
-      {tab === 'password' ? <PasswordTab policy={policy} /> : null}
-      {tab === 'session' ? <SessionTab account={account} onSignedOut={onSignedOut} /> : null}
     </main>
   )
 }
@@ -88,87 +224,138 @@ export function AccountScreen({
 // identity
 // --------------------------------------------------------------------------- #
 
-function IdentityTab({
+function IdentityPanel({
   account,
   onUpdated,
 }: {
   readonly account: Account
   readonly onUpdated: (account: Account) => void
 }): JSX.Element {
+  const id = useId()
   const [name, setName] = useState(account.display_name)
-  const [busy, setBusy] = useState(false)
-  const [reason, setReason] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const inputId = useId()
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<Message | null>(null)
+  const [waiting, setWaiting] = useState<NoticeData | null>(null)
+  const field = useRef<HTMLInputElement | null>(null)
 
-  async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
+  // The account the screen draws changed under it -- a rename, or a sign-in
+  // as another account -- so the field shows what is saved again.
+  useEffect(() => {
+    setName(account.display_name)
+  }, [account.display_name])
+
+  function save(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    const trimmed = name.trim()
-    if (trimmed.length < 1 || trimmed.length > 40) {
-      setReason('display_name_invalid')
+    if (saving) return
+    if (name.trim() === '') {
+      setMessage({ ok: false, text: t('account.error.name_required'), code: null })
+      field.current?.focus()
       return
     }
-    setBusy(true)
-    setReason(null)
-    try {
-      onUpdated(await accounts.updateName(trimmed))
-      setSaved(true)
-    } catch (error) {
-      setReason(reasonOf(error))
-    } finally {
-      setBusy(false)
-    }
+    setMessage(null)
+    setWaiting(null)
+    setSaving(true)
+    void accounts.updateName(name.trim()).then(
+      (answer) => {
+        setSaving(false)
+        setName(answer.display_name)
+        setMessage({ ok: true, text: t('account.status.name_saved'), code: null })
+        onUpdated(answer)
+      },
+      (error: unknown) => {
+        setSaving(false)
+        if (error instanceof AccountError) {
+          setMessage({
+            ok: false,
+            text: t('account.error.name_refused.title'),
+            code: quoted(error),
+          })
+        } else {
+          // A name is not a credential, so what was typed is kept.
+          setWaiting({
+            tone: 'warn',
+            title: t('account.error.unreachable.title'),
+            text: t('account.error.unreachable.body'),
+            reason: null,
+          })
+        }
+        field.current?.focus()
+      },
+    )
   }
 
   return (
-    <section className="accounts-panel" aria-label={ACCOUNT_TEXT.account.tabIdentity}>
-      <div className="accounts-identity">
-        <Avatar displayName={account.display_name} size="large" />
-        <p className="accounts-hint">{ACCOUNT_TEXT.account.avatarCaption}</p>
-      </div>
-      <form className="accounts-form" onSubmit={(event) => void save(event)}>
-        <div className="accounts-field">
-          <label className="accounts-field__label" htmlFor={inputId}>
-            {ACCOUNT_TEXT.account.displayName}
-          </label>
-          <input
-            id={inputId}
-            className="accounts-field__input"
-            type="text"
-            autoComplete="nickname"
-            maxLength={40}
-            value={name}
-            readOnly={busy}
-            onChange={(event) => {
-              setName(event.target.value)
-              setSaved(false)
-            }}
-          />
-          <p className="accounts-hint">{ACCOUNT_TEXT.account.nameHelp}</p>
+    <>
+      <Notice notice={waiting} />
+      <form className="identity" noValidate onSubmit={save}>
+        <div>
+          <Avatar displayName={account.display_name} account={account.destination} size="lg" />
         </div>
-        {reason === null ? null : (
-          <p className="accounts-refused" role="alert">
-            {refusedSentence(reason)}
-            <code className="accounts-refused__code">{reason}</code>
-          </p>
-        )}
-        {saved ? <p className="accounts-accepted">{ACCOUNT_TEXT.account.saved}</p> : null}
-        <button type="submit" className="button accounts-submit" disabled={busy} aria-busy={busy}>
-          {busy ? ACCOUNT_TEXT.account.saving : ACCOUNT_TEXT.account.save}
-        </button>
+        <div className="field">
+          <label className="field__label" htmlFor={`${id}-name`}>
+            {t('account.field.display_name')}
+          </label>
+          <div className="field__row">
+            <input
+              className="input"
+              id={`${id}-name`}
+              name="display_name"
+              type="text"
+              autoComplete="nickname"
+              maxLength={40}
+              value={name}
+              readOnly={saving}
+              aria-invalid={message !== null && !message.ok ? true : undefined}
+              aria-describedby={message !== null ? `${id}-name-message` : undefined}
+              ref={field}
+              onChange={(event) => {
+                setName(event.currentTarget.value)
+                setMessage(null)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  setName(account.display_name)
+                  setMessage(null)
+                }
+              }}
+            />
+            <button
+              className="button"
+              type="submit"
+              disabled={saving}
+              aria-busy={saving ? true : undefined}
+            >
+              {saving ? <Spinner /> : null}
+              {saving ? t('account.action.saving_name') : t('account.action.save_name')}
+            </button>
+          </div>
+          {message !== null ? (
+            <p
+              className={message.ok ? 'field__message field__message--ok' : 'field__error'}
+              id={`${id}-name-message`}
+            >
+              <Icon name={message.ok ? 'check' : 'x'} />
+              <span>{message.text}</span>
+              {message.code !== null ? <code className="field__code">{message.code}</code> : null}
+            </p>
+          ) : (
+            <p className="field__help">{t('account.field.display_name.help')}</p>
+          )}
+        </div>
+        <p className="identity__caption">{t('account.avatar.caption')}</p>
       </form>
-      <dl className="accounts-facts">
-        <dt>{ACCOUNT_TEXT.account.accountLabel}</dt>
+      <dl className="facts">
+        <dt>{t('account.field.account_name')}</dt>
         <dd>
           {account.destination}
-          <span className="accounts-hint"> {ACCOUNT_TEXT.account.accountFixed}</span>
+          <span className="facts__note">{t('account.field.account_name.note')}</span>
         </dd>
-        <dt>{ACCOUNT_TEXT.account.created}</dt>
-        <dd>{when(account.created_at)}</dd>
-        <dt>{ACCOUNT_TEXT.account.passwordChanged}</dt>
-        <dd>{when(account.password_changed_at)}</dd>
+        <dt>{t('account.field.created_at')}</dt>
+        <dd>{day(account.created_at)}</dd>
+        <dt>{t('account.field.password_changed_at')}</dt>
+        <dd>{moment(account.password_changed_at)}</dd>
       </dl>
-    </section>
+    </>
   )
 }
 
@@ -176,133 +363,24 @@ function IdentityTab({
 // organization
 // --------------------------------------------------------------------------- #
 
-function OrganizationTab({ account }: { readonly account: Account }): JSX.Element {
-  const [invites, setInvites] = useState<Invite[] | null>(null)
-  const [role, setRole] = useState<'owner' | 'member'>('member')
-  const [hours, setHours] = useState(168)
-  const [busy, setBusy] = useState(false)
-  const [reason, setReason] = useState<string | null>(null)
-  const owner = account.organization.role === 'owner'
-
-  useEffect(() => {
-    if (!owner) return
-    void accounts
-      .listInvites()
-      .then(setInvites)
-      .catch((error: unknown) => setReason(reasonOf(error)))
-  }, [owner])
-
-  async function create(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault()
-    setBusy(true)
-    setReason(null)
-    try {
-      const invite = await accounts.createInvite(role, hours)
-      setInvites((current) => [invite, ...(current ?? [])])
-    } catch (error) {
-      setReason(reasonOf(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function revoke(code: string): Promise<void> {
-    try {
-      await accounts.revokeInvite(code)
-      setInvites((current) =>
-        (current ?? []).map((invite) =>
-          invite.code === code ? { ...invite, revoked: true } : invite,
-        ),
-      )
-    } catch (error) {
-      setReason(reasonOf(error))
-    }
-  }
-
+function OrganizationPanel({ account }: { readonly account: Account }): JSX.Element {
+  const role =
+    account.organization.role === 'owner'
+      ? t('account.organization.role.owner')
+      : t('account.organization.role.member')
   return (
-    <section className="accounts-panel" aria-label={ACCOUNT_TEXT.account.tabOrganization}>
-      <dl className="accounts-facts">
-        <dt>{ACCOUNT_TEXT.account.organizationName}</dt>
+    <>
+      <dl className="facts facts--plain">
+        <dt>{t('account.organization.name')}</dt>
         <dd>{account.organization.display_name}</dd>
-        <dt>{ACCOUNT_TEXT.account.organizationRole}</dt>
-        <dd>
-          {account.organization.role === 'owner'
-            ? ACCOUNT_TEXT.join.owner
-            : ACCOUNT_TEXT.join.member}
-        </dd>
+        <dt>{t('account.organization.role')}</dt>
+        <dd>{role}</dd>
       </dl>
-      {owner ? (
-        <>
-          <h2 className="accounts-panel__title">{ACCOUNT_TEXT.account.invites}</h2>
-          <p className="accounts-hint">{ACCOUNT_TEXT.account.inviteLead}</p>
-          <form
-            className="accounts-inline accounts-inline--form"
-            onSubmit={(event) => void create(event)}
-          >
-            <label className="accounts-field__label" htmlFor="invite-role">
-              {ACCOUNT_TEXT.account.inviteRole}
-            </label>
-            <select
-              id="invite-role"
-              className="accounts-field__input"
-              value={role}
-              onChange={(event) => setRole(event.target.value === 'owner' ? 'owner' : 'member')}
-            >
-              <option value="member">{ACCOUNT_TEXT.join.member}</option>
-              <option value="owner">{ACCOUNT_TEXT.join.owner}</option>
-            </select>
-            <label className="accounts-field__label" htmlFor="invite-hours">
-              {ACCOUNT_TEXT.account.inviteExpiry}
-            </label>
-            <input
-              id="invite-hours"
-              className="accounts-field__input accounts-field__input--short"
-              type="number"
-              min={1}
-              max={168}
-              value={hours}
-              onChange={(event) => setHours(Number(event.target.value))}
-            />
-            <button type="submit" className="button" disabled={busy} aria-busy={busy}>
-              {busy ? ACCOUNT_TEXT.account.inviteCreating : ACCOUNT_TEXT.account.inviteCreate}
-            </button>
-          </form>
-          {reason === null ? null : (
-            <p className="accounts-refused" role="alert">
-              {refusedSentence(reason)}
-              <code className="accounts-refused__code">{reason}</code>
-            </p>
-          )}
-          {invites === null ? null : invites.length === 0 ? (
-            <p className="accounts-hint">{ACCOUNT_TEXT.account.noInvites}</p>
-          ) : (
-            <ul className="accounts-list">
-              {invites.map((invite) => (
-                <li key={invite.code} className="accounts-list__item">
-                  <code className="accounts-invite-code">{invite.code}</code>
-                  <span>
-                    {invite.role === 'owner' ? ACCOUNT_TEXT.join.owner : ACCOUNT_TEXT.join.member}
-                    {' · '}
-                    {ACCOUNT_TEXT.account.inviteExpires} {when(invite.expires_at)}
-                  </span>
-                  {invite.revoked ? (
-                    <span className="accounts-hint">{ACCOUNT_TEXT.account.inviteRevoked}</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="accounts-link"
-                      onClick={() => void revoke(invite.code)}
-                    >
-                      {ACCOUNT_TEXT.account.inviteRevoke}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ) : null}
-    </section>
+      <p className="panel__note">
+        <Icon name="info" />
+        {t('account.organization.rule')}
+      </p>
+    </>
   )
 }
 
@@ -310,138 +388,133 @@ function OrganizationTab({ account }: { readonly account: Account }): JSX.Elemen
 // password
 // --------------------------------------------------------------------------- #
 
-function PasswordTab({ policy }: { readonly policy: Policy }): JSX.Element {
-  const [current, setCurrent] = useState('')
-  const [next, setNext] = useState('')
+function PasswordPanel({ policy }: { readonly policy: Policy }): JSX.Element {
+  const id = useId()
+  const [rules, setRules] = useState<RuleStates>(PENDING_RULES)
+  const [currentError, setCurrentError] = useState<string | null>(null)
+  const [newError, setNewError] = useState<string | null>(null)
+  const [newInvalid, setNewInvalid] = useState(false)
+  const [notice, setNotice] = useState<NoticeData | null>(null)
   const [busy, setBusy] = useState(false)
-  const [reason, setReason] = useState<string | null>(null)
-  const [changed, setChanged] = useState(false)
-  const currentId = useId()
-  const nextId = useId()
+  const current = useSecretField()
+  const next = useSecretField()
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    if (next.length < policy.password_min_length) {
-      setReason('password_too_short')
+    if (busy) return
+    const typedCurrent = current.read()
+    const typedNext = next.read()
+    const judged = rulesFor(typedNext, policy)
+    setRules(judged)
+    if (typedCurrent === '' || !rulesMet(judged)) {
+      // Both fields are told at once, so one attempt is one answer.
+      setCurrentError(typedCurrent === '' ? t('account.error.current_password_required') : null)
+      setNewError(typedNext === '' ? t('account.error.new_password_required') : null)
+      setNewInvalid(!rulesMet(judged))
+      if (typedCurrent === '') current.focus()
+      else next.focus()
       return
     }
+    setCurrentError(null)
+    setNewError(null)
+    setNewInvalid(false)
+    setNotice(null)
     setBusy(true)
-    setReason(null)
-    setChanged(false)
-    try {
-      await accounts.changePassword(current, next)
-      setChanged(true)
-      setCurrent('')
-      setNext('')
-    } catch (error) {
-      setReason(reasonOf(error))
-    } finally {
-      setBusy(false)
-    }
+    void accounts.changePassword(typedCurrent, typedNext).then(
+      () => {
+        setBusy(false)
+        current.clear()
+        next.clear()
+        setRules(PENDING_RULES)
+        setNotice({
+          tone: 'ok',
+          title: t('account.status.password_changed'),
+          text: null,
+          reason: null,
+        })
+      },
+      (error: unknown) => {
+        setBusy(false)
+        const reason = error instanceof AccountError ? error.reason : ''
+        if (reason === 'current_password_invalid') {
+          setNotice({
+            tone: 'danger',
+            title: t('account.error.current_password_wrong.title'),
+            text: t('account.error.current_password_wrong.body'),
+            reason,
+          })
+          current.clear()
+          current.focus()
+          return
+        }
+        if (reason === 'password_reused') {
+          setNotice({
+            tone: 'danger',
+            title: t('account.error.password_same.title'),
+            text: t('account.error.password_same.body'),
+            reason,
+          })
+          next.clear()
+          next.focus()
+          return
+        }
+        if (reason === 'password_too_short' || reason === 'password_too_long') {
+          setRules(rulesFor(typedNext, policy))
+          setNewInvalid(true)
+          next.focus()
+          return
+        }
+        setNotice({
+          tone: 'danger',
+          title: t('account.error.unreachable.title'),
+          text: t('account.error.unreachable.body'),
+          reason: null,
+        })
+      },
+    )
   }
 
   return (
-    <section className="accounts-panel" aria-label={ACCOUNT_TEXT.account.tabPassword}>
-      <form className="accounts-form" onSubmit={(event) => void submit(event)}>
-        <div className="accounts-field">
-          <label className="accounts-field__label" htmlFor={currentId}>
-            {ACCOUNT_TEXT.account.currentPassword}
-          </label>
-          <input
-            id={currentId}
-            className="accounts-field__input"
-            type="password"
-            name="current-password"
-            autoComplete="current-password"
-            value={current}
-            readOnly={busy}
-            onChange={(event) => setCurrent(event.target.value)}
-          />
-        </div>
-        <div className="accounts-field">
-          <label className="accounts-field__label" htmlFor={nextId}>
-            {ACCOUNT_TEXT.account.newPassword}
-          </label>
-          <input
-            id={nextId}
-            className="accounts-field__input"
-            type="password"
-            name="new-password"
-            autoComplete="new-password"
-            value={next}
-            readOnly={busy}
-            onChange={(event) => setNext(event.target.value)}
-          />
-          <p className="accounts-hint">
-            {ACCOUNT_TEXT.account.passwordRule(
-              policy.password_min_length,
-              policy.password_max_length,
-            )}
-          </p>
-        </div>
-        {reason === null ? null : (
-          <p className="accounts-refused" role="alert">
-            {refusedSentence(reason)}
-            <code className="accounts-refused__code">{reason}</code>
-          </p>
-        )}
-        {changed ? (
-          <p className="accounts-accepted">{ACCOUNT_TEXT.account.passwordChangedStatus}</p>
-        ) : null}
-        <button type="submit" className="button accounts-submit" disabled={busy} aria-busy={busy}>
-          {busy ? ACCOUNT_TEXT.account.changingPassword : ACCOUNT_TEXT.account.changePassword}
+    <>
+      <p className="panel__lead">{t('account.password.lead')}</p>
+      <Notice notice={notice} />
+      <form noValidate onSubmit={submit}>
+        <PasswordField
+          id={`${id}-current`}
+          name="current_password"
+          label={t('account.field.current_password')}
+          autoComplete="current-password"
+          inputRef={current.ref}
+          readOnly={busy}
+          error={currentError}
+        />
+        <PasswordField
+          id={`${id}-new`}
+          name="new_password"
+          label={t('account.field.new_password')}
+          autoComplete="new-password"
+          inputRef={next.ref}
+          readOnly={busy}
+          invalid={newInvalid}
+          error={newError}
+          help={t('account.password.help')}
+          onTyped={(value) => {
+            setRules(rulesFor(value, policy))
+            setNewInvalid(false)
+            setNewError(null)
+          }}
+          rules={<RulesList rules={rules} policy={policy} />}
+        />
+        <button
+          className="button button--primary"
+          type="submit"
+          disabled={busy}
+          aria-busy={busy ? true : undefined}
+        >
+          {busy ? <Spinner /> : null}
+          {busy ? t('account.action.changing_password') : t('account.action.change_password')}
         </button>
       </form>
-    </section>
-  )
-}
-
-// --------------------------------------------------------------------------- #
-// session
-// --------------------------------------------------------------------------- #
-
-function SessionTab({
-  account,
-  onSignedOut,
-}: {
-  readonly account: Account
-  readonly onSignedOut: () => void
-}): JSX.Element {
-  const [busy, setBusy] = useState(false)
-
-  async function signOut(): Promise<void> {
-    setBusy(true)
-    try {
-      await accounts.signOut()
-    } finally {
-      onSignedOut()
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section className="accounts-panel" aria-label={ACCOUNT_TEXT.account.tabSession}>
-      <p className="accounts-hint">{ACCOUNT_TEXT.account.sessionLead}</p>
-      <dl className="accounts-facts">
-        <dt>{ACCOUNT_TEXT.account.sessionIdle}</dt>
-        <dd>{when(account.session.idle_expires_at)}</dd>
-        <dt>{ACCOUNT_TEXT.account.sessionAbsolute}</dt>
-        <dd>{when(account.session.absolute_expires_at)}</dd>
-        <dt>{ACCOUNT_TEXT.account.sessionStay}</dt>
-        <dd>
-          {account.session.stay_signed_in
-            ? ACCOUNT_TEXT.account.sessionStayOn
-            : ACCOUNT_TEXT.account.sessionStayOff}
-        </dd>
-      </dl>
-      <button
-        type="button"
-        className="button accounts-submit"
-        disabled={busy}
-        onClick={() => void signOut()}
-      >
-        {busy ? ACCOUNT_TEXT.chip.signingOut : ACCOUNT_TEXT.account.signOut}
-      </button>
-    </section>
+    </>
   )
 }

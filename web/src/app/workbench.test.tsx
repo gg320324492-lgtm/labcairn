@@ -106,6 +106,15 @@ describe('the frame', () => {
       openTab(tab)
       const panel = screen.getByRole('tabpanel', { name: tab })
 
+      // A panel's own headings arrive with the reads it makes, and the page
+      // is mounted through the account gate, so the first question can be
+      // asked before those reads have answered. Wait for the headings this
+      // tab is home to, so that a heading missing from here is missing and
+      // not merely not drawn yet.
+      for (const [heading, home] of Object.entries(TAB_OF_PANEL)) {
+        if (home === tab) await within(panel).findByRole('heading', { name: heading })
+      }
+
       for (const [heading, home] of Object.entries(TAB_OF_PANEL)) {
         // A heading may be drawn more than once — a panel names its sources in
         // subsections beside the panels that own the names — so the assertion

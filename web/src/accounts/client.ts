@@ -23,13 +23,27 @@ import type { Account, Challenge, Invite, Policy, RefusalBody } from './types'
 export class AccountError extends Error {
   readonly reason: string
   readonly status: number
+  /** The service's own sentence, quoted as it answered. Empty when it sent none. */
+  readonly detail: string
+  /** The seconds a rate limit's `Retry-After` asked the page to wait, or `null`. */
+  readonly retryAfter: number | null
 
-  constructor(reason: string, status: number) {
+  constructor(reason: string, status: number, detail = '', retryAfter: number | null = null) {
     super(reason)
     this.name = 'AccountError'
     this.reason = reason
     this.status = status
+    this.detail = detail
+    this.retryAfter = retryAfter
   }
+}
+
+/** The seconds a `Retry-After` header names, or `null` when it names none. */
+function retryAfterOf(response: Response): number | null {
+  const header = response.headers.get('Retry-After')
+  if (header === null) return null
+  const seconds = Number(header)
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null
 }
 
 /** The reasons that mean "this session is over", not "this request was wrong". */
@@ -40,7 +54,7 @@ const SESSION_REASONS = new Set([
   'session_invalid',
 ])
 
-type Listener = () => void
+type Listener = (reason: string) => void
 let expiryListener: Listener | null = null
 
 /** Register the one listener the gate is drawn from. */
@@ -96,13 +110,18 @@ async function call<T>(
     const refusal = (await response.json().catch(() => ({}))) as Partial<RefusalBody>
     const reason = refusal.reason ?? 'session_invalid'
     if (options.announceExpiry !== false && SESSION_REASONS.has(reason)) {
-      expiryListener?.()
+      expiryListener?.(reason)
     }
-    throw new AccountError(reason, 401)
+    throw new AccountError(reason, 401, refusal.detail ?? '', retryAfterOf(response))
   }
   if (!response.ok) {
     const refusal = (await response.json().catch(() => ({}))) as Partial<RefusalBody>
-    throw new AccountError(refusal.reason ?? 'request_refused', response.status)
+    throw new AccountError(
+      refusal.reason ?? 'request_refused',
+      response.status,
+      refusal.detail ?? '',
+      retryAfterOf(response),
+    )
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
@@ -158,6 +177,9 @@ export const accounts = {
   previewInvite: (code: string): Promise<Invite> =>
     call<Invite>('GET', `/accounts/invites/${encodeURIComponent(code)}`),
 
+  join: (code: string): Promise<Account> =>
+    call<Account>('POST', '/accounts/me/join', { invite_code: code }),
+
   updateName: (displayName: string): Promise<Account> =>
     call<Account>('PATCH', '/accounts/me', { display_name: displayName }),
 
@@ -171,15 +193,4 @@ export const accounts = {
     call<Account['session']>('POST', '/accounts/me/session/extend', {}),
 
   signOut: (): Promise<void> => call<void>('POST', '/accounts/signout', {}),
-
-  listInvites: (): Promise<Invite[]> => call<Invite[]>('GET', '/organizations/invites'),
-
-  createInvite: (role: 'owner' | 'member', hours: number): Promise<Invite> =>
-    call<Invite>('POST', '/organizations/invites', {
-      role,
-      expires_in_hours: hours,
-    }),
-
-  revokeInvite: (code: string): Promise<void> =>
-    call<void>('DELETE', `/organizations/invites/${encodeURIComponent(code)}`),
 }
