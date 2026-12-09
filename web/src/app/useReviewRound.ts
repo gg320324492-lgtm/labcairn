@@ -28,8 +28,8 @@ import type { Dispatch, SetStateAction } from 'react'
 
 import { readManuscript, readOpinions } from '../views/reviewClient'
 import { fixtureManuscript, fixtureOpinions } from '../views/reviewFixture'
-import { FIXTURE_ROUND, readWorkbenchRound } from '../views/rounds'
-import type { WorkbenchRound } from '../views/rounds'
+import { FIXTURE_ROUND, readCurrentRound, readWorkbenchRound } from '../views/rounds'
+import type { RoundCurrentData, WorkbenchRound } from '../views/rounds'
 import type { ReviewManuscript, ReviewOpinions } from '../views/reviewContract'
 import type { DeskAction } from '../views/reviewDeskModel'
 
@@ -60,6 +60,17 @@ interface RoundAnswer {
   readonly opinionsFromService: boolean | null
   /** The manuscript of that round. */
   readonly manuscript: ReviewManuscript
+  /**
+   * The current round's material address and applied state, when the
+   * service named them.
+   *
+   * **Null is a fallback, not a fact.** When the service does not answer
+   * `GET /review/round`, the apply screen carries the sample binding's
+   * address and the rail falls back to the plan, and the screen says so.
+   * When it answers, the address is the round's own and `applied` is the
+   * round's own — the two facts the apply and the rail were guessing.
+   */
+  readonly current: RoundCurrentData | null
   /** Whether the service answered the two reads, rather than the fixtures. */
   readonly fromService: boolean | null
   /** Whether the first read has landed. */
@@ -91,6 +102,7 @@ const UNREAD: RoundAnswer = {
   opinions: fixtureOpinions,
   opinionsFromService: null,
   manuscript: fixtureManuscript,
+  current: null,
   fromService: null,
   landed: false,
 }
@@ -100,8 +112,8 @@ const UNREAD: RoundAnswer = {
  *
  * The round is read first and the desk's two reads follow it, because the
  * opinions and the manuscript belong to a round and the round has to be
- * known before they are asked for. One effect, three requests, one state
- * update: the screen renders the whole answer at once rather than three
+ * known before they are asked for. One effect, four requests, one state
+ * update: the screen renders the whole answer at once rather than four
  * times on the way in.
  */
 export function useReviewRound(): ReviewRound {
@@ -120,9 +132,10 @@ export function useReviewRound(): ReviewRound {
       if (!live) {
         return
       }
-      const [opinionsRead, manuscriptRead] = await Promise.all([
+      const [opinionsRead, manuscriptRead, current] = await Promise.all([
         readOpinions(roundRead.round.projectId, roundRead.round.versionId),
         readManuscript(roundRead.round.projectId, roundRead.round.versionId),
+        readCurrentRound(roundRead.round.projectId, roundRead.round.versionId),
       ])
       if (!live) {
         return
@@ -134,6 +147,7 @@ export function useReviewRound(): ReviewRound {
         opinions: opinionsRead.data,
         opinionsFromService: opinionsRead.fromService,
         manuscript: manuscriptRead.data,
+        current,
         fromService: opinionsRead.fromService && manuscriptRead.fromService,
         landed: true,
       })

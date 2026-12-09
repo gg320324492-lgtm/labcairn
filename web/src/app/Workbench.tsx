@@ -212,9 +212,19 @@ export function Workbench(): JSX.Element {
   // The rail's own reading of the round: the same opinions and the same
   // verdicts the switcher's fact is counted from, held as one object so the
   // rail's two opinion phases and the fact cannot drift apart.
+  // The rail's own reading of the round: the same opinions and the same
+  // verdicts the switcher's fact is counted from, held as one object so the
+  // rail's two opinion phases and the fact cannot drift apart. `applied` is
+  // the current round's own state, so the rail cannot draw an earlier
+  // round's apply as this round's.
+  const applied = round.current?.applied ?? null
   const standing = useMemo(
-    () => ({ opinions: round.opinions.opinions, actions: round.actions }),
-    [round.opinions.opinions, round.actions],
+    () => ({
+      opinions: round.opinions.opinions,
+      actions: round.actions,
+      applied,
+    }),
+    [round.opinions.opinions, round.actions, applied],
   )
 
   // The multi-source workspace is a workspace of its own: its own frame,

@@ -2406,6 +2406,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/LC-P4-PILOT-g1-3-g1-4-2026-12-09.md",
         "docs/acceptance/LC-P4-PILOT-g1-agent-trial-2026-12-09.md"
       ]
     },
@@ -2457,6 +2458,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/P4-G2-trace-walk-2026-12-08.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-g1fix-walk-2026-12-09/ws",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-g1-3-g1-4-2026-12-09.md"
       ]
     },
     {

@@ -211,10 +211,12 @@ from labcairn.application.roles_run import (
 from labcairn.application.stages import StageRequest, StageWork
 from labcairn.application.trajectory import (
     PaperProjectListed,
+    ReviewRoundCurrent,
     ReviewRoundListed,
     TrajectoryHit,
     TrajectoryIngested,
     UsableRule,
+    current_review_round,
     ingest_paper_trajectory,
     list_paper_projects,
     list_review_rounds,
@@ -1301,6 +1303,33 @@ def get_review_rounds(
     version is not in the answer — the same rule the ingest follows.
     """
     return list(list_review_rounds(context))
+
+
+@router.get("/review/round", response_model=ReviewRoundCurrent, tags=["review"])
+def get_review_round_current(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> ReviewRoundCurrent:
+    """The newest round, with its material address and whether it was applied.
+
+    **This is the address the apply body must carry, and the listing cannot
+    carry it.** ``GET /review/rounds`` names a round and no file on purpose;
+    the apply needs the root and key the round's material was ingested
+    under, which no surface can derive. This read is that address for the
+    one round the workbench draws, resolved by the same helper the approval
+    ask uses, so the two cannot name two resources.
+
+    **``applied`` is the round's own state.** The apply closes the round by
+    writing a version edge from the input version to the output version, so
+    the rail reads this field instead of the plan's accumulating ``apply``
+    and ``export`` steps - a previous round's apply cannot make this round
+    look applied.
+
+    **The permission is asked on the material.** The round is the first row
+    of the same policy-filtered listing, so a denied round is not addressed
+    here, and a workspace with no round gets an explicit refusal rather than
+    a row naming nothing.
+    """
+    return current_review_round(context)
 
 
 @router.get("/review/authorisation", response_model=ReviewAuthorisation, tags=["review"])

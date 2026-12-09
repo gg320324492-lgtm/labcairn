@@ -103,7 +103,7 @@ describe('the workbench phases', () => {
     expect(segments.map((segment) => segment.source)).toEqual([
       'plan',
       'opinions',
-      'plan',
+      'opinions',
       'decisions',
       'runtime',
       'plan',
@@ -199,7 +199,7 @@ describe('the phase rail', () => {
 
     expect(source('import')).toBe('plan')
     expect(source('locate')).toBe('opinions')
-    expect(source('suggest')).toBe('plan')
+    expect(source('suggest')).toBe('opinions')
     expect(source('review')).toBe('decisions')
     expect(source('apply')).toBe('runtime')
     expect(source('deliver')).toBe('plan')
@@ -246,20 +246,20 @@ describe('the phase rail', () => {
     }
   })
 
-  it('claims the two opinion phases, and only those, when only the round has answered', () => {
+  it('claims the three opinion phases, and only those, when only the round has answered', () => {
     render(<StageFeedbackBar plan={null} state={null} round={ROUND} onOpenPhase={onOpenPhase} />)
 
     const rail = theRail()
     const status = (phase: string): string | null =>
       rail.querySelector(`[data-phase="${phase}"]`)?.getAttribute('data-status') ?? null
 
-    // The round is what locate and review are about, so a round that has been
-    // read is an answer for those two and for nothing else: the stages are
-    // still unclaimed rather than drawn as waiting.
+    // The round is what locate, suggest and review are about, so a round
+    // that has been read is an answer for those three and for nothing else:
+    // the stages are still unclaimed rather than drawn as waiting.
     expect(status('locate')).toBe('active')
+    expect(status('suggest')).toBe('pending')
     expect(status('review')).toBe('pending')
     expect(status('import')).toBe('unknown')
-    expect(status('suggest')).toBe('unknown')
     expect(status('apply')).toBe('unknown')
     expect(status('deliver')).toBe('unknown')
   })

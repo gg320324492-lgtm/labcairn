@@ -820,6 +820,14 @@ export type ReviewPreview = {
   original_size_bytes: number
 }
 
+export type ReviewRoundCurrent = {
+  project_id: string
+  version_id: string
+  source_root_id: string
+  source_key: string
+  applied: boolean
+}
+
 export type ReviewRoundListed = {
   project_id: string
   version_id: string

@@ -407,15 +407,31 @@ export function DeliveryCenterView({
   >({ kind: 'idle' })
   const [changesOpen, setChangesOpen] = useState(false)
 
-  // The addresses the apply needs are the round's own, and the sample
-  // binding's remaining arguments travel with them: a round names which
-  // paper and which revision of it, not what the output file shall be
-  // called nor how long the consent window shall run.
+  // **The material address is the round's own, to the byte.** The service
+  // names it at `GET /review/round`; a round names which paper and which
+  // revision of it, not what the output file shall be called nor how long
+  // the consent window shall run, so those two stay the sample binding's
+  // arguments — and they travel beside a live address rather than under a
+  // sample one.
+  //
+  // When the service does not name the address, the sample binding's own
+  // stands in and the note says so. A screen that carried the sample's
+  // `sources` root under a real round was refused by a root the workspace
+  // never bound (the G1-4 finding); the fallback is now labelled like every
+  // other fixture.
   const projectId = reviewRound.round.projectId
   const inputVersionId = reviewRound.round.versionId
+  const current = reviewRound.current
   const round = useMemo<ApplyRound>(
-    () => ({ ...FIXTURE_APPLY_ROUND, projectId, inputVersionId }),
-    [projectId, inputVersionId],
+    () => ({
+      ...FIXTURE_APPLY_ROUND,
+      projectId,
+      inputVersionId,
+      ...(current === null
+        ? {}
+        : { sourceRootId: current.sourceRootId, sourceKey: current.sourceKey }),
+    }),
+    [projectId, inputVersionId, current],
   )
 
   // The preview is read before anything can be committed: the apply button

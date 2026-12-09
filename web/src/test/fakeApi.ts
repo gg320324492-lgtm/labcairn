@@ -51,6 +51,7 @@ import type {
   ReviewDecisionData,
   ReviewManuscript,
   ReviewOpinions,
+  ReviewRoundCurrent,
   ReviewRoundListed,
   ReviewSuggestRun,
   RoundQualityReport,
@@ -1133,6 +1134,22 @@ export class FakeApi {
     },
   ]
 
+  /**
+   * The newest round's material address and applied state.
+   *
+   * **The address is NOT the sample binding's.** The fixture's sample
+   * address is `sources` / `binding-sample.docx`; this answer names a
+   * different root and key so a test can tell which one an apply body
+   * carried. `applied` is the round's own state and starts false.
+   */
+  reviewCurrentRound: ReviewRoundCurrent = {
+    project_id: FIXTURE_PROJECT_ID,
+    version_id: FIXTURE_INPUT_VERSION_ID,
+    source_root_id: 'source:0',
+    source_key: 'round-material.docx',
+    applied: false,
+  }
+
   /** The opinions the round answers with, each carrying its standing verdict. */
   reviewOpinions: ReviewOpinions = wireOpinions()
 
@@ -1689,6 +1706,10 @@ export class FakeApi {
     if (this.reviewReadsAnswer) {
       if (method === 'GET' && path === '/review/rounds') {
         return jsonResponse(200, this.reviewRounds)
+      }
+
+      if (method === 'GET' && path === '/review/round') {
+        return jsonResponse(200, this.reviewCurrentRound)
       }
 
       if (method === 'GET' && path.startsWith('/review/opinions')) {

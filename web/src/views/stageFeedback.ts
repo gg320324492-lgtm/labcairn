@@ -10,10 +10,20 @@
  * |---|---|---|
  * | import | the plan's `import` step | the manuscript was imported |
  * | locate | the round's opinions | every opinion is located in the text |
- * | suggest | the plan's `suggest` step | the model was asked, under consent |
+ * | suggest | the round's opinions | every opinion carries a suggestion |
  * | review | the round's opinions | every opinion carries a standing decision |
- * | apply | the runtime stages | the copy and the publication |
- * | deliver | the plan's `export` step | the four deliverables were exported |
+ * | apply | the round's applied state | the copy and the publication |
+ * | deliver | the round's applied state | the four deliverables were exported |
+ *
+ * **Why suggest, apply and deliver are the round's own facts.** The plan's
+ * steps are one set of rows for the workspace, not one per round: a second
+ * round on an already-suggested paper read `suggest` as waiting beside
+ * fourteen suggestions, and an earlier round's apply made this round look
+ * applied and delivered (the G1-3 finding). So the suggestion phase counts
+ * the round's own opinion rows, and the apply and deliver phases read the
+ * round's own applied fact from `GET /review/round`. A caller that has not
+ * read that fact falls back to the plan, which is the older behaviour and
+ * still honest for a single round.
  *
  * **Why locate and review are not stages.** They used to be drawn from stage
  * names — `retrieve` and `evidence`, `draft` and `validate` — and nothing in
@@ -77,6 +87,17 @@ export interface PhaseSegment {
 export interface RoundStanding {
   readonly opinions: readonly ReviewOpinion[]
   readonly actions: readonly DeskAction[]
+  /**
+   * Whether *this* round was applied, as the service named it.
+   *
+   * **The round's own fact, and null when nobody asked.** The plan's
+   * `apply`/`export` steps accumulate across rounds, so they cannot say
+   * whether the round now on screen was applied; `GET /review/round`
+   * answers with the version edge the apply writes, and that answer is
+   * this field. A caller that has not read it leaves it null and the rail
+   * falls back to the plan, as it did before the field existed.
+   */
+  readonly applied?: boolean | null
 }
 
 /**
@@ -140,6 +161,27 @@ function locatedStatus(round: RoundStanding): PhaseStatus {
     return 'completed'
   }
   return located > 0 ? 'active' : 'pending'
+}
+
+/**
+ * How many of the opinions carry a suggestion.
+ *
+ * **The round's own suggestions, not the plan's cumulative step.** The
+ * plan's `suggest` step is one row for the whole workspace, so a new round
+ * on an already-suggested paper showed `waiting` beside fourteen opinions
+ * that each already carried a suggestion (the G1-3 finding). The opinion
+ * rows belong to this version, so their count is the round's own answer.
+ */
+function suggestStatus(round: RoundStanding): PhaseStatus {
+  const total = round.opinions.length
+  if (total === 0) {
+    return 'pending'
+  }
+  const suggested = round.opinions.filter((opinion) => opinion.suggestion !== null).length
+  if (suggested === total) {
+    return 'completed'
+  }
+  return suggested > 0 ? 'active' : 'pending'
 }
 
 /** How many of the opinions carry a decision that stands. */
@@ -206,6 +248,36 @@ export function phaseSegments(
 
   return WORKBENCH_PHASES.map((phase) => {
     const source = PHASE_SOURCES[phase]
+    // **The suggestion phase is the round's own rows.** The plan's step is
+    // one row for the workspace; the opinions this round carries each say
+    // whether a suggestion was recorded for them, so the rail reads the
+    // round rather than a step that cannot tell one round from the next. A
+    // *live* plan status still wins: `entered` and `blocked` are a run or a
+    // consent ask happening now, which the opinions cannot show, and only a
+    // `completed` step is the cumulative value this fix stops trusting.
+    if (phase === 'suggest' && round !== null) {
+      const stageNames = PHASE_STAGE_NAMES[phase].filter((name) => declared.includes(name))
+      const live = ACTIVE_STATUSES.has(statuses.get('suggest') ?? 'pending')
+      const status = live ? ('active' as const) : suggestStatus(round)
+      return { phase, source: 'opinions' as const, stageNames, status }
+    }
+    // **Apply and deliver are the round's own applied fact.** The plan's
+    // `apply`/`export` steps accumulate, so an earlier round's apply would
+    // draw this round as finished. `GET /review/round` answers with the
+    // edge this round's own apply writes; when it has answered, that answer
+    // is the phase's state and the plan is not consulted.
+    if ((phase === 'apply' || phase === 'deliver') && round?.applied != null) {
+      const stageNames = PHASE_STAGE_NAMES[phase].filter((name) => declared.includes(name))
+      const running = PHASE_STAGE_NAMES[phase].some((name) =>
+        ACTIVE_STATUSES.has(statuses.get(name) ?? 'pending'),
+      )
+      const status = round.applied
+        ? ('completed' as const)
+        : running
+          ? ('active' as const)
+          : ('pending' as const)
+      return { phase, source, stageNames, status }
+    }
     if (source === 'opinions') {
       return {
         phase,
