@@ -107,7 +107,29 @@ sizes with new digests, because this re-read applied the round again and
 a fresh output version is what those documents are. The bytes did not
 change under the fix: only the names the page gives them did.
 
-## 5. What this does not claim
+## 5. The packaged app, rebuilt and re-read
+
+The installer `E:/labcairn-local/dist/packaged-ui-20261209c` (354,706,957 B,
+sha256 `a3bd36bc5fe9cb13f61fa8003d4c0f517a1bf6b39e11d07c3a94bfb724a3fba3`)
+was installed silently into its own directory (3,082 files), launched on the
+walk workspace copy, the round applied from the interface, and the four
+export controls clicked with the same Blob-capturing probe the 2026-12-09
+re-test used. The four download names:
+
+| kind | download name | bytes | sha256 |
+|---|---|---:|---|
+| marked draft | `marked.bin` | 12,433,956 | `13bf32eb0489470f4527cdc3387972f683be44440f3c047e8ca2dab661dfd3f5` |
+| clean draft | `clean.bin` | 12,433,252 | `38eb1186986805773ed0c0c500966eb1e2438c7dbaf5d17ffdb30f9311d86e3e` |
+| response table | `response_table.md` | 2,671 | `cfa7f00628471ee028ed5f6add5ca6573de20df0258807e3f3a8c963b4c1062f` |
+| quality report | `quality_report.md` | 3,449 | `ac7cb5cbcdb6dc7e1fd9ab55d348482eea0d62cd97693f603093b7a8f9bf18df` |
+
+The two drafts' digests are the 2026-12-09 record's; the two Markdown
+deliverables carry the record's sizes with new digests because the walk
+applied the round again (a fresh output version). **The four names are
+distinct, which is the property the fix is for.** The graceful quit left 0
+processes and the service port closed.
+
+## 6. What this does not claim
 
 - **Not a wire change.** The service's export still names the drafts'
   receipts `published.bin` under their dossier directories; what changed
@@ -115,8 +137,9 @@ change under the fix: only the names the page gives them did.
 - **Not an OS-save exercise.** The exports were captured at the page's
   Blob, as the 2026-12-09 re-test captured them; the save dialog was
   never opened.
-- **Not a packaged-app re-test.** The fix was re-read over the service's
-  own `serve` against the tree's `web/dist`; the installer was not
-  rebuilt and the installed package was not re-walked.
+- **The OS save was not exercised.** The fix was re-read twice — over the
+  service's `serve` against the tree's `web/dist`, and in the rebuilt
+  installer (section 5) — and both captured the page's Blob; the save
+  dialog and the file written to disk were never opened.
 - **Local measurement only.** The web suite's green is a dev-machine
   run; a runner has not said otherwise.

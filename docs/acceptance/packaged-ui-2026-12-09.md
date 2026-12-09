@@ -93,7 +93,8 @@ Re-read twice:
 | the packaged app, rebuilt and installed from `E:/labcairn-local/dist/packaged-ui-20261209b` (354,706,638 B, sha256 `16f74153d7f2175dc1f04d7fcc03c00c3362eb5c1952d4d0262c457b1f974298`; **3,082 files**) | the same sentence, verbatim; graceful quit leaves 0 processes and the service port closed |
 
 The rebuilt installation is left installed at
-`E:/labcairn-local/install/packaged-ui-20261209b`.
+`E:/labcairn-local/install/packaged-ui-20261209b` — **not on disk** after the
+2026-12-09c rebuild replaced it in place; the ledger records it as absent.
 
 ## 5. The export re-tested in the packaged app
 
