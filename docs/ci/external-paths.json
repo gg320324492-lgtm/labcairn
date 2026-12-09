@@ -3364,6 +3364,7 @@
         "docs/acceptance/LC-P4-PILOT-attested-source-drift-2026-11-28.md",
         "docs/acceptance/LC-P4-PILOT-cli-gate-rendering-2026-11-28.md",
         "docs/acceptance/LC-P4-PILOT-dangling-source-ids-2026-11-26.md",
+        "docs/acceptance/LC-P4-PILOT-g2-3-b1-derivative-2026-12-09.md",
         "docs/acceptance/LC-P4-PILOT-gate-on-rule-verified-record-2026-11-29.md",
         "docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md",
         "docs/acceptance/LC-P4-PILOT-migration-rehearsal-2026-11-29.md",
@@ -3526,6 +3527,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P2-11-assessment-door.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/b1-derivative-run2",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-g2-3-b1-derivative-2026-12-09.md"
       ]
     },
     {
