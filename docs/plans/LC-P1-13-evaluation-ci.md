@@ -123,25 +123,25 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `41c5dc8dc96e3e42d26c39a46cc4ab81257bf6e8` (run 48360461074, the
+anchored at `9d6a0427e871b882f21456ef677823d4c6c4d03b` (run 48367131369, the
 eight-shard run on `main` after PR #252 landed). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 150.2 s | 324.6 s | 121.3 s | 672.0 s | 319.4 s | **1587.6 s ≈ 26.5 min** |
-| windows-latest | 197.8 s | 712.6 s | 154.9 s | 1079.8 s | 504.7 s | **2649.7 s ≈ 44.2 min** |
+| ubuntu-latest | 121.8 s | 304.6 s | 114.3 s | 666.7 s | 298.7 s | **1506.2 s ≈ 25.1 min** |
+| windows-latest | 168.0 s | 748.4 s | 160.7 s | 956.6 s | 541.1 s | **2574.8 s ≈ 42.9 min** |
 
-The current pull-request wall clock is set by the slowest shard: about 331.2 s
-on Windows (5.5 min) and 198.5 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 321.9 s
+on Windows (5.4 min) and 188.3 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 26.5 minutes — roughly a twenty-one-minute increase on
+bottleneck at about 25.1 minutes — roughly a twenty-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 44 minutes, which is not a
+shard jobs. On Windows it would be about 43 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable
