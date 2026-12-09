@@ -50,6 +50,12 @@ _BUCKETS: tuple[str, ...] = ("pending", "pass", "fail", "skipping", "cancel")
 #: expressed in polls so the interval decides the wall time.
 _EMPTY_GIVE_UP: int = 30
 
+#: How long one `gh` read may take. The command talks to GitHub over the
+#: network, so a hung connection is possible; the bound turns that into a
+#: missed poll instead of a watcher parked forever. It bounds **one read**,
+#: not the watch — the loop lives as long as the checks are unsettled.
+_READ_TIMEOUT_SECONDS: Final[float] = 60.0
+
 
 def _checks(pr: int, repo: str | None) -> list[dict[str, Any]]:
     """The PR's checks, as `gh pr checks --json` reports them.
@@ -57,12 +63,29 @@ def _checks(pr: int, repo: str | None) -> list[dict[str, Any]]:
     An unreadable answer is an empty list, not a crash: the first polls of a
     fresh push race the check registration, and `gh` itself exits non-zero
     while checks are pending — so the return code is not the question here,
-    the JSON on stdout is.
+    the JSON on stdout is. A read that outlives its deadline is the same
+    case: a missed poll, and 30 missed polls in a row end the watch with
+    exit code 2.
     """
     command = ["gh", "pr", "checks", str(pr), "--json", "name,state,bucket"]
     if repo is not None:
         command += ["--repo", repo]
-    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            # **A text pipe states how it decodes.** `gh` writes UTF-8, and a
+            # byte it cannot decode must cost this watcher a wrong character,
+            # never a dead stream — so both the encoding and the error policy
+            # are named here rather than left to the host's code page.
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=_READ_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return []
     try:
         parsed = json.loads(completed.stdout or "[]")
     except json.JSONDecodeError:
