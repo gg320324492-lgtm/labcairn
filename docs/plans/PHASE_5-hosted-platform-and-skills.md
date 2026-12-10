@@ -131,7 +131,10 @@ order; each workstream is one card.
    days, opt-in "stay signed in on this device".
 4. ~~Which channel first~~ **Answered 2026-12-10:** email over SMTP first;
    SMS is added later. The SMTP credentials live service-side, outside the
-   repository, like every other key.
+   repository, like every other key. **The real SMTP wiring waits for the
+   hosted deployment** (owner's answer, 2026-12-10): until the provider,
+   From address and TLS mode are given, the service runs on its capturing
+   mailer and no mail leaves the machine.
 5. Where the hosted store lives; data residency; backup and retention.
 6. Invite-code semantics: expiry, role granted on join, revocation.
 7. Whether a Skill is private to its owner, shared with the organization, or
