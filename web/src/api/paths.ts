@@ -101,7 +101,16 @@ export const API_PATHS = {
   guidanceRulePublish: '/guidance/rules/{rule_id}/publish',
   /** The retraction of one rule's sharing, leaving the rule standing. */
   guidanceRuleRetract: '/guidance/rules/{rule_id}/retract',
+  /** The signed-in organization's Skills library. */
+  skills: '/skills',
+  /** One skill, by the id a round selects. */
+  skillDetail: '/skills/{skill_id}',
 } as const
+
+/** One skill, addressed by the id a round selects. */
+export function skillDetailPath(skillId: string): string {
+  return API_PATHS.skillDetail.replace('{skill_id}', encodeURIComponent(skillId))
+}
 
 /** One review round's opinions, addressed by the round's two names. */
 export function reviewOpinionsPath(projectId: string, versionId: string): string {

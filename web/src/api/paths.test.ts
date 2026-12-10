@@ -54,19 +54,30 @@ import {
 /** The repository root, from this file's own location. */
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
-/** Where the service's route table is written. */
-const routesPath = resolve(repoRoot, 'src', 'labcairn', 'api', 'routes.py')
+/**
+ * Where the service's route tables are written.
+ *
+ * Two files: the workbench's own routes, and the Skills library's. The
+ * Skills router is mounted beside the first, so a path that reaches it is a
+ * route the service declares — the scan reads both, or the check would call
+ * the Skills paths missing because they live one file over.
+ */
+const routeFiles = ['routes.py', 'skill_routes.py'].map((name) =>
+  resolve(repoRoot, 'src', 'labcairn', 'api', name),
+)
 
-if (!existsSync(routesPath)) {
-  throw new Error(
-    `the service's routes are not where this test looks for them (${routesPath}). ` +
-      'The path check cannot run, and a check that cannot run is not a check. ' +
-      'Point this test at the new file rather than deleting the assertion.',
-  )
+for (const routesPath of routeFiles) {
+  if (!existsSync(routesPath)) {
+    throw new Error(
+      `the service's routes are not where this test looks for them (${routesPath}). ` +
+        'The path check cannot run, and a check that cannot run is not a check. ' +
+        'Point this test at the new file rather than deleting the assertion.',
+    )
+  }
 }
 
-/** The service's route table, as it is written. */
-const routesSource = readFileSync(routesPath, 'utf-8')
+/** The service's route tables, as they are written. */
+const routesSource = routeFiles.map((path) => readFileSync(path, 'utf-8')).join('\n')
 
 /**
  * A route as the service writes it: `@router.get("/artifacts/{artifact_id}")`.
