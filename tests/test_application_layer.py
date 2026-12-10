@@ -361,6 +361,13 @@ _ALLOWED_STORE_READERS = frozenset(
         # round facts the home lists, and its own conversations. It reads
         # and writes only those rows; no material read passes through it.
         "labcairn.application.home",
+        # The account system's own boundary: organizations, accounts,
+        # memberships, invitations, verification codes and sessions. It
+        # reads and writes only those rows, and its session rule is the
+        # guard every account operation goes through; no material read
+        # passes through it.
+        "labcairn.accounts.models",
+        "labcairn.accounts.service",
         # The mentor line's layer: the guidance memory's rules, the role
         # contracts, and the chain's own facts. They are the operations the
         # mentor line's modules call, so the memory, the contracts and the

@@ -178,6 +178,12 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The networking round landed** (2026-12-10, PR #263 -> `9d6a0427`):
+  the home workbench's backend reads and conversations (migration 0039),
+  the locality copy removed from the interface, the connection-configuration
+  spec, and the shard costs re-measured at `41c5dc8d` with the three cost
+  documents carried to the new table. Witness ledger `8c1d590a` ->
+  `9d6a0427`: twelve added, none lost.
 - **The output ceiling is set, and `doctor` prints it or says none is**
   (2026-12-08, after the G2-3 record). Both pilot workspaces'
   `providers.json` name `"max_output_tokens": 6089` — the figure

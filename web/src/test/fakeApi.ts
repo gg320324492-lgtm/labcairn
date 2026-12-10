@@ -67,6 +67,7 @@ import type {
   TrajectoryHit,
   UsableRule,
 } from '../api/generated'
+import type { Account, Policy } from '../accounts/types'
 import {
   fixtureDeliverablesExport,
   fixturePreview,
@@ -1125,6 +1126,15 @@ export class FakeApi {
    */
   reviewReadsAnswer = false
 
+  /**
+   * How long the review reads are held open, in milliseconds.
+   *
+   * A page's "still reading" state is a fact only while the read is in
+   * flight, and the page now mounts behind the account gate; a test that
+   * wants to see that state holds the read open rather than racing it.
+   */
+  reviewReadDelayMs = 0
+
   /** The rounds the workspace holds, newest first. */
   reviewRounds: ReviewRoundListed[] = [
     {
@@ -1424,6 +1434,39 @@ export class FakeApi {
    */
   graphDelayMs = 0
 
+  /** The account the page is signed in as; ``null`` makes it signed out. */
+  account: Account | null = {
+    account_id: 'acct_fixture',
+    display_name: '林可',
+    destination: 'l**e@example.com',
+    created_at: '2026-12-10T09:00:00Z',
+    password_changed_at: '2026-12-10T09:00:00Z',
+    organization: {
+      organization_id: 'org_fixture',
+      display_name: 'Cairn Lab',
+      role: 'owner',
+    },
+    session: {
+      session_id: 'sess_fixture',
+      stay_signed_in: false,
+      created_at: '2026-12-10T09:00:00Z',
+      idle_expires_at: '2026-12-10T11:00:00Z',
+      absolute_expires_at: '2027-01-09T09:00:00Z',
+    },
+  }
+
+  /** The policy the account forms read. */
+  readonly policy: Policy = {
+    password_min_length: 12,
+    password_max_length: 128,
+    code_length: 6,
+    code_lifetime_minutes: 10,
+    resend_cooldown_seconds: 60,
+    max_code_attempts: 5,
+    idle_timeout_minutes: 120,
+    absolute_lifetime_days: 30,
+  }
+
   /** The route table, keyed by path. */
   private readonly routes: Map<string, () => unknown>
 
@@ -1442,6 +1485,8 @@ export class FakeApi {
       ['/artifacts', () => this.state.artifacts],
       ['/records', () => this.state.records],
       ['/guidance/rules', () => this.state.guidanceRules],
+      ['/accounts/policy', () => this.policy],
+      ['/accounts/me', () => this.account],
     ])
     this.taskStates.set(this.state.health.task_id, this.state.task)
   }
@@ -1459,6 +1504,14 @@ export class FakeApi {
       credentials: init?.credentials ?? null,
       referrerPolicy: init?.referrerPolicy ?? null,
     })
+
+    if (
+      method === 'GET' &&
+      (path === '/review/round' || path === '/review/rounds') &&
+      this.reviewReadDelayMs > 0
+    ) {
+      await new Promise<void>((resolve) => setTimeout(resolve, this.reviewReadDelayMs))
+    }
 
     if (method === 'POST' && path === '/task/select') {
       const body = JSON.parse(init?.body as string) as { task_id: string }

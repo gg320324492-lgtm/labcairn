@@ -350,6 +350,18 @@ EXPECTED_TABLES = frozenset(
         # committed to the repository.
         "conversations",
         "conversation_messages",
+        # Phase 5 (workstream 5.1). The account system: an organization, an
+        # account, the membership that joins them, an invite and its
+        # redemptions, a verification code and a session. Seven tables and
+        # no column on an existing one: a task keeps its own owner string,
+        # because folding accounts into task ownership is a later decision.
+        "organizations",
+        "accounts",
+        "organization_members",
+        "invite_codes",
+        "invite_redemptions",
+        "verification_codes",
+        "account_sessions",
     }
 )
 

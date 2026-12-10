@@ -1,0 +1,89 @@
+/**
+ * The account surfaces' inline drawings.
+ *
+ * Sixteen-pixel line drawings on a twenty-unit grid, drawn in the current
+ * ink, with no fill and no image: the same shapes the approved prototype
+ * draws, so a notice's mark, a rule's tick and the password reveal are the
+ * same pictures in the product as in the design. They are hidden from
+ * assistive technology; the words beside them are what a reader is told.
+ */
+
+import type { JSX } from 'react'
+
+const SHAPES = {
+  check: <path d="M4 10.5l3.6 3.6L16 5.6" />,
+  x: <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />,
+  clock: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 6v4.2l2.6 1.6" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 9.2v4.6M10 6.4v.2" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" />
+      <circle cx="10" cy="10" r="2.2" />
+    </>
+  ),
+  eyeOff: (
+    <path d="M3 3l14 14M8.6 5.3A7.9 7.9 0 0110 5c4.7 0 7.5 5 7.5 5a13.4 13.4 0 01-2.3 2.9M6.3 6.4A13 13 0 002.5 10s2.8 5 7.5 5c1 0 1.9-.2 2.7-.5" />
+  ),
+  chevron: <path d="M6 8l4 4 4-4" />,
+  user: (
+    <>
+      <circle cx="10" cy="7" r="3" />
+      <path d="M4 16.5c.6-3 3-4.5 6-4.5s5.4 1.5 6 4.5" />
+    </>
+  ),
+  exit: <path d="M12 4H5.5v12H12M9 10h7.5M14 7l2.5 3-2.5 3" />,
+  back: <path d="M12 5l-5 5 5 5" />,
+  ring: <circle cx="10" cy="10" r="6.5" />,
+  dot: <circle cx="10" cy="10" r="5" fill="currentColor" stroke="none" />,
+} as const
+
+/** The name of one drawing. */
+export type IconName = keyof typeof SHAPES
+
+/** One drawing, in the current ink. */
+export function Icon({ name }: { readonly name: IconName }): JSX.Element {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {SHAPES[name]}
+    </svg>
+  )
+}
+
+/**
+ * The mark a control in flight carries beside the words that say what it is
+ * doing. It turns; a reader who has asked for reduced motion sees it still.
+ */
+export function Spinner(): JSX.Element {
+  return (
+    <svg
+      className="icon icon--spin"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M10 3.2a6.8 6.8 0 106.8 6.8" />
+    </svg>
+  )
+}
