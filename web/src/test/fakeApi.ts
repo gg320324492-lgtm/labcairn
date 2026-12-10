@@ -57,6 +57,8 @@ import type {
   RoundQualityReport,
   Selection,
   SessionInfo,
+  SkillDetail,
+  SkillSummary,
   Source,
   SourceView,
   Task,
@@ -207,6 +209,10 @@ export interface FakeApiState {
   interrupted: InterruptedPublication
   /** The pilot's issues, as the listing route serves them. */
   issues: IssueData[]
+  /** The signed-in organization's Skills library, as `GET /skills` serves it. */
+  skills: SkillSummary[]
+  /** Each skill's detail, keyed by the id the listing named. */
+  skillDetails: Record<string, SkillDetail>
 }
 
 /** The task the fake service is bound to. */
@@ -899,6 +905,144 @@ export function issuesFixture(): IssueData[] {
   ]
 }
 
+/** One label of a closed vocabulary, with its count. */
+function skillCount(label: string, count: number) {
+  return { label, count }
+}
+
+/** The whole vocabulary of a family, with the counts a fixture sets. */
+function skillFamily(labels: readonly string[], counts: Readonly<Record<string, number>>) {
+  return labels.map((label) => skillCount(label, counts[label] ?? 0))
+}
+
+const EDIT_KINDS = ['insert', 'delete', 'move'] as const
+const PHRASING_MOVES = ['add', 'cut', 'compress', 'expand', 'reword', 'reorder'] as const
+const DECISION_PATTERNS = [
+  'verdict_accepted',
+  'verdict_partly_accepted',
+  'verdict_rejected',
+  'verdict_pending',
+  'response_addressed',
+  'response_partially_addressed',
+  'response_not_addressed',
+  'response_pending',
+  'undecided',
+] as const
+
+/** An active skill, `advisor-2`, distilled from two papers. */
+export const SKILL_ACTIVE_ID = 'skill-advisor-2'
+
+/**
+ * The organization the fake's skills belong to.
+ *
+ * A test that changes this on the detail map makes the read answer
+ * `skill_not_found`: an id this organization does not hold is answered the
+ * same way as an id nobody holds, which is what "another organization's
+ * skill" looks like to the client.
+ */
+export const SKILL_ORGANIZATION_ID = 'org-core'
+
+/** The active skill's detail, as `GET /skills/{id}` serves it. */
+export function activeSkillDetail(): SkillDetail {
+  return {
+    skill_id: SKILL_ACTIVE_ID,
+    organization_id: SKILL_ORGANIZATION_ID,
+    display_name: 'advisor-2',
+    version: 2,
+    status: 'active',
+    source_project_count: 2,
+    source_version_count: 5,
+    feedback_event_count: 41,
+    revision_event_count: 208,
+    decision_count: 33,
+    edit_action_count: 120,
+    selected_round_count: 3,
+    created_at: '2026-11-28T09:00:00+00:00',
+    archived_at: null,
+    edit_kinds: skillFamily(EDIT_KINDS, { insert: 132, delete: 54, move: 22 }),
+    phrasing_moves: skillFamily(PHRASING_MOVES, {
+      add: 61,
+      cut: 28,
+      compress: 19,
+      expand: 12,
+      reword: 35,
+      reorder: 0,
+    }),
+    decision_patterns: skillFamily(DECISION_PATTERNS, {
+      verdict_accepted: 18,
+      verdict_partly_accepted: 7,
+      verdict_rejected: 4,
+      verdict_pending: 2,
+      response_addressed: 9,
+      response_partially_addressed: 3,
+      response_not_addressed: 1,
+      response_pending: 1,
+      undecided: 2,
+    }),
+    unplaced_change_count: 6,
+    provenance: [
+      { source_kind: 'feedback_event', source_count: 41 },
+      { source_kind: 'revision_event', source_count: 208 },
+      { source_kind: 'decision', source_count: 33 },
+      { source_kind: 'edit_action', source_count: 120 },
+    ],
+    prompt_summary: [
+      'Style advisor-2, distilled from 2 papers the mentor marked up.',
+      'Prefer small insertions and rewordings over large rewrites.',
+      'Push toward compression when a paragraph carries a repeated claim.',
+    ],
+  }
+}
+
+/** An archived skill, `advisor-1`, whose record is kept. */
+export const SKILL_ARCHIVED_ID = 'skill-advisor-1'
+
+/** The archived skill's detail. It carries no prompt: it is not consulted. */
+export function archivedSkillDetail(): SkillDetail {
+  const detail = activeSkillDetail()
+  return {
+    ...detail,
+    skill_id: SKILL_ARCHIVED_ID,
+    display_name: 'advisor-1',
+    version: 1,
+    status: 'archived',
+    selected_round_count: 0,
+    created_at: '2026-10-02T08:00:00+00:00',
+    archived_at: '2026-12-01T12:00:00+00:00',
+    prompt_summary: [],
+  }
+}
+
+/** The listing, as `GET /skills` serves it: the summary of each held skill. */
+export function skillsFixture(): {
+  skills: SkillSummary[]
+  skillDetails: Record<string, SkillDetail>
+} {
+  const active = activeSkillDetail()
+  const archived = archivedSkillDetail()
+  const summary = (detail: SkillDetail): SkillSummary => ({
+    skill_id: detail.skill_id,
+    organization_id: detail.organization_id,
+    display_name: detail.display_name,
+    version: detail.version,
+    status: detail.status,
+    source_project_count: detail.source_project_count,
+    source_version_count: detail.source_version_count,
+    feedback_event_count: detail.feedback_event_count,
+    revision_event_count: detail.revision_event_count,
+    decision_count: detail.decision_count,
+    edit_action_count: detail.edit_action_count,
+    selected_round_count: detail.selected_round_count,
+    created_at: detail.created_at,
+    archived_at: detail.archived_at,
+  })
+  const skills = [summary(active), summary(archived)]
+  return {
+    skills,
+    skillDetails: { [active.skill_id]: active, [archived.skill_id]: archived },
+  }
+}
+
 /** The state the fake service starts in. */
 export function initialState(): FakeApiState {
   const task: Task = {
@@ -993,6 +1137,7 @@ export function initialState(): FakeApiState {
     records: recordsFixture(),
     interrupted: interruptedFixture(),
     issues: issuesFixture(),
+    ...skillsFixture(),
   }
 }
 
@@ -1056,6 +1201,16 @@ export class FakeApi {
 
   /** Whether the service refuses a grant, without changing the approval. */
   refuseGrants = false
+
+  /**
+   * Whether the service fails the Skills listing read.
+   *
+   * **A failure is not an empty library.** The listing answers 503, and the
+   * surface must report it to the frame rather than draw the empty hint: an
+   * answer that never arrived and an organization with no styles are two
+   * different facts.
+   */
+  failSkillList = false
 
   /**
    * Whether the service refuses a report render.
@@ -1714,6 +1869,32 @@ export class FakeApi {
 
     if (method === 'POST' && path.startsWith('/guidance/rules/') && path.endsWith('/confirm')) {
       return this.settleTheRule(path, init)
+    }
+
+    // The Skills library. The organization comes from the session in the
+    // real service; here the fake holds one organization's library, and an
+    // id it does not hold — including another organization's — is answered
+    // `skill_not_found`, the same reason the service gives.
+    if (method === 'GET' && path === '/skills') {
+      if (this.failSkillList) {
+        return jsonResponse(503, {
+          reason: 'service_unavailable',
+          message: 'the service is not answering the skills listing.',
+        })
+      }
+      return jsonResponse(200, this.state.skills)
+    }
+
+    if (method === 'GET' && path.startsWith('/skills/')) {
+      const skillId = decodeURIComponent(path.slice('/skills/'.length))
+      const detail = this.state.skillDetails[skillId]
+      if (detail === undefined) {
+        return jsonResponse(404, {
+          reason: 'skill_not_found',
+          message: `the store holds no skill with the id ${JSON.stringify(skillId)} for this organization.`,
+        })
+      }
+      return jsonResponse(200, detail)
     }
 
     if (method === 'GET' && path.startsWith('/issues')) {

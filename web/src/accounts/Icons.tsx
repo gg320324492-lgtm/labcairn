@@ -1,11 +1,12 @@
 /**
- * The account surfaces' inline drawings.
+ * The interface's inline drawings.
  *
  * Sixteen-pixel line drawings on a twenty-unit grid, drawn in the current
- * ink, with no fill and no image: the same shapes the approved prototype
- * draws, so a notice's mark, a rule's tick and the password reveal are the
- * same pictures in the product as in the design. They are hidden from
- * assistive technology; the words beside them are what a reader is told.
+ * ink, with no fill and no image: the same shapes the approved prototypes
+ * draw, so a notice's mark, a rule's tick, a skill's pen and the password
+ * reveal are the same pictures in the product as in the designs. They are
+ * hidden from assistive technology; the words beside them are what a reader
+ * is told.
  */
 
 import type { JSX } from 'react'
@@ -43,6 +44,19 @@ const SHAPES = {
   ),
   exit: <path d="M12 4H5.5v12H12M9 10h7.5M14 7l2.5 3-2.5 3" />,
   back: <path d="M12 5l-5 5 5 5" />,
+  plus: <path d="M10 4.5v11M4.5 10h11" />,
+  pen: (
+    <>
+      <path d="M4 16l1-4 8.5-8.5 3 3L8 15z" />
+      <path d="M11.5 5.5l3 3" />
+    </>
+  ),
+  archive: (
+    <>
+      <path d="M4 6h12v3H4z" />
+      <path d="M5.5 9v6.5h9V9M8.5 12h3" />
+    </>
+  ),
   ring: <circle cx="10" cy="10" r="6.5" />,
   dot: <circle cx="10" cy="10" r="5" fill="currentColor" stroke="none" />,
 } as const

@@ -1,0 +1,524 @@
+/* The Skills library's read surfaces: the sidebar's styles group, the detail
+ * sheet, and the states where there is nothing to draw.
+ *
+ * The design is `docs/design/skills-library-2026-12-10.md`; the sizes are the
+ * prototype's, transcribed onto the token layer this tree already holds. The
+ * tree's design-system guard reads every declaration here: colour, spacing and
+ * type come from declared tokens, and every class below is one the markup
+ * draws. Both schemes are the `--accounts-*` tokens' own; nothing here names a
+ * colour.
+ */
+
+.skills-library {
+  display: flex;
+  align-items: stretch;
+  min-height: 100%;
+}
+
+/* --- the sidebar's styles group ------------------------------------------ */
+
+.skills-nav {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  flex: none;
+  padding: var(--labcairn-space-6) var(--labcairn-space-5);
+  background: var(--accounts-surface);
+  border-right: 1px solid var(--accounts-line);
+  color: var(--accounts-ink);
+}
+
+.skills-nav__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.skills-nav__title {
+  margin: 0;
+  padding: 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accounts-ink-3);
+}
+
+.skills-nav__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: var(--accounts-ink-3);
+  cursor: pointer;
+}
+
+.skills-nav__add:hover:not(:disabled) {
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink-2);
+}
+
+.skills-nav__add:disabled {
+  cursor: default;
+  color: var(--accounts-ink-3);
+}
+
+.skills-nav__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-1);
+  margin: var(--labcairn-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skills-nav__row {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  width: 100%;
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--accounts-radius-control);
+  background: transparent;
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-sm);
+  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skills-nav__row:hover {
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink);
+}
+
+.skills-nav__row--active,
+.skills-nav__row--active:hover {
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+  font-weight: 600;
+}
+
+.skills-nav__icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--accounts-ink-3);
+}
+
+.skills-nav__row--active .skills-nav__icon {
+  color: var(--accounts-accent-ink);
+}
+
+.skills-nav__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skills-nav__fact {
+  flex: none;
+  font-size: var(--labcairn-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--accounts-ink-3);
+  white-space: nowrap;
+}
+
+.skills-nav__tag {
+  flex: none;
+  padding: var(--labcairn-space-1) var(--accounts-space-10);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+  font-size: var(--labcairn-text-xs);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.skills-nav__note {
+  margin: var(--labcairn-space-3) 0 0;
+  padding: 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-sm);
+  line-height: 1.55;
+  color: var(--accounts-ink-3);
+}
+
+/* The two-line hint: a bold lead, then the reason or the way in. It is
+ * text, not a control, and it carries no icon. */
+.skills-nav__hint {
+  display: block;
+  margin: var(--labcairn-space-3) 0 0;
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+  line-height: 1.55;
+}
+
+.skills-nav__hint-lead {
+  display: block;
+  font-size: var(--labcairn-text-sm);
+  font-weight: 600;
+  color: var(--accounts-ink-2);
+}
+
+.skills-nav__hint-body {
+  display: block;
+  font-size: var(--labcairn-text-sm);
+  color: var(--accounts-ink-3);
+}
+
+/* --- the detail sheet ----------------------------------------------------- */
+
+.skill-sheet {
+  position: fixed;
+  /* The frame's top bar owns the first 56px; the sheet starts under it. */
+  top: var(--labcairn-topbar-height);
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100vw);
+  background: var(--accounts-surface);
+  border-left: 1px solid var(--accounts-line);
+  box-shadow: var(--accounts-shadow-sheet);
+  color: var(--accounts-ink);
+}
+
+.skill-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-5);
+  padding: var(--labcairn-space-6) var(--labcairn-space-6b) var(--labcairn-space-5);
+  border-bottom: 1px solid var(--accounts-line);
+}
+
+.skill-sheet__ident {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  min-width: 0;
+}
+
+.skill-sheet__name {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--labcairn-text-lg);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--accounts-ink);
+}
+
+.skill-sheet__close {
+  flex: none;
+}
+
+.skill-sheet__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0 var(--accounts-space-22) var(--accounts-space-14);
+}
+
+/* The archived banner: why the record is read-only, above the counts. */
+.skill-banner {
+  margin: 0 0 var(--labcairn-space-5);
+  padding: var(--accounts-space-10) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+  font-size: var(--labcairn-text-sm);
+  line-height: 1.55;
+}
+
+.skill-sheet__stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--labcairn-space-4);
+  margin-bottom: var(--accounts-space-10);
+}
+
+.skill-stat {
+  padding: var(--labcairn-space-2) var(--accounts-space-10);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-fill);
+}
+
+.skill-stat__value {
+  display: block;
+  font-size: var(--labcairn-text-lg);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  color: var(--accounts-ink);
+}
+
+.skill-stat__label {
+  font-size: var(--labcairn-text-xs);
+  color: var(--accounts-ink-3);
+}
+
+.skill-sheet__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--labcairn-space-7);
+}
+
+.skill-sheet__col {
+  min-width: 0;
+}
+
+.skill-family {
+  margin: 0 0 var(--accounts-space-10);
+}
+
+.skill-family__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--labcairn-space-3);
+  margin: 0 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-sm);
+  font-weight: 700;
+  color: var(--accounts-ink);
+}
+
+.skill-family__unit {
+  font-size: var(--labcairn-text-xs);
+  font-weight: 400;
+  color: var(--accounts-ink-3);
+}
+
+.skill-family__hint {
+  margin: 0 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-xs);
+  line-height: 1.55;
+  color: var(--accounts-ink-3);
+}
+
+.skill-bars {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr) 2.6em;
+  align-items: center;
+  column-gap: var(--accounts-space-10);
+  row-gap: var(--labcairn-space-1);
+  font-size: var(--labcairn-text-sm);
+}
+
+.skill-bar {
+  display: contents;
+}
+
+.skill-bar__label {
+  color: var(--accounts-ink-2);
+}
+
+.skill-bar__track {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accounts-fill-2);
+  overflow: hidden;
+}
+
+.skill-bar__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.skill-bar__fill {
+  fill: var(--accounts-accent);
+}
+
+.skill-bar__count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--accounts-ink-2);
+}
+
+.skill-prov {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin: 0 0 var(--accounts-space-10);
+  font-size: var(--labcairn-text-sm);
+}
+
+.skill-prov__label {
+  font-weight: 600;
+  color: var(--accounts-ink-2);
+}
+
+.skill-prov__chip {
+  padding: var(--labcairn-space-1) var(--accounts-space-10);
+  border: 1px solid var(--accounts-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+}
+
+.skill-prov__note {
+  color: var(--accounts-ink-3);
+}
+
+.skill-sheet__prompt {
+  margin: 0 0 var(--accounts-space-10);
+}
+
+.skill-sheet__prompt-title {
+  margin: 0 0 var(--accounts-space-5);
+  font-size: var(--labcairn-text-sm);
+  font-weight: 700;
+  color: var(--accounts-ink);
+}
+
+.skill-prompt {
+  margin: 0;
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--labcairn-text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.skill-guard {
+  margin: 0 0 var(--accounts-space-10);
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-sm);
+  line-height: 1.55;
+}
+
+.skill-sheet__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-5) var(--accounts-space-22);
+  border-top: 1px solid var(--accounts-line);
+}
+
+.skill-sheet__footer-note {
+  font-size: var(--labcairn-text-sm);
+  color: var(--accounts-ink-3);
+}
+
+.skill-sheet__spacer {
+  flex: 1 1 auto;
+}
+
+.skill-sheet__notice {
+  margin: 0;
+  padding: var(--accounts-space-22);
+  font-size: var(--labcairn-text-md);
+  line-height: 1.55;
+  color: var(--accounts-ink-2);
+}
+
+/* --- the sheet's buttons --------------------------------------------------
+ * The accounts surfaces' `.button` rules are scoped to their own containers,
+ * so the sheet carries its own copy of the same anatomy. Colour, radius and
+ * focus come from the accounts tokens; nothing here names a value. */
+
+.skill-sheet .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-3);
+  min-height: 34px;
+  padding: var(--labcairn-space-1) var(--accounts-space-14);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.skill-sheet .button--primary {
+  background: var(--accounts-accent);
+  border-color: var(--accounts-accent);
+  color: var(--accounts-on-accent);
+}
+
+.skill-sheet .button:hover:not(:disabled) {
+  border-color: var(--accounts-ink);
+}
+
+.skill-sheet .button--primary:hover:not(:disabled) {
+  background: var(--accounts-accent-ink);
+  border-color: var(--accounts-accent-ink);
+}
+
+.skill-sheet .button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.skill-sheet .button:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}
+
+/* --- the shared chips ----------------------------------------------------- */
+
+.skill-chip {
+  flex: none;
+  padding: var(--labcairn-space-1) var(--accounts-space-10);
+  border: 1px solid var(--accounts-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-xs);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.skill-chip--version {
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+}
+
+.skill-chip--status {
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
+}
+
+.skill-chip--archived {
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+}
+
+.skill-chip--rounds {
+  border-color: var(--accounts-line-2);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+}
+
+/* --- focus, drawn once for every control this surface owns ---------------- */
+
+.skills-nav__add:focus-visible,
+.skills-nav__row:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}

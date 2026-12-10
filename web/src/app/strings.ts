@@ -608,6 +608,84 @@ export const TEXT = {
     'join.refused.body': '你已在「{organization}」中，不能再加入其他组织。',
     'join.action.ok': '知道了',
   },
+  /**
+   * The Skills library's words: the sidebar's styles group, the detail sheet,
+   * and the states where there is nothing to draw.
+   *
+   * Flat, and keyed by surface (`skills.sidebar.*`, `skills.detail.*`), so
+   * the card that draws another state adds its key here rather than opening
+   * a second table. The sentences are the design prototype's own
+   * (`docs/design/skills-library-2026-12-10.md`). The vocabularies are the
+   * service's English identifiers, kept as keys to the interface's words; a
+   * label the maps in `skills/copy.ts` do not carry is drawn as the service
+   * sent it, never hidden.
+   */
+  skills: {
+    'sidebar.title': '风格',
+    'sidebar.add': '提炼一个风格',
+    'sidebar.emptyTitle': '还没有风格。',
+    'sidebar.emptyBody': '从批注过的论文里提炼出第一条。',
+    'sidebar.signedOutTitle': '风格库属于组织。',
+    'sidebar.signedOutBody': '登录组织账号后，这里列出组织内的风格。',
+    'sidebar.count': (papers: number, changes: number): string =>
+      `${papers} 篇 · ${changes} 处修订`,
+    'sidebar.archived': '已归档',
+    'sidebar.loading': '正在读取风格…',
+    'detail.close': '关闭',
+    'detail.loading': '正在读取风格…',
+    'detail.notFound': '找不到这个风格，或它属于另一个组织。',
+    'detail.rounds': (count: number): string => `${count} 轮使用`,
+    'detail.status.active': '启用中',
+    'detail.status.archived': '已归档',
+    'detail.banner.archived': '已归档的风格不能再被选择，Agent 也不再参考它。记录和来源保留。',
+    'detail.family.editKinds': '修订类型',
+    'detail.family.editKindsUnit': '逐处修订',
+    'detail.family.phrasingMoves': '措辞动作',
+    'detail.family.phrasingMovesUnit': '按段落',
+    'detail.family.decisionPatterns': '决策模式',
+    'detail.family.decisionPatternsUnit': '按记录；前四项是评审裁决，后四项是链上的回应',
+    'detail.stat.papers': '来源论文',
+    'detail.stat.versions': '版本',
+    'detail.stat.comments': '批注',
+    'detail.stat.changes': '修订',
+    'detail.stat.decisions': '决策',
+    'detail.stat.edits': '应用编辑',
+    'detail.provenance.label': '来源',
+    'detail.provenance.changes': (count: number): string => `修订 ${count}`,
+    'detail.provenance.comments': (count: number): string => `批注 ${count}`,
+    'detail.provenance.decisions': (count: number): string => `决策 ${count}`,
+    'detail.provenance.edits': (count: number): string => `应用编辑 ${count}`,
+    'detail.provenance.note': '每个计数都能追到链上的行编号',
+    'detail.prompt.title': 'Agent 会读到的提示',
+    'detail.prompt.archived': '已归档：Agent 不再读这份提示。',
+    'detail.hint.phrasingMoves': '一次措辞动作是标记者改动过的段落。',
+    'detail.guard':
+      '从导师批注过的论文里提炼的修订风格；代号是角色，不是人名。' +
+      '风格只保存统计和来源编号，不保存论文原文，也不保存人名。',
+    'detail.action.archive': '归档',
+    'detail.action.archiveNote': '归档后不能再被选择；记录和来源保留。',
+    'detail.action.use': '用于当前这一轮',
+    'detail.action.useUnavailable': '还没有可以选用的轮次。',
+    'detail.footer.archivedNote': '已归档的风格不能再被选择。',
+    'editKind.insert': '插入',
+    'editKind.delete': '删除',
+    'editKind.move': '移动',
+    'phrasingMove.add': '增加',
+    'phrasingMove.cut': '删减',
+    'phrasingMove.compress': '压缩',
+    'phrasingMove.expand': '扩写',
+    'phrasingMove.reword': '改写',
+    'phrasingMove.reorder': '调序',
+    'decisionPattern.verdict_accepted': '接受',
+    'decisionPattern.verdict_partly_accepted': '部分接受',
+    'decisionPattern.verdict_rejected': '拒绝',
+    'decisionPattern.verdict_pending': '未决',
+    'decisionPattern.response_addressed': '已回应',
+    'decisionPattern.response_partially_addressed': '部分回应',
+    'decisionPattern.response_not_addressed': '未回应',
+    'decisionPattern.response_pending': '待定',
+    'decisionPattern.undecided': '未记录',
+  },
 } as const
 
 /**
