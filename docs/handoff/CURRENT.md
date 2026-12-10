@@ -178,6 +178,18 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The Skills library's backend landed, and the web contract is wired**
+  (2026-12-10, PR #266 -> `6b34f839`): migration 0041's six tables, the
+  closed-vocabulary distillation, six routes, the round reads' `skill_id`
+  and the conversation send's `agent_prompt`; the regenerated
+  `generated.ts` and its fixtures; the owner's four decisions of the day
+  implemented. The first CI run found nine red legs (gate-class
+  registrations, the capability table, the store-reader allowlist, a
+  first-import cycle, a zero-default, the external-path ledger,
+  twenty-three status anchors and the five-class totals); all repaired in
+  `48da91e9` and recorded in the backend record's section 7. Witness
+  ledger `b377b442` -> `6b34f839`: 42 added, none lost. The shard costs
+  are re-measured from the main run after this merge.
 - **The Skills library's interface is designed, and the backend is a plan**
   (2026-12-10, PR #265 -> `b377b442`): the specification with nine
   interface states in the home design's language, the service contract,
