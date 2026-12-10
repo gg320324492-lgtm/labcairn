@@ -13,9 +13,11 @@
  * not hold — including another organization's skill — answers `skill_not_found`,
  * and the sheet says so rather than drawing an empty record.
  *
- * **A failed list is not an empty list.** The sidebar's `failed` state says the
- * reason it could not read; only a `ready` answer with no rows is "nothing
- * yet".
+ * **A failed list is not an empty list.** Only a `ready` answer with no rows
+ * is "nothing yet"; a read that did not answer is reported through
+ * `onReadFailed`, and the frame that mounts this surface says it. The
+ * sidebar adds no inline error and no empty-looking list, because two
+ * notices for one failure is one too many.
  *
  * **The three writes are not this card's.** Archive, distil and use-for-round
  * are passed through as callbacks; a surface that mounts this one wires them.
@@ -28,7 +30,7 @@
  * by a state change in an effect.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 
 import { useAccountOptional } from '../accounts/AccountsRoot'
@@ -45,6 +47,8 @@ interface SkillsLibraryProps {
    * context; outside `AccountsRoot` — a standalone mount or a test — pass it.
    */
   readonly signedIn?: boolean | undefined
+  /** Tell the frame a list read failed; the frame's notice draws it. */
+  readonly onReadFailed?: ((message: string) => void) | undefined
   readonly onDistil?: (() => void) | undefined
   readonly onArchive?: ((skillId: string) => void) | undefined
   readonly onUse?: ((skillId: string) => void) | undefined
@@ -53,6 +57,7 @@ interface SkillsLibraryProps {
 /** The Skills library: the sidebar and the detail sheet, on the real reads. */
 export function SkillsLibrary({
   signedIn,
+  onReadFailed,
   onDistil,
   onArchive,
   onUse,
@@ -63,6 +68,15 @@ export function SkillsLibrary({
   const [fetched, setFetched] = useState<SkillsListState>({ kind: 'loading' })
   const [selected, setSelected] = useState<string | null>(null)
   const [detail, setDetail] = useState<SkillDetailState | null>(null)
+  /** The element that opened the sheet, so focus can return to it. */
+  const opener = useRef<HTMLElement | null>(null)
+  /** Which detail read is current, so an old answer cannot replace a new one. */
+  const detailRead = useRef(0)
+  /** The latest failure handler, without making the read depend on it. */
+  const readFailed = useRef(onReadFailed)
+  useEffect(() => {
+    readFailed.current = onReadFailed
+  }, [onReadFailed])
 
   useEffect(() => {
     if (!signedInNow) {
@@ -74,7 +88,10 @@ export function SkillsLibrary({
         if (live) setFetched({ kind: 'ready', skills })
       })
       .catch((error: unknown) => {
-        if (live) setFetched({ kind: 'failed', message: describeError(error).message })
+        if (!live) return
+        const message = describeError(error).message
+        setFetched({ kind: 'failed', message })
+        readFailed.current?.(message)
       })
     return () => {
       live = false
@@ -82,13 +99,19 @@ export function SkillsLibrary({
   }, [signedInNow])
 
   function openSkill(skillId: string): void {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const read = ++detailRead.current
     setSelected(skillId)
     setDetail({ kind: 'loading' })
     readSkill(skillId)
       .then((answer) => {
+        // A slower answer for a row that is no longer open must not replace
+        // the sheet the reader is looking at.
+        if (read !== detailRead.current) return
         setDetail({ kind: 'ready', detail: answer })
       })
       .catch((error: unknown) => {
+        if (read !== detailRead.current) return
         const described = describeError(error)
         setDetail({
           kind: 'failed',
@@ -99,8 +122,11 @@ export function SkillsLibrary({
   }
 
   function closeSkill(): void {
+    detailRead.current += 1
     setSelected(null)
     setDetail(null)
+    opener.current?.focus()
+    opener.current = null
   }
 
   // Signed out is the same held state seen through the session: no rows, no

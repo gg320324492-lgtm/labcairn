@@ -2,10 +2,12 @@
  * The Skills sidebar: the home sidebar's styles group, in four of its states.
  *
  * **What it draws depends only on what it was told.** The list, the empty
- * shelf, the signed-out note and a failed read are four different answers and
- * are drawn as four different things. A failed read is never drawn as an
- * empty list: an empty list is information ("this organization has no
- * styles"), and a read that did not answer is not that.
+ * shelf and the signed-out hint are three different answers and are drawn as
+ * three different things. A failed read is not drawn here at all: the
+ * design's rule is that the frame's notice carries a failure, so this group
+ * keeps its title and add button and adds no inline error and no
+ * empty-looking list. The library reports the failure through
+ * `onReadFailed`, and the frame says it.
  *
  * **Every skill is one button.** A row opens the skill's detail; the row that
  * is open carries `aria-current` and the active treatment. The trailing fact
@@ -72,10 +74,10 @@ function SkillRow({
         </svg>
         <span className="skills-nav__name">{skill.display_name}</span>
         {skill.status === 'archived' ? (
-          <span className="skills-nav__tag">{SKILL_TEXT.sidebar.archived}</span>
+          <span className="skills-nav__tag">{SKILL_TEXT['sidebar.archived']}</span>
         ) : (
           <span className="skills-nav__fact">
-            {SKILL_TEXT.sidebar.count(skill.source_project_count, skill.revision_event_count)}
+            {SKILL_TEXT['sidebar.count'](skill.source_project_count, skill.revision_event_count)}
           </span>
         )}
       </button>
@@ -91,14 +93,14 @@ export function SkillsSidebar({
   onDistil,
 }: SkillsSidebarProps): JSX.Element {
   return (
-    <section className="skills-nav" aria-label={SKILL_TEXT.sidebar.title}>
+    <section className="skills-nav">
       <div className="skills-nav__title-row">
-        <h2 className="skills-nav__title">{SKILL_TEXT.sidebar.title}</h2>
+        <h2 className="skills-nav__title">{SKILL_TEXT['sidebar.title']}</h2>
         <button
           type="button"
           className="skills-nav__add"
-          aria-label={SKILL_TEXT.sidebar.add}
-          title={SKILL_TEXT.sidebar.add}
+          aria-label={SKILL_TEXT['sidebar.add']}
+          title={SKILL_TEXT['sidebar.add']}
           onClick={onDistil}
           disabled={onDistil === undefined}
         >
@@ -106,29 +108,30 @@ export function SkillsSidebar({
         </button>
       </div>
       {state.kind === 'signed-out' ? (
-        <p className="skills-nav__note">{SKILL_TEXT.sidebar.signedOut}</p>
+        <div className="skills-nav__hint">
+          <b className="skills-nav__hint-lead">{SKILL_TEXT['sidebar.signedOutTitle']}</b>
+          <span className="skills-nav__hint-body">{SKILL_TEXT['sidebar.signedOutBody']}</span>
+        </div>
       ) : state.kind === 'loading' ? (
-        <p className="skills-nav__note">{SKILL_TEXT.sidebar.loading}</p>
-      ) : state.kind === 'failed' ? (
-        <p className="skills-nav__note skills-nav__note--error" role="alert">
-          {SKILL_TEXT.sidebar.loadFailed(state.message)}
-        </p>
-      ) : state.skills.length === 0 ? (
-        <div className="skills-nav__empty">
-          <p className="skills-nav__note">{SKILL_TEXT.sidebar.empty}</p>
-          <p className="skills-nav__note">{SKILL_TEXT.sidebar.emptyHint}</p>
+        <p className="skills-nav__note">{SKILL_TEXT['sidebar.loading']}</p>
+      ) : state.kind === 'failed' ? null : state.skills.length === 0 ? (
+        <div className="skills-nav__hint">
+          <b className="skills-nav__hint-lead">{SKILL_TEXT['sidebar.emptyTitle']}</b>
+          <span className="skills-nav__hint-body">{SKILL_TEXT['sidebar.emptyBody']}</span>
         </div>
       ) : (
-        <ul className="skills-nav__rows">
-          {state.skills.map((skill) => (
-            <SkillRow
-              key={skill.skill_id}
-              skill={skill}
-              selected={skill.skill_id === selectedSkillId}
-              onSelect={onSelect}
-            />
-          ))}
-        </ul>
+        <nav aria-label={SKILL_TEXT['sidebar.title']}>
+          <ul className="skills-nav__rows">
+            {state.skills.map((skill) => (
+              <SkillRow
+                key={skill.skill_id}
+                skill={skill}
+                selected={skill.skill_id === selectedSkillId}
+                onSelect={onSelect}
+              />
+            ))}
+          </ul>
+        </nav>
       )}
     </section>
   )

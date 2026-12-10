@@ -13,23 +13,26 @@
  *
  * **The prompt lines are shown verbatim.** They are what the model receives,
  * so they are drawn in the service's own English and are not translated. An
- * archived skill shows no prompt, because it is not consulted.
+ * archived skill keeps the prompt heading and replaces the lines with the
+ * sentence that says the agent no longer reads them, because the design's
+ * "no prompt lines" is a fact about the agent, not a reason to hide the
+ * section.
  *
- * **An archived skill has no footer actions.** It cannot be selected and it
- * has already been archived; the sheet says it is read-only and keeps the
- * record on screen.
+ * **An archived skill has a banner, no footer actions, and no way to be
+ * selected.** The banner says why, the record stays on screen, and focus
+ * moves to the close button when the sheet opens and returns to the opener
+ * when it closes — by the button or by Escape.
  */
 
-import type { JSX } from 'react'
+import { useEffect, useRef } from 'react'
+import type { JSX, KeyboardEvent } from 'react'
 
 import type { SkillCount, SkillDetail, SkillProvenance } from '../api/generated'
 import {
   SKILL_DECISION_PATTERN_LABELS,
   SKILL_EDIT_KIND_LABELS,
-  SKILL_FAMILY_TITLES,
   SKILL_PHRASING_MOVE_LABELS,
-  SKILL_SOURCE_KIND_LABELS,
-  SKILL_STAT_LABELS,
+  SKILL_PROVENANCE_LABELS,
   SKILL_TEXT,
   skillLabel,
 } from './copy'
@@ -78,14 +81,16 @@ function CountBar({
   )
 }
 
-/** One family: its heading, an optional hint, and every label. */
+/** One family: its heading, its unit, and every label. */
 function CountFamily({
   title,
+  unit,
   hint,
   counts,
   table,
 }: {
   readonly title: string
+  readonly unit: string
   readonly hint?: string
   readonly counts: readonly SkillCount[]
   readonly table: Readonly<Record<string, string>>
@@ -93,7 +98,10 @@ function CountFamily({
   const max = counts.reduce((largest, item) => Math.max(largest, item.count), 0)
   return (
     <section className="skill-family">
-      <h3 className="skill-family__title">{title}</h3>
+      <h3 className="skill-family__title">
+        {title}
+        <small className="skill-family__unit">{unit}</small>
+      </h3>
       {hint === undefined ? null : <p className="skill-family__hint">{hint}</p>}
       <div className="skill-bars">
         {counts.map((item) => (
@@ -123,19 +131,30 @@ function Stat({ value, label }: { readonly value: number; readonly label: string
 function Provenance({ rows }: { readonly rows: readonly SkillProvenance[] }): JSX.Element {
   return (
     <div className="skill-prov">
-      <span className="skill-prov__label">{SKILL_TEXT.detail.provenanceLabel}</span>
-      {rows.map((row) => (
-        <span className="skill-prov__chip" key={row.source_kind}>
-          {skillLabel(SKILL_SOURCE_KIND_LABELS, row.source_kind)} {row.source_count}
-        </span>
-      ))}
-      <span className="skill-prov__note">{SKILL_TEXT.detail.provenanceNote}</span>
+      <span className="skill-prov__label">{SKILL_TEXT['detail.provenance.label']}</span>
+      {rows.map((row) => {
+        const label = SKILL_PROVENANCE_LABELS[row.source_kind]
+        return (
+          <span className="skill-prov__chip" key={row.source_kind}>
+            {label === undefined
+              ? `${row.source_kind} ${row.source_count}`
+              : label(row.source_count)}
+          </span>
+        )
+      })}
+      <span className="skill-prov__note">{SKILL_TEXT['detail.provenance.note']}</span>
     </div>
   )
 }
 
 /** The header: the name, its three chips, and the close control. */
-function Header({ detail, onClose }: { readonly detail: SkillDetail; readonly onClose: () => void }): JSX.Element {
+function Header({
+  detail,
+  onClose,
+}: {
+  readonly detail: SkillDetail
+  readonly onClose: () => void
+}): JSX.Element {
   const archived = detail.status === 'archived'
   return (
     <header className="skill-sheet__header">
@@ -144,15 +163,26 @@ function Header({ detail, onClose }: { readonly detail: SkillDetail; readonly on
           {detail.display_name}
         </b>
         <span className="skill-chip skill-chip--version">v{detail.version}</span>
-        <span className={archived ? 'skill-chip skill-chip--status skill-chip--archived' : 'skill-chip skill-chip--status'}>
-          {archived ? SKILL_TEXT.detail.archived : SKILL_TEXT.detail.active}
+        <span
+          className={
+            archived
+              ? 'skill-chip skill-chip--status skill-chip--archived'
+              : 'skill-chip skill-chip--status'
+          }
+        >
+          {archived ? SKILL_TEXT['detail.status.archived'] : SKILL_TEXT['detail.status.active']}
         </span>
         <span className="skill-chip skill-chip--rounds">
-          {SKILL_TEXT.detail.rounds(detail.selected_round_count)}
+          {SKILL_TEXT['detail.rounds'](detail.selected_round_count)}
         </span>
       </div>
-      <button type="button" className="button button--quiet skill-sheet__close" onClick={onClose}>
-        {SKILL_TEXT.detail.close}
+      <button
+        type="button"
+        className="button skill-sheet__close"
+        onClick={onClose}
+        data-skill-sheet-close=""
+      >
+        {SKILL_TEXT['detail.close']}
       </button>
     </header>
   )
@@ -160,21 +190,58 @@ function Header({ detail, onClose }: { readonly detail: SkillDetail; readonly on
 
 /** The detail sheet. */
 export function SkillSheet({ state, onClose, onArchive, onUse }: SkillSheetProps): JSX.Element {
+  const sheet = useRef<HTMLElement | null>(null)
+
+  // Focus enters the sheet when it opens and when its body settles: the
+  // close button on a settled sheet, the sheet itself while it is loading.
+  // Escape closes it; the library puts focus back on the opener.
+  useEffect(() => {
+    const node = sheet.current
+    if (node === null) return
+    const close = node.querySelector<HTMLElement>('[data-skill-sheet-close]')
+    ;(close ?? node).focus()
+  }, [state.kind])
+
+  function onKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    if (event.key !== 'Escape') return
+    event.stopPropagation()
+    onClose()
+  }
+
   if (state.kind === 'loading') {
     return (
-      <aside className="skill-sheet" role="dialog" aria-label={SKILL_TEXT.sidebar.title}>
-        <p className="skill-sheet__notice">{SKILL_TEXT.detail.loading}</p>
+      <aside
+        className="skill-sheet"
+        role="dialog"
+        aria-label={SKILL_TEXT['sidebar.title']}
+        tabIndex={-1}
+        ref={sheet}
+        onKeyDown={onKeyDown}
+      >
+        <p className="skill-sheet__notice">{SKILL_TEXT['detail.loading']}</p>
       </aside>
     )
   }
   if (state.kind === 'failed') {
     return (
-      <aside className="skill-sheet" role="dialog" aria-label={SKILL_TEXT.sidebar.title}>
+      <aside
+        className="skill-sheet"
+        role="dialog"
+        aria-label={SKILL_TEXT['sidebar.title']}
+        tabIndex={-1}
+        ref={sheet}
+        onKeyDown={onKeyDown}
+      >
         <p className="skill-sheet__notice" role="alert">
-          {state.notFound ? SKILL_TEXT.detail.notFound : state.message}
+          {state.notFound ? SKILL_TEXT['detail.notFound'] : state.message}
         </p>
-        <button type="button" className="button button--quiet skill-sheet__close" onClick={onClose}>
-          {SKILL_TEXT.detail.close}
+        <button
+          type="button"
+          className="button skill-sheet__close"
+          onClick={onClose}
+          data-skill-sheet-close=""
+        >
+          {SKILL_TEXT['detail.close']}
         </button>
       </aside>
     )
@@ -187,72 +254,83 @@ export function SkillSheet({ state, onClose, onArchive, onUse }: SkillSheetProps
       className="skill-sheet"
       role="dialog"
       aria-labelledby="skill-sheet-name"
-      aria-modal="false"
+      tabIndex={-1}
+      ref={sheet}
+      onKeyDown={onKeyDown}
     >
       <Header detail={detail} onClose={onClose} />
       <div className="skill-sheet__body">
+        {archived ? <p className="skill-banner">{SKILL_TEXT['detail.banner.archived']}</p> : null}
         <div className="skill-sheet__stats">
-          <Stat value={detail.source_project_count} label={SKILL_STAT_LABELS.papers} />
-          <Stat value={detail.source_version_count} label={SKILL_STAT_LABELS.versions} />
-          <Stat value={detail.feedback_event_count} label={SKILL_STAT_LABELS.comments} />
-          <Stat value={detail.revision_event_count} label={SKILL_STAT_LABELS.changes} />
-          <Stat value={detail.decision_count} label={SKILL_STAT_LABELS.decisions} />
-          <Stat value={detail.edit_action_count} label={SKILL_STAT_LABELS.edits} />
+          <Stat value={detail.source_project_count} label={SKILL_TEXT['detail.stat.papers']} />
+          <Stat value={detail.source_version_count} label={SKILL_TEXT['detail.stat.versions']} />
+          <Stat value={detail.feedback_event_count} label={SKILL_TEXT['detail.stat.comments']} />
+          <Stat value={detail.revision_event_count} label={SKILL_TEXT['detail.stat.changes']} />
+          <Stat value={detail.decision_count} label={SKILL_TEXT['detail.stat.decisions']} />
+          <Stat value={detail.edit_action_count} label={SKILL_TEXT['detail.stat.edits']} />
         </div>
         <div className="skill-sheet__columns">
           <div className="skill-sheet__col">
             <CountFamily
-              title={SKILL_FAMILY_TITLES.editKinds}
+              title={SKILL_TEXT['detail.family.editKinds']}
+              unit={SKILL_TEXT['detail.family.editKindsUnit']}
               counts={detail.edit_kinds}
               table={SKILL_EDIT_KIND_LABELS}
             />
             <CountFamily
-              title={SKILL_FAMILY_TITLES.phrasingMoves}
-              hint={SKILL_TEXT.detail.phrasingHint}
+              title={SKILL_TEXT['detail.family.phrasingMoves']}
+              unit={SKILL_TEXT['detail.family.phrasingMovesUnit']}
+              hint={SKILL_TEXT['detail.hint.phrasingMoves']}
               counts={detail.phrasing_moves}
               table={SKILL_PHRASING_MOVE_LABELS}
             />
           </div>
           <div className="skill-sheet__col">
             <CountFamily
-              title={SKILL_FAMILY_TITLES.decisionPatterns}
+              title={SKILL_TEXT['detail.family.decisionPatterns']}
+              unit={SKILL_TEXT['detail.family.decisionPatternsUnit']}
               counts={detail.decision_patterns}
               table={SKILL_DECISION_PATTERN_LABELS}
             />
           </div>
         </div>
         <Provenance rows={detail.provenance} />
-        {archived ? null : (
-          <section className="skill-sheet__prompt">
-            <h3 className="skill-sheet__prompt-title">{SKILL_TEXT.detail.promptTitle}</h3>
-            <pre className="skill-prompt">{detail.prompt_summary.join('\n')}</pre>
-          </section>
-        )}
-        <p className="skill-guard">{SKILL_TEXT.detail.guard}</p>
+        <section className="skill-sheet__prompt">
+          <h3 className="skill-sheet__prompt-title">{SKILL_TEXT['detail.prompt.title']}</h3>
+          <pre className="skill-prompt">
+            {archived ? SKILL_TEXT['detail.prompt.archived'] : detail.prompt_summary.join('\n')}
+          </pre>
+        </section>
+        <p className="skill-guard">{SKILL_TEXT['detail.guard']}</p>
       </div>
       {archived ? (
         <footer className="skill-sheet__footer">
-          <span className="skill-sheet__footer-note">{SKILL_TEXT.detail.archivedNote}</span>
+          <span className="skill-sheet__footer-note">
+            {SKILL_TEXT['detail.footer.archivedNote']}
+          </span>
         </footer>
       ) : (
         <footer className="skill-sheet__footer">
           <button
             type="button"
-            className="button button--quiet"
+            className="button"
             onClick={() => onArchive?.(detail.skill_id)}
             disabled={onArchive === undefined}
           >
-            {SKILL_TEXT.detail.archive}
+            {SKILL_TEXT['detail.action.archive']}
           </button>
-          <span className="skill-sheet__footer-note">{SKILL_TEXT.detail.archiveNote}</span>
+          <span className="skill-sheet__footer-note">
+            {SKILL_TEXT['detail.action.archiveNote']}
+          </span>
           <span className="skill-sheet__spacer" />
           <button
             type="button"
             className="button button--primary"
             onClick={() => onUse?.(detail.skill_id)}
             disabled={onUse === undefined}
+            title={onUse === undefined ? SKILL_TEXT['detail.action.useUnavailable'] : undefined}
           >
-            {SKILL_TEXT.detail.use}
+            {SKILL_TEXT['detail.action.use']}
           </button>
         </footer>
       )}

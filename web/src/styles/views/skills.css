@@ -80,7 +80,7 @@
   align-items: center;
   gap: var(--labcairn-space-4);
   width: 100%;
-  padding: var(--labcairn-space-2) var(--labcairn-space-4);
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
   border: 1px solid transparent;
   border-radius: var(--accounts-radius-control);
   background: transparent;
@@ -150,12 +150,26 @@
   color: var(--accounts-ink-3);
 }
 
-.skills-nav__note--error {
-  color: var(--accounts-danger);
+/* The two-line hint: a bold lead, then the reason or the way in. It is
+ * text, not a control, and it carries no icon. */
+.skills-nav__hint {
+  display: block;
+  margin: var(--labcairn-space-3) 0 0;
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+  line-height: 1.55;
 }
 
-.skills-nav__empty {
-  margin: var(--labcairn-space-2) 0 0;
+.skills-nav__hint-lead {
+  display: block;
+  font-size: var(--labcairn-text-sm);
+  font-weight: 600;
+  color: var(--accounts-ink-2);
+}
+
+.skills-nav__hint-body {
+  display: block;
+  font-size: var(--labcairn-text-sm);
+  color: var(--accounts-ink-3);
 }
 
 /* --- the detail sheet ----------------------------------------------------- */
@@ -209,6 +223,18 @@
   padding: 0 var(--accounts-space-22) var(--accounts-space-14);
 }
 
+/* The archived banner: why the record is read-only, above the counts. */
+.skill-banner {
+  margin: 0 0 var(--labcairn-space-5);
+  padding: var(--accounts-space-10) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+  font-size: var(--labcairn-text-sm);
+  line-height: 1.55;
+}
+
 .skill-sheet__stats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -251,10 +277,19 @@
 }
 
 .skill-family__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--labcairn-space-3);
   margin: 0 0 var(--labcairn-space-3);
   font-size: var(--labcairn-text-sm);
   font-weight: 700;
   color: var(--accounts-ink);
+}
+
+.skill-family__unit {
+  font-size: var(--labcairn-text-xs);
+  font-weight: 400;
+  color: var(--accounts-ink-3);
 }
 
 .skill-family__hint {
@@ -389,6 +424,53 @@
   font-size: var(--labcairn-text-md);
   line-height: 1.55;
   color: var(--accounts-ink-2);
+}
+
+/* --- the sheet's buttons --------------------------------------------------
+ * The accounts surfaces' `.button` rules are scoped to their own containers,
+ * so the sheet carries its own copy of the same anatomy. Colour, radius and
+ * focus come from the accounts tokens; nothing here names a value. */
+
+.skill-sheet .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-3);
+  min-height: 34px;
+  padding: var(--labcairn-space-1) var(--accounts-space-14);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.skill-sheet .button--primary {
+  background: var(--accounts-accent);
+  border-color: var(--accounts-accent);
+  color: var(--accounts-on-accent);
+}
+
+.skill-sheet .button:hover:not(:disabled) {
+  border-color: var(--accounts-ink);
+}
+
+.skill-sheet .button--primary:hover:not(:disabled) {
+  background: var(--accounts-accent-ink);
+  border-color: var(--accounts-accent-ink);
+}
+
+.skill-sheet .button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.skill-sheet .button:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
 }
 
 /* --- the shared chips ----------------------------------------------------- */

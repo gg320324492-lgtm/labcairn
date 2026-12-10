@@ -1135,6 +1135,7 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/skills-library-2026-12-10.md",
+        "docs/acceptance/skills-ui-read-2026-12-11.md",
         "docs/design/skills-library-2026-12-10.md"
       ]
     },
@@ -1149,6 +1150,18 @@
       "sites": [
         "docs/acceptance/skills-library-2026-12-10.md",
         "docs/design/skills-library-2026-12-10.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/design-review-20261211/skills-ui/s1-light.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/skills-ui-read-2026-12-11.md"
       ]
     },
     {

@@ -1014,7 +1014,10 @@ export function archivedSkillDetail(): SkillDetail {
 }
 
 /** The listing, as `GET /skills` serves it: the summary of each held skill. */
-export function skillsFixture(): { skills: SkillSummary[]; skillDetails: Record<string, SkillDetail> } {
+export function skillsFixture(): {
+  skills: SkillSummary[]
+  skillDetails: Record<string, SkillDetail>
+} {
   const active = activeSkillDetail()
   const archived = archivedSkillDetail()
   const summary = (detail: SkillDetail): SkillSummary => ({
@@ -1198,6 +1201,16 @@ export class FakeApi {
 
   /** Whether the service refuses a grant, without changing the approval. */
   refuseGrants = false
+
+  /**
+   * Whether the service fails the Skills listing read.
+   *
+   * **A failure is not an empty library.** The listing answers 503, and the
+   * surface must report it to the frame rather than draw the empty hint: an
+   * answer that never arrived and an organization with no styles are two
+   * different facts.
+   */
+  failSkillList = false
 
   /**
    * Whether the service refuses a report render.
@@ -1863,6 +1876,12 @@ export class FakeApi {
     // id it does not hold — including another organization's — is answered
     // `skill_not_found`, the same reason the service gives.
     if (method === 'GET' && path === '/skills') {
+      if (this.failSkillList) {
+        return jsonResponse(503, {
+          reason: 'service_unavailable',
+          message: 'the service is not answering the skills listing.',
+        })
+      }
       return jsonResponse(200, this.state.skills)
     }
 
