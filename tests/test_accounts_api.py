@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,18 +86,18 @@ class Harness:
             headers[ACCOUNT_SESSION_HEADER] = session
         return headers
 
-    def post(self, path: str, body: dict[str, object], session: str | None = None):
+    def post(self, path: str, body: dict[str, object], session: str | None = None) -> Any:
         return self.client.post(path, json=body, headers=self.headers(session))
 
-    def patch(self, path: str, body: dict[str, object], session: str):
+    def patch(self, path: str, body: dict[str, object], session: str) -> Any:
         return self.client.patch(path, json=body, headers=self.headers(session))
 
-    def get(self, path: str, session: str | None = None):
+    def get(self, path: str, session: str | None = None) -> Any:
         return self.client.get(path, headers=self.headers(session))
 
     # -- flows -------------------------------------------------------------- #
 
-    def request_code(self, destination: str, purpose: str = "signup") -> dict[str, object]:
+    def request_code(self, destination: str, purpose: str = "signup") -> dict[str, Any]:
         response = self.post(
             "/accounts/verifications",
             {"destination": destination, "purpose": purpose},
@@ -119,7 +120,7 @@ class Harness:
         display_name: str = "Lin",
         organization_name: str | None = "Cairn Lab",
         invite_code: str | None = None,
-    ) -> dict[str, object]:
+    ) -> dict[str, Any]:
         challenge = self.request_code(destination)
         body: dict[str, object] = {
             "challenge_id": challenge["challenge_id"],
@@ -141,7 +142,7 @@ class Harness:
         password: str,
         *,
         stay_signed_in: bool = False,
-    ) -> dict[str, object]:
+    ) -> dict[str, Any]:
         response = self.post(
             "/accounts/signin",
             {
@@ -361,7 +362,9 @@ def test_sign_up_does_not_confirm_an_existing_account(harness: Harness) -> None:
     assert response.status_code == 201
     # The out-of-band notice is sent; no code is.
     assert len(harness.mailer.messages) == before + 1
-    assert harness.mailer.last_to("known@example.com").code is None
+    notice = harness.mailer.last_to("known@example.com")
+    assert notice is not None
+    assert notice.code is None
 
 
 def test_recovery_resets_the_password(harness: Harness) -> None:

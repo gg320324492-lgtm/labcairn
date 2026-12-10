@@ -1029,6 +1029,54 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/design-review-20261209/accounts-impl/shots",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-implementation-2026-12-10.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/design-review-20261209/accounts-redo/index.html",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-ui-redo-2026-12-10.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/design-review-20261209/accounts-redo/shots",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-ui-redo-2026-12-10.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/design-review-20261209/accounts/index.html",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-ui-redo-2026-12-10.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/design-review-20261209/copy-cleanup/capture.mjs",
       "expectation": "present",
       "kind": "material",
@@ -3327,6 +3375,21 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-providers-config.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/secrets/smtp.json",
+      "expectation": "absent",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and not on disk; the record has to say so",
+      "announcements": [
+        "not on disk"
+      ],
+      "sites": [
+        "docs/acceptance/accounts-implementation-2026-12-10.md",
+        "src/labcairn/accounts/mail.py"
       ]
     },
     {

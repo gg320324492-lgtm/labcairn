@@ -6,7 +6,8 @@ channel and is not built here). Everything that can deliver one implements
 SMTP server or to a list in a test.
 
 The SMTP settings are read from **outside the repository** -- by default
-``E:/labcairn-local/secrets/smtp.json``, or wherever
+``E:/labcairn-local/secrets/smtp.json`` (not on disk in a checkout: a
+deployment file), or wherever
 ``LABC AIRN_SMTP_CONFIG`` (spelled without the space, see below) points. The
 file's fields are ``host``, ``port``, ``username``, ``password``,
 ``from_address`` and ``use_tls``. No field is ever logged, printed or put in
@@ -31,6 +32,8 @@ from pathlib import Path
 from typing import Final, Protocol
 
 #: Where the SMTP settings live unless the environment says otherwise.
+#: The file is not on disk in a checkout: it is a deployment file,
+#: read only when the service actually sends mail.
 DEFAULT_SMTP_CONFIG: Final = Path("E:/labcairn-local/secrets/smtp.json")
 
 #: The variable that names the config file. Spelled once, read once.

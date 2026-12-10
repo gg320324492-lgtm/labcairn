@@ -115,7 +115,8 @@ deadline, and again when the tab becomes visible.
 - `Mailer` is the boundary. `SmtpMailer` sends over SMTP; `CapturingMailer`
   keeps messages in memory and sends nothing. `mailer_from_environment()`
   reads the settings path from `LABCAIRN_SMTP_CONFIG` and defaults to
-  `E:/labcairn-local/secrets/smtp.json` (outside the repository). The file's
+  `E:/labcairn-local/secrets/smtp.json` (outside the repository; it is
+  **not on disk** in this checkout, a deployment file). The file's
   fields are `host`, `port`, `from_address`, `username`, `password` and
   `use_tls`. **Without a readable file the service gets a capturing mailer**,
   so a run with no secrets cannot send mail by accident. No field is logged,
@@ -294,8 +295,8 @@ will say the tree changed since they were measured.
 ## 10. For the owner to judge
 
 - **The SMTP provider and its settings.** The code reads
-  `E:/labcairn-local/secrets/smtp.json` (or the path in
-  `LABCAIRN_SMTP_CONFIG`); the fields are listed in section 3. Which provider,
+  `E:/labcairn-local/secrets/smtp.json` (not on disk in this checkout; or the
+  path in `LABCAIRN_SMTP_CONFIG`); the fields are listed in section 3. Which provider,
   which From address and whether TLS is implicit (`SMTP_SSL`, the current
   branch) or starttls (`use_tls` false) are decisions this session did not
   make.
