@@ -2,7 +2,8 @@
 
 **Written:** 2026-12-10.
 **Branch:** `claude/elated-galileo-789544` (worktree `elated-galileo-789544`),
-from `main` at `6ecf5b4f`.
+from `main` at `789d4809`, which re-anchored the shard costs; the account
+commits were rebased onto it as `940b8898`.
 **Status:** local measurement only. Not pushed, no pull request, no merge, no
 CI run.
 **Design it follows:** `docs/design/accounts-ui-2026-12-10.md` and
@@ -11,7 +12,7 @@ CI run.
 Neither document is on this branch. The prototype is
 `E:/labcairn-local/design-review-20261209/accounts/index.html`.
 **Implementation it sits on:** branch `claude/competent-hertz-7ef9c7`, whose
-single commit is not published; it is integrated here as `0c38d72f`.
+single commit is not published; it is integrated here as `404f813e`.
 **Screenshots:** `E:/labcairn-local/design-review-20261209/accounts-redo/shots/`.
 **Comparison page:** `E:/labcairn-local/design-review-20261209/accounts-redo/index.html`.
 
@@ -53,11 +54,11 @@ and 199.2 s on Ubuntu.
 
 **Red before this branch.**
 `tests/test_ci_shard_coverage.py::test_the_costs_were_measured_on_an_ancestor_of_this_tree`
-fails on `main` at `6ecf5b4f` and still fails here: the shard file's
-`measured_at` names a revision that no branch contains, so it is not an
-ancestor of `main`. PR #263 was squash-merged, and the anchor was measured on
-the branch. It needs a re-measurement on a runner; this branch did not touch
-the anchor.
+failed on `main` at `6ecf5b4f` and on this branch as first cut: the shard
+file's `measured_at` named a revision that no branch contained, so it was not
+an ancestor of `main`. PR #263 was squash-merged, and the anchor had been
+measured on the branch. `main` was re-anchored to a runner measurement at
+`9d6a0427`, this branch was rebased onto it, and the test passes here now.
 
 ---
 
@@ -169,17 +170,21 @@ redo and the prototype side by side for every state, in both themes.
 
 ## 5. Tests
 
-**Web** (`web/`): prettier `--check` clean; `tsc -b --force` clean; vitest 59
-files, 644 tests passed; the production build and its third-party notices
-check clean. The full suite was run six times during the work; five were
-green, and one failed on the workbench test described below.
+**Web** (`web/`): `eslint` reports no error (twelve fast-refresh warnings
+remain); prettier `--check` clean; `tsc -b --force` clean; vitest 59 files,
+644 tests passed; the production build and its third-party notices check
+clean. The full suite was run six times during the work; five were green, and
+one failed on the workbench test described below.
 
-**Python**, the files this branch touches: `tests/test_accounts_api.py`,
-`tests/test_store_migrations.py`, `tests/test_api.py`,
-`tests/test_ci_shard_coverage.py`, `tests/test_no_reference_leakage.py`,
-`tests/test_chinese_totals_pin.py`, `tests/test_chinese_run_classes.py`:
-339 passed, 1 skipped, 1 failed. The failure is the shard anchor test of
-section 1, which fails on `main` before this branch.
+**Python**, on the rebased branch: the two evaluation witnesses
+(`tests/test_evaluation_harness.py` and
+`tests/test_next_batch_local_verification_covers_the_red_witness.py`) 86
+passed; the Han accounting (`tests/test_chinese_run_classes.py`,
+`tests/test_chinese_totals_pin.py`, `tests/test_no_reference_leakage.py`)
+128 passed; the shard coverage (`tests/test_ci_shard_coverage.py`) 56
+passed. Before the rebase the seven files the branch touches were run
+together: 339 passed, 1 skipped, 1 failed, and the failure was the shard
+anchor test of section 1.
 
 **Records.** `tests/test_record_citations.py` reports the same sixteen
 findings on `main` and on this branch, none of them in the two accounts
@@ -234,16 +239,11 @@ files classified as `product-vocabulary`. The totals in
   compares bare names with paths in `rebalance_protected_legs`; it needs a fix
   and a witness of its own. This branch worked around it outside the
   repository.
-- **The shard anchor on `main`** names a commit that is not an ancestor of
-  `main`; a runner re-measurement fixes both that and the accounts file's
-  estimated cost.
-- **The landing merge.** After this branch was cut, `main` was re-anchored to
-  a runner measurement at `9d6a0427`. This branch does not carry that commit,
-  so its shard anchor test is still the red one of section 1. Merging `main`
-  in conflicts in `.github/ci-shards.json` and in the workflow's narration:
-  the merged file must keep the new anchor and costs, register
-  `tests/test_accounts_api.py` at a measured cost, and have its partition
-  regenerated, with the `together` defect above in mind.
+- **`tests/test_accounts_api.py` is filed at a placeholder cost of 0.0 s** in
+  the re-anchored table, to be replaced by what the pull request's run
+  measures.
+- **The rebase is done.** The branch was rebased onto the re-anchored `main`
+  on 2026-12-10, and the shard anchor test passes here.
 - **The record-citation test is red on `main`**, with sixteen findings in
   older records that cite revisions no branch contains. This branch adds
   none; the two accounts records cite no unpublished revision but this
