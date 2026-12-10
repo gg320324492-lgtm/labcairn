@@ -26,7 +26,7 @@ describe('the monogram', () => {
 
   it('uses the first letter of a single word, and a digit counts', () => {
     expect(monogram('Ada')).toBe('A')
-    expect(monogram('13800138000')).toBe('1')
+    expect(monogram('42')).toBe('4')
   })
 
   it('ignores leading and trailing space', () => {
@@ -35,7 +35,7 @@ describe('the monogram', () => {
 
   it('falls back to the account', () => {
     expect(monogram('   ', 'linxiao@example.com')).toBe('L')
-    expect(monogram('   ', '13800138000')).toBe('1')
+    expect(monogram('   ', '42')).toBe('4')
   })
 
   it('is empty when neither the name nor the account yields anything', () => {

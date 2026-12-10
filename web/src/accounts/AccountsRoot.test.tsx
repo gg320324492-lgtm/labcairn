@@ -102,7 +102,7 @@ function fakeFetch(
         code: path.slice('/accounts/invites/'.length),
         role: 'member',
         organization_id: 'org_2',
-        organization_display_name: 'North Shore Lab',
+        organization_display_name: 'Cairn Lab',
         expires_at: '2027-01-09T09:00:00Z',
         revoked: false,
       })
@@ -229,7 +229,7 @@ describe('the account gate', () => {
     // The choice and the form's button carry the same words; the form's is the submit.
     fireEvent.click(document.querySelector('button[type=submit]') as HTMLElement)
     expect(
-      await screen.findByText(t('signup.join.resolved', { organization: 'North Shore Lab' })),
+      await screen.findByText(t('signup.join.resolved', { organization: 'Cairn Lab' })),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: t('signup.action.next') }))
     fireEvent.change(await screen.findByLabelText(t('signin.field.account')), {
