@@ -32,6 +32,13 @@ export type AgentConfiguration = {
   credential_source: string | null
 }
 
+export type AgentPrompt = {
+  text: string
+  skill_id: string | null
+  skill_display_name: string | null
+  skill_version: number | null
+}
+
 export type AnalysisBody = {
   root_id: string
   path: string
@@ -297,6 +304,7 @@ export type ConversationTurn = {
   reader_message: ConversationMessage
   agent_reply: ConversationMessage | null
   reply_deferred: boolean
+  agent_prompt: AgentPrompt
 }
 
 export type DeliverableFileWire = {
@@ -330,6 +338,12 @@ export type DerivationTargetKind =
 
 export type DisplayNameBody = {
   display_name: string
+}
+
+export type DistilSkillBody = {
+  display_name: string
+  project_ids: string[]
+  version_ids?: string[]
 }
 
 export type Event = {
@@ -973,12 +987,14 @@ export type ReviewRoundCurrent = {
   source_root_id: string
   source_key: string
   applied: boolean
+  skill_id: string | null
 }
 
 export type ReviewRoundListed = {
   project_id: string
   version_id: string
   created_at: string
+  skill_id: string | null
 }
 
 export type ReviewSuggestBody = {
@@ -1226,6 +1242,21 @@ export type RoundQualityReport = {
   checks: labcairn__application__quality_checks__CheckOutcome[]
 }
 
+export type RoundSkillBody = {
+  project_id: string
+  version_id: string
+  skill_id: string
+}
+
+export type RoundSkillSelection = {
+  project_id: string
+  version_id: string
+  skill_id: string
+  organization_id: string
+  selected_by: string
+  selected_at: string
+}
+
 export type RoundStage = 'import' | 'suggest' | 'apply' | 'export'
 
 export type RowFilter = {
@@ -1302,6 +1333,56 @@ export type SignUpBody = {
   organization_name?: string | null
   invite_code?: string | null
   stay_signed_in?: boolean
+}
+
+export type SkillCount = {
+  label: string
+  count: number
+}
+
+export type SkillDetail = {
+  skill_id: string
+  organization_id: string
+  display_name: string
+  version: number
+  status: string
+  source_project_count: number
+  source_version_count: number
+  feedback_event_count: number
+  revision_event_count: number
+  decision_count: number
+  edit_action_count: number
+  selected_round_count: number
+  created_at: string
+  archived_at: string | null
+  edit_kinds: SkillCount[]
+  phrasing_moves: SkillCount[]
+  decision_patterns: SkillCount[]
+  unplaced_change_count: number
+  provenance: SkillProvenance[]
+  prompt_summary: string[]
+}
+
+export type SkillProvenance = {
+  source_kind: string
+  source_count: number
+}
+
+export type SkillSummary = {
+  skill_id: string
+  organization_id: string
+  display_name: string
+  version: number
+  status: string
+  source_project_count: number
+  source_version_count: number
+  feedback_event_count: number
+  revision_event_count: number
+  decision_count: number
+  edit_action_count: number
+  selected_round_count: number
+  created_at: string
+  archived_at: string | null
 }
 
 export type Source = {

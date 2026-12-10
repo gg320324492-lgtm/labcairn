@@ -1141,6 +1141,7 @@ export class FakeApi {
       project_id: FIXTURE_PROJECT_ID,
       version_id: FIXTURE_INPUT_VERSION_ID,
       created_at: '2026-11-23T08:00:00+00:00',
+      skill_id: null,
     },
   ]
 
@@ -1158,6 +1159,7 @@ export class FakeApi {
     source_root_id: 'source:0',
     source_key: 'round-material.docx',
     applied: false,
+    skill_id: null,
   }
 
   /** The opinions the round answers with, each carrying its standing verdict. */
