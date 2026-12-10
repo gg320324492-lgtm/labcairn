@@ -178,6 +178,13 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The account system landed** (2026-12-10, PR #264 -> `ea97515b`):
+  organizations, self-serve sign-up that creates account + organization,
+  invite codes, email verification codes over SMTP, scrypt passwords, the
+  2-hour/30-day sessions, the redrawn Chinese account UI and migration
+  0040. The shard costs were re-measured on the merge run and the three
+  cost documents carried. Witness ledger `9d6a0427` -> `ea97515b`:
+  twenty added, none lost.
 - **The networking round landed** (2026-12-10, PR #263 -> `9d6a0427`):
   the home workbench's backend reads and conversations (migration 0039),
   the locality copy removed from the interface, the connection-configuration
