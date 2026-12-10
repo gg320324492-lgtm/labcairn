@@ -478,9 +478,9 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 23.7 minutes on an
+  # `pull_request` because a full offline run costs about 23.9 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at ea97515b10de70207af4b6b614b83f3482f6c26f, sum to 1420.7 s over the
+  # at ea97515b10de70207af4b6b614b83f3482f6c26f, sum to 1433.8 s over the
   # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.

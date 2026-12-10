@@ -56,7 +56,7 @@ The Python witness that this card exists to close:
 
 ```
 .venv/Scripts/python.exe -m pytest tests/test_api.py -q \
-  --basetemp=E:/labcairn-local/tmp/pt-wiring-b1 -p no:cacheprovider
+  --basetemp=<a directory outside the repository> -p no:cacheprovider
 ```
 
 It passes: 106 passed, 1 skipped (the POSIX permission-bits test). The

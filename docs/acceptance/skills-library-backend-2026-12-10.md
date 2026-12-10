@@ -271,3 +271,50 @@ python -m pytest tests/test_skill_library_style.py tests/test_skill_library_api.
 The mutation checks are a throwaway script kept outside the repository, as
 the design record says; it edits tracked files in place and restores them, so
 it must not run in a checkout another measurement is using.
+
+## 7. The first CI run's red legs, and the repair
+
+**The first run (48489529426) settled 17 pass, 9 fail, 1 skipping.** The
+failed legs were the shards carrying the tree-level registries, and the
+causes were the registries this card's own local run did not read:
+
+- **The two new test files were in no gate class.** They were missing from
+  `tests/evaluation/manifest.py` and `test_skill_library_style.py` declared
+  no protocol marker; four `test_evaluation_harness.py` /
+  `test_next_batch_local_verification_covers_the_red_witness.py` witnesses
+  said so.
+- **The layer's account of itself had not been updated.** The capability
+  table in `labcairn.application.__init__` lacked the seven new operations,
+  and `labcairn.application.skill_library` / `labcairn.skill_library.models`
+  were outside `_ALLOWED_STORE_READERS`; three `test_application_layer.py`
+  witnesses said so.
+- **A circular import that only a first-import process sees.** The
+  module-level import of `list_feedback_events` in `skill_library.py` closed
+  a cycle through `papers.feedback`'s own import of
+  `labcairn.application.consent`; `test_every_first_party_module_can_be_imported_first`
+  caught it. The import now sits inside `_read_sources`, with the reason in
+  a comment.
+- **A zero-default fold.** `_selected_round_count` ended in `or 0`; the
+  count now reads `session.execute(...).scalar_one()`, which is a row
+  count that always returns exactly one value.
+- **The wiring record named a scratch basetemp path** that was not in the
+  external-path ledger; the record now writes the placeholder the repository
+  uses.
+- **Twenty-three status anchors had drifted** across eighteen documents as
+  the backend moved lines in `routes.py`, `app.py`, `chain.py`,
+  `generated.ts`, `fakeApi.ts` and `test_api.py`; each now cites the line
+  that carries its words, and the two `forked = base.store.fork()` anchors
+  cite `request_context.py:53`, where the extraction moved.
+- **The documents' five-class totals lagged once the two test files joined
+  the manifest.** `test_ci_shard_coverage.py` recomputes them from the
+  table; `.github/CI.md`, the workflow's narration and
+  `docs/plans/LC-P1-13-evaluation-ci.md` now print 1433.8 s and 2820.1 s,
+  the sums the table gives with the registered files.
+
+**Re-measured after the repair, on the branch:** the ten witness files the
+run had red, the two skill suites and `test_api.py` read 1298 passed, 1
+skipped (the POSIX permission-bits test); `ruff check .`, `ruff format
+--check .` and `mypy --strict` are clean. The record before this section
+said the branch's local run was green; it was green on the files that run
+read, and the run did not include these registries. The correction is
+recorded here rather than carried.

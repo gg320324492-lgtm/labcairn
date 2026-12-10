@@ -98,6 +98,13 @@ Operation                  Capability
 ``confirm_identifier_resolution``
                            ``fs.write``
 ``list_task_identifiers``  ``fs.read``
+``list_skills``            — (the organization's own rows)
+``read_skill``             — (the organization's own rows)
+``distil_skill``           ``source.inventory``
+``archive_skill``          — (the organization's own rows)
+``select_round_skill``     — (the round's own rows)
+``clear_round_skill``      — (the round's own rows)
+``read_round_skill``       — (the round's own rows)
 =========================  ===========================================
 
 **The mentor line's own rows.** The operations below reach rows that belong

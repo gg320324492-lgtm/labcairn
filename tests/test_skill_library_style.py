@@ -29,6 +29,8 @@ from labcairn.skill_library.style import (
     render_style_summary,
 )
 
+pytestmark = pytest.mark.unit
+
 
 def _change(
     kind: str,

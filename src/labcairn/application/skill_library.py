@@ -73,7 +73,6 @@ from labcairn.core.ids import new_id
 from labcairn.db.models import PaperVersionRow, ReviewDecisionRow
 from labcairn.db.repository import list_access_grants, load_paper_project
 from labcairn.papers.chain import ChainRefusal, project_row
-from labcairn.papers.feedback import list_feedback_events
 from labcairn.security.capabilities import CapabilityId
 from labcairn.security.permissions import may_use
 from labcairn.skill_library.models import (
@@ -713,6 +712,11 @@ def _read_sources(
     versions: Sequence[PaperVersionRow],
 ) -> _Sources:
     """What the chain holds about the marker's hand in the versions named."""
+    # Imported here rather than at module scope: `papers.feedback` imports
+    # `labcairn.application` for its consent gate, so a module-level import
+    # of it from the layer closes a cycle.
+    from labcairn.papers.feedback import list_feedback_events
+
     version_ids = tuple(row.version_id for row in versions)
     project_of = {row.version_id: row.project_id for row in versions}
 
@@ -841,14 +845,11 @@ def _count(provenance: Sequence[tuple[str, str]], kind: str) -> int:
 
 
 def _selected_round_count(session: Session, skill_id: str) -> int:
-    return int(
-        session.scalar(
-            select(func.count())
-            .select_from(RoundSkillSelectionRow)
-            .where(RoundSkillSelectionRow.skill_id == skill_id)
-        )
-        or 0
-    )
+    return session.execute(
+        select(func.count())
+        .select_from(RoundSkillSelectionRow)
+        .where(RoundSkillSelectionRow.skill_id == skill_id)
+    ).scalar_one()
 
 
 def _the_summary(session: Session, row: SkillRow) -> SkillSummary:
