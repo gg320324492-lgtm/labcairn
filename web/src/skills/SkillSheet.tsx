@@ -27,6 +27,7 @@
 import { useEffect, useRef } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
 
+import { Icon } from '../accounts/Icons'
 import type { SkillCount, SkillDetail, SkillProvenance } from '../api/generated'
 import {
   SKILL_DECISION_PATTERN_LABELS,
@@ -182,6 +183,7 @@ function Header({
         onClick={onClose}
         data-skill-sheet-close=""
       >
+        <Icon name="x" />
         {SKILL_TEXT['detail.close']}
       </button>
     </header>
@@ -241,6 +243,7 @@ export function SkillSheet({ state, onClose, onArchive, onUse }: SkillSheetProps
           onClick={onClose}
           data-skill-sheet-close=""
         >
+          <Icon name="x" />
           {SKILL_TEXT['detail.close']}
         </button>
       </aside>
@@ -317,6 +320,7 @@ export function SkillSheet({ state, onClose, onArchive, onUse }: SkillSheetProps
             onClick={() => onArchive?.(detail.skill_id)}
             disabled={onArchive === undefined}
           >
+            <Icon name="archive" />
             {SKILL_TEXT['detail.action.archive']}
           </button>
           <span className="skill-sheet__footer-note">
@@ -330,6 +334,7 @@ export function SkillSheet({ state, onClose, onArchive, onUse }: SkillSheetProps
             disabled={onUse === undefined}
             title={onUse === undefined ? SKILL_TEXT['detail.action.useUnavailable'] : undefined}
           >
+            <Icon name="pen" />
             {SKILL_TEXT['detail.action.use']}
           </button>
         </footer>

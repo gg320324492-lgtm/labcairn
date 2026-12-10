@@ -4,8 +4,9 @@ The read-surfaces card of Phase 5.4. It implements states 1, 2, 4, 5 and 9 of
 the nine-state design in `web/src`, against the routes that landed with PR
 #266. The branch is `claude/nervous-heyrovsky-0ba036`, cut from
 `claude/sleepy-snyder-5d00fb` at `4553d80d`, which carried the previous
-window's work in progress. Nothing was pushed, no pull request was opened and
-no CI run was started.
+window's work in progress. The branch is pushed to origin on the owner's word
+so the existing PR #267 reruns; no new pull request was opened, and no CI run
+was started by hand.
 
 ## 1. The sources this card reads
 
@@ -71,8 +72,11 @@ provenance row, the prompt lines, the guard note and the footer.
   when no round is current.
 
 The sheet is a labelled `dialog`, 720px wide, flush to the frame's right edge,
-not modal. Focus moves to the close button when it opens; Escape closes it and
-focus returns to the opener.
+not modal. **It starts below the frame's 56px top bar**
+(`--labcairn-topbar-height`) and never covers it: the placement is the token's,
+so a shell that resizes the top bar moves the sheet with it. The shell itself
+is out of scope for this card (section 7). Focus moves to the close button when
+it opens; Escape closes it and focus returns to the opener.
 
 ### State 4 - no skills yet
 
@@ -183,10 +187,25 @@ Skills surfaces was restyled.
   `onReadFailed`.
 - **The buttons are scoped to the sheet.** The accounts surfaces' `.button`
   rules are scoped to their own containers, so the sheet carries its own
-  secondary and primary anatomy on the same tokens.
+  secondary and primary anatomy on the same tokens. Every action carries its
+  prototype icon at 16px: close (`x`), archive (`archive`), round use (`pen`).
+- **The sidebar's `+` is bare.** It is a 20px icon button with no border and
+  no fill; hover adds the `--accounts-fill-2` background and lifts the icon
+  from `--accounts-ink-3` to `--accounts-ink-2`, as the prototype draws it.
 - **The `+` is disabled without a callback.** The design's add control opens
   the distil dialog, which is another card. Until a mount supplies `onDistil`,
   the control is drawn disabled rather than silently doing nothing.
+- **Type sizes are the nearest tokens, and the delta is accepted.** The
+  prototype's 12.5px and 13px labels are drawn at `--labcairn-text-sm`
+  (12.8px), and its 17px and 18px headings at `--labcairn-text-lg` (16.8px).
+  The design-system guard admits only declared type tokens, and the owner
+  accepted the deltas of at most 1.3px on 2026-12-11 rather than adding a
+  one-off token for each step.
+- **The home shell is out of scope.** The screenshots show the mountable
+  surface, not the home. The 56px band in the refined screenshots is a
+  stand-in drawn at the real token height so the sheet's offset can be seen;
+  the shell that draws the real top bar, the brand, Projects and Conversations
+  is another card and waits for the home redesign decision (section 7).
 
 ## 6. What was measured
 
@@ -225,23 +244,31 @@ registry gained the 64 runs the new sentences added, every one
 
 **Screenshots.** Ten images of the implemented components, both schemes at
 1192 x 742, taken with headless Edge against a temporary Vite harness that was
-deleted before the commit:
+deleted before the commit. The harness draws a 56px stand-in band at
+`--labcairn-topbar-height` so the sheet's offset and the sidebar's start can
+be seen; it is a stand-in for the shell's top bar, not the shell.
 
 `E:/labcairn-local/design-review-20261211/skills-ui/s1-light.png` through
-`s9-dark.png` (states 1, 2, 4, 5 and 9, light and dark). The external-path
-ledger was refreshed with
+`s9-dark.png` (states 1, 2, 4, 5 and 9, light and dark), re-shot after the
+icon, add-button and sheet-offset refinements of 2026-12-11. The
+external-path ledger was refreshed with
 `python scripts/build_external_path_ledger.py --write`.
 
 **Not run, and said plainly.** The whole Python suite was not run: no Python
 under `src/` changed, and the two Python files this card touched are Han
-registries. No CI check was run, no branch was pushed and no pull request was
-opened. The seventeen required contexts were not measured.
+registries. No CI check was started by hand, no new pull request was opened,
+and the seventeen required contexts were not measured. The branch is pushed on
+the owner's word so PR #267 reruns; that reuse of the open PR is the owner's
+decision, not this card's.
 
 ## 7. What is left
 
 - The home shell that mounts `SkillsLibrary` and places the styles group
-  between Projects and Conversations is another card. This card supplies the
-  mountable surface; it does not restyle the home.
+  between Projects and Conversations is another card, **out of scope for this
+  card by the owner's decision of 2026-12-11**, and it waits for the home
+  redesign decision. This card supplies the mountable surface and the sheet's
+  top-bar offset; it does not draw the brand, Projects, Conversations or the
+  real top bar.
 - The distil dialog (state 3), the upload picker (state 6), the composer chip
   and picker (state 7) and the review desk chip (state 8) are the other three
   cards. Their copy keys belong in the same `skills` group.

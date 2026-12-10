@@ -44,21 +44,22 @@
 }
 
 .skills-nav__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 20px;
   height: 20px;
   padding: 0;
-  border: 1px solid var(--accounts-line-2);
+  border: none;
   border-radius: var(--labcairn-radius-sm);
-  background: var(--accounts-surface);
-  color: var(--accounts-ink-2);
-  font-size: var(--labcairn-text-sm);
-  line-height: 1;
+  background: transparent;
+  color: var(--accounts-ink-3);
   cursor: pointer;
 }
 
 .skills-nav__add:hover:not(:disabled) {
-  border-color: var(--accounts-ink);
-  color: var(--accounts-ink);
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink-2);
 }
 
 .skills-nav__add:disabled {
@@ -104,6 +105,7 @@
 }
 
 .skills-nav__icon {
+  display: inline-flex;
   width: 16px;
   height: 16px;
   flex: none;
@@ -176,7 +178,8 @@
 
 .skill-sheet {
   position: fixed;
-  top: 0;
+  /* The frame's top bar owns the first 56px; the sheet starts under it. */
+  top: var(--labcairn-topbar-height);
   right: 0;
   bottom: 0;
   z-index: 10;

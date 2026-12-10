@@ -18,6 +18,7 @@
 
 import type { JSX } from 'react'
 
+import { Icon } from '../accounts/Icons'
 import type { SkillSummary } from '../api/generated'
 import { SKILL_TEXT } from './copy'
 
@@ -59,19 +60,9 @@ function SkillRow({
         aria-current={selected ? 'true' : undefined}
         onClick={open}
       >
-        <svg
-          className="skills-nav__icon"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 3h7l3 3v7H3z" />
-          <path d="M10 3v3h3" />
-        </svg>
+        <span className="skills-nav__icon">
+          <Icon name="pen" />
+        </span>
         <span className="skills-nav__name">{skill.display_name}</span>
         {skill.status === 'archived' ? (
           <span className="skills-nav__tag">{SKILL_TEXT['sidebar.archived']}</span>
@@ -104,7 +95,7 @@ export function SkillsSidebar({
           onClick={onDistil}
           disabled={onDistil === undefined}
         >
-          +
+          <Icon name="plus" />
         </button>
       </div>
       {state.kind === 'signed-out' ? (
