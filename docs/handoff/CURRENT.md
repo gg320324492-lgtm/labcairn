@@ -178,6 +178,15 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The Skills library's interface is designed, and the backend is a plan**
+  (2026-12-10, PR #265 -> `b377b442`): the specification with nine
+  interface states in the home design's language, the service contract,
+  and section 10's backend plan (`docs/design/skills-library-2026-12-10.md`),
+  the round's record (`docs/acceptance/skills-library-2026-12-10.md`), and
+  the prototype's four paths registered in the external-path ledger. The
+  backend drafts were taken out of the tree under the frontend-first rule
+  and kept outside it. No code, migration or `web/src` change. Witness
+  ledger `ea97515b` -> `b377b442`: none lost.
 - **The account system landed** (2026-12-10, PR #264 -> `ea97515b`):
   organizations, self-serve sign-up that creates account + organization,
   invite codes, email verification codes over SMTP, scrypt passwords, the
