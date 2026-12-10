@@ -362,6 +362,18 @@ EXPECTED_TABLES = frozenset(
         "invite_redemptions",
         "verification_codes",
         "account_sessions",
+        # Phase 5 (workstream 5.4). The Skills library: a skill, the three
+        # tables of style counts that are its summary, the provenance rows
+        # that name the chain rows those counts came from, and the selection
+        # a round holds. Six tables and no column on an existing one: a
+        # round's selection is a row of its own, so a round's listing gained
+        # a field rather than the version gaining a column.
+        "skills",
+        "skill_edit_kinds",
+        "skill_phrasing_moves",
+        "skill_decision_patterns",
+        "skill_sources",
+        "round_skill_selections",
     }
 )
 

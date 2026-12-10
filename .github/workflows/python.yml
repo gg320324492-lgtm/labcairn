@@ -235,8 +235,8 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`) and the floor moved with it. Eight shards
-        # balance on Windows (350.9 s × 8, ratio 1.000); on Ubuntu the
-        # heaviest file is the single file `test_outsider_claim_count.py` at 78.1 s, and its shard comes to 177.6 s like the others (max/min
+        # balance on Windows (352.5 s × 8, ratio 1.000); on Ubuntu the
+        # heaviest file is the single file `test_outsider_claim_count.py` at 78.1 s, and its shard comes to 179.2 s like the others (max/min
         # 1.000) — so the balance property is "no file can be moved to
         # shorten the wait", not "the shards are equal". **The two files
         # that read one walk** (`tests/test_outsider_claim_count.py` and
@@ -252,6 +252,19 @@ jobs:
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
         # not carried here is red there.
+        #
+        # **Two files in the table are not runner measurements.**
+        # `tests/test_skill_library_api.py` (13.0 s) and
+        # `tests/test_skill_library_style.py` (0.1 s) were added on
+        # 2026-12-10 with local estimates. The partition was rebuilt on them
+        # with `.github/make_ci_shards.py`; its rebalance of the protected
+        # legs then put the two `together` files in different Ubuntu shards,
+        # so that one group was put back by hand and the partition adjusted
+        # by single moves until no move could shorten the wait again. The
+        # anchor above is unchanged, because a rebalance is not a
+        # measurement. The next runner run re-measures them
+        # (`.github/remeasure_shards.py <run-id>`) and rebalances on what it
+        # reads.
         #
         # **Why five rather than six was decided, and when.** Measured on
         # 2026-10-25, on the costs of that tree: with six shards the Ubuntu

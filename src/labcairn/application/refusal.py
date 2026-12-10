@@ -41,6 +41,7 @@ from labcairn.papers.chain import ChainRefusal
 from labcairn.papers.versions import PaperRefusal
 from labcairn.roles.refusals import RoleRefusal
 from labcairn.security.permissions import ConsentRefusal
+from labcairn.skill_library.refusals import SkillRefusal
 
 
 class ApplicationRefusal(StrEnum):
@@ -623,6 +624,22 @@ class ApplicationRefusal(StrEnum):
     #: the bytes may be exactly the ones the import receipt hashed, and the
     #: remedy is to retry once the holder lets go, not to re-ingest.
     SOURCE_LOCKED = "source_locked"
+    # -- Phase 5 (workstream 5.4): the Skills library --------------------- #
+    #
+    # **The library's own reasons, in the layer's one vocabulary.** A skill
+    # another organization holds is answered as a skill nobody holds
+    # (``skill_not_found``), so these names never tell a caller that a style
+    # exists somewhere it cannot see. The library's vocabulary is
+    # :class:`labcairn.skill_library.refusals.SkillRefusal`, and every member
+    # of it has a name here.
+    SKILL_NOT_FOUND = "skill_not_found"
+    ORGANIZATION_NOT_FOUND = "organization_not_found"
+    SKILL_NAME_NOT_A_ROLE = "skill_name_not_a_role"
+    SKILL_VERSION_NOT_IN_PROJECT = "skill_version_not_in_project"
+    SKILL_MATERIAL_NOT_FOUND = "skill_material_not_found"
+    SKILL_WITHOUT_SOURCE = "skill_without_source"
+    SKILL_NOT_ACTIVE = "skill_not_active"
+    SKILL_SELECTION_NOT_FOUND = "skill_selection_not_found"
 
 
 class ApplicationRefusedError(RuntimeError):
@@ -934,6 +951,34 @@ def model_refused(reason: ModelRefusal, detail: str) -> ApplicationRefusedError:
     return ApplicationRefusedError(MODEL_REFUSALS[reason], detail)
 
 
+#: Every refusal the Skills library can make, and the layer's name for it.
+#:
+#: **The same closure, over the library's own vocabulary.** The library's
+#: reasons are its own — a display name that is not a role, a version the
+#: project does not hold, a source with no marker hand in it — and the layer
+#: names each one rather than inventing a generic label for it.
+SKILL_REFUSALS: Mapping[SkillRefusal, ApplicationRefusal] = {
+    SkillRefusal.SKILL_NOT_FOUND: ApplicationRefusal.SKILL_NOT_FOUND,
+    SkillRefusal.ORGANIZATION_NOT_FOUND: ApplicationRefusal.ORGANIZATION_NOT_FOUND,
+    SkillRefusal.SKILL_NAME_NOT_A_ROLE: ApplicationRefusal.SKILL_NAME_NOT_A_ROLE,
+    SkillRefusal.SKILL_VERSION_NOT_IN_PROJECT: ApplicationRefusal.SKILL_VERSION_NOT_IN_PROJECT,
+    SkillRefusal.SKILL_MATERIAL_NOT_FOUND: ApplicationRefusal.SKILL_MATERIAL_NOT_FOUND,
+    SkillRefusal.SKILL_WITHOUT_SOURCE: ApplicationRefusal.SKILL_WITHOUT_SOURCE,
+    SkillRefusal.SKILL_NOT_ACTIVE: ApplicationRefusal.SKILL_NOT_ACTIVE,
+    SkillRefusal.SKILL_SELECTION_NOT_FOUND: ApplicationRefusal.SKILL_SELECTION_NOT_FOUND,
+}
+
+
+def skill_refused(reason: SkillRefusal, detail: str) -> ApplicationRefusedError:
+    """The refusal of a Skills library operation, named in the layer's vocabulary.
+
+    **One spelling, so a surface catches one thing** — the same argument
+    :func:`chain_refused` records, and the same lookup rather than a
+    default.
+    """
+    return ApplicationRefusedError(SKILL_REFUSALS[reason], detail)
+
+
 __all__ = [
     "CHAIN_REFUSALS",
     "CONSENT_REFUSALS",
@@ -942,6 +987,7 @@ __all__ = [
     "MODEL_REFUSALS",
     "PAPER_REFUSALS",
     "ROLE_REFUSALS",
+    "SKILL_REFUSALS",
     "ApplicationRefusal",
     "ApplicationRefusedError",
     "ModelRefusal",
@@ -954,4 +1000,5 @@ __all__ = [
     "model_refused",
     "paper_refusal_name",
     "role_refused",
+    "skill_refused",
 ]

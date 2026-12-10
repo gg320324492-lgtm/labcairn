@@ -155,6 +155,7 @@ from labcairn.api.session import (
     mint_token,
     write_token_file,
 )
+from labcairn.api.skill_routes import router as skills_router
 from labcairn.application import ApplicationContext, ClaimExtractionBackend
 from labcairn.application.model_suggestions import ModelSuggestionBackend
 from labcairn.application.refusal import ApplicationRefusedError
@@ -332,6 +333,7 @@ def create_app(
     app.state.accounts_clock = accounts_clock
     app.include_router(router)
     app.include_router(accounts_router)
+    app.include_router(skills_router)
     _install_guards(app)
     _install_refusal_handlers(app)
     _mount_workbench(app, static_dir)
@@ -350,6 +352,7 @@ def contract_app() -> FastAPI:
     app = _base_app()
     app.include_router(router)
     app.include_router(accounts_router)
+    app.include_router(skills_router)
     return app
 
 

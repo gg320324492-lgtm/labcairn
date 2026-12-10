@@ -1090,9 +1090,11 @@ def test_the_service_names_the_round_the_workspace_holds(
 
     **A round is an address.** The pair of ids says which paper and which
     revision of it; the words behind them are reached through the review
-    routes, which apply the policy. So the listing carries three fields and
+    routes, which apply the policy. So the listing carries its addresses and
     no paragraph, no comment and no file name — asserted here, because a
-    listing that leaked the material would leak it *by being useful*.
+    listing that leaked the material would leak it *by being useful*. The
+    fourth field is the Skills library's selection for the round: an id, and
+    ``None`` for a round that selected nothing.
     """
     wired, token = client
     response = wired.get("/review/rounds", headers=_headers(token))
@@ -1103,7 +1105,8 @@ def test_the_service_names_the_round_the_workspace_holds(
     assert (fixture.project_id, fixture.version_id) in named
 
     for round_ in rounds:
-        assert set(round_) == {"project_id", "version_id", "created_at"}
+        assert set(round_) == {"project_id", "version_id", "created_at", "skill_id"}
+        assert round_["skill_id"] is None
     assert PARAGRAPH_TEXT not in response.text
     assert EDITABLE_TEXT not in response.text
 
