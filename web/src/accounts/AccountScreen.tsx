@@ -18,7 +18,7 @@
  * timestamps, drawn in the reader's own time.
  */
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { FormEvent, JSX, KeyboardEvent, ReactNode } from 'react'
 
 import { AccountError, accounts } from './client'
@@ -233,16 +233,20 @@ function IdentityPanel({
 }): JSX.Element {
   const id = useId()
   const [name, setName] = useState(account.display_name)
+  const [savedName, setSavedName] = useState(account.display_name)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<Message | null>(null)
   const [waiting, setWaiting] = useState<NoticeData | null>(null)
   const field = useRef<HTMLInputElement | null>(null)
 
   // The account the screen draws changed under it -- a rename, or a sign-in
-  // as another account -- so the field shows what is saved again.
-  useEffect(() => {
+  // as another account -- so the field shows what is saved again. The
+  // adjustment is made while rendering, before the field is drawn, so the old
+  // name is never shown against the new account.
+  if (account.display_name !== savedName) {
+    setSavedName(account.display_name)
     setName(account.display_name)
-  }, [account.display_name])
+  }
 
   function save(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()

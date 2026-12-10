@@ -191,7 +191,13 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
     readonly reason: string
   } | null>(null)
   const accountRef = useRef<Account | null>(null)
-  const lastScreen = useRef(workbenchHash(window.location.hash) ?? '#/manuscripts')
+  // The workbench screen to come back to. It is state, because the account
+  // screen draws it as the back link; the ref holds the same value for the
+  // callbacks that navigate, which are not re-created when it changes.
+  const [backHref, setBackHref] = useState(
+    () => workbenchHash(window.location.hash) ?? '#/manuscripts',
+  )
+  const lastScreen = useRef(backHref)
   const pageTitle = useRef(document.title)
 
   const replaceAccount = useCallback((next: Account) => {
@@ -292,6 +298,7 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
       const screen = workbenchHash(next)
       if (screen !== null) {
         lastScreen.current = screen
+        setBackHref(screen)
         return
       }
       const code = joinCodeFromHash(next)
@@ -304,11 +311,14 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
   // The warning is computed from the service's deadline, and the tab's
   // visibility is a reason to recompute: a sleeping laptop must not turn the
   // five-minute warning into none.
+  //
+  // The effect's own body sets no state. The first tick is a task of its own,
+  // so the minutes are computed right after the render that mounted the
+  // effect, and every later tick is the interval's or the visibility event's.
+  // A stale value is never drawn: the banner is only drawn while a session is
+  // live, and signing in clears what the last one left.
   useEffect(() => {
-    if (account === null || expired !== 'no') {
-      setMinutes(null)
-      return
-    }
+    if (account === null || expired !== 'no') return
     let asking = false
     function tick(): void {
       if (account === null) return
@@ -333,10 +343,11 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
         },
       )
     }
-    tick()
+    const first = window.setTimeout(tick, 0)
     const timer = window.setInterval(tick, 30_000)
     document.addEventListener('visibilitychange', tick)
     return () => {
+      window.clearTimeout(first)
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', tick)
     }
@@ -367,6 +378,7 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
     setAccount(next)
     setExpired('no')
     setExpiredReason(null)
+    setMinutes(null)
     setSignInNotice(null)
     setReturning(false)
     setRemembered(next.destination)
@@ -433,7 +445,9 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
   if (booting || (account !== null && policy === null)) return <Checking />
   if (policy === null) return <Unreachable />
 
-  if (account === null || value === null) {
+  // Below this line the account and the policy are both set, so the memo's value
+  // is the context's.
+  if (account === null) {
     return (
       <main className="auth-desk">
         {view === 'signin' ? (
@@ -494,7 +508,7 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
   const banner =
     expired === 'later' ? (
       <ExpiredBanner onSignIn={() => setExpired('gate')} />
-    ) : minutes !== null ? (
+    ) : expired === 'no' && minutes !== null ? (
       <ExpiryBanner
         minutes={minutes}
         busy={extending}
@@ -516,7 +530,7 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
             }}
             onUpdated={replaceAccount}
             onSignedOut={() => void signOut()}
-            backHref={lastScreen.current}
+            backHref={backHref}
             banner={banner}
           />
         ) : (

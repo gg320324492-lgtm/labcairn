@@ -71,8 +71,8 @@ function fakeFetch(
 ): Fake {
   const sent: { path: string; body: unknown }[] = []
   const me = [...(answers.me ?? [SIGNED_OUT])]
-  const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const path = String(input)
+  function respond(input: RequestInfo | URL, init?: RequestInit): Response {
+    const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (path === '/session') return Response.json({ token: 'service-token' })
     if (path === '/accounts/policy') return Response.json(POLICY)
     if (path === '/accounts/me') {
@@ -80,7 +80,12 @@ function fakeFetch(
       return Response.json(answer.body, { status: answer.status })
     }
     if (init?.body !== undefined) {
-      sent.push({ path, body: JSON.parse(String(init.body)) as unknown })
+      sent.push({
+        path,
+        body: JSON.parse(
+          typeof init.body === 'string' ? init.body : JSON.stringify(init.body),
+        ) as unknown,
+      })
     }
     if (path === '/accounts/verifications') {
       return Response.json({
@@ -116,7 +121,11 @@ function fakeFetch(
     }
     return Response.json({ reason: 'not_found', detail: path }, { status: 404 })
   }
-  return { fetch: fetchFake as typeof fetch, sent }
+  // The client awaits a promise; nothing here is asynchronous, so the answer
+  // is wrapped rather than the function declared `async`.
+  const fetchFake = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+    Promise.resolve(respond(input, init))
+  return { fetch: fetchFake, sent }
 }
 
 function renderRoot(): void {

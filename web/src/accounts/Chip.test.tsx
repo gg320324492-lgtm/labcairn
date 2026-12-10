@@ -48,7 +48,7 @@ function renderChip(overrides: Partial<AccountContextValue> = {}): void {
   const value: AccountContextValue = {
     account: ACCOUNT,
     policy: POLICY,
-    signOut: async () => undefined,
+    signOut: () => Promise.resolve(),
     replaceAccount: () => undefined,
     expired: false,
     reopenGate: () => undefined,
@@ -73,7 +73,7 @@ describe('the account chip', () => {
         value={{
           account: ACCOUNT,
           policy: POLICY,
-          signOut: async () => undefined,
+          signOut: () => Promise.resolve(),
           replaceAccount: () => undefined,
           expired: false,
           reopenGate: () => undefined,
@@ -90,7 +90,7 @@ describe('the account chip', () => {
   })
 
   it('signs out at once when the page holds nothing unsent', async () => {
-    const signOut = vi.fn(async () => undefined)
+    const signOut = vi.fn(() => Promise.resolve())
     renderChip({ signOut })
     fireEvent.click(
       screen.getByRole('button', { name: `${ACCOUNT.display_name}，${t('menu.aria')}` }),
@@ -100,7 +100,7 @@ describe('the account chip', () => {
   })
 
   it('asks first when a surface reports an unsent draft, and cancel keeps the menu', async () => {
-    const signOut = vi.fn(async () => undefined)
+    const signOut = vi.fn(() => Promise.resolve())
     const stop = watchUnsentDraft(() => true)
     try {
       renderChip({ signOut })

@@ -38,6 +38,8 @@ export function Chip({ onOpen }: { readonly onOpen: () => void }): JSX.Element |
   const firstItem = useRef<HTMLButtonElement | null>(null)
   const expired = session?.expired ?? false
   const accountId = session?.account.account_id ?? ''
+  const identity = `${expired}:${accountId}`
+  const [closedFor, setClosedFor] = useState(identity)
 
   function close(): void {
     setOpen(false)
@@ -45,10 +47,13 @@ export function Chip({ onOpen }: { readonly onOpen: () => void }): JSX.Element |
   }
 
   // A session that ends, or another account that signs in, closes the menu:
-  // the menu belongs to the account it was opened for.
-  useEffect(() => {
-    close()
-  }, [expired, accountId])
+  // the menu belongs to the account it was opened for. The adjustment is made
+  // while rendering, before the menu is drawn for the new account.
+  if (closedFor !== identity) {
+    setClosedFor(identity)
+    setOpen(false)
+    setConfirming(false)
+  }
 
   useEffect(() => {
     if (!open) return
