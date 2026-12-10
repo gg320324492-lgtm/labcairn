@@ -57,7 +57,12 @@ describe('the round the frame reads', () => {
   it('is the one the service names, with the service’s own opinions', async () => {
     fake.reviewReadsAnswer = true
     fake.reviewRounds = [
-      { project_id: 'proj-pilot', version_id: 'ver-07', created_at: '2026-12-01T08:00:00+00:00' },
+      {
+        project_id: 'proj-pilot',
+        version_id: 'ver-07',
+        created_at: '2026-12-01T08:00:00+00:00',
+        skill_id: null,
+      },
     ]
     fake.reviewOpinions = { ...fake.reviewOpinions, project_id: 'proj-pilot', version_id: 'ver-07' }
     fake.reviewManuscript = {
@@ -87,7 +92,12 @@ describe('the round the frame reads', () => {
     await screen.findByText('proj-lc-p4-cap / ver-baseline-04')
 
     fake.reviewRounds = [
-      { project_id: 'proj-second', version_id: 'ver-09', created_at: '2026-12-02T08:00:00+00:00' },
+      {
+        project_id: 'proj-second',
+        version_id: 'ver-09',
+        created_at: '2026-12-02T08:00:00+00:00',
+        skill_id: null,
+      },
     ]
     fake.reviewOpinions = {
       ...fake.reviewOpinions,

@@ -40,7 +40,7 @@ from labcairn.accounts.service import (
     InviteView,
     SessionIssued,
 )
-from labcairn.api.routes import _context
+from labcairn.api.request_context import context as _context
 from labcairn.application.context import ApplicationContext
 
 router = APIRouter(tags=["accounts"])
@@ -96,6 +96,34 @@ def _current(
         ACCOUNT_SESSION_COOKIE
     )
     return wired.service.authenticate(token)
+
+
+def optional_account(
+    request: Request,
+    wired: Annotated[_Context, Depends(_wired)],
+) -> CurrentAccount | None:
+    """The signed-in account if one was presented, and ``None`` if none was.
+
+    **A session that is presented is a session that must be good.** A
+    request carrying no session is the local workspace's own -- no account
+    is signed in and nothing is asked of one. A request carrying a session
+    that is expired, revoked or invented is refused exactly as
+    :func:`_current` refuses it: silently treating a bad session as no
+    session would turn a signed-out person's request into an anonymous one
+    and answer it.
+    """
+    token = request.headers.get(ACCOUNT_SESSION_HEADER) or request.cookies.get(
+        ACCOUNT_SESSION_COOKIE
+    )
+    if not token:
+        return None
+    return wired.service.authenticate(token)
+
+
+#: The dependency a router outside this module uses for a route that acts
+#: for a signed-in person. Named publicly so another router does not reach
+#: for a private one.
+signed_in = _current
 
 
 def _issued(

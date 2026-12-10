@@ -98,6 +98,13 @@ Operation                  Capability
 ``confirm_identifier_resolution``
                            ``fs.write``
 ``list_task_identifiers``  ``fs.read``
+``list_skills``            — (the organization's own rows)
+``read_skill``             — (the organization's own rows)
+``distil_skill``           ``source.inventory``
+``archive_skill``          — (the organization's own rows)
+``select_round_skill``     — (the round's own rows)
+``clear_round_skill``      — (the round's own rows)
+``read_round_skill``       — (the round's own rows)
 =========================  ===========================================
 
 **The mentor line's own rows.** The operations below reach rows that belong
@@ -363,6 +370,20 @@ from labcairn.application.roles_run import (
     run_role_run_service,
     the_role_run_question,
 )
+from labcairn.application.skill_library import (
+    RoundSkillSelection,
+    SkillCount,
+    SkillDetail,
+    SkillProvenance,
+    SkillSummary,
+    archive_skill,
+    clear_round_skill,
+    distil_skill,
+    list_skills,
+    read_round_skill,
+    read_skill,
+    select_round_skill,
+)
 from labcairn.application.sources import SourceView, inspect_source, list_sources
 from labcairn.application.stages import (
     PlanStage,
@@ -452,7 +473,12 @@ __all__ = [
     "RoleRunTicket",
     "RoleSpecDraft",
     "RoundQualityReport",
+    "RoundSkillSelection",
     "RuleDraft",
+    "SkillCount",
+    "SkillDetail",
+    "SkillProvenance",
+    "SkillSummary",
     "SourceAddress",
     "SourceView",
     "StageOutcome",
@@ -466,13 +492,16 @@ __all__ = [
     "TrajectoryJudgement",
     "VersionRequest",
     "VersionStored",
+    "archive_skill",
     "attest_claim",
     "claim_extraction_use",
+    "clear_round_skill",
     "confirm_identifier_resolution",
     "confirm_proposal",
     "consume_approval",
     "create_task",
     "describe_abandoned",
+    "distil_skill",
     "extract_claim",
     "grant_approval",
     "ingest_material",
@@ -480,6 +509,7 @@ __all__ = [
     "list_artifacts",
     "list_edges",
     "list_rejections",
+    "list_skills",
     "list_source_addresses",
     "list_sources",
     "list_task_identifiers",
@@ -507,6 +537,8 @@ __all__ = [
     "read_replies",
     "read_response_states",
     "read_role_spec",
+    "read_round_skill",
+    "read_skill",
     "read_steps",
     "read_task_state",
     "read_version",
@@ -534,6 +566,7 @@ __all__ = [
     "run_role_run_service",
     "run_round_quality_checks",
     "run_stage",
+    "select_round_skill",
     "settle_reply",
     "the_role_run_question",
     "verify_claim",

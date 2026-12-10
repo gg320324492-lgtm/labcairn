@@ -44,6 +44,8 @@ from typing import Annotated, cast
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
+from labcairn.accounts.service import CurrentAccount
+from labcairn.api.accounts_routes import optional_account
 from labcairn.api.contracts import (
     AnalysisBody,
     ApplyReviewBody,
@@ -86,6 +88,7 @@ from labcairn.api.contracts import (
 )
 from labcairn.api.events import EventSource, UnwiredEventSource, sse_frame, unwired_refusal
 from labcairn.api.guards import OriginPolicy
+from labcairn.api.request_context import context
 from labcairn.api.selection import TaskSelector
 from labcairn.api.session import SessionToken
 from labcairn.application import (
@@ -142,7 +145,6 @@ from labcairn.application import (
 )
 from labcairn.application.approvals import ApprovalRequest, ApprovalUse
 from labcairn.application.chain import read_issue_keys
-from labcairn.application.context import approval_ledger_for
 from labcairn.application.home import (
     AgentConfiguration,
     ConversationListed,
@@ -260,42 +262,10 @@ from labcairn.runtime.lifecycle import Task
 #: routes and none of the state.
 router = APIRouter()
 
-
-def _context(request: Request) -> Iterator[ApplicationContext]:
-    """The application context this request is about.
-
-    Read from the app's state rather than closed over, so that the same
-    router serves the running service and the contract document.
-
-    **A request owns its session, and this is where that ownership starts and
-    ends.** The context the app holds is the request-independent part — the
-    workspace, the policy, the ledger and the task id — and the store it
-    carries is one session, which is exactly what must not be shared: a
-    SQLAlchemy ``Session`` is not thread-safe, every handler here is a plain
-    ``def``, and so FastAPI runs them in a threadpool, at the same time, on
-    the same session. One thread's rollback then discards another thread's
-    reads — a request is answered "no such task" for a task that is there —
-    and the SQLite driver, called from two threads at once, can take the
-    whole process down.
-
-    So the request forks the store onto a session of its own and closes it
-    when the request is over. Closing and not committing: a unit of work that
-    was not committed is one ADR-0003 C3 says rolls back, and a commit would
-    write anything left pending. Every write commits inside
-    :meth:`~labcairn.db.repository.TaskStore.unit`, so by the time the
-    request is over there is nothing pending and the close discards nothing.
-
-    The teardown runs **after the response has been sent** — FastAPI closes a
-    dependency's generator once the response is done, not when the handler
-    returns — so a streamed body holds its session for as long as it streams.
-    """
-    base = cast(ApplicationContext, request.app.state.context)
-    forked = base.store.fork()
-    context = replace(base, store=forked, ledger=approval_ledger_for(forked))
-    try:
-        yield context
-    finally:
-        context.store.session.close()
+#: The application context one request is about. It lives in
+#: :mod:`labcairn.api.request_context` because three routers depend on it; the
+#: name here is the one this module has always used for it.
+_context = context
 
 
 def _event_source(request: Request) -> EventSource:
@@ -1398,6 +1368,7 @@ def post_conversation_message(
     context: Annotated[ApplicationContext, Depends(_context)],
     conversation_id: str,
     body: ConversationMessageBody,
+    current: Annotated[CurrentAccount | None, Depends(optional_account)],
 ) -> ConversationTurn:
     """Record the reader's turn in a conversation.
 
@@ -1408,12 +1379,23 @@ def post_conversation_message(
     message. A send that invented a reply would claim a model answered when
     nothing was asked.
 
+    **The prompt the turn would carry is returned.** It is composed, not
+    sent; the selected Skill's summary is part of it when the turn's
+    organization owns the skill the project's newest round selected. A
+    request with no session names no organization and gets no skill; a
+    request with a session that is not good is refused, not downgraded.
+
     **It changes something, so the session token covers it.** Nothing here
     decides, applies or exports: the conversation is read-only and
     propose-only by construction, and the suggestion route the desk already
     uses is where a draft would become a proposal.
     """
-    return send_conversation_message(context, conversation_id=conversation_id, text=body.text)
+    return send_conversation_message(
+        context,
+        conversation_id=conversation_id,
+        text=body.text,
+        organization_id=current.organization.organization_id if current is not None else None,
+    )
 
 
 @router.get("/review/rounds", response_model=list[ReviewRoundListed], tags=["review"])

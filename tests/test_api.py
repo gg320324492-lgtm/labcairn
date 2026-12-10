@@ -1328,6 +1328,16 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         "POST /accounts/signout",
         "POST /organizations/invites",
         "DELETE /organizations/invites/{code}",
+        # The Skills library (Phase 5, workstream 5.4). Distilling writes a
+        # skill with its counts and its provenance; archiving retires one
+        # from selection; the two round routes write and remove a round's
+        # selection. All four are the layer's own operations behind the same
+        # guard, and all four also require a signed-in account — the service
+        # token is the local origin's defence, not the person's.
+        "POST /skills",
+        "POST /skills/{skill_id}/archive",
+        "PUT /review/round/skill",
+        "DELETE /review/round/skill",
     }
 
 

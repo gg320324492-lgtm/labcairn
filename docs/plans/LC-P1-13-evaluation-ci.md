@@ -129,11 +129,11 @@ five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 125.9 s | 287.2 s | 104.1 s | 608.2 s | 295.3 s | **1420.7 s ≈ 23.7 min** |
-| windows-latest | 190.2 s | 823.1 s | 171.0 s | 1088.8 s | 533.8 s | **2807.0 s ≈ 46.8 min** |
+| ubuntu-latest | 126.0 s | 300.2 s | 104.1 s | 608.2 s | 295.3 s | **1433.8 s ≈ 23.9 min** |
+| windows-latest | 190.3 s | 836.1 s | 171.0 s | 1088.8 s | 533.8 s | **2820.1 s ≈ 47.0 min** |
 
-The current pull-request wall clock is set by the slowest shard: about 350.9 s
-on Windows (5.8 min) and 177.6 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 352.5 s
+on Windows (5.9 min) and 179.2 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from

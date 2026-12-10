@@ -55,6 +55,7 @@ from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
 from labcairn.application.refusal import chain_refused
 from labcairn.application.review import _require_project, read_review_opinions
+from labcairn.application.skill_library import SkillDetail, read_round_skill
 from labcairn.application.trajectory import (
     ReviewRoundListed,
     list_paper_projects,
@@ -95,6 +96,14 @@ KIND_TEXT: Final[str] = "text"
 #: an opinion with no verdict row is undecided for the same reason: nobody has
 #: said what stands.
 _PENDING: Final[str] = "pending"
+
+#: What every conversation's prompt opens with: the design's own words for
+#: what the agent may do (section 3.2), and nothing about any manuscript.
+STANDING_INSTRUCTIONS: Final[tuple[str, ...]] = (
+    "You are the reader's agent for a paper project in LabCairn.",
+    "You read and propose. You never decide, apply, export or change a setting.",
+    "Answer in the interface's language and cite what you read.",
+)
 
 
 class ProjectCard(Result):
@@ -203,6 +212,31 @@ class ConversationTurn(Result):
     reader_message: ConversationMessage
     agent_reply: ConversationMessage | None
     reply_deferred: bool
+    #: What a transport would send with this turn. **Composed, not sent**:
+    #: see :func:`agent_prompt`.
+    agent_prompt: AgentPrompt
+
+
+class AgentPrompt(Result):
+    """The system prompt one conversation's turns carry.
+
+    **This is the agent's prompt, and nothing here has sent it.** The
+    product has no conversation transport, so the prompt is composed and
+    returned with the turn: the reader sees what would go to the model, and
+    a transport that arrives later sends this text rather than deciding
+    again what the agent is told.
+
+    **A selected Skill is part of it.** The conversation's project has a
+    newest round; if that round selected a Skill the requesting organization
+    owns and has not archived, the skill's summary lines follow the standing
+    instructions. ``skill_id`` is ``None`` when there is no such selection,
+    and the text then carries no skill section at all.
+    """
+
+    text: str
+    skill_id: str | None
+    skill_display_name: str | None
+    skill_version: int | None
 
 
 # --------------------------------------------------------------------------- #
@@ -500,11 +534,68 @@ def read_conversation(context: ApplicationContext, conversation_id: str) -> Conv
     )
 
 
+def agent_prompt(
+    context: ApplicationContext,
+    *,
+    conversation_id: str,
+    organization_id: str | None = None,
+) -> AgentPrompt:
+    """The system prompt a conversation's turns carry.
+
+    **The standing instructions are the design's own** -- the agent reads and
+    proposes and never decides, answers in the interface's language and cites
+    what it read (``docs/design/home-workbench-2026-12-10.md`` section 3.2) --
+    and they carry no material: the project is named by its id.
+
+    **The skill is the newest round's selection, and it is the requesting
+    organization's.** A request with no account session names no
+    organization, and a request that names one gets that organization's
+    skill or none: a style never reaches an agent through a round another
+    organization selected it on.
+
+    :raises ApplicationRefusedError: the store holds no such conversation.
+    """
+    row = _conversation_row(context, conversation_id)
+    lines = list(STANDING_INSTRUCTIONS)
+    lines.append(f"The conversation is about the paper project {row.project_id}.")
+    skill = _the_selected_skill(context, row.project_id, organization_id)
+    if skill is not None:
+        lines.extend(skill.prompt_summary)
+        lines.append(
+            "Consult this style when you propose a revision. It describes the kinds "
+            "of edits the marker makes, not the content of any manuscript."
+        )
+    return AgentPrompt(
+        text="\n".join(lines),
+        skill_id=skill.skill_id if skill is not None else None,
+        skill_display_name=skill.display_name if skill is not None else None,
+        skill_version=skill.version if skill is not None else None,
+    )
+
+
+def _the_selected_skill(
+    context: ApplicationContext, project_id: str, organization_id: str | None
+) -> SkillDetail | None:
+    """The skill the project's newest permitted round selected, or ``None``."""
+    if organization_id is None:
+        return None
+    for round_ in list_review_rounds(context):
+        if round_.project_id == project_id:
+            return read_round_skill(
+                context,
+                project_id=project_id,
+                version_id=round_.version_id,
+                organization_id=organization_id,
+            )
+    return None
+
+
 def send_conversation_message(
     context: ApplicationContext,
     *,
     conversation_id: str,
     text: str,
+    organization_id: str | None = None,
     now: datetime | None = None,
 ) -> ConversationTurn:
     """Record the reader's turn in a conversation.
@@ -516,8 +607,13 @@ def send_conversation_message(
     is true is the minimal honest shape -- the thread is a record, and no
     model is claimed to have read anything.
 
+    **The prompt is composed and returned, not sent.** ``agent_prompt`` is
+    what a transport would carry with this turn, the selected Skill's summary
+    included; :func:`agent_prompt` says whose skill that is.
+
     :raises ApplicationRefusedError: the store holds no such conversation.
     """
+    prompt = agent_prompt(context, conversation_id=conversation_id, organization_id=organization_id)
     row = _conversation_row(context, conversation_id)
     moment = now if now is not None else datetime.now(UTC)
     last_seq = context.store.session.scalar(
@@ -554,4 +650,5 @@ def send_conversation_message(
         ),
         agent_reply=None,
         reply_deferred=True,
+        agent_prompt=prompt,
     )

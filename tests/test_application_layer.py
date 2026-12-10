@@ -361,6 +361,13 @@ _ALLOWED_STORE_READERS = frozenset(
         # round facts the home lists, and its own conversations. It reads
         # and writes only those rows; no material read passes through it.
         "labcairn.application.home",
+        # The skills library's application module and its table definition:
+        # the skill rows, the three style-count tables and the round's
+        # selection. They read and write only those rows; distillation asks
+        # the policy on every version before it reads the first one, and no
+        # other operation here reads material.
+        "labcairn.application.skill_library",
+        "labcairn.skill_library.models",
         # The account system's own boundary: organizations, accounts,
         # memberships, invitations, verification codes and sessions. It
         # reads and writes only those rows, and its session rule is the

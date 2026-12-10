@@ -213,6 +213,24 @@ class ChainEdit:
 
 
 @dataclass(frozen=True)
+class ChainResponseLink:
+    """One judgement that a change answered, or did not answer, a comment.
+
+    **The link is the judgement, and the link carries its own id.** A
+    comment may hold several, one per change that was made against it, and a
+    caller that needs to say *which* judgement it counted — a provenance
+    row naming a source — needs the link's id and not only the state the
+    comment's judgements happen to hold.
+    """
+
+    response_link_id: str
+    feedback_id: str
+    edit_action_id: str
+    #: ``pending``, ``addressed``, ``partially_addressed`` or ``not_addressed``.
+    state: str
+
+
+@dataclass(frozen=True)
 class ChainReply:
     """One exchange read out of a document: an objection and the answer to it.
 
@@ -734,6 +752,36 @@ def read_response_states(
         select(ResponseLinkRow.state).where(ResponseLinkRow.feedback_id.in_(ids))
     ).all()
     return tuple(str(state) for state in rows)
+
+
+def read_response_links(
+    context: ApplicationContext, *, feedback_ids: Sequence[str]
+) -> tuple[ChainResponseLink, ...]:
+    """The judgements on the comments named, each with its own id.
+
+    **The same rows as** :func:`read_response_states`, **and the address
+    beside the state.** A caller that only needs to know which states the
+    comments hold reads that function; a caller that records *which*
+    judgement it counted reads this one, because a provenance row that
+    cannot name its source is not provenance.
+    """
+    ids = tuple(feedback_id for feedback_id in feedback_ids if feedback_id)
+    if not ids:
+        return ()
+    rows = context.store.session.scalars(
+        select(ResponseLinkRow)
+        .where(ResponseLinkRow.feedback_id.in_(ids))
+        .order_by(ResponseLinkRow.created_at, ResponseLinkRow.response_link_id)
+    ).all()
+    return tuple(
+        ChainResponseLink(
+            response_link_id=row.response_link_id,
+            feedback_id=row.feedback_id,
+            edit_action_id=row.edit_action_id,
+            state=row.state,
+        )
+        for row in rows
+    )
 
 
 def read_revision_events(

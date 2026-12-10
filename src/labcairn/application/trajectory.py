@@ -52,6 +52,7 @@ from labcairn.application.refusal import (
     ApplicationRefusedError,
     chain_refused,
 )
+from labcairn.application.skill_library import read_round_skill_ids
 from labcairn.db.models import (
     EditActionRow,
     FeedbackEventRow,
@@ -167,11 +168,18 @@ class ReviewRoundListed(Result):
 
     ``created_at`` is when the version was recorded, so a reader can tell
     which of several rounds is the recent one without asking.
+
+    ``skill_id`` is the Skills library's selection for this round, or
+    ``None``. **It is an address and not the skill**: what the skill says is
+    reached through the library's own read, which asks the organization
+    asking, so a round's listing names a selection without carrying another
+    organization's style.
     """
 
     project_id: str
     version_id: str
     created_at: str
+    skill_id: str | None
 
 
 class ReviewRoundCurrent(Result):
@@ -207,6 +215,9 @@ class ReviewRoundCurrent(Result):
     source_root_id: str
     source_key: str
     applied: bool
+    #: The Skills library's selection for this round, as in
+    #: :class:`ReviewRoundListed`.
+    skill_id: str | None
 
 
 class TrajectoryHit(Result):
@@ -399,11 +410,13 @@ def list_review_rounds(context: ApplicationContext) -> tuple[ReviewRoundListed, 
         for version in _permitted_versions(context, project.project_id):
             dated.append((version.created_at, project.project_id, version.version_id))
     dated.sort(reverse=True)
+    selections = read_round_skill_ids(context)
     return tuple(
         ReviewRoundListed(
             project_id=project_id,
             version_id=version_id,
             created_at=created_at.isoformat(),
+            skill_id=selections.get((project_id, version_id)),
         )
         for created_at, project_id, version_id in dated
     )
@@ -500,6 +513,7 @@ def review_round_address(
         source_root_id=root_id,
         source_key=source_key,
         applied=applied,
+        skill_id=read_round_skill_ids(context).get((project_id, version_id)),
     )
 
 

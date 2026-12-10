@@ -652,6 +652,8 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # -- the skills ---------------------------------------------------------
     "test_skill_approval.py": ("unit", "approvals"),
     "test_skill_contracts.py": ("unit", "typed-contracts"),
+    "test_skill_library_api.py": ("integration", "api-auth"),
+    "test_skill_library_style.py": ("unit", "typed-contracts"),
     "test_skill_execution.py": ("unit", "state-transitions"),
     # The states the product can reach: `advance` is the only writer of
     # `verified_by_rule`, and no surface calls it, so the class the evidence
