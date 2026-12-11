@@ -1040,3 +1040,28 @@
   color: var(--accounts-ink-3);
   cursor: not-allowed;
 }
+
+/* The outline is folded as the design draws it: its heading is the control. */
+
+.review-desk__outline-head {
+  padding-bottom: 0;
+}
+
+.review-desk__outline-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.review-desk__outline-toggle .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--accounts-ink-3);
+}

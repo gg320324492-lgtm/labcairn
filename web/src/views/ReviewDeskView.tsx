@@ -719,36 +719,51 @@ function OutlineBlock({
   readonly current: number | null
   readonly onGo: (entry: OutlineEntry) => void
 }): JSX.Element {
+  // The design draws the outline folded: the heading is the control, and
+  // the entries are under it.
+  const [open, setOpen] = useState(false)
   return (
     <nav className="review-desk__outline" aria-label={TEXT.review.outline}>
       <header className="review-desk__outline-head">
-        <h2 className="review-desk__title">{TEXT.review.outline}</h2>
+        <button
+          type="button"
+          className="review-desk__outline-toggle"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open)
+          }}
+        >
+          <span className="review-desk__title">{TEXT.review.outline}</span>
+          <Icon name="chevron" />
+        </button>
       </header>
-      <ol className="review-desk__outline-list">
-        {entries.map((entry) => (
-          <li
-            key={entry.index}
-            className={cx(
-              'review-desk__outline-item',
-              `review-desk__outline-item--level-${entry.level}`,
-            )}
-          >
-            <button
-              type="button"
+      {open ? (
+        <ol className="review-desk__outline-list">
+          {entries.map((entry) => (
+            <li
+              key={entry.index}
               className={cx(
-                'review-desk__outline-button',
-                entry.index === current && 'review-desk__outline-button--current',
+                'review-desk__outline-item',
+                `review-desk__outline-item--level-${entry.level}`,
               )}
-              aria-current={entry.index === current ? 'true' : undefined}
-              onClick={() => {
-                onGo(entry)
-              }}
             >
-              {entry.text}
-            </button>
-          </li>
-        ))}
-      </ol>
+              <button
+                type="button"
+                className={cx(
+                  'review-desk__outline-button',
+                  entry.index === current && 'review-desk__outline-button--current',
+                )}
+                aria-current={entry.index === current ? 'true' : undefined}
+                onClick={() => {
+                  onGo(entry)
+                }}
+              >
+                {entry.text}
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
     </nav>
   )
 }
@@ -1635,28 +1650,30 @@ export function ReviewDeskView({
         </header>
 
         <div className="review-desk__decision-body" ref={bodyRef}>
-          <SuggestionLoopPanel
-            run={suggestRun}
-            failure={suggestFailure}
-            refusedReason={suggestRefusal}
-            busy={suggesting}
-            mode={suggestMode}
-            realAsked={authorisation !== null}
-            onModeChange={setSuggestSource}
-            onRun={() => {
-              onRunSuggestions(suggestMode)
-            }}
-            onRetry={() => {
-              onRunSuggestions(suggestMode)
-            }}
-            onSwitchToSubstitute={() => {
-              // Falling back to the placeholder is the way out of a failed
-              // run, so it runs the placeholder there and then rather than
-              // leaving the reader to press the button a second time.
-              setSuggestSource('substitute')
-              onRunSuggestions('substitute')
-            }}
-          />
+          {openCount > 0 ? (
+            <SuggestionLoopPanel
+              run={suggestRun}
+              failure={suggestFailure}
+              refusedReason={suggestRefusal}
+              busy={suggesting}
+              mode={suggestMode}
+              realAsked={authorisation !== null}
+              onModeChange={setSuggestSource}
+              onRun={() => {
+                onRunSuggestions(suggestMode)
+              }}
+              onRetry={() => {
+                onRunSuggestions(suggestMode)
+              }}
+              onSwitchToSubstitute={() => {
+                // Falling back to the placeholder is the way out of a failed
+                // run, so it runs the placeholder there and then rather than
+                // leaving the reader to press the button a second time.
+                setSuggestSource('substitute')
+                onRunSuggestions('substitute')
+              }}
+            />
+          ) : null}
 
           {allDecided ? (
             <div className="review-desk__done">

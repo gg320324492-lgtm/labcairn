@@ -78,6 +78,11 @@ function outline(): HTMLElement | null {
   return screen.queryByRole('navigation', { name: TEXT.review.outline })
 }
 
+/** Unfold the outline, which the design draws folded. */
+function openOutline(drawn: HTMLElement): void {
+  fireEvent.click(within(drawn).getByRole('button', { name: TEXT.review.outline }))
+}
+
 /** The opinion list the left column holds. */
 function opinionList(): HTMLElement {
   return screen.getByRole('navigation', { name: TEXT.review.opinions })
@@ -192,7 +197,8 @@ describe('the review desk’s outline', () => {
 
     const drawn = outline()
     expect(drawn).not.toBeNull()
-    const entries = within(drawn as HTMLElement).getAllByRole('button')
+    openOutline(drawn as HTMLElement)
+    const entries = within(drawn as HTMLElement).getAllByRole('listitem')
     expect(entries.map((entry) => entry.textContent)).toEqual([
       'Introduction',
       'Methods',
@@ -253,6 +259,7 @@ describe('the review desk’s outline', () => {
       await roundLanded()
 
       const drawn = outline() as HTMLElement
+      openOutline(drawn)
       const pane = manuscriptColumn().querySelector('.review-desk__pane')
       fireEvent.click(within(drawn).getByRole('button', { name: 'Sediment chronology' }))
 
@@ -289,6 +296,7 @@ describe('the review desk’s outline', () => {
     await roundLanded()
 
     const drawn = outline() as HTMLElement
+    openOutline(drawn)
     fireEvent.click(within(drawn).getByRole('button', { name: 'Results' }))
     expect(manuscriptColumn().querySelectorAll('.review-desk__paragraph--located')).toHaveLength(1)
 
