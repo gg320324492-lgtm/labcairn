@@ -178,6 +178,18 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The desk's suggestion carries the selected Skill's style** (2026-12-11,
+  PR #271 -> `6bc6820d`): the suggestion prompt and the approval digest carry
+  the round-selected Skill's count lines, resolved from the signed-in
+  organization through `read_round_skill`; three new witnesses. One real
+  request under the owner's authorisation: run
+  `run-skill-style-verification-4`, `MiniMax-M3.1-Flash`, answered on the
+  first attempt in 49.531 s, 322 estimated tokens (the provider reported no
+  usage), one suggestion stored. The record names a defect found en route:
+  the CLI-built context carries its task id as a string while approvals
+  store UUIDs, so stored approvals refuse with `task_scope_mismatch`; a fix
+  card is open. Witness ledger `729724ba` -> `6bc6820d`: 3 added, none
+  lost. The shard costs are re-measured from the main run after this merge.
 - **The Skills library was walked on the real service, and the rebuilt
   installer was walked** (2026-12-11, PR #269 -> `18a96661`): 13 real HTTP
   exchanges through the running app against a scratch workspace (schema
