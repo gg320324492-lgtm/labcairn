@@ -290,7 +290,12 @@ def _opinions(client: TestClient, token: str, fixture: BindingFixture) -> list[d
     return list(response.json()["opinions"])
 
 
-def _approvals_for(fixture: BindingFixture, model_id: str) -> dict[str, Any]:
+def _approvals_for(
+    fixture: BindingFixture,
+    model_id: str,
+    *,
+    style_lines: tuple[str, ...] = (),
+) -> dict[str, Any]:
     """Ask, grant, and return one approval per locatable opinion.
 
     The approvals are derived through the one derivation the loop spends
@@ -311,7 +316,11 @@ def _approvals_for(fixture: BindingFixture, model_id: str) -> dict[str, Any]:
             fixture.context,
             ApprovalRequest(
                 use=suggestion_approval_use(
-                    fixture.context, event, provider=PROVIDER, model=model_id
+                    fixture.context,
+                    event,
+                    provider=PROVIDER,
+                    model=model_id,
+                    style_lines=style_lines,
                 ),
                 expires_at=MOMENT.replace(year=2027),
             ),
@@ -1557,3 +1566,82 @@ def test_the_desk_purpose_is_the_loop_purpose() -> None:
     )
     region = _function_region(source, "suggestionApprovalBody")
     assert f"inputs.purpose ?? '{MODEL_SUGGESTION_PURPOSE}'" in region
+
+
+# --------------------------------------------------------------------------- #
+# the selected skill's style lines in the prompt and in the approval
+# --------------------------------------------------------------------------- #
+
+
+def test_the_suggestion_prompt_carries_the_selected_style(
+    commented: BindingFixture,
+) -> None:
+    """The style's counts ride the request, and the approval covers them.
+
+    The approvals here are minted with the same lines the run sends, because
+    the approval's digest covers the prompt: a variant that mints them
+    without the lines is refused at the first opinion (the digest differs),
+    which is the property the derivation exists for.
+    """
+    transport = CapturingTransport()
+    style_lines = (
+        "Selected revision style: advisor-2 (version 2)",
+        "Edit kinds (tracked changes): insert 120, delete 88, move 0",
+    )
+    approvals = _approvals_for(commented, transport.model_id, style_lines=style_lines)
+    run = suggest_for_version(
+        commented.context,
+        run_id="run-style-selected",
+        project_id=commented.project_id,
+        version_id=commented.version_id,
+        mode=MODEL_SUGGESTION_MODE_REAL,
+        provider=PROVIDER,
+        transport=transport,
+        approvals=approvals,
+        grants=[_grant_for(commented.project_id)],
+        destination=DESTINATION,
+        style_lines=style_lines,
+    )
+    assert run.requests_made >= 1
+    prompt = transport.requests[0].prompt
+    for line in style_lines:
+        assert line in prompt, f"the prompt dropped {line!r}"
+    assert "Consult this style when you propose the replacement." in prompt
+
+
+def test_a_run_without_a_selection_carries_no_style(
+    commented: BindingFixture,
+) -> None:
+    """No style selected means no style block in the request."""
+    transport = CapturingTransport()
+    _run_real(commented, transport, run_id="run-style-none")
+    assert "The revision style selected for this round" not in transport.requests[0].prompt
+
+
+def test_the_style_lines_change_the_approval_and_the_prompt_together(
+    commented: BindingFixture,
+) -> None:
+    """The approval's digest covers the style lines the run will send."""
+    events = [
+        event
+        for event in list_feedback_events(
+            commented.context,
+            project_id=commented.project_id,
+            version_id=commented.version_id,
+        )
+        if event.comment_text.strip()
+        and event.anchor_text is not None
+        and event.anchor_text.strip()
+    ]
+    event = events[0]
+    plain = suggestion_approval_use(commented.context, event, provider=PROVIDER, model="m")
+    styled = suggestion_approval_use(
+        commented.context,
+        event,
+        provider=PROVIDER,
+        model="m",
+        style_lines=("Selected revision style: advisor-2 (version 2)",),
+    )
+    assert plain.arguments != styled.arguments
+    assert "Selected revision style: advisor-2 (version 2)" in styled.arguments["excerpts"][0]
+    assert "Selected revision style" not in plain.arguments["excerpts"][0]
