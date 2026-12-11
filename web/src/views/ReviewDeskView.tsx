@@ -55,6 +55,7 @@ import { Icon } from '../accounts/Icons'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
 import { runnableSuggestionSource, useSuggestionSource } from '../app/suggestionSource'
+import { useModels } from '../models/ModelsContext'
 import type { ReviewRound } from '../app/useReviewRound'
 import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
@@ -1086,6 +1087,10 @@ export function ReviewDeskView({
   const focusCurrentRow = useRef(false)
   // The source is the frame's, so the settings popover and the two buttons below are one choice.
   const [suggestSource, setSuggestSource] = useSuggestionSource()
+  // The model the reader chose in the picker; the run names it, and the
+  // service ignores the name until the backend card makes it honour it.
+  const { selected: chosenModel } = useModels()
+  const chosenModelId = chosenModel?.id ?? null
   const suggestMode = runnableSuggestionSource(suggestSource, authorisation !== null)
   const [suggestRun, setSuggestRun] = useState<ReviewSuggestRun | null>(null)
   const [suggestFailure, setSuggestFailure] = useState<string | null>(null)
@@ -1419,12 +1424,14 @@ export function ReviewDeskView({
                 version_id: round.round.versionId,
                 mode,
                 approval_ids: approvalIds,
+                model_id: chosenModelId,
               }),
             )
           : runSuggestionLoop({
               project_id: round.round.projectId,
               version_id: round.round.versionId,
               mode,
+              model_id: chosenModelId,
             })
       void run
         .then((result: ReviewSuggestRun) => {
@@ -1447,7 +1454,7 @@ export function ReviewDeskView({
           setSuggesting(false)
         })
     },
-    [round, askApprovals],
+    [round, askApprovals, chosenModelId],
   )
 
   /** J and K walk the rows the list shows, and only those. */

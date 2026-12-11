@@ -25,6 +25,8 @@ import { api } from '../api/client'
 import type { ReviewRoundCurrent } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 import { forgetSessionToken } from '../api/session'
+import { ModelsProvider } from '../models/ModelsProvider'
+import { resetModelSelection } from '../models/selection'
 import { SKILL_TEXT } from '../skills/copy'
 import { HomeComposer } from '../skills/HomeComposer'
 import { SkillsProvider } from '../skills/SkillsProvider'
@@ -39,6 +41,7 @@ let fake: FakeApi
 beforeEach(() => {
   fake = new FakeApi()
   fake.reviewReadsAnswer = true
+  resetModelSelection()
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()
 })
@@ -91,21 +94,23 @@ function RailHarness({ newProject, learning, settings }: Presses): JSX.Element {
   return (
     <AccountsRoot>
       <SkillsProvider round={round}>
-        <HomeRail
-          openedConversation={opened}
-          refresh={cycle}
-          onOpenConversation={setOpened}
-          onNewProject={newProject}
-          onOpenLearning={learning}
-          onOpenSettings={settings}
-        />
-        <HomeComposer
-          opened={opened}
-          onConversation={(conversationId) => {
-            setOpened(conversationId)
-            setCycle((current) => current + 1)
-          }}
-        />
+        <ModelsProvider>
+          <HomeRail
+            openedConversation={opened}
+            refresh={cycle}
+            onOpenConversation={setOpened}
+            onNewProject={newProject}
+            onOpenLearning={learning}
+            onOpenSettings={settings}
+          />
+          <HomeComposer
+            opened={opened}
+            onConversation={(conversationId) => {
+              setOpened(conversationId)
+              setCycle((current) => current + 1)
+            }}
+          />
+        </ModelsProvider>
       </SkillsProvider>
     </AccountsRoot>
   )

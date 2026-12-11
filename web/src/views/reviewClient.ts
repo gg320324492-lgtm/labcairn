@@ -17,6 +17,7 @@
 
 import { api } from '../api/client'
 import { API_PATHS, reviewManuscriptPath, reviewOpinionsPath } from '../api/paths'
+import type { ModelChoice } from '../models/contract'
 import type {
   ReviewDecisionBody,
   ReviewDecisionData,
@@ -103,7 +104,13 @@ export function recordDecision(
  * with `model_suggestion_no_provider` when no transport is wired in. The
  * answer is the run's own account — counts, not suggestions — and the
  * suggestions themselves are read back through `GET /review/opinions`.
+ *
+ * **`model_id` names the model the reader chose in the picker.** The
+ * service ignores the field until the backend card makes it honour the
+ * choice.
  */
-export function runSuggestionLoop(body: ReviewSuggestBody): Promise<ReviewSuggestRun> {
+export function runSuggestionLoop(
+  body: ReviewSuggestBody & ModelChoice,
+): Promise<ReviewSuggestRun> {
   return api.post<ReviewSuggestRun>(API_PATHS.reviewSuggest, body)
 }

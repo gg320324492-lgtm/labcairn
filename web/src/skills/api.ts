@@ -23,6 +23,7 @@
 
 import { announceSessionExpired, SESSION_REASONS, signedInFetch } from '../accounts/client'
 import { ApiFailure, ApiRefusal } from '../api/client'
+import type { ModelChoice } from '../models/contract'
 import type {
   AgentConfiguration,
   ConversationListed,
@@ -156,15 +157,23 @@ export async function readAgentConfiguration(): Promise<AgentConfiguration> {
   return read<AgentConfiguration>(await signedInFetch('GET', API_PATHS.agentConfiguration))
 }
 
-/** Open a conversation about one paper project. */
-export async function startConversation(body: ConversationStartBody): Promise<ConversationStarted> {
+/**
+ * Open a conversation about one paper project, with the model the reader
+ * chose.
+ *
+ * `model_id` names the model the registry gave the reader; the service
+ * ignores it until the backend card makes it honour the choice.
+ */
+export async function startConversation(
+  body: ConversationStartBody & ModelChoice,
+): Promise<ConversationStarted> {
   return read<ConversationStarted>(await signedInFetch('POST', API_PATHS.conversations, body))
 }
 
-/** Record the reader's turn; the answer says whether the reply is deferred. */
+/** Record the reader's turn, with the model they chose; the answer says whether the reply is deferred. */
 export async function sendConversationMessage(
   conversationId: string,
-  body: ConversationMessageBody,
+  body: ConversationMessageBody & ModelChoice,
 ): Promise<ConversationTurn> {
   return read<ConversationTurn>(
     await signedInFetch('POST', conversationMessagesPath(conversationId), body),

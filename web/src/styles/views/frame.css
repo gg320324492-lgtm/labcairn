@@ -334,6 +334,7 @@
 
 .popover__choice {
   min-width: 7.5rem;
+  max-width: 100%;
   padding: var(--labcairn-space-2) var(--labcairn-space-3);
   border: var(--labcairn-border);
   border-radius: var(--labcairn-radius-sm);

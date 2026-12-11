@@ -785,6 +785,13 @@ button.skills-chip:focus-visible,
   color: var(--accounts-ink);
 }
 
+/* A popover under a chip at the row's end opens towards the row's start,
+   so that it stays inside the frame whatever the chip's width. */
+.skills-popover--end {
+  right: 0;
+  left: auto;
+}
+
 .skills-popover__title {
   margin: var(--labcairn-space-1) var(--labcairn-space-2) var(--labcairn-space-4);
   color: var(--accounts-ink-3);

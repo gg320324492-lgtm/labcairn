@@ -34,6 +34,7 @@
 import { Fragment, useId } from 'react'
 import type { JSX } from 'react'
 
+import { useModels } from '../models/ModelsContext'
 import { useEnglishChoice } from './englishState'
 import { MotionPreference } from './MotionPreference'
 import type { MotionWords } from './motionState'
@@ -75,6 +76,8 @@ interface ChoiceRowProps<T extends string> {
   readonly value: T
   readonly options: readonly ChoiceOption<T>[]
   readonly onChange: (value: T) => void
+  /** Whether the choice cannot be made at all, whatever the options say. */
+  readonly disabled?: boolean
 }
 
 /** One setting: its name, and the choice made under it. */
@@ -83,6 +86,7 @@ function ChoiceRow<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: ChoiceRowProps<T>): JSX.Element {
   const fieldId = useId()
   return (
@@ -94,6 +98,7 @@ function ChoiceRow<T extends string>({
         id={fieldId}
         className="popover__choice"
         value={value}
+        disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value as T)
         }}
@@ -105,6 +110,56 @@ function ChoiceRow<T extends string>({
         ))}
       </select>
     </div>
+  )
+}
+
+/**
+ * The model the hosted registry offers, as one setting.
+ *
+ * **The list is the registry's own.** The row offers exactly the models
+ * the registry returned, by the display name it gave each, and an
+ * unavailable model is drawn and cannot be chosen. While the registry has
+ * not answered, and when it holds no available model, the choice is
+ * disabled and the row says which of the two it is.
+ *
+ * **There is nothing to type here.** The row is a choice among the models
+ * the registry holds, so no address and no key can be entered in it.
+ */
+function ModelRow(): JSX.Element {
+  const { models, selected, choose } = useModels()
+  if (models.kind === 'loading' || models.kind === 'failed') {
+    const text = models.kind === 'loading' ? TEXT.models.loading : TEXT.models.failed
+    return (
+      <ChoiceRow<string>
+        label={TEXT.models.label}
+        value=""
+        options={[{ value: '', text, disabled: true }]}
+        disabled
+        onChange={choose}
+      />
+    )
+  }
+  const options = [
+    ...(selected === null ? [{ value: '', text: TEXT.models.none, disabled: true }] : []),
+    ...models.models.map((model) => ({
+      value: model.id,
+      text: model.display_name,
+      disabled: !model.available,
+    })),
+  ]
+  return (
+    <>
+      <ChoiceRow<string>
+        label={TEXT.models.label}
+        value={selected?.id ?? ''}
+        options={options}
+        disabled={selected === null}
+        onChange={choose}
+      />
+      {selected === null ? (
+        <p className="popover__note popover__note--warn">{TEXT.models.none}</p>
+      ) : null}
+    </>
   )
 }
 
@@ -191,6 +246,8 @@ export function SettingsPopover({
       {externalModelAvailable ? null : (
         <p className="popover__note popover__note--warn">{TEXT.settings.source.unavailable}</p>
       )}
+
+      <ModelRow />
 
       <details className="popover__glossary">
         <summary className="popover__glossary-title">{TEXT.settings.glossary}</summary>
