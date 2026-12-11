@@ -118,7 +118,8 @@ purpose is the library.
 
 ## 5. The states, as the page drew them
 
-The screenshots are in `docs/acceptance/skills-ui-real-service-2026-12-11/`.
+The screenshots are outside the repository, in
+`E:/labcairn-local/acceptance-shots-20261211/real-service/`.
 Each one was taken after the page had settled; the click that produced it
 is named with it.
 

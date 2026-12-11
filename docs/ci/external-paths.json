@@ -213,6 +213,30 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/acceptance-shots-20261211/packaged",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/acceptance-shots-20261211/real-service",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/skills-ui-real-service-2026-12-11.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/anchor-defect-20261119",
       "expectation": "present",
       "kind": "material",

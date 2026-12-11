@@ -114,7 +114,9 @@ DevTools port at 1440x900.
 
 The reader-facing copy is Chinese; this record describes it in English and
 reproduces no string, so the file holds no Han character. The screenshots
-are in `docs/acceptance/packaged-ui-2026-12-11/`.
+are outside the repository, in
+`E:/labcairn-local/acceptance-shots-20261211/packaged/` — the tree carries no
+binary files.
 
 | file | state | what the package showed |
 |------|-------|-------------------------|
