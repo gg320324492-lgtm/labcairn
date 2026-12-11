@@ -178,6 +178,16 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The Skills library was walked on the real service, and the rebuilt
+  installer was walked** (2026-12-11, PR #269 -> `18a96661`): 13 real HTTP
+  exchanges through the running app against a scratch workspace (schema
+  0041; the live pilot store untouched), the anonymous read refused with
+  401, eight screenshots; the installer rebuilt (233,970,828 B, sha256
+  `6070ea67…`) and installed at `packaged-ui-20261211`, walked in light and
+  dark with four deliverables and six quality checks. The screenshots stay
+  outside the tree (`E:/labcairn-local/acceptance-shots-20261211/`), as the
+  binary witness requires. Witness ledger `309bdba6` -> `18a96661`: none
+  lost. The shard costs stand at `309bdba6` — no test file changed.
 - **The Skills library's interface landed in the home** (2026-12-11, PR #268
   -> `309bdba6`): the nine states in the current shell (light and dark), the
   home rail with the prototype's content, the home's project cards, the
