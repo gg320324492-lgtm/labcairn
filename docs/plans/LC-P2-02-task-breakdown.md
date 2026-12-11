@@ -36,7 +36,7 @@ row** rather than out of an argument:
 
 **And the surfaces spend from the DB-backed store.** Today they build an
 in-memory `ApprovalLedger` (one construction site,
-`src/labcairn/cli/workspace.py:694` — `ledger=StoredApprovalLedger(session),`, inside the `application_context`
+`src/labcairn/cli/workspace.py:714` — `ledger=StoredApprovalLedger(session),`, inside the `application_context`
 builder at `:609`), so after a restart the ledger is empty and the spend
 fails closed with `APPROVAL_MISSING` — **safe, but not what a consent is
 for**: a person who was told "approved" should not have to ask again

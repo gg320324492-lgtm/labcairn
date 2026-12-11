@@ -74,6 +74,7 @@ from labcairn.cli.workspace import (
     CONFIG_SCHEMA_VERSION,
     POLICY_FILE_NAME,
     WorkspaceSetupError,
+    bind_workspace,
     locate,
     read_config,
     source_paths,
@@ -1013,8 +1014,35 @@ def test_a_workspace_whose_output_area_cannot_be_created_is_refused(
     result = run_cli("--workspace", str(task_workspace), "task", "status", "--json")
 
     payload = _refusal(result)
-    assert f"the workspace at {location.root} could not be bound" in payload["message"]
+    # **The trailing space is part of the sentence and of the phrase.** The
+    # message continues after the colon with the failure it caught, so the
+    # run the refusal enumeration pairs this witness by is the complete
+    # `` could not be bound: `` — the parse refusal beside this one shares the
+    # words before the colon, and a witness that stops at the colon no longer
+    # contains the phrase that tells the two apart.
+    assert f"the workspace at {location.root} could not be bound: " in payload["message"]
     assert "source directory" not in payload["message"]
+
+
+def test_a_task_id_that_is_not_a_uuid7_is_refused_by_the_binding(
+    task_workspace: Path,
+) -> None:
+    """A binding handed a malformed task id refuses it, and parses a good one.
+
+    **The binding is where the configuration's string becomes a workspace's
+    task id.** ``TaskId`` is a ``NewType`` and converts nothing at run time,
+    so the binding parses the id once: a configured UUID string is bound in
+    the record's own form — the form the approval ledger compares against —
+    and a string that is not a UUIDv7 is a refusal here rather than a context
+    whose task id no stored approval can match.
+    """
+    location = locate(task_workspace)
+    config = read_config(location)
+    with pytest.raises(WorkspaceSetupError) as caught:
+        bind_workspace(location, config, "not-a-task-id")
+    assert (
+        f"the workspace at {location.root} could not be bound for the task id 'not-a-task-id'"
+    ) in str(caught.value)
 
 
 def test_a_configured_source_directory_that_is_not_a_directory_is_refused(
@@ -1076,13 +1104,14 @@ REFUSAL_MODULES: tuple[str, ...] = (
 #: table of refusals counted by hand was wrong once — it said ten, and there
 #: were thirteen — and a count is what the gate turns on.
 #:
-#: **Nineteen, and one of them is new.** The source-root handling now asks
-#: the product's own spelling guard before it asks the filesystem, so a
-#: configured source root whose name the product cannot speak is refused
-#: with the module's own vocabulary rather than crashing on a bare
-#: ``ValueError``. A new site is a new refusal, and a new refusal needs a
-#: witness: it is in the ledger below.
-REFUSAL_SITE_COUNT = 19
+#: **Twenty, and one of them is new.** The workspace binding now parses the
+#: task id it is handed, because ``TaskId`` is a ``NewType`` that converts
+#: nothing at run time: a configured string stayed a string, and the
+#: approval ledger's UUID then refused every stored approval with
+#: ``task_scope_mismatch``. An id that will not parse is a refusal at the
+#: binding, and — the count's own rule — a new site is a new refusal that
+#: needs a witness: it is in the ledger below.
+REFUSAL_SITE_COUNT = 20
 
 #: Every refusal site, and the witnesses that watch it.
 #:
@@ -1216,8 +1245,14 @@ WATCHED_REFUSALS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "src/labcairn/cli/workspace.py",
         "bind_workspace",
-        "could not be bound",
+        "could not be bound:",
         ("test_a_workspace_whose_output_area_cannot_be_created_is_refused",),
+    ),
+    (
+        "src/labcairn/cli/workspace.py",
+        "bind_workspace",
+        "could not be bound for the task id",
+        ("test_a_task_id_that_is_not_a_uuid7_is_refused_by_the_binding",),
     ),
     (
         "src/labcairn/cli/commands.py",
