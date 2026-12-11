@@ -38,6 +38,16 @@ let fake: FakeApi
 
 englishLayerOn()
 
+/**
+ * The top bar. Its settings control shares its name with the home rail's own
+ * settings entry, so a test about the frame's overlays asks the bar for it.
+ */
+function topBar(): HTMLElement {
+  const bar = document.querySelector('.top-bar')
+  if (!(bar instanceof HTMLElement)) throw new Error('the top bar is not drawn')
+  return bar
+}
+
 beforeEach(() => {
   fake = new FakeApi()
   vi.stubGlobal('fetch', fake.fetch)
@@ -85,13 +95,15 @@ describe('the frame', () => {
 
     // A first launch lands on the manuscript list, and nothing else is
     // stacked under it.
-    expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
     expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('review')
     expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: TEXT.manuscripts.title })).toBeNull()
+    expect(screen.queryByRole('heading', { name: TEXT.home.projectsTitle })).toBeNull()
     expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('apply')
@@ -170,7 +182,7 @@ describe('the frame', () => {
     await renderWithRecord()
     expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.settings }))
+    fireEvent.click(within(topBar()).getByRole('button', { name: TEXT.topBar.settings }))
 
     expect(screen.getByRole('dialog', { name: TEXT.settings.title })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: TEXT.sheet.title })).toBeNull()
@@ -178,10 +190,13 @@ describe('the frame', () => {
 
   it('draws one overlay at a time: opening the record puts settings away', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.settings }))
+    // The record control is waited for: the frame draws the bar once the
+    // account gate has let the page through.
+    const record = await screen.findByRole('button', { name: TEXT.topBar.record })
+    fireEvent.click(within(topBar()).getByRole('button', { name: TEXT.topBar.settings }))
     expect(screen.getByRole('dialog', { name: TEXT.settings.title })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
+    fireEvent.click(record)
 
     expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: TEXT.settings.title })).toBeNull()
@@ -262,7 +277,9 @@ describe('the panel that reads for itself', () => {
     await waitFor(() => {
       expect(fake.artefactContentReads).toBeGreaterThan(readsBefore)
     })
-    expect(within(panel).getByText(/input v-in-2/)).toBeInTheDocument()
+    // The count moving says the panel asked again; the text says the answer
+    // to the new cycle is the one drawn, which is the later of the two.
+    expect(await within(panel).findByText(/input v-in-2/)).toBeInTheDocument()
   })
 })
 
@@ -270,18 +287,18 @@ describe('the views', () => {
   it('draws the task the service returned', async () => {
     render(<App />)
 
-    // The open manuscript is named in the top bar, and it is the list's
-    // card.
+    // The open manuscript is named in the top bar, and the home's card for
+    // the project the frame's round names carries the same title.
     expect(
       await screen.findByRole('button', {
         name: 'What the sediment record says about the winter',
       }),
     ).toBeInTheDocument()
     expect(
-      within(screen.getByRole('article')).getByRole('heading', {
-        name: 'What the sediment record says about the winter',
-      }),
-    ).toBeInTheDocument()
+      screen
+        .getByRole('heading', { name: 'What the sediment record says about the winter' })
+        .closest('article'),
+    ).not.toBeNull()
 
     // The material, the plan and the stages are the record's: the material
     // rests under 产物 and the plan is under 计划.
@@ -789,10 +806,9 @@ describe('the selected project', () => {
     )
     expect(post?.body).toBe(JSON.stringify({ task_id: OTHER_TASK_ID }))
     expect(post?.headers['authorization']).toBe(`Bearer ${FAKE_TOKEN}`)
-    // The list's card is the manuscript the top bar names, read again.
-    expect(
-      await within(screen.getByRole('article')).findByRole('heading', { name: 'The second task' }),
-    ).toBeInTheDocument()
+    // The home's cards are the projects the service lists, and selecting a
+    // task does not change which projects they are.
+    expect(screen.getAllByRole('article')).toHaveLength(fake.state.projectCards.length)
   })
 
   it('does not change the bound task when the service refuses the selection', async () => {

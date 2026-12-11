@@ -235,8 +235,8 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`) and the floor moved with it. Eight shards
-        # balance on Windows (352.5 s × 8, ratio 1.000); on Ubuntu the
-        # heaviest file is the single file `test_outsider_claim_count.py` at 78.1 s, and its shard comes to 179.2 s like the others (max/min
+        # balance on Windows (358.5 s × 8, ratio 1.000); on Ubuntu the
+        # heaviest file is the single file `test_smoke_path.py` at 76.9 s, and its shard comes to 198.5 s like the others (max/min
         # 1.000) — so the balance property is "no file can be moved to
         # shorten the wait", not "the shards are equal". **The two files
         # that read one walk** (`tests/test_outsider_claim_count.py` and
@@ -245,26 +245,20 @@ jobs:
         # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
-        # anchored at ea97515b10de70207af4b6b614b83f3482f6c26f, read from
-        # the eight-shard run's own log; `tests/test_cli.py` costs 71.39
-        # seconds on Windows and 59.17 on Ubuntu there, and the shard matrix
+        # anchored at 6b34f8394154c9dbcb1fc2044a1f6eab2aca0484, read from
+        # the eight-shard run's own log; `tests/test_cli.py` costs 101.66
+        # seconds on Windows and 57.75 on Ubuntu there, and the shard matrix
         # above balances on what remains;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
         # not carried here is red there.
         #
-        # **Two files in the table are not runner measurements.**
-        # `tests/test_skill_library_api.py` (13.0 s) and
-        # `tests/test_skill_library_style.py` (0.1 s) were added on
-        # 2026-12-10 with local estimates. The partition was rebuilt on them
-        # with `.github/make_ci_shards.py`; its rebalance of the protected
-        # legs then put the two `together` files in different Ubuntu shards,
-        # so that one group was put back by hand and the partition adjusted
-        # by single moves until no move could shorten the wait again. The
-        # anchor above is unchanged, because a rebalance is not a
-        # measurement. The next runner run re-measures them
-        # (`.github/remeasure_shards.py <run-id>`) and rebalances on what it
-        # reads.
+        # **The two files added on 2026-12-10.**
+        # `tests/test_skill_library_api.py` and
+        # `tests/test_skill_library_style.py` arrived with local estimates;
+        # the main run after their merge (48495860236) re-measured them with
+        # the rest of the table, and the partition was rebuilt on what it
+        # read. The `together` group above is still held in one shard.
         #
         # **Why five rather than six was decided, and when.** Measured on
         # 2026-10-25, on the costs of that tree: with six shards the Ubuntu
@@ -478,9 +472,9 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 23.9 minutes on an
+  # `pull_request` because a full offline run costs about 26.5 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-  # at ea97515b10de70207af4b6b614b83f3482f6c26f, sum to 1433.8 s over the
+  # at 6b34f8394154c9dbcb1fc2044a1f6eab2aca0484, sum to 1587.6 s over the
   # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.

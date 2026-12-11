@@ -271,7 +271,9 @@ describe('the verdict of a task that is not the one on the screen', () => {
     // Another task's gate is a different gate. A verdict left on the screen
     // beside a task it did not judge is a false screen, and the page's own
     // rule about showing the database rather than a memory of it forbids it.
-    fireEvent.click(await screen.findByRole('button', { name: TEXT.manuscripts.open }))
+    // The top bar's switcher is the page's way between manuscripts.
+    fireEvent.click(await screen.findByRole('button', { name: fake.state.task.task.title }))
+    fireEvent.click(screen.getByRole('button', { name: 'The second task' }))
 
     await waitFor(() => {
       expect(screen.queryByText(JUDGED_ID)).toBeNull()

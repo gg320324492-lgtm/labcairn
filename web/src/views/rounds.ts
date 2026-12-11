@@ -30,7 +30,10 @@ import { fixtureOpinions } from './reviewFixture'
 /** `GET /review/rounds` — the rounds this workspace holds. */
 export const REVIEW_ROUNDS_PATH = API_PATHS.reviewRounds
 
-/** `GET /review/round` — the newest round's material address and applied state. */
+/**
+ * `GET /review/round` — one round's material address and applied state: the
+ * newest round without the pair, and that exact round with it.
+ */
 export const REVIEW_ROUND_CURRENT_PATH = API_PATHS.reviewRoundCurrent
 
 /**
@@ -50,6 +53,15 @@ export interface RoundCurrentData {
   readonly sourceRootId: string
   readonly sourceKey: string
   readonly applied: boolean
+  /**
+   * The style this round selected, or `null` when it selected none.
+   *
+   * **The round names the skill; it does not carry it.** The id is what the
+   * Skills library's routes take, and the name beside the chip is read from
+   * the library rather than from here, so a round's listing says nothing
+   * about another organization's style.
+   */
+  readonly skillId: string | null
 }
 
 /** One round, as the workbench addresses it. */
@@ -130,22 +142,27 @@ export async function readWorkbenchRound(): Promise<RoundData> {
 }
 
 /**
- * Read the newest round's material address and applied state.
+ * Read one round's material address and applied state.
+ *
+ * **The pair is named.** The route serves the newest round when it is asked
+ * for none, and the round the pair names when it is — which is the entry an
+ * older project needs, and what lets a reader enter a project from its card.
  *
  * **No answer is a real answer here.** When the route does not answer, or
- * names a round other than the one the workbench drew, the caller gets
- * `null` and must fall back to the sample — the address is what the apply
- * body carries, and an address that was guessed would be an apply about
- * material nobody named. The answer is matched to the round the caller
- * asked about, because the route serves the newest round and a read that
- * raced a newly recorded round must not silently address the wrong one.
+ * names a round other than the one the workbench asked about, the caller
+ * gets `null` and must fall back to the sample — the address is what the
+ * apply body carries, and an address that was guessed would be an apply
+ * about material nobody named.
  */
 export async function readCurrentRound(
   projectId: string,
   versionId: string,
 ): Promise<RoundCurrentData | null> {
   try {
-    const current = await api.get<ReviewRoundCurrent>(REVIEW_ROUND_CURRENT_PATH)
+    const query = new URLSearchParams({ project_id: projectId, version_id: versionId })
+    const current = await api.get<ReviewRoundCurrent>(
+      `${REVIEW_ROUND_CURRENT_PATH}?${query.toString()}`,
+    )
     if (current.project_id !== projectId || current.version_id !== versionId) {
       return null
     }
@@ -155,6 +172,7 @@ export async function readCurrentRound(
       sourceRootId: current.source_root_id,
       sourceKey: current.source_key,
       applied: current.applied,
+      skillId: current.skill_id,
     }
   } catch {
     return null

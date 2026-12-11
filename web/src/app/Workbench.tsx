@@ -42,7 +42,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { api, describeError } from '../api/client'
 import { useAccountOptional } from '../accounts/AccountsRoot'
 import { suggestionAuthorisation } from './authorisation'
-import type { ApprovalGranted, Health, ReportRendered } from '../api/generated'
+import type { ApprovalGranted, Health, ProjectCard, ReportRendered } from '../api/generated'
 import {
   API_PATHS,
   approvalGrantPath,
@@ -58,7 +58,6 @@ import { EvidenceView } from '../views/EvidenceView'
 import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
 import { ImportView } from '../views/ImportView'
-import { ManuscriptListView } from '../views/ManuscriptListView'
 import { MultiSourceWorkspace } from './MultiSourceWorkspace'
 import { PlanView } from '../views/PlanView'
 import { ReviewDeskView } from '../views/ReviewDeskView'
@@ -75,8 +74,17 @@ import { SettingsPopover } from './SettingsPopover'
 import { standingFact } from './opinionStanding'
 import { TEXT } from './strings'
 import { TopBar } from './TopBar'
+import type { WorkbenchRound } from '../views/rounds'
 import { useReviewRound } from './useReviewRound'
 import { useWorkbench } from './useWorkbench'
+import { HomeProjects } from './HomeProjects'
+import { HomeRail } from './HomeRail'
+import { DeskStyleChip } from '../skills/DeskStyleChip'
+import { DistilDialog } from '../skills/DistilDialog'
+import { HomeComposer } from '../skills/HomeComposer'
+import { SkillSheet } from '../skills/SkillSheet'
+import { SkillsProvider } from '../skills/SkillsProvider'
+import { UploadStyleCard } from '../skills/UploadStyleCard'
 
 /** What the last request did, and whether one is in flight. */
 interface ActionState {
@@ -94,13 +102,25 @@ const IDLE: ActionState = { granting: false, rendering: false, selecting: false,
 
 export function Workbench(): JSX.Element {
   const { reads, readAgain, readCycle } = useWorkbench(api)
-  const round = useReviewRound()
+  /** The project the reader entered from its card; null is the newest round. */
+  const [entered, setEntered] = useState<WorkbenchRound | null>(null)
+  const round = useReviewRound(entered)
+  /** The question in the composer, held here so the prompt chips can fill it. */
+  const [question, setQuestion] = useState('')
   const screen = useScreen()
   const session = useAccountOptional()
   const [action, setAction] = useState<ActionState>(IDLE)
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
   const [sheetOpen, setSheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** What a failed Skills list read said; the frame's notice draws it. */
+  const [skillsNotice, setSkillsNotice] = useState<string | null>(null)
+  /** The conversation the rail opened or the composer started, by id. */
+  const [openedConversation, setOpenedConversation] = useState<string | null>(null)
+  /** Moves whenever a conversation is opened or started, so the rail reads again. */
+  const [conversationCycle, setConversationCycle] = useState(0)
+  /** Where the Skills library leaves the way to put its own overlays away. */
+  const closeSkills = useRef<(() => void) | null>(null)
   const recordButton = useRef<HTMLButtonElement | null>(null)
 
   const closeSheet = useCallback((): void => {
@@ -129,6 +149,31 @@ export function Workbench(): JSX.Element {
 
   const onOpenLearning = useCallback((): void => {
     navigate('learning')
+  }, [])
+
+  const onEnterProject = useCallback((card: ProjectCard): void => {
+    const latest = card.latest_round
+    if (latest === null) {
+      // A project with no round has nothing to review yet: the import
+      // screen is where a version of it is brought in.
+      navigate('import')
+      return
+    }
+    // The frame addresses that project and version from here on, and the
+    // overlays and the conversation that belonged to the last one go.
+    closeSkills.current?.()
+    setOpenedConversation(null)
+    setEntered({
+      projectId: card.project_id,
+      versionId: latest.version_id,
+      createdAt: latest.created_at,
+    })
+    navigate('review')
+  }, [])
+
+  const onConversation = useCallback((conversationId: string): void => {
+    setOpenedConversation(conversationId)
+    setConversationCycle((current) => current + 1)
   }, [])
 
   const onOpenManuscripts = useCallback((): void => {
@@ -249,134 +294,177 @@ export function Workbench(): JSX.Element {
   }
 
   return (
-    <main className="workbench">
-      <TopBar
-        tasks={reads.tasks}
-        boundTaskId={boundTaskId}
-        openTitle={task?.title ?? null}
-        openFact={openFact}
-        plan={reads.plan.data}
-        state={reads.state.data}
-        round={standing}
-        selecting={action.selecting}
-        onSelectTask={onSelectTask}
-        onOpenPhase={onOpenPhase}
-        onOpenScreen={onOpenScreen}
-        sheetOpen={sheetOpen}
-        onToggleSheet={() => {
-          // **One overlay at a time.** The sheet and the popover both hang
-          // from the top bar's right edge, and opening one over the other
-          // drew the popover on top of the sheet — two panels stacked, with
-          // the sheet's tabs underneath unreachable. A reader who asks for
-          // one is asking for the other to go.
-          setSettingsOpen(false)
-          setSheetOpen((current) => !current)
-        }}
-        settingsOpen={settingsOpen}
-        onToggleSettings={() => {
-          setSheetOpen(false)
-          setSettingsOpen((current) => !current)
-        }}
-        onOpenAccountMenu={() => {
-          // The account menu is the third overlay the top bar opens, and the
-          // frame opens one at a time.
-          setSheetOpen(false)
-          setSettingsOpen(false)
-        }}
-        recordButton={recordButton}
-      />
-
-      {reads.health.error !== null ? (
-        <p className="workbench__notice" role="status">
-          {TEXT.frame.serviceUnanswered}
-          {reads.health.error.message}
-        </p>
-      ) : null}
-      {action.refusal !== null ? (
-        <p className="workbench__notice workbench__notice--refusal" role="status">
-          {TEXT.frame.serviceRefused}
-          {action.refusal}
-        </p>
-      ) : null}
-
-      <div className="workbench__area" inert={session?.expired === true}>
-        {screen === 'review' ? (
-          <ReviewDeskView
-            round={round}
-            authorisation={suggestionAuthorisation(reads.authorisation.data)}
-            onOpenApply={onOpenApply}
-          />
-        ) : screen === 'apply' ? (
-          <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
-        ) : screen === 'import' ? (
-          <ImportView />
-        ) : (
-          <ManuscriptListView
-            round={round}
-            plan={reads.plan}
-            state={reads.state}
-            health={reads.health}
-            tasks={reads.tasks}
-            selecting={action.selecting}
-            onSelectTask={onSelectTask}
-            onOpenReview={onOpenReview}
-            onOpenApply={onOpenApply}
-            onOpenLearning={onOpenLearning}
-          />
-        )}
-      </div>
-
-      {sheetOpen ? (
-        <RecordSheet
-          onClose={closeSheet}
-          events={boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
-          plan={
-            <>
-              <PlanView plan={reads.plan} />
-              <StepsView steps={reads.steps} />
-            </>
-          }
-          artefacts={
-            <>
-              <SourcesView sources={reads.sources} />
-              <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
-              <p className="workbench__actions">
-                <button
-                  className="button"
-                  type="button"
-                  disabled={action.rendering}
-                  onClick={onRenderReport}
-                >
-                  {action.rendering ? TEXT.frame.renderingReport : TEXT.frame.renderReport}
-                </button>
-              </p>
-              <ArtefactsView artifacts={reads.artifacts} />
-              <VersionSelect artifacts={reads.artifacts} />
-              <RevisionsView artifacts={reads.artifacts} />
-              <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
-            </>
-          }
-          approvals={
-            <>
-              <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
-              <FigureView sources={reads.sources} onChanged={readAgain} />
-            </>
-          }
-        >
-          <footer className="workbench__footer">
-            <p>{TEXT.frame.readAgain}</p>
-          </footer>
-        </RecordSheet>
-      ) : null}
-
-      {settingsOpen ? (
-        <SettingsPopover
-          onClose={() => {
+    <SkillsProvider
+      round={round}
+      onReadFailed={(message) => {
+        setSkillsNotice(message)
+      }}
+      onOverlayOpen={() => {
+        setSheetOpen(false)
+        setSettingsOpen(false)
+      }}
+      closeRef={closeSkills}
+    >
+      <main className="workbench">
+        <TopBar
+          tasks={reads.tasks}
+          boundTaskId={boundTaskId}
+          openTitle={task?.title ?? null}
+          openFact={openFact}
+          plan={reads.plan.data}
+          state={reads.state.data}
+          round={standing}
+          selecting={action.selecting}
+          onSelectTask={onSelectTask}
+          onOpenPhase={onOpenPhase}
+          onOpenScreen={onOpenScreen}
+          sheetOpen={sheetOpen}
+          onToggleSheet={() => {
+            // **One overlay at a time.** The sheet and the popover both hang
+            // from the top bar's right edge, and opening one over the other
+            // drew the popover on top of the sheet — two panels stacked, with
+            // the sheet's tabs underneath unreachable. A reader who asks for
+            // one is asking for the other to go.
             setSettingsOpen(false)
+            closeSkills.current?.()
+            setSheetOpen((current) => !current)
           }}
-          externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
+          settingsOpen={settingsOpen}
+          onToggleSettings={() => {
+            setSheetOpen(false)
+            closeSkills.current?.()
+            setSettingsOpen((current) => !current)
+          }}
+          onOpenAccountMenu={() => {
+            // The account menu is the third overlay the top bar opens, and the
+            // frame opens one at a time.
+            setSheetOpen(false)
+            setSettingsOpen(false)
+            closeSkills.current?.()
+          }}
+          recordButton={recordButton}
+          deskStyle={screen === 'review' ? <DeskStyleChip /> : null}
         />
-      ) : null}
-    </main>
+
+        {reads.health.error !== null ? (
+          <p className="workbench__notice" role="status">
+            {TEXT.frame.serviceUnanswered}
+            {reads.health.error.message}
+          </p>
+        ) : null}
+        {action.refusal !== null ? (
+          <p className="workbench__notice workbench__notice--refusal" role="status">
+            {TEXT.frame.serviceRefused}
+            {action.refusal}
+          </p>
+        ) : null}
+        {skillsNotice !== null ? (
+          <p className="workbench__notice" role="status">
+            {TEXT.frame.serviceUnanswered}
+            {skillsNotice}
+          </p>
+        ) : null}
+
+        <div className="workbench__area" inert={session?.expired === true}>
+          {screen === 'review' ? (
+            <ReviewDeskView
+              round={round}
+              authorisation={suggestionAuthorisation(reads.authorisation.data)}
+              onOpenApply={onOpenApply}
+            />
+          ) : screen === 'apply' ? (
+            <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
+          ) : screen === 'import' ? (
+            <ImportView>
+              <UploadStyleCard />
+            </ImportView>
+          ) : (
+            <div className="home">
+              <aside className="home__side">
+                <HomeRail
+                  openedConversation={openedConversation}
+                  refresh={conversationCycle}
+                  onOpenConversation={setOpenedConversation}
+                  onNewProject={() => {
+                    onOpenScreen('import')
+                  }}
+                  onOpenLearning={onOpenLearning}
+                  onOpenSettings={() => {
+                    // The frame opens one overlay at a time (see the top bar).
+                    setSheetOpen(false)
+                    closeSkills.current?.()
+                    setSettingsOpen((current) => !current)
+                  }}
+                />
+              </aside>
+              <div className="home__main">
+                <h1 className="home__greeting">{TEXT.home.greeting}</h1>
+                <HomeComposer
+                  opened={openedConversation}
+                  onConversation={onConversation}
+                  question={{ text: question, onChange: setQuestion }}
+                />
+                <HomeProjects onPrompt={setQuestion} onEnter={onEnterProject} />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <SkillSheet />
+        <DistilDialog />
+
+        {sheetOpen ? (
+          <RecordSheet
+            onClose={closeSheet}
+            events={boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
+            plan={
+              <>
+                <PlanView plan={reads.plan} />
+                <StepsView steps={reads.steps} />
+              </>
+            }
+            artefacts={
+              <>
+                <SourcesView sources={reads.sources} />
+                <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
+                <p className="workbench__actions">
+                  <button
+                    className="button"
+                    type="button"
+                    disabled={action.rendering}
+                    onClick={onRenderReport}
+                  >
+                    {action.rendering ? TEXT.frame.renderingReport : TEXT.frame.renderReport}
+                  </button>
+                </p>
+                <ArtefactsView artifacts={reads.artifacts} />
+                <VersionSelect artifacts={reads.artifacts} />
+                <RevisionsView artifacts={reads.artifacts} />
+                <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
+              </>
+            }
+            approvals={
+              <>
+                <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
+                <FigureView sources={reads.sources} onChanged={readAgain} />
+              </>
+            }
+          >
+            <footer className="workbench__footer">
+              <p>{TEXT.frame.readAgain}</p>
+            </footer>
+          </RecordSheet>
+        ) : null}
+
+        {settingsOpen ? (
+          <SettingsPopover
+            onClose={() => {
+              setSettingsOpen(false)
+            }}
+            externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
+          />
+        ) : null}
+      </main>
+    </SkillsProvider>
   )
 }

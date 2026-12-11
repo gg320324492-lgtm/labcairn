@@ -101,7 +101,57 @@ export const API_PATHS = {
   guidanceRulePublish: '/guidance/rules/{rule_id}/publish',
   /** The retraction of one rule's sharing, leaving the rule standing. */
   guidanceRuleRetract: '/guidance/rules/{rule_id}/retract',
+  /** The signed-in organization's Skills library. */
+  skills: '/skills',
+  /** One skill, by the id a round selects. */
+  skillDetail: '/skills/{skill_id}',
+  /** Archiving one skill: a change, so the token covers it. */
+  skillArchive: '/skills/{skill_id}/archive',
+  /** The style one round selects, and the way to clear it. */
+  roundSkill: '/review/round/skill',
+  /** Every paper project as the home's project list draws it. */
+  projectCards: '/projects/cards',
+  /** Whether the workspace configures a model a conversation can talk to. */
+  agentConfiguration: '/agent/configuration',
+  /** The conversations this workspace holds, and where one is opened. */
+  conversations: '/conversations',
+  /** One conversation, with the turns it holds. */
+  conversationDetail: '/conversations/{conversation_id}',
+  /** One conversation's turns. */
+  conversationMessages: '/conversations/{conversation_id}/messages',
 } as const
+
+/** One skill, addressed by the id a round selects. */
+export function skillDetailPath(skillId: string): string {
+  return API_PATHS.skillDetail.replace('{skill_id}', encodeURIComponent(skillId))
+}
+
+/** One skill's archive, addressed the same way its detail is. */
+export function skillArchivePath(skillId: string): string {
+  return API_PATHS.skillArchive.replace('{skill_id}', encodeURIComponent(skillId))
+}
+
+/** The round whose selection is cleared, addressed by its two names. */
+export function roundSkillClearPath(projectId: string, versionId: string): string {
+  const query = new URLSearchParams({ project_id: projectId, version_id: versionId })
+  return `${API_PATHS.roundSkill}?${query.toString()}`
+}
+
+/** One conversation, addressed by its id. */
+export function conversationDetailPath(conversationId: string): string {
+  return API_PATHS.conversationDetail.replace(
+    '{conversation_id}',
+    encodeURIComponent(conversationId),
+  )
+}
+
+/** One conversation's turns, addressed by the conversation's id. */
+export function conversationMessagesPath(conversationId: string): string {
+  return API_PATHS.conversationMessages.replace(
+    '{conversation_id}',
+    encodeURIComponent(conversationId),
+  )
+}
 
 /** One review round's opinions, addressed by the round's two names. */
 export function reviewOpinionsPath(projectId: string, versionId: string): string {

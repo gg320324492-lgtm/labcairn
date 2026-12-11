@@ -115,11 +115,21 @@ const UNREAD: RoundAnswer = {
  * known before they are asked for. One effect, four requests, one state
  * update: the screen renders the whole answer at once rather than four
  * times on the way in.
+ *
+ * **A round the reader entered is the one addressed.** `entered` is the
+ * project and version a card named; the frame reads that round's opinions,
+ * manuscript and current state. With nothing entered, the newest round the
+ * service names is the one, as before. The entered round is the service's
+ * own — its card came from the service's listing — so it is never the
+ * sample.
  */
-export function useReviewRound(): ReviewRound {
+export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRound {
   const [answer, setAnswer] = useState<RoundAnswer>(UNREAD)
   const [actions, setActions] = useState<readonly DeskAction[]>([])
   const [cycle, setCycle] = useState(0)
+  const enteredProject = entered?.projectId ?? null
+  const enteredVersion = entered?.versionId ?? null
+  const enteredAt = entered?.createdAt ?? ''
 
   const readAgain = useCallback((): void => {
     setCycle((current) => current + 1)
@@ -128,7 +138,18 @@ export function useReviewRound(): ReviewRound {
   useEffect(() => {
     let live = true
     const load = async (): Promise<void> => {
-      const roundRead = await readWorkbenchRound()
+      const roundRead =
+        enteredProject === null || enteredVersion === null
+          ? await readWorkbenchRound()
+          : {
+              round: {
+                projectId: enteredProject,
+                versionId: enteredVersion,
+                createdAt: enteredAt,
+              },
+              fromService: true,
+              roundsAnswered: true,
+            }
       if (!live) {
         return
       }
@@ -156,7 +177,7 @@ export function useReviewRound(): ReviewRound {
     return () => {
       live = false
     }
-  }, [cycle])
+  }, [cycle, enteredProject, enteredVersion, enteredAt])
 
   return { ...answer, actions, setActions, readAgain }
 }

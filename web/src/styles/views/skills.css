@@ -1,0 +1,860 @@
+/* The Skills library's surfaces: the home's styles rail, the detail sheet,
+ * the distil dialog, the upload card, the composer's chip and popover, and
+ * the review desk's chip.
+ *
+ * The design is `docs/design/skills-library-2026-12-10.md` and the approved
+ * prototype of 2026-12-10; the values are the prototype's own, transcribed
+ * onto the token layer this tree holds. The tree's design-system guard reads
+ * every declaration here: colour, spacing and type come from declared tokens,
+ * and every class below is one the markup draws. The colour roles are the
+ * `--accounts-*` tokens' own — the prototype's palette — and nothing here
+ * names a colour.
+ */
+
+/* --- the rail's styles group --------------------------------------------- */
+
+.skills-side {
+  min-width: 0;
+}
+
+.skills-side__title {
+  display: flex;
+  align-items: center;
+  margin: 0 0 var(--labcairn-space-3);
+  padding: 0 var(--labcairn-space-3);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+}
+
+.skills-side__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--skills-radius-add);
+  background: transparent;
+  color: var(--accounts-ink-3);
+  font: inherit;
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.skills-side__add .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.skills-side__add:hover:not(:disabled) {
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink-2);
+}
+
+.skills-side__add:disabled {
+  cursor: default;
+}
+
+.skills-side__row .skills-chip--warn {
+  margin-left: auto;
+}
+
+.skills-side__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skills-side__row {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  width: 100%;
+  padding: var(--skills-space-7) var(--labcairn-space-4);
+  border: 0;
+  border-radius: var(--accounts-radius-control);
+  background: transparent;
+  color: var(--accounts-ink-2);
+  font: inherit;
+  font-size: var(--labcairn-text-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.skills-side__row .icon {
+  color: var(--accounts-ink-3);
+}
+
+.skills-side__row:hover {
+  background: var(--accounts-fill);
+}
+
+.skills-side__row--active,
+.skills-side__row--active:hover {
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+  font-weight: 600;
+}
+
+.skills-side__row--active .icon {
+  color: var(--accounts-accent-ink);
+}
+
+.skills-side__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skills-side__fact {
+  margin-left: auto;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.skills-side__hint {
+  margin: 0;
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-fine);
+  line-height: 1.55;
+}
+
+.skills-side__hint b {
+  color: var(--accounts-ink-2);
+  font-weight: 600;
+}
+
+/* --- the chips and the buttons every surface shares ---------------------- */
+
+.skills-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+  padding: var(--labcairn-space-1) var(--accounts-space-10);
+  border: 1px solid var(--accounts-line-2);
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.skills-chip--accent,
+.skills-chip--style {
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+}
+
+.skills-chip--ok {
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
+}
+
+.skills-chip--warn {
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+}
+
+.skills-chip--soft {
+  background: transparent;
+}
+
+button.skills-chip {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.skills-chip .icon {
+  width: 13px;
+  height: 13px;
+}
+
+button.skills-chip:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.skills-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-3);
+  min-height: 34px;
+  padding: var(--labcairn-space-2) var(--accounts-space-14);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-ui);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.skills-btn--primary {
+  border-color: var(--accounts-accent);
+  background: var(--accounts-accent);
+  color: var(--accounts-on-accent);
+  font-weight: 600;
+}
+
+.skills-btn:disabled {
+  border-color: var(--accounts-line);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-3);
+  cursor: not-allowed;
+}
+
+.skills-btn:focus-visible,
+button.skills-chip:focus-visible,
+.skills-side__add:focus-visible,
+.skills-side__row:focus-visible,
+.skills-desk-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}
+
+/* --- the detail sheet ---------------------------------------------------- */
+
+.skills-sheet {
+  position: absolute;
+  /* The frame's top bar owns the first 56px; the sheet starts under it. */
+  top: var(--labcairn-topbar-height);
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100vw);
+  border-left: 1px solid var(--accounts-line);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-sheet);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-5);
+  padding: var(--labcairn-space-6) var(--labcairn-space-6b) var(--labcairn-space-5);
+}
+
+.skills-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  min-width: 0;
+}
+
+.skills-sheet__name {
+  font-family: var(--skills-font-mono);
+  font-size: var(--labcairn-text-code);
+  font-weight: 700;
+}
+
+.skills-sheet__body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--accounts-space-22) var(--accounts-space-14);
+  overflow-y: auto;
+}
+
+.skills-sheet__status {
+  margin: 0;
+  padding: var(--labcairn-space-6) var(--accounts-space-22);
+  color: var(--accounts-ink-2);
+}
+
+.skills-sheet__banner {
+  margin: 0 0 var(--labcairn-space-5);
+  padding: var(--skills-space-9) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--labcairn-space-4);
+  margin-bottom: var(--accounts-space-10);
+}
+
+.skills-stat {
+  padding: var(--skills-space-7) var(--accounts-space-10);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-fill);
+}
+
+.skills-stat__value {
+  display: block;
+  font-size: var(--skills-text-figure);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.skills-stat__label {
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-micro);
+}
+
+.skills-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--labcairn-space-7);
+}
+
+.skills-family {
+  margin: 0 0 var(--accounts-space-10);
+}
+
+.skills-family__title {
+  margin: 0 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-caption);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-family__unit {
+  margin-left: var(--labcairn-space-3);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-micro);
+  font-weight: 400;
+}
+
+.skills-bars {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr) 2.6em;
+  align-items: center;
+  gap: var(--labcairn-space-1) var(--accounts-space-10);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-bars + .skills-bars {
+  margin-top: var(--skills-space-2);
+}
+
+.skills-bars__count {
+  color: var(--accounts-ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.skills-bars__track {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--accounts-fill-2);
+}
+
+.skills-bars__svg {
+  display: block;
+  width: 100%;
+  height: 8px;
+}
+
+.skills-bars__fill {
+  fill: var(--accounts-accent);
+}
+
+.skills-prov {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin: 0 0 var(--accounts-space-10);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-prov__label {
+  color: var(--accounts-ink-2);
+  font-weight: 600;
+}
+
+.skills-prov__note {
+  color: var(--accounts-ink-3);
+}
+
+.skills-prompt__title {
+  margin: 0 0 var(--accounts-space-5);
+  font-size: var(--labcairn-text-caption);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-prompt__box {
+  margin: 0 0 var(--accounts-space-10);
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-prompt);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.skills-guard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--labcairn-space-4);
+  margin: 0;
+  padding: var(--skills-space-9) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-sheet__refusal {
+  margin: 0;
+  padding: var(--labcairn-space-3) var(--accounts-space-22);
+  border-top: 1px solid var(--accounts-danger-line);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-sheet__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-5) var(--accounts-space-22);
+  border-top: 1px solid var(--accounts-line);
+}
+
+.skills-sheet__spacer {
+  flex: 1;
+}
+
+/* The note beside the footer actions. The prototype paints it as a caution
+ * box — its own `.note` rule reaches the footer — and the approved shot
+ * shows that box, so it is drawn here on purpose rather than by accident. */
+.skills-sheet__note {
+  padding: var(--accounts-space-14) var(--accounts-space-18);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+}
+
+/* --- the distil dialog --------------------------------------------------- */
+
+.skills-modal {
+  position: absolute;
+  top: var(--labcairn-topbar-height);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: var(--labcairn-space-10);
+  background: var(--skills-scrim);
+}
+
+.skills-dialog {
+  width: min(560px, 100%);
+  padding: var(--labcairn-space-6b) var(--accounts-space-22);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-popover);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-sheet);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-dialog__title {
+  margin: 0 0 var(--labcairn-space-2);
+  font-size: var(--skills-text-figure);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-dialog__lead {
+  margin: 0 0 var(--labcairn-space-5);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-dialog__heading {
+  margin: var(--accounts-space-14) 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-caption);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--labcairn-space-4);
+  margin-top: var(--labcairn-space-6);
+}
+
+.skills-field {
+  display: block;
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--accounts-space-10);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-mono);
+  font-size: var(--labcairn-text-caption);
+}
+
+.skills-field::placeholder {
+  color: var(--accounts-ink-3);
+}
+
+.skills-field--error {
+  border-color: var(--accounts-danger);
+}
+
+.skills-field:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}
+
+.skills-hint {
+  margin: var(--labcairn-space-3) 0 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  line-height: 1.55;
+}
+
+.skills-hint code {
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-micro);
+}
+
+.skills-hint--error {
+  color: var(--accounts-danger);
+}
+
+.skills-refusal {
+  margin: var(--labcairn-space-3) 0 0;
+  color: var(--accounts-danger);
+  font-size: var(--skills-text-fine);
+}
+
+/* --- the picker's rows --------------------------------------------------- */
+
+.skills-picker {
+  min-width: 0;
+}
+
+.skills-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--accounts-space-10);
+  margin-bottom: var(--labcairn-space-3);
+  padding: var(--labcairn-space-4) var(--accounts-space-10);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: transparent;
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-caption);
+  cursor: pointer;
+}
+
+.skills-pick:hover {
+  background: var(--accounts-fill);
+}
+
+.skills-pick--on,
+.skills-pick--on:hover {
+  border-color: var(--accounts-accent);
+  background: var(--accounts-accent-wash);
+}
+
+.skills-pick--off,
+.skills-pick--off:hover {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.skills-pick:focus-within {
+  box-shadow: var(--accounts-focus);
+}
+
+.skills-pick__control {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1.5px solid var(--accounts-control);
+  background: var(--accounts-surface);
+  appearance: none;
+  cursor: inherit;
+}
+
+.skills-pick__control--radio {
+  border-radius: 50%;
+}
+
+.skills-pick__control--box {
+  border-radius: var(--labcairn-radius-sm);
+}
+
+.skills-pick__control--radio:checked {
+  border-color: var(--accounts-accent);
+  background: radial-gradient(circle, var(--accounts-accent) 0 4px, transparent 4.5px);
+}
+
+.skills-pick__control--box:checked {
+  border-color: var(--accounts-accent);
+  background: var(--accounts-accent);
+}
+
+.skills-pick__control:focus-visible {
+  outline: none;
+}
+
+.skills-pick__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skills-pick__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skills-pick__name code {
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-pick__fact {
+  margin-left: auto;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  white-space: nowrap;
+}
+
+/* --- the choice at upload ------------------------------------------------ */
+
+.skills-upload {
+  margin: 0 0 var(--labcairn-space-5);
+  padding: var(--labcairn-space-6) var(--accounts-space-18);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-upload__title {
+  margin: 0 0 var(--labcairn-space-1);
+  font-size: var(--labcairn-text-base);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-upload__lead {
+  margin: 0 0 var(--accounts-space-10);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-fine);
+}
+
+/* --- the composer, its style chip and the popover ------------------------ */
+
+.skills-composer {
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-composer--off {
+  background: var(--accounts-fill);
+}
+
+.skills-composer__input {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: var(--accounts-space-14) var(--labcairn-space-6) var(--labcairn-space-4);
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--accounts-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-body);
+  line-height: 1.6;
+}
+
+.skills-composer__input::placeholder {
+  color: var(--accounts-ink-3);
+}
+
+.skills-composer--off .skills-composer__input {
+  color: var(--accounts-ink-3);
+}
+
+.skills-composer:has(.skills-composer__input:focus-visible) {
+  box-shadow: var(--accounts-focus);
+}
+
+.skills-composer__row {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-3) var(--labcairn-space-5) var(--accounts-space-10)
+    var(--labcairn-space-6);
+}
+
+.skills-composer__spacer {
+  flex: 1;
+}
+
+.skills-composer__style {
+  position: relative;
+}
+
+.skills-composer__note {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin: 0;
+  padding: var(--labcairn-space-4) var(--labcairn-space-6);
+  border-top: 1px solid var(--accounts-line);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+}
+
+.skills-popover {
+  position: absolute;
+  top: calc(100% + var(--labcairn-space-2));
+  left: -36px;
+  z-index: 5;
+  width: 400px;
+  padding: var(--accounts-space-10);
+  border: 1px solid var(--accounts-line-2);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-sheet);
+  color: var(--accounts-ink);
+}
+
+.skills-popover__title {
+  margin: var(--labcairn-space-1) var(--labcairn-space-2) var(--labcairn-space-4);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.skills-popover__foot {
+  margin: var(--labcairn-space-4) var(--labcairn-space-2) var(--labcairn-space-1);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-micro);
+  line-height: 1.5;
+}
+
+.skills-turn {
+  margin-top: var(--labcairn-space-4);
+  color: var(--accounts-ink-2);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-turn__who {
+  margin: 0 0 var(--labcairn-space-1);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.skills-turn__text,
+.skills-turn__note {
+  margin: 0;
+}
+
+.skills-turn__note {
+  margin-top: var(--labcairn-space-1);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+}
+
+/* --- the review desk's chip ---------------------------------------------- */
+
+.skills-desk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--accounts-space-5);
+  height: 24px;
+  padding: 0 var(--accounts-space-10);
+  border: 1px solid var(--accounts-accent-line);
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+  font: inherit;
+  font-size: var(--skills-text-micro);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.skills-desk-chip:hover {
+  border-color: var(--accounts-accent);
+}
+
+.skills-desk-chip__name {
+  background: transparent;
+  color: inherit;
+  font-family: var(--skills-font-mono);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 400;
+}

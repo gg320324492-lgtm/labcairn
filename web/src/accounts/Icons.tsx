@@ -1,11 +1,12 @@
 /**
- * The account surfaces' inline drawings.
+ * The interface's inline drawings.
  *
  * Sixteen-pixel line drawings on a twenty-unit grid, drawn in the current
- * ink, with no fill and no image: the same shapes the approved prototype
- * draws, so a notice's mark, a rule's tick and the password reveal are the
- * same pictures in the product as in the design. They are hidden from
- * assistive technology; the words beside them are what a reader is told.
+ * ink, with no fill and no image: the same shapes the approved prototypes
+ * draw, so a notice's mark, a rule's tick, a skill's pen and the password
+ * reveal are the same pictures in the product as in the designs. They are
+ * hidden from assistive technology; the words beside them are what a reader
+ * is told.
  */
 
 import type { JSX } from 'react'
@@ -43,6 +44,60 @@ const SHAPES = {
   ),
   exit: <path d="M12 4H5.5v12H12M9 10h7.5M14 7l2.5 3-2.5 3" />,
   back: <path d="M12 5l-5 5 5 5" />,
+  plus: <path d="M10 4.5v11M4.5 10h11" />,
+  pen: (
+    <>
+      <path d="M4 16l1-4 8.5-8.5 3 3L8 15z" />
+      <path d="M11.5 5.5l3 3" />
+    </>
+  ),
+  archive: (
+    <>
+      <path d="M4 6h12v3H4z" />
+      <path d="M5.5 9v6.5h9V9M8.5 12h3" />
+    </>
+  ),
+  shield: <path d="M10 3.5 15.5 5.5v4.2c0 3-2.3 5.3-5.5 6.3-3.2-1-5.5-3.3-5.5-6.3V5.5z" />,
+  send: <path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" />,
+  file: (
+    <>
+      <path d="M6 3h5.5L15 6.5V17H6z" />
+      <path d="M11.5 3v3.5H15" />
+    </>
+  ),
+  chat: <path d="M4 5h12v8.5H9l-3.5 3v-3H4z" />,
+  half: (
+    <>
+      <circle cx="10" cy="10" r="6.5" />
+      <path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  question: (
+    <>
+      <circle cx="10" cy="10" r="6.5" />
+      <path d="M8.2 8.3a1.9 1.9 0 1 1 2.6 1.8c-.5.3-.8.6-.8 1.2" />
+      <path d="M10 13.6v.1" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="10" cy="5.5" rx="5.5" ry="2.3" />
+      <path d="M4.5 5.5v9c0 1.3 2.5 2.3 5.5 2.3s5.5-1 5.5-2.3v-9" />
+      <path d="M4.5 10c0 1.3 2.5 2.3 5.5 2.3s5.5-1 5.5-2.3" />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M4 4.5h4.5A1.5 1.5 0 0 1 10 6v10a1.5 1.5 0 0 0-1.5-1.5H4z" />
+      <path d="M16 4.5h-4.5A1.5 1.5 0 0 0 10 6v10a1.5 1.5 0 0 1 1.5-1.5H16z" />
+    </>
+  ),
+  cog: (
+    <>
+      <circle cx="10" cy="10" r="2.6" />
+      <path d="M10 2.8v1.9M10 15.3v1.9M2.8 10h1.9M15.3 10h1.9M4.9 4.9l1.3 1.3M13.8 13.8l1.3 1.3M4.9 15.1l1.3-1.3M13.8 6.2l1.3-1.3" />
+    </>
+  ),
   ring: <circle cx="10" cy="10" r="6.5" />,
   dot: <circle cx="10" cy="10" r="5" fill="currentColor" stroke="none" />,
 } as const

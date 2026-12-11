@@ -1598,8 +1598,6 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/views/EventsView.tsx": 4,
     "web/src/views/ImportView.test.tsx": 4,
     "web/src/views/ImportView.tsx": 5,
-    "web/src/views/ManuscriptListView.test.tsx": 6,
-    "web/src/views/ManuscriptListView.tsx": 4,
     "web/src/views/Panel.tsx": 4,
     "web/src/views/ReviewDeskView.tsx": 2,
     "web/src/views/ReviewDeskView.outline.test.tsx": 4,

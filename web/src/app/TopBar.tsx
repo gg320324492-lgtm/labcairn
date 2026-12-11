@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useId, useRef, useState } from 'react'
-import type { JSX, RefObject } from 'react'
+import type { JSX, ReactNode, RefObject } from 'react'
 
 import type { Task, TaskPlan, TaskState } from '../api/generated'
 import type { ApiRead } from './useWorkbench'
@@ -119,6 +119,8 @@ export interface TopBarProps {
   readonly recordButton: RefObject<HTMLButtonElement | null>
   /** The account menu is opening: the frame closes its own overlays. */
   readonly onOpenAccountMenu: () => void
+  /** The review desk's style chip, drawn first in the right region. */
+  readonly deskStyle?: ReactNode | null
 }
 
 /** The open manuscript's name, and the list it opens. */
@@ -250,6 +252,7 @@ export function TopBar({
   onToggleSettings,
   recordButton,
   onOpenAccountMenu,
+  deskStyle,
 }: TopBarProps): JSX.Element {
   return (
     <header className="top-bar">
@@ -267,6 +270,7 @@ export function TopBar({
       </div>
       <StageFeedbackBar plan={plan} state={state} round={round} onOpenPhase={onOpenPhase} />
       <div className="top-bar__right">
+        {deskStyle}
         <Chip onOpen={onOpenAccountMenu} />
         <button
           type="button"

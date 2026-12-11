@@ -86,7 +86,9 @@ describe('a page with no shell bridge', () => {
     expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.waiting)
     expect(stateOf(TEXT.import.steps.parse.name)).toBe(TEXT.import.state.service)
     expect(stateOf(TEXT.import.steps.locate.name)).toBe(TEXT.import.state.service)
-    expect(screen.getByText(TEXT.import.whereNotYet)).toBeInTheDocument()
+    // Nothing has been copied, so the step names no place; the word beside
+    // it says it is waiting.
+    expect(screen.queryByText(TEXT.import.whereNotYet)).toBeNull()
     expect(screen.getByText(TEXT.import.serviceSteps)).toBeInTheDocument()
   })
 

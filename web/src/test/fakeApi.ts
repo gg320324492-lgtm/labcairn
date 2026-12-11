@@ -18,6 +18,7 @@
  */
 
 import type {
+  AgentConfiguration,
   AnalysisBody,
   Approval,
   ApprovalBody,
@@ -25,6 +26,14 @@ import type {
   ApprovalRequested,
   ArtifactReceipt,
   ArtifactView,
+  ConversationListed,
+  ConversationMessage,
+  ConversationMessageBody,
+  ConversationRead,
+  ConversationStarted,
+  ConversationStartBody,
+  ConversationTurn,
+  DistilSkillBody,
   Event,
   EventStreamPage,
   EvidenceRecord,
@@ -42,6 +51,7 @@ import type {
   MeetingTextIngested,
   PptDeckIngested,
   PptHit,
+  ProjectCard,
   ProjectGraph,
   ProposalAcceptanceBody,
   ProposalSettled,
@@ -55,8 +65,12 @@ import type {
   ReviewRoundListed,
   ReviewSuggestRun,
   RoundQualityReport,
+  RoundSkillBody,
+  RoundSkillSelection,
   Selection,
   SessionInfo,
+  SkillDetail,
+  SkillSummary,
   Source,
   SourceView,
   Task,
@@ -207,6 +221,14 @@ export interface FakeApiState {
   interrupted: InterruptedPublication
   /** The pilot's issues, as the listing route serves them. */
   issues: IssueData[]
+  /** The signed-in organization's Skills library, as `GET /skills` serves it. */
+  skills: SkillSummary[]
+  /** Each skill's detail, keyed by the id the listing named. */
+  skillDetails: Record<string, SkillDetail>
+  /** Every paper project as the home's cards draw it. */
+  projectCards: ProjectCard[]
+  /** Whether the workspace configures a model a conversation can talk to. */
+  agentConfiguration: AgentConfiguration
 }
 
 /** The task the fake service is bound to. */
@@ -899,6 +921,225 @@ export function issuesFixture(): IssueData[] {
   ]
 }
 
+/** One label of a closed vocabulary, with its count. */
+function skillCount(label: string, count: number) {
+  return { label, count }
+}
+
+/** The whole vocabulary of a family, with the counts a fixture sets. */
+function skillFamily(labels: readonly string[], counts: Readonly<Record<string, number>>) {
+  return labels.map((label) => skillCount(label, counts[label] ?? 0))
+}
+
+const EDIT_KINDS = ['insert', 'delete', 'move'] as const
+const PHRASING_MOVES = ['add', 'cut', 'compress', 'expand', 'reword', 'reorder'] as const
+const DECISION_PATTERNS = [
+  'verdict_accepted',
+  'verdict_partly_accepted',
+  'verdict_rejected',
+  'verdict_pending',
+  'response_addressed',
+  'response_partially_addressed',
+  'response_not_addressed',
+  'response_pending',
+  'undecided',
+] as const
+
+/** An active skill, `advisor-2`, distilled from two papers. */
+export const SKILL_ACTIVE_ID = 'skill-advisor-2'
+
+/**
+ * The organization the fake's skills belong to.
+ *
+ * A test that changes this on the detail map makes the read answer
+ * `skill_not_found`: an id this organization does not hold is answered the
+ * same way as an id nobody holds, which is what "another organization's
+ * skill" looks like to the client.
+ */
+export const SKILL_ORGANIZATION_ID = 'org-core'
+
+/** The active skill's detail, as `GET /skills/{id}` serves it. */
+export function activeSkillDetail(): SkillDetail {
+  return {
+    skill_id: SKILL_ACTIVE_ID,
+    organization_id: SKILL_ORGANIZATION_ID,
+    display_name: 'advisor-2',
+    version: 2,
+    status: 'active',
+    source_project_count: 2,
+    source_version_count: 5,
+    feedback_event_count: 41,
+    revision_event_count: 208,
+    decision_count: 33,
+    edit_action_count: 120,
+    selected_round_count: 3,
+    created_at: '2026-11-28T09:00:00+00:00',
+    archived_at: null,
+    edit_kinds: skillFamily(EDIT_KINDS, { insert: 132, delete: 54, move: 22 }),
+    phrasing_moves: skillFamily(PHRASING_MOVES, {
+      add: 61,
+      cut: 28,
+      compress: 19,
+      expand: 12,
+      reword: 35,
+      reorder: 0,
+    }),
+    decision_patterns: skillFamily(DECISION_PATTERNS, {
+      verdict_accepted: 18,
+      verdict_partly_accepted: 7,
+      verdict_rejected: 4,
+      verdict_pending: 2,
+      response_addressed: 9,
+      response_partially_addressed: 3,
+      response_not_addressed: 1,
+      response_pending: 1,
+      undecided: 2,
+    }),
+    unplaced_change_count: 6,
+    provenance: [
+      { source_kind: 'feedback_event', source_count: 41 },
+      { source_kind: 'revision_event', source_count: 208 },
+      { source_kind: 'decision', source_count: 33 },
+      { source_kind: 'edit_action', source_count: 120 },
+    ],
+    prompt_summary: [
+      'Style advisor-2, distilled from 2 papers the mentor marked up.',
+      'Prefer small insertions and rewordings over large rewrites.',
+      'Push toward compression when a paragraph carries a repeated claim.',
+    ],
+  }
+}
+
+/** An archived skill, `advisor-1`, whose record is kept. */
+export const SKILL_ARCHIVED_ID = 'skill-advisor-1'
+
+/** The archived skill's detail. It carries no prompt: it is not consulted. */
+export function archivedSkillDetail(): SkillDetail {
+  const detail = activeSkillDetail()
+  return {
+    ...detail,
+    skill_id: SKILL_ARCHIVED_ID,
+    display_name: 'advisor-1',
+    version: 1,
+    status: 'archived',
+    selected_round_count: 0,
+    created_at: '2026-10-02T08:00:00+00:00',
+    archived_at: '2026-12-01T12:00:00+00:00',
+    prompt_summary: [],
+  }
+}
+
+/** One skill's summary, as the listing serves it: the detail's own fields. */
+export function skillSummary(detail: SkillDetail): SkillSummary {
+  return {
+    skill_id: detail.skill_id,
+    organization_id: detail.organization_id,
+    display_name: detail.display_name,
+    version: detail.version,
+    status: detail.status,
+    source_project_count: detail.source_project_count,
+    source_version_count: detail.source_version_count,
+    feedback_event_count: detail.feedback_event_count,
+    revision_event_count: detail.revision_event_count,
+    decision_count: detail.decision_count,
+    edit_action_count: detail.edit_action_count,
+    selected_round_count: detail.selected_round_count,
+    created_at: detail.created_at,
+    archived_at: detail.archived_at,
+  }
+}
+
+/** A second paper project, with a round of its own. */
+export const SECOND_PROJECT_ID = 'proj-second-paper'
+
+/** A paper project with no round: the dialog lists it and cannot check it. */
+export const THIRD_PROJECT_ID = 'proj-third-paper'
+
+/** Every paper project as the home's cards draw it, oldest first. */
+export function projectCardsFixture(): ProjectCard[] {
+  return [
+    {
+      kind: 'paper',
+      project_id: FIXTURE_PROJECT_ID,
+      workspace_id: 'ws-core',
+      subject_pseudonym: 'subject-core',
+      consent_ref: null,
+      created_at: '2026-10-20T08:00:00+00:00',
+      title: 'What the sediment record says about the winter',
+      title_source: 'version_label',
+      latest_round: {
+        project_id: FIXTURE_PROJECT_ID,
+        version_id: FIXTURE_INPUT_VERSION_ID,
+        created_at: '2026-11-23T08:00:00+00:00',
+        skill_id: null,
+      },
+      opinion_count: 14,
+      undecided_count: 3,
+    },
+    {
+      kind: 'paper',
+      project_id: SECOND_PROJECT_ID,
+      workspace_id: 'ws-core',
+      subject_pseudonym: 'subject-second',
+      consent_ref: null,
+      created_at: '2026-10-21T08:00:00+00:00',
+      title: 'A second paper the mentor marked up',
+      title_source: 'version_label',
+      latest_round: {
+        project_id: SECOND_PROJECT_ID,
+        version_id: 'ver-second-02',
+        created_at: '2026-11-20T08:00:00+00:00',
+        skill_id: null,
+      },
+      opinion_count: 9,
+      undecided_count: 0,
+    },
+    {
+      kind: 'paper',
+      project_id: THIRD_PROJECT_ID,
+      workspace_id: 'ws-core',
+      subject_pseudonym: 'subject-third',
+      consent_ref: null,
+      created_at: '2026-10-22T08:00:00+00:00',
+      title: 'A paper with no round yet',
+      title_source: 'none',
+      latest_round: null,
+      opinion_count: 0,
+      undecided_count: 0,
+    },
+  ]
+}
+
+/** The listing, as `GET /skills` serves it: the summary of each held skill. */
+export function skillsFixture(): {
+  skills: SkillSummary[]
+  skillDetails: Record<string, SkillDetail>
+} {
+  const active = activeSkillDetail()
+  const archived = archivedSkillDetail()
+  const summary = (detail: SkillDetail): SkillSummary => ({
+    skill_id: detail.skill_id,
+    organization_id: detail.organization_id,
+    display_name: detail.display_name,
+    version: detail.version,
+    status: detail.status,
+    source_project_count: detail.source_project_count,
+    source_version_count: detail.source_version_count,
+    feedback_event_count: detail.feedback_event_count,
+    revision_event_count: detail.revision_event_count,
+    decision_count: detail.decision_count,
+    edit_action_count: detail.edit_action_count,
+    selected_round_count: detail.selected_round_count,
+    created_at: detail.created_at,
+    archived_at: detail.archived_at,
+  })
+  const skills = [summary(active), summary(archived)]
+  return {
+    skills,
+    skillDetails: { [active.skill_id]: active, [archived.skill_id]: archived },
+  }
+}
+
 /** The state the fake service starts in. */
 export function initialState(): FakeApiState {
   const task: Task = {
@@ -993,6 +1234,17 @@ export function initialState(): FakeApiState {
     records: recordsFixture(),
     interrupted: interruptedFixture(),
     issues: issuesFixture(),
+    ...skillsFixture(),
+    projectCards: projectCardsFixture(),
+    agentConfiguration: {
+      configured: true,
+      provider: 'anthropic',
+      protocol: 'messages',
+      model: 'claude',
+      destination: 'https://api.example.invalid',
+      credential_present: true,
+      credential_source: 'environment',
+    },
   }
 }
 
@@ -1029,6 +1281,15 @@ export function sseFrame(body: unknown): string {
  * It answers the routes the workbench uses, records every request, and
  * serves the state it holds — which a test may change between reads.
  */
+/** One conversation the fake holds: what the listing and the read are answered from. */
+interface FakeConversation {
+  readonly projectId: string
+  readonly title: string | null
+  readonly createdAt: string
+  updatedAt: string
+  readonly messages: ConversationMessage[]
+}
+
 export class FakeApi {
   /** Everything the fake knows. Change it and the next read sees the change. */
   state: FakeApiState = initialState()
@@ -1056,6 +1317,47 @@ export class FakeApi {
 
   /** Whether the service refuses a grant, without changing the approval. */
   refuseGrants = false
+
+  /**
+   * Whether the service fails the Skills listing read.
+   *
+   * **A failure is not an empty library.** The listing answers 503, and the
+   * surface must report it to the frame rather than draw the empty hint: an
+   * answer that never arrived and an organization with no styles are two
+   * different facts.
+   */
+  failSkillList = false
+
+  /** The refusal a distillation is answered with, or `null` for the ordinary answer. */
+  refuseDistil: RefusalBody | null = null
+
+  /** The refusal an archive is answered with, or `null` for the ordinary answer. */
+  refuseArchive: RefusalBody | null = null
+
+  /** The refusal a round's selection write is answered with, or `null` for the ordinary answer. */
+  refuseRoundSkill: RefusalBody | null = null
+
+  /**
+   * The session reason every Skills route answers with, or `null`.
+   *
+   * The service reads the organization from the session, so a session it
+   * does not accept takes the library away: the reason here is what the
+   * surface has to draw the signed-out hint for.
+   */
+  refuseSkillsSession: string | null = null
+
+  /** How many distillations the service was asked for. */
+  distillations = 0
+
+  /** How many selections were written for a round, and how many were cleared. */
+  roundSkillWrites = 0
+  roundSkillClears = 0
+
+  /** How many turns were recorded in a conversation. */
+  conversationSends = 0
+
+  /** The conversations the fake holds, by id. */
+  private readonly conversations = new Map<string, FakeConversation>()
 
   /**
    * Whether the service refuses a report render.
@@ -1141,6 +1443,12 @@ export class FakeApi {
       project_id: FIXTURE_PROJECT_ID,
       version_id: FIXTURE_INPUT_VERSION_ID,
       created_at: '2026-11-23T08:00:00+00:00',
+      skill_id: null,
+    },
+    {
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+      created_at: '2026-11-20T08:00:00+00:00',
       skill_id: null,
     },
   ]
@@ -1491,6 +1799,48 @@ export class FakeApi {
       ['/accounts/me', () => this.account],
     ])
     this.taskStates.set(this.state.health.task_id, this.state.task)
+    // Two conversations the workspace already holds for the open project,
+    // so the rail has something to list before the reader asks anything.
+    this.conversations.set('conv-seed-1', {
+      projectId: FIXTURE_PROJECT_ID,
+      title: 'Why is this paragraph marked?',
+      createdAt: '2026-12-10T09:00:00+00:00',
+      updatedAt: '2026-12-10T09:02:00+00:00',
+      messages: [
+        {
+          message_id: 'conv-seed-1-m1',
+          seq: 1,
+          role: 'reader',
+          kind: 'question',
+          text: 'Why is this paragraph marked as needing evidence?',
+          created_at: '2026-12-10T09:00:00+00:00',
+        },
+      ],
+    })
+    this.conversations.set('conv-seed-2', {
+      projectId: FIXTURE_PROJECT_ID,
+      title: 'Spell out the control experiment in section 9',
+      createdAt: '2026-12-09T09:00:00+00:00',
+      updatedAt: '2026-12-09T09:05:00+00:00',
+      messages: [
+        {
+          message_id: 'conv-seed-2-m1',
+          seq: 1,
+          role: 'reader',
+          kind: 'question',
+          text: 'Spell out the control experiment in section 9.',
+          created_at: '2026-12-09T09:00:00+00:00',
+        },
+        {
+          message_id: 'conv-seed-2-m2',
+          seq: 2,
+          role: 'agent',
+          kind: 'answer',
+          text: 'Section 9 names the control, but not the temperature it ran at.',
+          created_at: '2026-12-09T09:05:00+00:00',
+        },
+      ],
+    })
   }
 
   /** The fetch the client calls. Bound, so it can be handed to a stub. */
@@ -1716,6 +2066,125 @@ export class FakeApi {
       return this.settleTheRule(path, init)
     }
 
+    // The Skills library. The organization comes from the session in the
+    // real service; here the fake holds one organization's library, and an
+    // id it does not hold — including another organization's — is answered
+    // `skill_not_found`, the same reason the service gives.
+    //
+    // **The session is the credential, and the fake reads the client's
+    // choice.** A cookie is invisible to a stubbed `fetch`, so what the fake
+    // can see is the credential mode the client asked for: a request that
+    // would not carry the session cookie is answered the way the service
+    // answers a request without a session. A change presents the service
+    // token as well, and one that does not is refused once.
+    if (
+      path === '/skills' ||
+      path.startsWith('/skills/') ||
+      path.startsWith('/review/round/skill')
+    ) {
+      if (this.refuseSkillsSession !== null) {
+        return jsonResponse(401, {
+          reason: this.refuseSkillsSession,
+          detail: 'the session is not one this service accepts',
+        })
+      }
+      if (init?.credentials !== 'same-origin' || this.account === null) {
+        return jsonResponse(401, {
+          reason: 'session_missing',
+          detail: 'no account session was presented',
+        })
+      }
+      if (
+        method !== 'GET' &&
+        headersOf(init?.headers)['authorization'] !== `Bearer ${FAKE_TOKEN}`
+      ) {
+        return jsonResponse(401, {
+          reason: 'session_required',
+          message: 'the service token is missing or stale.',
+        })
+      }
+    }
+
+    if (method === 'GET' && path === '/skills') {
+      if (this.failSkillList) {
+        return jsonResponse(503, {
+          reason: 'service_unavailable',
+          message: 'the service is not answering the skills listing.',
+        })
+      }
+      return jsonResponse(200, this.state.skills)
+    }
+
+    if (method === 'POST' && path === '/skills') {
+      return this.distil(init)
+    }
+
+    if (method === 'POST' && path.startsWith('/skills/') && path.endsWith('/archive')) {
+      return this.archive(path)
+    }
+
+    if (method === 'GET' && path.startsWith('/skills/')) {
+      const skillId = decodeURIComponent(path.slice('/skills/'.length))
+      const detail = this.state.skillDetails[skillId]
+      if (detail === undefined) {
+        return jsonResponse(404, {
+          reason: 'skill_not_found',
+          message: `the store holds no skill with the id ${JSON.stringify(skillId)} for this organization.`,
+        })
+      }
+      return jsonResponse(200, detail)
+    }
+
+    if (method === 'PUT' && path.startsWith('/review/round/skill')) {
+      return this.selectTheRoundSkill(init)
+    }
+
+    if (method === 'DELETE' && path.startsWith('/review/round/skill')) {
+      return this.clearTheRoundSkill(path)
+    }
+
+    if (method === 'GET' && path === '/projects/cards') {
+      return jsonResponse(200, this.state.projectCards)
+    }
+
+    if (method === 'GET' && path === '/agent/configuration') {
+      return jsonResponse(200, this.state.agentConfiguration)
+    }
+
+    if (path === '/conversations' || path.startsWith('/conversations/')) {
+      if (init?.credentials !== 'same-origin' || this.account === null) {
+        return jsonResponse(401, {
+          reason: 'session_missing',
+          detail: 'no account session was presented',
+        })
+      }
+      if (
+        method !== 'GET' &&
+        headersOf(init?.headers)['authorization'] !== `Bearer ${FAKE_TOKEN}`
+      ) {
+        return jsonResponse(401, {
+          reason: 'session_required',
+          message: 'the service token is missing or stale.',
+        })
+      }
+    }
+
+    if (method === 'POST' && path === '/conversations') {
+      return this.startTheConversation(init)
+    }
+
+    if (method === 'POST' && path.startsWith('/conversations/') && path.endsWith('/messages')) {
+      return this.recordTheTurn(path, init)
+    }
+
+    if (method === 'GET' && path === '/conversations') {
+      return jsonResponse(200, this.listTheConversations())
+    }
+
+    if (method === 'GET' && path.startsWith('/conversations/')) {
+      return this.readTheConversation(path)
+    }
+
     if (method === 'GET' && path.startsWith('/issues')) {
       return this.answerTheIssues(path)
     }
@@ -1763,8 +2232,38 @@ export class FakeApi {
         return jsonResponse(200, this.reviewRounds)
       }
 
-      if (method === 'GET' && path === '/review/round') {
-        return jsonResponse(200, this.reviewCurrentRound)
+      if (method === 'GET' && (path === '/review/round' || path.startsWith('/review/round?'))) {
+        // The newest round when no pair is named; the round the pair names
+        // when it is, which is the entry an older project needs.
+        const query = new URLSearchParams(path.split('?')[1] ?? '')
+        const projectId = query.get('project_id')
+        const versionId = query.get('version_id')
+        if (projectId === null || versionId === null) {
+          return jsonResponse(200, this.reviewCurrentRound)
+        }
+        if (
+          projectId === this.reviewCurrentRound.project_id &&
+          versionId === this.reviewCurrentRound.version_id
+        ) {
+          return jsonResponse(200, this.reviewCurrentRound)
+        }
+        const listed = this.reviewRounds.find(
+          (round) => round.project_id === projectId && round.version_id === versionId,
+        )
+        if (listed === undefined) {
+          return jsonResponse(404, {
+            reason: 'round_not_found',
+            message: 'the store holds no round for that project and version.',
+          })
+        }
+        return jsonResponse(200, {
+          project_id: listed.project_id,
+          version_id: listed.version_id,
+          source_root_id: 'source:0',
+          source_key: 'round-material.docx',
+          applied: false,
+          skill_id: listed.skill_id,
+        })
       }
 
       if (method === 'GET' && path.startsWith('/review/opinions')) {
@@ -2730,6 +3229,304 @@ export class FakeApi {
   }
 
   /** The requests the client made to one path. */
+  /** Distil a skill: the service's own gates, then the new version. */
+  private distil(init?: RequestInit): Response {
+    this.distillations += 1
+    if (this.refuseDistil !== null) return jsonResponse(403, this.refuseDistil)
+    const body = JSON.parse(init?.body as string) as DistilSkillBody
+    const name = body.display_name
+    const rolePattern =
+      /^(advisor|reviewer|mentor|editor|chair|coauthor|lab|panel|journal)(-[a-z0-9]+)*$/
+    if (!rolePattern.test(name)) {
+      return jsonResponse(403, {
+        reason: 'skill_name_not_a_role',
+        message:
+          `the display name ${JSON.stringify(name)} is not a role pseudonym: it starts with one ` +
+          'of the role words and continues in lowercase segments joined by hyphens.',
+      })
+    }
+    const named = body.project_ids.map((id) =>
+      this.state.projectCards.find((card) => card.project_id === id),
+    )
+    if (named.some((card) => card === undefined) || named.length === 0) {
+      return jsonResponse(404, {
+        reason: 'chain_project_not_found',
+        message: 'one of the named projects is not in the store.',
+      })
+    }
+    const papers = named.filter((card): card is ProjectCard => card !== undefined)
+    if (papers.every((card) => card.latest_round === null)) {
+      return jsonResponse(403, {
+        reason: 'skill_without_source',
+        message: 'the marker left no tracked change in the versions named.',
+      })
+    }
+    const held = Object.values(this.state.skillDetails).filter(
+      (detail) => detail.display_name === name,
+    )
+    const version = held.reduce((newest, detail) => Math.max(newest, detail.version), 0) + 1
+    const opinions = papers.reduce((total, card) => total + card.opinion_count, 0)
+    const changes = opinions * 10
+    const detail: SkillDetail = {
+      skill_id: `skill-${name}-v${version}`,
+      organization_id: SKILL_ORGANIZATION_ID,
+      display_name: name,
+      version,
+      status: 'active',
+      source_project_count: papers.length,
+      source_version_count: papers.length,
+      feedback_event_count: opinions,
+      revision_event_count: changes,
+      decision_count: 0,
+      edit_action_count: 0,
+      selected_round_count: 0,
+      created_at: '2026-12-11T09:00:00+00:00',
+      archived_at: null,
+      edit_kinds: skillFamily(EDIT_KINDS, { insert: changes }),
+      phrasing_moves: skillFamily(PHRASING_MOVES, { add: opinions }),
+      decision_patterns: skillFamily(DECISION_PATTERNS, { undecided: opinions }),
+      unplaced_change_count: 0,
+      provenance: [
+        { source_kind: 'feedback_event', source_count: opinions },
+        { source_kind: 'revision_event', source_count: changes },
+        { source_kind: 'decision', source_count: 0 },
+        { source_kind: 'edit_action', source_count: 0 },
+      ],
+      prompt_summary: [`Selected revision style: ${name} (version ${version})`],
+    }
+    this.state.skillDetails[detail.skill_id] = detail
+    // The listing serves the newest version of each name, by name.
+    this.state.skills = [
+      ...this.state.skills.filter((skill) => skill.display_name !== name),
+      skillSummary(detail),
+    ].sort((left, right) => left.display_name.localeCompare(right.display_name))
+    return jsonResponse(201, detail)
+  }
+
+  /** Archive one skill: the record stays, and the listing says so. */
+  private archive(path: string): Response {
+    if (this.refuseArchive !== null) return jsonResponse(403, this.refuseArchive)
+    const skillId = decodeURIComponent(path.slice('/skills/'.length, -'/archive'.length))
+    const detail = this.state.skillDetails[skillId]
+    if (detail === undefined) {
+      return jsonResponse(404, {
+        reason: 'skill_not_found',
+        message: `the store holds no skill with the id ${JSON.stringify(skillId)} for this organization.`,
+      })
+    }
+    const archived: SkillDetail = {
+      ...detail,
+      status: 'archived',
+      archived_at: '2026-12-11T09:00:00+00:00',
+    }
+    this.state.skillDetails[skillId] = archived
+    this.state.skills = this.state.skills.map((skill) =>
+      skill.skill_id === skillId ? skillSummary(archived) : skill,
+    )
+    return jsonResponse(200, archived)
+  }
+
+  /** Move one skill's round count, in the detail and in the listing alike. */
+  private countTheRound(skillId: string | null, delta: number): void {
+    if (skillId === null) return
+    const detail = this.state.skillDetails[skillId]
+    if (detail === undefined) return
+    const counted: SkillDetail = {
+      ...detail,
+      selected_round_count: Math.max(0, detail.selected_round_count + delta),
+    }
+    this.state.skillDetails[skillId] = counted
+    this.state.skills = this.state.skills.map((skill) =>
+      skill.skill_id === skillId ? skillSummary(counted) : skill,
+    )
+  }
+
+  /** Select a skill for the frame's round, replacing what it selected. */
+  private selectTheRoundSkill(init?: RequestInit): Response {
+    if (this.refuseRoundSkill !== null) return jsonResponse(403, this.refuseRoundSkill)
+    const body = JSON.parse(init?.body as string) as RoundSkillBody
+    const detail = this.state.skillDetails[body.skill_id]
+    if (detail === undefined) {
+      return jsonResponse(404, {
+        reason: 'skill_not_found',
+        message: `the store holds no skill with the id ${JSON.stringify(body.skill_id)} for this organization.`,
+      })
+    }
+    if (detail.status !== 'active') {
+      return jsonResponse(403, {
+        reason: 'skill_not_active',
+        message: `the skill ${JSON.stringify(body.skill_id)} is archived, and an archived skill is not selected.`,
+      })
+    }
+    const round = this.reviewCurrentRound
+    if (body.project_id !== round.project_id || body.version_id !== round.version_id) {
+      return jsonResponse(404, {
+        reason: 'chain_project_not_found',
+        message: 'the round is not a version of the project.',
+      })
+    }
+    this.roundSkillWrites += 1
+    this.countTheRound(round.skill_id, -1)
+    this.countTheRound(body.skill_id, 1)
+    this.reviewCurrentRound = { ...round, skill_id: body.skill_id }
+    this.reviewRounds = this.reviewRounds.map((listed) =>
+      listed.project_id === round.project_id && listed.version_id === round.version_id
+        ? { ...listed, skill_id: body.skill_id }
+        : listed,
+    )
+    const selection: RoundSkillSelection = {
+      project_id: round.project_id,
+      version_id: round.version_id,
+      skill_id: body.skill_id,
+      organization_id: SKILL_ORGANIZATION_ID,
+      selected_by: 'acct_fixture',
+      selected_at: '2026-12-11T09:00:00+00:00',
+    }
+    return jsonResponse(200, selection)
+  }
+
+  /** Clear the frame's round's selection. A round that holds none says so. */
+  private clearTheRoundSkill(path: string): Response {
+    if (this.refuseRoundSkill !== null) return jsonResponse(403, this.refuseRoundSkill)
+    const query = queryOf(path)
+    const round = this.reviewCurrentRound
+    if (
+      query.get('project_id') !== round.project_id ||
+      query.get('version_id') !== round.version_id
+    ) {
+      return jsonResponse(404, {
+        reason: 'chain_project_not_found',
+        message: 'the round is not a version of the project.',
+      })
+    }
+    if (round.skill_id === null) {
+      return jsonResponse(404, {
+        reason: 'skill_selection_not_found',
+        message: 'the round holds no selection of this organization to clear.',
+      })
+    }
+    this.roundSkillClears += 1
+    this.countTheRound(round.skill_id, -1)
+    this.reviewCurrentRound = { ...round, skill_id: null }
+    this.reviewRounds = this.reviewRounds.map((listed) =>
+      listed.project_id === round.project_id && listed.version_id === round.version_id
+        ? { ...listed, skill_id: null }
+        : listed,
+    )
+    return new Response(null, { status: 204 })
+  }
+
+  /** Open a conversation about one paper project. */
+  private startTheConversation(init?: RequestInit): Response {
+    const body = JSON.parse(init?.body as string) as ConversationStartBody
+    if (!this.state.projectCards.some((card) => card.project_id === body.project_id)) {
+      return jsonResponse(404, {
+        reason: 'chain_project_not_found',
+        message: 'the project is not in the store.',
+      })
+    }
+    const conversationId = `conv-${this.conversations.size + 1}`
+    this.conversations.set(conversationId, {
+      projectId: body.project_id,
+      title: body.title ?? null,
+      createdAt: '2026-12-11T09:00:00+00:00',
+      updatedAt: '2026-12-11T09:00:00+00:00',
+      messages: [],
+    })
+    const started: ConversationStarted = {
+      conversation_id: conversationId,
+      project_id: body.project_id,
+      title: body.title ?? null,
+      created_at: '2026-12-11T09:00:00+00:00',
+    }
+    return jsonResponse(201, started)
+  }
+
+  /** Record the reader's turn; the prompt names the round's style, if any. */
+  private recordTheTurn(path: string, init?: RequestInit): Response {
+    const conversationId = decodeURIComponent(
+      path.slice('/conversations/'.length, -'/messages'.length),
+    )
+    const conversation = this.conversations.get(conversationId)
+    if (conversation === undefined) {
+      return jsonResponse(404, {
+        reason: 'conversation_not_found',
+        message: `the store holds no conversation with the id ${JSON.stringify(conversationId)}.`,
+      })
+    }
+    const body = JSON.parse(init?.body as string) as ConversationMessageBody
+    const seq = conversation.messages.length + 1
+    conversation.updatedAt = '2026-12-11T09:01:00+00:00'
+    this.conversationSends += 1
+    const skillId = this.reviewCurrentRound.skill_id
+    const detail = skillId === null ? undefined : this.state.skillDetails[skillId]
+    const turn: ConversationTurn = {
+      conversation_id: conversationId,
+      reader_message: {
+        message_id: `${conversationId}-m${seq}`,
+        seq,
+        role: 'reader',
+        kind: 'question',
+        text: body.text,
+        created_at: '2026-12-11T09:01:00+00:00',
+      },
+      agent_reply: null,
+      reply_deferred: true,
+      agent_prompt: {
+        text:
+          detail === undefined
+            ? 'The reader asks about the open project.'
+            : `The reader asks about the open project. ${detail.prompt_summary.join(' ')}`,
+        skill_id: detail?.skill_id ?? null,
+        skill_display_name: detail?.display_name ?? null,
+        skill_version: detail?.version ?? null,
+      },
+    }
+    conversation.messages.push(turn.reader_message)
+    return jsonResponse(200, turn)
+  }
+
+  /** The conversations the store holds, newest first, as the listing answers. */
+  private listTheConversations(): ConversationListed[] {
+    return [...this.conversations.entries()]
+      .map(([conversationId, conversation]) => ({
+        conversation_id: conversationId,
+        project_id: conversation.projectId,
+        title: conversation.title ?? this.projectTitle(conversation.projectId),
+        message_count: conversation.messages.length,
+        created_at: conversation.createdAt,
+        updated_at: conversation.updatedAt,
+      }))
+      .sort((left, right) => right.updated_at.localeCompare(left.updated_at))
+  }
+
+  /** One conversation with its turns. */
+  private readTheConversation(path: string): Response {
+    const conversationId = decodeURIComponent(path.slice('/conversations/'.length))
+    const conversation = this.conversations.get(conversationId)
+    if (conversation === undefined) {
+      return jsonResponse(404, {
+        reason: 'conversation_not_found',
+        message: `the store holds no conversation with the id ${JSON.stringify(conversationId)}.`,
+      })
+    }
+    const read: ConversationRead = {
+      conversation_id: conversationId,
+      project_id: conversation.projectId,
+      title: conversation.title ?? this.projectTitle(conversation.projectId),
+      messages: conversation.messages,
+      created_at: conversation.createdAt,
+      updated_at: conversation.updatedAt,
+    }
+    return jsonResponse(200, read)
+  }
+
+  /** A project's title, as its card gives it. */
+  private projectTitle(projectId: string): string | null {
+    const card = this.state.projectCards.find((item) => item.project_id === projectId)
+    return card?.title ?? card?.subject_pseudonym ?? null
+  }
+
   requestsTo(path: string): RecordedRequest[] {
     return this.requests.filter((request) => request.url.replace(/^\/api/, '') === path)
   }

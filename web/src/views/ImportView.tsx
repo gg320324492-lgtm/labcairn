@@ -4,7 +4,8 @@
  * **The one subject is the files and what happened to them; the one action is
  * 选择文件….** (ui-spec §4.2) The screen draws the design's three steps —
  * 拷入工作区 → 解析批注 → 定位意见 — as steps, because a file is not in the
- * workspace until the first of them has happened.
+ * workspace until the first of them has happened. They are drawn side by
+ * side, under the phase's eyebrow, as the approved design draws them.
  *
  * **The copy is the shell's, and the page asks for it with one call.**
  * `window.labcairnShell.importManuscript()` takes no arguments: the system
@@ -26,6 +27,7 @@
 import { useCallback, useId, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 
+import { Icon } from '../accounts/Icons'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
 
@@ -150,23 +152,21 @@ function Step(props: {
 }): JSX.Element {
   return (
     <li className={cx('import__step', `import__step--${props.state}`)}>
-      <span className="import__step-number" aria-hidden="true">
-        {props.index}
-      </span>
-      <div className="import__step-body">
-        <p className="import__step-head">
-          <span className="import__step-name">{props.name}</span>
-          <span className="import__step-state">{TEXT.import.state[props.state]}</span>
-        </p>
-        <p className="import__step-does">{props.does}</p>
-        <p className="import__step-where">{props.where}</p>
-        {props.children}
-      </div>
+      <p className="import__step-head">
+        <span className="import__step-number" aria-hidden="true">
+          {props.index}
+        </span>
+        <span className="import__step-name">{props.name}</span>
+        <span className="import__step-state">{TEXT.import.state[props.state]}</span>
+      </p>
+      <p className="import__step-does">{props.does}</p>
+      {props.where === '' ? null : <p className="import__step-where">{props.where}</p>}
+      {props.children}
     </li>
   )
 }
 
-export function ImportView(): JSX.Element {
+export function ImportView({ children }: { readonly children?: ReactNode }): JSX.Element {
   const [state, setState] = useState<ImportState>({ kind: 'idle' })
   const titleId = useId()
   const bridge = shellBridge()
@@ -196,16 +196,19 @@ export function ImportView(): JSX.Element {
   // Where the files are, as the screen can honestly say it: the bridge
   // returns the name a file has in the source root, and the root itself is
   // the workspace's own, so the screen names it rather than a path it was
-  // not given.
-  const copyWhere = copied.length > 0 ? TEXT.import.whereCopied : TEXT.import.whereNotYet
+  // not given. Before anything is copied there is no place to name, and the
+  // word beside the step already says it is waiting, so the sentence is
+  // drawn only once a file has landed.
+  const copyWhere = copied.length > 0 ? TEXT.import.whereCopied : ''
   const parseWhere =
     copied.length > 0
       ? TEXT.import.whereToRead(copied.map((file) => file.targetName).join('、'))
-      : TEXT.import.whereWaiting
+      : ''
 
   return (
     <section className="import" aria-labelledby={titleId}>
       <header className="import__head">
+        <p className="import__eyebrow">{TEXT.import.eyebrow}</p>
         <h1 className="import__title" id={titleId}>
           {TEXT.import.title}
         </h1>
@@ -219,6 +222,7 @@ export function ImportView(): JSX.Element {
           disabled={bridge === null || state.kind === 'choosing'}
           onClick={choose}
         >
+          <Icon name="file" />
           {state.kind === 'choosing' ? TEXT.import.choosing : TEXT.import.choose}
         </button>
         <p className="import__types">{TEXT.import.types}</p>
@@ -229,6 +233,8 @@ export function ImportView(): JSX.Element {
           {TEXT.import.bridgeAbsent}
         </p>
       ) : null}
+
+      {children}
 
       <ol className="import__steps" aria-label={TEXT.import.stepsLabel}>
         <Step

@@ -45,6 +45,8 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  /* The revision frame's screens are drawn on the approved palette's canvas. */
+  background: var(--accounts-canvas);
 }
 
 /* The row of controls the record sheet draws for an action the workbench

@@ -203,9 +203,9 @@
   /* The layout's constants: the top bar's height and the widths of the
    * review columns, the sheet and the popover (ui-spec §5.4). */
   --labcairn-topbar-height: 56px;
-  --labcairn-col-opinions: 280px;
+  --labcairn-col-opinions: 298px;
   --labcairn-col-manuscript: 540px;
-  --labcairn-col-decision: 380px;
+  --labcairn-col-decision: 353px;
   --labcairn-sheet-width: 440px;
   --labcairn-popover-width: 344px;
 
@@ -290,6 +290,35 @@
   --accounts-radius-panel: 0.625rem;
   --accounts-radius-popover: 0.75rem;
   --accounts-radius-sheet: 0.875rem;
+
+  /* --- The Skills surfaces -------------------------------------------
+   *
+   * The approved Skills design (docs/design/skills-library-2026-12-10.md,
+   * prototype of 2026-12-10) is drawn at sizes the scales above do not hold,
+   * over a scrim the accounts palette states at another strength, and in the
+   * prototype's own font stacks. These are its values, read off the
+   * prototype, and they are named apart so that the Skills surfaces can be
+   * drawn as approved. `web/src/skills/designTokens.test.ts` holds them to
+   * that reading. Every colour is an `--accounts-*` role and every other
+   * step is one the scales above already hold.
+   */
+  --skills-text-prompt: 0.65625rem;
+  --skills-text-fine: 0.78125rem;
+  --skills-text-step: 0.84375rem;
+  --skills-text-micro: 0.71875rem;
+  --skills-text-figure: 1.125rem;
+  --skills-text-screen: 1.75rem;
+  --skills-radius-add: 0.3125rem;
+  --skills-radius-mark: 0.25rem;
+  --skills-space-2: 0.125rem;
+  --skills-space-7: 0.4375rem;
+  --skills-space-9: 0.5625rem;
+  --skills-space-screen: 1.875rem;
+  --skills-scrim: rgb(27 26 23 / 30%);
+  --skills-font-ui:
+    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
+    'Hiragino Sans GB', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --skills-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {

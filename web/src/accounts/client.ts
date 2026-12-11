@@ -86,12 +86,23 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   return fetch(path, init)
 }
 
-async function call<T>(
+/**
+ * One request that acts for the signed-in person, for a route outside this
+ * module.
+ *
+ * **The two credentials are the ones every account-scoped route needs**, so
+ * the Skills library's routes — the first such routes outside the account
+ * surfaces — send them the same way: the person's session travels as the
+ * cookie the browser already holds, and a change presents the service token.
+ * The answer is handed back unread, because the refusal vocabularies differ
+ * between the account routes (`{reason, detail}`) and the API's own
+ * (`{reason, message}`) and the caller reads the one its route speaks.
+ */
+export async function signedInFetch(
   method: string,
   path: string,
   body?: unknown,
-  options: { announceExpiry?: boolean } = {},
-): Promise<T> {
+): Promise<Response> {
   let response = await send(method, path, body)
   if (response.status === 401) {
     const refusal = (await response
@@ -106,6 +117,26 @@ async function call<T>(
       response = await send(method, path, body)
     }
   }
+  return response
+}
+
+/** Tell the gate that a session was refused, when the reason says it is over. */
+export function announceSessionExpired(reason: string): void {
+  if (SESSION_REASONS.has(reason)) {
+    expiryListener?.(reason)
+  }
+}
+
+/** The reasons that mean "this session is over", for a caller that reads them. */
+export { SESSION_REASONS }
+
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  options: { announceExpiry?: boolean } = {},
+): Promise<T> {
+  const response = await signedInFetch(method, path, body)
   if (response.status === 401) {
     const refusal = (await response.json().catch(() => ({}))) as Partial<RefusalBody>
     const reason = refusal.reason ?? 'session_invalid'

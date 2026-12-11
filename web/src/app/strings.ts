@@ -133,6 +133,7 @@ export const TEXT = {
     glossary: '词汇表',
   },
   import: {
+    eyebrow: '阶段 1 · 导入',
     title: '导入文稿',
     lead: '选择文件后，应用会打开系统文件选择框，把文件拷入工作区的素材目录。同名文件不会被覆盖。',
     types: '可导入的类型：Word、PowerPoint、Excel、Markdown、PDF。',
@@ -607,6 +608,169 @@ export const TEXT = {
     'join.refused.title': '一个账号只能属于一个组织。',
     'join.refused.body': '你已在「{organization}」中，不能再加入其他组织。',
     'join.action.ok': '知道了',
+  },
+  /**
+   * The Skills library's words: the sidebar's styles group, the detail sheet,
+   * the distil dialog, the three pickers, the composer's style chip and the
+   * review desk's chip.
+   *
+   * Flat, and keyed by surface (`skills.sidebar.*`, `skills.detail.*`), so a
+   * surface that grows adds its key here rather than opening a second table.
+   * The sentences are the design prototype's own
+   * (`docs/design/skills-library-2026-12-10.md`). The vocabularies are the
+   * service's English identifiers, kept as keys to the interface's words; a
+   * label the maps in `skills/copy.ts` do not carry is drawn as the service
+   * sent it, never hidden. The two sentences that name the product's
+   * locality are the prototype's own and are not carried here: the interface
+   * no longer says where the service runs or what leaves the machine.
+   */
+  /** The home's rail: what sits around the styles group. */
+  home: {
+    greeting: '你好。',
+    workspace: '工作区',
+    newProject: '新建项目',
+    projects: '项目',
+    conversations: '对话',
+    learning: '多源学习',
+    settings: '设置',
+    /** The three questions a reader can start from; a press fills the composer. */
+    prompts: {
+      summarise: '总结这篇论文的批注',
+      undecided: '哪些批注还没有裁决',
+      draft: '给第 9 段起草一版改写',
+    },
+    projectsTitle: '你的项目',
+    /** The filter beside the heading: which cards are shown. */
+    filter: {
+      label: '筛选项目',
+      all: '全部',
+      review: '审阅中',
+      applied: '已应用',
+      pending: '待导入',
+    },
+    paper: '论文',
+    facts: {
+      none: '还没有轮次',
+      all: (count: number): string => `${count} 条意见 · 已全部处理`,
+      waiting: (count: number, undecided: number): string =>
+        `${count} 条意见 · ${undecided} 条待处理`,
+    },
+    recorded: (version: string, day: string): string => `${version} · ${day} 记录`,
+    created: (day: string): string => `${day} 创建`,
+    enterProject: '进入项目',
+    projectsLoading: '正在读取项目…',
+    projectsEmpty: '还没有项目。',
+  },
+  skills: {
+    'sidebar.title': '风格',
+    'sidebar.add': '提炼一个风格',
+    'sidebar.emptyTitle': '还没有风格。',
+    'sidebar.emptyBody': '从批注过的论文里提炼出第一条。',
+    'sidebar.signedOutTitle': '风格库属于组织。',
+    'sidebar.signedOutBody': '登录组织账号后，这里列出组织内的风格。',
+    'sidebar.count': (papers: number, changes: number): string =>
+      `${papers} 篇 · ${changes} 处修订`,
+    'sidebar.archived': '已归档',
+    'sidebar.loading': '正在读取风格…',
+    'detail.close': '关闭',
+    'detail.loading': '正在读取风格…',
+    'detail.notFound': '找不到这个风格，或它属于另一个组织。',
+    'detail.rounds': (count: number): string => `${count} 轮使用`,
+    'detail.status.active': '启用中',
+    'detail.status.archived': '已归档',
+    'detail.banner.archived': '已归档的风格不能再被选择，Agent 也不再参考它。记录和来源保留。',
+    'detail.family.editKinds': '修订类型',
+    'detail.family.editKindsUnit': '逐处修订',
+    'detail.family.phrasingMoves': '措辞动作',
+    'detail.family.phrasingMovesUnit': '按段落',
+    'detail.family.decisionPatterns': '决策模式',
+    'detail.family.decisionPatternsUnit': '按记录；前四项是评审裁决，后四项是链上的回应',
+    'detail.stat.papers': '来源论文',
+    'detail.stat.versions': '版本',
+    'detail.stat.comments': '批注',
+    'detail.stat.changes': '修订',
+    'detail.stat.decisions': '决策',
+    'detail.stat.edits': '应用编辑',
+    'detail.provenance.label': '来源',
+    'detail.provenance.changes': (count: number): string => `修订 ${count}`,
+    'detail.provenance.comments': (count: number): string => `批注 ${count}`,
+    'detail.provenance.decisions': (count: number): string => `决策 ${count}`,
+    'detail.provenance.edits': (count: number): string => `应用编辑 ${count}`,
+    'detail.provenance.note': '每个计数都能追到链上的行编号',
+    'detail.prompt.title': 'Agent 会读到的提示',
+    'detail.prompt.archived': '已归档：Agent 不再读这份提示。',
+    'detail.guard':
+      '从导师批注过的论文里提炼的修订风格；代号是角色，不是人名。' +
+      '风格只保存统计和来源编号，不保存论文原文，也不保存人名。',
+    'detail.action.archive': '归档',
+    'detail.action.archiving': '正在归档…',
+    'detail.action.archiveNote': '归档后不能再被选择；记录和来源保留。',
+    'detail.action.use': '用于当前这一轮',
+    'detail.action.using': '正在选用…',
+    'detail.action.useUnavailable': '还没有可以选用的轮次。',
+    'detail.footer.archivedNote': '已归档的风格不能再被选择。',
+    'picker.title': '这一轮用哪种风格',
+    'picker.importTitle': '这一轮用哪种风格？',
+    'picker.importLead': '风格会写进 Agent 的提示里；以后可以在审阅台上更换。',
+    'picker.fact': (papers: number, changes: number, version: number): string =>
+      `${papers} 篇 · ${changes} 处修订 · v${version}`,
+    'picker.notNow': '暂不选择',
+    'picker.chooseLater': '以后再选',
+    'picker.noActive': '还没有启用中的风格。',
+    'picker.noRound': '还没有可以选用的轮次。',
+    'picker.actsOn': (project: string): string =>
+      `作用于「${project}」最新的一轮，与审阅台上的标签是同一个选择。`,
+    'distil.title': '提炼风格',
+    'distil.lead': '从选中的论文里，读出导师动笔的地方和意见的裁决，算成一份风格。',
+    'distil.papers': '从哪些论文提炼',
+    'distil.loadingPapers': '正在读取论文…',
+    'distil.noPapers': '这里还没有可以提炼的论文。',
+    'distil.paperFact': (version: string, opinions: number): string =>
+      `${version} · ${opinions} 条意见`,
+    'distil.paperNoRound': '还没有轮次',
+    'distil.name': '叫什么',
+    'distil.ruleBefore': '填角色代号，不填人名：以 ',
+    'distil.ruleAfter':
+      ' 开头，后面可以接小写字母或数字，用连字符连接。同一个代号再提炼一次，是下一个版本。',
+    'distil.kept': '只读取已授权的论文；保存的是统计和来源编号，不是原文。',
+    'distil.cancel': '取消',
+    'distil.submit': '提炼',
+    'distil.submitting': '正在提炼…',
+    'composer.placeholder': '问 Agent 任何关于你项目的问题…',
+    'composer.send': '发送',
+    'composer.sending': '正在发送…',
+    'composer.style': '风格',
+    'composer.styleWith': (name: string): string => `风格 ${name}`,
+    'composer.styleLabel': '这一轮用哪种风格，打开选择',
+    'composer.model.ready': '外部模型 · 已配置',
+    'composer.model.absent': '未配置模型',
+    'composer.note': '对话只记录你的问题；Agent 的回复稍后。',
+    'composer.you': '你',
+    'composer.agent': 'Agent 的回复',
+    'composer.deferred': 'Agent 的回复稍后。',
+    'composer.withSkill': (name: string, version: number): string =>
+      `这一轮带上了风格 ${name}（v${version}）。`,
+    'composer.withoutSkill': '这一轮没有带风格。',
+    'desk.chip': (name: string): string => `风格 ${name}`,
+    'desk.label': (name: string): string => `${name}，打开风格详情`,
+    'editKind.insert': '插入',
+    'editKind.delete': '删除',
+    'editKind.move': '移动',
+    'phrasingMove.add': '增加',
+    'phrasingMove.cut': '删减',
+    'phrasingMove.compress': '压缩',
+    'phrasingMove.expand': '扩写',
+    'phrasingMove.reword': '改写',
+    'phrasingMove.reorder': '调序',
+    'decisionPattern.verdict_accepted': '接受',
+    'decisionPattern.verdict_partly_accepted': '部分接受',
+    'decisionPattern.verdict_rejected': '拒绝',
+    'decisionPattern.verdict_pending': '未决',
+    'decisionPattern.response_addressed': '已回应',
+    'decisionPattern.response_partially_addressed': '部分回应',
+    'decisionPattern.response_not_addressed': '未回应',
+    'decisionPattern.response_pending': '待定',
+    'decisionPattern.undecided': '未记录',
   },
 } as const
 
