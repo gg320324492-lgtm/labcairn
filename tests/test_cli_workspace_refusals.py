@@ -1014,7 +1014,13 @@ def test_a_workspace_whose_output_area_cannot_be_created_is_refused(
     result = run_cli("--workspace", str(task_workspace), "task", "status", "--json")
 
     payload = _refusal(result)
-    assert f"the workspace at {location.root} could not be bound:" in payload["message"]
+    # **The trailing space is part of the sentence and of the phrase.** The
+    # message continues after the colon with the failure it caught, so the
+    # run the refusal enumeration pairs this witness by is the complete
+    # `` could not be bound: `` — the parse refusal beside this one shares the
+    # words before the colon, and a witness that stops at the colon no longer
+    # contains the phrase that tells the two apart.
+    assert f"the workspace at {location.root} could not be bound: " in payload["message"]
     assert "source directory" not in payload["message"]
 
 

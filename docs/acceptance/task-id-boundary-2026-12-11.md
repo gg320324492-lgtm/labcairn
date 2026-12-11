@@ -73,9 +73,22 @@ The parse refusal is a new `WorkspaceSetupError` site, and
 `tests/test_cli_workspace_refusals.py` counts the CLI's sites: the ledger's
 `REFUSAL_SITE_COUNT` moved from 19 to 20, and the new site is watched by
 `test_a_task_id_that_is_not_a_uuid7_is_refused_by_the_binding`. The existing
-binding witness compares `could not be bound:` rather than the shorter
-phrase, so the two sites in `bind_workspace` remain told apart by the text
-they write.
+binding witness quotes the complete run `could not be bound: `, so the two
+sites in `bind_workspace` remain told apart by the text they write.
+
+**The merge with `origin/main` added a second enumeration, and it asked for
+one more reconciliation.** `tests/test_cli_refusal_enumeration.py` (from
+`origin/main`'s `9147760c`) pairs a refusal with a witness by an **owned
+phrase** — a run of the refusal's literal text that no other refusal's
+message contains. The parse refusal shares the binding refusal's opening
+words, so that shared prefix became unowned; the binding witness then quoted
+its refusal only up to the colon, which matched no owned run, and the
+binding refusal lost its witness — four enumeration witnesses went red on
+PR #272. The witness now quotes the complete run `could not be bound: ` —
+the trailing space is part of the sentence, which continues with the failure
+it caught — so the two sites keep one witness each and the site count stays
+20. Measured on the merged tree: the enumeration and the refusal ledger
+together pass 41 tests, exit 0.
 
 `tests/test_cli_evidence_writer.py` gains the behavioural witness: it builds
 the context the way the CLI builds it, hands it `config.current_task`'s own
@@ -102,11 +115,14 @@ witness is green again (section 4).
 
 ## 4. What was run
 
-All commands ran in the worktree
-`E:\LabCairn\.claude\worktrees\angry-hodgkin-f143e1`, from its own `uv sync`
-virtual environment. `TEMP` and `TMP` were set to the project's documented
-temp directory `E:/labcairn-local/tmp`, and **each run was given its own
-fresh `--basetemp` beneath it** (the base temp directories are not named
+All commands ran from the branch's own worktrees, each from its own
+`uv sync` virtual environment: the measurements before the merge on
+`E:\LabCairn\.claude\worktrees\angry-hodgkin-f143e1`, and those on the
+merged tree (`6fe07fdd`) on
+`E:\LabCairn\.claude\worktrees\loving-jemison-d032c4`. `TEMP` and `TMP`
+were set to the project's documented temp directory
+`E:/labcairn-local/tmp`, and **each run was given its own fresh
+`--basetemp` beneath it** (the base temp directories are not named
 individually here; two runs never shared one).
 
 | command | result | exit |
@@ -117,6 +133,9 @@ individually here; two runs never shared one).
 | `pytest tests/test_cli_init_doctor.py tests/test_cli_suggest.py tests/test_approval_binding.py tests/test_application_approvals.py tests/test_api.py tests/test_smoke_path.py -q` | 183 passed, 1 skipped (POSIX permission bits on Windows) | 0 |
 | `pytest tests/test_external_path_references.py tests/test_status_consistency.py tests/test_chinese_totals_pin.py tests/test_outsider_path.py -q` | 913 passed, after two moved anchors were updated | 0 |
 | `pytest tests/test_ci_shard_coverage.py -q` (on the committed tree) | 56 passed; the anchor's slack rule asks for no re-measurement | 0 |
+| `pytest tests/test_cli_refusal_enumeration.py tests/test_cli_workspace_refusals.py -q` (merged tree, `6fe07fdd`) | 41 passed, after the binding witness quoted the complete run | 0 |
+| `pytest tests/test_cli_evidence_writer.py tests/test_cli.py tests/test_cli_confirmation_guidance.py tests/test_cli_init_doctor.py tests/test_cli_suggest.py tests/test_cli_path_refused_catch.py tests/test_cli_parameters.py tests/test_cli_unknown_field_refusal.py -q` (merged tree) | 133 passed | 0 |
+| `pytest tests/test_approval_binding.py tests/test_application_approvals.py tests/test_smoke_path.py tests/test_status_consistency.py tests/test_external_path_references.py tests/test_chinese_totals_pin.py tests/test_ci_shard_coverage.py -q` (merged tree) | 992 passed | 0 |
 | `ruff check` and `ruff format --check` on the four changed Python files | clean | 0 |
 | `mypy --strict` on the four changed Python files | clean | 0 |
 
