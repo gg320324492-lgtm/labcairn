@@ -7,14 +7,15 @@
  * language: a question, the project it is about, the style chip, the model
  * chip, and a send.
  *
- * **Every part of it is the service's answer.** The model chip is
- * `GET /agent/configuration`; a send opens a conversation about the frame's
- * current project (`POST /conversations`) and records the reader's turn
- * (`POST /conversations/{id}/messages`). The transport to a model is not
- * built, so the turn's own answer says the reply is deferred, and the turn
- * carries the prompt the agent would read — which is where the chip's
- * selection becomes visible: the prompt names the style the round selected,
- * or says it carries none.
+ * **Every part of it is the service's answer.** The model chip is the
+ * hosted registry's own list (`GET /models`), and it names the model the
+ * reader chose; a send opens a conversation about the frame's current
+ * project (`POST /conversations`) and records the reader's turn
+ * (`POST /conversations/{id}/messages`), both carrying that choice as
+ * `model_id`. The transport to a model is not built, so the turn's own
+ * answer says the reply is deferred, and the turn carries the prompt the
+ * agent would read — which is where the chip's selection becomes visible:
+ * the prompt names the style the round selected, or says it carries none.
  *
  * **The chip acts on the frame's current round**, the newest round the
  * service names, and the popover says which project that is. The review
@@ -43,13 +44,11 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import { describeError } from '../api/client'
-import type { AgentConfiguration, ConversationMessage } from '../api/generated'
-import {
-  readAgentConfiguration,
-  readConversation,
-  sendConversationMessage,
-  startConversation,
-} from './api'
+import type { ConversationMessage } from '../api/generated'
+import { MODEL_TEXT } from '../models/copy'
+import { ModelPicker } from '../models/ModelPicker'
+import { useModels } from '../models/ModelsContext'
+import { readConversation, sendConversationMessage, startConversation } from './api'
 import { SKILL_TEXT, shortProjectName } from './copy'
 import { useSkills } from './SkillsContext'
 import type { PapersState } from './SkillsContext'
@@ -105,10 +104,10 @@ export function HomeComposer({
   question,
 }: HomeComposerProps = {}): JSX.Element {
   const { signedIn, round, roundSkill, list, papers, writing } = useSkills()
+  const { models, selected } = useModels()
   const [ownText, setOwnText] = useState('')
   const text = question?.text ?? ownText
   const setText = question?.onChange ?? setOwnText
-  const [model, setModel] = useState<AgentConfiguration | null>(null)
   const [conversation, setConversation] = useState<{ projectId: string; id: string } | null>(null)
   const [recorded, setRecorded] = useState<{
     projectId: string
@@ -116,10 +115,13 @@ export function HomeComposer({
   } | null>(null)
   const [refusalFor, setRefusalFor] = useState<{ projectId: string; message: string } | null>(null)
   const [openFor, setOpenFor] = useState<string | null>(null)
+  const [modelOpenFor, setModelOpenFor] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const chip = useRef<HTMLButtonElement | null>(null)
+  const modelChip = useRef<HTMLButtonElement | null>(null)
   const box = useRef<HTMLTextAreaElement | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  const modelRoot = useRef<HTMLDivElement | null>(null)
   /** The frame's listener, without making a read depend on who is listening. */
   const told = useRef(onConversation)
   const projectId = round?.projectId ?? null
@@ -127,23 +129,6 @@ export function HomeComposer({
   useEffect(() => {
     told.current = onConversation
   })
-
-  // Whether a model is configured. A workspace without one cannot hold a
-  // conversation, so the composer is off and says so on the chip.
-  useEffect(() => {
-    if (!signedIn) return undefined
-    let live = true
-    readAgentConfiguration()
-      .then((answer) => {
-        if (live) setModel(answer)
-      })
-      .catch(() => {
-        if (live) setModel(null)
-      })
-    return () => {
-      live = false
-    }
-  }, [signedIn])
 
   // A conversation the rail named that is not the one open: read its turns,
   // and from then on write to it. One that belongs to another project is not
@@ -169,21 +154,33 @@ export function HomeComposer({
   }, [openedId, projectId])
 
   const open = projectId !== null && openFor === projectId
+  const modelOpen = projectId !== null && modelOpenFor === projectId
 
-  // The popover has no close button: a press outside it puts it away, and
-  // Escape puts it away and returns the focus to the chip.
+  // A popover has no close button: a press outside it puts it away, and
+  // Escape puts it away and returns the focus to the chip it hangs from.
+  // Only one of the two is open at a time, because opening one closes the
+  // other.
   useEffect(() => {
-    if (!open) return undefined
+    if (!open && !modelOpen) return undefined
     const onPress = (event: MouseEvent): void => {
       const target = event.target
-      if (root.current !== null && target instanceof Node && !root.current.contains(target)) {
+      if (!(target instanceof Node)) return
+      if (open && root.current !== null && !root.current.contains(target)) {
         setOpenFor(null)
+      }
+      if (modelOpen && modelRoot.current !== null && !modelRoot.current.contains(target)) {
+        setModelOpenFor(null)
       }
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape') return
+      if (open) {
         setOpenFor(null)
         chip.current?.focus()
+      }
+      if (modelOpen) {
+        setModelOpenFor(null)
+        modelChip.current?.focus()
       }
     }
     document.addEventListener('mousedown', onPress)
@@ -192,11 +189,21 @@ export function HomeComposer({
       document.removeEventListener('mousedown', onPress)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, modelOpen])
 
-  const configuration = signedIn ? model : null
-  const configured = configuration?.configured === true
+  // The model the registry offers and the reader chose. A registry with no
+  // available model cannot hold a conversation, so the composer is off; the
+  // chip stays, so that its popover can say why.
+  const chosen = signedIn ? selected : null
+  const configured = chosen !== null
   const off = !configured || projectId === null
+  const chipText = !signedIn
+    ? SKILL_TEXT['composer.model.absent']
+    : models.kind === 'failed'
+      ? MODEL_TEXT.failed
+      : models.kind === 'loading'
+        ? SKILL_TEXT['composer.model.absent']
+        : (chosen?.display_name ?? MODEL_TEXT.none)
   const project = projectId === null ? null : projectName(papers, projectId)
   const shortProject = project === null ? (projectId ?? '') : shortProjectName(project)
   const turns = recorded !== null && recorded.projectId === projectId ? recorded.turns : []
@@ -206,6 +213,11 @@ export function HomeComposer({
   const closePopover = (): void => {
     setOpenFor(null)
     chip.current?.focus()
+  }
+
+  const closeModelPopover = (): void => {
+    setModelOpenFor(null)
+    modelChip.current?.focus()
   }
 
   const send = async (): Promise<void> => {
@@ -223,12 +235,16 @@ export function HomeComposer({
       if (id === null) {
         // The question that opens a conversation is its title, so the rail
         // can name it without reading its turns.
-        const started = await startConversation({ project_id: projectId, title: body })
+        const started = await startConversation({
+          project_id: projectId,
+          title: body,
+          model_id: chosen?.id ?? null,
+        })
         id = started.conversation_id
         setConversation({ projectId, id })
         told.current?.(id)
       }
-      const turn = await sendConversationMessage(id, { text: body })
+      const turn = await sendConversationMessage(id, { text: body, model_id: chosen?.id ?? null })
       const prompt = turn.agent_prompt
       const carried =
         prompt.skill_id === null || prompt.skill_display_name === null
@@ -284,6 +300,7 @@ export function HomeComposer({
               aria-label={SKILL_TEXT['composer.styleLabel']}
               disabled={writing || list.kind !== 'ready' || round === null}
               onClick={() => {
+                setModelOpenFor(null)
                 setOpenFor(open ? null : projectId)
               }}
             >
@@ -300,9 +317,29 @@ export function HomeComposer({
               </div>
             ) : null}
           </div>
-          <span className={configured ? 'skills-chip skills-chip--soft' : 'skills-chip'}>
-            {configured ? SKILL_TEXT['composer.model.ready'] : SKILL_TEXT['composer.model.absent']}
-          </span>
+          <div className="skills-composer__style" ref={modelRoot}>
+            <button
+              type="button"
+              ref={modelChip}
+              className={configured ? 'skills-chip skills-chip--soft' : 'skills-chip'}
+              aria-haspopup="true"
+              aria-expanded={modelOpen}
+              aria-label={MODEL_TEXT.chipLabel}
+              disabled={!signedIn || models.kind !== 'ready'}
+              onClick={() => {
+                setOpenFor(null)
+                setModelOpenFor(modelOpen ? null : projectId)
+              }}
+            >
+              {chipText}
+            </button>
+            {modelOpen ? (
+              <div className="skills-popover skills-popover--end">
+                <h3 className="skills-popover__title">{MODEL_TEXT.title}</h3>
+                <ModelPicker onChosen={closeModelPopover} />
+              </div>
+            ) : null}
+          </div>
           <button
             type="button"
             className="skills-btn skills-btn--primary"

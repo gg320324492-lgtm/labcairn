@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
 import { resetSuggestionSource } from '../app/suggestionSource'
+import type { RegistryModel } from '../models/contract'
+import { ModelsProvider } from '../models/ModelsProvider'
+import { resetModelSelection, setModelSelection } from '../models/selection'
 import { useReviewRound } from '../app/useReviewRound'
 import { FakeApi } from '../test/fakeApi'
 import { ReviewDeskView } from './ReviewDeskView'
@@ -31,6 +34,7 @@ beforeEach(() => {
   // The source is held for the life of the page, so each test starts from
   // the desk's own default rather than from what the last one chose.
   resetSuggestionSource()
+  resetModelSelection()
 })
 
 afterEach(() => {
@@ -92,6 +96,48 @@ const LOCATABLE_IDS = [
 ]
 
 describe('the review desk suggestion loop', () => {
+  it('names the model the reader chose in the picker, in the run it starts', async () => {
+    const models: RegistryModel[] = [
+      {
+        id: 'second',
+        display_name: 'Second model',
+        protocol: 'openai',
+        available: true,
+        note: null,
+      },
+    ]
+    fake.state.models = models
+    render(
+      <ModelsProvider>
+        <Desk />
+      </ModelsProvider>,
+    )
+    // The registry has answered, so the first available model is the one the
+    // requests carry until the reader chooses another.
+    await waitFor(() => {
+      expect(fake.requestsTo('/models')).toHaveLength(1)
+    })
+    setModelSelection('second')
+
+    fireEvent.click(runButton())
+
+    await waitFor(() => {
+      expect(fake.suggestionRuns).toBe(1)
+    })
+    expect(suggestBodies()[0]?.model_id).toBe('second')
+  })
+
+  it('says no model when no registry answers the desk', async () => {
+    render(<Desk />)
+
+    fireEvent.click(runButton())
+
+    await waitFor(() => {
+      expect(fake.suggestionRuns).toBe(1)
+    })
+    expect(suggestBodies()[0]?.model_id).toBeNull()
+  })
+
   it('defaults to placeholder mode, and the run the desk starts says so', async () => {
     render(<Desk />)
 

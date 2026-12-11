@@ -29,6 +29,9 @@ import { api } from '../api/client'
 import type { ReviewRoundCurrent } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 import { forgetSessionToken } from '../api/session'
+import { TEXT } from '../app/strings'
+import { ModelsProvider } from '../models/ModelsProvider'
+import { resetModelSelection } from '../models/selection'
 import { FAKE_TOKEN, FakeApi, SECOND_PROJECT_ID, SKILL_ACTIVE_ID } from '../test/fakeApi'
 import type { RoundCurrentData } from '../views/rounds'
 import { SKILL_NAME_EXAMPLE, SKILL_TEXT, shortProjectName } from './copy'
@@ -49,6 +52,7 @@ beforeEach(() => {
   fake = new FakeApi()
   fake.reviewReadsAnswer = true
   notices = []
+  resetModelSelection()
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()
 })
@@ -101,7 +105,7 @@ function Harness({ children }: { readonly children: ReactNode }): JSX.Element {
           notices.push(message)
         }}
       >
-        {children}
+        <ModelsProvider>{children}</ModelsProvider>
       </SkillsProvider>
     </AccountsRoot>
   )
@@ -615,15 +619,15 @@ describe('state 7 - the composer’s style chip', () => {
     expect(fake.conversationSends).toBe(1)
   })
 
-  it('is off, and says so, when the workspace configures no model', async () => {
-    fake.state.agentConfiguration = { ...fake.state.agentConfiguration, configured: false }
+  it('is off, and says so, when the registry holds no available model', async () => {
+    fake.state.models = fake.state.models.map((model) => ({ ...model, available: false }))
     render(
       <Harness>
         <HomeComposer />
       </Harness>,
     )
 
-    expect(await screen.findByText(SKILL_TEXT['composer.model.absent'])).toBeInTheDocument()
+    expect(await screen.findByText(TEXT.models.none)).toBeInTheDocument()
     expect(screen.getByPlaceholderText(SKILL_TEXT['composer.placeholder'])).toBeDisabled()
   })
 })

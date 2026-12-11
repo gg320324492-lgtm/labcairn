@@ -132,6 +132,18 @@ export const TEXT = {
     },
     glossary: '词汇表',
   },
+  models: {
+    // The model registry's pickers. A model is named by the display name the
+    // registry gave it and by nothing else: no field here takes an address
+    // or a key, because the registry holds both and the reader picks neither.
+    label: '模型',
+    title: '选择模型',
+    chipLabel: '选择模型，打开列表',
+    loading: '正在读取模型…',
+    failed: '模型列表暂不可用。',
+    none: '暂无可用模型。',
+    unavailable: '暂不可用',
+  },
   import: {
     eyebrow: '阶段 1 · 导入',
     title: '导入文稿',
@@ -742,7 +754,6 @@ export const TEXT = {
     'composer.style': '风格',
     'composer.styleWith': (name: string): string => `风格 ${name}`,
     'composer.styleLabel': '这一轮用哪种风格，打开选择',
-    'composer.model.ready': '外部模型 · 已配置',
     'composer.model.absent': '未配置模型',
     'composer.note': '对话只记录你的问题；Agent 的回复稍后。',
     'composer.you': '你',

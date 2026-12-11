@@ -81,6 +81,7 @@ import type {
   TrajectoryHit,
   UsableRule,
 } from '../api/generated'
+import type { RegistryModel } from '../models/contract'
 import type { Account, Policy } from '../accounts/types'
 import {
   fixtureDeliverablesExport,
@@ -229,6 +230,8 @@ export interface FakeApiState {
   projectCards: ProjectCard[]
   /** Whether the workspace configures a model a conversation can talk to. */
   agentConfiguration: AgentConfiguration
+  /** The models the hosted registry holds, as `GET /models` serves them. */
+  models: RegistryModel[]
 }
 
 /** The task the fake service is bound to. */
@@ -1245,6 +1248,26 @@ export function initialState(): FakeApiState {
       credential_present: true,
       credential_source: 'environment',
     },
+    // The registry's first entry is the MiniMax configuration the workspace
+    // already runs, named the way the registry names a model: an id to send
+    // and a display name to draw. A second entry, not available, is here so
+    // that a test can see the unavailable state without changing the list.
+    models: [
+      {
+        id: 'minimax',
+        display_name: 'MiniMax-M3.1-Flash',
+        protocol: 'anthropic',
+        available: true,
+        note: null,
+      },
+      {
+        id: 'standby',
+        display_name: 'Standby model',
+        protocol: 'openai_compatible',
+        available: false,
+        note: null,
+      },
+    ],
   }
 }
 
@@ -1314,6 +1337,15 @@ export class FakeApi {
 
   /** How many times the artefact's bytes have been asked for as a value. */
   artefactContentReads = 0
+
+  /**
+   * Whether the service fails the model registry's read.
+   *
+   * **A failure is not a registry with no models.** The read answers 503,
+   * and the pickers must say the list could not be read rather than offer
+   * nothing as though nothing were there.
+   */
+  failModelList = false
 
   /** Whether the service refuses a grant, without changing the approval. */
   refuseGrants = false
@@ -2149,6 +2181,20 @@ export class FakeApi {
 
     if (method === 'GET' && path === '/agent/configuration') {
       return jsonResponse(200, this.state.agentConfiguration)
+    }
+
+    // The hosted model registry. The route is agreed and not built: the
+    // backend card adds it to the service, and until then this is what
+    // answers. A reader picks a model by display name; no base URL and no
+    // key is in the answer.
+    if (method === 'GET' && path === '/models') {
+      if (this.failModelList) {
+        return jsonResponse(503, {
+          reason: 'service_unavailable',
+          message: 'the model registry is not answering.',
+        })
+      }
+      return jsonResponse(200, this.state.models)
     }
 
     if (path === '/conversations' || path.startsWith('/conversations/')) {
