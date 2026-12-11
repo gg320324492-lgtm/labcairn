@@ -133,6 +133,7 @@ from labcairn.application import (
     read_plan,
     read_project_graph,
     read_response_states,
+    read_round_skill,
     read_steps,
     read_task_state,
     record_claim,
@@ -1605,6 +1606,7 @@ def post_review_suggest(
     body: ReviewSuggestBody,
     request: Request,
     context: Annotated[ApplicationContext, Depends(_context)],
+    current: Annotated[CurrentAccount | None, Depends(optional_account)],
 ) -> ReviewSuggestRun:
     """Run the suggestion loop over one version's pending opinions.
 
@@ -1629,6 +1631,16 @@ def post_review_suggest(
             "invented suggestion would put words in a model's mouth that no "
             "model said.",
         )
+    style_lines: tuple[str, ...] = ()
+    if current is not None:
+        selected = read_round_skill(
+            context,
+            project_id=body.project_id,
+            version_id=body.version_id,
+            organization_id=current.organization.organization_id,
+        )
+        if selected is not None:
+            style_lines = selected.prompt_summary
     run = suggest_for_version(
         context,
         run_id=str(new_id()),
@@ -1647,6 +1659,7 @@ def post_review_suggest(
             max_consecutive_failures=body.max_consecutive_failures,
             retry_attempts=body.retry_attempts,
         ),
+        style_lines=style_lines,
     )
     return _suggest_run_wire(run)
 

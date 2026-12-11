@@ -218,7 +218,12 @@ def _spend_delta(before: TokenSpend, after: TokenSpend) -> TokenSpend:
     )
 
 
-def desensitised_prompt(event: FeedbackEvent, *, redactor: Redactor) -> str:
+def desensitised_prompt(
+    event: FeedbackEvent,
+    *,
+    redactor: Redactor,
+    style_lines: Sequence[str] = (),
+) -> str:
     """The request body: the comment and the anchor text, scrubbed.
 
     **No author, no locator, no metadata.** The prompt is built from the
@@ -235,12 +240,22 @@ def desensitised_prompt(event: FeedbackEvent, *, redactor: Redactor) -> str:
     something else.
     """
     assert event.anchor_text is not None
+    style_block = ""
+    if style_lines:
+        style_block = (
+            "The revision style selected for this round (counts only; it "
+            "describes the kinds of edits the marker makes, not any "
+            "manuscript's content):\n"
+            + "\n".join(style_lines)
+            + "\nConsult this style when you propose the replacement.\n"
+        )
     raw = (
         "You are suggesting one replacement for a manuscript passage.\n"
         "Reviewer comment:\n"
         f"{event.comment_text}\n"
         "Anchored passage:\n"
         f"{event.anchor_text}\n"
+        f"{style_block}"
         "Reply with exactly these two labelled lines and nothing else:\n"
         "GROUNDS: <one line saying why the replacement answers the comment>\n"
         "REPLACEMENT: <the replacement text for the passage>"
@@ -482,10 +497,12 @@ class ProviderSuggestionSource:
         *,
         redactor: Redactor | None = None,
         clock: Callable[[], datetime] | None = None,
+        style_lines: Sequence[str] = (),
     ) -> None:
         self._transport = transport
         self._redactor = redactor if redactor is not None else Redactor()
         self._clock = clock if clock is not None else (lambda: datetime.now(UTC))
+        self._style_lines = tuple(style_lines)
         self.model_id = transport.model_id
         self.accounting = SourceAccounting()
         self._paragraphs: tuple[str, ...] = ()
@@ -501,7 +518,7 @@ class ProviderSuggestionSource:
         assert event.anchor_text is not None
         if not event.anchor_text.strip():
             return None
-        prompt = desensitised_prompt(event, redactor=self._redactor)
+        prompt = desensitised_prompt(event, redactor=self._redactor, style_lines=self._style_lines)
         self.accounting.requests_made += 1
         estimated_input = _estimate_tokens(prompt)
         try:
@@ -1091,6 +1108,7 @@ def suggestion_approval_use(
     provider: str,
     model: str,
     redactor: Redactor | None = None,
+    style_lines: Sequence[str] = (),
     purpose: str = MODEL_SUGGESTION_PURPOSE,
 ) -> ApprovalUse:
     """What an approval for one opinion's suggestion request covers.
@@ -1104,7 +1122,11 @@ def suggestion_approval_use(
     another's.
     """
     resource = _version_resource(context, event.version_id)
-    prompt = desensitised_prompt(event, redactor=redactor if redactor is not None else Redactor())
+    prompt = desensitised_prompt(
+        event,
+        redactor=redactor if redactor is not None else Redactor(),
+        style_lines=style_lines,
+    )
     return ApprovalUse(
         capability=CapabilityId.MODEL_REQUEST,
         arguments=ModelRequestArgs(
@@ -1255,6 +1277,7 @@ class SuggestionLoop:
         grants: Sequence[Grant] = (),
         destination: str = "",
         subject_ref: str = "",
+        style_lines: Sequence[str] = (),
     ) -> None:
         self._context = context
         self._run_id = run_id
@@ -1270,6 +1293,7 @@ class SuggestionLoop:
         self._grants = list(grants)
         self._destination = destination
         self._subject_ref = subject_ref or project_id
+        self._style_lines = tuple(style_lines)
         self._exhausted = False
         self._consecutive_failures = 0
         self._stopped_reason: str | None = None
@@ -1485,6 +1509,7 @@ class SuggestionLoop:
             provider=self._provider,
             model=self._primary.model_id,
             redactor=self._redactor,
+            style_lines=self._style_lines,
         )
         try:
             transmit_request(
@@ -1752,6 +1777,7 @@ def suggest_for_version(
     subject_ref: str = "",
     config: SuggestionLoopConfig | None = None,
     redactor: Redactor | None = None,
+    style_lines: Sequence[str] = (),
 ) -> ModelSuggestionRunData:
     """Run the suggestion loop over one version's pending opinions.
 
@@ -1777,7 +1803,7 @@ def suggest_for_version(
                 "invented suggestion would put words in a model's mouth that no "
                 "model said.",
             )
-        primary = ProviderSuggestionSource(transport, redactor=redactor)
+        primary = ProviderSuggestionSource(transport, redactor=redactor, style_lines=style_lines)
         fallback = SubstituteSuggestionSource()
     else:
         raise ApplicationRefusedError(
@@ -1800,6 +1826,7 @@ def suggest_for_version(
         grants=grants,
         destination=destination,
         subject_ref=subject_ref,
+        style_lines=style_lines,
     )
     return loop.run()
 
