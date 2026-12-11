@@ -213,6 +213,30 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/acceptance-shots-20261211/packaged",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/acceptance-shots-20261211/real-service",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/skills-ui-real-service-2026-12-11.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/anchor-defect-20261119",
       "expectation": "present",
       "kind": "material",
@@ -1312,6 +1336,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/dist/packaged-ui-20261211",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/dist/v0.1.0",
       "expectation": "present",
       "kind": "material",
@@ -1671,6 +1707,44 @@
       ],
       "sites": [
         "docs/acceptance/packaged-ui-2026-12-09.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261209c",
+      "expectation": "absent",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and not on disk; the record has to say so",
+      "announcements": [
+        "not on disk"
+      ],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261211",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/install/packaged-ui-20261211/LabCairn.exe",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
       ]
     },
     {
@@ -2890,6 +2964,7 @@
         "docs/acceptance/P4-G3-multisource-exercises-2026-12-08.md",
         "docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md",
         "docs/acceptance/skills-library-2026-12-10.md",
+        "docs/acceptance/skills-ui-real-service-2026-12-11.md",
         "docs/design/skills-library-2026-12-10.md",
         "docs/handoff/CURRENT.md"
       ]
@@ -4581,6 +4656,30 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/tmp/packaged-walk-20261211",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/packaged-walk-20261211/ws",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/tmp/pc-1/mutate.py",
       "expectation": "absent",
       "kind": "scratch",
@@ -4675,6 +4774,66 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-migration-rehearsal-2026-11-29.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/skills-e2e",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/packaged-ui-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/skills-e2e/responses.json",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/skills-ui-real-service-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/skills-e2e/seed.py",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/skills-ui-real-service-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/skills-e2e/walk.py",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/skills-ui-real-service-2026-12-11.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/skills-e2e/ws",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/skills-ui-real-service-2026-12-11.md"
       ]
     },
     {
