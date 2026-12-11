@@ -178,6 +178,16 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The Skills library's interface landed in the home** (2026-12-11, PR #268
+  -> `309bdba6`): the nine states in the current shell (light and dark), the
+  home rail with the prototype's content, the home's project cards, the
+  import screen and the review desk aligned with the design, and the review
+  desk reading the round's own data with the outline folded
+  (`ManuscriptListView` removed). The Han totals were re-pinned
+  (`strings.ts` 6864 -> 7669; runs 1196 -> 1360), and the first CI run's ten
+  dangling status anchors were re-anchored in `b176e152`. Witness ledger
+  `6b34f839` -> `309bdba6`: none lost; the new witnesses are web tests.
+  The shard costs are re-measured from the main run after this merge.
 - **The Skills library's backend landed, and the web contract is wired**
   (2026-12-10, PR #266 -> `6b34f839`): migration 0041's six tables, the
   closed-vocabulary distillation, six routes, the round reads' `skill_id`
