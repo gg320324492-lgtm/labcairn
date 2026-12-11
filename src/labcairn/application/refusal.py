@@ -640,6 +640,17 @@ class ApplicationRefusal(StrEnum):
     SKILL_WITHOUT_SOURCE = "skill_without_source"
     SKILL_NOT_ACTIVE = "skill_not_active"
     SKILL_SELECTION_NOT_FOUND = "skill_selection_not_found"
+    # -- Phase 5.3: the model registry's own reasons ------------------------ #
+    #: A request named a model the registry does not hold. A request never
+    #: falls back to another model: a silent substitute would put words in a
+    #: model's mouth that the chosen model never said. The REGISTRY_ prefix
+    #: keeps it out of the MODEL_ namespace, which belongs to the model
+    #: request path's own refusals.
+    REGISTRY_MODEL_NOT_REGISTERED = "registry_model_not_registered"
+    #: A request named a model the registry holds but has marked unavailable.
+    #: This is a different reason from an unknown id because the remedy is
+    #: different: choose another model rather than fix the identifier.
+    REGISTRY_MODEL_UNAVAILABLE = "registry_model_unavailable"
 
 
 class ApplicationRefusedError(RuntimeError):

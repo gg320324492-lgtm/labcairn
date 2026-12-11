@@ -71,6 +71,7 @@ from labcairn.api.contracts import (
     PptIngestBody,
     ProposalAcceptanceBody,
     RecordVerificationBody,
+    RegistryModelWire,
     ReportBody,
     ReviewApplyCancelBody,
     ReviewApplyCancelled,
@@ -178,6 +179,7 @@ from labcairn.application.model_suggestions import (
     ModelSuggestionBackend,
     ModelSuggestionRunData,
     ModelSuggestionRunSummary,
+    ModelSuggestionTransport,
     ReviewAuthorisation,
     SuggestionLoopConfig,
     list_suggestion_runs,
@@ -253,7 +255,8 @@ from labcairn.guidance.rules import (
     retract_rule_from_group,
 )
 from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
-from labcairn.providers.credentials import load_providers_config
+from labcairn.providers.credentials import load_credential, load_providers_config
+from labcairn.providers.registry import ModelRegistry, RegistryModel
 from labcairn.roles.guidance import CardClaim
 from labcairn.runtime.event import EventStreamPage, EventStreamRequest
 from labcairn.runtime.lifecycle import Task
@@ -269,14 +272,115 @@ router = APIRouter()
 _context = context
 
 
+def _model_transport(
+    model: RegistryModel, context: ApplicationContext
+) -> ModelSuggestionTransport | None:
+    """The real transport built for one resolved registry model.
+
+    **The wiring reads the model's own settings and its own credential
+    source.** A suggestion run that named a model but still sent through an
+    authorisation record's provider would be a lie about which model answered:
+    protocol, endpoint, ceiling and credential all follow the resolved entry.
+    ``None`` is the ordinary unauthorised state -- a credential the operator
+    has not supplied is refused by the run, not simulated.
+    """
+    from labcairn.application.probe_records import SqliteProbeCache
+    from labcairn.cli.commands import (
+        _LoopSpentConsent,
+        _ProviderTransport,
+        credential_redactor,
+    )
+    from labcairn.providers.adapter import PydanticAiModelProvider
+    from labcairn.providers.probe import probe_key
+    from labcairn.providers.pydantic_models import build_http_client, build_model, make_sniffer
+
+    settings = model.settings()
+    try:
+        credential = load_credential(settings)
+        sniffer = make_sniffer()
+        wire_model = build_model(
+            settings,
+            credential=credential,
+            http_client=build_http_client(settings, sniffer=sniffer),
+        )
+        adapter = PydanticAiModelProvider(
+            model=wire_model,
+            consent=_LoopSpentConsent(),
+            usage_capture=sniffer,
+            redactor=credential_redactor(credential),
+            timeout_s=settings.timeout_s,
+            max_output_tokens=settings.max_output_tokens,
+            clock=lambda: 0.0,
+            probe_cache=(SqliteProbeCache(context.store.session) if settings.probed else None),
+            probe_key=probe_key(
+                base_url=settings.sanitised_base_url(),
+                model=settings.model,
+                protocol=settings.protocol_label,
+            ),
+        )
+        return _ProviderTransport(
+            adapter,
+            model_id=settings.model,
+            credential_fingerprint=str(credential.fingerprint),
+        )
+    except Exception:
+        return None
+
+
 def _event_source(request: Request) -> EventSource:
     """Where the event stream reads from."""
     return cast(EventSource, request.app.state.event_source)
 
 
+def _registry(request: Request) -> ModelRegistry | None:
+    """The service's model registry, when one was wired into it."""
+    return cast(ModelRegistry | None, request.app.state.model_registry)
+
+
+def _resolve_model(request: Request, model_id: str | None) -> RegistryModel | None:
+    """Resolve the choice a request body carried.
+
+    ``None`` means the caller made no choice and the existing behaviour stands.
+    A named model that the registry does not hold, or holds but has marked
+    unavailable, is refused with its own reason: a request never falls back to
+    a model the reader did not pick.
+    """
+    if model_id is None:
+        return None
+    registry = _registry(request)
+    model = registry.get(model_id) if registry is not None else None
+    if model is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.REGISTRY_MODEL_NOT_REGISTERED,
+            f"model {model_id!r} is not in this service's registry",
+        )
+    if not model.available:
+        reason = model.note or "no reason recorded"
+        raise ApplicationRefusedError(
+            ApplicationRefusal.REGISTRY_MODEL_UNAVAILABLE,
+            f"model {model_id!r} is registered but unavailable: {reason}",
+        )
+    return model
+
+
 # --------------------------------------------------------------------------- #
 # the service
 # --------------------------------------------------------------------------- #
+
+
+@router.get("/models", response_model=list[RegistryModelWire], tags=["service"])
+def get_models(request: Request) -> list[RegistryModelWire]:
+    """The models a reader may choose, exactly as the registry holds them.
+
+    **No base URL and no key.** The registry's own configuration stays on the
+    service side; the interface needs the id to send back and the display name
+    to draw. A service assembled without a registry answers an empty list —
+    there is nothing to choose, and an invented model would be a lie.
+    """
+    registry = _registry(request)
+    if registry is None:
+        return []
+    return [RegistryModelWire.model_validate(model.public()) for model in registry.models]
 
 
 @router.get("/health", response_model=Health, tags=["service"])
@@ -1335,6 +1439,7 @@ def get_conversations(
     tags=["conversation"],
 )
 def post_conversation(
+    request: Request,
     context: Annotated[ApplicationContext, Depends(_context)],
     body: ConversationStartBody,
 ) -> ConversationStarted:
@@ -1343,8 +1448,18 @@ def post_conversation(
     **It changes something, so the session token covers it** like every other
     mutating route. The thread is bound to a project the store holds; a
     project it does not hold is refused in the layer's own vocabulary.
+
+    **A `model_id`, when sent, is resolved before anything is written.** An
+    unknown or unavailable id is refused; no conversation is opened under a
+    model the reader did not get.
     """
-    return start_conversation(context, project_id=body.project_id, title=body.title)
+    _resolve_model(request, body.model_id)
+    return start_conversation(
+        context,
+        project_id=body.project_id,
+        title=body.title,
+        model_id=body.model_id,
+    )
 
 
 @router.get(
@@ -1353,11 +1468,24 @@ def post_conversation(
     tags=["conversation"],
 )
 def get_conversation(
+    request: Request,
     context: Annotated[ApplicationContext, Depends(_context)],
     conversation_id: str,
 ) -> ConversationRead:
-    """One conversation and its turns, in the order they were spoken."""
-    return read_conversation(context, conversation_id)
+    """One conversation and its turns, in the order they were spoken.
+
+    **The current model is named, not just identified.** The layer knows which
+    registry id the conversation registered most recently; the display name
+    belongs to the service's registry, so it is attached here rather than
+    stored a second time in the conversation row.
+    """
+    read = read_conversation(context, conversation_id)
+    registry = _registry(request)
+    if read.current_model_id is not None and registry is not None:
+        resolved = registry.get(read.current_model_id)
+        if resolved is not None:
+            read = read.model_copy(update={"current_model_display_name": resolved.display_name})
+    return read
 
 
 @router.post(
@@ -1366,6 +1494,7 @@ def get_conversation(
     tags=["conversation"],
 )
 def post_conversation_message(
+    request: Request,
     context: Annotated[ApplicationContext, Depends(_context)],
     conversation_id: str,
     body: ConversationMessageBody,
@@ -1391,10 +1520,14 @@ def post_conversation_message(
     propose-only by construction, and the suggestion route the desk already
     uses is where a draft would become a proposal.
     """
+    resolved = _resolve_model(request, body.model_id)
     return send_conversation_message(
         context,
         conversation_id=conversation_id,
         text=body.text,
+        model_id=body.model_id,
+        model_provider=None if resolved is None else resolved.protocol.value,
+        model_provider_model=None if resolved is None else resolved.model_id,
         organization_id=current.organization.organization_id if current is not None else None,
     )
 
@@ -1623,7 +1756,14 @@ def post_review_suggest(
     it produced, and why it stopped — the budget's own record (G0 §5).
     """
     backend = cast(ModelSuggestionBackend | None, request.app.state.model_suggestions)
-    if body.mode == MODEL_SUGGESTION_MODE_REAL and backend is None:
+    if body.model_id is not None:
+        resolved = _resolve_model(request, body.model_id)
+        assert resolved is not None
+        transport = _model_transport(resolved, context)
+    else:
+        resolved = None
+        transport = None if backend is None else backend.real_transport
+    if body.mode == MODEL_SUGGESTION_MODE_REAL and transport is None:
         raise ApplicationRefusedError(
             ApplicationRefusal.MODEL_SUGGESTION_NO_PROVIDER,
             "no real-model transport is wired into this service, so there is "
@@ -1647,8 +1787,10 @@ def post_review_suggest(
         project_id=body.project_id,
         version_id=body.version_id,
         mode=body.mode,
-        provider="" if backend is None else backend.provider,
-        transport=None if backend is None else backend.real_transport,
+        provider=(
+            resolved.id if resolved is not None else ("" if backend is None else backend.provider)
+        ),
+        transport=transport,
         approvals=parse_approval_ids(body.approval_ids),
         grants=() if backend is None else backend.grants,
         destination="" if backend is None else backend.destination,

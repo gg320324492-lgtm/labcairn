@@ -4424,12 +4424,61 @@ class ConversationRow(Base):
     #: A short label the reader gave the thread. ``None`` means the surface
     #: names it by the project's title, which is derived rather than stored.
     title: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    #: The registry id the reader chose when opening the thread. The turn
+    #: that first uses a model records it in the registration table; this
+    #: field keeps the opening choice even before a turn is sent.
+    model_id: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     __table_args__ = (
         CheckConstraint("length(conversation_id) > 0", name="conversations_id_present"),
         Index("ix_conversations_project", "project_id"),
+    )
+
+
+class ConversationModelRegistrationRow(Base):
+    """One model a conversation registered, once per distinct id.
+
+    **A registration belongs to the conversation, not to the turn.** The turn
+    that first used the model is named here so a reader can trace where the
+    choice came from; a later turn on the same model references this row and
+    writes nothing. The conversation's current model is the most recently
+    registered row, so a switch adds one row and changes what the read says
+    without a second pointer that could disagree with the history.
+    """
+
+    __tablename__ = "conversation_model_registrations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    conversation_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("conversations.conversation_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    #: The registry id the reader chose.
+    model_id: Mapped[str] = mapped_column(String(300), nullable=False)
+    #: The protocol the registry resolved for it, e.g. ``anthropic``.
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: The provider's own model name, as the registry resolved it.
+    provider_model: Mapped[str] = mapped_column(String(300), nullable=False)
+    #: The first turn that used this model in this conversation.
+    registering_turn_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("conversation_messages.message_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    registered_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "conversation_id", "model_id", name="conversation_model_registration_unique"
+        ),
+        CheckConstraint(
+            "length(model_id) > 0 AND length(provider) > 0 AND length(provider_model) > 0",
+            name="conversation_model_registration_fields_present",
+        ),
+        Index("ix_conversation_model_registrations_conversation", "conversation_id"),
     )
 
 
@@ -4468,6 +4517,9 @@ class ConversationMessageRow(Base):
     #: The turn's prose. Nullable because a turn may be a count or a marker
     #: rather than speech; a non-null row holds what was said.
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: The registry id the reader chose for this turn. ``None`` means no choice
+    #: was carried: the turn predates the picker or the request omitted it.
+    model_id: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     __table_args__ = (

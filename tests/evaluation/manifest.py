@@ -206,6 +206,12 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # that accounts for every call. Integration, because the witnesses are
     # the service's own routes and the store's own rows over real bytes.
     "test_model_suggestions.py": ("integration", "api-auth"),
+    # Phase 5.3, the hosted model registry. The configuration reader and its
+    # refusals are a unit; the route's five-field answer, the three routes'
+    # resolution and the conversation's once-per-model registration are the
+    # service's own edge over real rows.
+    "test_model_registry.py": ("unit", "typed-contracts"),
+    "test_model_registry_api.py": ("integration", "api-auth"),
     # Phase 4 (P4-CAP §7.2). The service's real-model wiring: the workspace's
     # own authorisation record, read from providers.json, resolved against
     # the provider it names, and carried onto the service as the backend a

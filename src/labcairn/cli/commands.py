@@ -96,6 +96,7 @@ if TYPE_CHECKING:
     from labcairn.providers.consent import OutboundConsent
     from labcairn.providers.credentials import ProviderSettings
     from labcairn.providers.probe import ProbeCache, ProbeKey, ProbeRecord
+    from labcairn.providers.registry import ModelRegistry
     from labcairn.security.paths import CanonicalPath
     from labcairn.security.permissions import Grant
     from labcairn.sources.source import Source
@@ -2876,6 +2877,7 @@ def service_app(
         static_dir=static_dir,
         select_task=select_task,
         model_suggestions=model_suggestion_backend(context),
+        model_registry=model_registry(context),
         event_source=StoreEventSource(),
         stage_work=service_stage_work(context),
         role_runs=role_run_backend(context),
@@ -2926,6 +2928,26 @@ def service_stage_work(context: ApplicationContext) -> StageWork:
         return StageOutcome(output_hashes=(inspected.source.content_sha256,))
 
     return work
+
+
+def model_registry(context: ApplicationContext) -> ModelRegistry | None:
+    """The service's registry, read from the workspace's ``models.json``.
+
+    **No file is the ordinary empty state**, the same as an unauthorised
+    workspace: the service still serves everything else. A file that cannot be
+    parsed or validated is refused here rather than served as a partial list —
+    the operator's configuration is the place to fix it, and a shorter list
+    would quietly remove a model the reader expected to see.
+    """
+    from labcairn.providers.registry import MODELS_FILE_NAME, load_registry
+
+    path = context.workspace.selected_root / MODELS_FILE_NAME
+    if not path.is_file():
+        return None
+    try:
+        return load_registry(path)
+    except (ValueError, OSError):
+        return None
 
 
 def model_suggestion_backend(context: ApplicationContext) -> ModelSuggestionBackend | None:

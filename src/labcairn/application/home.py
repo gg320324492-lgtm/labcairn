@@ -64,6 +64,7 @@ from labcairn.application.trajectory import (
 from labcairn.core.ids import new_id
 from labcairn.db.models import (
     ConversationMessageRow,
+    ConversationModelRegistrationRow,
     ConversationRow,
     PaperVersionRow,
     SourceRow,
@@ -175,6 +176,8 @@ class ConversationStarted(Result):
     conversation_id: str
     project_id: str
     title: str | None
+    #: The registry id the reader chose when opening the thread, when sent.
+    model_id: str | None = None
     created_at: datetime
 
 
@@ -186,16 +189,26 @@ class ConversationMessage(Result):
     role: str
     kind: str
     text: str | None
+    #: The registry id this turn was spoken under, when one was carried.
+    model_id: str | None
     created_at: datetime
 
 
 class ConversationRead(Result):
-    """One conversation with its turns, in the order they were spoken."""
+    """One conversation with its turns, in the order they were spoken.
+
+    **The current model is the latest registration.** ``current_model_id`` is
+    the registry id of the model this conversation used most recently; the
+    display name is the registry's own and is attached by the route that holds
+    it. ``None`` means no turn has registered a model yet.
+    """
 
     conversation_id: str
     project_id: str
     title: str | None
     messages: tuple[ConversationMessage, ...]
+    current_model_id: str | None = None
+    current_model_display_name: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -427,6 +440,57 @@ def _conversation_row(context: ApplicationContext, conversation_id: str) -> Conv
     return row
 
 
+def _register_model(
+    context: ApplicationContext,
+    *,
+    conversation_id: str,
+    model_id: str,
+    provider: str,
+    provider_model: str,
+    turn_id: str,
+    moment: datetime,
+) -> None:
+    """Register a model for a conversation, once per distinct id.
+
+    The first turn that uses a model writes the row; a later turn on the same
+    model references it and writes nothing. The current model is the newest
+    registration, so a switch is one new row and no separate pointer.
+    """
+    existing = context.store.session.scalar(
+        select(ConversationModelRegistrationRow).where(
+            ConversationModelRegistrationRow.conversation_id == conversation_id,
+            ConversationModelRegistrationRow.model_id == model_id,
+        )
+    )
+    if existing is not None:
+        return
+    context.store.session.add(
+        ConversationModelRegistrationRow(
+            conversation_id=conversation_id,
+            model_id=model_id,
+            provider=provider,
+            provider_model=provider_model,
+            registering_turn_id=turn_id,
+            registered_at=moment,
+        )
+    )
+
+
+def _current_model(
+    context: ApplicationContext, conversation_id: str
+) -> ConversationModelRegistrationRow | None:
+    """The conversation's most recently registered model, or ``None``."""
+    return context.store.session.scalar(
+        select(ConversationModelRegistrationRow)
+        .where(ConversationModelRegistrationRow.conversation_id == conversation_id)
+        .order_by(
+            ConversationModelRegistrationRow.registered_at.desc(),
+            ConversationModelRegistrationRow.id.desc(),
+        )
+        .limit(1)
+    )
+
+
 def _message_count(context: ApplicationContext, conversation_id: str) -> int:
     session = context.store.session
     count = session.scalar(
@@ -472,6 +536,7 @@ def start_conversation(
     *,
     project_id: str,
     title: str | None,
+    model_id: str | None = None,
     now: datetime | None = None,
 ) -> ConversationStarted:
     """Open a conversation about one project.
@@ -490,6 +555,7 @@ def start_conversation(
             conversation_id=conversation_id,
             project_id=project_id,
             title=title,
+            model_id=model_id,
             created_at=moment,
             updated_at=moment,
         )
@@ -499,6 +565,7 @@ def start_conversation(
         conversation_id=conversation_id,
         project_id=project_id,
         title=title,
+        model_id=model_id,
         created_at=moment,
     )
 
@@ -514,10 +581,13 @@ def read_conversation(context: ApplicationContext, conversation_id: str) -> Conv
         .where(ConversationMessageRow.conversation_id == conversation_id)
         .order_by(ConversationMessageRow.seq)
     ).all()
+    current = _current_model(context, conversation_id)
     return ConversationRead(
         conversation_id=row.conversation_id,
         project_id=row.project_id,
         title=row.title,
+        current_model_id=None if current is None else current.model_id,
+        current_model_display_name=None,
         messages=tuple(
             ConversationMessage(
                 message_id=message.message_id,
@@ -525,6 +595,7 @@ def read_conversation(context: ApplicationContext, conversation_id: str) -> Conv
                 role=message.role,
                 kind=message.kind,
                 text=message.text,
+                model_id=message.model_id,
                 created_at=message.created_at,
             )
             for message in messages
@@ -595,6 +666,9 @@ def send_conversation_message(
     *,
     conversation_id: str,
     text: str,
+    model_id: str | None = None,
+    model_provider: str | None = None,
+    model_provider_model: str | None = None,
     organization_id: str | None = None,
     now: datetime | None = None,
 ) -> ConversationTurn:
@@ -633,9 +707,21 @@ def send_conversation_message(
         role=ROLE_READER,
         kind=KIND_TEXT,
         text=text,
+        model_id=model_id,
         created_at=moment,
     )
     context.store.session.add(message)
+    context.store.session.flush()
+    if model_id is not None:
+        _register_model(
+            context,
+            conversation_id=conversation_id,
+            model_id=model_id,
+            provider=model_provider or "",
+            provider_model=model_provider_model or "",
+            turn_id=message.message_id,
+            moment=moment,
+        )
     row.updated_at = moment
     context.store.session.commit()
     return ConversationTurn(
@@ -646,6 +732,7 @@ def send_conversation_message(
             role=message.role,
             kind=message.kind,
             text=message.text,
+            model_id=message.model_id,
             created_at=message.created_at,
         ),
         agent_reply=None,

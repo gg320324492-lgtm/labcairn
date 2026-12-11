@@ -271,11 +271,13 @@ export type ConversationMessage = {
   role: string
   kind: string
   text: string | null
+  model_id: string | null
   created_at: string
 }
 
 export type ConversationMessageBody = {
   text: string
+  model_id?: string | null
 }
 
 export type ConversationRead = {
@@ -283,6 +285,8 @@ export type ConversationRead = {
   project_id: string
   title: string | null
   messages: ConversationMessage[]
+  current_model_id?: string | null
+  current_model_display_name?: string | null
   created_at: string
   updated_at: string
 }
@@ -290,12 +294,14 @@ export type ConversationRead = {
 export type ConversationStartBody = {
   project_id: string
   title?: string | null
+  model_id?: string | null
 }
 
 export type ConversationStarted = {
   conversation_id: string
   project_id: string
   title: string | null
+  model_id?: string | null
   created_at: string
 }
 
@@ -838,6 +844,14 @@ export type RefusalBody = {
   message: string
 }
 
+export type RegistryModelWire = {
+  id: string
+  display_name: string
+  protocol: 'anthropic' | 'openai' | 'openai_compatible'
+  available: boolean
+  note?: string | null
+}
+
 export type RenderEnvironment = {
   schema_version?: number
   matplotlib_version: string
@@ -1006,6 +1020,7 @@ export type ReviewSuggestBody = {
   max_tokens?: number | null
   max_consecutive_failures?: number
   retry_attempts?: number
+  model_id?: string | null
 }
 
 export type ReviewSuggestRun = {

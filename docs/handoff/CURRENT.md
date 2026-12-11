@@ -178,6 +178,17 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **A model is chosen by display name** (2026-12-11, PR #274 -> `6824e633`):
+  the frontend half of Phase 5.3 — the home composer's model chip and the
+  settings' model row list the registry's models by display name with
+  availability states, and no field anywhere accepts a URL or a key; the
+  three request bodies carry `model_id`. The contract is
+  `web/src/models/contract.ts` and the fixtures answer it; the service's
+  `/models` route is the backend card's job. The Han totals were re-pinned
+  (`strings.ts` 7669 -> 7700), and the first CI run's nine drifted ui-spec
+  anchors were re-anchored in `e4ea89ee`. Witness ledger `555e2f70` ->
+  `6824e633`: none lost. The shard costs are re-measured from the main run
+  after this merge.
 - **The CLI's task id is parsed where the context is bound** (2026-12-11,
   PR #272 -> `77fec79d`): `parse_task_id` (a UUIDv7) in `core/ids.py`, and
   `bind_workspace` parses the configuration's string before binding, so a
