@@ -351,13 +351,13 @@ def _resolve_model(request: Request, model_id: str | None) -> RegistryModel | No
     model = registry.get(model_id) if registry is not None else None
     if model is None:
         raise ApplicationRefusedError(
-            ApplicationRefusal.MODEL_NOT_REGISTERED,
+            ApplicationRefusal.REGISTRY_MODEL_NOT_REGISTERED,
             f"model {model_id!r} is not in this service's registry",
         )
     if not model.available:
         reason = model.note or "no reason recorded"
         raise ApplicationRefusedError(
-            ApplicationRefusal.MODEL_UNAVAILABLE,
+            ApplicationRefusal.REGISTRY_MODEL_UNAVAILABLE,
             f"model {model_id!r} is registered but unavailable: {reason}",
         )
     return model

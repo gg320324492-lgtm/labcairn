@@ -203,7 +203,7 @@ def test_an_unknown_id_is_refused_before_any_write(
 ) -> None:
     answer = client.post(path, json=body, headers=_write_headers(token))
     assert answer.status_code == 403
-    assert answer.json()["reason"] == "model_not_registered"
+    assert answer.json()["reason"] == "registry_model_not_registered"
 
 
 @pytest.mark.parametrize(
@@ -218,7 +218,7 @@ def test_an_unavailable_id_is_refused_with_its_own_reason(
 ) -> None:
     answer = client.post(path, json=body, headers=_write_headers(token))
     assert answer.status_code == 403
-    assert answer.json()["reason"] == "model_unavailable"
+    assert answer.json()["reason"] == "registry_model_unavailable"
 
 
 def test_an_absent_or_null_choice_keeps_the_existing_refusal(
@@ -230,7 +230,7 @@ def test_an_absent_or_null_choice_keeps_the_existing_refusal(
     ):
         answer = client.post("/conversations", json=body, headers=_write_headers(token))
         assert answer.status_code == 403
-        assert answer.json()["reason"] != "model_not_registered"
+        assert answer.json()["reason"] != "registry_model_not_registered"
 
 
 def _started(client: TestClient, token: str, project_id: str, model_id: str) -> str:
@@ -310,7 +310,7 @@ def test_a_refused_id_registers_nothing(
     context.store.session.commit()
     refused = _sent(client, token, conversation_id, "not-here")
     assert refused.status_code == 403
-    assert refused.json()["reason"] == "model_not_registered"
+    assert refused.json()["reason"] == "registry_model_not_registered"
     assert context.store.session.query(ConversationModelRegistrationRow).count() == before
     context.store.session.commit()
 

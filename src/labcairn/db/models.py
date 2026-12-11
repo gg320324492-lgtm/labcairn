@@ -4460,7 +4460,7 @@ class ConversationModelRegistrationRow(Base):
     model_id: Mapped[str] = mapped_column(String(300), nullable=False)
     #: The protocol the registry resolved for it, e.g. ``anthropic``.
     provider: Mapped[str] = mapped_column(String(64), nullable=False)
-    #: The provider's own model name, e.g. ``MiniMax-M3.1-Flash``.
+    #: The provider's own model name, as the registry resolved it.
     provider_model: Mapped[str] = mapped_column(String(300), nullable=False)
     #: The first turn that used this model in this conversation.
     registering_turn_id: Mapped[str] = mapped_column(
