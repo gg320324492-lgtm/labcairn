@@ -178,6 +178,15 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The model registry was walked on a live service** (2026-12-12, PR #277
+  -> `46227028`): `GET /models` served the five agreed fields with no base URL
+  or key; the picker read it by display name with availability; two turns on
+  one model left one conversation registration, a switch added one row and
+  moved the current pointer, and an unknown or unavailable id was refused
+  (`registry_model_*`) without writing; one real request under the owner's
+  authorisation returned `provider_quota` — no reply, not retried (0.743 s,
+  160 estimated tokens). **A successful model answer is still unverified.**
+  Witness ledger `f58a14db` -> `46227028`: none lost.
 - **The model registry is served, and `model_id` is honoured** (2026-12-11,
   PR #275 -> `5b63de95`): `models.json` beside `providers.json` (keys in the
   credential files outside the repository), `GET /models` with the five agreed
