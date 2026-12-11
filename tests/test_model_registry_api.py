@@ -23,11 +23,11 @@ from store_support import env as _env_fixture
 
 from labcairn.api.app import create_app
 from labcairn.application import ApplicationContext, create_task
-from labcairn.application.tasks import TaskGoal
 from labcairn.core.ids import new_id
 from labcairn.db.models import PaperProjectRow
 from labcairn.providers.credentials import Protocol
 from labcairn.providers.registry import ModelRegistry, RegistryModel
+from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.approval import ApprovalLedger
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
 
