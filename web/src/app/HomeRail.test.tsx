@@ -1,0 +1,255 @@
+/**
+ * The home's rail, against a fake of the API at the network boundary.
+ *
+ * **The fake answers `fetch`, so the whole path is real**: the clients, the
+ * paths, the two credentials and the components. What each test breaks is the
+ * property its name states, and each is checked by reading what was drawn or
+ * by what the fake was asked.
+ *
+ * **The rail is drawn beside the composer**, as the frame draws it, because
+ * the two share one piece of state: the conversation that is open. A rail
+ * tested alone could mark a row the composer never opened.
+ *
+ * The copy the assertions read is imported, not typed: a Han literal in this
+ * file would be Chinese the tree's accounting has to classify, and the
+ * sentences already live in `app/strings.ts`.
+ */
+
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useCallback, useEffect, useState } from 'react'
+import type { JSX } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AccountsRoot } from '../accounts/AccountsRoot'
+import { api } from '../api/client'
+import type { ReviewRoundCurrent } from '../api/generated'
+import { API_PATHS } from '../api/paths'
+import { forgetSessionToken } from '../api/session'
+import { SKILL_TEXT } from '../skills/copy'
+import { HomeComposer } from '../skills/HomeComposer'
+import { SkillsProvider } from '../skills/SkillsProvider'
+import type { SkillsRound } from '../skills/SkillsProvider'
+import { FAKE_TOKEN, FakeApi, SECOND_PROJECT_ID } from '../test/fakeApi'
+import type { RoundCurrentData } from '../views/rounds'
+import { HomeRail } from './HomeRail'
+import { TEXT } from './strings'
+
+let fake: FakeApi
+
+beforeEach(() => {
+  fake = new FakeApi()
+  fake.reviewReadsAnswer = true
+  vi.stubGlobal('fetch', fake.fetch)
+  forgetSessionToken()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+/**
+ * The frame's round, as the library needs it: the service's own answer to
+ * `GET /review/round`, read again whenever a write asks for it.
+ */
+function useTestRound(): SkillsRound {
+  const [current, setCurrent] = useState<RoundCurrentData | null>(null)
+  const readAgain = useCallback((): void => {
+    void api
+      .get<ReviewRoundCurrent>(API_PATHS.reviewRoundCurrent)
+      .then((answer) => {
+        setCurrent({
+          projectId: answer.project_id,
+          versionId: answer.version_id,
+          sourceRootId: answer.source_root_id,
+          sourceKey: answer.source_key,
+          applied: answer.applied,
+          skillId: answer.skill_id,
+        })
+      })
+      .catch(() => {
+        setCurrent(null)
+      })
+  }, [])
+  useEffect(() => {
+    readAgain()
+  }, [readAgain])
+  return { current, readAgain }
+}
+
+/** What the frame's own controls were asked to do. */
+interface Presses {
+  readonly newProject: () => void
+  readonly learning: () => void
+  readonly settings: () => void
+}
+
+/** The rail and the composer, sharing the conversation that is open. */
+function RailHarness({ newProject, learning, settings }: Presses): JSX.Element {
+  const round = useTestRound()
+  const [opened, setOpened] = useState<string | null>(null)
+  const [cycle, setCycle] = useState(0)
+  return (
+    <AccountsRoot>
+      <SkillsProvider round={round}>
+        <HomeRail
+          openedConversation={opened}
+          refresh={cycle}
+          onOpenConversation={setOpened}
+          onNewProject={newProject}
+          onOpenLearning={learning}
+          onOpenSettings={settings}
+        />
+        <HomeComposer
+          opened={opened}
+          onConversation={(conversationId) => {
+            setOpened(conversationId)
+            setCycle((current) => current + 1)
+          }}
+        />
+      </SkillsProvider>
+    </AccountsRoot>
+  )
+}
+
+/** The section a heading names. */
+function sectionOf(name: string): HTMLElement {
+  const heading = screen.getByRole('heading', { name })
+  const section = heading.closest('section')
+  if (section === null) throw new Error(`the heading ${name} is in no section`)
+  return section
+}
+
+/** The conversation rows the rail lists, by their titles. */
+async function conversationRows(): Promise<HTMLElement[]> {
+  return waitFor(() => {
+    const rows = within(sectionOf(TEXT.home.conversations)).getAllByRole('button')
+    expect(rows.length).toBeGreaterThan(0)
+    return rows
+  })
+}
+
+describe('the home rail', () => {
+  it('draws the brand, the projects with the open one marked, the styles group, the conversations and the foot', async () => {
+    const pressed: string[] = []
+    render(
+      <RailHarness
+        newProject={() => pressed.push('new')}
+        learning={() => pressed.push('learning')}
+        settings={() => pressed.push('settings')}
+      />,
+    )
+
+    // The new-project button goes to the import screen, and the brand sits
+    // above it. The button is what is waited for: the gate's own loading
+    // screen carries the product's name too, and would answer a wait for it.
+    const newProject = await screen.findByRole('button', { name: TEXT.home.newProject })
+    expect(screen.getByText('LabCairn')).toBeInTheDocument()
+    expect(screen.getByText(TEXT.home.workspace)).toBeInTheDocument()
+    fireEvent.click(newProject)
+    expect(pressed).toEqual(['new'])
+
+    // The projects are the cards the service names, and the one the frame's
+    // round is about is the marked one.
+    const projects = await waitFor(() => {
+      const rows = within(sectionOf(TEXT.home.projects)).getAllByRole('listitem')
+      expect(rows).toHaveLength(fake.state.projectCards.length)
+      return rows
+    })
+    expect(projects.map((row) => row.textContent)).toEqual(
+      fake.state.projectCards.map((card) => card.title ?? card.subject_pseudonym),
+    )
+    expect(projects[0]).toHaveAttribute('aria-current', 'true')
+    expect(projects[1]).not.toHaveAttribute('aria-current')
+
+    // The styles group is the library's own, in the middle of the rail.
+    expect(screen.getByRole('heading', { name: SKILL_TEXT['sidebar.title'] })).toBeInTheDocument()
+
+    // The conversations are the workspace's, newest first, and the foot's two
+    // entries do what the frame's own controls do.
+    const conversations = await conversationRows()
+    expect(conversations.map((row) => row.textContent)).toEqual([
+      'Why is this paragraph marked?',
+      'Spell out the control experiment in section 9',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: TEXT.home.learning }))
+    fireEvent.click(screen.getByRole('button', { name: TEXT.home.settings }))
+    expect(pressed).toEqual(['new', 'learning', 'settings'])
+  })
+
+  it('lists no conversation of another project', async () => {
+    // The workspace holds one more conversation, about the second project.
+    await fake.fetch('/conversations', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${FAKE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project_id: SECOND_PROJECT_ID,
+        title: 'A question about another paper',
+      }),
+    })
+    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+
+    const conversations = await conversationRows()
+    expect(conversations.map((row) => row.textContent)).toEqual([
+      'Why is this paragraph marked?',
+      'Spell out the control experiment in section 9',
+    ])
+  })
+
+  it('opens a conversation in the composer, and the next question goes to it', async () => {
+    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+
+    const conversations = await conversationRows()
+    fireEvent.click(conversations[1] as HTMLElement)
+
+    // Its turns are drawn as they were said: the reader's, then the agent's.
+    expect(
+      await screen.findByText('Spell out the control experiment in section 9.'),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText('Section 9 names the control, but not the temperature it ran at.'),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(SKILL_TEXT['composer.agent'])).toHaveLength(1)
+    await waitFor(() => {
+      expect(conversations[1]).toHaveAttribute('aria-current', 'true')
+    })
+
+    // The next question is recorded in that conversation, not in a new one.
+    const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    await waitFor(() => {
+      expect(box).toBeEnabled()
+    })
+    fireEvent.change(box, { target: { value: 'And at what temperature?' } })
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.send'] }))
+    await waitFor(() => {
+      expect(fake.conversationSends).toBe(1)
+    })
+    const recorded = fake.requests.find(
+      (request) => request.method === 'POST' && request.url.endsWith('/messages'),
+    )
+    expect(recorded?.url).toBe('/conversations/conv-seed-2/messages')
+    expect(screen.getAllByText('And at what temperature?')).toHaveLength(1)
+  })
+
+  it('lists a conversation the composer started, under the question that opened it', async () => {
+    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+    await conversationRows()
+
+    const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    await waitFor(() => {
+      expect(box).toBeEnabled()
+    })
+    fireEvent.change(box, { target: { value: 'Why is the core dated to 1487?' } })
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.send'] }))
+
+    // The rail reads the list again, so the conversation the send opened is
+    // listed beside the two the workspace already held, and it is the one
+    // the composer has open.
+    const conversations = await waitFor(() => {
+      const rows = within(sectionOf(TEXT.home.conversations)).getAllByRole('button')
+      expect(rows).toHaveLength(3)
+      return rows
+    })
+    expect(conversations[0]).toHaveTextContent('Why is the core dated to 1487?')
+    expect(conversations[0]).toHaveAttribute('aria-current', 'true')
+  })
+})

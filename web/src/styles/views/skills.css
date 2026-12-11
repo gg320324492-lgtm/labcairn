@@ -11,40 +11,10 @@
  * names a colour.
  */
 
-/* --- the home's layout --------------------------------------------------- */
-
-.home {
-  display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  min-height: 100%;
-}
-
-.home__side {
-  min-width: 0;
-}
-
-.home__main {
-  min-width: 0;
-}
-
-.home__composer {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: var(--labcairn-space-8) var(--labcairn-space-6) 0;
-}
-
-/* --- the sidebar's styles group ------------------------------------------ */
+/* --- the rail's styles group --------------------------------------------- */
 
 .skills-side {
-  display: flex;
-  flex-direction: column;
-  padding: var(--labcairn-space-6) var(--labcairn-space-5);
-  border-right: 1px solid var(--accounts-line);
-  background: var(--accounts-surface);
-  color: var(--accounts-ink);
-  font-family: var(--skills-font-ui);
-  font-size: var(--labcairn-text-ui);
-  line-height: 1.55;
+  min-width: 0;
 }
 
 .skills-side__title {

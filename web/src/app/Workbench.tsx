@@ -77,12 +77,12 @@ import { TEXT } from './strings'
 import { TopBar } from './TopBar'
 import { useReviewRound } from './useReviewRound'
 import { useWorkbench } from './useWorkbench'
+import { HomeRail } from './HomeRail'
 import { DeskStyleChip } from '../skills/DeskStyleChip'
 import { DistilDialog } from '../skills/DistilDialog'
 import { HomeComposer } from '../skills/HomeComposer'
 import { SkillSheet } from '../skills/SkillSheet'
 import { SkillsProvider } from '../skills/SkillsProvider'
-import { SkillsSidebar } from '../skills/SkillsSidebar'
 import { UploadStyleCard } from '../skills/UploadStyleCard'
 
 /** What the last request did, and whether one is in flight. */
@@ -110,6 +110,10 @@ export function Workbench(): JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   /** What a failed Skills list read said; the frame's notice draws it. */
   const [skillsNotice, setSkillsNotice] = useState<string | null>(null)
+  /** The conversation the rail opened or the composer started, by id. */
+  const [openedConversation, setOpenedConversation] = useState<string | null>(null)
+  /** Moves whenever a conversation is opened or started, so the rail reads again. */
+  const [conversationCycle, setConversationCycle] = useState(0)
   /** Where the Skills library leaves the way to put its own overlays away. */
   const closeSkills = useRef<(() => void) | null>(null)
   const recordButton = useRef<HTMLButtonElement | null>(null)
@@ -140,6 +144,11 @@ export function Workbench(): JSX.Element {
 
   const onOpenLearning = useCallback((): void => {
     navigate('learning')
+  }, [])
+
+  const onConversation = useCallback((conversationId: string): void => {
+    setOpenedConversation(conversationId)
+    setConversationCycle((current) => current + 1)
   }, [])
 
   const onOpenManuscripts = useCallback((): void => {
@@ -347,10 +356,24 @@ export function Workbench(): JSX.Element {
           ) : (
             <div className="home">
               <aside className="home__side">
-                <SkillsSidebar />
+                <HomeRail
+                  openedConversation={openedConversation}
+                  refresh={conversationCycle}
+                  onOpenConversation={setOpenedConversation}
+                  onNewProject={() => {
+                    onOpenScreen('import')
+                  }}
+                  onOpenLearning={onOpenLearning}
+                  onOpenSettings={() => {
+                    // The frame opens one overlay at a time (see the top bar).
+                    setSheetOpen(false)
+                    closeSkills.current?.()
+                    setSettingsOpen((current) => !current)
+                  }}
+                />
               </aside>
               <div className="home__main">
-                <HomeComposer />
+                <HomeComposer opened={openedConversation} onConversation={onConversation} />
                 <ManuscriptListView
                   round={round}
                   plan={reads.plan}

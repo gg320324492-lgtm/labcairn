@@ -38,6 +38,16 @@ let fake: FakeApi
 
 englishLayerOn()
 
+/**
+ * The top bar. Its settings control shares its name with the home rail's own
+ * settings entry, so a test about the frame's overlays asks the bar for it.
+ */
+function topBar(): HTMLElement {
+  const bar = document.querySelector('.top-bar')
+  if (!(bar instanceof HTMLElement)) throw new Error('the top bar is not drawn')
+  return bar
+}
+
 beforeEach(() => {
   fake = new FakeApi()
   vi.stubGlobal('fetch', fake.fetch)
@@ -170,7 +180,7 @@ describe('the frame', () => {
     await renderWithRecord()
     expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.settings }))
+    fireEvent.click(within(topBar()).getByRole('button', { name: TEXT.topBar.settings }))
 
     expect(screen.getByRole('dialog', { name: TEXT.settings.title })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: TEXT.sheet.title })).toBeNull()
@@ -178,10 +188,13 @@ describe('the frame', () => {
 
   it('draws one overlay at a time: opening the record puts settings away', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.settings }))
+    // The record control is waited for: the frame draws the bar once the
+    // account gate has let the page through.
+    const record = await screen.findByRole('button', { name: TEXT.topBar.record })
+    fireEvent.click(within(topBar()).getByRole('button', { name: TEXT.topBar.settings }))
     expect(screen.getByRole('dialog', { name: TEXT.settings.title })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
+    fireEvent.click(record)
 
     expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: TEXT.settings.title })).toBeNull()

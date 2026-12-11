@@ -25,7 +25,9 @@ import { announceSessionExpired, SESSION_REASONS, signedInFetch } from '../accou
 import { ApiFailure, ApiRefusal } from '../api/client'
 import type {
   AgentConfiguration,
+  ConversationListed,
   ConversationMessageBody,
+  ConversationRead,
   ConversationStarted,
   ConversationStartBody,
   ConversationTurn,
@@ -38,6 +40,7 @@ import type {
 } from '../api/generated'
 import {
   API_PATHS,
+  conversationDetailPath,
   conversationMessagesPath,
   roundSkillClearPath,
   skillArchivePath,
@@ -94,6 +97,22 @@ async function read<T>(response: Response): Promise<T> {
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/**
+ * The conversations this workspace holds, newest first.
+ *
+ * **The list carries no turn's words.** It names each thread by its id and
+ * project, its title, its turn count and its two times; the words are the
+ * detail read's, one conversation at a time.
+ */
+export async function listConversations(): Promise<ConversationListed[]> {
+  return read<ConversationListed[]>(await signedInFetch('GET', API_PATHS.conversations))
+}
+
+/** One conversation with the turns it holds. */
+export async function readConversation(conversationId: string): Promise<ConversationRead> {
+  return read<ConversationRead>(await signedInFetch('GET', conversationDetailPath(conversationId)))
 }
 
 /** Every skill the signed-in organization holds, newest version of each. */

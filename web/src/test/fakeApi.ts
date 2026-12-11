@@ -26,7 +26,10 @@ import type {
   ApprovalRequested,
   ArtifactReceipt,
   ArtifactView,
+  ConversationListed,
+  ConversationMessage,
   ConversationMessageBody,
+  ConversationRead,
   ConversationStarted,
   ConversationStartBody,
   ConversationTurn,
@@ -1278,6 +1281,15 @@ export function sseFrame(body: unknown): string {
  * It answers the routes the workbench uses, records every request, and
  * serves the state it holds — which a test may change between reads.
  */
+/** One conversation the fake holds: what the listing and the read are answered from. */
+interface FakeConversation {
+  readonly projectId: string
+  readonly title: string | null
+  readonly createdAt: string
+  updatedAt: string
+  readonly messages: ConversationMessage[]
+}
+
 export class FakeApi {
   /** Everything the fake knows. Change it and the next read sees the change. */
   state: FakeApiState = initialState()
@@ -1344,8 +1356,8 @@ export class FakeApi {
   /** How many turns were recorded in a conversation. */
   conversationSends = 0
 
-  /** The conversations the fake has opened, by id. */
-  private readonly conversations = new Map<string, { projectId: string; turns: number }>()
+  /** The conversations the fake holds, by id. */
+  private readonly conversations = new Map<string, FakeConversation>()
 
   /**
    * Whether the service refuses a report render.
@@ -1781,6 +1793,48 @@ export class FakeApi {
       ['/accounts/me', () => this.account],
     ])
     this.taskStates.set(this.state.health.task_id, this.state.task)
+    // Two conversations the workspace already holds for the open project,
+    // so the rail has something to list before the reader asks anything.
+    this.conversations.set('conv-seed-1', {
+      projectId: FIXTURE_PROJECT_ID,
+      title: 'Why is this paragraph marked?',
+      createdAt: '2026-12-10T09:00:00+00:00',
+      updatedAt: '2026-12-10T09:02:00+00:00',
+      messages: [
+        {
+          message_id: 'conv-seed-1-m1',
+          seq: 1,
+          role: 'reader',
+          kind: 'question',
+          text: 'Why is this paragraph marked as needing evidence?',
+          created_at: '2026-12-10T09:00:00+00:00',
+        },
+      ],
+    })
+    this.conversations.set('conv-seed-2', {
+      projectId: FIXTURE_PROJECT_ID,
+      title: 'Spell out the control experiment in section 9',
+      createdAt: '2026-12-09T09:00:00+00:00',
+      updatedAt: '2026-12-09T09:05:00+00:00',
+      messages: [
+        {
+          message_id: 'conv-seed-2-m1',
+          seq: 1,
+          role: 'reader',
+          kind: 'question',
+          text: 'Spell out the control experiment in section 9.',
+          created_at: '2026-12-09T09:00:00+00:00',
+        },
+        {
+          message_id: 'conv-seed-2-m2',
+          seq: 2,
+          role: 'agent',
+          kind: 'answer',
+          text: 'Section 9 names the control, but not the temperature it ran at.',
+          created_at: '2026-12-09T09:05:00+00:00',
+        },
+      ],
+    })
   }
 
   /** The fetch the client calls. Bound, so it can be handed to a stub. */
@@ -2092,6 +2146,12 @@ export class FakeApi {
     }
 
     if (path === '/conversations' || path.startsWith('/conversations/')) {
+      if (init?.credentials !== 'same-origin' || this.account === null) {
+        return jsonResponse(401, {
+          reason: 'session_missing',
+          detail: 'no account session was presented',
+        })
+      }
       if (
         method !== 'GET' &&
         headersOf(init?.headers)['authorization'] !== `Bearer ${FAKE_TOKEN}`
@@ -2109,6 +2169,14 @@ export class FakeApi {
 
     if (method === 'POST' && path.startsWith('/conversations/') && path.endsWith('/messages')) {
       return this.recordTheTurn(path, init)
+    }
+
+    if (method === 'GET' && path === '/conversations') {
+      return jsonResponse(200, this.listTheConversations())
+    }
+
+    if (method === 'GET' && path.startsWith('/conversations/')) {
+      return this.readTheConversation(path)
     }
 
     if (method === 'GET' && path.startsWith('/issues')) {
@@ -3322,7 +3390,13 @@ export class FakeApi {
       })
     }
     const conversationId = `conv-${this.conversations.size + 1}`
-    this.conversations.set(conversationId, { projectId: body.project_id, turns: 0 })
+    this.conversations.set(conversationId, {
+      projectId: body.project_id,
+      title: body.title ?? null,
+      createdAt: '2026-12-11T09:00:00+00:00',
+      updatedAt: '2026-12-11T09:00:00+00:00',
+      messages: [],
+    })
     const started: ConversationStarted = {
       conversation_id: conversationId,
       project_id: body.project_id,
@@ -3345,15 +3419,16 @@ export class FakeApi {
       })
     }
     const body = JSON.parse(init?.body as string) as ConversationMessageBody
-    conversation.turns += 1
+    const seq = conversation.messages.length + 1
+    conversation.updatedAt = '2026-12-11T09:01:00+00:00'
     this.conversationSends += 1
     const skillId = this.reviewCurrentRound.skill_id
     const detail = skillId === null ? undefined : this.state.skillDetails[skillId]
     const turn: ConversationTurn = {
       conversation_id: conversationId,
       reader_message: {
-        message_id: `${conversationId}-m${conversation.turns}`,
-        seq: conversation.turns,
+        message_id: `${conversationId}-m${seq}`,
+        seq,
         role: 'reader',
         kind: 'question',
         text: body.text,
@@ -3371,7 +3446,49 @@ export class FakeApi {
         skill_version: detail?.version ?? null,
       },
     }
+    conversation.messages.push(turn.reader_message)
     return jsonResponse(200, turn)
+  }
+
+  /** The conversations the store holds, newest first, as the listing answers. */
+  private listTheConversations(): ConversationListed[] {
+    return [...this.conversations.entries()]
+      .map(([conversationId, conversation]) => ({
+        conversation_id: conversationId,
+        project_id: conversation.projectId,
+        title: conversation.title ?? this.projectTitle(conversation.projectId),
+        message_count: conversation.messages.length,
+        created_at: conversation.createdAt,
+        updated_at: conversation.updatedAt,
+      }))
+      .sort((left, right) => right.updated_at.localeCompare(left.updated_at))
+  }
+
+  /** One conversation with its turns. */
+  private readTheConversation(path: string): Response {
+    const conversationId = decodeURIComponent(path.slice('/conversations/'.length))
+    const conversation = this.conversations.get(conversationId)
+    if (conversation === undefined) {
+      return jsonResponse(404, {
+        reason: 'conversation_not_found',
+        message: `the store holds no conversation with the id ${JSON.stringify(conversationId)}.`,
+      })
+    }
+    const read: ConversationRead = {
+      conversation_id: conversationId,
+      project_id: conversation.projectId,
+      title: conversation.title ?? this.projectTitle(conversation.projectId),
+      messages: conversation.messages,
+      created_at: conversation.createdAt,
+      updated_at: conversation.updatedAt,
+    }
+    return jsonResponse(200, read)
+  }
+
+  /** A project's title, as its card gives it. */
+  private projectTitle(projectId: string): string | null {
+    const card = this.state.projectCards.find((item) => item.project_id === projectId)
+    return card?.title ?? card?.subject_pseudonym ?? null
   }
 
   requestsTo(path: string): RecordedRequest[] {

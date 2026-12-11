@@ -623,6 +623,15 @@ export const TEXT = {
    * locality are the prototype's own and are not carried here: the interface
    * no longer says where the service runs or what leaves the machine.
    */
+  /** The home's rail: what sits around the styles group. */
+  home: {
+    workspace: '工作区',
+    newProject: '新建项目',
+    projects: '项目',
+    conversations: '对话',
+    learning: '多源学习',
+    settings: '设置',
+  },
   skills: {
     'sidebar.title': '风格',
     'sidebar.add': '提炼一个风格',
@@ -708,6 +717,7 @@ export const TEXT = {
     'composer.model.absent': '未配置模型',
     'composer.note': '对话只记录你的问题；Agent 的回复稍后。',
     'composer.you': '你',
+    'composer.agent': 'Agent 的回复',
     'composer.deferred': 'Agent 的回复稍后。',
     'composer.withSkill': (name: string, version: number): string =>
       `这一轮带上了风格 ${name}（v${version}）。`,

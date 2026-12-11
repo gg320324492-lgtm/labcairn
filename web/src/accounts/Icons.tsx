@@ -59,6 +59,25 @@ const SHAPES = {
   ),
   shield: <path d="M10 3.5 15.5 5.5v4.2c0 3-2.3 5.3-5.5 6.3-3.2-1-5.5-3.3-5.5-6.3V5.5z" />,
   send: <path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" />,
+  file: (
+    <>
+      <path d="M6 3h5.5L15 6.5V17H6z" />
+      <path d="M11.5 3v3.5H15" />
+    </>
+  ),
+  chat: <path d="M4 5h12v8.5H9l-3.5 3v-3H4z" />,
+  book: (
+    <>
+      <path d="M4 4.5h4.5A1.5 1.5 0 0 1 10 6v10a1.5 1.5 0 0 0-1.5-1.5H4z" />
+      <path d="M16 4.5h-4.5A1.5 1.5 0 0 0 10 6v10a1.5 1.5 0 0 1 1.5-1.5H16z" />
+    </>
+  ),
+  cog: (
+    <>
+      <circle cx="10" cy="10" r="2.6" />
+      <path d="M10 2.8v1.9M10 15.3v1.9M2.8 10h1.9M15.3 10h1.9M4.9 4.9l1.3 1.3M13.8 13.8l1.3 1.3M4.9 15.1l1.3-1.3M13.8 6.2l1.3-1.3" />
+    </>
+  ),
   ring: <circle cx="10" cy="10" r="6.5" />,
   dot: <circle cx="10" cy="10" r="5" fill="currentColor" stroke="none" />,
 } as const

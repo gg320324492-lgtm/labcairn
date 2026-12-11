@@ -115,6 +115,8 @@ export const API_PATHS = {
   agentConfiguration: '/agent/configuration',
   /** The conversations this workspace holds, and where one is opened. */
   conversations: '/conversations',
+  /** One conversation, with the turns it holds. */
+  conversationDetail: '/conversations/{conversation_id}',
   /** One conversation's turns. */
   conversationMessages: '/conversations/{conversation_id}/messages',
 } as const
@@ -133,6 +135,14 @@ export function skillArchivePath(skillId: string): string {
 export function roundSkillClearPath(projectId: string, versionId: string): string {
   const query = new URLSearchParams({ project_id: projectId, version_id: versionId })
   return `${API_PATHS.roundSkill}?${query.toString()}`
+}
+
+/** One conversation, addressed by its id. */
+export function conversationDetailPath(conversationId: string): string {
+  return API_PATHS.conversationDetail.replace(
+    '{conversation_id}',
+    encodeURIComponent(conversationId),
+  )
 }
 
 /** One conversation's turns, addressed by the conversation's id. */

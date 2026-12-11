@@ -28,6 +28,14 @@
  * conversation it opened, the turns it recorded, the popover being open — is
  * read against the project the frame is on now: another project is another
  * conversation, and nothing recorded under the old one is shown under it.
+ *
+ * **The rail opens a conversation here.** A conversation the rail names is
+ * read whole (`GET /conversations/{id}`) and its turns are drawn as they
+ * were said — the reader's and the agent's, each under its own name. What
+ * this page adds to a turn it recorded itself is the note a recorded turn
+ * carries: that the reply is deferred, and the style the prompt carried. A
+ * turn read back says only what was said, because the service's read does
+ * not carry the prompt that produced it.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -35,18 +43,35 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import { describeError } from '../api/client'
-import type { AgentConfiguration } from '../api/generated'
-import { readAgentConfiguration, sendConversationMessage, startConversation } from './api'
+import type { AgentConfiguration, ConversationMessage } from '../api/generated'
+import {
+  readAgentConfiguration,
+  readConversation,
+  sendConversationMessage,
+  startConversation,
+} from './api'
 import { SKILL_TEXT, shortProjectName } from './copy'
 import { useSkills } from './SkillsContext'
 import type { PapersState } from './SkillsContext'
 import { StylePicker } from './StylePicker'
 
-/** One turn this page recorded: the reader's words and what the prompt carried. */
+/** One turn this page shows: who said it, the words, and what this page can add. */
 interface Turn {
   readonly key: string
+  readonly who: 'reader' | 'agent'
   readonly text: string
-  readonly skill: { readonly name: string; readonly version: number } | null
+  /** What this page can say about the turn; `null` for a turn read back. */
+  readonly note: string | null
+}
+
+/** The turns a conversation's read carries, as this page draws them. */
+function turnsOf(messages: readonly ConversationMessage[]): Turn[] {
+  return messages.map((message) => ({
+    key: message.message_id,
+    who: message.role === 'agent' ? 'agent' : 'reader',
+    text: message.text ?? '',
+    note: null,
+  }))
 }
 
 /**
@@ -64,7 +89,17 @@ function projectName(papers: PapersState, projectId: string): string | null {
   return null
 }
 
-export function HomeComposer(): JSX.Element {
+interface HomeComposerProps {
+  /** The conversation the rail asked to open, by id; `null` when none was asked. */
+  readonly opened?: string | null | undefined
+  /** A conversation this page opened or started, so the rail can mark it and read again. */
+  readonly onConversation?: ((conversationId: string) => void) | undefined
+}
+
+export function HomeComposer({
+  opened = null,
+  onConversation,
+}: HomeComposerProps = {}): JSX.Element {
   const { signedIn, round, roundSkill, list, papers, writing } = useSkills()
   const [text, setText] = useState('')
   const [model, setModel] = useState<AgentConfiguration | null>(null)
@@ -79,7 +114,13 @@ export function HomeComposer(): JSX.Element {
   const chip = useRef<HTMLButtonElement | null>(null)
   const box = useRef<HTMLTextAreaElement | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  /** The frame's listener, without making a read depend on who is listening. */
+  const told = useRef(onConversation)
   const projectId = round?.projectId ?? null
+
+  useEffect(() => {
+    told.current = onConversation
+  })
 
   // Whether a model is configured. A workspace without one cannot hold a
   // conversation, so the composer is off and says so on the chip.
@@ -97,6 +138,29 @@ export function HomeComposer(): JSX.Element {
       live = false
     }
   }, [signedIn])
+
+  // A conversation the rail named that is not the one open: read its turns,
+  // and from then on write to it. One that belongs to another project is not
+  // this page's to open, and is left alone.
+  const openedId = opened !== null && conversation?.id !== opened ? opened : null
+  useEffect(() => {
+    if (openedId === null || projectId === null) return undefined
+    let live = true
+    readConversation(openedId)
+      .then((answer) => {
+        if (!live || answer.project_id !== projectId) return
+        setConversation({ projectId, id: answer.conversation_id })
+        setRecorded({ projectId, turns: turnsOf(answer.messages) })
+        setRefusalFor(null)
+        told.current?.(answer.conversation_id)
+      })
+      .catch((error: unknown) => {
+        if (live) setRefusalFor({ projectId, message: describeError(error).message })
+      })
+    return () => {
+      live = false
+    }
+  }, [openedId, projectId])
 
   const open = projectId !== null && openFor === projectId
 
@@ -151,19 +215,28 @@ export function HomeComposer(): JSX.Element {
       let id =
         conversation !== null && conversation.projectId === projectId ? conversation.id : null
       if (id === null) {
-        const started = await startConversation({ project_id: projectId })
+        // The question that opens a conversation is its title, so the rail
+        // can name it without reading its turns.
+        const started = await startConversation({ project_id: projectId, title: body })
         id = started.conversation_id
         setConversation({ projectId, id })
+        told.current?.(id)
       }
       const turn = await sendConversationMessage(id, { text: body })
       const prompt = turn.agent_prompt
+      const carried =
+        prompt.skill_id === null || prompt.skill_display_name === null
+          ? null
+          : { name: prompt.skill_display_name, version: prompt.skill_version ?? 0 }
       const recordedTurn: Turn = {
         key: turn.reader_message.message_id ?? `${turns.length}`,
+        who: 'reader',
         text: turn.reader_message.text ?? body,
-        skill:
-          prompt.skill_id === null || prompt.skill_display_name === null
-            ? null
-            : { name: prompt.skill_display_name, version: prompt.skill_version ?? 0 },
+        note:
+          SKILL_TEXT['composer.deferred'] +
+          (carried === null
+            ? SKILL_TEXT['composer.withoutSkill']
+            : SKILL_TEXT['composer.withSkill'](carried.name, carried.version)),
       }
       setRecorded({
         projectId,
@@ -248,14 +321,11 @@ export function HomeComposer(): JSX.Element {
       )}
       {turns.map((turn) => (
         <div className="skills-turn" key={turn.key}>
-          <p className="skills-turn__who">{SKILL_TEXT['composer.you']}</p>
-          <p className="skills-turn__text">{turn.text}</p>
-          <p className="skills-turn__note">
-            {SKILL_TEXT['composer.deferred']}
-            {turn.skill === null
-              ? SKILL_TEXT['composer.withoutSkill']
-              : SKILL_TEXT['composer.withSkill'](turn.skill.name, turn.skill.version)}
+          <p className="skills-turn__who">
+            {turn.who === 'agent' ? SKILL_TEXT['composer.agent'] : SKILL_TEXT['composer.you']}
           </p>
+          <p className="skills-turn__text">{turn.text}</p>
+          {turn.note === null ? null : <p className="skills-turn__note">{turn.note}</p>}
         </div>
       ))}
     </div>

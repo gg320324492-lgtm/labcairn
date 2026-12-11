@@ -1,0 +1,174 @@
+/* The home's frame: the rail at the left, and the column the composer and
+ * the manuscripts sit in.
+ *
+ * The rail is the approved prototype's sidebar of 2026-12-10 — the brand,
+ * the new-project button, the projects, the styles group, the conversations
+ * and the two entries at the foot — with the Skills library's own group
+ * drawn in the middle of it. Every value is the prototype's own, on the
+ * token layer this tree holds; the styles group itself is `skills.css`.
+ */
+
+/*
+ * The rail is as tall as the work area and the column beside it scrolls on
+ * its own, so the rail's foot stays at the foot of what the reader can see
+ * rather than at the foot of however long the manuscripts list is.
+ */
+.home {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  height: 100%;
+}
+
+.home__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.home__main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.home__composer {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--labcairn-space-8) var(--labcairn-space-6) 0;
+}
+
+/* --- the rail ------------------------------------------------------------ */
+
+.home-rail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--accounts-space-18);
+  padding: var(--labcairn-space-6) var(--labcairn-space-5);
+  border-right: 1px solid var(--accounts-line);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.home-rail__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  padding: 0 var(--labcairn-space-3);
+}
+
+.home-rail__mark {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--skills-radius-mark);
+  background: var(--accounts-accent);
+}
+
+.home-rail__brand b {
+  font-size: var(--labcairn-text-body);
+}
+
+.home-rail__brand span {
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+}
+
+.home-rail__new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-3);
+  min-height: 34px;
+  padding: var(--labcairn-space-2) var(--accounts-space-14);
+  border: 1px solid var(--accounts-accent);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-accent);
+  color: var(--accounts-on-accent);
+  font: inherit;
+  font-size: var(--labcairn-text-ui);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-rail__title {
+  margin: 0 0 var(--labcairn-space-3);
+  padding: 0 var(--labcairn-space-3);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+}
+
+.home-rail__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-rail__item,
+.home-rail__row {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  width: 100%;
+  padding: var(--skills-space-7) var(--labcairn-space-4);
+  border: 0;
+  border-radius: var(--accounts-radius-control);
+  background: transparent;
+  color: var(--accounts-ink-2);
+  font: inherit;
+  font-size: var(--labcairn-text-caption);
+  text-align: left;
+}
+
+.home-rail__row {
+  cursor: pointer;
+}
+
+.home-rail__item .icon,
+.home-rail__row .icon {
+  color: var(--accounts-ink-3);
+}
+
+.home-rail__row:hover {
+  background: var(--accounts-fill);
+}
+
+.home-rail__item--active,
+.home-rail__row--active,
+.home-rail__row--active:hover {
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+  font-weight: 600;
+}
+
+.home-rail__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-rail__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-1);
+  margin-top: auto;
+  padding-top: var(--labcairn-space-5);
+  border-top: 1px solid var(--accounts-line);
+}
+
+.home-rail__new:focus-visible,
+.home-rail__row:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}
