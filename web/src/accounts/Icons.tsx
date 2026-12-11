@@ -66,6 +66,26 @@ const SHAPES = {
     </>
   ),
   chat: <path d="M4 5h12v8.5H9l-3.5 3v-3H4z" />,
+  half: (
+    <>
+      <circle cx="10" cy="10" r="6.5" />
+      <path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  question: (
+    <>
+      <circle cx="10" cy="10" r="6.5" />
+      <path d="M8.2 8.3a1.9 1.9 0 1 1 2.6 1.8c-.5.3-.8.6-.8 1.2" />
+      <path d="M10 13.6v.1" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="10" cy="5.5" rx="5.5" ry="2.3" />
+      <path d="M4.5 5.5v9c0 1.3 2.5 2.3 5.5 2.3s5.5-1 5.5-2.3v-9" />
+      <path d="M4.5 10c0 1.3 2.5 2.3 5.5 2.3s5.5-1 5.5-2.3" />
+    </>
+  ),
   book: (
     <>
       <path d="M4 4.5h4.5A1.5 1.5 0 0 1 10 6v10a1.5 1.5 0 0 0-1.5-1.5H4z" />

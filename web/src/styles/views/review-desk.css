@@ -22,7 +22,7 @@
 }
 
 /* A window narrower than the constants lets the three share what there is. */
-@media (max-width: 74.9rem) {
+@media (max-width: 70rem) {
   .review-desk {
     grid-template-columns: minmax(13rem, 1fr) minmax(20rem, 1.5fr) minmax(17rem, 1.1fr);
     gap: var(--labcairn-space-4);
@@ -51,7 +51,7 @@
   max-height: 40%;
   min-height: 0;
   padding: var(--labcairn-space-5) var(--labcairn-space-4) var(--labcairn-space-3);
-  border-bottom: 1px solid var(--labcairn-line);
+  border-bottom: 1px solid var(--accounts-line);
 }
 
 .review-desk__outline-head {
@@ -74,7 +74,7 @@
 /* A level is carried twice: by the step an entry sits in, and by its ink —
  * the first level in the page's own, the ones under it quieter. */
 .review-desk__outline-item:not(.review-desk__outline-item--level-1) {
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
 }
 
 /* A heading sits one step in for each level below the first, so the nine
@@ -133,15 +133,15 @@
 }
 
 .review-desk__outline-button:hover {
-  background: var(--labcairn-fill);
+  background: var(--accounts-fill);
 }
 
 /* The entry the outline last went to is the one raised, the way the
  * opinion on the desk is. */
 .review-desk__outline-button--current {
-  border-color: var(--labcairn-accent-line);
-  background: var(--labcairn-surface);
-  box-shadow: var(--labcairn-shadow-card);
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
 }
 
 /* --- The opinion list ------------------------------------------------------ */
@@ -168,7 +168,7 @@
 
 .review-desk__count {
   margin-left: var(--labcairn-space-3);
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
   font-weight: var(--labcairn-weight-regular);
 }
@@ -180,19 +180,19 @@
 
 .review-desk__filter {
   padding: var(--labcairn-space-1) var(--labcairn-space-3);
-  border: 1px solid var(--labcairn-line);
+  border: 1px solid var(--accounts-line);
   border-radius: var(--labcairn-radius-pill);
   background: transparent;
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font: inherit;
   font-size: var(--labcairn-text-caption);
   cursor: pointer;
 }
 
 .review-desk__filter--on {
-  border-color: var(--labcairn-accent);
-  background: var(--labcairn-accent-wash);
-  color: var(--labcairn-accent-ink);
+  border-color: var(--accounts-accent);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
 }
 
 .review-desk__opinions {
@@ -223,19 +223,19 @@
 }
 
 .review-desk__opinion-button:hover {
-  background: var(--labcairn-fill);
+  background: var(--accounts-fill);
 }
 
 /* The opinion on the desk is a raised card with the accent on its number;
  * a decided one is quieter. */
 .review-desk__opinion-button--active {
-  border-color: var(--labcairn-accent-line);
-  background: var(--labcairn-surface);
-  box-shadow: var(--labcairn-shadow-card);
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
 }
 
 .review-desk__opinion-button--decided {
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
 }
 
 .review-desk__opinion-number {
@@ -246,14 +246,14 @@
   width: 22px;
   height: 22px;
   border-radius: var(--labcairn-radius-pill);
-  background: var(--labcairn-fill-2);
-  color: var(--labcairn-ink-2);
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-caption);
 }
 
 .review-desk__opinion-button--active .review-desk__opinion-number {
-  background: var(--labcairn-accent);
-  color: var(--labcairn-on-accent);
+  background: var(--accounts-accent);
+  color: var(--accounts-on-accent);
 }
 
 .review-desk__opinion-body {
@@ -279,7 +279,7 @@
 }
 
 .review-desk__opinion-place {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -307,7 +307,7 @@
     .review-desk__inline-trigger:focus-visible
   )
   .review-desk__opinion-button {
-  background: var(--labcairn-fill);
+  background: var(--accounts-fill);
 }
 
 .review-desk__inline-trigger {
@@ -317,7 +317,7 @@
   border: 0;
   border-radius: var(--labcairn-radius-sm);
   background: transparent;
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font: inherit;
   font-size: var(--labcairn-text-caption);
   line-height: var(--labcairn-line-tight);
@@ -327,7 +327,7 @@
 .review-desk__opinion:hover .review-desk__inline-trigger,
 .review-desk__inline-trigger:focus-visible,
 .review-desk__inline-trigger[aria-expanded='true'] {
-  color: var(--labcairn-accent-ink);
+  color: var(--accounts-accent-ink);
 }
 
 .review-desk__inline-trigger:disabled {
@@ -340,9 +340,9 @@
   flex-direction: column;
   margin: 0 var(--labcairn-space-3) var(--labcairn-space-3);
   padding: var(--labcairn-space-1);
-  border: 1px solid var(--labcairn-line);
+  border: 1px solid var(--accounts-line);
   border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-surface);
+  background: var(--accounts-surface);
   box-shadow: var(--labcairn-shadow-popover);
 }
 
@@ -362,7 +362,7 @@
 }
 
 .review-desk__inline-verdict:hover:not(:disabled) {
-  background: var(--labcairn-fill);
+  background: var(--accounts-fill);
 }
 
 /* The verdict that already stands is marked by a check and by its weight,
@@ -381,7 +381,7 @@
 }
 
 .review-desk__inline-verdict:disabled {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   cursor: not-allowed;
 }
 
@@ -389,28 +389,28 @@
  * carrier, never the only one. */
 .review-desk__chip {
   padding: 0 var(--labcairn-space-2);
-  border: 1px solid var(--labcairn-line-2);
+  border: 1px solid var(--accounts-line-2);
   border-radius: var(--labcairn-radius-pill);
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-caption);
   line-height: 1.6;
 }
 
 .review-desk__chip--accepted,
 .review-desk__chip--partly_accepted {
-  border-color: var(--labcairn-ok-line);
-  background: var(--labcairn-ok-wash);
-  color: var(--labcairn-ok);
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
 }
 
 .review-desk__chip--rejected {
-  background: var(--labcairn-fill-2);
+  background: var(--accounts-fill-2);
 }
 
 .review-desk__chip--needs_evidence {
-  border-color: var(--labcairn-warn-line);
-  background: var(--labcairn-warn-wash);
-  color: var(--labcairn-warn);
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
 }
 
 /* What the column says when the filter has no rows. */
@@ -426,7 +426,7 @@
 
 .review-desk__none-why {
   margin-top: var(--labcairn-space-2);
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-sm);
 }
 
@@ -441,9 +441,9 @@
 .review-desk__fixture-note {
   margin-top: var(--labcairn-space-4);
   padding: var(--labcairn-space-3);
-  border: var(--labcairn-border-dashed);
+  border: 1px dashed var(--accounts-line);
   border-radius: var(--labcairn-radius-md);
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -457,12 +457,12 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--labcairn-surface);
+  background: var(--accounts-surface);
 }
 
 .review-desk__manuscript {
-  border-right: 1px solid var(--labcairn-line);
-  border-left: 1px solid var(--labcairn-line);
+  border-right: 1px solid var(--accounts-line);
+  border-left: 1px solid var(--accounts-line);
 }
 
 .review-desk__manuscript-head,
@@ -471,17 +471,17 @@
   align-items: baseline;
   gap: var(--labcairn-space-3);
   padding: var(--labcairn-space-5) var(--labcairn-space-6) var(--labcairn-space-3);
-  border-bottom: 1px solid var(--labcairn-line);
+  border-bottom: 1px solid var(--accounts-line);
 }
 
 .review-desk__readonly {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
 .review-desk__version {
   margin-left: auto;
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -508,8 +508,8 @@
 }
 
 .review-desk__paragraph--active {
-  border-left-color: var(--labcairn-accent);
-  background: var(--labcairn-accent-wash);
+  border-left-color: var(--accounts-accent);
+  background: var(--accounts-accent-wash);
 }
 
 /* A paragraph number is the manuscript's own reference: shown for the
@@ -520,7 +520,7 @@
   top: var(--labcairn-space-2);
   left: 0;
   width: 2rem;
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
   line-height: 1.75;
   text-align: right;
@@ -539,7 +539,7 @@
   background: transparent;
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--labcairn-accent);
+  text-decoration-color: var(--accounts-accent);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
@@ -562,7 +562,7 @@
   align-items: center;
   gap: var(--labcairn-space-3);
   margin-bottom: var(--labcairn-space-3);
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
   font-weight: var(--labcairn-weight-medium);
 }
@@ -570,8 +570,8 @@
 .review-desk__comment {
   margin: 0;
   padding: var(--labcairn-space-3) var(--labcairn-space-4);
-  border-left: 3px solid var(--labcairn-line-2);
-  background: var(--labcairn-fill);
+  border-left: 3px solid var(--accounts-line-2);
+  background: var(--accounts-fill);
   font-size: var(--labcairn-text-body);
   line-height: 1.7;
 }
@@ -585,21 +585,21 @@
 }
 
 .review-desk__rewrite--empty {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-md);
 }
 
 /* What a rewrite removes is struck through and what it adds is underlined:
  * the mark's shape carries the difference, and the hue only helps. */
 .review-desk__removed {
-  background: var(--labcairn-danger-wash);
-  color: var(--labcairn-danger);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
   text-decoration: line-through;
 }
 
 .review-desk__added {
-  background: var(--labcairn-ok-wash);
-  color: var(--labcairn-ok);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -612,12 +612,12 @@
 }
 
 .review-desk__legend-removed {
-  color: var(--labcairn-danger);
+  color: var(--accounts-danger);
   text-decoration: line-through;
 }
 
 .review-desk__legend-added {
-  color: var(--labcairn-ok);
+  color: var(--accounts-ok);
   text-decoration: underline;
 }
 
@@ -625,13 +625,13 @@
  * when the model gave one; an absent reason is not an empty claim. */
 .review-desk__suggestion-grounds {
   margin-top: var(--labcairn-space-3);
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-sm);
 }
 
 .review-desk__suggestion-grounds-label {
   margin-right: var(--labcairn-space-2);
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -639,25 +639,25 @@
  * the model's answer, so the two sources are told apart by name. */
 .review-desk__source {
   padding: 0 var(--labcairn-space-2);
-  border: 1px solid var(--labcairn-line-2);
+  border: 1px solid var(--accounts-line-2);
   border-radius: var(--labcairn-radius-pill);
   font-size: var(--labcairn-text-caption);
 }
 
 .review-desk__source--external {
-  border-color: var(--labcairn-accent-line);
-  background: var(--labcairn-accent-wash);
-  color: var(--labcairn-accent-ink);
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
 }
 
 .review-desk__source--placeholder {
-  border-color: var(--labcairn-warn-line);
-  background: var(--labcairn-warn-wash);
-  color: var(--labcairn-warn);
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
 }
 
 .review-desk__grounds {
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-sm);
 }
 
@@ -678,9 +678,9 @@
   gap: var(--labcairn-space-3);
   margin-bottom: var(--labcairn-space-5);
   padding: var(--labcairn-space-3) var(--labcairn-space-4);
-  border: 1px solid var(--labcairn-ok-line);
+  border: 1px solid var(--accounts-ok-line);
   border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-ok-wash);
+  background: var(--accounts-ok-wash);
   font-size: var(--labcairn-text-sm);
 }
 
@@ -689,11 +689,11 @@
 .review-desk__loop {
   margin-bottom: var(--labcairn-space-6);
   padding-bottom: var(--labcairn-space-5);
-  border-bottom: 1px solid var(--labcairn-line);
+  border-bottom: 1px solid var(--accounts-line);
 }
 
 .review-desk__note {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
   line-height: 1.6;
 }
@@ -720,7 +720,7 @@
 }
 
 .review-desk__run-item dt {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -734,9 +734,9 @@
 .review-desk__run-requests {
   grid-column: 1 / -1;
   margin-top: var(--labcairn-space-3);
-  border-top: var(--labcairn-border);
+  border-top: 1px solid var(--accounts-line);
   padding-top: var(--labcairn-space-3);
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -748,34 +748,34 @@
 }
 
 .review-desk__run-request-source {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-xs);
 }
 
 .review-desk__run-request-action {
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-sm);
 }
 
 .review-desk__run-request-outcome {
   padding: var(--labcairn-space-1) var(--labcairn-space-2);
-  border: var(--labcairn-border);
+  border: 1px solid var(--accounts-line);
   border-radius: var(--labcairn-radius-sm);
   font-size: var(--labcairn-text-sm);
 }
 
 .review-desk__run-request-outcome--retryable {
-  border-color: var(--labcairn-warn-line);
-  background: var(--labcairn-warn-wash);
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
 }
 
 .review-desk__run-request-outcome--not-retryable {
-  border-color: var(--labcairn-rule);
-  background: var(--labcairn-panel);
+  border-color: var(--accounts-line);
+  background: var(--accounts-surface);
 }
 
 .review-desk__run-request-outcome--unknown {
-  border-color: var(--labcairn-rule);
+  border-color: var(--accounts-line);
 }
 
 .review-desk__loop-failure {
@@ -789,7 +789,7 @@
 }
 
 .review-desk__refusal {
-  color: var(--labcairn-danger);
+  color: var(--accounts-danger);
   font-size: var(--labcairn-text-sm);
 }
 
@@ -799,22 +799,22 @@
  * reachable without scrolling and do not move between opinions. */
 .review-desk__tray {
   padding: var(--labcairn-space-4) var(--labcairn-space-6) var(--labcairn-space-5);
-  border-top: 1px solid var(--labcairn-line);
-  background: var(--labcairn-fill);
+  border-top: 1px solid var(--accounts-line);
+  background: var(--accounts-fill);
 }
 
 .review-desk__tray-note {
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-sm);
 }
 
 .review-desk__tray-note--warn {
-  color: var(--labcairn-warn);
+  color: var(--accounts-warn);
 }
 
 .review-desk__held {
   margin-top: var(--labcairn-space-1);
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -827,10 +827,10 @@
 
 .review-desk__verdict {
   height: 42px;
-  border: 1px solid var(--labcairn-ink);
+  border: 1px solid var(--accounts-ink);
   border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-ink);
-  color: var(--labcairn-on-ink);
+  background: var(--accounts-ink);
+  color: var(--accounts-on-ink);
   font: inherit;
   font-size: var(--labcairn-text-body);
   font-weight: var(--labcairn-weight-bold);
@@ -841,7 +841,7 @@
 }
 
 .review-desk__verdict:hover:not(:disabled) {
-  background: var(--labcairn-ink-2);
+  background: var(--accounts-ink-2);
 }
 
 .review-desk__verdict:active:not(:disabled) {
@@ -849,9 +849,9 @@
 }
 
 .review-desk__verdict:disabled {
-  border-color: var(--labcairn-line-2);
-  background: var(--labcairn-fill-2);
-  color: var(--labcairn-ink-3);
+  border-color: var(--accounts-line-2);
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink-3);
   cursor: not-allowed;
 }
 
@@ -865,7 +865,7 @@
 .review-desk__verdict-link {
   border: 0;
   background: transparent;
-  color: var(--labcairn-accent-ink);
+  color: var(--accounts-accent-ink);
   font: inherit;
   font-size: var(--labcairn-text-sm);
   text-decoration: underline;
@@ -874,7 +874,7 @@
 }
 
 .review-desk__verdict-link:disabled {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   text-decoration: none;
   cursor: not-allowed;
 }
@@ -887,17 +887,156 @@
   gap: var(--labcairn-space-3);
   height: 28px;
   margin-top: var(--labcairn-space-2);
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-caption);
 }
 
 .review-desk__undo-button {
   border: 0;
   background: transparent;
-  color: var(--labcairn-accent-ink);
+  color: var(--accounts-accent-ink);
   font: inherit;
   font-size: var(--labcairn-text-caption);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* --- the approved design's own desk (the prototype of 2026-12-10) -------- */
+
+.review-desk__filters .review-desk__filter--on {
+  border-color: var(--accounts-accent);
+  background: var(--accounts-accent);
+  color: var(--accounts-on-accent);
+}
+
+.review-desk__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-1);
+}
+
+.review-desk__chip .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.review-desk__source {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--labcairn-space-3);
+  margin: var(--labcairn-space-6) var(--labcairn-space-6) 0;
+  padding: var(--labcairn-space-5) var(--labcairn-space-6);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  line-height: 1.55;
+}
+
+.review-desk__source b {
+  color: var(--accounts-ink);
+  font-weight: 700;
+}
+
+.review-desk__source .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: var(--labcairn-space-1);
+}
+
+.review-desk__version {
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink-2);
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-fine);
+}
+
+.review-desk .review-desk__paragraph-number {
+  opacity: 1;
+}
+
+.review-desk__done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-5) var(--labcairn-space-6);
+  border: 1px solid var(--accounts-ok-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
+}
+
+.review-desk__verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--labcairn-space-4);
+}
+
+.review-desk__verdict-grid > * {
+  display: contents;
+}
+
+.review-desk__verdict,
+.review-desk__verdict-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-3);
+  height: 38px;
+  padding: 0 var(--labcairn-space-4);
+  border-radius: var(--accounts-radius-choice);
+  font: inherit;
+  font-size: var(--labcairn-text-body);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.review-desk__verdict .icon,
+.review-desk__verdict-link .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.review-desk__verdict--accepted,
+.review-desk__verdict--accepted:hover:not(:disabled) {
+  border: 1px solid var(--accounts-ok);
+  background: var(--accounts-ok);
+  color: var(--accounts-on-accent);
+}
+
+.review-desk__verdict--rejected,
+.review-desk__verdict--rejected:hover:not(:disabled) {
+  border: 1px solid var(--accounts-danger-line);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
+}
+
+.review-desk__verdict-link--partly_accepted,
+.review-desk__verdict-link--partly_accepted:hover:not(:disabled) {
+  border: 1px solid var(--accounts-ok-line);
+  background: var(--accounts-surface);
+  color: var(--accounts-ok);
+}
+
+.review-desk__verdict-link--pending,
+.review-desk__verdict-link--pending:hover:not(:disabled) {
+  border: 1px solid var(--accounts-warn-line);
+  background: var(--accounts-surface);
+  color: var(--accounts-warn);
+}
+
+.review-desk__verdict:disabled,
+.review-desk__verdict-link:disabled {
+  border: 1px solid var(--accounts-line-2);
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink-3);
+  cursor: not-allowed;
 }

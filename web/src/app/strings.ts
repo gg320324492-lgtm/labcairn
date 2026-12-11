@@ -133,6 +133,7 @@ export const TEXT = {
     glossary: '词汇表',
   },
   import: {
+    eyebrow: '阶段 1 · 导入',
     title: '导入文稿',
     lead: '选择文件后，应用会打开系统文件选择框，把文件拷入工作区的素材目录。同名文件不会被覆盖。',
     types: '可导入的类型：Word、PowerPoint、Excel、Markdown、PDF。',

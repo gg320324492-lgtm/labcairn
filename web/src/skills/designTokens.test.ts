@@ -45,13 +45,16 @@ function declared(): Map<string, string> {
 const VALUES: Readonly<Record<string, string>> = {
   '--skills-text-prompt': '0.65625rem',
   '--skills-text-fine': '0.78125rem',
+  '--skills-text-step': '0.84375rem',
   '--skills-text-micro': '0.71875rem',
   '--skills-text-figure': '1.125rem',
+  '--skills-text-screen': '1.75rem',
   '--skills-radius-add': '0.3125rem',
   '--skills-radius-mark': '0.25rem',
   '--skills-space-2': '0.125rem',
   '--skills-space-7': '0.4375rem',
   '--skills-space-9': '0.5625rem',
+  '--skills-space-screen': '1.875rem',
   '--skills-scrim': 'rgb(27 26 23 / 30%)',
   '--skills-font-ui':
     "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', " +
@@ -64,13 +67,16 @@ const VALUES: Readonly<Record<string, string>> = {
 const PIXELS: Readonly<Record<string, number>> = {
   '--skills-text-prompt': 10.5,
   '--skills-text-fine': 12.5,
+  '--skills-text-step': 13.5,
   '--skills-text-micro': 11.5,
   '--skills-text-figure': 18,
+  '--skills-text-screen': 28,
   '--skills-radius-add': 5,
   '--skills-radius-mark': 4,
   '--skills-space-2': 2,
   '--skills-space-7': 7,
   '--skills-space-9': 9,
+  '--skills-space-screen': 30,
 }
 
 describe('the Skills tokens', () => {

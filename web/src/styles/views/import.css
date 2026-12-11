@@ -1,32 +1,48 @@
 /* 导入文稿 — the import screen.
  *
- * A heading and the one action, then the three steps as steps: each says
- * what it does and where the file is. The first step's answer — the files
- * that landed and the ones that did not — is drawn inside the step it
- * belongs to, so a refusal is read beside the thing it refused.
+ * The approved design's own screen (the prototype of 2026-12-10): the
+ * phase's eyebrow, the heading, the one action, the style card, and the
+ * three steps side by side under a sentence that says what this screen does
+ * not do. Its values are the prototype's, on the palette the accounts
+ * surfaces use — the prototype's own.
  *
- * A step's state is carried by a word, not by its colour: the number's
- * border changes with the state, and the word beside the name says which
- * state it is.
+ * A step's state is carried by a word, not by its colour: the word beside
+ * the name says which state it is, and the border changes with it. The
+ * sentence that names where the files are is drawn once there is a place to
+ * name; before that the word says the step is waiting.
  */
 
 .import {
-  max-width: 880px;
+  max-width: 860px;
   margin: 0 auto;
-  padding: var(--labcairn-space-8) var(--labcairn-space-6) var(--labcairn-space-10);
+  padding: var(--skills-space-screen) 0 0;
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
 }
 
 .import__head {
-  margin-bottom: var(--labcairn-space-6);
+  margin-bottom: 0;
+}
+
+.import__eyebrow {
+  margin: 0 0 var(--labcairn-space-4);
+  color: var(--accounts-accent-ink);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .import__title {
-  font-size: var(--labcairn-text-screen);
+  margin: 0 0 var(--accounts-space-10);
+  font-size: var(--skills-text-screen);
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .import__lead {
-  margin-top: var(--labcairn-space-3);
-  color: var(--labcairn-ink-2);
+  margin: 0 0 var(--labcairn-space-6);
+  color: var(--accounts-ink-2);
 }
 
 .import__choose {
@@ -37,132 +53,112 @@
 }
 
 .import__choose-button {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-3);
+  min-height: 34px;
+  padding: var(--labcairn-space-2) var(--accounts-space-14);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.import__choose-button .icon {
+  width: 15px;
+  height: 15px;
 }
 
 .import__types {
-  color: var(--labcairn-ink-3);
-  font-size: var(--labcairn-text-sm);
+  margin: 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-caption);
 }
 
 .import__notice {
-  margin-bottom: var(--labcairn-space-6);
+  margin: 0 0 var(--labcairn-space-6);
   padding: var(--labcairn-space-5) var(--labcairn-space-6);
-  border: 1px solid var(--labcairn-warn-line);
-  border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-warn-wash);
-  color: var(--labcairn-warn);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
 }
 
 .import__steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--labcairn-space-4);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--accounts-space-10);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .import__step {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--labcairn-space-5);
-  padding: var(--labcairn-space-6);
-  border: 1px solid var(--labcairn-line);
-  border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-surface);
+  padding: var(--labcairn-space-5) var(--accounts-space-14);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
 }
 
 .import__step--working {
-  border-color: var(--labcairn-accent-line);
-  background: var(--labcairn-accent-wash);
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-accent-wash);
 }
 
 .import__step--done {
-  border-color: var(--labcairn-ok-line);
+  border-color: var(--accounts-ok-line);
 }
 
 .import__step--refused {
-  border-color: var(--labcairn-danger-line);
-}
-
-.import__step-number {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: var(--labcairn-space-7);
-  height: var(--labcairn-space-7);
-  border: 1px solid var(--labcairn-line-2);
-  border-radius: var(--labcairn-radius-pill);
-  color: var(--labcairn-ink-2);
-  font-size: var(--labcairn-text-sm);
-  font-weight: var(--labcairn-weight-medium);
-}
-
-.import__step--working .import__step-number {
-  border-color: var(--labcairn-accent);
-  color: var(--labcairn-accent-ink);
-}
-
-.import__step--done .import__step-number {
-  border-color: var(--labcairn-ok);
-  color: var(--labcairn-ok);
-}
-
-.import__step--refused .import__step-number {
-  border-color: var(--labcairn-danger);
-  color: var(--labcairn-danger);
-}
-
-.import__step-body {
-  flex: 1 1 auto;
-  min-width: 0;
+  border-color: var(--accounts-danger-line);
 }
 
 .import__step-head {
   display: flex;
   align-items: baseline;
-  gap: var(--labcairn-space-4);
+  gap: var(--labcairn-space-3);
+  margin: 0;
 }
 
+.import__step-number,
 .import__step-name {
-  font-size: var(--labcairn-text-lg);
-  font-weight: var(--labcairn-weight-medium);
+  font-size: var(--skills-text-step);
+  font-weight: 700;
 }
 
 .import__step-state {
-  color: var(--labcairn-ink-3);
-  font-size: var(--labcairn-text-sm);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
 }
 
 .import__step--refused .import__step-state {
-  color: var(--labcairn-danger);
+  color: var(--accounts-danger);
 }
 
-.import__step-does {
-  margin-top: var(--labcairn-space-2);
-  color: var(--labcairn-ink-2);
-}
-
+.import__step-does,
 .import__step-where {
-  margin-top: var(--labcairn-space-2);
-  color: var(--labcairn-ink-3);
-  font-size: var(--labcairn-text-sm);
+  margin: var(--labcairn-space-1) 0 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
 }
 
 .import__outcome {
   margin-top: var(--labcairn-space-5);
   padding-top: var(--labcairn-space-5);
-  border-top: 1px solid var(--labcairn-line);
+  border-top: 1px solid var(--accounts-line);
 }
 
 .import__result {
-  color: var(--labcairn-ink);
+  color: var(--accounts-ink);
 }
 
 .import__result--refusal {
-  color: var(--labcairn-danger);
+  color: var(--accounts-danger);
 }
 
 .import__files {
@@ -175,12 +171,12 @@
 }
 
 .import__file {
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   overflow-wrap: anywhere;
 }
 
 .import__file--renamed {
-  color: var(--labcairn-warn);
+  color: var(--accounts-warn);
 }
 
 .import__refusals {
@@ -197,9 +193,9 @@
   flex-direction: column;
   gap: var(--labcairn-space-1);
   padding: var(--labcairn-space-4) var(--labcairn-space-5);
-  border: 1px solid var(--labcairn-danger-line);
+  border: 1px solid var(--accounts-danger-line);
   border-radius: var(--labcairn-radius-sm);
-  background: var(--labcairn-danger-wash);
+  background: var(--accounts-danger-wash);
 }
 
 .import__refusal-name {
@@ -208,11 +204,11 @@
 }
 
 .import__refusal-reason {
-  color: var(--labcairn-danger);
+  color: var(--accounts-danger);
 }
 
 .import__note {
-  margin-top: var(--labcairn-space-6);
-  color: var(--labcairn-ink-3);
-  font-size: var(--labcairn-text-sm);
+  margin: var(--accounts-space-10) 0 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
 }

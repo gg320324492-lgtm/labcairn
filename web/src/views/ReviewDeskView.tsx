@@ -51,6 +51,7 @@ import {
   suggestionApprovalBody,
 } from '../api/paths'
 import type { ApprovalGranted, ApprovalRequested, ReviewSuggestRun } from '../api/generated'
+import { Icon } from '../accounts/Icons'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
 import { runnableSuggestionSource, useSuggestionSource } from '../app/suggestionSource'
@@ -403,6 +404,7 @@ function VerdictChip({ standing }: { readonly standing: StandingVerdict | null }
         key === 'needs_evidence' && 'review-desk__chip--needs_evidence',
       )}
     >
+      {key === 'open' ? null : <Icon name={VERDICT_ICONS[key]} />}
       {label}
     </span>
   )
@@ -410,6 +412,15 @@ function VerdictChip({ standing }: { readonly standing: StandingVerdict | null }
 
 /** The two verdicts that accept a rewrite, and so need one to exist. */
 const ACCEPTING_VERDICTS: ReadonlySet<ReviewVerdict> = new Set(['accepted', 'partly_accepted'])
+
+/** The drawing beside each verdict's word. */
+const VERDICT_ICONS = {
+  accepted: 'check',
+  rejected: 'x',
+  partly_accepted: 'half',
+  pending: 'question',
+  needs_evidence: 'question',
+} as const
 
 /**
  * The quiet inline control on an opinion row: one small trigger, and the
@@ -927,28 +938,20 @@ function DataSourceNote({
   readonly roundFromService: boolean
   readonly fromService: boolean
 }): JSX.Element {
-  if (fromService) {
-    return (
-      <p className="panel__note review-desk__fixture-note" role="note">
-        {TEXT.review.dataSource.live(round.projectId, round.versionId)}
-      </p>
-    )
-  }
-  if (roundFromService) {
-    return (
-      <p className="panel__note review-desk__fixture-note" role="note">
-        {TEXT.review.dataSource.namedButSample(
+  const sentence = fromService
+    ? TEXT.review.dataSource.live(round.projectId, round.versionId)
+    : roundFromService
+      ? TEXT.review.dataSource.namedButSample(
           round.projectId,
           round.versionId,
           FIXTURE_ROUND.projectId,
           FIXTURE_ROUND.versionId,
-        )}
-      </p>
-    )
-  }
+        )
+      : TEXT.review.dataSource.sample(round.projectId, round.versionId)
   return (
-    <p className="panel__note review-desk__fixture-note" role="note">
-      {TEXT.review.dataSource.sample(round.projectId, round.versionId)}
+    <p className="review-desk__source" role="note">
+      <Icon name="database" />
+      {sentence}
     </p>
   )
 }
@@ -1587,16 +1590,15 @@ export function ReviewDeskView({
               ))}
             </ol>
           )}
-
-          <DataSourceNote
-            round={round.round}
-            roundFromService={round.roundFromService === true}
-            fromService={round.fromService === true}
-          />
         </nav>
       </div>
 
       <article className="review-desk__manuscript" aria-label={TEXT.review.manuscript}>
+        <DataSourceNote
+          round={round.round}
+          roundFromService={round.roundFromService === true}
+          fromService={round.fromService === true}
+        />
         <header className="review-desk__manuscript-head">
           <h2 className="review-desk__title">{TEXT.review.manuscript}</h2>
           <span className="review-desk__readonly">{TEXT.review.readOnly}</span>
@@ -1693,41 +1695,48 @@ export function ReviewDeskView({
             {sentence.text}
           </p>
           {heldHere ? <p className="review-desk__held">{TEXT.review.heldHere}</p> : null}
-          <div className="review-desk__verdicts">
-            {(['accepted', 'rejected'] as const).map((verdict) => (
-              <button
-                key={verdict}
-                type="button"
-                className="review-desk__verdict"
-                disabled={active === null || posting || (verdict === 'accepted' && !canAccept)}
-                onClick={() => {
-                  if (active !== null) {
-                    decide(active, { verdict, needsEvidence: false })
+          <div className="review-desk__verdict-grid">
+            <div className="review-desk__verdicts">
+              {(['accepted', 'rejected'] as const).map((verdict) => (
+                <button
+                  key={verdict}
+                  type="button"
+                  className={cx('review-desk__verdict', `review-desk__verdict--${verdict}`)}
+                  disabled={active === null || posting || (verdict === 'accepted' && !canAccept)}
+                  onClick={() => {
+                    if (active !== null) {
+                      decide(active, { verdict, needsEvidence: false })
+                    }
+                  }}
+                >
+                  <Icon name={VERDICT_ICONS[verdict]} />
+                  {VERDICT_LABELS[verdict]}
+                </button>
+              ))}
+            </div>
+            <div className="review-desk__verdict-links">
+              {(['partly_accepted', 'pending'] as const).map((verdict) => (
+                <button
+                  key={verdict}
+                  type="button"
+                  className={cx(
+                    'review-desk__verdict-link',
+                    `review-desk__verdict-link--${verdict}`,
+                  )}
+                  disabled={
+                    active === null || posting || (verdict === 'partly_accepted' && !canAccept)
                   }
-                }}
-              >
-                {VERDICT_LABELS[verdict]}
-              </button>
-            ))}
-          </div>
-          <div className="review-desk__verdict-links">
-            {(['partly_accepted', 'pending'] as const).map((verdict) => (
-              <button
-                key={verdict}
-                type="button"
-                className="review-desk__verdict-link"
-                disabled={
-                  active === null || posting || (verdict === 'partly_accepted' && !canAccept)
-                }
-                onClick={() => {
-                  if (active !== null) {
-                    decide(active, { verdict, needsEvidence: verdict === 'pending' })
-                  }
-                }}
-              >
-                {VERDICT_LABELS[verdict]}
-              </button>
-            ))}
+                  onClick={() => {
+                    if (active !== null) {
+                      decide(active, { verdict, needsEvidence: verdict === 'pending' })
+                    }
+                  }}
+                >
+                  <Icon name={VERDICT_ICONS[verdict]} />
+                  {VERDICT_LABELS[verdict]}
+                </button>
+              ))}
+            </div>
           </div>
           <p className="review-desk__undo" role="status">
             {latestUndo === undefined ? null : (

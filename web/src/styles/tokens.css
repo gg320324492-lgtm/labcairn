@@ -203,9 +203,9 @@
   /* The layout's constants: the top bar's height and the widths of the
    * review columns, the sheet and the popover (ui-spec §5.4). */
   --labcairn-topbar-height: 56px;
-  --labcairn-col-opinions: 280px;
+  --labcairn-col-opinions: 298px;
   --labcairn-col-manuscript: 540px;
-  --labcairn-col-decision: 380px;
+  --labcairn-col-decision: 353px;
   --labcairn-sheet-width: 440px;
   --labcairn-popover-width: 344px;
 
@@ -304,13 +304,16 @@
    */
   --skills-text-prompt: 0.65625rem;
   --skills-text-fine: 0.78125rem;
+  --skills-text-step: 0.84375rem;
   --skills-text-micro: 0.71875rem;
   --skills-text-figure: 1.125rem;
+  --skills-text-screen: 1.75rem;
   --skills-radius-add: 0.3125rem;
   --skills-radius-mark: 0.25rem;
   --skills-space-2: 0.125rem;
   --skills-space-7: 0.4375rem;
   --skills-space-9: 0.5625rem;
+  --skills-space-screen: 1.875rem;
   --skills-scrim: rgb(27 26 23 / 30%);
   --skills-font-ui:
     'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
