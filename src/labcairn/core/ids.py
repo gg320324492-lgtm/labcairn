@@ -177,3 +177,21 @@ def is_uuid7(value: object) -> bool:
     except (ValueError, TypeError):
         return False
     return True
+
+
+def parse_task_id(value: object) -> TaskId:
+    """A task id in its record's form, parsed from the string form too.
+
+    ``TaskId`` is a ``NewType``, so it does not convert at run time: a caller
+    handed the configured string and a caller handed the store's UUID both
+    produce a ``TaskId`` that is, at run time, what it was given. The store
+    reads its rows back as UUIDs, and a workspace's configuration carries the
+    id as a string — so a context bound from the configuration compared
+    ``str != UUID`` against every stored approval and refused each of them
+    with ``task_scope_mismatch`` before a request could be made. Parsing where
+    the id enters the workspace is what makes the two the same value.
+
+    :raises ValueError: the value is not a UUIDv7.
+    :raises TypeError: the value is neither a UUID nor a string.
+    """
+    return TaskId(_validate_uuid7(value))

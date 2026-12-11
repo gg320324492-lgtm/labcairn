@@ -39,7 +39,7 @@ from typing import Any
 from labcairn.api.selection import TaskSelector
 from labcairn.application import ApplicationContext, read_task_state
 from labcairn.application.models import Result
-from labcairn.core.ids import TaskId
+from labcairn.core.ids import TaskId, parse_task_id
 from labcairn.db import (
     StoredApprovalLedger,
     TaskStore,
@@ -583,26 +583,41 @@ def source_paths(location: WorkspaceLocation, config: WorkspaceConfig) -> tuple[
 def bind_workspace(
     location: WorkspaceLocation,
     config: WorkspaceConfig,
-    task_id: TaskId,
+    task_id: TaskId | str,
 ) -> Workspace:
     """Bind the workspace for *task_id*.
 
-    :raises WorkspaceSetupError: a root could not be bound — the workspace is not
-        there, or a configured source directory is missing. The layer refuses
-        the same thing, but it can only say it in terms of the path it was
-        given, and the operator named the directory.
+    **The id is parsed here, because this is where the configuration's string
+    becomes a bound workspace.** ``TaskId`` is a ``NewType``, so at run time
+    a configured string stayed a string, while the approval ledger reads its
+    task id back as a UUID — and every stored approval was then refused with
+    ``task_scope_mismatch`` before a request could be made. A caller may hand
+    over either form, and the workspace is bound in the record's own: a UUID.
 
-    **All three of the layer's refusals are caught here.** The layer refuses a
-    root it cannot bind with
+    :raises WorkspaceSetupError: the task id is not a UUIDv7, or a root could
+        not be bound — the workspace is not there, or a configured source
+        directory is missing. The layer refuses the latter the same thing, but
+        it can only say it in terms of the path it was given, and the operator
+        named the directory.
+
+    **All three of the layer's root refusals are caught here.** The layer
+    refuses a root it cannot bind with
     :class:`~labcairn.security.paths.PathRefusedError`, which is a
     ``ValueError`` and not an ``OSError``; catching only the latter let it
     escape the CLI's handler as a traceback, which is a crash where the
     program had promised a refusal.
     """
     try:
+        bound_task_id = parse_task_id(task_id)
+    except (TypeError, ValueError) as error:
+        raise WorkspaceSetupError(
+            f"the workspace at {location.root} could not be bound for the task "
+            f"id {task_id!r}: {error}. A task id is a UUIDv7."
+        ) from error
+    try:
         return Workspace.bind(
             location.root,
-            task_id=task_id,
+            task_id=bound_task_id,
             source_dirs=source_paths(location, config),
         )
     except (WorkspaceError, PathRefusedError, OSError) as error:
@@ -658,11 +673,16 @@ def task_selector(location: WorkspaceLocation, config: WorkspaceConfig) -> TaskS
 def application_context(
     location: WorkspaceLocation,
     config: WorkspaceConfig,
-    task_id: TaskId,
+    task_id: TaskId | str,
     *,
     readonly: bool = False,
 ) -> Iterator[ApplicationContext]:
     """The context every task-scoped command runs against.
+
+    *task_id* may be the record's UUID or the configuration's string; the
+    workspace is bound through :func:`bind_workspace`, which parses it once,
+    so :attr:`ApplicationContext.task_id` is always the form the approval
+    ledger compares against.
 
     The store handle is built here and nowhere else: the surface's job is to
     hand the layer something it can read and write through, and every read and

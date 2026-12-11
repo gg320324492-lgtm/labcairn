@@ -6,6 +6,8 @@ The section is byte-identical to the monolith's; the rig comes from
 
 from __future__ import annotations
 
+import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -24,9 +26,19 @@ from test_cli_support import (
     material as _material_fixture,
 )
 
-from labcairn.application import list_source_addresses
+from labcairn.application import (
+    ApprovalRequest,
+    ApprovalUse,
+    consume_approval,
+    grant_approval,
+    list_source_addresses,
+    request_approval,
+)
 from labcairn.cli.commands import EXIT_REFUSED
+from labcairn.cli.workspace import application_context, locate, read_config
 from labcairn.evidence.store import load_task_records
+from labcairn.runtime.operation import ApprovalState
+from labcairn.security.capabilities import CapabilityId
 
 #: ``material`` stays here, written on the workspace each test was handed.
 material = _material_fixture
@@ -476,6 +488,48 @@ def test_the_cli_asks_for_consent_and_records_the_answer(workspace: Path) -> Non
     assert [approval["state"] for approval in recorded] == ["granted"], (
         "the task's own record, not the grant command's stdout, is the answer"
     )
+
+
+def test_a_stored_approval_is_spent_through_a_context_bound_from_the_config(
+    workspace: Path, task_id: str
+) -> None:
+    """A context built from the configured task id can spend a stored approval.
+
+    **The configuration carries the task id as a string; the ledger's rows
+    carry it as a UUID.** ``TaskId`` is a ``NewType`` and does not convert at
+    run time, so before the boundary parsed it the context's id stayed the
+    configured string, the spend compared ``str != UUID``, and every stored
+    approval was refused with ``task_scope_mismatch`` before any request could
+    be made. The context here is built the way the CLI builds it and is handed
+    the configuration's own string — not a parsed copy — so a boundary that
+    stops parsing fails this witness at the spend.
+    """
+    moment = datetime.now(UTC)
+    use = ApprovalUse(
+        capability=CapabilityId.ANALYSIS_RUN,
+        arguments={
+            "operator_id": "labcairn.analysis.mean",
+            "recipe": "witness.json",
+            "parameters": {},
+        },
+        root_id="output",
+        resource_key="witness.json",
+    )
+    location = locate(workspace)
+    config = read_config(location)
+    with application_context(location, config, task_id) as context:
+        requested = request_approval(
+            context,
+            ApprovalRequest(use=use, expires_at=moment + timedelta(minutes=30)),
+            now=moment,
+        )
+        granted = grant_approval(context, requested.approval.approval_id, now=moment)
+        assert granted.approval.state is ApprovalState.GRANTED
+        consumed = consume_approval(context, granted.approval.approval_id, use, now=moment)
+        # The row was read back as a UUID and the context holds the same value
+        # in the same form: the boundary parsed the configuration's string once.
+        assert context.task_id == uuid.UUID(task_id)
+    assert consumed.approval.state is ApprovalState.CONSUMED
 
 
 def test_the_figure_command_refuses_before_the_run_with_the_layers_reasons(
