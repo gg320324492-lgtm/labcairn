@@ -187,6 +187,13 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_api.py": ("integration", "api-auth"),
     # The account surface through the service and the session token.
     "test_accounts_api.py": ("integration", "api-auth"),
+    # Phase 5.2 hosted alignment. Physical organization stores and the
+    # local-to-hosted copy are integration; network configuration is a unit.
+    "test_hosted_stores.py": ("integration", "migrations"),
+    "test_hosted_isolation.py": ("integration", "api-auth"),
+    "test_hosted_migration.py": ("integration", "migrations"),
+    "test_hosted_cli.py": ("e2e", "cli-task"),
+    "test_networking_config.py": ("unit", "typed-contracts"),
     # The home workbench's reads and conversations: the project cards,
     # the named round, the agent configuration and the conversation
     # surface, all through the service and the session token.

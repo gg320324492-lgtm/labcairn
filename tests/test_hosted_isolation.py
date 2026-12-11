@@ -1,0 +1,235 @@
+"""Tenant isolation at the API, including writes and anonymous requests."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from hosted_support import HostedHarness
+from hosted_support import hosted as _hosted
+from store_support import env as _shared_env
+
+pytestmark = pytest.mark.integration
+
+env = _shared_env
+hosted = _hosted
+
+
+def _ids(response: Any, key: str) -> set[str]:
+    assert response.status_code == 200, response.text
+    return {row[key] for row in response.json()}
+
+
+def test_each_organization_reads_only_its_own_projects(hosted: HostedHarness) -> None:
+    assert _ids(hosted.get("/projects", hosted.first.session), "project_id") == {
+        hosted.first.project_id
+    }
+    assert _ids(hosted.get("/projects", hosted.second.session), "project_id") == {
+        hosted.second.project_id
+    }
+
+
+def test_each_organization_reads_only_its_own_conversations(hosted: HostedHarness) -> None:
+    assert _ids(hosted.get("/conversations", hosted.first.session), "conversation_id") == {
+        hosted.first.conversation_id
+    }
+    assert _ids(hosted.get("/conversations", hosted.second.session), "conversation_id") == {
+        hosted.second.conversation_id
+    }
+
+
+def test_another_organizations_conversation_is_not_readable_by_id(hosted: HostedHarness) -> None:
+    response = hosted.get(f"/conversations/{hosted.second.conversation_id}", hosted.first.session)
+    assert response.status_code == 403
+    assert response.json()["reason"] == "chain_project_not_found"
+
+
+def test_another_organizations_project_cannot_be_used_for_a_write(
+    hosted: HostedHarness,
+) -> None:
+    response = hosted.post(
+        "/conversations",
+        {"project_id": hosted.second.project_id, "title": "cross-tenant"},
+        hosted.first.session,
+    )
+    assert response.status_code == 403
+    assert response.json()["reason"] == "chain_project_not_found"
+    assert hosted.second.conversation_id in _ids(
+        hosted.get("/conversations", hosted.second.session), "conversation_id"
+    )
+    assert "cross-tenant" not in {
+        row["title"] for row in hosted.get("/conversations", hosted.second.session).json()
+    }
+
+
+def test_another_organizations_conversation_cannot_be_written(hosted: HostedHarness) -> None:
+    response = hosted.post(
+        f"/conversations/{hosted.second.conversation_id}/messages",
+        {"text": "cross-tenant write"},
+        hosted.first.session,
+    )
+    assert response.status_code == 403
+    assert response.json()["reason"] == "chain_project_not_found"
+    own = hosted.get(
+        f"/conversations/{hosted.second.conversation_id}", hosted.second.session
+    ).json()
+    assert all(message["text"] != "cross-tenant write" for message in own["messages"])
+
+
+def test_another_organizations_task_is_not_readable(hosted: HostedHarness) -> None:
+    response = hosted.post("/task/select", {"task_id": hosted.second.task_id}, hosted.first.session)
+    assert response.status_code == 403
+    assert response.json()["reason"] == "task_not_found"
+    response = hosted.get("/task", hosted.first.session)
+    assert response.status_code == 200, response.text
+    assert response.json()["task"]["task_id"] == hosted.first.task_id
+
+
+def test_task_selection_is_per_organization_not_process_global(hosted: HostedHarness) -> None:
+    response = hosted.post("/task/select", {"task_id": hosted.first.task_id}, hosted.first.session)
+    assert response.status_code == 200, response.text
+    assert (
+        hosted.get("/task", hosted.first.session).json()["task"]["task_id"] == hosted.first.task_id
+    )
+    assert (
+        hosted.get("/task", hosted.second.session).json()["task"]["task_id"]
+        == hosted.second.task_id
+    )
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "/projects", None),
+        ("GET", "/projects/cards", None),
+        ("GET", "/conversations", None),
+        ("GET", "/conversations/missing", None),
+        ("GET", "/task", None),
+        ("GET", "/tasks", None),
+        ("POST", "/conversations", {"project_id": "project", "title": "anonymous"}),
+        ("POST", "/task/select", {"task_id": "00000000-0000-7000-8000-000000000000"}),
+        ("POST", "/conversations/missing/messages", {"text": "anonymous"}),
+    ],
+)
+def test_tenant_data_refuses_a_request_without_an_account_session(
+    hosted: HostedHarness, method: str, path: str, body: dict[str, object] | None
+) -> None:
+    response = hosted.client.request(method, path, json=body, headers=hosted.headers())
+    assert response.status_code == 401, response.text
+    assert response.json()["reason"] == "session_missing"
+
+
+def test_every_organization_has_a_different_physical_store(hosted: HostedHarness) -> None:
+    first_path = hosted.stores.store_path(hosted.first.organization_id)
+    second_path = hosted.stores.store_path(hosted.second.organization_id)
+    assert first_path != second_path
+    assert first_path.is_file() and second_path.is_file()
+    assert hosted.first.project_id.encode() not in first_path.read_bytes()
+    assert hosted.second.project_id.encode() not in first_path.read_bytes()
+
+
+def test_the_other_store_path_cannot_be_resolved_from_a_request(
+    hosted: HostedHarness,
+) -> None:
+    foreign_path = str(hosted.stores.store_path(hosted.second.organization_id))
+    response = hosted.post(
+        "/conversations",
+        {
+            "project_id": hosted.second.project_id,
+            "title": "path injection",
+            "organization_id": hosted.second.organization_id,
+            "store_path": foreign_path,
+        },
+        hosted.first.session,
+    )
+    # The request model forbids unknown fields; it never reaches a resolver.
+    assert response.status_code == 422
+    assert hosted.get("/projects", hosted.first.session).json()[0]["project_id"] == (
+        hosted.first.project_id
+    )
+
+
+def test_skills_are_physically_scoped_to_their_organization(hosted: HostedHarness) -> None:
+    first = hosted.get("/skills", hosted.first.session)
+    second = hosted.get("/skills", hosted.second.session)
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert {row["skill_id"] for row in first.json()} == {hosted.first.skill_id}
+    assert {row["skill_id"] for row in second.json()} == {hosted.second.skill_id}
+    assert hosted.get(f"/skills/{hosted.second.skill_id}", hosted.first.session).status_code == 403
+    archived = hosted.post(f"/skills/{hosted.second.skill_id}/archive", {}, hosted.first.session)
+    assert archived.status_code == 403
+    assert (
+        hosted.get(f"/skills/{hosted.second.skill_id}", hosted.second.session).json()["status"]
+        == "active"
+    )
+
+
+def test_request_headers_and_queries_cannot_choose_another_organization(
+    hosted: HostedHarness,
+) -> None:
+    headers = hosted.headers(hosted.first.session)
+    headers["X-Labcairn-Organization"] = hosted.second.organization_id
+    response = hosted.client.get(
+        "/projects",
+        params={"organization_id": hosted.second.organization_id, "store_path": "other.db"},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    assert {row["project_id"] for row in response.json()} == {hosted.first.project_id}
+
+
+def test_a_tenant_setup_failure_closes_the_request_session(
+    hosted: HostedHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from labcairn.db.repository import TaskStore
+    from labcairn.hosted.errors import HostedStoreError
+    from labcairn.security.policy import PermissionPolicy
+
+    opened: list[TaskStore] = []
+    original = hosted.stores.store
+
+    def recorded(organization_id: str) -> TaskStore:
+        store = original(organization_id)
+        opened.append(store)
+        return store
+
+    def invalid_policy(workspace_root: Path) -> PermissionPolicy:
+        del workspace_root
+        raise HostedStoreError("hosted_policy_invalid", "invalid policy")
+
+    monkeypatch.setattr(hosted.stores, "store", recorded)
+    monkeypatch.setattr("labcairn.api.request_context.hosted_policy", invalid_policy)
+    response = hosted.get("/projects", hosted.first.session)
+    assert response.status_code == 403
+    assert response.json()["reason"] == "hosted_policy_invalid"
+    assert opened
+    assert all(not store.session.in_transaction() for store in opened)
+
+
+def test_the_hosted_account_cookie_is_secure_and_http_only(hosted: HostedHarness) -> None:
+    headers = hosted.headers()
+    headers["Origin"] = "https://labcairn.example.com"
+    response = hosted.client.post(
+        "/accounts/signin",
+        json={
+            "destination": "first@example.com",
+            "password": "a sentence of twelve",
+            "stay_signed_in": False,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["token"] is None
+    cookie = response.headers["set-cookie"]
+    assert "Secure" in cookie
+    assert "HttpOnly" in cookie
+    assert "SameSite=strict" in cookie
+
+
+def test_accounts_routes_remain_deployment_scoped(hosted: HostedHarness) -> None:
+    response = hosted.get("/accounts/me", hosted.first.session)
+    assert response.status_code == 200, response.text
+    assert response.json()["organization"]["organization_id"] == hosted.first.organization_id
+    assert hosted.first.organization_id != hosted.second.organization_id

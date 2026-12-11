@@ -438,6 +438,38 @@ class ServiceStarting(Result):
     task_id: str
     token_path: str
     static_dir: str | None = None
+    hosted: bool = False
+    domain: str | None = None
+    tls_mode: str | None = None
+    hosted_root: str | None = None
+
+
+class WorkspaceAdopted(Result):
+    """What ``hosted adopt`` copied, or why the re-run copied nothing."""
+
+    organization_id: str
+    source: str
+    destination: str
+    adopted: bool
+    digest: str
+    tables: tuple[dict[str, object], ...]
+
+    @classmethod
+    def from_report(cls, report: object) -> WorkspaceAdopted:
+        from labcairn.hosted.migration import AdoptionReport
+
+        assert isinstance(report, AdoptionReport)
+        return cls(
+            organization_id=report.organization_id,
+            source=report.source,
+            destination=report.destination,
+            adopted=report.adopted,
+            digest=report.digest,
+            tables=tuple(
+                {"name": table.name, "count": table.count, "sha256": table.sha256}
+                for table in report.tables
+            ),
+        )
 
 
 class SuggestionAsked(Result):

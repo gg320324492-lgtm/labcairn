@@ -40,7 +40,7 @@ from labcairn.accounts.service import (
     InviteView,
     SessionIssued,
 )
-from labcairn.api.request_context import context as _context
+from labcairn.api.request_context import account_context as _context
 from labcairn.application.context import ApplicationContext
 
 router = APIRouter(tags=["accounts"])
@@ -141,14 +141,19 @@ def _issued(
     """
     browser = request.headers.get("origin") is not None
     if browser:
+        from labcairn.networking import NetworkingConfiguration
+
         max_age = ABSOLUTE_DAYS * 24 * 60 * 60 if issued.account.session.stay_signed_in else None
+        configuration = cast(
+            NetworkingConfiguration, getattr(request.app.state, "networking", None)
+        )
         response.set_cookie(
             key=ACCOUNT_SESSION_COOKIE,
             value=issued.token,
             max_age=max_age,
             httponly=True,
             samesite="strict",
-            secure=False,
+            secure=configuration is not None and configuration.hosted,
             path="/",
         )
     return SessionIssuedResponse(

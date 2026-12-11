@@ -2293,11 +2293,9 @@ _PROBE_HEADER = (
 )
 
 #: A pointer, and words that really are on the line the pointer cites -- so a probe that reads
-#: **one** anchor is reading the format and not an accident. (The route moved to line 376 when
-#: the verify door's route joined the file, after the review workbench's, preview,
-#: multi-source, meeting-text, issue, rule-sharing and recovery/quality/trajectory/
-#: cancel/role routes had already moved it from its original line; the probe follows it.)
-_PROBE_POINTER = "`src/labcairn/api/routes.py:376`"
+#: **one** anchor is reading the format and not an accident. The probe follows the route as
+#: earlier work moves it through the file.
+_PROBE_POINTER = "`src/labcairn/api/routes.py:498`"
 _PROBE_WORDS = '@router.post("/task/select"'
 
 

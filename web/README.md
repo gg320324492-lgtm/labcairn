@@ -121,7 +121,7 @@ report is shown with the limit the report itself states.
   the task's state from the API rather than reconstructing it from events, so a
   dropped stream never changes what a panel draws.
 - **The bound task can be switched, through a route that exists.**
-  `POST /task/select` in `src/labcairn/api/routes.py:481` — `@router.post("/task/select", response_model=Health, tags=["task"])` — is called by
+  `POST /task/select` in `src/labcairn/api/routes.py:498` — `@router.post("/task/select", response_model=Health, tags=["task"])` — is called by
   `Workbench.tsx` (`API_PATHS.taskSelect`). The service stays bound to one task
   at a time; the binding is changed by that call, and the `Events` view is keyed
   by the new bound task.

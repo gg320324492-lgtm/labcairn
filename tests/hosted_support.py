@@ -1,0 +1,206 @@
+"""A hosted app with two real organizations and physically separate stores."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from store_support import StoreEnv
+
+from labcairn.accounts.mail import CapturingMailer
+from labcairn.accounts.service import ACCOUNT_SESSION_HEADER
+from labcairn.api.app import create_app
+from labcairn.application.context import ApplicationContext
+from labcairn.application.home import start_conversation
+from labcairn.application.papers import ProjectRequest, record_project
+from labcairn.application.tasks import create_task
+from labcairn.db.repository import StoredApprovalLedger
+from labcairn.hosted.stores import HostedStores, OrganizationIdentity
+from labcairn.networking import NetworkingConfiguration
+from labcairn.runtime.lifecycle import TaskGoal
+from labcairn.security.policy import Permission, PermissionPolicy, Rule
+from labcairn.skill_library.models import SkillRow
+
+
+@dataclass
+class Organization:
+    organization_id: str
+    session: str
+    project_id: str
+    conversation_id: str
+    task_id: str
+    skill_id: str
+
+
+class HostedHarness:
+    def __init__(
+        self, client: TestClient, accounts: StoreEnv, stores: HostedStores, mailer: CapturingMailer
+    ) -> None:
+        self.client = client
+        self.accounts = accounts
+        self.stores = stores
+        self.mailer = mailer
+        self.first: Organization
+        self.second: Organization
+        self.service_token = str(client.get("/session").json()["token"])
+
+    def headers(self, session: str | None = None) -> dict[str, str]:
+        headers = {"Authorization": f"Bearer {self.service_token}"}
+        if session is not None:
+            headers[ACCOUNT_SESSION_HEADER] = session
+        return headers
+
+    def get(self, path: str, session: str | None = None) -> Any:
+        return self.client.get(path, headers=self.headers(session))
+
+    def post(self, path: str, body: object, session: str | None = None) -> Any:
+        return self.client.post(path, json=body, headers=self.headers(session))
+
+    def sign_up(self, destination: str, organization_name: str) -> tuple[str, str]:
+        response = self.post(
+            "/accounts/verifications", {"destination": destination, "purpose": "signup"}
+        )
+        assert response.status_code == 201, response.text
+        challenge_id = response.json()["challenge_id"]
+        message = self.mailer.last_to(destination)
+        assert message is not None and message.code is not None
+        response = self.post(
+            "/accounts/signup",
+            {
+                "challenge_id": challenge_id,
+                "code": message.code,
+                "display_name": destination.split("@")[0],
+                "password": "a sentence of twelve",
+                "organization_name": organization_name,
+            },
+        )
+        assert response.status_code == 201, response.text
+        account = response.json()["account"]
+        return response.json()["token"], account["organization"]["organization_id"]
+
+    def seed(self, organization_id: str, label: str, *, session: str = "") -> Organization:
+        store = self.stores.store(organization_id)
+        try:
+            self.stores.ensure_organization(
+                OrganizationIdentity(
+                    organization_id,
+                    f"{label} organization",
+                    datetime(2026, 12, 12, 9, 0, tzinfo=UTC),
+                ),
+                store,
+            )
+            policy = PermissionPolicy.from_rules([Rule(effect=Permission.ALLOW, pattern="**")])
+            root = self.stores.workspace_root(organization_id)
+            created = create_task(
+                store=store,
+                policy=policy,
+                workspace_root=root,
+                title=f"{label} task",
+                goal=TaskGoal(objective=f"Hold {label}.", success_criterion="Isolation."),
+            )
+            context = ApplicationContext(
+                workspace=created.workspace,
+                store=store,
+                policy=policy,
+                ledger=StoredApprovalLedger(store.session),
+            )
+            project = record_project(
+                context,
+                ProjectRequest(
+                    project_id=f"{label}-project",
+                    workspace_id=f"{label}-workspace",
+                    subject_pseudonym=f"{label}-subject",
+                ),
+            )
+            conversation = start_conversation(
+                context, project_id=project.project.project_id, title=f"{label} thread"
+            )
+            skill_id = f"{label}-skill"
+            moment = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
+            store.session.add(
+                SkillRow(
+                    skill_id=skill_id,
+                    organization_id=organization_id,
+                    display_name="advisor-2",
+                    version=1,
+                    status="active",
+                    distilled_by="account",
+                    source_project_count=1,
+                    source_version_count=1,
+                    feedback_event_count=0,
+                    revision_event_count=1,
+                    decision_count=0,
+                    edit_action_count=0,
+                    unplaced_change_count=0,
+                    created_at=moment,
+                )
+            )
+            store.session.commit()
+        finally:
+            store.session.close()
+        reopened = self.stores.store(organization_id)
+        try:
+            self.stores.select_task(organization_id, reopened, created.task.task_id)
+        finally:
+            reopened.session.close()
+        return Organization(
+            organization_id,
+            session,
+            project.project.project_id,
+            conversation.conversation_id,
+            str(created.task.task_id),
+            skill_id,
+        )
+
+
+@pytest.fixture
+def hosted(tmp_path: Path, env: StoreEnv) -> Iterator[HostedHarness]:
+    root = tmp_path / "hosted"
+    stores = HostedStores(root)
+    configuration = NetworkingConfiguration(
+        True, root, "labcairn.example.com", "proxy", ("https://labcairn.example.com",)
+    )
+    context = _accounts_context(env, tmp_path / "accounts")
+    mailer = CapturingMailer()
+    app = create_app(
+        context,
+        accounts_mailer=mailer,
+        accounts_clock=lambda: datetime(2026, 12, 12, 9, 0, tzinfo=UTC),
+        networking=configuration,
+        hosted_stores=stores,
+    )
+    with TestClient(app) as client:
+        harness = HostedHarness(client, env, stores, mailer)
+        first_token, first_org = harness.sign_up("first@example.com", "First Organization")
+        second_token, second_org = harness.sign_up("second@example.com", "Second Organization")
+        first = harness.seed(first_org, "first", session=first_token)
+        second = harness.seed(second_org, "second", session=second_token)
+        harness.first = first
+        harness.second = second
+        yield harness
+    stores.close()
+
+
+def _accounts_context(env: StoreEnv, root: Path) -> ApplicationContext:
+    workspace = root / "workspace"
+    (workspace / "materials").mkdir(parents=True)
+    policy = PermissionPolicy.from_rules([Rule(effect=Permission.ALLOW, pattern="**")])
+    created = create_task(
+        store=env.store(),
+        policy=policy,
+        workspace_root=workspace,
+        title="Accounts authority",
+        goal=TaskGoal(objective="Authenticate requests.", success_criterion="One organization."),
+    )
+    env.session.commit()
+    return ApplicationContext(
+        workspace=created.workspace,
+        store=env.store(),
+        policy=policy,
+        ledger=StoredApprovalLedger(env.store().session),
+    )

@@ -1,30 +1,27 @@
 # Networking configuration: running LabCairn behind a hosted domain
 
-**Status:** specification, 2026-12-10. No live domain, certificate, reverse
-proxy or server has been exercised. Every value below is traced to the file
-that carries it and the code that reads it, in this checkout at
-`ff48ead0924f951813a1e36faae4557e1d957126` (branch
-`claude/modest-jackson-f4c771`). Placeholder values use the RFC 2606 reserved
-names `example.com` and `example.invalid`.
+**Status:** environment-driven configuration implemented on 2026-12-12; the
+original specification was written on 2026-12-10. No live domain, certificate,
+reverse proxy or server has been exercised. Placeholder values use the RFC
+2606 reserved names `example.com` and `example.invalid`.
 
 **Scope:** the connection configuration for a deployment in which the owner
-supplies a domain and configures a server, and a specification that can be
-handed to whoever configures that server. Example configuration files are
-saved outside the repository at
+supplies a domain and configures a server. Example configuration files from
+the original specification are saved outside the repository at
 `E:/labcairn-local/networking-2026-12-10/`.
 
-**Code changes in this card: none.** Section 1.4 states why the tree does not
-lack the configuration schema this record needs, and names the one setting
-that is deliberately absent and why. No file under `src/` or `web/` was
-edited. This is said first because the card asked for it to be said first.
+**What was implemented.** `src/labcairn/networking.py` reads and validates the
+hosted root, public domain, proxy TLS mode and allowed origins as one
+configuration. `serve` selects hosted mode only when those variables are
+present; with none, the original local-first behaviour is unchanged. The
+service still binds loopback and speaks HTTP behind the owner's TLS proxy.
+`docs/acceptance/hosted-alignment-2026-12-12.md` records the witnesses and the
+local measurements.
 
-**What the reader should take away.** The product already has the shape a
-hosted deployment needs: the service speaks HTTP on loopback, the browser
-loads the UI from the same origin as the API, and the origin guard plus the
-session token keep working unchanged when a reverse proxy terminates TLS in
-front. What changes is server-side: the public origin must be named to the
-service (`--origin`), and the proxy must provide the identity layer the
-product does not have.
+**What remains the owner's deployment work.** The domain, certificate source
+and renewal, minimum TLS version, HSTS policy, reverse proxy, firewall and
+supervisor are not deployed by this change. No certificate or private key is
+read, generated or stored by the product.
 
 ---
 
@@ -146,28 +143,29 @@ shell. It is listed as an owner decision in section 8.
 The web UI remains fully usable against the hosted service from a normal
 browser; only the packaged window stays local.
 
-### 1.4 Does the tree lack a configuration schema? No, and here is why
+### 1.4 The environment-driven configuration
 
-The card's conditional asks for a minimal schema only if the endpoint cannot
-be set anywhere. It can, in every place that matters, and the client's absence
-of an endpoint setting is the design rather than a gap:
+The 2026-12-12 implementation adds the hosted configuration the original
+specification said was absent. It is read once at start-up by
+`NetworkingConfiguration.from_environment`:
 
-| What is configured | Where it is set | Reader |
+| Variable | Required value | Refusal when absent or invalid |
 | --- | --- | --- |
-| Service bind address and port | `serve --host`, `serve --port` (defaults in `src/labcairn/api/bind.py`) | `serve` (`src/labcairn/cli/commands.py`), `create_app` (`src/labcairn/api/app.py`) |
-| Public origin the service answers | `serve --origin <origin>`, repeatable | `_resolve_origins` then `OriginPolicy.for_service` (`src/labcairn/api/guards.py`) |
-| Built UI served by the service | `serve --static-dir <dir>` | `_resolve_static_dir`, `_mount_workbench` |
-| Workspace | global `--workspace <dir>`, or the shell's `workspace` | `_require_workspace`, `ApplicationContext` |
-| UI's API endpoint | none; derived from the page origin (`API_BASE = ''` in production) | `web/src/api/base.ts` |
-| Packaged shell's endpoint | none; derived from `ServiceStarting.origin` | `shell/src/main.mjs`, `shell/src/service-supervisor.mjs` |
+| `LABCAIRN_HOSTED_ROOT` | deployment-owned directory for `accounts.db`, `models.json` and per-organization files | `hosted_root_required`, `hosted_root_invalid` |
+| `LABCAIRN_DOMAIN` | DNS name without a scheme, path or port | `hosted_domain_required`, `hosted_domain_invalid` |
+| `LABCAIRN_TLS_MODE` | `proxy`; the product does not terminate TLS | `hosted_tls_mode_required`, `hosted_tls_mode_invalid` |
+| `LABCAIRN_ALLOWED_ORIGINS` | comma-separated HTTPS origins on the domain or its subdomains, including the exact public origin | `hosted_allowed_origins_required`, `hosted_allowed_origins_duplicate`, `hosted_allowed_origin_invalid`, `hosted_public_origin_required` |
 
-The web client's endpoint is not a stored value: it is the origin the page was
-served from, and `assertRelativePath` makes that the only possibility. A
-setting would be a second source of truth for a value the browser already
-knows, and the repo's own rule is that two spellings of one fact are one
-spelling too many. The packaged shell's endpoint is pinned by ADR-0023. So
-the tree does not need a new schema; what it needs is the server-side
-configuration this document specifies. No code was changed.
+If none of the four variables is set, local-first mode is selected and the
+original `serve --host`, `--port`, `--origin` and `--static-dir` behaviour is
+unchanged. If any is set, all four are required: a partial hosted
+configuration is refused rather than silently downgraded.
+
+The web client still derives its API endpoint from the page origin
+(`API_BASE = ''` in production), and the packaged shell still derives it from
+`ServiceStarting.origin`. Neither accepts a stored remote endpoint. The
+shell remains local by ADR-0023; pointing it at the hosted domain is a separate
+product decision.
 
 ---
 
@@ -209,19 +207,19 @@ docstring records why a name is refused as well as a non-loopback address
 that defence intact: the service never listens on a public interface, and the
 proxy is the only ingress.
 
-The public origin is a separate fact, and `--origin` is where it is stated.
-`_check_origin` requires `http` or `https`, a host, and no path, query or
-fragment; the guard compares the `Origin` header by exact string equality
-(`OriginPolicy.permits`). Consequences:
+In local-first mode, the public origin is a separate fact and `--origin` is
+where it is stated. In hosted mode it comes from `LABCAIRN_DOMAIN` and
+`LABCAIRN_ALLOWED_ORIGINS` instead. The guard compares the `Origin` header by
+exact string equality (`OriginPolicy.permits`). Consequences:
 
-* `--origin https://labcairn.example.com` matches a browser sending
-  `Origin: https://labcairn.example.com`. A trailing slash or a path is
-  refused at start-up, because an origin carries neither. A default port
-  written out (`:443`) is accepted at start-up but will never match, because
-  the browser omits it; name the origin the way the browser will send it.
+* `https://labcairn.example.com` matches a browser sending
+  `Origin: https://labcairn.example.com`. A trailing slash, path, non-HTTPS
+  scheme or non-443 port is refused at start-up.
 * The service's own origin remains `http://127.0.0.1:<port>`; the public
   origin is an extra origin. `GET /health` lists both, which is how an
-  operator confirms the configuration took effect.
+  operator confirms the configuration took effect. In hosted mode the health
+  response carries an empty `task_id`, because the task is selected per
+  organization rather than process-wide.
 
 ### 2.4 The packaged shell
 
@@ -258,35 +256,29 @@ There are two readings of this case, and only one is supported:
 
 ## 3. Authentication over the domain
 
-### 3.1 The existing flow, and the files that hold it
+### 3.1 The guards and the account session
 
-The flow is three guards in a fixed order (`src/labcairn/api/app.py`, module
-docstring):
+The flow retains the three transport guards in a fixed order:
 
 1. **Bind** - `src/labcairn/api/bind.py`, `ensure_loopback`.
 2. **Origin** - `src/labcairn/api/guards.py`, `OriginPolicy`. A request that
    carries an `Origin` not in the allow-list is refused with 403
    `origin_refused`, whatever it asks for. A request with no `Origin` is
    permitted, unless the fetch metadata says it is a cross-site non-navigation
-   load (`Sec-Fetch-Site: cross-site` and `Sec-Fetch-Mode` not `navigate`),
-   which is refused with 403 `cross_site_refused`.
-3. **Session** - `src/labcairn/api/session.py`. A token is minted at start-up
-   (`mint_token`, `secrets.token_urlsafe`), written by `write_token_file` to
-   `<workspace>/.labcairn/session-token` with mode 0600 where the platform has
-   POSIX permissions, and required by `read_bearer` on every request that
-   changes something (the guard treats `GET`, `HEAD` and `OPTIONS` as safe).
-   The header is `Authorization: Bearer <token>` and nothing else.
+   load, which is refused with 403 `cross_site_refused`.
+3. **Service session** - `src/labcairn/api/session.py`. The startup token is
+   written beneath the deployment's `accounts-workspace` and required on every
+   mutation. It is not the person's session.
 
-The browser obtains the token through `GET /session`
-(`src/labcairn/api/routes.py`, `get_session`), which the origin guard confines
-to the origins the service answers to: its own origin and whatever was named
-with `--origin`. It sends no `Access-Control-Allow-Origin` and
-sets `X-Content-Type-Options: nosniff`, so a page on another site cannot read
-it. The web client keeps the token in a module-level holder, never in React
-state (`web/src/api/session.ts`), and presents it only as the header
-(`web/src/api/client.ts`). A 401 `session_required` makes the client fetch a
-fresh token once and retry the mutation, which is how a service restart is
-absorbed without a page reload.
+Hosted tenant data adds a fourth boundary: the account session. The browser
+receives it in an `HttpOnly`, `SameSite=Strict` cookie; a non-browser caller
+uses `X-Labcairn-Session`. `AccountsService.authenticate` resolves that token
+against the deployment-wide `accounts.db`, validates expiry and revocation, and
+reads the account's organization membership. Every route that needs tenant
+data then opens only that organization's store. A missing session is refused
+with 401 `session_missing`, not answered from the local bootstrap workspace.
+`GET /session` still returns only the service token; account sign-in returns
+the account session once and never prints it in a service-start report.
 
 ### 3.2 What changes when TLS terminates at the proxy
 
@@ -307,40 +299,39 @@ allow-list. Everything else is transport:
   on the server. It is a server filesystem secret; the browser never reads
   the file, only the value returned by `GET /session`.
 
-### 3.3 Cookie or header? Header, and the reasons
+### 3.3 Two secrets, two carriers
 
-The existing scheme is kept. A cookie would be worse here for three reasons:
+The service token and the account session are separate and are not
+interchangeable:
 
-* **It adds a CSRF surface.** The service's mutation guard is a bearer header
-  the page sets deliberately; a browser attaches cookies automatically to
-  cross-site requests, so a cookie would require a separate CSRF defence that
-  the header scheme does not need.
-* **It adds persistence.** The token is minted per service start and lives in
-  memory in the page. A cookie would either be a session cookie (no gain) or
-  a persistent one (a new secret at rest in the browser).
-* **It changes nothing about the threat.** The token is not a user identity;
-  making it a cookie does not make it one.
+| Secret | Carrier | Lifetime and purpose |
+| --- | --- | --- |
+| Service token | `Authorization: Bearer <token>` | minted at startup; authorizes mutations on the local API door |
+| Account session | `X-Labcairn-Session`, or the `labcairn_session` cookie for browsers | idle and absolute expiry from the account rules; identifies the organization for tenant data |
 
-The header also keeps the failure mode legible: a request without it is 401
-`session_required`, and the page knows to fetch the token again.
+The account cookie is `HttpOnly`, `SameSite=Strict`, same-origin and `Secure`
+in hosted mode. It is created only for a request carrying an `Origin`; a
+non-browser caller receives
+the token once in the sign-in response and sends the header. The service token
+never becomes the person's identity. A mutation still needs the service
+token, and hosted tenant reads and writes additionally need the account
+session. A 401 `session_missing` means the latter was not presented;
+`session_required` still means the former was missing.
 
 ### 3.4 The origin checks: what the public origin changes
 
 * The service's own origin stays `http://127.0.0.1:<port>`.
-* The public origin is added with `--origin`. Without it, every request the
-  browser makes with `Origin: https://<domain>` is refused, including
-  `GET /session`; the page would show a refused service, not a broken one.
-* Same-origin requests from the page may carry no `Origin` at all (a
-  same-origin `GET` does not). Those are permitted, and `GET /session` is
-  reachable exactly as it is locally. This is also why the proxy must not
-  invent an `Origin` for requests that lack one.
+* In hosted mode the public origin comes from the validated environment;
+  `--origin` is not consulted. Every request with a foreign `Origin` is
+  refused, including `GET /session`.
+* Same-origin requests from the page may carry no `Origin` at all. Those are
+  permitted, subject to the account-session boundary for tenant data. This is
+  also why the proxy must not invent an `Origin` for requests that lack one.
 * The fetch-metadata strengthening stays in force and is harmless for the
   hosted page: the browser classifies its own requests as `same-origin`.
-* The two Vite development origins remain in the allow-list because
-  `_resolve_origins` always seeds them. On a public deployment they are not a
-  hole by themselves (an attacker can forge an `Origin` header anyway; the
-  origin check is a browser-behaviour check, not authentication), but they
-  are noise in `GET /health` and can be ignored by the operator.
+* The two Vite development origins remain in the local-first allow-list
+  because `_resolve_origins` always seeds them. Hosted mode does not seed
+  them; only the validated environment's origins are added.
 
 ### 3.5 CORS: none in Shape A, and the minimum policy if the split is ever taken
 
@@ -699,28 +690,35 @@ Two files are saved at `E:/labcairn-local/networking-2026-12-10/`:
   configuration must carry, so the person configuring the server has one
   place to fill in.
 
-The parameter sheet maps to reality as follows:
+The parameter sheet is retained as the original deployment worksheet. The
+hosted implementation maps its values as follows:
 
 | Sheet field | Carried by | Consumed by |
 | --- | --- | --- |
-| `service.workspace` | `labcairn --workspace <dir>` (global option) | `_require_workspace`, `ApplicationContext` |
+| `service.workspace` | local mode only: global `--workspace <dir>` | `_require_workspace`, `ApplicationContext` |
 | `service.bind_host` | `serve --host` | `_check_host`, `create_app` (loopback only) |
 | `service.bind_port` | `serve --port` | `_check_port`, `own_origin` |
-| `service.public_origin` | `serve --origin` | `_resolve_origins`, `OriginPolicy` |
+| `service.public_origin` | hosted: `LABCAIRN_DOMAIN` + `LABCAIRN_ALLOWED_ORIGINS`; local: `serve --origin` | `NetworkingConfiguration`, `OriginPolicy` |
 | `service.static_dir` | `serve --static-dir` | `_resolve_static_dir`, `_mount_workbench` |
-| `service.providers_path` | the file itself, at `<workspace>/providers.json` | `load_providers_config` |
+| `service.hosted_root` | `LABCAIRN_HOSTED_ROOT` | `hosted_context`, `HostedStores`, central `models.json` |
+| `service.tls_mode` | `LABCAIRN_TLS_MODE=proxy` | `NetworkingConfiguration`; TLS itself is the proxy's |
+| `service.providers_path` | hosted: `<hosted-root>/models.json`; local: `<workspace>/providers.json` | model registry and backend wiring |
 | `service.token_path` | derived at start-up | `write_token_file`; printed by `serve` |
 | `proxy.*` | the proxy's own configuration | the proxy |
 
-The service command the sheet describes, with placeholders:
+The hosted service command, with placeholder values:
 
-```
-labcairn --workspace <workspace> serve --host 127.0.0.1 --port 8000 \
-  --origin https://<domain> --static-dir <built-bundle> --json
+```powershell
+$env:LABCAIRN_HOSTED_ROOT = '<deployment-root>'
+$env:LABCAIRN_DOMAIN = 'labcairn.example.com'
+$env:LABCAIRN_TLS_MODE = 'proxy'
+$env:LABCAIRN_ALLOWED_ORIGINS = 'https://labcairn.example.com'
+labcairn serve --host 127.0.0.1 --port 8000 --static-dir <built-bundle> --json
 ```
 
-`--json` is what the shell reads; an operator running the service directly
-under a supervisor can omit it. It does not change what is served.
+`--workspace` is ignored in hosted mode. The command still binds loopback and
+speaks HTTP; the owner's proxy terminates TLS. The local-first command is
+unchanged and still uses `--origin`.
 
 ---
 
@@ -780,6 +778,10 @@ under a supervisor can omit it. It does not change what is served.
 | service construction, token, static mount | `src/labcairn/api/app.py` | `create_app`, `_mount_workbench`, `serve` |
 | origin and session guards | `src/labcairn/api/guards.py` | `OriginPolicy`, `GuardRefusal` |
 | token mint, file, header parsing | `src/labcairn/api/session.py` | `mint_token`, `write_token_file`, `read_bearer` |
+| hosted networking environment | `src/labcairn/networking.py` | `NetworkingConfiguration.from_environment` |
+| physical organization stores | `src/labcairn/hosted/stores.py` | `HostedStores.store`, `workspace_root`, `current_task`, `select_task` |
+| tenant request resolution | `src/labcairn/api/request_context.py` | account authentication, organization identity, tenant context |
+| workspace adoption | `src/labcairn/hosted/migration.py` | `adopt_workspace` |
 | health and session responses | `src/labcairn/api/routes.py` | `get_health`, `get_session`, `get_event_stream` |
 | serve flags and origin validation | `src/labcairn/cli/commands.py` | `serve`, `_check_host`, `_check_port`, `_resolve_origins`, `_check_origin`, `_resolve_static_dir`, `_service_report` |
 | service starting model | `src/labcairn/cli/models.py` | `ServiceStarting` |

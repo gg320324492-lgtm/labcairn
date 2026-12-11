@@ -39,7 +39,12 @@
         "tests/test_fake_provider_determinism.py",
         "tests/test_version_contracts.py",
         "tests/test_docx_fixture_corpus.py",
-        "tests/test_evidence_retrieval.py"
+        "tests/test_evidence_retrieval.py",
+        "tests/test_hosted_stores.py",
+        "tests/test_hosted_isolation.py",
+        "tests/test_hosted_migration.py",
+        "tests/test_hosted_cli.py",
+        "tests/test_networking_config.py"
       ],
       [
         "tests/test_smoke_path.py",
@@ -338,7 +343,12 @@
         "tests/test_provider_adapter.py",
         "tests/test_security_listing_canonical.py",
         "tests/test_material_ingest.py",
-        "tests/test_capability_namespaces.py"
+        "tests/test_capability_namespaces.py",
+        "tests/test_hosted_stores.py",
+        "tests/test_hosted_isolation.py",
+        "tests/test_hosted_migration.py",
+        "tests/test_hosted_cli.py",
+        "tests/test_networking_config.py"
       ],
       [
         "tests/test_cli_confirmation_guidance.py",
@@ -888,7 +898,12 @@
       "test_workbench_real_browser.py": 0.71,
       "test_workbench_serve_helper.py": 13.17,
       "test_workspace_boundaries.py": 0.01,
-      "test_workspace_path_length.py": 0.58
+      "test_workspace_path_length.py": 0.58,
+      "test_hosted_stores.py": 0.0,
+      "test_hosted_isolation.py": 0.0,
+      "test_hosted_migration.py": 0.0,
+      "test_hosted_cli.py": 0.0,
+      "test_networking_config.py": 0.0
     },
     "windows-latest": {
       "test_access_grant_schema.py": 7.36,
@@ -1173,7 +1188,12 @@
       "test_workbench_real_browser.py": 1.24,
       "test_workbench_serve_helper.py": 22.93,
       "test_workspace_boundaries.py": 1.08,
-      "test_workspace_path_length.py": 1.01
+      "test_workspace_path_length.py": 1.01,
+      "test_hosted_stores.py": 0.0,
+      "test_hosted_isolation.py": 0.0,
+      "test_hosted_migration.py": 0.0,
+      "test_hosted_cli.py": 0.0,
+      "test_networking_config.py": 0.0
     }
   },
   "previous": {

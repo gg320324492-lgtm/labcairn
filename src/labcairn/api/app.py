@@ -161,6 +161,9 @@ from labcairn.application.model_suggestions import ModelSuggestionBackend
 from labcairn.application.refusal import ApplicationRefusedError
 from labcairn.application.roles_run import RoleRunBackend
 from labcairn.application.stages import StageWork
+from labcairn.hosted.backends import HostedBackendFactories
+from labcairn.hosted.stores import HostedStoreError, HostedStores
+from labcairn.networking import NetworkingConfiguration, NetworkingRefusedError
 from labcairn.providers.registry import ModelRegistry
 
 #: The logger the service records its requests in.
@@ -263,6 +266,9 @@ def create_app(
     static_dir: Path | None = None,
     accounts_mailer: Mailer | None = None,
     accounts_clock: Callable[[], datetime] | None = None,
+    networking: NetworkingConfiguration | None = None,
+    hosted_stores: HostedStores | None = None,
+    hosted_backends: HostedBackendFactories | None = None,
 ) -> FastAPI:
     """The service, bound to a task.
 
@@ -316,6 +322,12 @@ def create_app(
     value = mint_token()
     token = SessionToken(value=value, path=write_token_file(token_file, value))
 
+    configuration = networking or NetworkingConfiguration(False, None, None, None, ())
+    if configuration.hosted:
+        if hosted_stores is None:
+            assert configuration.hosted_root is not None
+            hosted_stores = HostedStores(configuration.hosted_root)
+        origins = OriginPolicy.for_service(own_origin(host, port), configuration.allowed_origins)
     app = _base_app()
     app.state.context = context
     app.state.host = host
@@ -337,6 +349,10 @@ def create_app(
         accounts_mailer if accounts_mailer is not None else mailer_from_environment()
     )
     app.state.accounts_clock = accounts_clock
+    app.state.networking = configuration
+    app.state.hosted_stores = hosted_stores
+    app.state.hosted_backends = hosted_backends
+    app.state.model_registry_source = model_registry
     app.include_router(router)
     app.include_router(accounts_router)
     app.include_router(skills_router)
@@ -480,6 +496,22 @@ def _install_refusal_handlers(app: FastAPI) -> None:
         del request
         return JSONResponse(
             status_code=error.status,
+            content={"reason": error.reason, "detail": error.detail},
+        )
+
+    @app.exception_handler(HostedStoreError)
+    async def _hosted_refused(request: Request, error: HostedStoreError) -> JSONResponse:
+        del request
+        return JSONResponse(
+            status_code=403,
+            content={"reason": error.reason, "detail": error.detail},
+        )
+
+    @app.exception_handler(NetworkingRefusedError)
+    async def _networking_refused(request: Request, error: NetworkingRefusedError) -> JSONResponse:
+        del request
+        return JSONResponse(
+            status_code=503,
             content={"reason": error.reason, "detail": error.detail},
         )
 

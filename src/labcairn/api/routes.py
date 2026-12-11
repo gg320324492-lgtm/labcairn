@@ -254,6 +254,8 @@ from labcairn.guidance.rules import (
     publish_rule_to_group,
     retract_rule_from_group,
 )
+from labcairn.hosted.backends import HostedBackendFactories
+from labcairn.networking import NetworkingConfiguration
 from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
 from labcairn.providers.credentials import load_credential, load_providers_config
 from labcairn.providers.registry import ModelRegistry, RegistryModel
@@ -334,6 +336,20 @@ def _event_source(request: Request) -> EventSource:
 
 def _registry(request: Request) -> ModelRegistry | None:
     """The service's model registry, when one was wired into it."""
+    configuration = cast(NetworkingConfiguration, request.app.state.networking)
+    if configuration.hosted:
+        from labcairn.providers.registry import load_registry
+
+        configuration_root = configuration.hosted_root
+        if configuration_root is None:
+            return None
+        path = configuration_root / "models.json"
+        if not path.is_file():
+            return None
+        try:
+            return load_registry(path)
+        except (ValueError, OSError):
+            return None
     return cast(ModelRegistry | None, request.app.state.model_registry)
 
 
@@ -393,12 +409,13 @@ def get_health(request: Request) -> Health:
     state = request.app.state
     context = cast(ApplicationContext, state.context)
     origins = cast(OriginPolicy, state.origins)
+    networking = cast(NetworkingConfiguration, state.networking)
     return Health(
         status="ok",
         host=cast(str, state.host),
         port=cast(int, state.port),
         origins=tuple(sorted(origins.allowed)),
-        task_id=str(context.task_id),
+        task_id="" if networking.hosted else str(context.task_id),
     )
 
 
@@ -500,6 +517,21 @@ def post_task_select(
     **Already-open streams are not re-bound.** Each stream reads the task it
     was opened for; a selection decides what requests made after it are about.
     """
+    selected = _selected_task_id(body.task_id)
+    networking = cast(NetworkingConfiguration, request.app.state.networking)
+    if networking.hosted:
+        from labcairn.hosted.stores import HostedStores
+
+        stores = cast(HostedStores, request.app.state.hosted_stores)
+        organization_id = cast(str, request.state.tenant_organization_id)
+        stores.select_task(organization_id, context.store, selected)
+        return Health(
+            status="ok",
+            host=cast(str, request.app.state.host),
+            port=cast(int, request.app.state.port),
+            origins=tuple(sorted(cast(OriginPolicy, request.app.state.origins).allowed)),
+            task_id=str(selected),
+        )
     selector = cast(TaskSelector, request.app.state.select_task)
     base = cast(ApplicationContext, request.app.state.context)
     request.app.state.context = selector(base, context, _selected_task_id(body.task_id))
@@ -629,7 +661,12 @@ def post_claim_extraction(
     a quotation the material does not contain is refused with
     ``claim_extraction_not_grounded``.
     """
-    backend = cast(ClaimExtractionBackend | None, request.app.state.claim_extraction)
+    factories = cast(HostedBackendFactories | None, request.app.state.hosted_backends)
+    backend = (
+        factories.claim_extraction(context)
+        if factories is not None
+        else cast(ClaimExtractionBackend | None, request.app.state.claim_extraction)
+    )
     return extract_claim(
         context,
         ExtractClaimRequest(
@@ -914,18 +951,23 @@ def post_stage(
             approval_id=body.approval_id,
             depends_on=body.depends_on,
         ),
-        _stage_work(request),
+        _stage_work(request, context),
     )
 
 
-def _stage_work(request: Request) -> StageWork:
+def _stage_work(request: Request, context: ApplicationContext) -> StageWork:
     """The stage work this service was given, or a refusal.
 
     There is no default, and there is deliberately no placeholder that does
     nothing: a stage that "ran" and produced nothing would be recorded as a
     stage that ran, and the record would be a lie.
     """
-    work = cast(StageWork | None, request.app.state.stage_work)
+    factories = cast(HostedBackendFactories | None, request.app.state.hosted_backends)
+    work = (
+        factories.stage_work(context)
+        if factories is not None
+        else cast(StageWork | None, request.app.state.stage_work)
+    )
     if work is None:
         raise ApplicationRefusedError(
             ApplicationRefusal.NOT_IMPLEMENTED,
@@ -1755,7 +1797,12 @@ def post_review_suggest(
     (``GET /review/opinions``); this response says what the run cost, what
     it produced, and why it stopped — the budget's own record (G0 §5).
     """
-    backend = cast(ModelSuggestionBackend | None, request.app.state.model_suggestions)
+    factories = cast(HostedBackendFactories | None, request.app.state.hosted_backends)
+    backend = (
+        factories.model_suggestions(context)
+        if factories is not None
+        else cast(ModelSuggestionBackend | None, request.app.state.model_suggestions)
+    )
     if body.model_id is not None:
         resolved = _resolve_model(request, body.model_id)
         assert resolved is not None
@@ -2806,7 +2853,12 @@ def post_role_run(
     model's words and the exchange record are carried beside them, and a
     run that reached no wire carries neither.
     """
-    backend = cast(RoleRunBackend | None, request.app.state.role_runs)
+    factories = cast(HostedBackendFactories | None, request.app.state.hosted_backends)
+    backend = (
+        factories.role_runs(context)
+        if factories is not None
+        else cast(RoleRunBackend | None, request.app.state.role_runs)
+    )
     ticket = request_role_run(
         context,
         _the_role_run_request(body),

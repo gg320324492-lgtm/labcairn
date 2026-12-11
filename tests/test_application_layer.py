@@ -512,6 +512,11 @@ _ALLOWED_STORE_READERS = frozenset(
         # ``str(exc)``. It is recorded here because a module that reaches the
         # store must be named.
         "labcairn.diagnostics.package",
+        # Phase 5.2's physical store resolver and deployment context. They
+        # construct sessions and select one organization's file; tenant reads
+        # and writes still go through the application layer after resolution.
+        "labcairn.hosted.service",
+        "labcairn.hosted.stores",
         # Predate the layer.
         "labcairn.analysis.service",
         "labcairn.recovery.approvals",
