@@ -47,8 +47,7 @@
         "tests/evaluation/manifest.py",
         "tests/test_pilot_runbook.py",
         "tests/test_source_removal.py",
-        "tests/test_task_stage_closure.py",
-        "docs/acceptance/hosted-alignment-2026-12-12.md"
+        "tests/test_task_stage_closure.py"
       ]
     },
     {
@@ -3918,8 +3917,7 @@
         "docs/plans/LC-P1-13-evaluation-ci.md",
         "docs/plans/LC-P3-07-drill-matrix-design.md",
         "tests/evaluation/runner.py",
-        "tests/test_scaffolding.py",
-        "docs/acceptance/hosted-alignment-2026-12-12.md"
+        "tests/test_scaffolding.py"
       ]
     },
     {
