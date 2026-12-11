@@ -625,12 +625,40 @@ export const TEXT = {
    */
   /** The home's rail: what sits around the styles group. */
   home: {
+    greeting: '你好。',
     workspace: '工作区',
     newProject: '新建项目',
     projects: '项目',
     conversations: '对话',
     learning: '多源学习',
     settings: '设置',
+    /** The three questions a reader can start from; a press fills the composer. */
+    prompts: {
+      summarise: '总结这篇论文的批注',
+      undecided: '哪些批注还没有裁决',
+      draft: '给第 9 段起草一版改写',
+    },
+    projectsTitle: '你的项目',
+    /** The filter beside the heading: which cards are shown. */
+    filter: {
+      label: '筛选项目',
+      all: '全部',
+      review: '审阅中',
+      applied: '已应用',
+      pending: '待导入',
+    },
+    paper: '论文',
+    facts: {
+      none: '还没有轮次',
+      all: (count: number): string => `${count} 条意见 · 已全部处理`,
+      waiting: (count: number, undecided: number): string =>
+        `${count} 条意见 · ${undecided} 条待处理`,
+    },
+    recorded: (version: string, day: string): string => `${version} · ${day} 记录`,
+    created: (day: string): string => `${day} 创建`,
+    enterProject: '进入项目',
+    projectsLoading: '正在读取项目…',
+    projectsEmpty: '还没有项目。',
   },
   skills: {
     'sidebar.title': '风格',

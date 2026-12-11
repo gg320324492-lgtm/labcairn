@@ -94,14 +94,20 @@ interface HomeComposerProps {
   readonly opened?: string | null | undefined
   /** A conversation this page opened or started, so the rail can mark it and read again. */
   readonly onConversation?: ((conversationId: string) => void) | undefined
+  /** The question, when the frame holds it so the prompt chips can fill it. */
+  readonly question?:
+    { readonly text: string; readonly onChange: (text: string) => void } | undefined
 }
 
 export function HomeComposer({
   opened = null,
   onConversation,
+  question,
 }: HomeComposerProps = {}): JSX.Element {
   const { signedIn, round, roundSkill, list, papers, writing } = useSkills()
-  const [text, setText] = useState('')
+  const [ownText, setOwnText] = useState('')
+  const text = question?.text ?? ownText
+  const setText = question?.onChange ?? setOwnText
   const [model, setModel] = useState<AgentConfiguration | null>(null)
   const [conversation, setConversation] = useState<{ projectId: string; id: string } | null>(null)
   const [recorded, setRecorded] = useState<{
@@ -251,7 +257,7 @@ export function HomeComposer({
   }
 
   return (
-    <div className="home__composer">
+    <>
       <div className={off ? 'skills-composer skills-composer--off' : 'skills-composer'}>
         <textarea
           ref={box}
@@ -328,6 +334,6 @@ export function HomeComposer({
           {turn.note === null ? null : <p className="skills-turn__note">{turn.note}</p>}
         </div>
       ))}
-    </div>
+    </>
   )
 }

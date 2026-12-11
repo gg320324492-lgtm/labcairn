@@ -1445,6 +1445,12 @@ export class FakeApi {
       created_at: '2026-11-23T08:00:00+00:00',
       skill_id: null,
     },
+    {
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+      created_at: '2026-11-20T08:00:00+00:00',
+      skill_id: null,
+    },
   ]
 
   /**
@@ -2226,8 +2232,38 @@ export class FakeApi {
         return jsonResponse(200, this.reviewRounds)
       }
 
-      if (method === 'GET' && path === '/review/round') {
-        return jsonResponse(200, this.reviewCurrentRound)
+      if (method === 'GET' && (path === '/review/round' || path.startsWith('/review/round?'))) {
+        // The newest round when no pair is named; the round the pair names
+        // when it is, which is the entry an older project needs.
+        const query = new URLSearchParams(path.split('?')[1] ?? '')
+        const projectId = query.get('project_id')
+        const versionId = query.get('version_id')
+        if (projectId === null || versionId === null) {
+          return jsonResponse(200, this.reviewCurrentRound)
+        }
+        if (
+          projectId === this.reviewCurrentRound.project_id &&
+          versionId === this.reviewCurrentRound.version_id
+        ) {
+          return jsonResponse(200, this.reviewCurrentRound)
+        }
+        const listed = this.reviewRounds.find(
+          (round) => round.project_id === projectId && round.version_id === versionId,
+        )
+        if (listed === undefined) {
+          return jsonResponse(404, {
+            reason: 'round_not_found',
+            message: 'the store holds no round for that project and version.',
+          })
+        }
+        return jsonResponse(200, {
+          project_id: listed.project_id,
+          version_id: listed.version_id,
+          source_root_id: 'source:0',
+          source_key: 'round-material.docx',
+          applied: false,
+          skill_id: listed.skill_id,
+        })
       }
 
       if (method === 'GET' && path.startsWith('/review/opinions')) {

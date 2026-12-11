@@ -42,7 +42,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { api, describeError } from '../api/client'
 import { useAccountOptional } from '../accounts/AccountsRoot'
 import { suggestionAuthorisation } from './authorisation'
-import type { ApprovalGranted, Health, ReportRendered } from '../api/generated'
+import type { ApprovalGranted, Health, ProjectCard, ReportRendered } from '../api/generated'
 import {
   API_PATHS,
   approvalGrantPath,
@@ -58,7 +58,6 @@ import { EvidenceView } from '../views/EvidenceView'
 import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
 import { ImportView } from '../views/ImportView'
-import { ManuscriptListView } from '../views/ManuscriptListView'
 import { MultiSourceWorkspace } from './MultiSourceWorkspace'
 import { PlanView } from '../views/PlanView'
 import { ReviewDeskView } from '../views/ReviewDeskView'
@@ -75,8 +74,10 @@ import { SettingsPopover } from './SettingsPopover'
 import { standingFact } from './opinionStanding'
 import { TEXT } from './strings'
 import { TopBar } from './TopBar'
+import type { WorkbenchRound } from '../views/rounds'
 import { useReviewRound } from './useReviewRound'
 import { useWorkbench } from './useWorkbench'
+import { HomeProjects } from './HomeProjects'
 import { HomeRail } from './HomeRail'
 import { DeskStyleChip } from '../skills/DeskStyleChip'
 import { DistilDialog } from '../skills/DistilDialog'
@@ -101,7 +102,11 @@ const IDLE: ActionState = { granting: false, rendering: false, selecting: false,
 
 export function Workbench(): JSX.Element {
   const { reads, readAgain, readCycle } = useWorkbench(api)
-  const round = useReviewRound()
+  /** The project the reader entered from its card; null is the newest round. */
+  const [entered, setEntered] = useState<WorkbenchRound | null>(null)
+  const round = useReviewRound(entered)
+  /** The question in the composer, held here so the prompt chips can fill it. */
+  const [question, setQuestion] = useState('')
   const screen = useScreen()
   const session = useAccountOptional()
   const [action, setAction] = useState<ActionState>(IDLE)
@@ -144,6 +149,26 @@ export function Workbench(): JSX.Element {
 
   const onOpenLearning = useCallback((): void => {
     navigate('learning')
+  }, [])
+
+  const onEnterProject = useCallback((card: ProjectCard): void => {
+    const latest = card.latest_round
+    if (latest === null) {
+      // A project with no round has nothing to review yet: the import
+      // screen is where a version of it is brought in.
+      navigate('import')
+      return
+    }
+    // The frame addresses that project and version from here on, and the
+    // overlays and the conversation that belonged to the last one go.
+    closeSkills.current?.()
+    setOpenedConversation(null)
+    setEntered({
+      projectId: card.project_id,
+      versionId: latest.version_id,
+      createdAt: latest.created_at,
+    })
+    navigate('review')
   }, [])
 
   const onConversation = useCallback((conversationId: string): void => {
@@ -373,19 +398,13 @@ export function Workbench(): JSX.Element {
                 />
               </aside>
               <div className="home__main">
-                <HomeComposer opened={openedConversation} onConversation={onConversation} />
-                <ManuscriptListView
-                  round={round}
-                  plan={reads.plan}
-                  state={reads.state}
-                  health={reads.health}
-                  tasks={reads.tasks}
-                  selecting={action.selecting}
-                  onSelectTask={onSelectTask}
-                  onOpenReview={onOpenReview}
-                  onOpenApply={onOpenApply}
-                  onOpenLearning={onOpenLearning}
+                <h1 className="home__greeting">{TEXT.home.greeting}</h1>
+                <HomeComposer
+                  opened={openedConversation}
+                  onConversation={onConversation}
+                  question={{ text: question, onChange: setQuestion }}
                 />
+                <HomeProjects onPrompt={setQuestion} onEnter={onEnterProject} />
               </div>
             </div>
           )}

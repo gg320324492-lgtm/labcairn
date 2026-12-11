@@ -44,14 +44,14 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-/** The way in, as the manuscript list draws it. */
+/** The way in, as the home's rail draws it. */
 function theWayIn(): HTMLElement {
-  return screen.getByRole('button', { name: PANELS_EN.workspace.enter })
+  return screen.getByRole('button', { name: TEXT.home.learning })
 }
 
 /** Go into the workspace the way a reader does: from the first screen. */
 async function enterFromTheFirstScreen(): Promise<void> {
-  fireEvent.click(await screen.findByRole('button', { name: PANELS_EN.workspace.enter }))
+  fireEvent.click(await screen.findByRole('button', { name: TEXT.home.learning }))
 }
 
 /** The workspace's own way between its views. */
@@ -79,7 +79,9 @@ describe('the way into the multi-source workspace', () => {
     // exist at an address nobody on the first screen can reach.
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+    ).toBeInTheDocument()
     expect(theWayIn()).toBeInTheDocument()
   })
 
@@ -94,16 +96,18 @@ describe('the way into the multi-source workspace', () => {
       await screen.findByRole('heading', { name: PANELS_EN.workspace.title }),
     ).toBeInTheDocument()
     expect(window.location.hash).toBe('#/learning')
-    expect(screen.queryByRole('heading', { name: TEXT.manuscripts.title })).toBeNull()
+    expect(screen.queryByRole('heading', { name: TEXT.home.projectsTitle })).toBeNull()
   })
 
   it('is the only way in the first screen offers besides its own', async () => {
-    // The list's own controls still do what they did: the way in is one
-    // more control, not a replacement for the screen's. Red when the list
-    // stops drawing its own heading or its counts because of it.
+    // The home's own controls still do what they did: the way in is one
+    // more control, not a replacement for the screen's. Red when the home
+    // stops drawing its own heading or its rail because of it.
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: TEXT.rail.label })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeInTheDocument()
   })
@@ -193,7 +197,9 @@ describe('the multi-source workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: PANELS_EN.workspace.leave }))
 
-    expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+    ).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByRole('navigation', { name: TEXT.rail.label })).toBeInTheDocument()
     })

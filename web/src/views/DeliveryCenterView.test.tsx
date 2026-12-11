@@ -148,7 +148,7 @@ beforeEach(() => {
         typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       ).replace(/^\/api/, '')
       asked.push(url)
-      if (url === '/review/round') {
+      if (url === '/review/round' || url.startsWith('/review/round?')) {
         return jsonResponse(200, currentAnswer)
       }
       if (url === '/review/rounds' && roundsAnswer !== null) {

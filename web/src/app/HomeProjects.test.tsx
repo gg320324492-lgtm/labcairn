@@ -1,0 +1,305 @@
+/**
+ * The home's project cards, against a fake of the API at the network
+ * boundary, and the way a card's way in moves the frame.
+ *
+ * **The fake answers `fetch`, so the whole path is real.** What each test
+ * breaks is the property its name states, and each is checked by reading
+ * what was drawn or by what the fake was asked.
+ *
+ * The copy the assertions read is imported, not typed: a Han literal in this
+ * file would be Chinese the tree's accounting has to classify, and the
+ * sentences already live in `app/strings.ts`.
+ */
+
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useCallback, useEffect, useState } from 'react'
+import type { JSX, ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AccountsRoot } from '../accounts/AccountsRoot'
+import { App } from '../App'
+import { api } from '../api/client'
+import type { ProjectCard, ReviewRoundCurrent } from '../api/generated'
+import { API_PATHS } from '../api/paths'
+import { forgetSessionToken } from '../api/session'
+import { SkillsProvider } from '../skills/SkillsProvider'
+import type { SkillsRound } from '../skills/SkillsProvider'
+import { FakeApi, SECOND_PROJECT_ID, THIRD_PROJECT_ID } from '../test/fakeApi'
+import type { RoundCurrentData } from '../views/rounds'
+import { HomeProjects } from './HomeProjects'
+import { TEXT } from './strings'
+
+let fake: FakeApi
+
+beforeEach(() => {
+  fake = new FakeApi()
+  fake.reviewReadsAnswer = true
+  vi.stubGlobal('fetch', fake.fetch)
+  forgetSessionToken()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
+
+/**
+ * The frame's round, as the library needs it: the service's own answer to
+ * `GET /review/round`, read again whenever a write asks for it.
+ */
+function useTestRound(): SkillsRound {
+  const [current, setCurrent] = useState<RoundCurrentData | null>(null)
+  const readAgain = useCallback((): void => {
+    void api
+      .get<ReviewRoundCurrent>(API_PATHS.reviewRoundCurrent)
+      .then((answer) => {
+        setCurrent({
+          projectId: answer.project_id,
+          versionId: answer.version_id,
+          sourceRootId: answer.source_root_id,
+          sourceKey: answer.source_key,
+          applied: answer.applied,
+          skillId: answer.skill_id,
+        })
+      })
+      .catch(() => {
+        setCurrent(null)
+      })
+  }, [])
+  useEffect(() => {
+    readAgain()
+  }, [readAgain])
+  return { current, readAgain }
+}
+
+/** The frame the cards are drawn in: the account gate and the provider. */
+function Harness({ children }: { readonly children: ReactNode }): JSX.Element {
+  const round = useTestRound()
+  return (
+    <AccountsRoot>
+      <SkillsProvider round={round}>{children}</SkillsProvider>
+    </AccountsRoot>
+  )
+}
+
+/** The same frame without the account gate, for a page nobody is signed in to. */
+function Bare({ children }: { readonly children: ReactNode }): JSX.Element {
+  const round = useTestRound()
+  return <SkillsProvider round={round}>{children}</SkillsProvider>
+}
+
+/** The card whose title is the one named. */
+async function cardNamed(title: string): Promise<HTMLElement> {
+  const heading = await screen.findByRole('heading', { name: title })
+  const card = heading.closest('article')
+  if (card === null) throw new Error(`the heading ${title} is in no card`)
+  return card
+}
+
+/** The cards once the projects have been read. */
+async function cards(): Promise<HTMLElement[]> {
+  return waitFor(() => {
+    const found = screen.getAllByRole('article')
+    expect(found).toHaveLength(fake.state.projectCards.length)
+    return found
+  })
+}
+
+describe('the project cards', () => {
+  it('draw one per project, with the state, the facts and the day the card itself carries', async () => {
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+      </Harness>,
+    )
+
+    const found = await cards()
+    const [first, second, third] = fake.state.projectCards
+    expect(found).toHaveLength(3)
+
+    // The first: a round with opinions still undecided, so in review.
+    const firstCard = await cardNamed(first?.title ?? '')
+    expect(within(firstCard).getByText(TEXT.home.paper)).toBeInTheDocument()
+    expect(within(firstCard).getByText(TEXT.home.filter.review)).toHaveClass('skills-chip--accent')
+    expect(
+      within(firstCard).getByText(
+        TEXT.home.facts.waiting(first?.opinion_count ?? 0, first?.undecided_count ?? 0),
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(firstCard).getByText(
+        TEXT.home.recorded(first?.latest_round?.version_id ?? '', '2026-11-23'),
+      ),
+    ).toBeInTheDocument()
+
+    // The second: a round with none left undecided, so applied.
+    const secondCard = await cardNamed(second?.title ?? '')
+    expect(within(secondCard).getByText(TEXT.home.filter.applied)).toHaveClass('skills-chip--ok')
+    expect(
+      within(secondCard).getByText(TEXT.home.facts.all(second?.opinion_count ?? 0)),
+    ).toBeInTheDocument()
+    expect(
+      within(secondCard).getByText(TEXT.home.recorded('ver-second-02', '2026-11-20')),
+    ).toBeInTheDocument()
+
+    // The third: no round, so nothing to count and nothing to review.
+    const thirdCard = await cardNamed(third?.title ?? '')
+    expect(within(thirdCard).getByText(TEXT.home.filter.pending)).toBeInTheDocument()
+    expect(within(thirdCard).getByText(TEXT.home.facts.none)).toBeInTheDocument()
+    expect(within(thirdCard).getByText(TEXT.home.created('2026-10-22'))).toBeInTheDocument()
+  })
+
+  it('narrow to one state through the filter beside the heading', async () => {
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    const filter = screen.getByRole('combobox', { name: TEXT.home.filter.label })
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
+      TEXT.home.filter.all,
+      TEXT.home.filter.review,
+      TEXT.home.filter.applied,
+      TEXT.home.filter.pending,
+    ])
+
+    fireEvent.change(filter, { target: { value: 'pending' } })
+    const pending = screen.getAllByRole('article')
+    expect(pending).toHaveLength(1)
+    expect(within(pending[0] as HTMLElement).getByText(TEXT.home.facts.none)).toBeInTheDocument()
+  })
+
+  it('offer the three prompts, and a press hands its sentence over', async () => {
+    const prompts: string[] = []
+    render(
+      <Harness>
+        <HomeProjects
+          onPrompt={(sentence) => {
+            prompts.push(sentence)
+          }}
+          onEnter={() => {}}
+        />
+      </Harness>,
+    )
+    await cards()
+
+    for (const sentence of Object.values(TEXT.home.prompts)) {
+      fireEvent.click(screen.getByRole('button', { name: sentence }))
+    }
+    expect(prompts).toEqual(Object.values(TEXT.home.prompts))
+  })
+
+  it('hand the card over when its way in is pressed', async () => {
+    const entered: ProjectCard[] = []
+    render(
+      <Harness>
+        <HomeProjects
+          onPrompt={() => {}}
+          onEnter={(card) => {
+            entered.push(card)
+          }}
+        />
+      </Harness>,
+    )
+    const second = await cardNamed('A second paper the mentor marked up')
+    fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
+
+    expect(entered).toHaveLength(1)
+    expect(entered[0]).toEqual(fake.state.projectCards[1])
+  })
+
+  it('list nothing while nobody is signed in', async () => {
+    // The projects read needs a session, so a page without one has nothing
+    // to show and does not say it is still reading.
+    fake.account = null
+    render(
+      <Bare>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+      </Bare>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(TEXT.home.projectsLoading)).toBeNull()
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
+  })
+
+  it('quote the service when the projects could not be read', async () => {
+    // A double that answers the projects read with a refusal and everything
+    // else with the fake.
+    const refusing = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.replace(/^\/api/, '').startsWith(API_PATHS.projectCards)) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ reason: 'store_unavailable', message: 'the store did not answer.' }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+      }
+      return fake.fetch(input, init)
+    }
+    vi.stubGlobal('fetch', refusing)
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+      </Harness>,
+    )
+
+    expect(await screen.findByText('the store did not answer.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
+  })
+})
+
+describe("a card's way in", () => {
+  it('addresses that project and version, opens the review desk, and marks the project in the rail', async () => {
+    render(<App />)
+
+    const second = await cardNamed('A second paper the mentor marked up')
+    fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
+
+    // The frame asked for that round by its pair, not for the newest one.
+    await waitFor(() => {
+      expect(
+        fake.requests.some(
+          (request) =>
+            request.url.replace(/^\/api/, '') ===
+            `${API_PATHS.reviewRoundCurrent}?project_id=${SECOND_PROJECT_ID}&version_id=ver-second-02`,
+        ),
+      ).toBe(true)
+    })
+    expect(window.location.hash).toBe('#/review')
+
+    // Back on the home, the rail's marked project is the one entered, not
+    // the newest one.
+    window.location.hash = '#/manuscripts'
+    await waitFor(() => {
+      const marked = screen
+        .getAllByRole('listitem')
+        .filter((item) => item.getAttribute('aria-current') === 'true')
+      expect(marked).toHaveLength(1)
+      expect(marked[0]).toHaveTextContent('A second paper the mentor marked up')
+    })
+  })
+
+  it('goes to the import screen for a project with no round', async () => {
+    render(<App />)
+
+    const third = await cardNamed('A paper with no round yet')
+    fireEvent.click(within(third).getByRole('button', { name: TEXT.home.enterProject }))
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/import')
+    })
+    expect(
+      fake.requests.some((request) => request.url.includes(`project_id=${THIRD_PROJECT_ID}`)),
+    ).toBe(false)
+  })
+})

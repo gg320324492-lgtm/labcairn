@@ -16759,6 +16759,11 @@
      "product-vocabulary"
     ],
     [
+     "670d9743542cae3e",
+     2,
+     "product-vocabulary"
+    ],
+    [
      "37979829426b0cdb",
      3,
      "product-vocabulary"
@@ -16786,6 +16791,111 @@
     [
      "df3d58c7d84b85f2",
      2,
+     "product-vocabulary"
+    ],
+    [
+     "f82f546ed54a0bdc",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "60c2026e56a6e657",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "7dd19292863ab476",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "fb7cf3218920b78e",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "60702e3cb93e12be",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "a16724654f483988",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "5c55a67935af8f45",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "4bfdf9760f9cad43",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "f5857434608149b5",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "5b6f38c5b9f2e75e",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "916a0b17530c915b",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "e2664d11d2ecfac6",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "2d221832d54ee07d",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "f0fdbd8a01d4dc2c",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "2d221832d54ee07d",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "2f6f44f004af7679",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "9fad24e2c377ee89",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "cde2cd071d25bbab",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "f4a11395e9d932df",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "2dd6928d529337a0",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "c1fe7fb67eca29ff",
+     5,
      "product-vocabulary"
     ],
     [
@@ -20930,36 +21040,6 @@
     ],
     [
      "91b5af249b7db0a2",
-     4,
-     "product-vocabulary"
-    ]
-   ]
-  },
-  "web/src/views/ManuscriptListView.test.tsx": {
-   "reason": "the manuscript list's own strings, held by its witness",
-   "runs": [
-    [
-     "94776f81d4a5e34c",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "73fb67fb01c9c601",
-     6,
-     "product-vocabulary"
-    ]
-   ]
-  },
-  "web/src/views/ManuscriptListView.tsx": {
-   "reason": "the manuscript list's own strings",
-   "runs": [
-    [
-     "94776f81d4a5e34c",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "2d1341db7717c694",
      4,
      "product-vocabulary"
     ]

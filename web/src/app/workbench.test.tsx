@@ -95,13 +95,15 @@ describe('the frame', () => {
 
     // A first launch lands on the manuscript list, and nothing else is
     // stacked under it.
-    expect(await screen.findByRole('heading', { name: TEXT.manuscripts.title })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
     expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('review')
     expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: TEXT.manuscripts.title })).toBeNull()
+    expect(screen.queryByRole('heading', { name: TEXT.home.projectsTitle })).toBeNull()
     expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('apply')
@@ -285,18 +287,18 @@ describe('the views', () => {
   it('draws the task the service returned', async () => {
     render(<App />)
 
-    // The open manuscript is named in the top bar, and it is the list's
-    // card.
+    // The open manuscript is named in the top bar, and the home's card for
+    // the project the frame's round names carries the same title.
     expect(
       await screen.findByRole('button', {
         name: 'What the sediment record says about the winter',
       }),
     ).toBeInTheDocument()
     expect(
-      within(screen.getByRole('article')).getByRole('heading', {
-        name: 'What the sediment record says about the winter',
-      }),
-    ).toBeInTheDocument()
+      screen
+        .getByRole('heading', { name: 'What the sediment record says about the winter' })
+        .closest('article'),
+    ).not.toBeNull()
 
     // The material, the plan and the stages are the record's: the material
     // rests under 产物 and the plan is under 计划.
@@ -804,10 +806,9 @@ describe('the selected project', () => {
     )
     expect(post?.body).toBe(JSON.stringify({ task_id: OTHER_TASK_ID }))
     expect(post?.headers['authorization']).toBe(`Bearer ${FAKE_TOKEN}`)
-    // The list's card is the manuscript the top bar names, read again.
-    expect(
-      await within(screen.getByRole('article')).findByRole('heading', { name: 'The second task' }),
-    ).toBeInTheDocument()
+    // The home's cards are the projects the service lists, and selecting a
+    // task does not change which projects they are.
+    expect(screen.getAllByRole('article')).toHaveLength(fake.state.projectCards.length)
   })
 
   it('does not change the bound task when the service refuses the selection', async () => {
