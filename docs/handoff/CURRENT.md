@@ -178,6 +178,20 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The model registry is served, and `model_id` is honoured** (2026-12-11,
+  PR #275 -> `5b63de95`): `models.json` beside `providers.json` (keys in the
+  credential files outside the repository), `GET /models` with the five agreed
+  fields and no base URL or key, the three routes resolving `model_id` with
+  `registry_model_not_registered` / `registry_model_unavailable`, the
+  suggestion transport built per resolved model, and the owner's decision
+  that a conversation registers each model once (migration 0042,
+  `conversation_model_registrations`). The first CI runs' fixes: the README's
+  mypy import (`TaskGoal` from `runtime.lifecycle`), the threat model's mkdir
+  line range, the `MODEL_` namespace collision (renamed with the `REGISTRY_`
+  prefix), and the shard costs re-measured from the branch run with the
+  `together` group repaired. Witness ledger `6824e633` -> `5b63de95`: 23
+  added, none lost. The shard costs are re-measured again from the main run
+  after this merge.
 - **A model is chosen by display name** (2026-12-11, PR #274 -> `6824e633`):
   the frontend half of Phase 5.3 — the home composer's model chip and the
   settings' model row list the registry's models by display name with
