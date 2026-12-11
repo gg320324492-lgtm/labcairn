@@ -57,6 +57,8 @@ const SHAPES = {
       <path d="M5.5 9v6.5h9V9M8.5 12h3" />
     </>
   ),
+  shield: <path d="M10 3.5 15.5 5.5v4.2c0 3-2.3 5.3-5.5 6.3-3.2-1-5.5-3.3-5.5-6.3V5.5z" />,
+  send: <path d="M4 10h11M11 5.5l4.5 4.5-4.5 4.5" />,
   ring: <circle cx="10" cy="10" r="6.5" />,
   dot: <circle cx="10" cy="10" r="5" fill="currentColor" stroke="none" />,
 } as const

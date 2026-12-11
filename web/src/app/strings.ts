@@ -610,15 +610,18 @@ export const TEXT = {
   },
   /**
    * The Skills library's words: the sidebar's styles group, the detail sheet,
-   * and the states where there is nothing to draw.
+   * the distil dialog, the three pickers, the composer's style chip and the
+   * review desk's chip.
    *
-   * Flat, and keyed by surface (`skills.sidebar.*`, `skills.detail.*`), so
-   * the card that draws another state adds its key here rather than opening
-   * a second table. The sentences are the design prototype's own
+   * Flat, and keyed by surface (`skills.sidebar.*`, `skills.detail.*`), so a
+   * surface that grows adds its key here rather than opening a second table.
+   * The sentences are the design prototype's own
    * (`docs/design/skills-library-2026-12-10.md`). The vocabularies are the
    * service's English identifiers, kept as keys to the interface's words; a
    * label the maps in `skills/copy.ts` do not carry is drawn as the service
-   * sent it, never hidden.
+   * sent it, never hidden. The two sentences that name the product's
+   * locality are the prototype's own and are not carried here: the interface
+   * no longer says where the service runs or what leaves the machine.
    */
   skills: {
     'sidebar.title': '风格',
@@ -658,15 +661,59 @@ export const TEXT = {
     'detail.provenance.note': '每个计数都能追到链上的行编号',
     'detail.prompt.title': 'Agent 会读到的提示',
     'detail.prompt.archived': '已归档：Agent 不再读这份提示。',
-    'detail.hint.phrasingMoves': '一次措辞动作是标记者改动过的段落。',
     'detail.guard':
       '从导师批注过的论文里提炼的修订风格；代号是角色，不是人名。' +
       '风格只保存统计和来源编号，不保存论文原文，也不保存人名。',
     'detail.action.archive': '归档',
+    'detail.action.archiving': '正在归档…',
     'detail.action.archiveNote': '归档后不能再被选择；记录和来源保留。',
     'detail.action.use': '用于当前这一轮',
+    'detail.action.using': '正在选用…',
     'detail.action.useUnavailable': '还没有可以选用的轮次。',
     'detail.footer.archivedNote': '已归档的风格不能再被选择。',
+    'picker.title': '这一轮用哪种风格',
+    'picker.importTitle': '这一轮用哪种风格？',
+    'picker.importLead': '风格会写进 Agent 的提示里；以后可以在审阅台上更换。',
+    'picker.fact': (papers: number, changes: number, version: number): string =>
+      `${papers} 篇 · ${changes} 处修订 · v${version}`,
+    'picker.notNow': '暂不选择',
+    'picker.chooseLater': '以后再选',
+    'picker.noActive': '还没有启用中的风格。',
+    'picker.noRound': '还没有可以选用的轮次。',
+    'picker.actsOn': (project: string): string =>
+      `作用于「${project}」最新的一轮，与审阅台上的标签是同一个选择。`,
+    'distil.title': '提炼风格',
+    'distil.lead': '从选中的论文里，读出导师动笔的地方和意见的裁决，算成一份风格。',
+    'distil.papers': '从哪些论文提炼',
+    'distil.loadingPapers': '正在读取论文…',
+    'distil.noPapers': '这里还没有可以提炼的论文。',
+    'distil.paperFact': (version: string, opinions: number): string =>
+      `${version} · ${opinions} 条意见`,
+    'distil.paperNoRound': '还没有轮次',
+    'distil.name': '叫什么',
+    'distil.ruleBefore': '填角色代号，不填人名：以 ',
+    'distil.ruleAfter':
+      ' 开头，后面可以接小写字母或数字，用连字符连接。同一个代号再提炼一次，是下一个版本。',
+    'distil.kept': '只读取已授权的论文；保存的是统计和来源编号，不是原文。',
+    'distil.cancel': '取消',
+    'distil.submit': '提炼',
+    'distil.submitting': '正在提炼…',
+    'composer.placeholder': '问 Agent 任何关于你项目的问题…',
+    'composer.send': '发送',
+    'composer.sending': '正在发送…',
+    'composer.style': '风格',
+    'composer.styleWith': (name: string): string => `风格 ${name}`,
+    'composer.styleLabel': '这一轮用哪种风格，打开选择',
+    'composer.model.ready': '外部模型 · 已配置',
+    'composer.model.absent': '未配置模型',
+    'composer.note': '对话只记录你的问题；Agent 的回复稍后。',
+    'composer.you': '你',
+    'composer.deferred': 'Agent 的回复稍后。',
+    'composer.withSkill': (name: string, version: number): string =>
+      `这一轮带上了风格 ${name}（v${version}）。`,
+    'composer.withoutSkill': '这一轮没有带风格。',
+    'desk.chip': (name: string): string => `风格 ${name}`,
+    'desk.label': (name: string): string => `${name}，打开风格详情`,
     'editKind.insert': '插入',
     'editKind.delete': '删除',
     'editKind.move': '移动',

@@ -1,183 +1,273 @@
-/* The Skills library's read surfaces: the sidebar's styles group, the detail
- * sheet, and the states where there is nothing to draw.
+/* The Skills library's surfaces: the home's styles rail, the detail sheet,
+ * the distil dialog, the upload card, the composer's chip and popover, and
+ * the review desk's chip.
  *
- * The design is `docs/design/skills-library-2026-12-10.md`; the sizes are the
- * prototype's, transcribed onto the token layer this tree already holds. The
- * tree's design-system guard reads every declaration here: colour, spacing and
- * type come from declared tokens, and every class below is one the markup
- * draws. Both schemes are the `--accounts-*` tokens' own; nothing here names a
- * colour.
+ * The design is `docs/design/skills-library-2026-12-10.md` and the approved
+ * prototype of 2026-12-10; the values are the prototype's own, transcribed
+ * onto the token layer this tree holds. The tree's design-system guard reads
+ * every declaration here: colour, spacing and type come from declared tokens,
+ * and every class below is one the markup draws. The colour roles are the
+ * `--accounts-*` tokens' own — the prototype's palette — and nothing here
+ * names a colour.
  */
 
-.skills-library {
-  display: flex;
-  align-items: stretch;
+/* --- the home's layout --------------------------------------------------- */
+
+.home {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
   min-height: 100%;
+}
+
+.home__side {
+  min-width: 0;
+}
+
+.home__main {
+  min-width: 0;
+}
+
+.home__composer {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--labcairn-space-8) var(--labcairn-space-6) 0;
 }
 
 /* --- the sidebar's styles group ------------------------------------------ */
 
-.skills-nav {
+.skills-side {
   display: flex;
   flex-direction: column;
-  width: 240px;
-  flex: none;
   padding: var(--labcairn-space-6) var(--labcairn-space-5);
-  background: var(--accounts-surface);
   border-right: 1px solid var(--accounts-line);
+  background: var(--accounts-surface);
   color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
 }
 
-.skills-nav__title-row {
+.skills-side__title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.skills-nav__title {
-  margin: 0;
+  margin: 0 0 var(--labcairn-space-3);
   padding: 0 var(--labcairn-space-3);
-  font-size: var(--labcairn-text-sm);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--accounts-ink-3);
+  line-height: 1.55;
 }
 
-.skills-nav__add {
+.skills-side__add {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
+  margin-left: auto;
   padding: 0;
-  border: none;
-  border-radius: var(--labcairn-radius-sm);
+  border: 0;
+  border-radius: var(--skills-radius-add);
   background: transparent;
   color: var(--accounts-ink-3);
+  font: inherit;
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
   cursor: pointer;
 }
 
-.skills-nav__add:hover:not(:disabled) {
+.skills-side__add .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.skills-side__add:hover:not(:disabled) {
   background: var(--accounts-fill-2);
   color: var(--accounts-ink-2);
 }
 
-.skills-nav__add:disabled {
+.skills-side__add:disabled {
   cursor: default;
-  color: var(--accounts-ink-3);
 }
 
-.skills-nav__rows {
+.skills-side__row .skills-chip--warn {
+  margin-left: auto;
+}
+
+.skills-side__rows {
   display: flex;
   flex-direction: column;
   gap: var(--labcairn-space-1);
-  margin: var(--labcairn-space-3) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.skills-nav__row {
+.skills-side__row {
   display: flex;
   align-items: center;
   gap: var(--labcairn-space-4);
   width: 100%;
-  padding: var(--labcairn-space-3) var(--labcairn-space-4);
-  border: 1px solid transparent;
+  padding: var(--skills-space-7) var(--labcairn-space-4);
+  border: 0;
   border-radius: var(--accounts-radius-control);
   background: transparent;
   color: var(--accounts-ink-2);
-  font-size: var(--labcairn-text-sm);
-  line-height: 1.55;
+  font: inherit;
+  font-size: var(--labcairn-text-caption);
   text-align: left;
   cursor: pointer;
 }
 
-.skills-nav__row:hover {
-  background: var(--accounts-fill-2);
-  color: var(--accounts-ink);
+.skills-side__row .icon {
+  color: var(--accounts-ink-3);
 }
 
-.skills-nav__row--active,
-.skills-nav__row--active:hover {
+.skills-side__row:hover {
+  background: var(--accounts-fill);
+}
+
+.skills-side__row--active,
+.skills-side__row--active:hover {
   background: var(--accounts-accent-wash);
   color: var(--accounts-accent-ink);
   font-weight: 600;
 }
 
-.skills-nav__icon {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: var(--accounts-ink-3);
-}
-
-.skills-nav__row--active .skills-nav__icon {
+.skills-side__row--active .icon {
   color: var(--accounts-accent-ink);
 }
 
-.skills-nav__name {
-  flex: 1 1 auto;
+.skills-side__name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.skills-nav__fact {
-  flex: none;
-  font-size: var(--labcairn-text-sm);
-  font-variant-numeric: tabular-nums;
+.skills-side__fact {
+  margin-left: auto;
   color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.skills-nav__tag {
-  flex: none;
+.skills-side__hint {
+  margin: 0;
+  padding: var(--labcairn-space-1) var(--labcairn-space-4);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-fine);
+  line-height: 1.55;
+}
+
+.skills-side__hint b {
+  color: var(--accounts-ink-2);
+  font-weight: 600;
+}
+
+/* --- the chips and the buttons every surface shares ---------------------- */
+
+.skills-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
   padding: var(--labcairn-space-1) var(--accounts-space-10);
-  border: 1px solid var(--accounts-warn-line);
+  border: 1px solid var(--accounts-line-2);
   border-radius: var(--labcairn-radius-pill);
-  background: var(--accounts-warn-wash);
-  color: var(--accounts-warn);
-  font-size: var(--labcairn-text-xs);
+  background: var(--accounts-fill);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-fine);
   font-weight: 500;
   line-height: 1.3;
+  white-space: nowrap;
 }
 
-.skills-nav__note {
-  margin: var(--labcairn-space-3) 0 0;
-  padding: 0 var(--labcairn-space-3);
-  font-size: var(--labcairn-text-sm);
-  line-height: 1.55;
-  color: var(--accounts-ink-3);
+.skills-chip--accent,
+.skills-chip--style {
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
 }
 
-/* The two-line hint: a bold lead, then the reason or the way in. It is
- * text, not a control, and it carries no icon. */
-.skills-nav__hint {
-  display: block;
-  margin: var(--labcairn-space-3) 0 0;
-  padding: var(--labcairn-space-1) var(--labcairn-space-4);
-  line-height: 1.55;
+.skills-chip--ok {
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
 }
 
-.skills-nav__hint-lead {
-  display: block;
-  font-size: var(--labcairn-text-sm);
+.skills-chip--warn {
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+}
+
+.skills-chip--soft {
+  background: transparent;
+}
+
+button.skills-chip {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.skills-chip .icon {
+  width: 13px;
+  height: 13px;
+}
+
+button.skills-chip:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.skills-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--labcairn-space-3);
+  min-height: 34px;
+  padding: var(--labcairn-space-2) var(--accounts-space-14);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-ui);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.skills-btn--primary {
+  border-color: var(--accounts-accent);
+  background: var(--accounts-accent);
+  color: var(--accounts-on-accent);
   font-weight: 600;
-  color: var(--accounts-ink-2);
 }
 
-.skills-nav__hint-body {
-  display: block;
-  font-size: var(--labcairn-text-sm);
+.skills-btn:disabled {
+  border-color: var(--accounts-line);
+  background: var(--accounts-fill);
   color: var(--accounts-ink-3);
+  cursor: not-allowed;
 }
 
-/* --- the detail sheet ----------------------------------------------------- */
+.skills-btn:focus-visible,
+button.skills-chip:focus-visible,
+.skills-side__add:focus-visible,
+.skills-side__row:focus-visible,
+.skills-desk-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}
 
-.skill-sheet {
-  position: fixed;
+/* --- the detail sheet ---------------------------------------------------- */
+
+.skills-sheet {
+  position: absolute;
   /* The frame's top bar owns the first 56px; the sheet starts under it. */
   top: var(--labcairn-topbar-height);
   right: 0;
@@ -186,225 +276,206 @@
   display: flex;
   flex-direction: column;
   width: min(720px, 100vw);
-  background: var(--accounts-surface);
   border-left: 1px solid var(--accounts-line);
+  background: var(--accounts-surface);
   box-shadow: var(--accounts-shadow-sheet);
   color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
 }
 
-.skill-sheet__header {
+.skills-sheet__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--labcairn-space-5);
   padding: var(--labcairn-space-6) var(--labcairn-space-6b) var(--labcairn-space-5);
-  border-bottom: 1px solid var(--accounts-line);
 }
 
-.skill-sheet__ident {
+.skills-sheet__head {
   display: flex;
   align-items: center;
   gap: var(--labcairn-space-4);
   min-width: 0;
 }
 
-.skill-sheet__name {
-  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: var(--labcairn-text-lg);
+.skills-sheet__name {
+  font-family: var(--skills-font-mono);
+  font-size: var(--labcairn-text-code);
   font-weight: 700;
-  line-height: 1.3;
-  color: var(--accounts-ink);
 }
 
-.skill-sheet__close {
-  flex: none;
-}
-
-.skill-sheet__body {
-  flex: 1 1 auto;
-  overflow-y: auto;
+.skills-sheet__body {
+  flex: 1;
+  min-height: 0;
   padding: 0 var(--accounts-space-22) var(--accounts-space-14);
+  overflow-y: auto;
 }
 
-/* The archived banner: why the record is read-only, above the counts. */
-.skill-banner {
+.skills-sheet__status {
+  margin: 0;
+  padding: var(--labcairn-space-6) var(--accounts-space-22);
+  color: var(--accounts-ink-2);
+}
+
+.skills-sheet__banner {
   margin: 0 0 var(--labcairn-space-5);
-  padding: var(--accounts-space-10) var(--labcairn-space-5);
+  padding: var(--skills-space-9) var(--labcairn-space-5);
   border: 1px solid var(--accounts-warn-line);
   border-radius: var(--accounts-radius-choice);
   background: var(--accounts-warn-wash);
   color: var(--accounts-warn);
-  font-size: var(--labcairn-text-sm);
-  line-height: 1.55;
+  font-size: var(--skills-text-fine);
 }
 
-.skill-sheet__stats {
+.skills-stats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--labcairn-space-4);
   margin-bottom: var(--accounts-space-10);
 }
 
-.skill-stat {
-  padding: var(--labcairn-space-2) var(--accounts-space-10);
+.skills-stat {
+  padding: var(--skills-space-7) var(--accounts-space-10);
   border: 1px solid var(--accounts-line);
   border-radius: var(--accounts-radius-choice);
   background: var(--accounts-fill);
 }
 
-.skill-stat__value {
+.skills-stat__value {
   display: block;
-  font-size: var(--labcairn-text-lg);
+  font-size: var(--skills-text-figure);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
-  color: var(--accounts-ink);
 }
 
-.skill-stat__label {
-  font-size: var(--labcairn-text-xs);
+.skills-stat__label {
   color: var(--accounts-ink-3);
+  font-size: var(--skills-text-micro);
 }
 
-.skill-sheet__columns {
+.skills-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--labcairn-space-7);
 }
 
-.skill-sheet__col {
-  min-width: 0;
-}
-
-.skill-family {
+.skills-family {
   margin: 0 0 var(--accounts-space-10);
 }
 
-.skill-family__title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--labcairn-space-3);
+.skills-family__title {
   margin: 0 0 var(--labcairn-space-3);
-  font-size: var(--labcairn-text-sm);
+  font-size: var(--labcairn-text-caption);
   font-weight: 700;
-  color: var(--accounts-ink);
-}
-
-.skill-family__unit {
-  font-size: var(--labcairn-text-xs);
-  font-weight: 400;
-  color: var(--accounts-ink-3);
-}
-
-.skill-family__hint {
-  margin: 0 0 var(--labcairn-space-3);
-  font-size: var(--labcairn-text-xs);
   line-height: 1.55;
-  color: var(--accounts-ink-3);
 }
 
-.skill-bars {
+.skills-family__unit {
+  margin-left: var(--labcairn-space-3);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-micro);
+  font-weight: 400;
+}
+
+.skills-bars {
   display: grid;
   grid-template-columns: 4.6em minmax(0, 1fr) 2.6em;
   align-items: center;
-  column-gap: var(--accounts-space-10);
-  row-gap: var(--labcairn-space-1);
-  font-size: var(--labcairn-text-sm);
+  gap: var(--labcairn-space-1) var(--accounts-space-10);
+  font-size: var(--skills-text-fine);
 }
 
-.skill-bar {
-  display: contents;
+.skills-bars + .skills-bars {
+  margin-top: var(--skills-space-2);
 }
 
-.skill-bar__label {
+.skills-bars__count {
   color: var(--accounts-ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-.skill-bar__track {
+.skills-bars__track {
   display: block;
   height: 8px;
-  border-radius: 4px;
-  background: var(--accounts-fill-2);
   overflow: hidden;
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--accounts-fill-2);
 }
 
-.skill-bar__svg {
+.skills-bars__svg {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 8px;
 }
 
-.skill-bar__fill {
+.skills-bars__fill {
   fill: var(--accounts-accent);
 }
 
-.skill-bar__count {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--accounts-ink-2);
-}
-
-.skill-prov {
+.skills-prov {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--labcairn-space-3);
   margin: 0 0 var(--accounts-space-10);
-  font-size: var(--labcairn-text-sm);
+  font-size: var(--skills-text-fine);
 }
 
-.skill-prov__label {
+.skills-prov__label {
+  color: var(--accounts-ink-2);
   font-weight: 600;
-  color: var(--accounts-ink-2);
 }
 
-.skill-prov__chip {
-  padding: var(--labcairn-space-1) var(--accounts-space-10);
-  border: 1px solid var(--accounts-line-2);
-  border-radius: var(--labcairn-radius-pill);
-  background: var(--accounts-fill);
-  color: var(--accounts-ink-2);
-}
-
-.skill-prov__note {
+.skills-prov__note {
   color: var(--accounts-ink-3);
 }
 
-.skill-sheet__prompt {
-  margin: 0 0 var(--accounts-space-10);
-}
-
-.skill-sheet__prompt-title {
+.skills-prompt__title {
   margin: 0 0 var(--accounts-space-5);
-  font-size: var(--labcairn-text-sm);
+  font-size: var(--labcairn-text-caption);
   font-weight: 700;
-  color: var(--accounts-ink);
+  line-height: 1.55;
 }
 
-.skill-prompt {
-  margin: 0;
+.skills-prompt__box {
+  margin: 0 0 var(--accounts-space-10);
   padding: var(--labcairn-space-4) var(--labcairn-space-5);
   border: 1px solid var(--accounts-line);
   border-radius: var(--accounts-radius-choice);
   background: var(--accounts-fill);
   color: var(--accounts-ink-2);
-  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: var(--labcairn-text-xs);
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-prompt);
   line-height: 1.5;
   white-space: pre-wrap;
 }
 
-.skill-guard {
-  margin: 0 0 var(--accounts-space-10);
-  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+.skills-guard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--labcairn-space-4);
+  margin: 0;
+  padding: var(--skills-space-9) var(--labcairn-space-5);
   border: 1px solid var(--accounts-line);
   border-radius: var(--accounts-radius-choice);
   background: var(--accounts-fill);
   color: var(--accounts-ink-2);
-  font-size: var(--labcairn-text-sm);
-  line-height: 1.55;
+  font-size: var(--skills-text-fine);
 }
 
-.skill-sheet__footer {
+.skills-sheet__refusal {
+  margin: 0;
+  padding: var(--labcairn-space-3) var(--accounts-space-22);
+  border-top: 1px solid var(--accounts-danger-line);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-sheet__footer {
   display: flex;
   align-items: center;
   gap: var(--labcairn-space-4);
@@ -412,113 +483,408 @@
   border-top: 1px solid var(--accounts-line);
 }
 
-.skill-sheet__footer-note {
-  font-size: var(--labcairn-text-sm);
+.skills-sheet__spacer {
+  flex: 1;
+}
+
+/* The note beside the footer actions. The prototype paints it as a caution
+ * box — its own `.note` rule reaches the footer — and the approved shot
+ * shows that box, so it is drawn here on purpose rather than by accident. */
+.skills-sheet__note {
+  padding: var(--accounts-space-14) var(--accounts-space-18);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-warn-wash);
   color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
 }
 
-.skill-sheet__spacer {
-  flex: 1 1 auto;
-}
+/* --- the distil dialog --------------------------------------------------- */
 
-.skill-sheet__notice {
-  margin: 0;
-  padding: var(--accounts-space-22);
-  font-size: var(--labcairn-text-md);
-  line-height: 1.55;
-  color: var(--accounts-ink-2);
-}
-
-/* --- the sheet's buttons --------------------------------------------------
- * The accounts surfaces' `.button` rules are scoped to their own containers,
- * so the sheet carries its own copy of the same anatomy. Colour, radius and
- * focus come from the accounts tokens; nothing here names a value. */
-
-.skill-sheet .button {
-  display: inline-flex;
-  align-items: center;
+.skills-modal {
+  position: absolute;
+  top: var(--labcairn-topbar-height);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
   justify-content: center;
-  gap: var(--labcairn-space-3);
-  min-height: 34px;
-  padding: var(--labcairn-space-1) var(--accounts-space-14);
+  padding-top: var(--labcairn-space-10);
+  background: var(--skills-scrim);
+}
+
+.skills-dialog {
+  width: min(560px, 100%);
+  padding: var(--labcairn-space-6b) var(--accounts-space-22);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-popover);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-sheet);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-dialog__title {
+  margin: 0 0 var(--labcairn-space-2);
+  font-size: var(--skills-text-figure);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-dialog__lead {
+  margin: 0 0 var(--labcairn-space-5);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-dialog__heading {
+  margin: var(--accounts-space-14) 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-caption);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--labcairn-space-4);
+  margin-top: var(--labcairn-space-6);
+}
+
+.skills-field {
+  display: block;
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--accounts-space-10);
   border: 1px solid var(--accounts-control);
   border-radius: var(--accounts-radius-control);
   background: var(--accounts-surface);
   color: var(--accounts-ink);
-  font-size: var(--labcairn-text-ui);
-  font-weight: 500;
+  font-family: var(--skills-font-mono);
+  font-size: var(--labcairn-text-caption);
+}
+
+.skills-field::placeholder {
+  color: var(--accounts-ink-3);
+}
+
+.skills-field--error {
+  border-color: var(--accounts-danger);
+}
+
+.skills-field:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}
+
+.skills-hint {
+  margin: var(--labcairn-space-3) 0 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  line-height: 1.55;
+}
+
+.skills-hint code {
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-micro);
+}
+
+.skills-hint--error {
+  color: var(--accounts-danger);
+}
+
+.skills-refusal {
+  margin: var(--labcairn-space-3) 0 0;
+  color: var(--accounts-danger);
+  font-size: var(--skills-text-fine);
+}
+
+/* --- the picker's rows --------------------------------------------------- */
+
+.skills-picker {
+  min-width: 0;
+}
+
+.skills-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--accounts-space-10);
+  margin-bottom: var(--labcairn-space-3);
+  padding: var(--labcairn-space-4) var(--accounts-space-10);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: transparent;
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-caption);
   cursor: pointer;
-  white-space: nowrap;
 }
 
-.skill-sheet .button--primary {
-  background: var(--accounts-accent);
+.skills-pick:hover {
+  background: var(--accounts-fill);
+}
+
+.skills-pick--on,
+.skills-pick--on:hover {
   border-color: var(--accounts-accent);
-  color: var(--accounts-on-accent);
+  background: var(--accounts-accent-wash);
 }
 
-.skill-sheet .button:hover:not(:disabled) {
-  border-color: var(--accounts-ink);
-}
-
-.skill-sheet .button--primary:hover:not(:disabled) {
-  background: var(--accounts-accent-ink);
-  border-color: var(--accounts-accent-ink);
-}
-
-.skill-sheet .button:disabled {
-  opacity: 0.55;
+.skills-pick--off,
+.skills-pick--off:hover {
+  background: transparent;
   cursor: not-allowed;
 }
 
-.skill-sheet .button:focus-visible {
-  outline: none;
+.skills-pick:focus-within {
   box-shadow: var(--accounts-focus);
 }
 
-/* --- the shared chips ----------------------------------------------------- */
-
-.skill-chip {
+.skills-pick__control {
   flex: none;
-  padding: var(--labcairn-space-1) var(--accounts-space-10);
-  border: 1px solid var(--accounts-line-2);
-  border-radius: var(--labcairn-radius-pill);
-  background: var(--accounts-fill);
-  color: var(--accounts-ink-2);
-  font-size: var(--labcairn-text-xs);
-  font-weight: 500;
-  line-height: 1.3;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1.5px solid var(--accounts-control);
+  background: var(--accounts-surface);
+  appearance: none;
+  cursor: inherit;
+}
+
+.skills-pick__control--radio {
+  border-radius: 50%;
+}
+
+.skills-pick__control--box {
+  border-radius: var(--labcairn-radius-sm);
+}
+
+.skills-pick__control--radio:checked {
+  border-color: var(--accounts-accent);
+  background: radial-gradient(circle, var(--accounts-accent) 0 4px, transparent 4.5px);
+}
+
+.skills-pick__control--box:checked {
+  border-color: var(--accounts-accent);
+  background: var(--accounts-accent);
+}
+
+.skills-pick__control:focus-visible {
+  outline: none;
+}
+
+.skills-pick__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.skill-chip--version {
-  border-color: var(--accounts-accent-line);
+.skills-pick__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skills-pick__name code {
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-pick__fact {
+  margin-left: auto;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  white-space: nowrap;
+}
+
+/* --- the choice at upload ------------------------------------------------ */
+
+.skills-upload {
+  margin: 0 0 var(--labcairn-space-5);
+  padding: var(--labcairn-space-6) var(--accounts-space-18);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-upload__title {
+  margin: 0 0 var(--labcairn-space-1);
+  font-size: var(--labcairn-text-base);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-upload__lead {
+  margin: 0 0 var(--accounts-space-10);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-fine);
+}
+
+/* --- the composer, its style chip and the popover ------------------------ */
+
+.skills-composer {
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
+  color: var(--accounts-ink);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-composer--off {
+  background: var(--accounts-fill);
+}
+
+.skills-composer__input {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: var(--accounts-space-14) var(--labcairn-space-6) var(--labcairn-space-4);
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--accounts-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-body);
+  line-height: 1.6;
+}
+
+.skills-composer__input::placeholder {
+  color: var(--accounts-ink-3);
+}
+
+.skills-composer--off .skills-composer__input {
+  color: var(--accounts-ink-3);
+}
+
+.skills-composer:has(.skills-composer__input:focus-visible) {
+  box-shadow: var(--accounts-focus);
+}
+
+.skills-composer__row {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-3) var(--labcairn-space-5) var(--accounts-space-10)
+    var(--labcairn-space-6);
+}
+
+.skills-composer__spacer {
+  flex: 1;
+}
+
+.skills-composer__style {
+  position: relative;
+}
+
+.skills-composer__note {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin: 0;
+  padding: var(--labcairn-space-4) var(--labcairn-space-6);
+  border-top: 1px solid var(--accounts-line);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+}
+
+.skills-popover {
+  position: absolute;
+  top: calc(100% + var(--labcairn-space-2));
+  left: -36px;
+  z-index: 5;
+  width: 400px;
+  padding: var(--accounts-space-10);
+  border: 1px solid var(--accounts-line-2);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-sheet);
+  color: var(--accounts-ink);
+}
+
+.skills-popover__title {
+  margin: var(--labcairn-space-1) var(--labcairn-space-2) var(--labcairn-space-4);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.skills-popover__foot {
+  margin: var(--labcairn-space-4) var(--labcairn-space-2) var(--labcairn-space-1);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-micro);
+  line-height: 1.5;
+}
+
+.skills-turn {
+  margin-top: var(--labcairn-space-4);
+  color: var(--accounts-ink-2);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
+}
+
+.skills-turn__who {
+  margin: 0 0 var(--labcairn-space-1);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.skills-turn__text,
+.skills-turn__note {
+  margin: 0;
+}
+
+.skills-turn__note {
+  margin-top: var(--labcairn-space-1);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+}
+
+/* --- the review desk's chip ---------------------------------------------- */
+
+.skills-desk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--accounts-space-5);
+  height: 24px;
+  padding: 0 var(--accounts-space-10);
+  border: 1px solid var(--accounts-accent-line);
+  border-radius: var(--labcairn-radius-pill);
   background: var(--accounts-accent-wash);
   color: var(--accounts-accent-ink);
+  font: inherit;
+  font-size: var(--skills-text-micro);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.skill-chip--status {
-  border-color: var(--accounts-ok-line);
-  background: var(--accounts-ok-wash);
-  color: var(--accounts-ok);
+.skills-desk-chip:hover {
+  border-color: var(--accounts-accent);
 }
 
-.skill-chip--archived {
-  border-color: var(--accounts-warn-line);
-  background: var(--accounts-warn-wash);
-  color: var(--accounts-warn);
-}
-
-.skill-chip--rounds {
-  border-color: var(--accounts-line-2);
-  background: var(--accounts-fill);
-  color: var(--accounts-ink-2);
-}
-
-/* --- focus, drawn once for every control this surface owns ---------------- */
-
-.skills-nav__add:focus-visible,
-.skills-nav__row:focus-visible {
-  outline: none;
-  box-shadow: var(--accounts-focus);
+.skills-desk-chip__name {
+  background: transparent;
+  color: inherit;
+  font-family: var(--skills-font-mono);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 400;
 }

@@ -262,7 +262,9 @@ describe('the panel that reads for itself', () => {
     await waitFor(() => {
       expect(fake.artefactContentReads).toBeGreaterThan(readsBefore)
     })
-    expect(within(panel).getByText(/input v-in-2/)).toBeInTheDocument()
+    // The count moving says the panel asked again; the text says the answer
+    // to the new cycle is the one drawn, which is the later of the two.
+    expect(await within(panel).findByText(/input v-in-2/)).toBeInTheDocument()
   })
 })
 

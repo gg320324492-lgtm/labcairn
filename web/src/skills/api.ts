@@ -1,5 +1,6 @@
 /**
- * The Skills library's two reads, on the generated types.
+ * The Skills library's routes, on the generated types and the session's two
+ * credentials.
  *
  * **The organization is never an argument.** The service reads it from the
  * signed-in session, so the client asks for `/skills` and the answer is that
@@ -7,22 +8,146 @@
  * as a skill that is not there (`skill_not_found`) — the same answer a
  * nonexistent id gets — because the service's read is scoped to the session.
  *
- * **These are reads, so they carry no token.** `LabCairnClient.get` leaves
- * `Authorization` off a read and sends it only on a change; the list and the
- * detail are reads.
+ * **Why these requests do not go through the workbench's own client.** The
+ * workbench client presents the service token and *no cookie*, on purpose:
+ * the workbench's reads are the local workspace's own. The Skills routes are
+ * the first ones that act for a signed-in person, so they carry the person's
+ * session — an `HttpOnly` cookie the page cannot read and therefore cannot
+ * put in a header — and a change presents the service token as well. The
+ * account client already sends exactly those two credentials, so this module
+ * hands it the request and reads the answer itself: the API's refusals are
+ * `{reason, message}` and the account service's are `{reason, detail}`, and
+ * a caller here branches on the reason and quotes the sentence whichever
+ * field it arrived in.
  */
 
-import type { SkillDetail, SkillSummary } from '../api/generated'
-import { api } from '../api/client'
-import { API_PATHS, skillDetailPath } from '../api/paths'
+import { announceSessionExpired, SESSION_REASONS, signedInFetch } from '../accounts/client'
+import { ApiFailure, ApiRefusal } from '../api/client'
+import type {
+  AgentConfiguration,
+  ConversationMessageBody,
+  ConversationStarted,
+  ConversationStartBody,
+  ConversationTurn,
+  DistilSkillBody,
+  ProjectCard,
+  RoundSkillBody,
+  RoundSkillSelection,
+  SkillDetail,
+  SkillSummary,
+} from '../api/generated'
+import {
+  API_PATHS,
+  conversationMessagesPath,
+  roundSkillClearPath,
+  skillArchivePath,
+  skillDetailPath,
+} from '../api/paths'
+
+/** What a refusal body can carry: the API's field and the account service's. */
+interface RefusalShape {
+  readonly reason?: unknown
+  readonly message?: unknown
+  readonly detail?: unknown
+}
+
+/** The sentence a refusal carried, whichever field it arrived in. */
+function sentence(refusal: RefusalShape): string {
+  if (typeof refusal.message === 'string') return refusal.message
+  if (typeof refusal.detail === 'string') return refusal.detail
+  return ''
+}
+
+/**
+ * The reasons that mean nobody is signed in for this request.
+ *
+ * The account client's own set says a session is *over*; `session_missing`
+ * says there was none to begin with. A surface that reads the library draws
+ * the signed-out hint for either, because in both cases the library belongs
+ * to an organization this page cannot name.
+ */
+export const SESSION_REFUSALS: ReadonlySet<string> = new Set([
+  ...SESSION_REASONS,
+  'session_missing',
+])
+
+/** One answer, read as the API's own: a refusal, a failure, or the body. */
+async function read<T>(response: Response): Promise<T> {
+  if (response.status === 401) {
+    const refusal = (await response.json().catch(() => ({}))) as RefusalShape
+    const reason = typeof refusal.reason === 'string' ? refusal.reason : 'session_invalid'
+    // A refused session is an event: the gate opens over the page, exactly as
+    // it does for the account surfaces.
+    announceSessionExpired(reason)
+    throw new ApiRefusal({ reason, message: sentence(refusal) })
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as RefusalShape | null
+    if (body !== null && typeof body.reason === 'string') {
+      throw new ApiRefusal({ reason: body.reason, message: sentence(body) })
+    }
+    throw new ApiFailure(
+      response.status,
+      `the service answered ${response.status} and named no reason`,
+      body,
+    )
+  }
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}
 
 /** Every skill the signed-in organization holds, newest version of each. */
 export async function listSkills(): Promise<SkillSummary[]> {
-  return api.get<SkillSummary[]>(API_PATHS.skills)
+  return read<SkillSummary[]>(await signedInFetch('GET', API_PATHS.skills))
 }
 
 /** One skill in full, or a `skill_not_found` refusal for an id this
  * organization does not hold. */
 export async function readSkill(skillId: string): Promise<SkillDetail> {
-  return api.get<SkillDetail>(skillDetailPath(skillId))
+  return read<SkillDetail>(await signedInFetch('GET', skillDetailPath(skillId)))
+}
+
+/** Distil a skill from the named papers. The refusal's reason is the page's. */
+export async function distilSkill(body: DistilSkillBody): Promise<SkillDetail> {
+  return read<SkillDetail>(await signedInFetch('POST', API_PATHS.skills, body))
+}
+
+/** Archive one skill; the answer is the skill as it now stands. */
+export async function archiveSkill(skillId: string): Promise<SkillDetail> {
+  return read<SkillDetail>(await signedInFetch('POST', skillArchivePath(skillId)))
+}
+
+/** Select one skill for one round, replacing whatever that round selected. */
+export async function selectRoundSkill(body: RoundSkillBody): Promise<RoundSkillSelection> {
+  return read<RoundSkillSelection>(await signedInFetch('PUT', API_PATHS.roundSkill, body))
+}
+
+/** Clear one round's selection. The answer carries no body. */
+export async function clearRoundSkill(projectId: string, versionId: string): Promise<void> {
+  return read<void>(await signedInFetch('DELETE', roundSkillClearPath(projectId, versionId)))
+}
+
+/** Every paper project as the home's project list draws it. */
+export async function listProjectCards(): Promise<ProjectCard[]> {
+  return read<ProjectCard[]>(await signedInFetch('GET', API_PATHS.projectCards))
+}
+
+/** Whether the workspace configures a model a conversation can talk to. */
+export async function readAgentConfiguration(): Promise<AgentConfiguration> {
+  return read<AgentConfiguration>(await signedInFetch('GET', API_PATHS.agentConfiguration))
+}
+
+/** Open a conversation about one paper project. */
+export async function startConversation(body: ConversationStartBody): Promise<ConversationStarted> {
+  return read<ConversationStarted>(await signedInFetch('POST', API_PATHS.conversations, body))
+}
+
+/** Record the reader's turn; the answer says whether the reply is deferred. */
+export async function sendConversationMessage(
+  conversationId: string,
+  body: ConversationMessageBody,
+): Promise<ConversationTurn> {
+  return read<ConversationTurn>(
+    await signedInFetch('POST', conversationMessagesPath(conversationId), body),
+  )
 }

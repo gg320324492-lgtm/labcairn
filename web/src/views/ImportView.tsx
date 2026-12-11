@@ -166,7 +166,7 @@ function Step(props: {
   )
 }
 
-export function ImportView(): JSX.Element {
+export function ImportView({ children }: { readonly children?: ReactNode }): JSX.Element {
   const [state, setState] = useState<ImportState>({ kind: 'idle' })
   const titleId = useId()
   const bridge = shellBridge()
@@ -229,6 +229,8 @@ export function ImportView(): JSX.Element {
           {TEXT.import.bridgeAbsent}
         </p>
       ) : null}
+
+      {children}
 
       <ol className="import__steps" aria-label={TEXT.import.stepsLabel}>
         <Step

@@ -50,6 +50,15 @@ export interface RoundCurrentData {
   readonly sourceRootId: string
   readonly sourceKey: string
   readonly applied: boolean
+  /**
+   * The style this round selected, or `null` when it selected none.
+   *
+   * **The round names the skill; it does not carry it.** The id is what the
+   * Skills library's routes take, and the name beside the chip is read from
+   * the library rather than from here, so a round's listing says nothing
+   * about another organization's style.
+   */
+  readonly skillId: string | null
 }
 
 /** One round, as the workbench addresses it. */
@@ -155,6 +164,7 @@ export async function readCurrentRound(
       sourceRootId: current.source_root_id,
       sourceKey: current.source_key,
       applied: current.applied,
+      skillId: current.skill_id,
     }
   } catch {
     return null

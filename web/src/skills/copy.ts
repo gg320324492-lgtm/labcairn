@@ -56,21 +56,60 @@ export const SKILL_DECISION_PATTERN_LABELS: Readonly<Record<string, string>> = {
   undecided: SKILL_TEXT['decisionPattern.undecided'],
 }
 
-/**
- * The provenance chips: each kind of chain row, named by the count it feeds.
- *
- * The four counts are the sheet's own (changes, comments, decisions, applied
- * edits); a chain row's kind says which of them it was counted into. A kind
- * this map does not know is drawn as `<kind> <count>` rather than dropped.
- */
+/** The four kinds of chain row a count traces to, by the count's name. */
 export const SKILL_PROVENANCE_LABELS: Readonly<Record<string, (count: number) => string>> = {
-  feedback_event: SKILL_TEXT['detail.provenance.comments'],
   revision_event: SKILL_TEXT['detail.provenance.changes'],
+  feedback_event: SKILL_TEXT['detail.provenance.comments'],
   decision: SKILL_TEXT['detail.provenance.decisions'],
   edit_action: SKILL_TEXT['detail.provenance.edits'],
 }
 
-/** The table a label is looked up in, or the label itself when it is unknown. */
+/** One label of a closed vocabulary: the interface's word, or the service's. */
 export function skillLabel(table: Readonly<Record<string, string>>, label: string): string {
   return table[label] ?? label
+}
+
+/**
+ * The role words a pseudonym starts with.
+ *
+ * **These are the service's own vocabulary, not the interface's.** The
+ * sentence around them is in the strings table; the words themselves are
+ * identifiers the service checks, so they are drawn as the service spells
+ * them and are not translated.
+ */
+export const SKILL_ROLE_WORDS: readonly string[] = [
+  'advisor',
+  'reviewer',
+  'mentor',
+  'editor',
+  'chair',
+  'coauthor',
+  'lab',
+  'panel',
+  'journal',
+]
+
+/** The example a pseudonym field shows before anything is typed. */
+export const SKILL_NAME_EXAMPLE = 'advisor-2'
+
+/**
+ * A project's name as the composer's chip and the popover's foot draw it.
+ *
+ * **A long title is drawn by its head and its tail**, which is how the
+ * approved prototype names the round's project: the head says which paper it
+ * is and the tail says what kind of thing it is, and a chip that carried the
+ * whole title would push the style chip out of the row. A title written in
+ * words keeps its first words instead, because cutting a word in half says
+ * nothing. The foot quotes the same short name, so the two agree.
+ */
+export function shortProjectName(title: string): string {
+  if (title.length <= 8) return title
+  if (!/\s/.test(title)) return `${title.slice(0, 5)}…${title.slice(-2)}`
+  let kept = ''
+  for (const word of title.split(/\s+/)) {
+    const next = kept === '' ? word : `${kept} ${word}`
+    if (kept !== '' && next.length > 18) break
+    kept = next
+  }
+  return `${kept}…`
 }

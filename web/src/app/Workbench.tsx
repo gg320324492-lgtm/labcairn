@@ -77,6 +77,13 @@ import { TEXT } from './strings'
 import { TopBar } from './TopBar'
 import { useReviewRound } from './useReviewRound'
 import { useWorkbench } from './useWorkbench'
+import { DeskStyleChip } from '../skills/DeskStyleChip'
+import { DistilDialog } from '../skills/DistilDialog'
+import { HomeComposer } from '../skills/HomeComposer'
+import { SkillSheet } from '../skills/SkillSheet'
+import { SkillsProvider } from '../skills/SkillsProvider'
+import { SkillsSidebar } from '../skills/SkillsSidebar'
+import { UploadStyleCard } from '../skills/UploadStyleCard'
 
 /** What the last request did, and whether one is in flight. */
 interface ActionState {
@@ -101,6 +108,10 @@ export function Workbench(): JSX.Element {
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
   const [sheetOpen, setSheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** What a failed Skills list read said; the frame's notice draws it. */
+  const [skillsNotice, setSkillsNotice] = useState<string | null>(null)
+  /** Where the Skills library leaves the way to put its own overlays away. */
+  const closeSkills = useRef<(() => void) | null>(null)
   const recordButton = useRef<HTMLButtonElement | null>(null)
 
   const closeSheet = useCallback((): void => {
@@ -249,134 +260,169 @@ export function Workbench(): JSX.Element {
   }
 
   return (
-    <main className="workbench">
-      <TopBar
-        tasks={reads.tasks}
-        boundTaskId={boundTaskId}
-        openTitle={task?.title ?? null}
-        openFact={openFact}
-        plan={reads.plan.data}
-        state={reads.state.data}
-        round={standing}
-        selecting={action.selecting}
-        onSelectTask={onSelectTask}
-        onOpenPhase={onOpenPhase}
-        onOpenScreen={onOpenScreen}
-        sheetOpen={sheetOpen}
-        onToggleSheet={() => {
-          // **One overlay at a time.** The sheet and the popover both hang
-          // from the top bar's right edge, and opening one over the other
-          // drew the popover on top of the sheet — two panels stacked, with
-          // the sheet's tabs underneath unreachable. A reader who asks for
-          // one is asking for the other to go.
-          setSettingsOpen(false)
-          setSheetOpen((current) => !current)
-        }}
-        settingsOpen={settingsOpen}
-        onToggleSettings={() => {
-          setSheetOpen(false)
-          setSettingsOpen((current) => !current)
-        }}
-        onOpenAccountMenu={() => {
-          // The account menu is the third overlay the top bar opens, and the
-          // frame opens one at a time.
-          setSheetOpen(false)
-          setSettingsOpen(false)
-        }}
-        recordButton={recordButton}
-      />
-
-      {reads.health.error !== null ? (
-        <p className="workbench__notice" role="status">
-          {TEXT.frame.serviceUnanswered}
-          {reads.health.error.message}
-        </p>
-      ) : null}
-      {action.refusal !== null ? (
-        <p className="workbench__notice workbench__notice--refusal" role="status">
-          {TEXT.frame.serviceRefused}
-          {action.refusal}
-        </p>
-      ) : null}
-
-      <div className="workbench__area" inert={session?.expired === true}>
-        {screen === 'review' ? (
-          <ReviewDeskView
-            round={round}
-            authorisation={suggestionAuthorisation(reads.authorisation.data)}
-            onOpenApply={onOpenApply}
-          />
-        ) : screen === 'apply' ? (
-          <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
-        ) : screen === 'import' ? (
-          <ImportView />
-        ) : (
-          <ManuscriptListView
-            round={round}
-            plan={reads.plan}
-            state={reads.state}
-            health={reads.health}
-            tasks={reads.tasks}
-            selecting={action.selecting}
-            onSelectTask={onSelectTask}
-            onOpenReview={onOpenReview}
-            onOpenApply={onOpenApply}
-            onOpenLearning={onOpenLearning}
-          />
-        )}
-      </div>
-
-      {sheetOpen ? (
-        <RecordSheet
-          onClose={closeSheet}
-          events={boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
-          plan={
-            <>
-              <PlanView plan={reads.plan} />
-              <StepsView steps={reads.steps} />
-            </>
-          }
-          artefacts={
-            <>
-              <SourcesView sources={reads.sources} />
-              <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
-              <p className="workbench__actions">
-                <button
-                  className="button"
-                  type="button"
-                  disabled={action.rendering}
-                  onClick={onRenderReport}
-                >
-                  {action.rendering ? TEXT.frame.renderingReport : TEXT.frame.renderReport}
-                </button>
-              </p>
-              <ArtefactsView artifacts={reads.artifacts} />
-              <VersionSelect artifacts={reads.artifacts} />
-              <RevisionsView artifacts={reads.artifacts} />
-              <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
-            </>
-          }
-          approvals={
-            <>
-              <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
-              <FigureView sources={reads.sources} onChanged={readAgain} />
-            </>
-          }
-        >
-          <footer className="workbench__footer">
-            <p>{TEXT.frame.readAgain}</p>
-          </footer>
-        </RecordSheet>
-      ) : null}
-
-      {settingsOpen ? (
-        <SettingsPopover
-          onClose={() => {
+    <SkillsProvider
+      round={round}
+      onReadFailed={(message) => {
+        setSkillsNotice(message)
+      }}
+      onOverlayOpen={() => {
+        setSheetOpen(false)
+        setSettingsOpen(false)
+      }}
+      closeRef={closeSkills}
+    >
+      <main className="workbench">
+        <TopBar
+          tasks={reads.tasks}
+          boundTaskId={boundTaskId}
+          openTitle={task?.title ?? null}
+          openFact={openFact}
+          plan={reads.plan.data}
+          state={reads.state.data}
+          round={standing}
+          selecting={action.selecting}
+          onSelectTask={onSelectTask}
+          onOpenPhase={onOpenPhase}
+          onOpenScreen={onOpenScreen}
+          sheetOpen={sheetOpen}
+          onToggleSheet={() => {
+            // **One overlay at a time.** The sheet and the popover both hang
+            // from the top bar's right edge, and opening one over the other
+            // drew the popover on top of the sheet — two panels stacked, with
+            // the sheet's tabs underneath unreachable. A reader who asks for
+            // one is asking for the other to go.
             setSettingsOpen(false)
+            closeSkills.current?.()
+            setSheetOpen((current) => !current)
           }}
-          externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
+          settingsOpen={settingsOpen}
+          onToggleSettings={() => {
+            setSheetOpen(false)
+            closeSkills.current?.()
+            setSettingsOpen((current) => !current)
+          }}
+          onOpenAccountMenu={() => {
+            // The account menu is the third overlay the top bar opens, and the
+            // frame opens one at a time.
+            setSheetOpen(false)
+            setSettingsOpen(false)
+            closeSkills.current?.()
+          }}
+          recordButton={recordButton}
+          deskStyle={screen === 'review' ? <DeskStyleChip /> : null}
         />
-      ) : null}
-    </main>
+
+        {reads.health.error !== null ? (
+          <p className="workbench__notice" role="status">
+            {TEXT.frame.serviceUnanswered}
+            {reads.health.error.message}
+          </p>
+        ) : null}
+        {action.refusal !== null ? (
+          <p className="workbench__notice workbench__notice--refusal" role="status">
+            {TEXT.frame.serviceRefused}
+            {action.refusal}
+          </p>
+        ) : null}
+        {skillsNotice !== null ? (
+          <p className="workbench__notice" role="status">
+            {TEXT.frame.serviceUnanswered}
+            {skillsNotice}
+          </p>
+        ) : null}
+
+        <div className="workbench__area" inert={session?.expired === true}>
+          {screen === 'review' ? (
+            <ReviewDeskView
+              round={round}
+              authorisation={suggestionAuthorisation(reads.authorisation.data)}
+              onOpenApply={onOpenApply}
+            />
+          ) : screen === 'apply' ? (
+            <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
+          ) : screen === 'import' ? (
+            <ImportView>
+              <UploadStyleCard />
+            </ImportView>
+          ) : (
+            <div className="home">
+              <aside className="home__side">
+                <SkillsSidebar />
+              </aside>
+              <div className="home__main">
+                <HomeComposer />
+                <ManuscriptListView
+                  round={round}
+                  plan={reads.plan}
+                  state={reads.state}
+                  health={reads.health}
+                  tasks={reads.tasks}
+                  selecting={action.selecting}
+                  onSelectTask={onSelectTask}
+                  onOpenReview={onOpenReview}
+                  onOpenApply={onOpenApply}
+                  onOpenLearning={onOpenLearning}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <SkillSheet />
+        <DistilDialog />
+
+        {sheetOpen ? (
+          <RecordSheet
+            onClose={closeSheet}
+            events={boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
+            plan={
+              <>
+                <PlanView plan={reads.plan} />
+                <StepsView steps={reads.steps} />
+              </>
+            }
+            artefacts={
+              <>
+                <SourcesView sources={reads.sources} />
+                <EvidenceView plan={reads.plan} steps={reads.steps} verdict={verdict} />
+                <p className="workbench__actions">
+                  <button
+                    className="button"
+                    type="button"
+                    disabled={action.rendering}
+                    onClick={onRenderReport}
+                  >
+                    {action.rendering ? TEXT.frame.renderingReport : TEXT.frame.renderReport}
+                  </button>
+                </p>
+                <ArtefactsView artifacts={reads.artifacts} />
+                <VersionSelect artifacts={reads.artifacts} />
+                <RevisionsView artifacts={reads.artifacts} />
+                <ReviewView artifacts={reads.artifacts.data ?? []} cycle={readCycle} />
+              </>
+            }
+            approvals={
+              <>
+                <ApprovalView state={reads.state} onGrant={onGrant} granting={action.granting} />
+                <FigureView sources={reads.sources} onChanged={readAgain} />
+              </>
+            }
+          >
+            <footer className="workbench__footer">
+              <p>{TEXT.frame.readAgain}</p>
+            </footer>
+          </RecordSheet>
+        ) : null}
+
+        {settingsOpen ? (
+          <SettingsPopover
+            onClose={() => {
+              setSettingsOpen(false)
+            }}
+            externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
+          />
+        ) : null}
+      </main>
+    </SkillsProvider>
   )
 }
