@@ -618,6 +618,9 @@ class ReviewSuggestBody(Result):
     max_tokens: int | None = Field(default=None, ge=1)
     max_consecutive_failures: int = Field(default=3, ge=1, le=100)
     retry_attempts: int = Field(default=2, ge=0, le=10)
+    #: The registry id the reader picked. The suggestion route resolves it
+    #: before running and builds the real transport from that resolved entry.
+    model_id: str | None = Field(default=None, min_length=1)
 
 
 class ReviewSuggestRun(Result):
@@ -936,6 +939,22 @@ class RoleCritiqueJudgement(Result):
     handover_reason: str | None = None
 
 
+class RegistryModelWire(Result):
+    """One model the service's registry offers, as the interface reads it.
+
+    Exactly five fields: the id a request body carries, the display name a
+    reader picks by, the protocol, the availability, and the registry's note.
+    The provider's base URL, model name and credential source stay in the
+    service's configuration and never appear in a response.
+    """
+
+    id: str
+    display_name: str
+    protocol: Literal["anthropic", "openai", "openai_compatible"]
+    available: bool
+    note: str | None = None
+
+
 class ConversationStartBody(Result):
     """Which project a new conversation is about, and its optional label.
 
@@ -946,6 +965,9 @@ class ConversationStartBody(Result):
 
     project_id: str = Field(min_length=1)
     title: str | None = Field(default=None, max_length=300)
+    #: The registry id the reader picked. Absent or null keeps the existing
+    #: behaviour: the conversation carries no model choice.
+    model_id: str | None = Field(default=None, min_length=1)
 
 
 class ConversationMessageBody(Result):
@@ -958,6 +980,8 @@ class ConversationMessageBody(Result):
     """
 
     text: str = Field(min_length=1)
+    #: The registry id the reader picked, carried into this turn's record.
+    model_id: str | None = Field(default=None, min_length=1)
 
 
 __all__ = [
@@ -984,6 +1008,7 @@ __all__ = [
     "MeetingIngestBody",
     "PptIngestBody",
     "RefusalBody",
+    "RegistryModelWire",
     "ReportBody",
     "ReviewApplyCancelBody",
     "ReviewApplyCancelled",

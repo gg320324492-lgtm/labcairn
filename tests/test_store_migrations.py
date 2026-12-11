@@ -350,6 +350,10 @@ EXPECTED_TABLES = frozenset(
         # committed to the repository.
         "conversations",
         "conversation_messages",
+        # Phase 5.3's registry choice (revision 0042): each conversation
+        # registers every distinct model it used once, so a thread that
+        # switched models can name them without one row per turn.
+        "conversation_model_registrations",
         # Phase 5 (workstream 5.1). The account system: an organization, an
         # account, the membership that joins them, an invite and its
         # redemptions, a verification code and a session. Seven tables and

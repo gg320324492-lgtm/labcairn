@@ -8,14 +8,11 @@
  * answer and none is asked of the reader: the only field the interface
  * draws is the display name, and the only field it sends is the id.
  *
- * **This is the agreed shape, not the generated one.** The registry's
- * routes do not exist in the service yet — the backend card builds them —
- * so the types here are written by hand and the fixtures mirror them. When
- * the service declares `GET /models`, the generated types replace this
- * file's and the drift check in `api/paths.test.ts` starts covering the
- * path; until then the path sits in `AGREED_PATHS` rather than in
- * `API_PATHS`, because every entry of `API_PATHS` is a route the service
- * declares today.
+ * **The shape is generated from the service's OpenAPI document.** The
+ * registry's route is declared today, so `GET /models` sits in `API_PATHS`
+ * and the drift check in `api/paths.test.ts` covers it. This module keeps
+ * the reader's own states and its runtime check of the wire's answer; the
+ * model's fields come from the generated type.
  *
  * **A malformed answer is a failure, not a shorter list.** An entry the
  * interface cannot read is not drawn and not sent, and an answer that holds
@@ -24,23 +21,14 @@
  */
 
 import { api } from '../api/client'
-import { AGREED_PATHS } from '../api/paths'
+import type { RegistryModelWire } from '../api/generated'
+import { API_PATHS } from '../api/paths'
 
 /** The protocols the registry holds an entry for. */
 export type ModelProtocol = 'anthropic' | 'openai' | 'openai_compatible'
 
-/** One model the registry holds. */
-export interface RegistryModel {
-  /** What the request bodies carry to name this model. */
-  readonly id: string
-  /** The only field the interface draws. */
-  readonly display_name: string
-  readonly protocol: ModelProtocol
-  /** Whether this model can be chosen now. */
-  readonly available: boolean
-  /** The registry's own note about the model; `null` when it has none. */
-  readonly note: string | null
-}
+/** One model the registry holds, as the service's generated type declares it. */
+export type RegistryModel = RegistryModelWire
 
 /** What the registry read answered, as the pickers draw it. */
 export type ModelsState =
@@ -81,7 +69,7 @@ export function isRegistryModel(value: unknown): value is RegistryModel {
  * not a list of registry models is a failed read.
  */
 export async function readRegistryModels(): Promise<readonly RegistryModel[]> {
-  const answer = await api.get<unknown>(AGREED_PATHS.models)
+  const answer = await api.get<unknown>(API_PATHS.models)
   if (!Array.isArray(answer) || !answer.every(isRegistryModel)) {
     throw new Error('the model registry answered with something other than a list of models')
   }
@@ -91,9 +79,9 @@ export async function readRegistryModels(): Promise<readonly RegistryModel[]> {
 /**
  * What a request body carries to name the chosen model.
  *
- * `null` says the reader chose none, which is the case when the registry
- * holds no available model. The service ignores the field until the backend
- * card makes it honour the choice.
+ * `null` or an absent field says the reader chose none, which is the case
+ * when the registry holds no available model. The service keeps its earlier
+ * behaviour for those requests and resolves the choice when one is sent.
  */
 export interface ModelChoice {
   readonly model_id?: string | null

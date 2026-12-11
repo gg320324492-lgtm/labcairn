@@ -29,6 +29,8 @@ export const API_PATHS = {
   health: '/health',
   /** The token a client presents, and where the token was written. */
   session: '/session',
+  /** The models the service's registry offers, as the picker reads them. */
+  models: '/models',
   /** Every task in this workspace's store. */
   tasks: '/tasks',
   /** The task, its runs, its stages, its artefacts and its approvals. */
@@ -119,23 +121,6 @@ export const API_PATHS = {
   conversationDetail: '/conversations/{conversation_id}',
   /** One conversation's turns. */
   conversationMessages: '/conversations/{conversation_id}/messages',
-} as const
-
-/**
- * The paths the interface and the service have agreed on and the service
- * does not declare yet.
- *
- * **Why these are not in `API_PATHS`.** The drift check holds that every
- * path in `API_PATHS` is a route the service declares today, and a path the
- * service does not serve is a 404 that looks like an empty workspace. The
- * model registry's routes are the backend card's to build; when the service
- * declares them, the entry moves into `API_PATHS` and the drift check
- * starts covering it. Until then the fixtures answer it and the real
- * service does not.
- */
-export const AGREED_PATHS = {
-  /** The models the hosted registry holds, as `GET /models` serves them. */
-  models: '/models',
 } as const
 
 /** One skill, addressed by the id a round selects. */

@@ -1,6 +1,6 @@
 {
   "schema": "labcairn-external-path-ledger/v1",
-  "read_at": "2026-12-03",
+  "read_at": "2026-12-11",
   "root": "E:/labcairn-local",
   "what_this_is": "Every path under E:/labcairn-local that a tracked file names, and what each one is expected to be: present, renamed (with the path that replaced it), or absent. Each entry also says, on its presence axis, whether the disk is a witness for it at all: a by-disk path is judged by the disk, while a path the project's own conventions create is judged by the ledger, so following CLAUDE.md cannot turn the tree red. The rule it encodes: a rename is not a defect, a bare pointer to the old name is. The half that needs the packs runs on a development machine; the half that only needs the tree runs in CI.",
   "apparatus": [
@@ -864,7 +864,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/g5-review-records.md"
@@ -1572,7 +1572,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P1-13-baseline.md"
@@ -1909,7 +1909,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P2-18-machinery.md"
@@ -2592,7 +2592,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-08-trial-record-2026-11-22.md"
@@ -3016,7 +3016,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/plans/LC-P4-PILOT-feedback-form-template.md"
@@ -3071,7 +3071,7 @@
       "kind": "created",
       "presence": "by-choice",
       "replacement": null,
-      "note": "the backup the rehearsal record's §5.1 copy command makes when the owner runs the migration operation; the operation has not been run, so the path is not there yet, and running it exactly as written puts it there — the disk is therefore not the witness for it",
+      "note": "the backup the rehearsal record's \u00a75.1 copy command makes when the owner runs the migration operation; the operation has not been run, so the path is not there yet, and running it exactly as written puts it there \u2014 the disk is therefore not the witness for it",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-migration-rehearsal-2026-11-29.md"
@@ -3820,7 +3820,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-05-shell-skeleton-2026-11-10.md"
@@ -4067,7 +4067,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/o6-event-stream-stall-2026-11-10.md"
@@ -4139,7 +4139,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md"
@@ -4296,7 +4296,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-05-input-update-supply-2026-11-14.md"
@@ -4636,7 +4636,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-06-substitute-first-2026-11-10.md"
@@ -4660,7 +4660,7 @@
       "kind": "pattern",
       "presence": "not-applicable",
       "replacement": null,
-      "note": "the record writes a shape rather than an address — a wildcard or a placeholder, so there is no single path here to lose",
+      "note": "the record writes a shape rather than an address \u2014 a wildcard or a placeholder, so there is no single path here to lose",
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-07-drill-run-2026-11-14.md"
@@ -5144,6 +5144,18 @@
       "sites": [
         "docs/changelog/phase-3.md",
         "docs/handoff/CURRENT.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-ws/models.json",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "the workspace registry configuration named by the Phase 5.3 record",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/model-registry-backend-2026-12-11.md"
       ]
     }
   ]
