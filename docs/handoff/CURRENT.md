@@ -178,6 +178,15 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The CLI's task id is parsed where the context is bound** (2026-12-11,
+  PR #272 -> `77fec79d`): `parse_task_id` (a UUIDv7) in `core/ids.py`, and
+  `bind_workspace` parses the configuration's string before binding, so a
+  stored approval can be spent through a CLI-built context instead of
+  refusing every one with `task_scope_mismatch`. The new refusal site joins
+  the CLI's ledger (20 sites) with its own witness, mutation-checked. The
+  first CI run's refusal-enumeration drift was repaired in `b06c394b` by
+  quoting the exclusive phrase ` could not be bound: ` in the old witness.
+  Witness ledger `6bc6820d` -> `77fec79d`: 2 added, none lost.
 - **The desk's suggestion carries the selected Skill's style** (2026-12-11,
   PR #271 -> `6bc6820d`): the suggestion prompt and the approval digest carry
   the round-selected Skill's count lines, resolved from the signed-in
