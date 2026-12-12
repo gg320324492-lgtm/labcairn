@@ -1514,6 +1514,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "tests/test_version_alignment.py": 11,
     "docs/acceptance/LC-P3-05-clean-windows-drill-2026-11-20.md": 4,
     "docs/acceptance/the-suggestion-carries-its-evidence-2026-12-02.md": 5,
+    "docs/acceptance/product-polish-2026-12-12.md": 6,
     "docs/acceptance/suggestion-loop-account-three-gaps-2026-12-07.md": 9,
     "docs/acceptance/p4-cap-7-3-7-4-2026-12-07.md": 9,
     "docs/acceptance/packaged-ui-2026-12-08.md": 7,
@@ -1574,6 +1575,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     # hold those words. The repository around them stays English.
     "web/src/app/MotionPreference.test.tsx": 4,
     "web/src/App.test.tsx": 4,
+    "web/src/app/TopBar.test.tsx": 4,
     "web/src/app/SettingsPopover.test.tsx": 4,
     "web/src/app/SettingsPopover.tsx": 4,
     "web/src/app/RecordSheet.tsx": 2,

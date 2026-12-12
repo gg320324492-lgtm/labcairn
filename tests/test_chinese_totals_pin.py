@@ -172,6 +172,8 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     # hold those words. The repository around them stays English.
     "web/src/app/MotionPreference.test.tsx": 14,
     "web/src/App.test.tsx": 8,
+    "docs/acceptance/product-polish-2026-12-12.md": 139,
+    "web/src/app/TopBar.test.tsx": 17,
     "web/src/app/SettingsPopover.test.tsx": 71,
     "web/src/app/SettingsPopover.tsx": 56,
     "web/src/app/RecordSheet.tsx": 8,
