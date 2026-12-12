@@ -277,3 +277,96 @@ No product source, test, workflow or shard-cost anchor changed. The shard
 costs therefore remain anchored to the revision they were measured at. The
 only repository changes are this English acceptance record and the external
 path ledger it requires.
+
+## 9. The second attempt, 2026-12-12
+
+**Kind:** measurement and record, the re-test the owner asked for after the
+two windows that went off task. The first attempt's authorisation was
+spent, so this attempt minted its own approval. Exactly one real request
+was sent, again with `max_requests=1`, `retry_attempts=0` and
+`max_consecutive_failures=1`, and again through the same registry-driven
+route: the request body carried the registry id `minimax-m3.1-flash`,
+which the service resolved to the provider model
+`MiniMax-M3.1-Flash`, its own endpoint, its own credential source and
+its own timeout. The one-shot sentinel was written before the send, and
+the driver has no second path.
+
+### 9.1 Outcome
+
+The provider refused again, with the same detail as the first attempt:
+
+| field | value |
+|---|---|
+| project | `proj-01a254a7-7634-7cc0-8624-02b841344982` |
+| version | `ver-01a254a7-7634-7cc1-834c-e3f6df640351` |
+| registry id sent | `minimax-m3.1-flash` |
+| provider model on the request entry | `MiniMax-M3.1-Flash` |
+| feedback id | `fb-2a4b3c673186b67f` |
+| approval | `01a269db-5268-7fe2-b645-7ceed4f8d1ae` |
+| grant | `grant-model-suggestions-pilot/LC-P4-PILOT` |
+| grant subject | `pilot/LC-P4-PILOT/desensitised-copy` |
+| HTTP status | 201 |
+| run id | `01a269db-b2c1-73eb-8131-7ee98c9dbdbb` |
+| mode | `real` |
+| real requests made | 1 |
+| attempts | 1 |
+| approval spent | true; final state `consumed` |
+| provider outcome | `failed` |
+| provider detail | `provider_quota` |
+| retryable | false |
+| request elapsed | 0.359 s |
+| run duration | 0.533708 s |
+| run start | 2026-12-12T10:45:35.553035+00:00 |
+| run finish | 2026-12-12T10:45:36.086743+00:00 |
+| tokens estimated | 160 |
+| tokens measured | 0 |
+| input tokens | unknown |
+| output tokens | unknown |
+| suggestions recorded | 0 |
+| opinions skipped | 4 |
+| stop reason | `consecutive_failures` |
+
+The authorisation is spent and the successful-answer leg of this walk
+remains unverified. There was no retry, and there will be no third
+request under this record: the owner's authorisation covered one
+request per attempt, and the provider has now refused twice with the
+same quota detail. The run-level `model_id` reads `substitute-model`
+for the same reason as the first attempt — the loop's designed local
+fallback ran after the real request failed — and the single request
+entry still names `MiniMax-M3.1-Flash`, the consumed approval and one
+attempt. The 160 tokens are the fallback estimate, not a provider
+measurement, and no input or output usage count was reported.
+
+The run was read back from the database: the row in `model_suggestion_runs`
+and its `requests_json` match the POST response above. The approval row
+reads `consumed`.
+
+### 9.2 How the attempt was made
+
+The workspace was the one this record's section 2 built,
+`E:/labcairn-local/tmp/registry-walk/request-ws`; it was still on disk
+and still at revision `0042`, so nothing was rebuilt. The service was
+started on `http://127.0.0.1:8616` from the same workspace with the
+installed console script:
+
+```
+labcairn --workspace <workspace> serve --port 8616 --json
+```
+
+The approval was minted by a driver of the same shape as
+`prepare_request.py`, resolving the model from the workspace's registry
+and minting through `suggestion_approval_use` with the resolved provider
+and model. The request was sent by a driver of the same shape as
+`run_request.py`, with its own one-shot sentinel, and the service was
+stopped after the run. Exit statuses: the service start printed its
+report and ran until it was stopped; the mint driver exited 0; the
+request driver exited 0.
+
+The drivers for this attempt are:
+
+- `E:/labcairn-local/tmp/registry-walk/prepare_request_2nd.py`
+- `E:/labcairn-local/tmp/registry-walk/run_request_2nd.py`
+- `E:/labcairn-local/tmp/registry-walk/request-prepared-2nd.json`
+- `E:/labcairn-local/tmp/registry-walk/request-result-2nd.json`
+- `E:/labcairn-local/tmp/registry-walk/one-request-started-2nd.json`
+- `E:/labcairn-local/tmp/registry-walk/serve-2nd.json`
