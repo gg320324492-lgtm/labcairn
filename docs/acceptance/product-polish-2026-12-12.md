@@ -1,5 +1,10 @@
 # Product polish: motion, the top bar, and the header's address — 2026-12-12
 
+> **Amended 2026-12-13 — the web surfaces are photographed.** The
+> screenshots item in "What was not verified" is answered for the web
+> surfaces by an addendum at the end; the native menu bar and the status
+> strip remain uncaptured, as the record says.
+
 Worktree `gracious-lamport-d30231`, branch `claude/gracious-lamport-d30231`, based on
 `e759f056`. Not pushed; no pull request; no CI. Every command below was run
 locally on this machine.
@@ -305,3 +310,40 @@ change: the redesign prototype is named in this record only as prose, and
 `docs/ci/external-paths.json` was not touched. If a later record quotes
 the prototype path, add it to the ledger then
 (`tests/test_external_path_references.py` is the witness that would redden).
+
+## Addendum, 2026-12-13 — the web surfaces, photographed
+
+The record's "What was not verified" said screenshots in both themes were
+not taken. The web surfaces were photographed the next day from the build
+of `main` at `6110a9b5` (the polish landed as #284), served by the local
+service over the scratch workspace
+`E:/labcairn-local/tmp/packaged-walk-20261212/ws` and signed in as the
+scratch account, at a 1200 × 800 viewport scaled to fit the preview pane:
+
+- **What was captured.** Three screenshots: the home/workbench in dark,
+  the same screen in light (after writing `data-theme` on the document
+  root; dark was the app's default), and the settings overlay in light.
+- **Where they are.** `E:/labcairn-local/tmp/polish-shots/home-dark.jpg`,
+  `home-light.jpg` and `settings-light.jpg` — three 640 × 426 JPEGs outside
+  the repository.
+- **What they show.** The token palette in both themes (surfaces, ink, the
+  project cards and style rows), the home grid and the composer, and the
+  settings overlay's rows — theme, the motion preference, the bilingual
+  captions, the registry and the vocabulary sheet.
+- **What they do not show.** The window's native menu bar and the shell's
+  status strip are Electron and preload surfaces and do not exist in a
+  browser render, so their appearance in a real window remains unverified,
+  as the record says. Motion is animation state and a still cannot carry
+  it. Nothing here is a shot of the packaged app — those belong to the
+  `packaged-ui-*` records.
+- **Status.** Measured, local evidence only: captured on 2026-12-13 from
+  the merged `main` build; no packaged build and no CI run are claimed for
+  the capture. The external-path ledger gains the paths the addendum
+  names.
+
+## 7. A correction to section 6's ledger note
+
+The paragraph above said no `E:/labcairn-local` path was newly named and
+the ledger was not touched. That was true of the original change; this
+addendum names the three screenshots, so `docs/ci/external-paths.json`
+gains them and the sentence stands as the original change's own record.
