@@ -1517,6 +1517,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "docs/acceptance/suggestion-loop-account-three-gaps-2026-12-07.md": 9,
     "docs/acceptance/p4-cap-7-3-7-4-2026-12-07.md": 9,
     "docs/acceptance/packaged-ui-2026-12-08.md": 7,
+    "docs/acceptance/delivery-center-rebuild-2026-12-12.md": 5,
     "docs/acceptance/LC-P3-08-review-2026-11-22-1.md": 11,
     "docs/acceptance/LC-P3-08-review-2026-11-22-readerB.md": 5,
     "docs/plans/PHASE_4-execution-plan.md": 27,
