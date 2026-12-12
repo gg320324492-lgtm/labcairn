@@ -79,4 +79,31 @@ def test_hosted_adopt_refuses_an_uninitialised_workspace(tmp_path: Path) -> None
         "--json",
     )
     assert result.returncode == EXIT_REFUSED, result.stderr
-    assert json.loads(result.stdout)["reason"] == "workspace_not_initialised"
+    payload = json.loads(result.stdout)
+    assert payload["reason"] == "workspace_not_initialised"
+    assert "is not an initialised LabCairn workspace" in payload["message"]
+
+
+def test_hosted_adopt_refuses_when_no_hosted_root_is_configured(
+    workspace: Path, task_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without --hosted-root and without the environment, the command refuses.
+
+    The refusal names the variable so an operator knows what to set; the
+    witness quotes it, which is what the CLI's refusal enumeration needs.
+    """
+    assert task_id
+    monkeypatch.delenv("LABCAIRN_HOSTED_ROOT", raising=False)
+    result = run_cli(
+        "--workspace",
+        str(workspace),
+        "hosted",
+        "adopt",
+        "--organization",
+        "org_one",
+        "--json",
+    )
+    assert result.returncode == EXIT_REFUSED, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["reason"] == "hosted_root_required"
+    assert "LABCAIRN_HOSTED_ROOT is not configured" in payload["message"]
