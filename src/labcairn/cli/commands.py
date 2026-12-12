@@ -70,6 +70,7 @@ if TYPE_CHECKING:
     from labcairn.api.selection import TaskSelector
     from labcairn.application import ApplicationContext, MaterialIngested, SourceAddress
     from labcairn.application.approvals import ApprovalUse
+    from labcairn.application.extraction import ClaimExtractionBackend
     from labcairn.application.material_ingestion import SourceRemoved
     from labcairn.application.model_request import ModelInvocation
     from labcairn.application.model_suggestions import ModelSuggestionBackend
@@ -91,6 +92,7 @@ if TYPE_CHECKING:
     from labcairn.core.ids import TaskId
     from labcairn.core.providers.protocol import ModelRequest, ModelResponse
     from labcairn.guidance.models import GuidanceCheck, GuidanceRule
+    from labcairn.networking import NetworkingConfiguration
     from labcairn.providers.adapter import ExchangeRecord
     from labcairn.providers.capabilities import Capability, ProviderCapabilities
     from labcairn.providers.consent import OutboundConsent
@@ -217,6 +219,7 @@ papers_app = typer.Typer(
     help="Register the paper project, version and comments a review round is made from.",
     no_args_is_help=True,
 )
+hosted_app = typer.Typer(help="Operate the hosted deployment.", no_args_is_help=True)
 
 app.add_typer(task_app, name="task")
 app.add_typer(sources_app, name="sources")
@@ -224,6 +227,7 @@ app.add_typer(artifacts_app, name="artifacts")
 app.add_typer(guidance_app, name="guidance")
 app.add_typer(roles_app, name="roles")
 app.add_typer(papers_app, name="papers")
+app.add_typer(hosted_app, name="hosted")
 
 
 @app.callback()
@@ -282,6 +286,8 @@ def _refusals(as_json: bool) -> Iterator[None]:
     from labcairn.application import ApplicationRefusedError
     from labcairn.cli.models import CLI_REFUSAL_WORKSPACE_UNUSABLE, emit_refusal
     from labcairn.cli.workspace import WorkspaceSetupError
+    from labcairn.hosted.errors import AdoptionRefusedError, HostedStoreError
+    from labcairn.networking import NetworkingRefusedError
     from labcairn.security.paths import PathRefusedError
 
     try:
@@ -296,6 +302,9 @@ def _refusals(as_json: bool) -> Iterator[None]:
             str(error),
             as_json=as_json,
         )
+        raise typer.Exit(code=EXIT_REFUSED) from None
+    except (AdoptionRefusedError, HostedStoreError, NetworkingRefusedError) as error:
+        emit_refusal(error.reason, error.detail, as_json=as_json)
         raise typer.Exit(code=EXIT_REFUSED) from None
     except PathRefusedError as error:
         emit_refusal(
@@ -2706,6 +2715,67 @@ def _emit_rule(rule: GuidanceRule) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# hosted adoption
+# --------------------------------------------------------------------------- #
+
+
+@hosted_app.command("adopt")
+def hosted_adopt(
+    ctx: typer.Context,
+    organization_id: Annotated[
+        str, typer.Option("--organization", help="The organization that adopts the store.")
+    ],
+    hosted_root: Annotated[
+        Path | None,
+        typer.Option(
+            "--hosted-root",
+            help="The deployment root; defaults to LABCAIRN_HOSTED_ROOT.",
+        ),
+    ] = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Adopt this local workspace's store into one organization's hosted store."""
+    from labcairn.cli.models import WorkspaceAdopted, emit_model
+    from labcairn.cli.workspace import is_initialised, locate
+    from labcairn.hosted.migration import adopt_workspace
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        if not is_initialised(location):
+            _refuse(
+                "workspace_not_initialised",
+                f"{location.root} is not an initialised LabCairn workspace",
+                as_json=as_json,
+            )
+        root = hosted_root
+        if root is None:
+            import os
+
+            configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
+            if not configured:
+                _refuse(
+                    "hosted_root_required",
+                    "LABCAIRN_HOSTED_ROOT is not configured",
+                    as_json=as_json,
+                )
+            root = Path(configured)
+        report = adopt_workspace(
+            source_root=location.root,
+            hosted_root=root,
+            organization_id=organization_id,
+        )
+        model = WorkspaceAdopted.from_report(report)
+        if as_json:
+            emit_model(model)
+        else:
+            _console().print(
+                f"{'adopted' if model.adopted else 'already adopted'} "
+                f"{model.organization_id}: {model.destination}"
+            )
+
+
+# --------------------------------------------------------------------------- #
 # serve
 # --------------------------------------------------------------------------- #
 
@@ -2806,30 +2876,47 @@ def serve(
     options = _options(ctx)
     location = locate(options.workspace)
     with _refusals(as_json):
-        config = _require_workspace(location, as_json=as_json)
-        task_id = _select_task(config, task, as_json=as_json)
+        from labcairn.hosted.service import hosted_context
+        from labcairn.networking import NetworkingConfiguration
+
+        configuration = NetworkingConfiguration.from_environment()
         _check_host(host, as_json=as_json)
         _check_port(port, as_json=as_json)
-        origins = _resolve_origins(tuple(origin or ()), as_json=as_json)
+        if configuration.hosted:
+            context = hosted_context(configuration)
+            task_id = context.workspace.task_id
+            origins: tuple[str, ...] = ()
+        else:
+            config = _require_workspace(location, as_json=as_json)
+            task_id = _select_task(config, task, as_json=as_json)
+            origins = _resolve_origins(tuple(origin or ()), as_json=as_json)
         workbench = _resolve_static_dir(static_dir, as_json=as_json)
         _check_port_free(host, port, as_json=as_json)
-        with application_context(location, config, task_id) as context:
+        if configuration.hosted:
             app = service_app(
                 context,
                 host=host,
                 port=port,
                 extra_origins=origins,
                 static_dir=workbench,
-                select_task=task_selector(location, config),
+                networking=configuration,
             )
-            model = _service_report(
-                app, host=host, port=port, task_id=task_id, static_dir=workbench
-            )
-            if as_json:
-                emit_model(model)
-            else:
-                _console().print(_render_service_starting(model))
-            _run_service(app, host=host, port=port, as_json=as_json)
+        else:
+            with application_context(location, config, task_id) as context:
+                app = service_app(
+                    context,
+                    host=host,
+                    port=port,
+                    extra_origins=origins,
+                    static_dir=workbench,
+                    select_task=task_selector(location, config),
+                )
+        model = _service_report(app, host=host, port=port, task_id=task_id, static_dir=workbench)
+        if as_json:
+            emit_model(model)
+        else:
+            _console().print(_render_service_starting(model))
+        _run_service(app, host=host, port=port, as_json=as_json)
 
 
 def service_app(
@@ -2840,6 +2927,7 @@ def service_app(
     extra_origins: Sequence[str],
     static_dir: Path | None,
     select_task: TaskSelector | None = None,
+    networking: NetworkingConfiguration | None = None,
 ) -> FastAPI:
     """The service, as this command builds it.
 
@@ -2869,6 +2957,24 @@ def service_app(
     from labcairn.api import create_app
     from labcairn.application.events import StoreEventSource
 
+    if networking is not None and networking.hosted:
+        from labcairn.hosted.backends import HostedBackendFactories
+
+        factories = HostedBackendFactories(
+            stage_work=service_stage_work,
+            model_suggestions=model_suggestion_backend,
+            role_runs=role_run_backend,
+            claim_extraction=_claim_extraction_backend,
+        )
+        return create_app(
+            context,
+            host=host,
+            port=port,
+            static_dir=static_dir,
+            event_source=StoreEventSource(),
+            networking=networking,
+            hosted_backends=factories,
+        )
     return create_app(
         context,
         host=host,
@@ -2882,6 +2988,18 @@ def service_app(
         stage_work=service_stage_work(context),
         role_runs=role_run_backend(context),
     )
+
+
+def _claim_extraction_backend(context: ApplicationContext) -> ClaimExtractionBackend | None:
+    """The hosted claim-extraction backend, when the host supplies one.
+
+    This deployment has no claim-extraction provider wiring, so the route
+    refuses with ``claim_extraction_no_provider``. The context is deliberately
+    unused: inventing a transport from a tenant's provider file would grant a
+    permission the host never supplied.
+    """
+    del context
+    return None
 
 
 def service_stage_work(context: ApplicationContext) -> StageWork:
@@ -3354,9 +3472,11 @@ def _service_report(
     from labcairn.api.guards import OriginPolicy
     from labcairn.api.session import SessionToken
     from labcairn.cli.models import ServiceStarting
+    from labcairn.networking import NetworkingConfiguration
 
     origins = cast(OriginPolicy, app.state.origins)
     token = cast(SessionToken, app.state.session)
+    configuration = cast(NetworkingConfiguration, app.state.networking)
     return ServiceStarting(
         host=host,
         port=port,
@@ -3365,6 +3485,12 @@ def _service_report(
         task_id=str(task_id),
         token_path=str(token.path),
         static_dir=str(static_dir) if static_dir is not None else None,
+        hosted=configuration.hosted,
+        domain=configuration.domain,
+        tls_mode=configuration.tls_mode,
+        hosted_root=(
+            str(configuration.hosted_root) if configuration.hosted_root is not None else None
+        ),
     )
 
 
@@ -3385,6 +3511,10 @@ def _render_service_starting(model: ServiceStarting) -> RenderableType:
     table.add_row("task", model.task_id)
     table.add_row("origins", ", ".join(model.origins))
     table.add_row("token", model.token_path)
+    if model.hosted:
+        table.add_row("mode", "hosted")
+        table.add_row("domain", model.domain or "")
+        table.add_row("tls", model.tls_mode or "")
     if model.static_dir is not None:
         table.add_row("workbench", model.static_dir)
     return Panel(table, title="service starting", expand=False)

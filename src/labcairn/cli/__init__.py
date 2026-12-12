@@ -14,7 +14,8 @@ The commands — ``init``, ``doctor``, ``serve``,
 ``task approval-request/approval-grant``,
 ``sources inspect/ingest/addresses/remove``, ``artifacts list``,
 ``guidance rule-confirm``, ``roles run``,
-``papers grant-add/project-add/version-add/feedback-record``, ``suggest``
+``papers grant-add/project-add/version-add/feedback-record``, ``suggest``,
+``hosted adopt``
 — and the plumbing they share:
 
 * **every command's data comes from the application layer.** A command here

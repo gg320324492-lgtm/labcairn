@@ -377,6 +377,47 @@ def test_the_command_reports_the_service_it_started(
     assert token not in result.stdout
 
 
+def test_hosted_serve_uses_the_environment_without_a_local_workspace(
+    tmp_path: Path,
+    port: int,
+    served: list[tuple[str, int]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hosted_root = tmp_path / "hosted"
+    monkeypatch.setenv("LABCAIRN_HOSTED_ROOT", str(hosted_root))
+    monkeypatch.setenv("LABCAIRN_DOMAIN", "labcairn.example.com")
+    monkeypatch.setenv("LABCAIRN_TLS_MODE", "proxy")
+    monkeypatch.setenv("LABCAIRN_ALLOWED_ORIGINS", "https://labcairn.example.com")
+    result = _invoke(
+        "--workspace", str(tmp_path / "no-local-workspace"), "serve", "--port", str(port), "--json"
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)
+    assert report["hosted"] is True
+    assert report["domain"] == "labcairn.example.com"
+    assert report["tls_mode"] == "proxy"
+    assert report["hosted_root"] == str(hosted_root)
+    assert "https://labcairn.example.com" in report["origins"]
+    assert DEVELOPMENT_ORIGIN not in report["origins"]
+    assert report["task_id"] == "00000000-0000-7000-8000-000000000000"
+    assert served == [("127.0.0.1", port)]
+
+
+def test_a_partial_hosted_environment_is_refused_before_binding(
+    tmp_path: Path,
+    port: int,
+    served: list[tuple[str, int]],
+    binds: list[Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LABCAIRN_HOSTED_ROOT", str(tmp_path / "hosted"))
+    result = _invoke("serve", "--port", str(port), "--json")
+    assert result.exit_code == EXIT_REFUSED
+    assert json.loads(result.stdout)["reason"] == "hosted_domain_required"
+    assert binds == []
+    assert served == []
+
+
 def test_the_command_answers_to_the_origin_it_is_given(
     workspace: Path, task_id: str, port: int, served: list[tuple[str, int]]
 ) -> None:
