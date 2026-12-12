@@ -1615,6 +1615,8 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     # menu labels in the walk.
     "docs/acceptance/review-routes-live-answers-2026-12-06.md": 8,
     "docs/acceptance/shell-theme-publishing-2026-12-06.md": 6,
+    # Measured on 2026-12-13, after the top-bar theme toggle's record.
+    "docs/acceptance/top-bar-theme-toggle-2026-12-13.md": 4,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These

@@ -6305,6 +6305,61 @@
     ]
    ]
   },
+  "docs/acceptance/top-bar-theme-toggle-2026-12-13.md": {
+   "reason": "the record quotes the interface's own labels it changed",
+   "runs": [
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "788db1cfec2a3db5",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "788db1cfec2a3db5",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "9fad24e2c377ee89",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "788db1cfec2a3db5",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "217cfe7db1e3d10a",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "aa0819dfc4d8d782",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "a6b75d0680322a61",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/adr/ADR-0004-scientific-provenance-and-evidence-model.md": {
    "reason": "the locator words the evidence model parses",
    "runs": [

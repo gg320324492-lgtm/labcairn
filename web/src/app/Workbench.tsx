@@ -335,12 +335,6 @@ export function Workbench(): JSX.Element {
               closeSkills.current?.()
               setSheetOpen((current) => !current)
             }}
-            settingsOpen={settingsOpen}
-            onToggleSettings={() => {
-              setSheetOpen(false)
-              closeSkills.current?.()
-              setSettingsOpen((current) => !current)
-            }}
             onOpenAccountMenu={() => {
               // The account menu is the third overlay the top bar opens, and the
               // frame opens one at a time.

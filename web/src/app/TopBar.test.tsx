@@ -14,7 +14,7 @@ import { TEXT } from './strings'
  * a delivered product must print neither. This file is the witness: the
  * header carries no address, no port and no connection word, in the bar or
  * anywhere under it, and the bar is still the product's own control (the
- * manuscript switcher, the record sheet and the settings).
+ * manuscript switcher, the record sheet and the theme toggle).
  *
  * **Why it reads the drawn page.** The property is "nothing a reader sees
  * prints the address". The stylesheets and the source could both be right
@@ -87,8 +87,14 @@ describe('the top bar is a product bar', () => {
     fireEvent.click(within(header()).getByRole('button', { name: TEXT.topBar.record }))
     await waitFor(() => expect(document.querySelector('.sheet')).toBeNull())
 
-    // The settings popover opens from the bar and closes on Escape.
-    fireEvent.click(within(bar).getByRole('button', { name: TEXT.topBar.settings }))
+    // The bar's last control is the theme toggle: it flips the page between
+    // the two schemes, and the bar no longer carries a settings button.
+    const theme = document.documentElement.dataset.theme
+    fireEvent.click(within(bar).getByRole('button', { name: TEXT.settings.theme.label }))
+    await waitFor(() => expect(document.documentElement.dataset.theme).not.toBe(theme))
+
+    // The settings popover opens from the home rail's row and closes on Escape.
+    fireEvent.click(screen.getByRole('button', { name: TEXT.home.settings }))
     await waitFor(() => expect(document.querySelector('.popover')).not.toBeNull())
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(document.querySelector('.popover')).toBeNull())
