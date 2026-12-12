@@ -370,3 +370,31 @@ The drivers for this attempt are:
 - `E:/labcairn-local/tmp/registry-walk/request-result-2nd.json`
 - `E:/labcairn-local/tmp/registry-walk/one-request-started-2nd.json`
 - `E:/labcairn-local/tmp/registry-walk/serve-2nd.json`
+
+
+## 10. The third attempt, 2026-12-12 - answered
+
+**Why a third attempt.** The MiniMax provider refused twice with `provider_quota`. The owner authorised using a model from the local Magpie gateway instead of waiting for that quota to recover.
+
+**The registration.** The gateway is the desktop application's local model proxy (`http://127.0.0.1:3425`, Anthropic protocol, no key required on localhost). It was registered in the walk's request workspace as one more registry model: id `magpie-gateway`, display name `Magpie Gateway`, model `mythos-magpie-9615671794`, timeout 300 s, output ceiling 16384; its credential file sits outside the repository, as every key does. The authorisation record and the stored transmit grant were pointed at the same gateway destination.
+
+**The first send was refused, and nothing left the machine.** `consent_destination_not_granted`, 0 requests: the service had been started before the stored grant's destination was moved to the gateway, so its in-memory grants still named the old destination. The approval was left unspent. The service was restarted, which re-read the grant, and the same approval was then spent exactly once.
+
+**The answered run.**
+
+| figure | value |
+|---|---|
+| run id | `01a26a1f-12c5-7a2a-80fe-eddc8b32761f` |
+| mode / model | `real` / `mythos-magpie-9615671794` |
+| requests made | 1 |
+| outcome | `answered` on the first attempt |
+| request duration | 65.359 s |
+| tokens | 294 estimated; the gateway reported no usage (`tokens_measured` 0) |
+| stop reason | `request_budget` (one request, as authorised) |
+| suggestions recorded | 1 (4 opinions skipped) |
+| approval | `01a26a1e-4ba1-7813-ba5f-e14adda8bac5`, consumed |
+| stored suggestion | feedback `fb-2a4b3c673186b67f`, author `model:mythos-magpie-9615671794`, proposed at `2026-12-12T12:00:16.483005+00:00`, 462 characters, sha256 `2e8da308d14639e27bcd721514468ce33d7d30d649e9f01e02948b57feae6de0` |
+
+**What this proves.** The registry model resolution, the per-model transport, the approval gate and the suggestion store work end to end with a real answer: a configured model was chosen from the registry, one digest-bound approval was spent, the provider answered, and the answer was stored with its author and its proposal moment.
+
+**What it does not prove.** The MiniMax provider path itself - its quota is still exhausted, and the `provider_quota` refusals of sections 8 and 9 stand as recorded. Nor does it prove a production gateway: the endpoint used here is the desktop application's local proxy, not a hosted provider.
