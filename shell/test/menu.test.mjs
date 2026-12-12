@@ -1,12 +1,13 @@
 /**
- * The application menu: the Windows menu bar, witnessed without a display.
+ * The application menu: a product menu, witnessed without a display.
  *
  * **Why a pure template.** `Menu.buildFromTemplate` needs a running app, so a
  * menu built inline in `main.mjs` would be a menu no witness can read. The
  * template is a function of its inputs; the cases below hold it to the
- * capabilities the audit's §2 table said were missing — a File/Edit/View/
- * Window/Help bar, `Ctrl+Q`, `Ctrl+R`, the devtools entry — and to the one
- * rule the owner added on 2026-12-05: the labels the user reads are Chinese.
+ * shape the owner asked for on 2026-12-12 — the application's own menu,
+ * 视图 and 窗口, no 编辑 scaffold — to the shortcuts a desktop user keeps,
+ * and to the one rule the owner added on 2026-12-05: the labels the user
+ * reads are Chinese.
  */
 
 import assert from 'node:assert/strict'
@@ -18,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import {
   ABOUT_ITEM_LABEL,
   APP_ACCELERATORS,
+  DEV_ACCELERATORS,
   buildMenuTemplate,
   declaredAccelerators,
   menuItems,
@@ -33,22 +35,30 @@ function hanRuns(text) {
 
 const noopAbout = () => {}
 
-test('the bar has the five Windows menus, in order, with Chinese labels', () => {
+/** The application's own name is not a label to translate. */
+const APP_NAME_LABEL = 'LabCairn'
+
+test('the bar is the product menu — the app, 视图 and 窗口 — and no editing scaffold', () => {
   const template = buildMenuTemplate({ onAbout: noopAbout })
   assert.deepEqual(
     template.map((menu) => menu.label),
-    ['文件', '编辑', '视图', '窗口', '帮助'],
+    [APP_NAME_LABEL, '视图', '窗口'],
   )
   for (const menu of template) {
     assert.ok(Array.isArray(menu.submenu), `${menu.label} has no submenu`)
     assert.ok(menu.submenu.length > 0, `${menu.label} is empty`)
   }
+  const labels = menuItems(template).map((item) => item.label)
+  for (const removed of ['文件', '编辑', '帮助', '剪切', '粘贴']) {
+    assert.equal(labels.includes(removed), false, `${removed} is still in the product menu`)
+  }
 })
 
 test('every item the user reads carries a Chinese label', () => {
-  const items = menuItems(buildMenuTemplate({ onAbout: noopAbout }))
+  const items = menuItems(buildMenuTemplate({ onAbout: noopAbout, dev: true }))
   for (const item of items) {
     assert.equal(typeof item.label, 'string', 'an item carries no label')
+    if (item.label === APP_NAME_LABEL) continue
     assert.ok(
       hanRuns(item.label).length > 0,
       `the item labelled ${JSON.stringify(item.label)} is not Chinese; the interface is Chinese-primary (owner, 2026-12-05)`,
@@ -56,15 +66,36 @@ test('every item the user reads carries a Chinese label', () => {
   }
 })
 
-test('the audit’s missing shortcuts are all declared, and no two share a chord', () => {
-  const declared = declaredAccelerators(buildMenuTemplate({ onAbout: noopAbout }))
-  for (const required of ['Ctrl+Q', 'Ctrl+R', 'Ctrl+Shift+I', 'F1', 'Ctrl+W']) {
+test('the shortcuts a desktop user keeps are declared, and no two share a chord', () => {
+  const declared = declaredAccelerators(buildMenuTemplate({ onAbout: noopAbout, dev: true }))
+  for (const required of ['Ctrl+Q', 'Ctrl+R', 'F1', 'Ctrl+W', 'Ctrl+Shift+I']) {
     assert.ok(declared.includes(required), `${required} is not in the menu`)
   }
   assert.equal(new Set(declared).size, declared.length, `two items share an accelerator: ${declared.join(', ')}`)
-  // The exported list is the template's own list, so a witness elsewhere can
-  // hold the two together rather than restating one of them.
-  assert.deepEqual([...APP_ACCELERATORS].sort(), [...declared].sort())
+  // The exported lists are the template's own list, so a witness elsewhere
+  // can hold the two together rather than restating one of them.
+  assert.deepEqual([...APP_ACCELERATORS, ...DEV_ACCELERATORS].sort(), [...declared].sort())
+})
+
+test('a release build offers no inspector, and a development build does', () => {
+  const release = declaredAccelerators(buildMenuTemplate({ onAbout: noopAbout }))
+  const dev = declaredAccelerators(buildMenuTemplate({ onAbout: noopAbout, dev: true }))
+  for (const shortcut of DEV_ACCELERATORS) {
+    assert.equal(release.includes(shortcut), false, `${shortcut} is offered by a release build`)
+    assert.ok(dev.includes(shortcut), `${shortcut} is missing from a development build`)
+  }
+  const releaseItems = menuItems(buildMenuTemplate({ onAbout: noopAbout }))
+  assert.equal(
+    releaseItems.some((item) => item.role === 'toggleDevTools'),
+    false,
+    'a release build draws a developer-tools item',
+  )
+  // The default is the release shape: a caller that forgets `dev` gets the
+  // build a user runs.
+  assert.deepEqual(
+    declaredAccelerators(buildMenuTemplate({ onAbout: noopAbout })),
+    declaredAccelerators(buildMenuTemplate({ onAbout: noopAbout, dev: false })),
+  )
 })
 
 test('the menu reaches no product state — every role is a window or editing command', () => {

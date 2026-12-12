@@ -176,12 +176,18 @@ export interface SettingsPopoverProps {
    * which is what the desk's own prop does.
    */
   readonly externalModelAvailable?: boolean
+  /**
+   * The popover is playing its exit. The frame keeps it mounted for the
+   * motion (`useExit.ts`); the popover draws the same thing either way.
+   */
+  readonly leaving?: boolean
 }
 
 /** The settings popover, drawn under the top bar. */
 export function SettingsPopover({
   onClose,
   externalModelAvailable = false,
+  leaving = false,
 }: SettingsPopoverProps): JSX.Element {
   useEscape(true, onClose)
   const theme = useThemeState()
@@ -192,7 +198,12 @@ export function SettingsPopover({
   const source = runnableSuggestionSource(storedSource, externalModelAvailable)
 
   return (
-    <div className="popover" role="dialog" aria-label={TEXT.settings.title}>
+    <div
+      className="popover"
+      role="dialog"
+      aria-label={TEXT.settings.title}
+      data-leaving={leaving || undefined}
+    >
       <div className="popover__head">
         <h2 className="popover__title">{TEXT.settings.title}</h2>
         <button type="button" className="button" autoFocus onClick={onClose}>

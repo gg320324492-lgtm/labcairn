@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './App'
+import { startMotionSync } from './app/motionState'
 import { startThemeSync } from './app/themeState'
 import './index.css'
 
@@ -10,6 +11,11 @@ import './index.css'
 // so the first paint is the scheme the reader asked for rather than one the
 // page settles into a moment later.
 startThemeSync()
+
+// The motion preference is the page's too, not only the settings popover's:
+// a reader whose system asks for reduced motion gets it on the first frame,
+// whether or not they ever open the popover that states the choice.
+startMotionSync()
 
 const container = document.getElementById('root')
 

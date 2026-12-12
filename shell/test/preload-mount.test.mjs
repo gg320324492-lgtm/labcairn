@@ -346,7 +346,7 @@ test('a status arriving while the parser is running is shown once the document i
   const label = found.strip.querySelector('[data-shell-label]')
   assert.equal(
     label.textContent,
-    'LabCairn — 已连接',
+    '已连接',
     'the deferred mount did not carry the status that arrived before it',
   )
 })
@@ -468,16 +468,19 @@ test('the strip is mounted once, not once per event', () => {
   assert.equal(strips.length, 1, 'the strip was mounted more than once')
 })
 
-test('the exposed surface is the two read-only getters and the one import action', () => {
+test('the exposed surface is the three read-only getters and the one import action', () => {
   // The strip's mount is an implementation detail and nothing may reach the
-  // renderer through it. The surface is enumerated, so a fourth name is a
+  // renderer through it. The surface is enumerated, so a fifth name is a
   // decision someone has to make here, not a side effect of a refactor.
+  // `dev` is a boolean about the build, added 2026-12-12 so the page can keep
+  // developer detail behind the dev switch; it carries no address.
   const document = makeDocument({ bodyExists: true, readyState: 'complete' })
   const preload = runPreload(document)
   const exposed = preload.exposed()
   assert.ok(exposed !== undefined, 'the preload exposed no labcairnShell surface')
   assert.equal(exposed.name, 'labcairnShell')
-  assert.deepEqual(Object.keys(exposed.surface).sort(), ['guard', 'importManuscript', 'status'])
+  assert.deepEqual(Object.keys(exposed.surface).sort(), ['dev', 'guard', 'importManuscript', 'status'])
+  assert.equal(typeof exposed.surface.dev(), 'boolean', 'dev is not a boolean')
 })
 
 // --------------------------------------------------------------------------
@@ -596,4 +599,83 @@ test('a refused synchronous request costs the first paint, not the live update',
   assert.equal(document.documentElement.attributes['data-shell-theme'], undefined)
   preload.emit('shell:theme', { theme: 'dark' })
   assert.equal(document.documentElement.attributes['data-shell-theme'], 'dark')
+})
+
+
+// --------------------------------------------------------------------------
+// The product bar: what a delivered build prints (owner, 2026-12-12).
+// --------------------------------------------------------------------------
+
+/** The strip's three spans, by attribute. */
+function partOf(found, name) {
+  return found === null ? null : found.strip.querySelector(`[data-shell-${name}]`)
+}
+
+test('a product build prints no local address and no guard verdict', () => {
+  // The owner's three problems: the strip over the top bar carried the
+  // service's URL and a session-guard verdict. A product build carries
+  // neither, whatever the main process sent as detail.
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  preload.emit('shell:status', {
+    status: 'connected',
+    detail: '本地服务：http://127.0.0.1:50604',
+  })
+  preload.emit('shell:guard-verdict', { guard: '401 session_required' })
+
+  const found = stripIn(document)
+  assert.ok(found !== null, 'the strip was not mounted')
+  assert.equal(found.strip.getAttribute('data-shell-dev'), 'false')
+  assert.equal(partOf(found, 'label').textContent, '已连接')
+  assert.equal(
+    partOf(found, 'detail').textContent,
+    '',
+    'a product build printed the service detail',
+  )
+  assert.equal(partOf(found, 'detail').hidden, true, 'the address span is shown in a product build')
+  assert.equal(partOf(found, 'guard').hidden, true, 'the guard span is shown in a product build')
+  // The state stays machine-readable even though the words are withheld.
+  assert.equal(partOf(found, 'guard').getAttribute('data-shell-guard'), '401 session_required')
+})
+
+test('a connected product shows no strip at all', () => {
+  // Once the service is up the workbench's own top bar says the state; a
+  // second bar over the window is the scaffold that was asked to go.
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  assert.equal(stripIn(document).strip.hidden, false, 'the start-up strip is hidden before the bar is drawn')
+  preload.emit('shell:status', { status: 'connected', detail: '' })
+  assert.equal(stripIn(document).strip.hidden, true, 'a connected product still draws the strip')
+})
+
+test('a service that has stopped says so, in one quiet bar', () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  preload.emit('shell:status', { status: 'connected', detail: '' })
+  assert.equal(stripIn(document).strip.hidden, true)
+
+  preload.emit('shell:status', { status: 'disconnected', detail: 'child exited (code 1)' })
+  const found = stripIn(document)
+  assert.equal(found.strip.hidden, false, 'a stopped service is not told to the reader')
+  assert.equal(partOf(found, 'label').textContent, '服务已停止')
+  assert.equal(partOf(found, 'detail').textContent, '', 'the stop state printed the shell detail')
+})
+
+test('a development build keeps the address and the guard, and says so', () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  preload.emit('shell:status', {
+    status: 'connected',
+    detail: '本地服务：http://127.0.0.1:50604',
+  })
+  preload.emit('shell:guard-grant', { dev: true })
+  preload.emit('shell:guard-verdict', { guard: '401 session_required' })
+
+  const found = stripIn(document)
+  assert.equal(found.strip.getAttribute('data-shell-dev'), 'true')
+  assert.equal(found.strip.hidden, false, 'a dev build hid the strip it exists for')
+  assert.equal(partOf(found, 'detail').textContent, '本地服务：http://127.0.0.1:50604')
+  assert.equal(partOf(found, 'detail').hidden, false, 'a dev build hid the address')
+  assert.equal(partOf(found, 'guard').hidden, false, 'a dev build hid the guard verdict')
+  assert.equal(preload.exposed().surface.dev(), true, 'the bridge does not report the dev build')
 })

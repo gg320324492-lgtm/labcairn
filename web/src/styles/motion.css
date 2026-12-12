@@ -1,0 +1,297 @@
+/* What moves, and how.
+ *
+ * The motion layer sits between components and views, and it holds the
+ * animations and transitions the product shares: the screen's change, an
+ * overlay's entry and exit, the press a control gives back, the rise a
+ * list takes as it fills, and the indicator a read in flight shows. A rule
+ * here names a motion, never a component's shape — the shape belongs to
+ * `components.css` or to a view. Which file a class lives in is watched by
+ * `app/designSystem.test.ts` the same way the other layers are.
+ *
+ * **The rule every rule here follows.** Motion is bound to a state change,
+ * and every state change is also said in words (ui-spec §6.1). A reader who
+ * turns motion off loses the animation and nothing else: the reduced arm
+ * collapses every duration to zero (`base.css` holds the two rules that do
+ * it), and the state is still on the screen because it was never carried by
+ * the motion.
+ *
+ * **No bounce.** The paper language is quiet. Nothing overshoots, nothing
+ * springs, and nothing moves further than it needs to: an entry rises eight
+ * pixels, an overlay comes from the edge it hangs from, and a press settles
+ * at 0.97. The three durations are in `tokens.css`; the choice of one is in
+ * each rule's own comment.
+ */
+
+/* --- The screen -------------------------------------------------------------
+ *
+ * A change of place has a direction (ui-spec §6.2). The work area's content
+ * rises eight pixels and fades in over `duration-3` — a short, calm change
+ * of drawing, not a slide. The key is the screen's name on the work area
+ * (`Workbench.tsx`), so the browser replays this entry whenever the screen
+ * changes, and a reload lands on the entry rather than mid-motion.
+ *
+ * The rise is small on purpose: a reader who switched screens already knows
+ * where they are, and a long travel would ask them to watch it.
+ */
+.workbench__screen {
+  animation: screen-in var(--labcairn-duration-3) var(--labcairn-ease) both;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--labcairn-rise));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- The overlays -----------------------------------------------------------
+ *
+ * An overlay comes from the edge it hangs from and goes back to it. The
+ * sheet is at the right of the frame, so it arrives along the x axis; the
+ * popover hangs from the top-right corner, so it arrives from above; the
+ * switcher's list drops from the name that opens it.
+ *
+ * **The exit is a class, not a removal.** React unmounts a node the moment
+ * its condition goes false, so a closing overlay leaves without a motion
+ * unless the component delays the unmount. `app/useExit.ts` is that delay:
+ * it keeps the overlay mounted for the exit's duration, and the component
+ * puts `data-leaving='true'` on it, and the attribute plays the reverse
+ * motion. The focus handling is untouched — a closing sheet still returns
+ * focus to the button that opened it, because it does so on the unmount it
+ * always did.
+ *
+ * The sheet takes `duration-3` and the two smaller overlays `duration-2`,
+ * the same assignment they had before this layer existed.
+ */
+.sheet {
+  animation: sheet-in var(--labcairn-duration-3) var(--labcairn-ease-out) both;
+}
+
+.sheet[data-leaving='true'] {
+  animation: sheet-out var(--labcairn-duration-2) var(--labcairn-ease-in) both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--labcairn-rise));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(var(--labcairn-rise));
+  }
+}
+
+.popover {
+  animation: popover-in var(--labcairn-duration-2) var(--labcairn-ease-out) both;
+}
+
+.popover[data-leaving='true'] {
+  animation: popover-out var(--labcairn-duration-2) var(--labcairn-ease-in) both;
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--labcairn-space-2))) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes popover-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--labcairn-space-2))) scale(0.98);
+  }
+}
+
+/* The switcher's list, the third overlay the frame hangs from the top bar. */
+.switcher__list {
+  transform-origin: top left;
+  animation: switcher-in var(--labcairn-duration-2) var(--labcairn-ease-out) both;
+}
+
+@keyframes switcher-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--labcairn-space-2)));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- The controls -----------------------------------------------------------
+ *
+ * The primary action answers (ui-spec §6.2): a button settles when pressed
+ * and returns on release. The controls carry their colour transitions from
+ * the layer that defines them; this rule adds the press's own travel and
+ * keeps every transition on the direct-feedback duration.
+ *
+ * **The travel is not on the hover.** A hover changes colour and nothing
+ * else, because a control that moves under the pointer is a control the
+ * reader has to chase.
+ */
+.button,
+.top-bar__button,
+.switcher__button,
+.switcher__item,
+.sheet__tab,
+.skills-chip {
+  transition:
+    border-color var(--labcairn-duration-1) var(--labcairn-ease),
+    background-color var(--labcairn-duration-1) var(--labcairn-ease),
+    color var(--labcairn-duration-1) var(--labcairn-ease),
+    transform var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.button:active:not(:disabled),
+.top-bar__button:active:not(:disabled),
+.switcher__button:active,
+.sheet__tab:active,
+.skills-chip:active {
+  transform: scale(var(--labcairn-press));
+}
+
+/* A link answers on hover and on focus, and it is not a button: its
+ * underline thickens rather than its colour changing. */
+a {
+  transition:
+    color var(--labcairn-duration-1) var(--labcairn-ease),
+    text-decoration-color var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+/* --- The lists and the cards ------------------------------------------------
+ *
+ * A list that has just filled rises with its members, one after another,
+ * forty-five milliseconds apart (ui-spec §6.2). It is restrained on
+ * purpose: the rise is eight pixels, shared with the screen, and it stops
+ * at the eighth member so a long list does not play a column of delays.
+ *
+ * **The stagger is the row's position, not the markup's number.** The
+ * delays are the list's own rules, keyed on `:nth-child`, so a component
+ * that adds a row adds no numbers, and a list that gains a member is
+ * staggered without anybody editing it. The rule is opt-in: `.stagger` is
+ * on the lists that are drawn as a block of peers, and nothing else.
+ */
+.stagger > * {
+  animation: row-in var(--labcairn-duration-2) var(--labcairn-ease-out) both;
+}
+
+/* Forty-five milliseconds apart, as the design states, and no further than
+ * the eighth member: a long list does not play a column of delays. The
+ * delay is a property of the row's position, so the markup carries no
+ * numbers of its own. */
+.stagger > :nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.stagger > :nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.stagger > :nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.stagger > :nth-child(5) {
+  animation-delay: 180ms;
+}
+
+.stagger > :nth-child(6) {
+  animation-delay: 225ms;
+}
+
+.stagger > :nth-child(7) {
+  animation-delay: 270ms;
+}
+
+.stagger > :nth-child(n + 8) {
+  animation-delay: 315ms;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--labcairn-rise));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- The loading states -----------------------------------------------------
+ *
+ * A read in flight says so in words, and this is the quiet mark beside the
+ * words: a line of the page's own ink that breathes. It is not a spinner,
+ * and it does not announce progress the page cannot measure.
+ *
+ * **The bar is the same bar, still.** Under reduced motion the breath is
+ * gone and the bar is a steady half-inked line: a state that read as "in
+ * flight" by moving reads as "in flight" by being there (ui-spec §6.4).
+ *
+ * The spinner the accounts surfaces already draw (`icon--spin`) stays what
+ * it is; its reduced arm is in `components.css`.
+ */
+.panel__pending,
+.home-projects__hint {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+}
+
+.panel__pending::before,
+.home-projects__hint::before {
+  content: '';
+  flex: none;
+  width: 2.5rem;
+  height: 2px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.35;
+  animation: loading-breathe 1.6s var(--labcairn-ease) infinite;
+}
+
+@keyframes loading-breathe {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scaleX(0.7);
+  }
+
+  50% {
+    opacity: 0.55;
+    transform: scaleX(1);
+  }
+}

@@ -200,7 +200,7 @@
   border-left: 1px solid var(--labcairn-line);
   background: var(--labcairn-surface);
   box-shadow: var(--labcairn-shadow-sheet);
-  animation: sheet-in var(--labcairn-duration-3) var(--labcairn-ease);
+  /* The entry and exit motions are in motion.css. */
 }
 
 .sheet__head {
@@ -268,18 +268,6 @@
   overflow-y: auto;
 }
 
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* --- The settings popover --------------------------------------------------- */
 
 .popover {
@@ -293,8 +281,9 @@
   border-radius: var(--labcairn-radius-md);
   background: var(--labcairn-surface);
   box-shadow: var(--labcairn-shadow-popover);
+  /* It hangs from the top-right corner, so its motion grows from there; the
+   * motion itself is in motion.css. */
   transform-origin: top right;
-  animation: popover-in var(--labcairn-duration-2) var(--labcairn-ease);
 }
 
 .popover__head {
@@ -418,16 +407,4 @@
 .popover__glossary-list dd {
   margin: 0;
   color: var(--labcairn-muted);
-}
-
-@keyframes popover-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }

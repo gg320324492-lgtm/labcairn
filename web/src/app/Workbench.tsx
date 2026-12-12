@@ -77,6 +77,7 @@ import { TEXT } from './strings'
 import { TopBar } from './TopBar'
 import type { WorkbenchRound } from '../views/rounds'
 import { useReviewRound } from './useReviewRound'
+import { useOverlayPresence } from './useExit'
 import { useWorkbench } from './useWorkbench'
 import { HomeProjects } from './HomeProjects'
 import { HomeRail } from './HomeRail'
@@ -123,6 +124,9 @@ export function Workbench(): JSX.Element {
   /** Where the Skills library leaves the way to put its own overlays away. */
   const closeSkills = useRef<(() => void) | null>(null)
   const recordButton = useRef<HTMLButtonElement | null>(null)
+  // Two overlays, and each keeps itself mounted for its exit (`useExit.ts`).
+  const sheetPresence = useOverlayPresence(sheetOpen, !settingsOpen)
+  const settingsPresence = useOverlayPresence(settingsOpen, !sheetOpen)
 
   const closeSheet = useCallback((): void => {
     setSheetOpen(false)
@@ -367,57 +371,64 @@ export function Workbench(): JSX.Element {
             </p>
           ) : null}
 
+          {/* The key is the screen's name: when the hash moves, React draws a
+              new element and the browser replays the motion layer's entry
+              (`styles/motion.css`). The motion is decoration — the screen
+              this element draws is decided by `screen` either way. */}
           <div className="workbench__area" inert={session?.expired === true}>
-            {screen === 'review' ? (
-              <ReviewDeskView
-                round={round}
-                authorisation={suggestionAuthorisation(reads.authorisation.data)}
-                onOpenApply={onOpenApply}
-              />
-            ) : screen === 'apply' ? (
-              <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
-            ) : screen === 'import' ? (
-              <ImportView>
-                <UploadStyleCard />
-              </ImportView>
-            ) : (
-              <div className="home">
-                <aside className="home__side">
-                  <HomeRail
-                    openedConversation={openedConversation}
-                    refresh={conversationCycle}
-                    onOpenConversation={setOpenedConversation}
-                    onNewProject={() => {
-                      onOpenScreen('import')
-                    }}
-                    onOpenLearning={onOpenLearning}
-                    onOpenSettings={() => {
-                      // The frame opens one overlay at a time (see the top bar).
-                      setSheetOpen(false)
-                      closeSkills.current?.()
-                      setSettingsOpen((current) => !current)
-                    }}
-                  />
-                </aside>
-                <div className="home__main">
-                  <h1 className="home__greeting">{TEXT.home.greeting}</h1>
-                  <HomeComposer
-                    opened={openedConversation}
-                    onConversation={onConversation}
-                    question={{ text: question, onChange: setQuestion }}
-                  />
-                  <HomeProjects onPrompt={setQuestion} onEnter={onEnterProject} />
+            <div className="workbench__screen" key={screen}>
+              {screen === 'review' ? (
+                <ReviewDeskView
+                  round={round}
+                  authorisation={suggestionAuthorisation(reads.authorisation.data)}
+                  onOpenApply={onOpenApply}
+                />
+              ) : screen === 'apply' ? (
+                <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
+              ) : screen === 'import' ? (
+                <ImportView>
+                  <UploadStyleCard />
+                </ImportView>
+              ) : (
+                <div className="home">
+                  <aside className="home__side">
+                    <HomeRail
+                      openedConversation={openedConversation}
+                      refresh={conversationCycle}
+                      onOpenConversation={setOpenedConversation}
+                      onNewProject={() => {
+                        onOpenScreen('import')
+                      }}
+                      onOpenLearning={onOpenLearning}
+                      onOpenSettings={() => {
+                        // The frame opens one overlay at a time (see the top bar).
+                        setSheetOpen(false)
+                        closeSkills.current?.()
+                        setSettingsOpen((current) => !current)
+                      }}
+                    />
+                  </aside>
+                  <div className="home__main">
+                    <h1 className="home__greeting">{TEXT.home.greeting}</h1>
+                    <HomeComposer
+                      opened={openedConversation}
+                      onConversation={onConversation}
+                      question={{ text: question, onChange: setQuestion }}
+                    />
+                    <HomeProjects onPrompt={setQuestion} onEnter={onEnterProject} />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <SkillSheet />
           <DistilDialog />
 
-          {sheetOpen ? (
+          {sheetPresence.shown ? (
             <RecordSheet
               onClose={closeSheet}
+              leaving={sheetPresence.leaving}
               events={boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
               plan={
                 <>
@@ -458,11 +469,12 @@ export function Workbench(): JSX.Element {
             </RecordSheet>
           ) : null}
 
-          {settingsOpen ? (
+          {settingsPresence.shown ? (
             <SettingsPopover
               onClose={() => {
                 setSettingsOpen(false)
               }}
+              leaving={settingsPresence.leaving}
               externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
             />
           ) : null}

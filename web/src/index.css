@@ -1,13 +1,14 @@
-/* The workbench's stylesheet, in four layers.
+/* The workbench's stylesheet, in five layers.
  *
  * This file is the manifest: it says which stylesheets the product ships
  * and in what order they are read. It holds no rule of its own, because a
  * manifest that also held rules is a file whose contents nobody could
  * predict from its name.
  *
- * The four layers, and the rule that separates them:
+ * The five layers, and the rule that separates them:
  *
- *   1. tokens      the scales — colour, type, space, radius, border, focus.
+ *   1. tokens      the scales — colour, type, space, radius, border, focus,
+ *                  and the motion tokens.
  *                  Every literal in the product is declared here and
  *                  nowhere else.
  *   2. base        what the document is — the reset, the element defaults,
@@ -15,7 +16,11 @@
  *   3. components  what a thing is — the button, the panel, the record, the
  *                  badge, the form. A class here is a contract that more
  *                  than one view draws.
- *   4. views       what a surface does — one file per surface, under
+ *   4. motion      what moves, and how — the screen's entry, the overlays'
+ *                  entry and exit, the controls' press, the list's rise
+ *                  and the loading treatment. A class here is a modifier or
+ *                  a named animation, never a component's shape.
+ *   5. views       what a surface does — one file per surface, under
  *                  styles/views/.
  *
  * The layers are read in that order because each one may use the ones
@@ -32,6 +37,7 @@
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/components.css';
+@import './styles/motion.css';
 @import './styles/views/workbench.css';
 @import './styles/views/frame.css';
 @import './styles/views/learning.css';

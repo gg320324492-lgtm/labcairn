@@ -5,7 +5,9 @@ import {
   MOTION_STORAGE_KEY,
   applyMotionState,
   effectiveMotion,
+  pageMotionReduced,
   readMotionChoice,
+  startMotionSync,
   writeMotionChoice,
 } from './motionState'
 
@@ -121,5 +123,25 @@ describe('the motion state on the document', () => {
     applyMotionState('full')
 
     expect(document.documentElement.getAttribute(MOTION_ATTRIBUTE)).toBe('full')
+  })
+})
+
+describe('the page applies the preference itself', () => {
+  it('writes the attribute at start, before any control is mounted', () => {
+    // The popover that holds the control is not opened by default, so
+    // without this read a reader who never opens it would never have a
+    // `data-motion` at all.
+    localStorage.setItem(MOTION_STORAGE_KEY, 'reduced')
+    startMotionSync()
+
+    expect(document.documentElement.getAttribute(MOTION_ATTRIBUTE)).toBe('reduced')
+    expect(pageMotionReduced()).toBe(true)
+  })
+
+  it('reads an absent choice as the full motion', () => {
+    startMotionSync()
+
+    expect(document.documentElement.getAttribute(MOTION_ATTRIBUTE)).toBe('full')
+    expect(pageMotionReduced()).toBe(false)
   })
 })

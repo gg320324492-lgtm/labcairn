@@ -1560,7 +1560,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "shell/src/main.mjs": 4,
     "shell/test/about.test.mjs": 2,
     "shell/test/menu.test.mjs": 2,
-    "shell/test/preload-mount.test.mjs": 4,
+    "shell/test/preload-mount.test.mjs": 5,
     "shell/scripts/rehearse-dev-vite.mjs": 3,
     "shell/scripts/rehearse-lifecycle.mjs": 6,
     "shell/scripts/rehearse-loop.mjs": 3,
