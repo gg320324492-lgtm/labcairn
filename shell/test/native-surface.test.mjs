@@ -139,17 +139,20 @@ test('every child the shell spawns is the service or the recorded group kill', (
   )
 })
 
-test('the preload exposes two read-only getters and the one import action (the enumerable surface)', () => {
+test('the preload exposes three read-only getters and the one import action (the enumerable surface)', () => {
   const preload = fs.readFileSync(path.join(SRC, 'preload.cjs'), 'utf8')
   const exposed = preload.match(/exposeInMainWorld\('labcairnShell',\s*\{([\s\S]*?)\n\}\)/)
   assert.ok(exposed !== null, 'the preload no longer exposes a labcairnShell object — the scan shape changed')
   const keys = [...exposed[1].matchAll(/^ {2}([A-Za-z]+)[:,]/gm)].map((m) => m[1])
+  // `dev` (2026-12-12) says whether this is the development build — a
+  // boolean, so the page can keep developer detail behind the dev switch.
+  // It carries no address, and it is the surface's last name.
   assert.deepEqual(
     keys,
-    ['status', 'guard', 'importManuscript'],
+    ['status', 'guard', 'dev', 'importManuscript'],
     `the exposed surface is ${JSON.stringify(keys)}`,
   )
-  for (const key of ['status', 'guard']) {
+  for (const key of ['status', 'guard', 'dev']) {
     assert.match(exposed[1], new RegExp(`^ {2}${key}: \\(\\) =>`, 'm'), `${key} is not a nullary getter`)
   }
   // The import action is the third name, and it is a nullary function: the

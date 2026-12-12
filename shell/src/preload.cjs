@@ -112,11 +112,20 @@ function ensureStrip() {
     strip = document.createElement('div')
     strip.id = 'labcairn-shell-status'
     strip.setAttribute('data-shell-status', '')
+    // **A quiet bar, not a debug strip.** The owner's rule of 2026-12-12: a
+    // delivered product does not print its local URL or a guard verdict, and
+    // this strip is what used to print them over the top bar. In a product
+    // build it carries the paper's own ink on the paper's own surface, at the
+    // bottom-left edge, and it is hidden whenever the workbench's top bar is
+    // the thing saying the state. The dark engineering band stays for the dev
+    // build, where the address and the guard are what the reader is there
+    // for.
     strip.setAttribute(
       'style',
-      'position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:4px 12px;' +
-        'font:12px/1.4 system-ui,sans-serif;background:#1f2430;color:#f4f6fa;' +
-        'display:flex;gap:12px;align-items:center;',
+      'position:fixed;left:12px;bottom:8px;z-index:2147483647;padding:3px 10px;' +
+        'font:12px/1.4 system-ui,sans-serif;background:#fbf7ee;color:#4a453c;' +
+        'border:1px solid #e3dbc9;border-radius:6px;' +
+        'display:flex;gap:10px;align-items:center;',
     )
     const label = document.createElement('span')
     label.setAttribute('data-shell-label', '')
@@ -169,20 +178,55 @@ function renderStrip() {
   // The interface is Chinese-primary (the owner's 2026-12-05 ruling); the
   // machine-readable state stays on `data-shell-status` and `data-shell-guard`
   // so a rehearsal reads the state, not a sentence.
+  //
+  // **What a delivered product prints.** The owner's rule of 2026-12-12: a
+  // product does not print its local URL, and it does not print a session
+  // guard's verdict. So the strip shows the product-level state only — a
+  // short word, and the one sentence a reader can act on when the service is
+  // gone. The address in `detail` and the guard's verdict are the
+  // development build's: `currentDev` is the shell's dev switch, published
+  // with the guard grant. A product strip keeps the three elements in the
+  // DOM (the state stays machine-readable) and never shows the address.
+  //
+  // **A connected product shows no strip at all.** Once the service is up,
+  // the workbench's own top bar says the state, and a second bar over the
+  // window is the scaffold the owner asked to be removed. The strip is shown
+  // while the page is on its way (`starting`), and it stays for the two
+  // states a reader must be told about (`failed`, `disconnected`). A dev
+  // build shows it always, because there the address is the point.
+  //
+  // **The guard band is the dev build's.** `dev` is written on the strip so
+  // the reader can see which build drew it.
   const words = {
-    starting: 'LabCairn — 正在启动服务…',
-    connected: 'LabCairn — 已连接',
-    disconnected: 'LabCairn — 已断开：服务已停止',
-    failed: 'LabCairn — 拒绝：服务未能启动',
+    starting: '正在启动服务…',
+    connected: '已连接',
+    disconnected: '服务已停止',
+    failed: '服务未能启动',
   }
   const label = strip.querySelector('[data-shell-label]')
   const detail = strip.querySelector('[data-shell-detail]')
   const guard = strip.querySelector('[data-shell-guard]')
   label.textContent = words[currentStatus] ?? words.starting
-  detail.textContent = currentDetail
+  detail.textContent = currentDev ? currentDetail : ''
   guard.textContent = `会话守卫：${guardWords(currentGuard)}`
   guard.setAttribute('data-shell-guard', currentGuard)
   strip.setAttribute('data-shell-status', currentStatus)
+  strip.setAttribute('data-shell-dev', currentDev ? 'true' : 'false')
+  strip.setAttribute(
+    'style',
+    currentDev
+      ? 'position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:4px 12px;' +
+          'font:12px/1.4 system-ui,sans-serif;background:#1f2430;color:#f4f6fa;' +
+          'display:flex;gap:12px;align-items:center;'
+      : 'position:fixed;left:12px;bottom:8px;z-index:2147483647;padding:3px 10px;' +
+          'font:12px/1.4 system-ui,sans-serif;background:#fbf7ee;color:#4a453c;' +
+          'border:1px solid #e3dbc9;border-radius:6px;' +
+          'display:flex;gap:10px;align-items:center;',
+  )
+  detail.hidden = !currentDev
+  guard.hidden = !currentDev
+  const quiet = currentStatus === 'connected'
+  strip.hidden = !currentDev && quiet
 }
 
 /**
@@ -295,6 +339,8 @@ ipcRenderer.on('shell:run-guard', () => requestGuardProbe())
 
 ipcRenderer.on('shell:guard-grant', (_event, payload) => {
   if (payload === null || typeof payload !== 'object' || typeof payload.dev !== 'boolean') return
+  currentDev = payload.dev
+  renderStrip()
   void probeSessionGuard(payload.dev)
 })
 
@@ -433,5 +479,10 @@ if (typeof document !== 'undefined') {
 contextBridge.exposeInMainWorld('labcairnShell', {
   status: () => currentStatus,
   guard: () => currentGuard,
+  // Whether this is the development build. The page does not draw the
+  // address with it; the page uses it to keep developer detail behind the
+  // dev build (owner, 2026-12-12). A boolean, not a URL: the surface stays
+  // the same closed shape.
+  dev: () => currentDev,
   importManuscript,
 })

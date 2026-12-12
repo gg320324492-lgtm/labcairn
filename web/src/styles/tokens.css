@@ -114,11 +114,6 @@
   --labcairn-wash-stage: color-mix(in srgb, var(--labcairn-fg) 8%, transparent);
   --labcairn-wash-danger: color-mix(in srgb, var(--labcairn-danger) 10%, transparent);
 
-  /* --- Motion ---------------------------------------------------- */
-
-  --labcairn-duration: 240ms;
-  --labcairn-easing: ease;
-
   /* --- Measures -------------------------------------------------- */
 
   --labcairn-measure: 62rem;
@@ -178,13 +173,35 @@
   --labcairn-shadow-sheet:
     0 28px 60px -16px rgb(17 17 20 / 24%), 0 6px 16px -4px rgb(17 17 20 / 10%);
 
-  /* The motion scale: three durations, one easing, one spring for the two
-   * things that may overshoot (ui-spec §6.3). */
+  /* --- Motion ------------------------------------------------------
+   *
+   * The motion scale: three durations and three easings. Which one a thing
+   * takes is decided by what moves, not by where it is written — the same
+   * three values serve every layer (`motion.css` says where each one lands).
+   *
+   * - `duration-1` (120ms) is direct feedback: a press, a hover, a chip.
+   * - `duration-2` (220ms) is an overlay: a popover, the switcher's list,
+   *   a notice arriving.
+   * - `duration-3` (280ms) is a change of screen or a sheet: the content
+   *   crosses from one drawing to another.
+   *
+   * **The easings do not bounce.** `ease` settles; `ease-out` leaves fast
+   * and arrives slowly, which is what an entry wants; `ease-in` gathers
+   * before it leaves, which is what an exit wants. The old `spring` token
+   * is gone with the redesign's two overshoots: the paper language is quiet,
+   * and a column that bounces is a column the reader has to find again
+   * (ui-spec §6.3).
+   */
   --labcairn-duration-1: 120ms;
   --labcairn-duration-2: 220ms;
-  --labcairn-duration-3: 360ms;
+  --labcairn-duration-3: 280ms;
   --labcairn-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --labcairn-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --labcairn-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --labcairn-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* The press: how far a button settles at the bottom of its travel. */
+  --labcairn-press: 0.97;
+  /* How far a screen rises as it fades in (the design's eight pixels). */
+  --labcairn-rise: 8px;
 
   /* Type: the three steps the desktop adds (ui-spec §5.3). `body` is the
    * manuscript and the comment at 15px; `title` is a section heading at

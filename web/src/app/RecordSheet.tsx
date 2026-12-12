@@ -83,6 +83,13 @@ export interface RecordSheetProps {
    * because they are true of the whole page.
    */
   readonly children?: ReactNode
+  /**
+   * The sheet is playing its exit. The frame keeps it mounted for the
+   * motion (`useExit.ts`) and the stylesheet draws the reverse motion; the
+   * sheet itself does nothing differently, and the focus still returns to
+   * the button that opened it when the frame unmounts it.
+   */
+  readonly leaving?: boolean
 }
 
 /** The record sheet, drawn over the work area. */
@@ -93,6 +100,7 @@ export function RecordSheet({
   artefacts,
   approvals,
   children,
+  leaving = false,
 }: RecordSheetProps): JSX.Element {
   useEscape(true, onClose)
   const [open, setOpen] = useState<RecordTab>('events')
@@ -139,7 +147,12 @@ export function RecordSheet({
   }
 
   return (
-    <aside className="sheet" role="dialog" aria-label={TEXT.sheet.title}>
+    <aside
+      className="sheet"
+      role="dialog"
+      aria-label={TEXT.sheet.title}
+      data-leaving={leaving || undefined}
+    >
       <header className="sheet__head">
         <h2 className="sheet__title">{TEXT.sheet.title}</h2>
         <button type="button" className="button" autoFocus onClick={onClose}>

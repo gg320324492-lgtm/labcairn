@@ -109,16 +109,22 @@ samp {
  * `app/motionStyles.test.ts` reads this stylesheet and asserts that they
  * stay the same. That witness is the reason this file exists as a pair
  * rather than as two rules in two places.
+ *
+ * **The collapse covers the whole duration, not only the start.** An
+ * animation with `fill-mode: both` and a duration of `0s` still has to
+ * finish before its final frame is the one drawn, and a reader whose motion
+ * is off must see the finished drawing at once. So the `animation` and
+ * `transition` shorthands are overridden as well: the stylesheet's rules
+ * state their motions with the shorthand, and a shorthand carries its own
+ * duration that a longhand override in the same top layer would otherwise
+ * have to out-rank.
  */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0s !important;
-    transition-delay: 0s !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -133,10 +139,7 @@ samp {
 [data-motion='reduced'] *,
 [data-motion='reduced'] *::before,
 [data-motion='reduced'] *::after {
-  animation-duration: 0s !important;
-  animation-delay: 0s !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0s !important;
-  transition-delay: 0s !important;
+  animation: none !important;
+  transition: none !important;
   scroll-behavior: auto !important;
 }

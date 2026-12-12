@@ -28,9 +28,7 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition:
-    border-color var(--labcairn-duration) var(--labcairn-easing),
-    background-color var(--labcairn-duration) var(--labcairn-easing);
+  /* The transition (colour, and the press's travel) is in motion.css. */
 }
 
 .button:hover:not(:disabled) {

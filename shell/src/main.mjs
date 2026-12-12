@@ -137,10 +137,12 @@ function installThemeIpc() {
 
 /**
  * Install the menu bar. The labels are Chinese (owner's 2026-12-05 ruling);
- * the template lives in `menu.mjs` so a witness can read it.
+ * the template lives in `menu.mjs` so a witness can read it. The dev switch
+ * is passed through so a packaged build never offers the inspector
+ * (owner, 2026-12-12: the default Electron bar reads as a scaffold).
  */
 function installMenu() {
-  const menu = Menu.buildFromTemplate(buildMenuTemplate({ onAbout: openAbout }))
+  const menu = Menu.buildFromTemplate(buildMenuTemplate({ onAbout: openAbout, dev: state.dev }))
   Menu.setApplicationMenu(menu)
 }
 
@@ -319,6 +321,9 @@ async function boot() {
   // name for where it is, so it is drawn as it is; the words around it are
   // Chinese. Measured on the installed build 2026-12-08, the strip drew
   // `service at http://…` in English on every screen.
+  // The detail is the dev build's address (owner, 2026-12-12: a delivered
+  // product does not print its local URL). The preload shows it only when
+  // the shell's dev switch is on; the product strip carries the word alone.
   sendStatus('connected', `本地服务：${starting.origin}`)
   process.stdout.write(`service origin=${starting.origin}\nchild pid=${child.pid}\n`)
   await win.loadURL(pageUrl)

@@ -165,7 +165,7 @@ export function HomeProjects({ onPrompt, onEnter }: HomeProjectsProps): JSX.Elem
       ) : shown.length === 0 ? (
         <p className="home-projects__hint">{TEXT.home.projectsEmpty}</p>
       ) : (
-        <div className="home-projects">
+        <div className="home-projects stagger">
           {shown.map((card) => (
             <ProjectView key={card.project_id} card={card} onEnter={onEnter} />
           ))}

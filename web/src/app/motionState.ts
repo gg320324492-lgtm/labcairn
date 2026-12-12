@@ -168,6 +168,75 @@ export function applyMotionState(state: MotionState, root?: HTMLElement | null):
   element.setAttribute(MOTION_ATTRIBUTE, state)
 }
 
+/** Whether the motion is reduced, and therefore the page's children are drawn by it. */
+let pageReduced: boolean | null = null
+
+/**
+ * State the effective motion for the page as a whole, as soon as the page
+ * starts and before the first paint.
+ *
+ * **Why the page needs its own read.** `MotionPreference` writes the
+ * attribute while it is mounted, which is exactly the overlays and the
+ * settings popover — a reader who never opens either would never have a
+ * `data-motion` at all, and every motion would play for a reader whose
+ * system asked for none. The preference is a page preference; this is the
+ * page applying it.
+ *
+ * **What it does not do.** It sets no words, opens no overlay and reads no
+ * secret: it reads the stored choice (or the absence of one) and the
+ * system's ask, and writes the one attribute both paths agree on. The
+ * control still writes the same attribute when it is mounted, so the two
+ * writers agree because they are the same function.
+ */
+export function startMotionSync(): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  const refresh = (): void => {
+    const state = effectiveMotion(readMotionChoice(), reducedMotionQuery()?.matches ?? false)
+    pageReduced = state === 'reduced'
+    // The observer below watches this attribute, so writing the value it
+    // already holds would report a change back to itself — a loop. A value
+    // that is already stated is already stated.
+    const root = document.documentElement
+    if (root.getAttribute(MOTION_ATTRIBUTE) !== state) {
+      applyMotionState(state)
+    }
+  }
+  refresh()
+  reducedMotionQuery()?.addEventListener('change', refresh)
+  if (typeof MutationObserver === 'undefined') {
+    return
+  }
+  const root = typeof document === 'undefined' ? null : document.documentElement
+  if (root === null) {
+    return
+  }
+  // A choice the reader makes in the popover is written by the control and
+  // republished here, so the page and the control never disagree.
+  new MutationObserver(refresh).observe(root, {
+    attributes: true,
+    attributeFilter: [MOTION_ATTRIBUTE],
+  })
+}
+
+/**
+ * Whether this page is drawing reduced motion, as the page last read it.
+ *
+ * `null` is "nothing has decided yet", which reads as the full motion — the
+ * same reading the stylesheet gives a document with no `data-motion`.
+ */
+export function pageMotionReduced(): boolean {
+  // The document is the record, not this module's memory: the control writes
+  // the same attribute, and a reader of one should not be able to disagree
+  // with the stylesheet's other reader. The module's own last read is the
+  // fallback for a page with no document (a unit test, a worker).
+  if (typeof document !== 'undefined') {
+    return document.documentElement.getAttribute(MOTION_ATTRIBUTE) === 'reduced'
+  }
+  return pageReduced === true
+}
+
 /**
  * The words the motion control is drawn in.
  *
