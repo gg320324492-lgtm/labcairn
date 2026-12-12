@@ -22,6 +22,7 @@ import type { Task, TaskPlan, TaskState } from '../api/generated'
 import type { ApiRead } from './useWorkbench'
 import type { Screen } from './router'
 import { TEXT } from './strings'
+import { useThemeState } from './themeState'
 import { useEscape } from './useEscape'
 import { Chip } from '../accounts/Chip'
 import { StageFeedbackBar } from '../views/StageFeedbackBar'
@@ -64,8 +65,8 @@ function ClockIcon(): JSX.Element {
   )
 }
 
-/** The cog the settings are drawn with. */
-function CogIcon(): JSX.Element {
+/** The sun: the page is dark, and the button switches it to light. */
+function SunIcon(): JSX.Element {
   return (
     <svg
       className="icon"
@@ -79,6 +80,24 @@ function CogIcon(): JSX.Element {
     >
       <circle cx="10" cy="10" r="2.6" />
       <path d="M10 2.8v1.9M10 15.3v1.9M2.8 10h1.9M15.3 10h1.9M4.9 4.9l1.3 1.3M13.8 13.8l1.3 1.3M4.9 15.1l1.3-1.3M13.8 6.2l1.3-1.3" />
+    </svg>
+  )
+}
+
+/** The moon: the page is light, and the button switches it to dark. */
+function MoonIcon(): JSX.Element {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M16.8 12.4A6.9 6.9 0 0 1 7.6 3.2a6.9 6.9 0 1 0 9.2 9.2Z" />
     </svg>
   )
 }
@@ -111,10 +130,6 @@ export interface TopBarProps {
   readonly sheetOpen: boolean
   /** Open or close the record sheet. */
   readonly onToggleSheet: () => void
-  /** Whether the settings popover is open. */
-  readonly settingsOpen: boolean
-  /** Open or close the settings popover. */
-  readonly onToggleSettings: () => void
   /** The record button, so a closing sheet can return focus to it. */
   readonly recordButton: RefObject<HTMLButtonElement | null>
   /** The account menu is opening: the frame closes its own overlays. */
@@ -248,12 +263,11 @@ export function TopBar({
   onOpenScreen,
   sheetOpen,
   onToggleSheet,
-  settingsOpen,
-  onToggleSettings,
   recordButton,
   onOpenAccountMenu,
   deskStyle,
 }: TopBarProps): JSX.Element {
+  const theme = useThemeState()
   return (
     <header className="top-bar">
       <div className="top-bar__left">
@@ -285,11 +299,12 @@ export function TopBar({
         <button
           type="button"
           className="top-bar__button top-bar__button--icon"
-          aria-label={TEXT.topBar.settings}
-          aria-expanded={settingsOpen}
-          onClick={onToggleSettings}
+          aria-label={TEXT.settings.theme.label}
+          onClick={() => {
+            theme.setChoice(theme.state.theme === 'dark' ? 'light' : 'dark')
+          }}
         >
-          <CogIcon />
+          {theme.state.theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </button>
       </div>
     </header>
