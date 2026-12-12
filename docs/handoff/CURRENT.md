@@ -178,6 +178,21 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The hosted mode has physical organization stores** (2026-12-12, PR #278
+  -> `286d2c4a`): a hosted root holds one SQLite store per organization,
+  created and migrated on first use; every tenant route resolves its store
+  from the signed-in account's organization, never from a parameter, and two
+  organizations cannot read each other's projects or conversations
+  (witnesses, mutation-checked). `labcairn hosted adopt` copies a local
+  workspace into the hosted root with count and digest checks, conflict
+  refusals and a safe re-run. Networking is environment-driven
+  (`LABCAIRN_HOSTED_ROOT` / `LABCAIRN_DOMAIN` / `LABCAIRN_TLS_MODE` /
+  `LABCAIRN_ALLOWED_ORIGINS`) with startup validation; hosted cookies are
+  `Secure` / `HttpOnly` / `SameSite=Strict`; the local single-workspace mode
+  is unchanged. Deferred: the richer multi-project home, hosted claim
+  extraction (`claim_extraction_no_provider`) and the real deployment.
+  Witness ledger `46227028` -> `286d2c4a`: 35 added, none lost. The shard
+  costs are re-measured from the main run after this merge.
 - **The model registry was walked on a live service** (2026-12-12, PR #277
   -> `46227028`): `GET /models` served the five agreed fields with no base URL
   or key; the picker read it by display name with availability; two turns on
