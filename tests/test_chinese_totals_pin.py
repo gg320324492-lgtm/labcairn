@@ -213,6 +213,8 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     # menu labels in the walk.
     "docs/acceptance/review-routes-live-answers-2026-12-06.md": 44,
     "docs/acceptance/shell-theme-publishing-2026-12-06.md": 89,
+    # Measured on 2026-12-13, after the top-bar theme toggle's record.
+    "docs/acceptance/top-bar-theme-toggle-2026-12-13.md": 22,
 }
 
 
