@@ -2,10 +2,12 @@
  * 应用并导出 — the apply screen.
  *
  * **The one subject is what this round will produce, and what it produced.**
- * The heading carries one sentence about what applying would do, and the
- * one action; under it are the changes that would be written and the four
- * deliverables. The whole page fits the work area at the window's first
- * size, before the apply and after it.
+ * The data-source strip says whose answer the page stands on before any
+ * count is drawn; the heading carries the phase's eyebrow, one sentence
+ * about what applying would do, and the one action. Under it are two
+ * columns: the changes that would be written on the left, the four
+ * deliverables and the quality checks on the right. The whole page fits the
+ * work area at the window's first size, before the apply and after it.
  *
  * **The preview comes first, and the apply waits for it.** Before anything is
  * written, the screen measures the round — how many suggestions stand
@@ -39,6 +41,8 @@ import type {
 } from '../api/generated'
 import { describeError } from '../api/client'
 import type { ApiError } from '../api/client'
+import { Icon } from '../accounts/Icons'
+import type { IconName } from '../accounts/Icons'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
 import type { ReviewRound } from '../app/useReviewRound'
@@ -57,6 +61,15 @@ import { FIXTURE_APPLY_ROUND } from './deliveryRound'
 import type { ReviewOpinion } from './reviewContract'
 import { rewriteDiff, standingVerdict, suggestionSource } from './reviewDeskModel'
 import type { DeskAction } from './reviewDeskModel'
+
+/**
+ * The length past which a change folds to eight lines.
+ *
+ * The design's own number (`docs/design/ui-spec-2026-12-05.md` §4.4): a
+ * paragraph of more than 180 characters is longer than the eye can take in
+ * beside the four deliverables, so its body folds and 展开整段 opens it.
+ */
+const FOLD_AFTER = 180
 
 /** What one round's commit did, as the screen's own record of it. */
 interface ApplyOutcome {
@@ -151,9 +164,9 @@ function QualityPanel({
     | { readonly kind: 'failed'; readonly message: string }
 }): JSX.Element {
   return (
-    <section className="apply-screen__card" role="region" aria-label={TEXT.apply.quality}>
-      <header className="apply-screen__card-head">
-        <h2 className="apply-screen__card-title">{TEXT.apply.quality}</h2>
+    <section className="apply-screen__panel" role="region" aria-label={TEXT.apply.quality}>
+      <header className="apply-screen__panel-head">
+        <h2 className="apply-screen__panel-title">{TEXT.apply.quality}</h2>
       </header>
       {state.kind === 'pending' ? (
         <p className="apply-screen__status" role="status">
@@ -181,14 +194,6 @@ function QualityPanel({
 /**
  * What the screen says about the service's refusal.
  *
- * **The code is drawn beside the message, because the code is what a reader
- * branches on.** The service's refusal carries two fields — a
- * machine-readable reason and a message for a person — and the workbench
- * draws both everywhere else it draws a refusal. The apply banner was the
- * one place that kept only the message, so a reader who had to tell
- * "nothing stands for this round" from "the round was cancelled" could not
- * do it from the banner.
- *
  * **The shape is the tree's: `reason — message`.** Not a new vocabulary for
  * one surface, but the spelling the other refusals already use.
  */
@@ -202,65 +207,127 @@ function deliverableKind(kind: string): { readonly name: string; readonly use: s
   return known ?? { name: kind, use: '' }
 }
 
-/** One deliverable's row: what it is, what it is for, its state and its export. */
+/** The drawing each deliverable's card carries. */
+const DELIVERABLE_ICONS: Readonly<Record<string, IconName>> = {
+  marked: 'pen',
+  clean: 'file',
+  response_table: 'chat',
+  quality_report: 'shield',
+}
+
+/**
+ * One deliverable's card: its icon, name, purpose, state and export.
+ *
+ * **An export leaves a state, not a flash.** The card keeps 已导出 and its
+ * button becomes 再次导出; before the round is applied the four cards say
+ * 待生成 and carry no button, because there is nothing to export yet.
+ */
 function DeliverableRow({
+  kind,
   deliverable,
+  expected,
   outputVersionId,
   onDownload,
   busy,
 }: {
-  readonly deliverable: DeliverableFileWire
-  readonly outputVersionId: string
+  readonly kind: DeliverableFileWire['kind']
+  readonly deliverable: DeliverableFileWire | undefined
+  /** Whether the round is applied, so the four files are expected to exist. */
+  readonly expected: boolean
+  readonly outputVersionId: string | null
   readonly onDownload: (deliverable: DeliverableFileWire) => void
   readonly busy: boolean
 }): JSX.Element {
   const [saved, setSaved] = useState(false)
-  const kind = deliverableKind(deliverable.kind)
+  const label = deliverableKind(kind)
+  const missing = expected && deliverable === undefined
+  const state = missing
+    ? 'missing'
+    : saved
+      ? 'exported'
+      : deliverable === undefined
+        ? 'pending'
+        : 'ready'
   return (
-    <li className="apply-screen__deliverable" data-deliverable-kind={deliverable.kind}>
-      <span className="apply-screen__deliverable-name">{kind.name}</span>
-      <span className="apply-screen__deliverable-use">{kind.use}</span>
-      <span className="apply-screen__deliverable-meta">
-        <code>{deliverable.relative_path}</code> · {TEXT.apply.bytes(deliverable.size_bytes)} ·
-        sha256 {deliverable.sha256.slice(0, 12)}… · <code>{outputVersionId}</code>
+    <li
+      className={cx(
+        'apply-screen__deliverable',
+        deliverable === undefined && 'apply-screen__deliverable--pending',
+        missing && 'apply-screen__deliverable--missing',
+      )}
+      data-deliverable-kind={kind}
+      data-state={state}
+    >
+      <span className="apply-screen__deliverable-icon" aria-hidden="true">
+        <Icon name={DELIVERABLE_ICONS[kind] ?? 'file'} />
       </span>
-      {/* An export leaves a state, not a flash: the row keeps 已导出 and the
-          button becomes 再次导出. */}
-      <span
-        className={cx(
-          'apply-screen__deliverable-state',
-          saved && 'apply-screen__deliverable-state--exported',
+      <div className="apply-screen__deliverable-body">
+        <div className="apply-screen__deliverable-line">
+          <span className="apply-screen__deliverable-name">{label.name}</span>
+          {missing ? null : (
+            <span
+              className={cx(
+                'apply-screen__deliverable-state',
+                saved && 'apply-screen__deliverable-state--exported',
+              )}
+            >
+              {saved
+                ? TEXT.apply.exported
+                : deliverable === undefined
+                  ? TEXT.apply.toGenerate
+                  : TEXT.apply.toExport}
+            </span>
+          )}
+        </div>
+        <span className="apply-screen__deliverable-use">{label.use}</span>
+        {missing ? (
+          <span className="apply-screen__deliverable-missing-text">
+            {TEXT.apply.missing(label.name)}
+          </span>
+        ) : null}
+        {deliverable === undefined ? null : (
+          <>
+            <span className="apply-screen__deliverable-meta">
+              <code>{deliverable.relative_path}</code>
+              {` · ${TEXT.apply.bytes(deliverable.size_bytes)} · ` +
+                `sha256 ${deliverable.sha256.slice(0, 12)}…`}
+              {outputVersionId === null ? null : (
+                <>
+                  {' · '}
+                  <code>{outputVersionId}</code>
+                </>
+              )}
+            </span>
+            <button
+              type="button"
+              className="button apply-screen__export"
+              disabled={busy}
+              onClick={() => {
+                onDownload(deliverable)
+                setSaved(true)
+              }}
+            >
+              {busy ? '…' : saved ? TEXT.apply.exportAgain : TEXT.apply.export}
+            </button>
+          </>
         )}
-      >
-        {saved ? TEXT.apply.exported : TEXT.apply.toExport}
-      </span>
-      <button
-        type="button"
-        className="button"
-        disabled={busy}
-        onClick={() => {
-          onDownload(deliverable)
-          setSaved(true)
-        }}
-      >
-        {busy ? '…' : saved ? TEXT.apply.exportAgain : TEXT.apply.export}
-      </button>
+      </div>
     </li>
   )
 }
 
 /**
- * The note that says whose answer the screen is drawing.
+ * The strip that says whose answer the screen is drawing.
  *
- * **A refusal is its own case, not a fixture.** The note's job is to tell a
+ * **A refusal is its own case, not a fixture.** The strip's job is to tell a
  * reader whether the numbers on the screen are the workspace's or the
- * sample's. When the service *refused*, the screen is drawing neither — it
- * is drawing the service's refusal — and saying "Fixture data" there would
- * be a note that answers a question nobody asked and hides the one that
- * was. So the refusal is named, and the sample is named only for the
- * panels the service has not answered.
+ * sample's, before any count is read. When the service *refused*, the screen
+ * is drawing neither — it is drawing the service's refusal — and saying
+ * "sample data" there would be a note that answers a question nobody asked
+ * and hides the one that was. The rule for which line stands is the client's
+ * own, unchanged; the strip only draws it.
  */
-function DataSourceNote({
+function SourceStrip({
   previewFromService,
   deliverablesFromService,
   previewRefused,
@@ -273,46 +340,58 @@ function DataSourceNote({
   readonly round: ApplyRound
   readonly roundFromService: boolean
 }): JSX.Element {
+  let tone: 'refused' | 'live' | 'sample' = 'sample'
+  let text: string
   if (previewRefused) {
-    return (
-      <p className="panel__note delivery__fixture-note" role="note">
-        {TEXT.apply.dataSource.refused(
-          round.projectId,
-          round.inputVersionId,
-          FIXTURE_APPLY_ROUND.projectId,
-          FIXTURE_APPLY_ROUND.inputVersionId,
-        )}
-      </p>
+    tone = 'refused'
+    text = TEXT.apply.dataSource.refused(
+      round.projectId,
+      round.inputVersionId,
+      FIXTURE_APPLY_ROUND.projectId,
+      FIXTURE_APPLY_ROUND.inputVersionId,
     )
-  }
-  if (previewFromService && deliverablesFromService) {
-    return (
-      <p className="panel__note delivery__fixture-note" role="note">
-        {TEXT.apply.dataSource.live(round.projectId, round.inputVersionId)}
-      </p>
+  } else if (previewFromService && deliverablesFromService) {
+    tone = 'live'
+    text = TEXT.apply.dataSource.live(round.projectId, round.inputVersionId)
+  } else if (roundFromService) {
+    text = TEXT.apply.dataSource.namedButSample(
+      round.projectId,
+      round.inputVersionId,
+      FIXTURE_APPLY_ROUND.projectId,
+      FIXTURE_APPLY_ROUND.inputVersionId,
     )
+  } else {
+    text = TEXT.apply.dataSource.sample(round.projectId, round.inputVersionId)
   }
-  if (roundFromService) {
-    return (
-      <p className="panel__note delivery__fixture-note" role="note">
-        {TEXT.apply.dataSource.namedButSample(
-          round.projectId,
-          round.inputVersionId,
-          FIXTURE_APPLY_ROUND.projectId,
-          FIXTURE_APPLY_ROUND.inputVersionId,
-        )}
-      </p>
-    )
-  }
+  // The design's lead is the word before the colon, set in the strong ink;
+  // the sentence after it keeps the body ink. A refusal names itself in the
+  // sentence, so it keeps one voice.
+  const colon = text.indexOf('：')
+  const lead = colon === -1 ? null : text.slice(0, colon)
   return (
-    <p className="panel__note delivery__fixture-note" role="note">
-      {TEXT.apply.dataSource.sample(round.projectId, round.inputVersionId)}
-    </p>
+    <section
+      className="apply-screen__source"
+      data-tone={tone}
+      role="note"
+      aria-label={TEXT.apply.label}
+    >
+      <Icon name="database" />
+      <p className="apply-screen__source-text">
+        {lead === null ? (
+          text
+        ) : (
+          <>
+            <strong className="apply-screen__source-lead">{lead}</strong>
+            {text.slice(colon + 1)}
+          </>
+        )}
+      </p>
+    </section>
   )
 }
 
 /** One change the apply would write, marked the way the review screen marks a rewrite. */
-function ChangeRow({
+function ChangeCard({
   edit,
   opinion,
   actions,
@@ -325,34 +404,35 @@ function ChangeRow({
   const whole = verdict?.verdict === 'accepted'
   const part = verdict?.verdict === 'partly_accepted'
   const source = suggestionSource(edit.author)
+  const [open, setOpen] = useState(false)
+  const foldable = Math.max(edit.old_text.length, edit.new_text.length) > FOLD_AFTER
+  const folded = foldable && !open
   return (
     <li className="apply-screen__change" data-feedback-id={edit.feedback_id}>
-      <span className="apply-screen__change-place">{TEXT.apply.paragraph(edit.paragraph)}</span>
-      {whole || part ? (
-        <span
-          className={cx(
-            'apply-screen__change-part',
-            whole ? 'apply-screen__change-part--whole' : 'apply-screen__change-part--part',
-          )}
-        >
-          {whole ? TEXT.apply.whole : TEXT.apply.part}
-        </span>
-      ) : null}
-      {source !== 'unknown' ? (
-        <span
-          className={cx(
-            'apply-screen__source',
-            source === 'external'
-              ? 'apply-screen__source--external'
-              : 'apply-screen__source--placeholder',
-          )}
-        >
-          {source === 'external' ? TEXT.review.sourceExternal : TEXT.review.sourcePlaceholder}
-        </span>
-      ) : null}
+      <header className="apply-screen__change-head">
+        <span className="apply-screen__change-place">{TEXT.apply.paragraph(edit.paragraph)}</span>
+        {whole || part ? (
+          <span
+            className={cx(
+              'apply-screen__badge',
+              whole ? 'apply-screen__badge--whole' : 'apply-screen__badge--part',
+            )}
+          >
+            {whole ? TEXT.apply.whole : TEXT.apply.part}
+          </span>
+        ) : null}
+        {source !== 'unknown' ? (
+          <span className="apply-screen__badge apply-screen__badge--source">
+            {source === 'external' ? TEXT.review.sourceExternal : TEXT.review.sourcePlaceholder}
+          </span>
+        ) : null}
+      </header>
       {/* An addition has no old text and a deletion has no new text; both are
           read from the wire, so each is marked as what it is. */}
-      <p className="apply-screen__change-text">
+      <p
+        className={cx('apply-screen__change-text', folded && 'apply-screen__change-text--folded')}
+        data-folded={folded}
+      >
         {rewriteDiff(edit.old_text, edit.new_text).map((run, position) =>
           run.kind === 'removed' ? (
             <del key={position} className="apply-screen__removed">
@@ -367,6 +447,18 @@ function ChangeRow({
           ),
         )}
       </p>
+      {foldable ? (
+        <button
+          type="button"
+          className="apply-screen__link apply-screen__fold"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen((wasOpen) => !wasOpen)
+          }}
+        >
+          {open ? TEXT.apply.collapse : TEXT.apply.expand}
+        </button>
+      ) : null}
     </li>
   )
 }
@@ -451,18 +543,20 @@ export function DeliveryCenterView({
           // **The preview's refusal is the service's answer, and it is drawn
           // in the preview's own place rather than under the fixture.** The
           // preview used to fall back to the sample whatever the service
-          // said, so the screen drew the sample's counts beside a note
-          // saying the service had not answered — where the truth was that
-          // the service answered and declined. The service's own preview
-          // refuses a round nobody reviewed, so this is the answer it gives;
-          // the reason code is drawn with the message, like every other
-          // refusal the workbench draws.
+          // said, so the screen drew the sample's counts beside a note saying
+          // the service had not answered — where the truth was that the
+          // service answered and declined.
           setPreview({ kind: 'refused', refusal: describeError(error) })
         })
         .finally(() => {
           setPreviewLoading(false)
         })
+
       if (dossierArtifactId !== null) {
+        // **The deliverables are the closed binding's, and the fallback is
+        // labelled.** The fixture is what a service that is not there leaves
+        // standing; the strip above says so. A refusal, by contrast, is not an
+        // absence and travels as its own answer.
         void readDeliverables(round.projectId, dossierArtifactId)
           .then((read) => {
             setExport(read.data)
@@ -537,18 +631,17 @@ export function DeliveryCenterView({
       .catch((error: unknown) => {
         // **A cancelled round is a state, not a failure.** The service's
         // `apply_cancelled` refusal is the round stopping where the operator
-        // asked it to — nothing further published, unspent approvals still
-        // granted — so the screen says that in its own voice instead of
-        // filing it under "the service refused that".
+        // asked it to — nothing further was published — and drawing it in
+        // the danger colour would call a deliberate stop an error. Its
+        // sibling, a plain refusal, keeps the danger colour and the
+        // `reason — message` shape: the refusal carries two fields, and a
+        // reader has to tell "nothing stands for this round" from any other
+        // refusal.
         const described = describeError(error)
         if (described.reason === 'apply_cancelled') {
           setCancelledRound(true)
           setRefusal(null)
         } else {
-          // **The reason code is drawn with the message.** The service's
-          // refusal carries two fields, and the banner used to keep only the
-          // one a person reads — so a reader who had to tell "nothing stands
-          // for this round" from any other refusal could not, from here.
           setRefusal(described)
         }
       })
@@ -615,17 +708,34 @@ export function DeliveryCenterView({
   const sentence = applying
     ? TEXT.apply.applying
     : outcome !== null
-      ? `已写入 ${outcome.appliedCount} 处修改，输出版本 ${outcome.outputVersionId}。${left}`
+      ? outcome.appliedCount === 0
+        ? `${TEXT.apply.noChanges}${left}`
+        : `已写入 ${outcome.appliedCount} 处修改，输出版本 ${outcome.outputVersionId}。${left}`
       : preview.kind === 'refused'
         ? `${TEXT.apply.previewRefused}${refusalText(preview.refusal)}`
         : previewLoading || measured === null
           ? TEXT.apply.measuring
-          : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
+          : measured.applied === 0
+            ? // **A count of zero is not drawn** (`docs/design/ui-spec-2026-12-05.md`
+              // §4.4): the sentence says there is nothing to write, and names
+              // the opinions that remain instead of a count of no changes.
+              left || TEXT.apply.noChanges
+            : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
+  const folded = applied && !changesOpen
 
   return (
     <section className="apply-screen" aria-label={TEXT.apply.label}>
+      <SourceStrip
+        previewFromService={preview.kind === 'measured' && preview.fromService}
+        deliverablesFromService={exportFromService === true}
+        previewRefused={preview.kind === 'refused'}
+        round={round}
+        roundFromService={reviewRound.roundFromService === true}
+      />
+
       <header className="apply-screen__head">
         <div className="apply-screen__heading">
+          <p className="apply-screen__eyebrow">{TEXT.apply.eyebrow}</p>
           <h1 className="apply-screen__title">{TEXT.apply.label}</h1>
           <p className="apply-screen__sentence" role="status">
             {sentence}
@@ -665,6 +775,7 @@ export function DeliveryCenterView({
               onClick={onApply}
             >
               {TEXT.apply.apply}
+              <Icon name="send" />
             </button>
           )}
         </div>
@@ -687,134 +798,115 @@ export function DeliveryCenterView({
         </p>
       ) : null}
 
-      {preview.kind === 'refused' ? (
-        <section
-          className="apply-screen__card apply-screen__card--refused"
-          role="region"
-          aria-label={TEXT.apply.preview}
-          data-refused="true"
-        >
-          <p className="apply-screen__refusal" role="alert">
-            {TEXT.apply.previewRefused}
-            {refusalText(preview.refusal)}
-          </p>
-        </section>
-      ) : (
-        <section
-          className="apply-screen__card"
-          role="region"
-          aria-label={applied ? TEXT.apply.written : TEXT.apply.preview}
-          data-applied={preview.preview.applied}
-          data-pending={preview.preview.pending}
-          data-rejected={preview.preview.rejected}
-        >
-          <header className="apply-screen__card-head">
-            <h2 className="apply-screen__card-title">
-              {applied ? TEXT.apply.written : TEXT.apply.preview}
-            </h2>
-            {applied ? (
-              <button
-                type="button"
-                className="apply-screen__link"
-                aria-expanded={changesOpen}
-                onClick={() => {
-                  setChangesOpen((open) => !open)
-                }}
-              >
-                {changesOpen ? TEXT.apply.hideChanges : TEXT.apply.showChanges}
-              </button>
-            ) : null}
-          </header>
-          {/* After the apply the reader's next act is exporting, so the list
-              folds into its own head and stays one click away. */}
-          {applied && !changesOpen ? null : preview.preview.edits.length === 0 ? (
-            <p className="apply-screen__status">{TEXT.apply.noChanges}</p>
-          ) : (
-            <ul className="apply-screen__changes">
-              {preview.preview.edits.map((edit) => (
-                <ChangeRow
-                  key={edit.feedback_id}
-                  edit={edit}
-                  opinion={reviewRound.opinions.opinions.find(
-                    (opinion) => opinion.feedback_id === edit.feedback_id,
-                  )}
-                  actions={reviewRound.actions}
-                />
-              ))}
-            </ul>
-          )}
-          {applied && !changesOpen ? null : (
-            <>
-              {!applied && (preview.preview.pending > 0 || preview.preview.rejected > 0) ? (
-                <button type="button" className="apply-screen__link" onClick={onOpenReview}>
-                  {TEXT.apply.backToReview}
+      <div className="apply-screen__columns">
+        {preview.kind === 'refused' ? (
+          <section
+            className="apply-screen__panel apply-screen__panel--refused"
+            role="region"
+            aria-label={TEXT.apply.preview}
+            data-refused="true"
+          >
+            <header className="apply-screen__panel-head">
+              <h2 className="apply-screen__panel-title">{TEXT.apply.preview}</h2>
+            </header>
+            <p className="apply-screen__refusal" role="alert">
+              {TEXT.apply.previewRefused}
+              {refusalText(preview.refusal)}
+            </p>
+          </section>
+        ) : (
+          <section
+            className="apply-screen__panel"
+            role="region"
+            aria-label={applied ? TEXT.apply.written : TEXT.apply.preview}
+            data-applied={preview.preview.applied}
+            data-pending={preview.preview.pending}
+            data-rejected={preview.preview.rejected}
+          >
+            <header className="apply-screen__panel-head">
+              <h2 className="apply-screen__panel-title">
+                {applied ? TEXT.apply.written : TEXT.apply.preview}
+              </h2>
+              {applied ? (
+                <button
+                  type="button"
+                  className="apply-screen__link"
+                  aria-expanded={changesOpen}
+                  onClick={() => {
+                    setChangesOpen((open) => !open)
+                  }}
+                >
+                  {changesOpen ? TEXT.apply.hideChanges : TEXT.apply.showChanges}
                 </button>
               ) : null}
-              <p className="apply-screen__digests">
-                <code>{preview.preview.marked_sha256.slice(0, 12)}…</code> ·{' '}
-                <code>{preview.preview.clean_sha256.slice(0, 12)}…</code>
-              </p>
-            </>
-          )}
-        </section>
-      )}
+            </header>
+            {/* After the apply the reader's next act is exporting, so the list
+                folds into its own head and stays one click away. */}
+            {folded ? null : preview.preview.edits.length === 0 ? (
+              <div className="apply-screen__empty" data-empty="true">
+                <span className="apply-screen__empty-mark" aria-hidden="true">
+                  <Icon name="check" />
+                </span>
+                <p className="apply-screen__empty-text">{TEXT.apply.noChanges}</p>
+              </div>
+            ) : (
+              <ul className="apply-screen__changes">
+                {preview.preview.edits.map((edit) => (
+                  <ChangeCard
+                    key={edit.feedback_id}
+                    edit={edit}
+                    opinion={reviewRound.opinions.opinions.find(
+                      (opinion) => opinion.feedback_id === edit.feedback_id,
+                    )}
+                    actions={reviewRound.actions}
+                  />
+                ))}
+              </ul>
+            )}
+            {folded ? null : (
+              <>
+                {!applied && (preview.preview.pending > 0 || preview.preview.rejected > 0) ? (
+                  <button type="button" className="apply-screen__link" onClick={onOpenReview}>
+                    {TEXT.apply.backToReview}
+                  </button>
+                ) : null}
+                <p className="apply-screen__digests">
+                  <code>{preview.preview.marked_sha256.slice(0, 12)}…</code> ·{' '}
+                  <code>{preview.preview.clean_sha256.slice(0, 12)}…</code>
+                </p>
+              </>
+            )}
+          </section>
+        )}
 
-      <section className="apply-screen__card" role="region" aria-label={TEXT.apply.deliverables}>
-        <header className="apply-screen__card-head">
-          <h2 className="apply-screen__card-title">{TEXT.apply.deliverables}</h2>
-        </header>
-        {export_ === null ? (
-          <>
-            <p className="apply-screen__status">{TEXT.apply.willProduce}</p>
-            <ul className="apply-screen__kinds">
+        <div className="apply-screen__side">
+          <section
+            className="apply-screen__panel apply-screen__panel--deliverables"
+            role="region"
+            aria-label={TEXT.apply.deliverables}
+          >
+            <header className="apply-screen__panel-head">
+              <h2 className="apply-screen__panel-title">{TEXT.apply.deliverables}</h2>
+            </header>
+            <p className="apply-screen__panel-lead">{TEXT.apply.willProduce}</p>
+            <ul className="apply-screen__deliverables">
               {DELIVERABLE_KINDS.map((kind) => (
-                <li key={kind}>
-                  <span className="apply-screen__deliverable-name">
-                    {deliverableKind(kind).name}
-                  </span>
-                  <span className="apply-screen__deliverable-use">{deliverableKind(kind).use}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <ul className="apply-screen__deliverables">
-            {DELIVERABLE_KINDS.map((kind) => {
-              const deliverable = export_.deliverables.find((file) => file.kind === kind)
-              if (deliverable === undefined) {
-                return (
-                  <li
-                    className="apply-screen__deliverable apply-screen__deliverable--missing"
-                    data-deliverable-kind={kind}
-                    key={kind}
-                  >
-                    {TEXT.apply.missing(deliverableKind(kind).name)}
-                  </li>
-                )
-              }
-              return (
                 <DeliverableRow
                   key={kind}
-                  deliverable={deliverable}
-                  outputVersionId={export_.output_version_id}
+                  kind={kind}
+                  deliverable={export_?.deliverables.find((file) => file.kind === kind)}
+                  expected={export_ !== null}
+                  outputVersionId={export_?.output_version_id ?? null}
                   onDownload={onDownload}
                   busy={downloadingKind === kind}
                 />
-              )
-            })}
-          </ul>
-        )}
-      </section>
+              ))}
+            </ul>
+          </section>
 
-      {quality.kind === 'idle' ? null : <QualityPanel state={quality} />}
-
-      <DataSourceNote
-        previewFromService={preview.kind === 'measured' && preview.fromService}
-        deliverablesFromService={exportFromService === true}
-        previewRefused={preview.kind === 'refused'}
-        round={round}
-        roundFromService={reviewRound.roundFromService === true}
-      />
+          {quality.kind === 'idle' ? null : <QualityPanel state={quality} />}
+        </div>
+      </div>
     </section>
   )
 }

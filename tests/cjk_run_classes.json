@@ -5550,6 +5550,96 @@
     ]
    ]
   },
+  "docs/acceptance/delivery-center-rebuild-2026-12-12.md": {
+   "reason": "the rebuild record, quoting the interface's own strings as evidence",
+   "runs": [
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "59eb8d03efea0057",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "fe1b3f5c0ecc24f2",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "93a3a75ce521ecae",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "2cd0f3be8738a86c",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "a149ec67ffd6656b",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "f4b82961b974aa6b",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "2d485fb25507730c",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "65da7439f63bab3c",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "49933a1953501c0a",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "ed1940723dbd358d",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "8f822c358e757f68",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "e7ffc34d2720e78c",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "49933a1953501c0a",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "49933a1953501c0a",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/acceptance/electron-install-drill-2026-12-05.md": {
    "reason": "the installed shell's Chinese menu and status labels, quoted as drill evidence",
    "runs": [
@@ -15479,6 +15569,16 @@
      "product-vocabulary"
     ],
     [
+     "59eb8d03efea0057",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "fe1b3f5c0ecc24f2",
+     5,
+     "product-vocabulary"
+    ],
+    [
      "4c60d4b58f8de0bb",
      13,
      "product-vocabulary"
@@ -15669,6 +15769,16 @@
      "product-vocabulary"
     ],
     [
+     "2d485fb25507730c",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "65da7439f63bab3c",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "1d402f0c4aa77794",
      4,
      "product-vocabulary"
@@ -15711,6 +15821,11 @@
     [
      "6be8e87d65fda970",
      10,
+     "product-vocabulary"
+    ],
+    [
+     "49933a1953501c0a",
+     3,
      "product-vocabulary"
     ],
     [
@@ -20752,6 +20867,16 @@
      "93a3a75ce521ecae",
      5,
      "product-vocabulary"
+    ],
+    [
+     "2d485fb25507730c",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "49933a1953501c0a",
+     3,
+     "product-vocabulary"
     ]
    ]
   },
@@ -20834,6 +20959,26 @@
      "product-vocabulary"
     ],
     [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "1ffeef28714ce852",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "e7ffc34d2720e78c",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "34ee554a469c80c2",
+     1,
+     "product-vocabulary"
+    ],
+    [
      "1ffeef28714ce852",
      4,
      "product-vocabulary"
@@ -20841,11 +20986,6 @@
     [
      "577a856ff233a9da",
      12,
-     "product-vocabulary"
-    ],
-    [
-     "1ffeef28714ce852",
-     4,
      "product-vocabulary"
     ],
     [
@@ -20914,6 +21054,11 @@
      "product-vocabulary"
     ],
     [
+     "2d485fb25507730c",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "ed1940723dbd358d",
      3,
      "product-vocabulary"
@@ -20921,6 +21066,11 @@
     [
      "8f822c358e757f68",
      4,
+     "product-vocabulary"
+    ],
+    [
+     "49933a1953501c0a",
+     3,
      "product-vocabulary"
     ],
     [
@@ -21415,16 +21565,6 @@
    "runs": [
     [
      "8aeaa0398dc91606",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "1ffeef28714ce852",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "1ffeef28714ce852",
      4,
      "product-vocabulary"
     ],

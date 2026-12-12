@@ -1,20 +1,84 @@
 /* 应用并导出 — the apply screen.
  *
- * A heading with one sentence and the one action, the changes the round
- * would write, the four deliverables, and the quality checks once the round
- * is applied. The whole page fits the work area at the window's first size,
- * before the apply and after it.
+ * The approved design draws it on the warm palette: a data-source strip
+ * before any count, the phase's eyebrow and one action over two columns —
+ * the changes the round would write on the left, the four deliverables and
+ * the quality checks on the right. The change cards mark additions with a
+ * green underline and deletions with a red strike; a long paragraph folds
+ * to eight lines. The whole page fits the work area at the window's first
+ * size, before the apply and after it.
  */
 
 .apply-screen {
-  max-width: 960px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: var(--labcairn-space-7) var(--labcairn-space-6) var(--labcairn-space-8);
+  padding: var(--labcairn-space-8) var(--labcairn-space-7) var(--labcairn-space-9);
+  color: var(--accounts-ink);
+  font-family:
+    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
+    'Hiragino Sans GB', 'Noto Sans CJK SC', system-ui, sans-serif;
+  font-size: var(--labcairn-text-ui);
+  line-height: 1.55;
 }
+
+.apply-screen p {
+  margin: 0;
+}
+
+.apply-screen button {
+  font-family: inherit;
+}
+
+/* --- The data-source strip ------------------------------------------------ */
+
+/* Whose answer the page is drawing, before any count is read. The strip's
+ * tone carries the distinction: the sample is amber, the service's own
+ * answer is neutral, and a refusal is the danger colour. */
+.apply-screen__source {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--labcairn-space-3);
+  margin-bottom: var(--labcairn-space-6);
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: 1px solid var(--accounts-warn-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
+  font-size: var(--labcairn-text-caption);
+  line-height: 1.55;
+}
+
+.apply-screen__source .icon {
+  margin-top: var(--labcairn-space-2);
+}
+
+.apply-screen__source[data-tone='live'] {
+  border-color: var(--accounts-line);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink-3);
+}
+
+.apply-screen__source[data-tone='refused'] {
+  border-color: var(--accounts-danger-line);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
+}
+
+.apply-screen__source-text {
+  min-width: 0;
+}
+
+.apply-screen__source-lead {
+  margin-right: 0.15em;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* --- The heading ---------------------------------------------------------- */
 
 .apply-screen__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--labcairn-space-6);
   margin-bottom: var(--labcairn-space-5);
@@ -24,13 +88,24 @@
   min-width: 0;
 }
 
+.apply-screen__eyebrow {
+  margin-bottom: var(--labcairn-space-2);
+  color: var(--accounts-accent-ink);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .apply-screen__title {
-  font-size: var(--labcairn-text-screen);
+  margin: 0;
+  font-size: var(--labcairn-text-xl);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .apply-screen__sentence {
   margin-top: var(--labcairn-space-2);
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-md);
 }
 
@@ -43,33 +118,36 @@
 
 /* The one action, beside the sentence that says what it will do. */
 .apply-screen__primary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--labcairn-space-2);
   height: 42px;
-  padding: 0 var(--labcairn-space-7);
-  border: 1px solid var(--labcairn-ink);
+  padding: 0 var(--labcairn-space-6);
+  border: 1px solid var(--accounts-accent);
   border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-ink);
-  color: var(--labcairn-on-ink);
+  background: var(--accounts-accent);
+  color: var(--accounts-on-accent);
   font: inherit;
   font-size: var(--labcairn-text-body);
-  font-weight: var(--labcairn-weight-bold);
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--labcairn-duration-1) var(--labcairn-ease);
 }
 
 .apply-screen__primary:hover:not(:disabled) {
-  background: var(--labcairn-ink-2);
+  background: var(--accounts-accent-ink);
 }
 
 .apply-screen__primary:disabled {
-  border-color: var(--labcairn-line-2);
-  background: var(--labcairn-fill-2);
-  color: var(--labcairn-ink-3);
+  border-color: var(--accounts-line-2);
+  background: var(--accounts-fill-2);
+  color: var(--accounts-ink-3);
   cursor: not-allowed;
 }
 
 .apply-screen__version {
-  color: var(--labcairn-ink-3);
+  color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-caption);
 }
 
@@ -82,7 +160,7 @@
   height: 6px;
   overflow: hidden;
   border-radius: var(--labcairn-radius-pill);
-  background: var(--labcairn-fill-2);
+  background: var(--accounts-fill-2);
 }
 
 .apply-screen__progress::after {
@@ -90,7 +168,7 @@
   width: 40%;
   height: 100%;
   border-radius: var(--labcairn-radius-pill);
-  background: var(--labcairn-accent);
+  background: var(--accounts-accent);
   content: '';
   animation: apply-progress 1.2s var(--labcairn-ease) infinite;
 }
@@ -110,10 +188,10 @@
 .apply-screen__notice {
   margin-bottom: var(--labcairn-space-4);
   padding: var(--labcairn-space-3) var(--labcairn-space-4);
-  border: 1px solid var(--labcairn-danger-line);
+  border: 1px solid var(--accounts-danger-line);
   border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-danger-wash);
-  color: var(--labcairn-danger);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
   font-size: var(--labcairn-text-sm);
 }
 
@@ -121,34 +199,73 @@
  * not a failure: it is drawn in the waiting colour, not the danger one. */
 .apply-screen__cancelled,
 .apply-screen__notice {
-  border-color: var(--labcairn-warn-line);
-  background: var(--labcairn-warn-wash);
-  color: var(--labcairn-warn);
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
 }
 
-.apply-screen__card {
-  margin-bottom: var(--labcairn-space-5);
+/* --- The two columns ------------------------------------------------------ */
+
+/* The round's changes on the left, the deliverables and the checks on the
+ * right. A narrower window stacks them, the right column under the left. */
+.apply-screen__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr);
+  align-items: start;
+  gap: var(--labcairn-space-5);
+}
+
+.apply-screen__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-4);
+  min-width: 0;
+}
+
+@media (max-width: 56rem) {
+  .apply-screen__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.apply-screen__panel {
+  margin-bottom: var(--labcairn-space-4);
   padding: var(--labcairn-space-5) var(--labcairn-space-6);
-  border: 1px solid var(--labcairn-line);
-  border-radius: var(--labcairn-radius-md);
-  background: var(--labcairn-surface);
-  box-shadow: var(--labcairn-shadow-card);
+  border: 1px solid var(--accounts-line);
+  border-radius: 0.625rem;
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
+}
+
+.apply-screen__panel:last-child {
+  margin-bottom: 0;
+}
+
+.apply-screen__side .apply-screen__panel {
+  margin-bottom: 0;
 }
 
 /* A refused preview is drawn as a refusal, not as a measurement. */
-.apply-screen__card--refused {
-  border-color: var(--labcairn-warn-line);
-  background: var(--labcairn-warn-wash);
+.apply-screen__panel--refused {
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
 }
 
-.apply-screen__card--refused .apply-screen__refusal {
+/* The deliverables' panel is the right column: it carries the four rows and
+ * the quality checks, so its head keeps the same lead the changes' panel
+ * has and the rows fill it. */
+.apply-screen__panel--deliverables {
+  min-width: 0;
+}
+
+.apply-screen__panel--refused .apply-screen__refusal {
   margin-bottom: 0;
   padding: 0;
   border: 0;
   background: transparent;
 }
 
-.apply-screen__card-head {
+.apply-screen__panel-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -156,14 +273,23 @@
   margin-bottom: var(--labcairn-space-4);
 }
 
-.apply-screen__card-title {
+.apply-screen__panel-title {
+  margin: 0;
   font-size: var(--labcairn-text-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.apply-screen__panel-lead {
+  margin-bottom: var(--labcairn-space-4);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-md);
 }
 
 .apply-screen__link {
   border: 0;
   background: transparent;
-  color: var(--labcairn-accent-ink);
+  color: var(--accounts-accent-ink);
   font: inherit;
   font-size: var(--labcairn-text-sm);
   text-decoration: underline;
@@ -172,193 +298,273 @@
 }
 
 .apply-screen__status {
-  color: var(--labcairn-ink-2);
+  color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-sm);
 }
 
 /* --- The changes the round would write -------------------------------------- */
 
-/* The list scrolls inside its own card, so a round with many changes does
- * not push the deliverables off the page. */
 .apply-screen__changes {
-  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-4);
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
 .apply-screen__change {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--labcairn-space-2) var(--labcairn-space-3);
-  padding: var(--labcairn-space-3) 0;
-  border-top: 1px solid var(--labcairn-line);
+  padding: var(--labcairn-space-4) var(--labcairn-space-4) var(--labcairn-space-3);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--accounts-fill);
 }
 
-.apply-screen__change:first-child {
-  border-top: none;
+.apply-screen__change-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+  margin-bottom: var(--labcairn-space-3);
 }
 
 .apply-screen__change-place {
-  color: var(--labcairn-ink-3);
-  font-size: var(--labcairn-text-caption);
+  margin-right: var(--labcairn-space-1);
+  font-size: var(--labcairn-text-md);
+  font-weight: 700;
 }
 
-/* Whether the change was accepted whole or in part, in words. */
-.apply-screen__change-part {
-  padding: 0 var(--labcairn-space-2);
-  border: 1px solid var(--labcairn-ok-line);
+/* Whether the change was accepted whole or in part, and where it came from,
+ * in words. Colour follows the verdict, not the source: a source badge is a
+ * fact about the sentence, not about its standing. */
+.apply-screen__badge {
+  padding: var(--labcairn-space-1) var(--labcairn-space-2);
+  border: 1px solid var(--accounts-line-2);
   border-radius: var(--labcairn-radius-pill);
-  background: var(--labcairn-ok-wash);
-  color: var(--labcairn-ok);
-  font-size: var(--labcairn-text-caption);
+  font-size: var(--labcairn-text-fine);
   line-height: 1.6;
+  white-space: nowrap;
 }
 
-.apply-screen__change-part--whole {
-  border-color: var(--labcairn-ok-line);
+.apply-screen__badge--whole {
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
 }
 
-.apply-screen__change-part--part {
-  border-color: var(--labcairn-warn-line);
-  background: var(--labcairn-warn-wash);
-  color: var(--labcairn-warn);
+.apply-screen__badge--part {
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-warn);
 }
 
-.apply-screen__source {
-  padding: 0 var(--labcairn-space-2);
-  border: 1px solid var(--labcairn-line-2);
-  border-radius: var(--labcairn-radius-pill);
-  font-size: var(--labcairn-text-caption);
-  line-height: 1.6;
+.apply-screen__badge--source {
+  border-color: var(--accounts-accent-line);
+  color: var(--accounts-ink-2);
 }
 
-.apply-screen__source--external {
-  border-color: var(--labcairn-accent-line);
-  background: var(--labcairn-accent-wash);
-  color: var(--labcairn-accent-ink);
-}
-
-.apply-screen__source--placeholder {
-  border-color: var(--labcairn-warn-line);
-  background: var(--labcairn-warn-wash);
-  color: var(--labcairn-warn);
-}
-
-/* The change is marked the way the review screen marks a rewrite: struck
- * through for what is removed, underlined for what is added. */
 .apply-screen__change-text {
-  flex-basis: 100%;
-  font-size: var(--labcairn-text-body);
-  line-height: 1.7;
-  text-wrap: pretty;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-md);
+  line-height: 1.75;
+  -webkit-box-orient: vertical;
+}
+
+/* Eight lines is the design's fold; 展开整段 lifts it. */
+.apply-screen__change-text--folded {
+  -webkit-line-clamp: 8;
 }
 
 .apply-screen__removed {
-  background: var(--labcairn-danger-wash);
-  color: var(--labcairn-danger);
+  color: var(--accounts-danger);
   text-decoration: line-through;
 }
 
 .apply-screen__added {
-  background: var(--labcairn-ok-wash);
-  color: var(--labcairn-ok);
+  color: inherit;
   text-decoration: underline;
+  text-decoration-color: var(--accounts-ok);
+  text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
 
-.apply-screen__digests {
-  margin-top: var(--labcairn-space-3);
-  color: var(--labcairn-ink-3);
-  font-size: var(--labcairn-text-caption);
+.apply-screen__fold {
+  margin-top: var(--labcairn-space-2);
 }
 
-/* --- The four deliverables --------------------------------------------------- */
+.apply-screen__digests {
+  margin-top: var(--labcairn-space-4);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+}
 
-.apply-screen__kinds,
+/* The zero rule's empty treatment: a quiet block in the design's language,
+ * where the change cards would stand. The record names this as the choice
+ * made (`docs/acceptance/delivery-center-rebuild-2026-12-12.md`). */
+.apply-screen__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  padding: var(--labcairn-space-8) var(--labcairn-space-6);
+  border: 1px dashed var(--accounts-line-2);
+  border-radius: var(--labcairn-radius-md);
+  color: var(--accounts-ink-3);
+  text-align: center;
+}
+
+.apply-screen__empty-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
+  place-items: center;
+}
+
+.apply-screen__empty-text {
+  font-size: var(--labcairn-text-md);
+}
+
+/* --- The deliverables ------------------------------------------------------ */
+
 .apply-screen__deliverables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.apply-screen__kinds li {
-  display: flex;
-  gap: var(--labcairn-space-4);
-  padding: var(--labcairn-space-2) 0;
-}
-
 .apply-screen__deliverable {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: var(--labcairn-space-1) var(--labcairn-space-4);
-  padding: var(--labcairn-space-3) 0;
-  border-top: 1px solid var(--labcairn-line);
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: var(--labcairn-space-3);
+  padding: var(--labcairn-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--labcairn-radius-md);
+  background: var(--accounts-fill);
 }
 
-.apply-screen__deliverable:first-child {
-  border-top: none;
+.apply-screen__deliverable[data-state='exported'] {
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+}
+
+.apply-screen__deliverable--missing {
+  border-color: var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+}
+
+/* A deliverable that has not been applied yet carries no button and no
+ * version, so its rows sit quieter than a ready one's: the state badge is
+ * the only thing the reader can act on, and 待生成 says what the row is
+ * waiting for. */
+.apply-screen__deliverable--pending {
+  border-color: var(--accounts-line-2);
+}
+
+.apply-screen__deliverable--pending .apply-screen__deliverable-meta {
+  color: var(--accounts-ink-3);
+}
+
+.apply-screen__deliverable-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--labcairn-radius-md);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+  place-items: center;
+}
+
+.apply-screen__deliverable-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  min-width: 0;
+}
+
+.apply-screen__deliverable-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-2);
 }
 
 .apply-screen__deliverable-name {
-  font-weight: var(--labcairn-weight-bold);
+  font-size: var(--labcairn-text-md);
+  font-weight: 700;
 }
 
 .apply-screen__deliverable-use {
-  grid-column: 1;
-  color: var(--labcairn-ink-2);
-  font-size: var(--labcairn-text-sm);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-fine);
 }
 
 .apply-screen__deliverable-meta {
-  grid-column: 1;
-  color: var(--labcairn-ink-3);
-  font-size: var(--labcairn-text-caption);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apply-screen__deliverable-missing-text {
+  color: var(--accounts-warn);
+  font-size: var(--labcairn-text-fine);
 }
 
 .apply-screen__deliverable-state {
-  grid-row: 1;
-  grid-column: 2;
+  flex: none;
   padding: 0 var(--labcairn-space-2);
-  border: 1px solid var(--labcairn-line-2);
+  border: 1px solid var(--accounts-line-2);
   border-radius: var(--labcairn-radius-pill);
-  color: var(--labcairn-ink-2);
-  font-size: var(--labcairn-text-caption);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
   line-height: 1.6;
   white-space: nowrap;
 }
 
-/* An export leaves a state: the row keeps it. */
 .apply-screen__deliverable-state--exported {
-  border-color: var(--labcairn-ok-line);
-  background: var(--labcairn-ok-wash);
-  color: var(--labcairn-ok);
+  border-color: var(--accounts-ok-line);
+  background: var(--accounts-surface);
+  color: var(--accounts-ok);
 }
 
-.apply-screen__deliverable .button {
-  grid-row: 1;
-  grid-column: 3;
+.apply-screen__export {
+  align-self: flex-start;
+  height: 28px;
+  margin-top: var(--labcairn-space-1);
+  padding: 0 var(--labcairn-space-3);
+  border: 1px solid var(--accounts-control);
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+  font: inherit;
+  font-size: var(--labcairn-text-fine);
+  cursor: pointer;
 }
 
-.apply-screen__deliverable--missing {
-  color: var(--labcairn-warn);
-  font-size: var(--labcairn-text-sm);
+.apply-screen__export:hover:not(:disabled) {
+  border-color: var(--accounts-accent);
+  color: var(--accounts-accent-ink);
 }
 
-.delivery__fixture-note {
-  margin-bottom: var(--labcairn-space-5);
+.apply-screen__export:disabled {
+  color: var(--accounts-ink-3);
+  cursor: not-allowed;
 }
 
-/* --- The quality report ------------------------------------------------------
- *
- * The round's six quality checks, drawn as the manifest names them.
- */
+/* --- The quality checks ---------------------------------------------------- */
 
 .delivery__quality-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -368,56 +574,57 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--labcairn-space-2) var(--labcairn-space-4);
-  padding: var(--labcairn-space-3) 0;
-  border-top: var(--labcairn-border);
-  font-size: var(--labcairn-text-sm);
+  gap: var(--labcairn-space-2) var(--labcairn-space-3);
+  padding: var(--labcairn-space-2) 0;
+  border-top: 1px solid var(--accounts-line);
 }
 
 .delivery__quality-check:first-child {
   border-top: none;
 }
 
-/* A check that failed is carried by its verdict's colour and by the word
- * beside it, never by colour alone. */
-.delivery__quality-check--failed {
-  color: var(--labcairn-danger);
-}
-
 .delivery__quality-check-name {
-  font-weight: var(--labcairn-weight-bold);
-  color: var(--labcairn-fg);
+  font-size: var(--labcairn-text-sm);
+  font-weight: 600;
 }
 
 .delivery__quality-check-verdict {
-  font-weight: var(--labcairn-weight-bold);
+  padding: 0 var(--labcairn-space-2);
+  border: 1px solid var(--accounts-ok-line);
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
+  font-size: var(--labcairn-text-fine);
 }
 
 .delivery__quality-check--failed .delivery__quality-check-verdict {
-  color: var(--labcairn-danger);
+  border-color: var(--accounts-danger-line);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-danger);
 }
 
 .delivery__quality-facts {
   flex-basis: 100%;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0 var(--labcairn-space-4);
   list-style: none;
 }
 
 .delivery__quality-fact {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--labcairn-space-2) var(--labcairn-space-4);
-  padding: var(--labcairn-space-2) 0;
-  color: var(--labcairn-muted);
-  font-size: var(--labcairn-text-sm);
+  gap: var(--labcairn-space-2);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-fine);
 }
 
+/* The fact's own text takes the whole row; the opinion and the paragraph
+ * that carry it wrap underneath. The rule is the shipped centre's, kept
+ * because the fact's detail is the only thing that is always there. */
 .delivery__quality-fact-detail {
   flex-basis: 100%;
 }
 
 .delivery__quality-fact-meta {
-  color: var(--labcairn-muted);
-  font-size: var(--labcairn-text-xs);
+  color: var(--accounts-ink-3);
 }
