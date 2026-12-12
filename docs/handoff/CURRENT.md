@@ -178,6 +178,83 @@
   `quality_report.md`; the 2026-12-09b installation was replaced in place
   and its ledger entry reads absent. Witness ledger `5c9b0e23` ->
   `8c1d590a`: none lost.
+- **The product surface is polished** (2026-12-12, PR #284 -> `c52be9d2`):
+  motion, the top bar and the header's address. The motion scale is the
+  tokens' own — three durations (120 / 220 / 280 ms), three easings, a 0.97
+  press and an 8 px rise — applied by the new `web/src/styles/motion.css`,
+  with `useExit` keeping an exiting overlay mounted for 220 ms under
+  `data-leaving`, `motionState` applying the preference before the first
+  frame, and the reduced arm folding to one frame. The top bar is the
+  product's: the five default menus are replaced by the product menu (about
+  and quit, a view menu, a window menu; Force Reload and Developer Tools
+  exist only in dev builds), and the status strip names states only and
+  hides itself when connected — the bridge exposes `dev()` and no URL.
+  Measured on the merged tree: 705 web tests, 205 shell tests and 698
+  Python tree witnesses, with typecheck, lint, format and build clean; the
+  record is `docs/acceptance/product-polish-2026-12-12.md`, and its
+  not-verified section names the real window's menu bar, a packaged build,
+  both-theme screenshots, the rehearsals (the connected strip's visibility
+  would need a look) and the prototype's easing numbers (it declares no
+  transitions).
+- **The delivery centre is rebuilt to the redesign draft** (2026-12-12, PR
+  #283 -> `dff7c152`): the apply screen now draws the draft — the
+  data-source strip at the top, the phase-5/6 eyebrow above the title, a
+  two-column body (the changes on the left, the deliverables and quality
+  checks on the right), per-change cards with the decision and source
+  badges, and deliverable cards with icons, a use and a state badge; a
+  count of zero is drawn as the empty state rather than a list with nothing
+  in it. The five suite failures the rebuild caused — three unstyled
+  classes, three spacings and two font sizes off the scale, and the strip
+  tests reading the wrong node — are fixed in the same commit. The record
+  is `docs/acceptance/delivery-center-rebuild-2026-12-12.md`: 696 web tests
+  and the build chain green, and no screenshots of the rebuilt screen (that
+  session's preview harness would not drive), so its evidence is the suite
+  and the DOM, not images.
+- **The installer was walked through upgrade, uninstall, a graceful quit
+  and a reinstall** (2026-12-12, PR #282 -> `399c7bd7`): `LabCairn Setup
+  0.1.0.exe`, 233,906,519 B, sha256 `f5847a0a...b319dbd`. An in-place
+  upgrade of the 2026-12-11 install (69 s, 2,964 -> 2,951 files), a silent
+  uninstall (57 s; the install directory, both shortcuts and the per-user
+  uninstall key removed, `%APPDATA%\@labcairn`'s 40 MB kept), a reinstall
+  over the same bytes, and a graceful quit through the page's own close
+  path (zero processes one second later, the store's integrity check ok).
+  The applied state in the light theme is captured. Not verified (record
+  section 7): the applied round wrote zero changes, the screenshots were
+  not read back as images, the installer is unsigned so SmartScreen was not
+  exercised, one machine, one user and one Windows build were walked, and
+  no elevated per-machine install was tried. The record is
+  `docs/acceptance/packaged-ui-2026-12-12.md`.
+- **The registry's third request was answered through the Magpie gateway**
+  (2026-12-12, PR #281 -> `e759f056`): after the MiniMax provider refused
+  twice with `provider_quota`, the owner authorised a model from the local
+  Magpie gateway. The gateway was registered as `magpie-gateway`
+  (`mythos-magpie-9615671794`); its first send was refused
+  `consent_destination_not_granted` with 0 requests because the service
+  held a stale grant, and the approval stayed unspent; after the service
+  was restarted the same approval was spent once — one request, 65.359 s,
+  294 estimated tokens and 0 measured, one suggestion recorded (462
+  characters, sha256 `2e8da308...ae6de0`), stop reason `request_budget`.
+  What remains unverified: the MiniMax provider itself, measured provider
+  usage (none was reported) and a production gateway — the walk used the
+  local proxy. The record is
+  `docs/acceptance/model-registry-real-service-2026-12-12.md`, section 10.
+- **The registry's second request was refused, and the refusal is
+  recorded** (2026-12-12, PR #280 -> `3717e2f8`): the second attempt
+  minted its own approval and sent exactly one real request through the
+  registry-driven route (registry id `minimax-m3.1-flash`, provider model
+  `MiniMax-M3.1-Flash`); the provider refused `provider_quota` (request
+  0.359 s, run 0.533708 s, 160 estimated tokens and 0 measured, no
+  suggestion recorded, stop reason `consecutive_failures`). The approval is
+  spent and there was no retry; the record's section 9 carries the table.
+- **The shard costs were re-measured after #278** (2026-12-12, PR #279 ->
+  `dc33fcd9`): the measurement is run 48954377971, the push run on main
+  after the merge; the anchor is `286d2c4a`, the four hosted test files
+  carry runner costs, and the partition was rebuilt — five-class totals
+  1649.7 s on Ubuntu and 3458.7 s on Windows, wall clocks 432.4 s and
+  206.2 s — with `security_listing_canonical` moved to a protected leg on
+  each platform, the together group reunited and the ratios at 1.001 on
+  Windows and 1.003 on Ubuntu. `make_ci_shards --check` passes for all 288
+  files and the shard witnesses read 56 passed.
 - **The hosted mode has physical organization stores** (2026-12-12, PR #278
   -> `286d2c4a`): a hosted root holds one SQLite store per organization,
   created and migrated on first use; every tenant route resolves its store
