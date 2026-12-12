@@ -1,5 +1,10 @@
 # The delivery centre, rebuilt — acceptance record, 2026-12-12
 
+> **Amended 2026-12-13 — the screenshot gap closes.** The record below said
+> no screenshots of the rebuilt screen were produced. They were taken the
+> next evening from the built app; the addendum at the end records what was
+> captured, where the files are, and what they do not show.
+
 **Worktree:** `E:\LabCairn\.claude\worktrees\frosty-bell-353601`, branch
 `claude/frosty-bell-353601`. **Commit:** `88b42890` on top of `e759f056`.
 Not pushed, no pull request, no CI run. Five files changed — `web/src/views/DeliveryCenterView.tsx`,
@@ -120,3 +125,40 @@ result and the code, not a picture.
   and `.../shots-before/` (outside the repository; unchanged by this commit).
 - The acceptance record: `docs/acceptance/delivery-center-rebuild-2026-12-12.md` (this file).
 - The design: `docs/design/ui-spec-2026-12-05.md` §4.4 and §5.
+
+## Addendum, 2026-12-13 — the rebuilt screen's screenshots
+
+The section "What was verified, and what was not" ends with the rebuilt
+screen's screenshots untaken. They were taken the next evening, outside the
+repository, from the built app rather than the dev server:
+
+- **What was captured.** Four screenshots: the rebuilt screen and the
+  pre-rebuild screen, each in light and dark. The rebuilt side served the
+  worktree's built `web/dist` (the rebuild commit); the pre-rebuild side
+  served the main checkout's `web/dist` (built before #283). Both services
+  read the same scratch workspace, `E:/labcairn-local/tmp/packaged-walk-20261212/ws`,
+  signed in as the scratch account, and were driven to `#/apply`; the dark
+  captures came first, and the light captures followed after writing
+  `data-theme` on the document root.
+- **Where they are.** Four JPEGs outside the repository:
+  `E:/labcairn-local/tmp/delivery-compare/before-light.jpg` and
+  `before-dark.jpg` (454 × 1049), `after-light.jpg` and `after-dark.jpg`
+  (800 × 600). A comparison page rendering the four is published on this
+  machine's artifact service at
+  `http://127.0.0.1:3425/a/qtxpshys3m4emfwrjlqvd6chpy/` (private to this
+  computer). The four images were inspected as images when the page was
+  composed.
+- **What they show.** The scratch round had already been applied, so both
+  builds draw the zero-change state in the left column; the rebuilt screen's
+  two-column body, the data-source strip at the top, the deliverable cards
+  and the eyebrow are visible against the pre-rebuild single-column screen.
+- **What they do not show.** They are pane-sized JPEGs, not the 1200 × 800
+  PNGs the section above suggested, and they were not taken through the dev
+  server at `localhost:5180`. The two builds were captured at different pane
+  widths (454 px and 800 px), so the pair compares structure and wording,
+  not pixel geometry; and nothing here is a shot of the packaged app, whose
+  own shots are recorded in `packaged-ui-2026-12-12.md`.
+- **Status.** Measured, local evidence only: captured on 2026-12-12 evening
+  (the files read 21:26) and recorded here on 2026-12-13. The capture itself
+  had no push and no CI run; the local services and the dev servers were
+  stopped afterwards.
