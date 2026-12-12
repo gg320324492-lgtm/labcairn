@@ -7,6 +7,7 @@ import { useReviewRound } from '../app/useReviewRound'
 import { QUALITY_REPORT_FIXTURE } from '../test/fakeApi'
 import { DeliveryCenterView } from './DeliveryCenterView'
 import { fixtureDeliverablesExport, fixturePreview } from './deliveryFixture'
+import { fixtureOpinions } from './reviewFixture'
 
 /**
  * The delivery centre, driven through the network boundary.
@@ -22,6 +23,7 @@ import { fixtureDeliverablesExport, fixturePreview } from './deliveryFixture'
  */
 
 let previewAnswer: unknown = fixturePreview
+let opinionsAnswer: unknown = null
 let deliverablesAnswer: unknown = fixtureDeliverablesExport
 let qualityAnswer: unknown = QUALITY_REPORT_FIXTURE
 let previewStatus = 200
@@ -116,6 +118,7 @@ function bodyText(body: BodyInit | null | undefined): string {
 
 beforeEach(() => {
   previewAnswer = fixturePreview
+  opinionsAnswer = null
   deliverablesAnswer = fixtureDeliverablesExport
   qualityAnswer = QUALITY_REPORT_FIXTURE
   previewStatus = 200
@@ -153,6 +156,9 @@ beforeEach(() => {
       }
       if (url === '/review/rounds' && roundsAnswer !== null) {
         return jsonResponse(200, roundsAnswer)
+      }
+      if (url.startsWith('/review/opinions') && opinionsAnswer !== null) {
+        return jsonResponse(200, opinionsAnswer)
       }
       if (url.startsWith('/review/preview')) {
         postedBodies.push(JSON.parse(bodyText(init?.body)) as Record<string, unknown>)
@@ -248,6 +254,40 @@ describe('the delivery centre', () => {
     expect(marked('span, ins')).toBe(fixturePreview.edits[1]?.new_text)
     // The digests the committed apply will publish are named up front.
     expect(screen.getByText(`${fixturePreview.marked_sha256.slice(0, 12)}…`)).toBeInTheDocument()
+  })
+
+  it('draws each change’s paragraph, decision and source in its header', async () => {
+    const decisions = ['accepted', 'partly_accepted', null] as const
+    opinionsAnswer = {
+      project_id: 'proj-lc-p4-cap',
+      version_id: 'ver-baseline-04',
+      opinions: fixtureOpinions.opinions.map((opinion, index) => ({
+        ...opinion,
+        decision:
+          decisions[index] === null
+            ? null
+            : {
+                verdict: decisions[index],
+                operator: 'owner',
+                decided_at: '2026-12-12T00:00:00Z',
+                needs_evidence: false,
+              },
+      })),
+    }
+    render(<Centre />)
+    await measured()
+
+    // The header is the card's own record of the change: which paragraph,
+    // whether it stands accepted whole or in part, and where the sentence
+    // came from. The fixture suggestions are the model's, so the source
+    // badge says so; the decision badge is the service's row, drawn as it
+    // stands.
+    const cards = document.querySelectorAll('.apply-screen__change')
+    expect(cards[0]).toHaveTextContent(TEXT.apply.paragraph(2))
+    expect(cards[0]).toHaveTextContent(TEXT.apply.whole)
+    expect(cards[0]).toHaveTextContent(TEXT.review.sourceExternal)
+    expect(cards[1]).toHaveTextContent(TEXT.apply.part)
+    expect(cards[2]).not.toHaveTextContent(TEXT.apply.whole)
   })
 
   it('stands the apply button down until the preview has landed', async () => {
@@ -363,6 +403,7 @@ describe('the delivery centre', () => {
     await waitFor(() => {
       expect(preview).toHaveAttribute('data-refused', 'true')
     })
+    expect(screen.getByRole('note')).toHaveAttribute('data-tone', 'refused')
     expect(preview).toHaveTextContent(new RegExp(TEXT.apply.previewRefused))
     expect(preview).toHaveTextContent(/no review decision stands for this round\./)
     // The reason code is drawn with the message, the way the workbench draws
@@ -397,6 +438,108 @@ describe('the delivery centre', () => {
     expect(screen.getByText(/服务拒绝了本轮/)).toBeInTheDocument()
   })
 
+  it('puts the data-source strip before any count, and names the sample', async () => {
+    render(<Centre />)
+    await measured()
+
+    // **The strip stands at the very top, before the heading's count.** The
+    // design puts the data's provenance first; a reader sees whose answer
+    // the page is drawing before reading a number from it.
+    const page = screen.getByRole('region', { name: TEXT.apply.label })
+    expect(page.firstElementChild).toHaveClass('apply-screen__source')
+    const strip = screen.getByRole('note')
+    expect(strip).toHaveAttribute('data-tone', 'sample')
+    expect(strip).toHaveTextContent(/样例数据/)
+  })
+
+  it('draws the service’s own line once the preview and the deliverables are live', async () => {
+    render(<Centre />)
+    await applyTheRound()
+
+    // The preview re-read after the apply answered, and so did the
+    // deliverables read, so the sample stands nowhere on the page.
+    await waitFor(() => {
+      expect(screen.getByRole('note')).toHaveAttribute('data-tone', 'live')
+    })
+    expect(screen.getByRole('note')).toHaveTextContent(/实时数据/)
+    expect(screen.getByRole('note')).not.toHaveTextContent(/样例数据/)
+  })
+
+  it('draws four deliverables waiting for the apply, with no export to make', async () => {
+    render(<Centre />)
+    await measured()
+
+    const panel = screen.getByRole('region', { name: TEXT.apply.deliverables })
+    expect(within(panel).getAllByText(TEXT.apply.toGenerate)).toHaveLength(4)
+    expect(within(panel).queryByRole('button', { name: TEXT.apply.export })).toBeNull()
+  })
+
+  it('draws no count of zero and empties the change column instead', async () => {
+    previewAnswer = {
+      project_id: 'proj-lc-p4-cap',
+      input_version_id: 'ver-baseline-04',
+      applied: 0,
+      pending: 0,
+      rejected: 2,
+      affected_paragraphs: [],
+      edits: [],
+      marked_sha256: 'a'.repeat(64),
+      marked_size_bytes: 1,
+      clean_sha256: 'b'.repeat(64),
+      clean_size_bytes: 1,
+      original_sha256: 'c'.repeat(64),
+      original_size_bytes: 1,
+    }
+    render(<Centre />)
+    await measured()
+
+    // **A count of zero is not drawn** (`docs/design/ui-spec-2026-12-05.md`
+    // §4.4). The sentence names the opinions that remain, and the column
+    // shows the empty treatment rather than a card that says the same.
+    expect(screen.queryByText(/将写入 0 处/)).toBeNull()
+    expect(screen.getByText(new RegExp(TEXT.apply.left(0, 2)))).toBeInTheDocument()
+    const preview = screen.getByRole('region', { name: TEXT.apply.preview })
+    expect(within(preview).getByText(TEXT.apply.noChanges)).toBeInTheDocument()
+    expect(preview.querySelector('.apply-screen__empty')).not.toBeNull()
+  })
+
+  it('folds a paragraph over 180 characters to eight lines and opens it', async () => {
+    const long = 'A'.repeat(240)
+    previewAnswer = {
+      project_id: 'proj-lc-p4-cap',
+      input_version_id: 'ver-baseline-04',
+      applied: 1,
+      pending: 0,
+      rejected: 0,
+      affected_paragraphs: [1],
+      edits: [
+        {
+          feedback_id: 'fb-long',
+          part: 'word/document.xml',
+          paragraph: 1,
+          old_text: '',
+          new_text: long,
+          author: 'model:labcairn-suggest-01',
+        },
+      ],
+      marked_sha256: 'a'.repeat(64),
+      marked_size_bytes: 1,
+      clean_sha256: 'b'.repeat(64),
+      clean_size_bytes: 1,
+      original_sha256: 'c'.repeat(64),
+      original_size_bytes: 1,
+    }
+    render(<Centre />)
+    await measured()
+
+    const text = screen.getByText(long).closest('.apply-screen__change-text')
+    expect(text).toHaveAttribute('data-folded', 'true')
+    const open = screen.getByRole('button', { name: TEXT.apply.expand })
+    fireEvent.click(open)
+    expect(text).toHaveAttribute('data-folded', 'false')
+    expect(screen.getByRole('button', { name: TEXT.apply.collapse })).toBeInTheDocument()
+  })
+
   it('still falls back to the sample when the service does not answer at all', async () => {
     // **A failure is an absence, and only an absence leaves the fixture
     // standing.** The service that is not there is not the service that
@@ -428,9 +571,9 @@ describe('the delivery centre', () => {
     await measured()
 
     await waitFor(() => {
-      expect(screen.getByText(/样例数据/)).toHaveTextContent(/导出按本轮的页面地址请求/)
+      expect(screen.getByRole('note')).toHaveTextContent(/导出按本轮的页面地址请求/)
     })
-    expect(screen.getByText(/样例数据/)).not.toHaveTextContent(/样例的字节/)
+    expect(screen.getByRole('note')).not.toHaveTextContent(/样例的字节/)
   })
 
   it('sends the round’s own material address, not the sample binding’s', async () => {

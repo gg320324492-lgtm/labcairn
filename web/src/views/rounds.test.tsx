@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TEXT } from '../app/strings'
 import { useReviewRound } from '../app/useReviewRound'
 import { DeliveryCenterView } from './DeliveryCenterView'
 import { ReviewDeskView } from './ReviewDeskView'
@@ -152,7 +153,9 @@ describe('the round the workbench addresses', () => {
 
   it('tells the reader which round the delivery centre is looking at', async () => {
     render(<Centre />)
-    const note = await screen.findByText(/样例数据/)
+    // The strip's bold lead is its own text node, so the note is found by its
+    // role and the sentence is read whole.
+    const note = await screen.findByRole('note', { name: TEXT.apply.label })
     expect(note.textContent).toContain(SERVICE_PROJECT_ID)
     expect(note.textContent).toContain(SERVICE_VERSION_ID)
   })
@@ -172,7 +175,7 @@ describe('the round the service does not name', () => {
 
   it('falls back to the sample round at the delivery centre too', async () => {
     render(<Centre />)
-    const note = await screen.findByText(/样例数据/)
+    const note = await screen.findByRole('note', { name: TEXT.apply.label })
     expect(note.textContent).toContain(fixtureOpinions.project_id)
     expect(note.textContent).not.toContain(SERVICE_PROJECT_ID)
   })
