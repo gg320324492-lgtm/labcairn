@@ -377,6 +377,8 @@ export const TEXT = {
   },
   apply: {
     label: '应用并导出',
+    // The phase the design's own eyebrow names, above the title.
+    eyebrow: '阶段 5–6 · 应用与交付',
     measuring: '正在测量这一轮将写入的修改…',
     willWrite: (changes: number, paragraphs: number): string =>
       `将写入 ${changes} 处修改，涉及 ${paragraphs} 个段落。`,
@@ -409,12 +411,16 @@ export const TEXT = {
     backToReview: '回到审阅台处理其余意见',
     deliverables: '交付物',
     willProduce: '应用后将生成四份交付物：',
+    // One change's body folds to eight lines past this many characters.
+    expand: '展开整段',
+    collapse: '收起整段',
     kinds: {
       marked: { name: '带批注稿', use: '保留每处修改的痕迹，供逐条核对。' },
       clean: { name: '清洁稿', use: '已应用全部修改的成稿。' },
       response_table: { name: '意见回复表', use: '逐条意见的回复。' },
       quality_report: { name: '质量报告', use: '这一轮的质量核对结果。' },
     },
+    toGenerate: '待生成',
     toExport: '待导出',
     exported: '已导出',
     export: '导出',
