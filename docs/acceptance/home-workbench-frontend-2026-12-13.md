@@ -69,8 +69,8 @@ and `tests/test_chinese_run_classes.py`: 17 passed.
 below (the wheel-install test fails when `PYTHONPATH` is exported over the
 worktree's `src/` — it then proves nothing — and passes without it).
 
-**The first CI run, and what it caught.** The first run failed eight
-checks — six shard legs and the `reference-exclusion` and `release-contents`
+**The first CI run, and what it caught.** The first run failed a set of
+checks — the shard legs and the `reference-exclusion` and `release-contents`
 jobs — and every one of them was the same cause: the two records this
 commit adds carry Chinese that the three Han registries had not measured,
 because they were first measured before the records were tracked. The
