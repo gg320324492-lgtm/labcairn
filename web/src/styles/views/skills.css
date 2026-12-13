@@ -1,6 +1,6 @@
 /* The Skills library's surfaces: the home's styles rail, the detail sheet,
- * the distil dialog, the upload card, the composer's chip and popover, and
- * the review desk's chip.
+ * the upload card, the composer's chip and popover, and the review desk's
+ * chip.
  *
  * The design is `docs/design/skills-library-2026-12-10.md` and the approved
  * prototype of 2026-12-10; the values are the prototype's own, transcribed
@@ -500,88 +500,6 @@ button.skills-chip:focus-visible,
   font-size: var(--labcairn-text-fine);
 }
 
-/* --- the distil dialog --------------------------------------------------- */
-
-.skills-modal {
-  position: absolute;
-  top: var(--labcairn-topbar-height);
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 20;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: var(--labcairn-space-10);
-  background: var(--skills-scrim);
-}
-
-.skills-dialog {
-  width: min(560px, 100%);
-  padding: var(--labcairn-space-6b) var(--accounts-space-22);
-  border: 1px solid var(--accounts-line);
-  border-radius: var(--accounts-radius-popover);
-  background: var(--accounts-surface);
-  box-shadow: var(--accounts-shadow-sheet);
-  color: var(--accounts-ink);
-  font-family: var(--skills-font-ui);
-  font-size: var(--labcairn-text-ui);
-  line-height: 1.55;
-}
-
-.skills-dialog__title {
-  margin: 0 0 var(--labcairn-space-2);
-  font-size: var(--skills-text-figure);
-  font-weight: 700;
-  line-height: 1.55;
-}
-
-.skills-dialog__lead {
-  margin: 0 0 var(--labcairn-space-5);
-  color: var(--accounts-ink-3);
-  font-size: var(--skills-text-fine);
-}
-
-.skills-dialog__heading {
-  margin: var(--accounts-space-14) 0 var(--labcairn-space-3);
-  font-size: var(--labcairn-text-caption);
-  font-weight: 700;
-  line-height: 1.55;
-}
-
-.skills-dialog__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--labcairn-space-4);
-  margin-top: var(--labcairn-space-6);
-}
-
-.skills-field {
-  display: block;
-  width: 100%;
-  height: 34px;
-  padding: 0 var(--accounts-space-10);
-  border: 1px solid var(--accounts-control);
-  border-radius: var(--accounts-radius-control);
-  background: var(--accounts-surface);
-  color: var(--accounts-ink);
-  font-family: var(--skills-font-mono);
-  font-size: var(--labcairn-text-caption);
-}
-
-.skills-field::placeholder {
-  color: var(--accounts-ink-3);
-}
-
-.skills-field--error {
-  border-color: var(--accounts-danger);
-}
-
-.skills-field:focus-visible {
-  outline: none;
-  box-shadow: var(--accounts-focus);
-}
-
 .skills-hint {
   margin: var(--labcairn-space-3) 0 0;
   color: var(--accounts-ink-3);
@@ -592,10 +510,6 @@ button.skills-chip:focus-visible,
 .skills-hint code {
   font-family: var(--skills-font-mono);
   font-size: var(--skills-text-micro);
-}
-
-.skills-hint--error {
-  color: var(--accounts-danger);
 }
 
 .skills-refusal {

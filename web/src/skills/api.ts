@@ -32,7 +32,6 @@ import type {
   ConversationStarted,
   ConversationStartBody,
   ConversationTurn,
-  DistilSkillBody,
   ProjectCard,
   RoundSkillBody,
   RoundSkillSelection,
@@ -47,6 +46,7 @@ import {
   skillArchivePath,
   skillDetailPath,
 } from '../api/paths'
+import { saveSkillDownload, skillDownloadFileName, skillDownloadPath } from './download'
 
 /** What a refusal body can carry: the API's field and the account service's. */
 interface RefusalShape {
@@ -75,8 +75,11 @@ export const SESSION_REFUSALS: ReadonlySet<string> = new Set([
   'session_missing',
 ])
 
-/** One answer, read as the API's own: a refusal, a failure, or the body. */
-async function read<T>(response: Response): Promise<T> {
+/**
+ * One answer, settled as the API's own: a refusal or a failure is thrown, a
+ * success is handed back for the caller to read.
+ */
+async function answered(response: Response): Promise<Response> {
   if (response.status === 401) {
     const refusal = (await response.json().catch(() => ({}))) as RefusalShape
     const reason = typeof refusal.reason === 'string' ? refusal.reason : 'session_invalid'
@@ -96,8 +99,14 @@ async function read<T>(response: Response): Promise<T> {
       body,
     )
   }
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  return response
+}
+
+/** One answer, read as the API's own: a refusal, a failure, or the body. */
+async function read<T>(response: Response): Promise<T> {
+  const settled = await answered(response)
+  if (settled.status === 204) return undefined as T
+  return (await settled.json()) as T
 }
 
 /**
@@ -127,9 +136,21 @@ export async function readSkill(skillId: string): Promise<SkillDetail> {
   return read<SkillDetail>(await signedInFetch('GET', skillDetailPath(skillId)))
 }
 
-/** Distil a skill from the named papers. The refusal's reason is the page's. */
-export async function distilSkill(body: DistilSkillBody): Promise<SkillDetail> {
-  return read<SkillDetail>(await signedInFetch('POST', API_PATHS.skills, body))
+/**
+ * Download one server-provided skill.
+ *
+ * The route is the contract `download.ts` documents, not one the service
+ * serves yet. The bytes are handed to the browser untouched and land under
+ * the service's own name, because a file renamed by the page is a file the
+ * service cannot be held to. A refusal is thrown as the API's own, so the
+ * sheet quotes the service's sentence.
+ */
+export async function downloadSkill(skill: SkillDetail): Promise<void> {
+  const settled = await answered(await signedInFetch('GET', skillDownloadPath(skill.skill_id)))
+  saveSkillDownload(
+    await settled.blob(),
+    skillDownloadFileName(settled.headers.get('Content-Disposition'), skill),
+  )
 }
 
 /** Archive one skill; the answer is the skill as it now stands. */

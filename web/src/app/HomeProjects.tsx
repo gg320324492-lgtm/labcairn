@@ -9,7 +9,7 @@
  * so rather than showing a zero.
  *
  * **Every word on a card is the project card's own.** The projects are
- * `GET /projects/cards` — the same read the distil dialog's papers and the
+ * `GET /projects/cards` — the same read the rail's project rows and the
  * rail's projects come from — and nothing here is counted or summed: the
  * opinion count, the undecided count and the round's version and date are
  * printed as the service sent them.

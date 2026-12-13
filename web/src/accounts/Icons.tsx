@@ -51,6 +51,12 @@ const SHAPES = {
       <path d="M11.5 5.5l3 3" />
     </>
   ),
+  download: (
+    <>
+      <path d="M10 3.5v9M6.5 9l3.5 3.5L13.5 9" />
+      <path d="M4 16.5h12" />
+    </>
+  ),
   archive: (
     <>
       <path d="M4 6h12v3H4z" />

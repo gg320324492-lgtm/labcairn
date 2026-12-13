@@ -7,12 +7,14 @@
  * property its state names, and each is checked by reading what was drawn.
  *
  * **One describe per state.** The sidebar list (1), the active detail (2),
- * the distil dialog (3), the empty shelf (4), the signed-out sidebar (5), the
+ * the download (3), the empty shelf (4), the signed-out sidebar (5), the
  * choice at upload (6), the composer's chip and popover (7), the review
  * desk's chip (8) and the archived detail (9). The last two describes are
  * the service's own answers — a read that failed, and the refusals the
  * design branches on — because a failed read is not an empty list and a
- * refusal is not a failure.
+ * refusal is not a failure. **No state offers to create a skill**: the owner
+ * decided on 2026-12-13 that the app does not distil, and the empty shelf is
+ * the one that would have offered it.
  *
  * The copy the assertions read is imported, not typed: a Han literal in this
  * file would be Chinese the tree's accounting has to classify, and the
@@ -35,16 +37,15 @@ import { resetModelSelection } from '../models/selection'
 import {
   FAKE_TOKEN,
   FakeApi,
-  SECOND_PROJECT_ID,
   SKILL_ACTIVE_ID,
   SKILL_SHARED_AUTHOR_NAME,
   SKILL_SHARED_ID,
   sharedSkillLibrary,
 } from '../test/fakeApi'
 import type { RoundCurrentData } from '../views/rounds'
-import { SKILL_NAME_EXAMPLE, SKILL_TEXT, shortProjectName } from './copy'
+import { SKILL_TEXT, shortProjectName } from './copy'
 import { DeskStyleChip } from './DeskStyleChip'
-import { DistilDialog } from './DistilDialog'
+import { SKILL_DOWNLOAD_FORMAT } from './download'
 import { HomeComposer } from './HomeComposer'
 import { SkillSheet } from './SkillSheet'
 import { SkillsProvider } from './SkillsProvider'
@@ -323,129 +324,137 @@ describe('state 2 - the detail of an active skill', () => {
   })
 })
 
-describe('state 3 - the distil dialog', () => {
-  /** Open the dialog and wait for its papers. */
-  async function openDialog(): Promise<HTMLElement> {
-    const add = await screen.findByRole('button', { name: SKILL_TEXT['sidebar.add'] })
-    await waitFor(() => {
-      expect(add).toBeEnabled()
-    })
-    fireEvent.click(add)
-    const dialog = await screen.findByRole('dialog', { name: SKILL_TEXT['distil.title'] })
-    await within(dialog).findAllByRole('checkbox')
-    return dialog
-  }
-
-  it('checks every paper with a round, lists the one without, and sends nothing until both answers are there', async () => {
+describe('state 3 - the download of a server-provided skill', () => {
+  /**
+   * Open the active skill's sheet, as a member does from the sidebar, and
+   * hand back the download button once its detail has answered.
+   */
+  async function openActiveSheet(): Promise<{ sheet: HTMLElement; button: HTMLElement }> {
     render(
       <Harness>
         <SkillsSidebar />
-        <DistilDialog />
-      </Harness>,
-    )
-
-    const dialog = await openDialog()
-    const boxes = within(dialog).getAllByRole('checkbox')
-    expect(boxes).toHaveLength(3)
-    expect(boxes[0]).toBeChecked()
-    expect(boxes[1]).toBeChecked()
-    expect(boxes[2]).toBeDisabled()
-    expect(boxes[2]).not.toBeChecked()
-    expect(within(dialog).getByText(SKILL_TEXT['distil.paperNoRound'])).toBeInTheDocument()
-
-    const submit = within(dialog).getByRole('button', { name: SKILL_TEXT['distil.submit'] })
-    const nameField = within(dialog).getByPlaceholderText(SKILL_NAME_EXAMPLE)
-
-    // The button is there to press from the start. A press with no name
-    // sends nothing and puts the caret where the page still needs an answer.
-    expect(submit).toBeEnabled()
-    fireEvent.click(submit)
-    expect(fake.distillations).toBe(0)
-    expect(nameField).toHaveFocus()
-
-    // With a name and no paper checked, the press goes to the first paper
-    // that can be checked, and still sends nothing.
-    fireEvent.change(nameField, { target: { value: 'reviewer-c' } })
-    fireEvent.click(boxes[0] as HTMLElement)
-    fireEvent.click(boxes[1] as HTMLElement)
-    fireEvent.click(submit)
-    expect(fake.distillations).toBe(0)
-    expect(boxes[0]).toHaveFocus()
-  })
-
-  it('sends the name and the papers, then opens the new skill', async () => {
-    render(
-      <Harness>
-        <SkillsSidebar />
-        <DistilDialog />
         <SkillSheet />
       </Harness>,
     )
-
-    const dialog = await openDialog()
-    fireEvent.change(within(dialog).getByPlaceholderText(SKILL_NAME_EXAMPLE), {
-      target: { value: 'reviewer-c' },
+    const rows = await sidebarRows()
+    fireEvent.click(rows[0] as HTMLElement)
+    const sheet = await screen.findByRole('dialog', { name: /advisor-2/ })
+    const button = await within(sheet).findByRole('button', {
+      name: SKILL_TEXT['detail.action.download'],
     })
-    fireEvent.click(within(dialog).getByRole('button', { name: SKILL_TEXT['distil.submit'] }))
+    return { sheet, button }
+  }
 
-    await screen.findByRole('dialog', { name: /reviewer-c/ })
-    expect(fake.distillations).toBe(1)
-    const posted = fake.requests.find(
-      (request) => request.method === 'POST' && request.url.endsWith('/skills'),
-    )
-    expect(JSON.parse(posted?.body ?? '{}')).toEqual({
-      display_name: 'reviewer-c',
-      project_ids: [fake.reviewCurrentRound.project_id, SECOND_PROJECT_ID],
-    })
-  })
-
-  it('marks the field when the service says the name is not a role', async () => {
-    render(
-      <Harness>
-        <SkillsSidebar />
-        <DistilDialog />
-      </Harness>,
-    )
-
-    const dialog = await openDialog()
-    const field = within(dialog).getByPlaceholderText(SKILL_NAME_EXAMPLE)
-    fireEvent.change(field, { target: { value: 'Lin' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: SKILL_TEXT['distil.submit'] }))
-
-    await waitFor(() => {
-      expect(field).toHaveAttribute('aria-invalid', 'true')
-    })
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('not a role pseudonym')
-    expect(fake.state.skills.map((skill) => skill.display_name)).not.toContain('Lin')
-  })
-
-  it('quotes another refusal and reads the papers again when one of them is gone', async () => {
-    fake.refuseDistil = {
-      reason: 'chain_project_not_found',
-      message: 'one of the named projects is not in the store.',
+  /** Capture the anchor a save appends, and the blob it points at. */
+  function watchSaves(): {
+    anchors: { download: string; href: string }[]
+    revoked: string[]
+    blob: () => Blob | null
+    restore: () => void
+  } {
+    const anchors: { download: string; href: string }[] = []
+    const revoked: string[] = []
+    let saved: Blob | null = null
+    const realAppend = document.body.appendChild.bind(document.body)
+    const realRemove = document.body.removeChild.bind(document.body)
+    URL.createObjectURL = (blob: Blob): string => {
+      saved = blob
+      return 'blob:skill'
     }
-    render(
-      <Harness>
-        <SkillsSidebar />
-        <DistilDialog />
-      </Harness>,
-    )
+    URL.revokeObjectURL = (url: string): void => {
+      revoked.push(url)
+    }
+    document.body.appendChild = <T extends Node>(node: T): T => {
+      const anchor = node as unknown as HTMLAnchorElement
+      if (anchor.tagName === 'A') {
+        anchors.push({ download: anchor.download, href: anchor.href })
+      }
+      return realAppend(node)
+    }
+    document.body.removeChild = <T extends Node>(node: T): T => realRemove(node)
+    return {
+      anchors,
+      revoked,
+      blob: () => saved,
+      restore: () => {
+        URL.createObjectURL = (blob: Blob): string => URL.createObjectURL(blob)
+        URL.revokeObjectURL = (url: string): void => URL.revokeObjectURL(url)
+        document.body.appendChild = realAppend
+        document.body.removeChild = realRemove
+      },
+    }
+  }
 
-    const dialog = await openDialog()
-    fireEvent.change(within(dialog).getByPlaceholderText(SKILL_NAME_EXAMPLE), {
-      target: { value: 'reviewer-c' },
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: SKILL_TEXT['distil.submit'] }))
+  it('saves the service’s bytes under the service’s own name', async () => {
+    const saves = watchSaves()
+    try {
+      const { button } = await openActiveSheet()
+      fireEvent.click(button)
 
-    await within(dialog).findByText('one of the named projects is not in the store.')
-    await waitFor(() => {
-      expect(fake.requestsTo('/projects/cards').length).toBeGreaterThan(1)
-    })
+      await waitFor(() => {
+        expect(saves.anchors).toHaveLength(1)
+      })
+      expect(saves.anchors[0]?.download).toBe('advisor-2-v2.skill.json')
+      expect(saves.anchors[0]?.href).toContain('blob:skill')
+      expect(saves.revoked).toEqual(['blob:skill'])
+      expect(fake.downloads).toBe(1)
+
+      // The bytes are the service's document, not a page rendering of it.
+      const body = JSON.parse(await (saves.blob() as Blob).text()) as {
+        format: string
+        skill: { skill_id: string }
+      }
+      expect(body.format).toBe(SKILL_DOWNLOAD_FORMAT)
+      expect(body.skill.skill_id).toBe(SKILL_ACTIVE_ID)
+
+      // A read changes nothing, so it carries the session and no token.
+      const read = fake.requests.find((request) => request.url.endsWith('/download'))
+      expect(read?.method).toBe('GET')
+      expect(read?.credentials).toBe('same-origin')
+      expect(read?.headers['authorization']).toBeUndefined()
+    } finally {
+      saves.restore()
+    }
+  })
+
+  it('falls back to the pseudonym and version when the service names no file', async () => {
+    fake.downloadWithoutName = true
+    const saves = watchSaves()
+    try {
+      const { button } = await openActiveSheet()
+      fireEvent.click(button)
+      await waitFor(() => {
+        expect(saves.anchors).toHaveLength(1)
+      })
+      expect(saves.anchors[0]?.download).toBe('advisor-2-v2.skill.json')
+    } finally {
+      saves.restore()
+    }
+  })
+
+  it('quotes the service’s refusal and saves nothing', async () => {
+    fake.refuseDownload = {
+      reason: 'skill_not_found',
+      message: 'the store holds no skill with the id "skill-advisor-2" for this organization.',
+    }
+    const saves = watchSaves()
+    try {
+      const { sheet, button } = await openActiveSheet()
+      fireEvent.click(button)
+
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+        'the store holds no skill with the id "skill-advisor-2" for this organization.',
+      )
+      expect(saves.anchors).toHaveLength(0)
+      expect(fake.downloads).toBe(1)
+    } finally {
+      saves.restore()
+    }
   })
 })
 
 describe('state 4 - no skills yet', () => {
-  it('says how the first one comes to exist, and draws no row', async () => {
+  it('says the styles will appear here, draws no row, and offers no way to make one', async () => {
     fake.state.skills = []
     render(
       <Harness>
@@ -456,6 +465,9 @@ describe('state 4 - no skills yet', () => {
     expect(await screen.findByText(SKILL_TEXT['sidebar.emptyTitle'])).toBeInTheDocument()
     expect(screen.getByText(SKILL_TEXT['sidebar.emptyBody'])).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: SKILL_TEXT['sidebar.title'] })).toBeNull()
+    // The library is the operator's: no control in the group creates a
+    // style, so the empty shelf is text and not a prompt to start one.
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 })
 

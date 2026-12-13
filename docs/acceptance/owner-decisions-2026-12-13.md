@@ -32,6 +32,15 @@ and the work it leaves open.
   the style is distilled; the material and consent rules apply unchanged.
   Both are policy changes whose implementation (front end first for the
   visibility surface) is open work.
+- **Amended the same day: the app does not distil.** The owner withdrew
+  the user-facing distillation option after this record was written. The
+  Skills are curated by the operator and served from the server; a member's
+  part is to pick one in the library, pick one while revising, and download
+  one the server provides. **The consent rule above governs the operator's
+  own curation on the service, not a control in the app.** The consent-gate
+  frontend (PR #293) was withdrawn unmerged, and the library's surfaces now
+  offer no way to create a style. The implementation record is
+  `docs/acceptance/skills-library-download-2026-12-13.md`.
 
 ## The hosted platform
 
@@ -50,5 +59,6 @@ and the work it leaves open.
 ## What this record does not claim
 
 - It does not implement any of the answers. Each open implementation (the
-  home design, the organization-shared Skills surface, the consent gate,
-  the deployment steps) is named above as work, not done here.
+  home design, the organization-shared Skills surface, the operator-side
+  consent workflow, the deployment steps) is named above as work, not done
+  here.

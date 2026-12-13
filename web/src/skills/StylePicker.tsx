@@ -9,8 +9,8 @@
  *
  * **Whose style a row is is said before it is offered.** The owner decided on
  * 2026-12-13 that members may select each other's styles, so the rows are
- * grouped into the two scopes — the signed-in member's own distillations,
- * then the organization's — and a group is drawn only when it has a row. A
+ * grouped into the two scopes — the signed-in member's own styles, then the
+ * organization's — and a group is drawn only when it has a row. A
  * teammate's row carries the teammate's display name under the pseudonym, so
  * the choice is between styles whose author the member can see. A scope that
  * is empty while the other is not gets one line saying so, because a group

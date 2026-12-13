@@ -5,8 +5,12 @@
  * shelf and the signed-out hint are three different answers and are drawn as
  * three different things. A failed read is not drawn here at all: the
  * design's rule is that the frame's notice carries a failure, so this group
- * keeps its title and add button and adds no inline error and no
- * empty-looking list.
+ * keeps its title and adds no inline error and no empty-looking list.
+ *
+ * **The library is fed by the operator, so the group offers no way in.** The
+ * owner decided on 2026-12-13 that the app does not distil: the styles are
+ * curated on the service and a member's part is to read them. The empty shelf
+ * therefore says the styles will appear here; it does not offer to make one.
  *
  * **Whose style a row is is said on the row.** The owner decided on
  * 2026-12-13 that a Skill is shared within its organization, so the list is
@@ -76,22 +80,10 @@ function SkillRow({
 
 /** The sidebar's styles group. */
 export function SkillsSidebar(): JSX.Element {
-  const { list, me, openDialog } = useSkills()
+  const { list, me } = useSkills()
   return (
     <section className="skills-side">
-      <h2 className="skills-side__title">
-        {SKILL_TEXT['sidebar.title']}
-        <button
-          type="button"
-          className="skills-side__add"
-          aria-label={SKILL_TEXT['sidebar.add']}
-          title={SKILL_TEXT['sidebar.add']}
-          disabled={list.kind !== 'ready'}
-          onClick={openDialog}
-        >
-          <Icon name="plus" />
-        </button>
-      </h2>
+      <h2 className="skills-side__title">{SKILL_TEXT['sidebar.title']}</h2>
       {list.kind === 'signed-out' ? (
         <p className="skills-side__hint">
           <b>{SKILL_TEXT['sidebar.signedOutTitle']}</b>
