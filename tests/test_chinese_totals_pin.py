@@ -93,6 +93,8 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "web/src/test/fakeApi.ts": 2,
     "docs/design/ui-gap-table-2026-12-05.md": 141,
     "docs/design/ui-spec-2026-12-05.md": 1134,
+    "docs/design/home-workbench-2026-12-13.md": 66,
+    "docs/acceptance/home-workbench-frontend-2026-12-13.md": 17,
     "docs/plans/PHASE_4-execution-plan.md": 4378,
     "README.md": 3593,
     "README.zh-CN.md": 3432,

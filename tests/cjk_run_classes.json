@@ -5715,6 +5715,31 @@
     ]
    ]
   },
+  "docs/acceptance/home-workbench-frontend-2026-12-13.md": {
+   "reason": "the record quotes the home's labels it changed and the empty state's words",
+   "runs": [
+    [
+     "670d9743542cae3e",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "e95eeaa34c171c66",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "13b9f8ae2a8a6859",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "670d9743542cae3e",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/acceptance/p4-cap-7-3-7-4-2026-12-07.md": {
    "reason": "the interface's own Chinese strings, quoted while correcting the §7.3 verdict",
    "runs": [
@@ -6707,6 +6732,71 @@
      "4db4d35f1ee26841",
      4,
      "design-quotation"
+    ]
+   ]
+  },
+  "docs/design/home-workbench-2026-12-13.md": {
+   "reason": "the chosen direction's palette, the handoff's own sentence about the status words quoted, and the home's Chinese labels quoted to say which words changed",
+   "runs": [
+    [
+     "3929f5867ab6844b",
+     4,
+     "design-quotation"
+    ],
+    [
+     "670d9743542cae3e",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "e95eeaa34c171c66",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "670d9743542cae3e",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "670d9743542cae3e",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "e95eeaa34c171c66",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "f2e5209a7503970b",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "19d4782b9bbfc593",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "bf56d69810c0c408",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "079d8f59fcc83b8e",
+     4,
+     "design-quotation"
+    ],
+    [
+     "cb33a98709615710",
+     12,
+     "product-vocabulary"
+    ],
+    [
+     "13b9f8ae2a8a6859",
+     7,
+     "product-vocabulary"
     ]
    ]
   },

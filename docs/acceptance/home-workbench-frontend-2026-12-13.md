@@ -30,7 +30,7 @@ live in the workspace database, outside the checkout.
 | `web/src/styles/views/home.css` | The empty state's styles, on the spacing, type and radius scales. |
 | `docs/design/home-workbench-2026-12-13.md` | The chosen direction, its palette and its measurements. |
 | `docs/design/ui-spec-2026-12-05.md` | §5.2's colour roles are the new palette; the revision note and one moved code anchor (`tokens.css:341` → `:346`). |
-| `tests/cjk_run_classes.json`, `tests/test_chinese_totals_pin.py` | The nine new Han runs in `strings.ts` are registered as `product-vocabulary`, and its total moves from 7718 to 7760. |
+| `tests/cjk_run_classes.json`, `tests/test_chinese_totals_pin.py`, `tests/test_no_reference_leakage.py` | The nine new Han runs in `strings.ts` are registered as `product-vocabulary`, and its total moves from 7718 to 7760. The two records this commit adds carry Chinese too — the labels they quote — and each is registered: the design record's twelve runs (one design quotation, the handoff's sentence about the status words; the rest product vocabulary) and the acceptance record's four. |
 
 **What was left alone on purpose.** The home still draws inside the
 revision frame's top bar. Moving it out is a routing change with its own
@@ -68,6 +68,17 @@ and `tests/test_chinese_run_classes.py`: 17 passed.
 `tests/test_ci_shard_coverage.py`: 1013 passed after the two fixes named
 below (the wheel-install test fails when `PYTHONPATH` is exported over the
 worktree's `src/` — it then proves nothing — and passes without it).
+
+**The first CI run, and what it caught.** The first run failed eight
+checks — six shard legs and the `reference-exclusion` and `release-contents`
+jobs — and every one of them was the same cause: the two records this
+commit adds carry Chinese that the three Han registries had not measured,
+because they were first measured before the records were tracked. The
+records' runs are now registered (one design quotation, fifteen product
+vocabulary runs), the totals are pinned at 66 and 17, and the five Han and
+status witnesses pass locally. That is a mistake the local run should have
+caught and did not: the measurement was taken before the records were
+added to the index.
 
 **The two fixes the witnesses named.**
 - `tests/test_status_consistency.py` reported the ui-spec's

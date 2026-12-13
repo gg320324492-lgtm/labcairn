@@ -1491,6 +1491,8 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "shell/src/manuscript-import.mjs": 5,
     "shell/test/manuscript-import.test.mjs": 4,
     "docs/design/ui-spec-2026-12-05.md": 22,
+    "docs/design/home-workbench-2026-12-13.md": 12,
+    "docs/acceptance/home-workbench-frontend-2026-12-13.md": 7,
     "README.md": 29,
     "README.zh-CN.md": 29,
     "docs/research/upstream-study/openreview-py.md": 23,
