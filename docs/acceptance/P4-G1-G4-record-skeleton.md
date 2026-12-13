@@ -3,6 +3,11 @@
 **Ticket:** LC-P4-PILOT (pilot execution, exit records)
 **Status:** `SKELETON — every gate verdict is PENDING; nothing here is a
 result until the evidence named beside it exists and is checked`
+
+> **Amended 2026-12-13 — the owner closed the gate as passed.** The verdict
+> note under P4-G1 records it; the measured cells below are unchanged, and
+> this skeleton's own rule — that a verdict is written only after its
+> evidence exists — is the reason the note, not a cell, carries it.
 **Source plan:** [`PHASE_4-execution-plan.md`](../plans/PHASE_4-execution-plan.md)
 §11 (the four exit gates), §12 (the three pre-opening decisions).
 **Evidence producer:** [`LC-P4-PILOT-runbook.md`](../plans/LC-P4-PILOT-runbook.md)
@@ -144,6 +149,14 @@ verdict lines and the slots' status cells stay `PENDING`: this skeleton
 writes no result, and the participant was an agent session rather than a
 person — the signature is the owner's decision, kept here as a note rather
 than written into a cell the skeleton's own guards hold open.
+
+**Owner verdict (2026-12-13): the gate is closed as passed.** The owner
+signed the 2026-12-09 agent walk as the trial evidence for G1-2..G1-4 and
+now closes the P4-G1 gate as passed, with G1-4's student-participant
+condition recorded as **not met literally** — the participant was an agent
+session, as the trial record says. The slots' status cells above keep their
+measured text; the verdict is this dated note, kept beside the signature it
+completes.
 
 ---
 
