@@ -963,6 +963,12 @@ export const SKILL_ACTIVE_ID = 'skill-advisor-2'
  */
 export const SKILL_ORGANIZATION_ID = 'org-core'
 
+/** The signed-in member's account id, as the fixture account records it. */
+export const SKILL_OWN_AUTHOR_ID = 'acct_fixture'
+
+/** The signed-in member's display name, as the fixture account records it. */
+export const SKILL_OWN_AUTHOR_NAME = '林可'
+
 /** The active skill's detail, as `GET /skills/{id}` serves it. */
 export function activeSkillDetail(): SkillDetail {
   return {
@@ -978,6 +984,8 @@ export function activeSkillDetail(): SkillDetail {
     decision_count: 33,
     edit_action_count: 120,
     selected_round_count: 3,
+    distilled_by: SKILL_OWN_AUTHOR_ID,
+    distilled_by_display_name: SKILL_OWN_AUTHOR_NAME,
     created_at: '2026-11-28T09:00:00+00:00',
     archived_at: null,
     edit_kinds: skillFamily(EDIT_KINDS, { insert: 132, delete: 54, move: 22 }),
@@ -1049,6 +1057,8 @@ export function skillSummary(detail: SkillDetail): SkillSummary {
     decision_count: detail.decision_count,
     edit_action_count: detail.edit_action_count,
     selected_round_count: detail.selected_round_count,
+    distilled_by: detail.distilled_by,
+    distilled_by_display_name: detail.distilled_by_display_name,
     created_at: detail.created_at,
     archived_at: detail.archived_at,
   }
@@ -1135,6 +1145,8 @@ export function skillsFixture(): {
     decision_count: detail.decision_count,
     edit_action_count: detail.edit_action_count,
     selected_round_count: detail.selected_round_count,
+    distilled_by: detail.distilled_by,
+    distilled_by_display_name: detail.distilled_by_display_name,
     created_at: detail.created_at,
     archived_at: detail.archived_at,
   })
@@ -1148,11 +1160,10 @@ export function skillsFixture(): {
 /**
  * A skill a teammate distilled, `reviewer-2`, in the same organization.
  *
- * **The default fake does not send it, and that is on purpose.** The author
- * contract (`web/src/skills/scope.ts`) is not wired in the service yet, so
- * the fixture that answers by default is the one a service which omits the
- * fields sends. A test that exercises the organization-shared scope swaps
- * this in, author fields and all, through `sharedSkillLibrary()`.
+ * **The default fake does not hold it, and that is on purpose.** The two
+ * skills the fake holds are the signed-in member's own; a test that
+ * exercises the organization-shared scope swaps this one in, author fields
+ * and all, through `sharedSkillLibrary()`.
  */
 export const SKILL_SHARED_ID = 'skill-reviewer-2'
 
@@ -1162,7 +1173,12 @@ export const SKILL_SHARED_AUTHOR_ID = 'acct_teammate'
 /** The teammate's display name, as the accounts service holds it. */
 export const SKILL_SHARED_AUTHOR_NAME = '周岚'
 
-/** The teammate's active skill's detail, with the author fields. */
+/**
+ * The teammate's active skill's detail, with the author fields.
+ *
+ * The base detail carries the signed-in member's own author; the two fields
+ * are overwritten below, so the spread never leaks the wrong name.
+ */
 export function sharedSkillDetail(): SkillDetail & SkillAuthor {
   const detail = activeSkillDetail()
   return {
@@ -1192,8 +1208,8 @@ export function sharedSkillLibrary(): {
   const fixture = skillsFixture()
   const author = (detail: SkillDetail): SkillDetail & SkillAuthor => ({
     ...detail,
-    distilled_by: 'acct_fixture',
-    distilled_by_display_name: '林可',
+    distilled_by: SKILL_OWN_AUTHOR_ID,
+    distilled_by_display_name: SKILL_OWN_AUTHOR_NAME,
   })
   const own = Object.values(fixture.skillDetails).map(author)
   const shared = sharedSkillDetail()

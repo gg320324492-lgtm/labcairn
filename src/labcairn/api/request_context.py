@@ -46,7 +46,12 @@ def account_context(request: Request) -> Iterator[ApplicationContext]:
     """The deployment-wide accounts context, never an organization store."""
     base = cast(ApplicationContext, request.app.state.context)
     forked = base.store.fork()
-    resolved = replace(base, store=forked, ledger=approval_ledger_for(forked))
+    resolved = replace(
+        base,
+        store=forked,
+        ledger=approval_ledger_for(forked),
+        accounts=forked,
+    )
     try:
         yield resolved
     finally:
@@ -61,11 +66,21 @@ def context(request: Request) -> Iterator[ApplicationContext]:
         yield from _forked(base)
         return
 
+    # The tenant store is a different file from the accounts authority, and
+    # the Skills library sends each row's author name: the organization's
+    # context carries a read session on the accounts store beside its own.
+    # Authentication gets a session of its own, closed before the tenant
+    # store opens; both are closed in the ``finally`` below, a refused
+    # request included.
+    accounts = base.store.fork()
     account_store = base.store.fork()
     try:
-        account = _accounts(request, replace(base, store=account_store)).authenticate(
-            _session_token(request)
-        )
+        try:
+            account = _accounts(request, replace(base, store=account_store)).authenticate(
+                _session_token(request)
+            )
+        finally:
+            account_store.session.close()
         organization = account.organization
         identity = OrganizationIdentity(
             organization_id=organization.organization_id,
@@ -73,31 +88,36 @@ def context(request: Request) -> Iterator[ApplicationContext]:
             created_at=organization.created_at,
         )
         request.state.tenant_organization_id = identity.organization_id
-    finally:
-        account_store.session.close()
 
-    stores = cast(HostedStores, request.app.state.hosted_stores)
-    forked = stores.store(identity.organization_id)
-    try:
-        stores.ensure_organization(identity, forked)
-        workspace_root = stores.workspace_root(identity.organization_id)
-        write_hosted_policy(workspace_root)
-        task_id = stores.current_task(identity.organization_id, forked)
-        resolved = replace(
-            base,
-            store=forked,
-            ledger=approval_ledger_for(forked),
-            workspace=stores.workspace(identity.organization_id, task_id),
-            policy=hosted_policy(workspace_root),
-        )
-        yield resolved
+        stores = cast(HostedStores, request.app.state.hosted_stores)
+        forked = stores.store(identity.organization_id)
+        try:
+            stores.ensure_organization(identity, forked)
+            workspace_root = stores.workspace_root(identity.organization_id)
+            write_hosted_policy(workspace_root)
+            task_id = stores.current_task(identity.organization_id, forked)
+            resolved = replace(
+                base,
+                store=forked,
+                ledger=approval_ledger_for(forked),
+                workspace=stores.workspace(identity.organization_id, task_id),
+                policy=hosted_policy(workspace_root),
+                accounts=accounts,
+            )
+            yield resolved
+        finally:
+            forked.session.close()
     finally:
-        forked.session.close()
+        accounts.session.close()
 
 
 def _forked(base: ApplicationContext) -> Iterator[ApplicationContext]:
+    # Local-first mode keeps accounts and tenant rows in one file, so the
+    # accounts store is the tenant store: **the same session**, because every
+    # transaction on this engine is BEGIN IMMEDIATE (reads included) and a
+    # second connection would wait on the first one's lock.
     forked = base.store.fork()
-    resolved = replace(base, store=forked, ledger=approval_ledger_for(forked))
+    resolved = replace(base, store=forked, ledger=approval_ledger_for(forked), accounts=forked)
     try:
         yield resolved
     finally:

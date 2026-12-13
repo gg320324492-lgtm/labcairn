@@ -35,6 +35,7 @@ class Organization:
     conversation_id: str
     task_id: str
     skill_id: str
+    account_id: str
 
 
 class HostedHarness:
@@ -62,6 +63,14 @@ class HostedHarness:
         return self.client.post(path, json=body, headers=self.headers(session))
 
     def sign_up(self, destination: str, organization_name: str) -> tuple[str, str]:
+        """The session token and the organization id, as a caller used them."""
+        token, account = self.sign_up_account(destination, organization_name)
+        return token, account["organization"]["organization_id"]
+
+    def sign_up_account(
+        self, destination: str, organization_name: str
+    ) -> tuple[str, dict[str, Any]]:
+        """The session token and the account the sign-up created."""
         response = self.post(
             "/accounts/verifications", {"destination": destination, "purpose": "signup"}
         )
@@ -80,10 +89,11 @@ class HostedHarness:
             },
         )
         assert response.status_code == 201, response.text
-        account = response.json()["account"]
-        return response.json()["token"], account["organization"]["organization_id"]
+        return response.json()["token"], response.json()["account"]
 
-    def seed(self, organization_id: str, label: str, *, session: str = "") -> Organization:
+    def seed(
+        self, organization_id: str, label: str, *, session: str = "", author_id: str
+    ) -> Organization:
         store = self.stores.store(organization_id)
         try:
             self.stores.ensure_organization(
@@ -129,7 +139,7 @@ class HostedHarness:
                     display_name="advisor-2",
                     version=1,
                     status="active",
-                    distilled_by="account",
+                    distilled_by=author_id,
                     source_project_count=1,
                     source_version_count=1,
                     feedback_event_count=0,
@@ -155,6 +165,7 @@ class HostedHarness:
             conversation.conversation_id,
             str(created.task.task_id),
             skill_id,
+            author_id,
         )
 
 
@@ -176,10 +187,24 @@ def hosted(tmp_path: Path, env: StoreEnv) -> Iterator[HostedHarness]:
     )
     with TestClient(app) as client:
         harness = HostedHarness(client, env, stores, mailer)
-        first_token, first_org = harness.sign_up("first@example.com", "First Organization")
-        second_token, second_org = harness.sign_up("second@example.com", "Second Organization")
-        first = harness.seed(first_org, "first", session=first_token)
-        second = harness.seed(second_org, "second", session=second_token)
+        first_token, first_account = harness.sign_up_account(
+            "first@example.com", "First Organization"
+        )
+        second_token, second_account = harness.sign_up_account(
+            "second@example.com", "Second Organization"
+        )
+        first = harness.seed(
+            first_account["organization"]["organization_id"],
+            "first",
+            session=first_token,
+            author_id=first_account["account_id"],
+        )
+        second = harness.seed(
+            second_account["organization"]["organization_id"],
+            "second",
+            session=second_token,
+            author_id=second_account["account_id"],
+        )
         harness.first = first
         harness.second = second
         yield harness

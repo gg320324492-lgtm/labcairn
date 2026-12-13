@@ -35,6 +35,21 @@ Three kinds of resource are used, and the choice of kind is not free:
 * **a file inside a source root**, addressed by its key in that root. Source
   material is read-only by construction, and the capability registry refuses a
   write capability aimed at one whatever the policy says.
+
+The accounts store
+------------------
+
+Hosted mode keeps accounts, memberships and sessions in one deployment-wide
+file, and each organization's rows in a file of its own. The two are
+different databases, so an operation that has to name an account — the Skills
+library sends each row's author display name beside the account id — cannot
+read the account table through :attr:`ApplicationContext.store`.
+:attr:`ApplicationContext.accounts` is the second store, **read only from the
+layer's point of view**. It is the tenant store itself in the local-first
+workspace, where one file holds both tables, and ``None`` in a context built
+by hand, where there is no account authority to read. An operation that asks
+a ``None`` accounts store for a name answers with nothing rather than
+reaching for the tenant store.
 """
 
 from __future__ import annotations
@@ -86,6 +101,9 @@ class ApplicationContext:
     store: TaskStore
     policy: PermissionPolicy
     ledger: ApprovalAccounting
+    #: The deployment-wide accounts store, when the surface has one. ``None``
+    #: in the local-first workspace and in a context built by hand.
+    accounts: TaskStore | None = None
 
     @property
     def task_id(self) -> TaskId:

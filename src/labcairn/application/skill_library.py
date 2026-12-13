@@ -41,6 +41,15 @@ skill of another organization is answered as a skill that is not there. That
 is the provisional default for the plan's open question: **a Skill is shared
 within its organization and with nobody else.**
 
+**Whose skill a row is.** The owner decided on 2026-12-13 that a Skill is
+shared within its organization, so the page has to say whose style each row
+is: every summary and detail carries ``distilled_by`` — the account id the
+row's own column holds — and ``distilled_by_display_name``, read from the
+account table. A row whose ``distilled_by`` names no account is sent with an
+empty display name rather than a guessed one: a page that cannot read the
+author draws the row unattributed, which is the only answer that cannot be
+wrong about whose style it is.
+
 **And the writes commit.** A distillation is one unit — the skill row, its
 counts and its provenance land together or not at all — so the operation
 commits, and a caller that wants it inside a larger unit wraps it in the
@@ -58,7 +67,7 @@ from typing import Final
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from labcairn.accounts.models import OrganizationRow
+from labcairn.accounts.models import AccountRow, OrganizationRow
 from labcairn.application import chain as chain_layer
 from labcairn.application import consent
 from labcairn.application.context import ApplicationContext
@@ -175,6 +184,12 @@ class SkillSummary(Result):
     edit_action_count: int
     #: How many rounds currently select this skill.
     selected_round_count: int
+    #: The account whose distillation produced this version, as the row's
+    #: own column records it.
+    distilled_by: str
+    #: That account's display name, or an empty string when the account
+    #: table holds no row for the id.
+    distilled_by_display_name: str
     created_at: datetime
     archived_at: datetime | None
 
@@ -260,7 +275,8 @@ def list_skills(context: ApplicationContext, *, organization_id: str) -> tuple[S
         .where(SkillRow.organization_id == organization_id)
         .order_by(SkillRow.display_name)
     ).all()
-    return tuple(_the_summary(session, row) for row in rows)
+    names = _author_names(context, [row.distilled_by for row in rows])
+    return tuple(_the_summary(session, row, names) for row in rows)
 
 
 def read_skill(context: ApplicationContext, *, skill_id: str, organization_id: str) -> SkillDetail:
@@ -271,7 +287,8 @@ def read_skill(context: ApplicationContext, *, skill_id: str, organization_id: s
         organization holds.
     """
     session = context.store.session
-    return _the_detail(session, _the_skill(session, skill_id, organization_id))
+    row = _the_skill(session, skill_id, organization_id)
+    return _the_detail(session, row, _author_names(context, [row.distilled_by]))
 
 
 def read_round_skill(
@@ -299,7 +316,9 @@ def read_round_skill(
             SkillRow.status == _STATUS_ACTIVE,
         )
     ).first()
-    return None if row is None else _the_detail(session, row)
+    if row is None:
+        return None
+    return _the_detail(session, row, _author_names(context, [row.distilled_by]))
 
 
 def read_round_skill_ids(context: ApplicationContext) -> Mapping[tuple[str, str], str]:
@@ -433,7 +452,8 @@ def distil_skill(
         for kind, source_id in sources.provenance
     )
     session.commit()
-    return _the_detail(session, _the_skill(session, skill_id, organization_id))
+    row = _the_skill(session, skill_id, organization_id)
+    return _the_detail(session, row, _author_names(context, [row.distilled_by]))
 
 
 def archive_skill(
@@ -459,7 +479,7 @@ def archive_skill(
         row.archived_at = _moment(now)
         row.archived_by = archived_by
         session.commit()
-    return _the_detail(session, row)
+    return _the_detail(session, row, _author_names(context, [row.distilled_by]))
 
 
 # --------------------------------------------------------------------------- #
@@ -852,7 +872,31 @@ def _selected_round_count(session: Session, skill_id: str) -> int:
     ).scalar_one()
 
 
-def _the_summary(session: Session, row: SkillRow) -> SkillSummary:
+def _author_names(context: ApplicationContext, account_ids: Sequence[str]) -> Mapping[str, str]:
+    """The display name each account id names, in one query.
+
+    **The accounts store is a different database.** The tenant store holds no
+    account table, so the names are read from
+    :attr:`ApplicationContext.accounts`; a context that has none — the
+    local-first workspace — answers with nothing, and every row carries an
+    empty display name. The ids in the answer are the ids asked about, so a
+    caller reads a missing name as ``""`` and never as a missing key.
+    """
+    wanted = tuple(dict.fromkeys(account_id for account_id in account_ids if account_id))
+    if not wanted:
+        return {}
+    if context.accounts is None:
+        return dict.fromkeys(wanted, "")
+    found = context.accounts.session.execute(
+        select(AccountRow.account_id, AccountRow.display_name).where(
+            AccountRow.account_id.in_(wanted)
+        )
+    ).all()
+    names = {str(account_id): str(display_name) for account_id, display_name in found}
+    return {account_id: names.get(account_id, "") for account_id in wanted}
+
+
+def _the_summary(session: Session, row: SkillRow, names: Mapping[str, str]) -> SkillSummary:
     return SkillSummary(
         skill_id=row.skill_id,
         organization_id=row.organization_id,
@@ -866,12 +910,14 @@ def _the_summary(session: Session, row: SkillRow) -> SkillSummary:
         decision_count=row.decision_count,
         edit_action_count=row.edit_action_count,
         selected_round_count=_selected_round_count(session, row.skill_id),
+        distilled_by=row.distilled_by,
+        distilled_by_display_name=names.get(row.distilled_by, ""),
         created_at=row.created_at,
         archived_at=row.archived_at,
     )
 
 
-def _the_detail(session: Session, row: SkillRow) -> SkillDetail:
+def _the_detail(session: Session, row: SkillRow, names: Mapping[str, str]) -> SkillDetail:
     edit_kinds = dict(
         session.execute(
             select(SkillEditKindRow.kind, SkillEditKindRow.event_count).where(
@@ -911,7 +957,7 @@ def _the_detail(session: Session, row: SkillRow) -> SkillDetail:
         unplaced_change_count=row.unplaced_change_count,
     )
     return SkillDetail(
-        **_the_summary(session, row).model_dump(),
+        **_the_summary(session, row, names).model_dump(),
         edit_kinds=tuple(
             SkillCount(label=label, count=count) for label, count in profile.edit_kinds
         ),
