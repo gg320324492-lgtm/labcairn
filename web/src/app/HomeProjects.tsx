@@ -112,14 +112,42 @@ function ProjectView({
   )
 }
 
+/**
+ * The workspace with no project: what would make one, and the one way in.
+ *
+ * **It is the prototype's empty state, and it is drawn only for an empty
+ * list.** A failed read draws its own message instead — the home holds no
+ * sample data to stand in for either, because an empty list and a read that
+ * failed are different things and neither is a fixture.
+ */
+function EmptyProjects({ onImport }: { readonly onImport: () => void }): JSX.Element {
+  return (
+    <div className="home-empty">
+      <span className="home-empty__icon">
+        <Icon name="file" />
+      </span>
+      <div className="home-empty__words">
+        <b>{TEXT.home.emptyTitle}</b>
+        <p>{TEXT.home.emptyBody}</p>
+      </div>
+      <button type="button" className="home-empty__import" onClick={onImport}>
+        <Icon name="plus" />
+        {TEXT.home.importFirst}
+      </button>
+    </div>
+  )
+}
+
 interface HomeProjectsProps {
   /** A prompt was pressed: its sentence goes into the composer. */
   readonly onPrompt: (sentence: string) => void
   /** A card's way in was pressed. */
   readonly onEnter: (card: ProjectCard) => void
+  /** The empty state's way in was pressed: the import screen opens. */
+  readonly onImport: () => void
 }
 
-export function HomeProjects({ onPrompt, onEnter }: HomeProjectsProps): JSX.Element {
+export function HomeProjects({ onPrompt, onEnter, onImport }: HomeProjectsProps): JSX.Element {
   const { papers, signedIn } = useSkills()
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all')
   const projects = papers.kind === 'ready' ? papers.papers : []
@@ -162,6 +190,8 @@ export function HomeProjects({ onPrompt, onEnter }: HomeProjectsProps): JSX.Elem
         <p className="home-projects__hint">{TEXT.home.projectsLoading}</p>
       ) : papers.kind === 'failed' ? (
         <p className="home-projects__hint">{papers.message}</p>
+      ) : projects.length === 0 ? (
+        <EmptyProjects onImport={onImport} />
       ) : shown.length === 0 ? (
         <p className="home-projects__hint">{TEXT.home.projectsEmpty}</p>
       ) : (

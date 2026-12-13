@@ -409,7 +409,13 @@ export function Workbench(): JSX.Element {
                       onConversation={onConversation}
                       question={{ text: question, onChange: setQuestion }}
                     />
-                    <HomeProjects onPrompt={setQuestion} onEnter={onEnterProject} />
+                    <HomeProjects
+                      onPrompt={setQuestion}
+                      onEnter={onEnterProject}
+                      onImport={() => {
+                        onOpenScreen('import')
+                      }}
+                    />
                   </div>
                 </div>
               )}

@@ -24,7 +24,7 @@ import { API_PATHS } from '../api/paths'
 import { forgetSessionToken } from '../api/session'
 import { SkillsProvider } from '../skills/SkillsProvider'
 import type { SkillsRound } from '../skills/SkillsProvider'
-import { FakeApi, SECOND_PROJECT_ID, THIRD_PROJECT_ID } from '../test/fakeApi'
+import { FakeApi, projectCardsFixture, SECOND_PROJECT_ID, THIRD_PROJECT_ID } from '../test/fakeApi'
 import type { RoundCurrentData } from '../views/rounds'
 import { HomeProjects } from './HomeProjects'
 import { TEXT } from './strings'
@@ -109,7 +109,7 @@ describe('the project cards', () => {
   it('draw one per project, with the state, the facts and the day the card itself carries', async () => {
     render(
       <Harness>
-        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
       </Harness>,
     )
 
@@ -152,7 +152,7 @@ describe('the project cards', () => {
   it('narrow to one state through the filter beside the heading', async () => {
     render(
       <Harness>
-        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
       </Harness>,
     )
     await cards()
@@ -184,6 +184,7 @@ describe('the project cards', () => {
             prompts.push(sentence)
           }}
           onEnter={() => {}}
+          onImport={() => {}}
         />
       </Harness>,
     )
@@ -204,6 +205,7 @@ describe('the project cards', () => {
           onEnter={(card) => {
             entered.push(card)
           }}
+          onImport={() => {}}
         />
       </Harness>,
     )
@@ -220,7 +222,7 @@ describe('the project cards', () => {
     fake.account = null
     render(
       <Bare>
-        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
       </Bare>,
     )
 
@@ -249,12 +251,56 @@ describe('the project cards', () => {
     vi.stubGlobal('fetch', refusing)
     render(
       <Harness>
-        <HomeProjects onPrompt={() => {}} onEnter={() => {}} />
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
       </Harness>,
     )
 
     expect(await screen.findByText('the store did not answer.')).toBeInTheDocument()
     expect(screen.queryAllByRole('article')).toHaveLength(0)
+  })
+
+  it('draws the empty workspace only for an empty list, and hands the import over', async () => {
+    // An empty list and a read that failed are different things: the empty
+    // state says what would make a project, and the failed read above draws
+    // its own message with no such card. This test holds the first half.
+    fake.state.projectCards = []
+    const imported: number[] = []
+    render(
+      <Harness>
+        <HomeProjects
+          onPrompt={() => {}}
+          onEnter={() => {}}
+          onImport={() => {
+            imported.push(1)
+          }}
+        />
+      </Harness>,
+    )
+
+    expect(await screen.findByText(TEXT.home.emptyTitle)).toBeInTheDocument()
+    expect(screen.getByText(TEXT.home.emptyBody)).toBeInTheDocument()
+    expect(screen.queryByText(TEXT.home.projectsEmpty)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.home.importFirst }))
+    expect(imported).toEqual([1])
+  })
+
+  it('says nothing is shown rather than that nothing exists, when the filter hides every card', async () => {
+    // Two cards with a round, so the workspace is not empty; filtering to
+    // the state only the third card has empties the grid, and that is a
+    // filter's doing, not the workspace's.
+    fake.state.projectCards = projectCardsFixture().filter((card) => card.latest_round !== null)
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+    fireEvent.change(screen.getByRole('combobox', { name: TEXT.home.filter.label }), {
+      target: { value: 'pending' },
+    })
+
+    expect(screen.getByText(TEXT.home.projectsEmpty)).toBeInTheDocument()
+    expect(screen.queryByText(TEXT.home.emptyTitle)).toBeNull()
   })
 })
 

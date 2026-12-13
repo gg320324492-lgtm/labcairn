@@ -11,9 +11,14 @@
  * docs/acceptance/web-design-system-2026-12-02.md. A token whose value
  * appears nowhere in that record is a token somebody invented.
  *
- * The six colour tokens that already existed keep their exact values. This
- * is a system, not a redesign: the product looks the same, and now the
- * reasons it looks the same are written down.
+ * **The colour values moved on 2026-12-13.** The owner chose the ChatGPT
+ * design handoff's direction for the product's surfaces over the
+ * blue-pencil editorial one (docs/acceptance/owner-decisions-2026-12-13.md),
+ * and the direction's palette is this one. The *names* did not move: every
+ * token keeps its role, and a stylesheet written against a name draws in the
+ * new palette without being rewritten. The values, their roles and the
+ * contrast each was measured at are in
+ * docs/design/home-workbench-2026-12-13.md §3.
  */
 
 :root {
@@ -21,19 +26,19 @@
 
   /* --- Colour: the surface and the ink --------------------------- */
 
-  --labcairn-fg: #1c1c1e;
-  --labcairn-bg: #fbfbfa;
-  --labcairn-muted: #5b5b60;
-  --labcairn-rule: #d8d8d4;
+  --labcairn-fg: #172238;
+  --labcairn-bg: #f8f9fc;
+  --labcairn-muted: #5f6d84;
+  --labcairn-rule: #d4dce8;
   --labcairn-panel: #ffffff;
-  --labcairn-warn: #8a4b12;
+  --labcairn-warn: #8f5a0e;
 
   /* The three semantic colours the stylesheet did not have. Each is
    * named for what it says, not for how it looks, so a theme that
    * changes the hue still says the same thing. */
-  --labcairn-ok: #1f6b3a;
-  --labcairn-danger: #8c2f22;
-  --labcairn-info: #245a86;
+  --labcairn-ok: #1e7654;
+  --labcairn-danger: #b8444b;
+  --labcairn-info: #4453c4;
 
   /* --- Type: six steps ------------------------------------------
    *
@@ -142,36 +147,36 @@
    * `muted` already exist above; the desktop adds the washes and lines they
    * are drawn with and refers to the hues by the names they already have.
    */
-  --labcairn-canvas: #f4f4f2;
+  --labcairn-canvas: #f4f6fa;
   --labcairn-surface: #ffffff;
-  --labcairn-glass: rgb(255 255 255 / 76%);
-  --labcairn-fill: #f6f6f4;
-  --labcairn-fill-2: #ededeb;
-  --labcairn-line: #e3e3df;
-  --labcairn-line-2: #d0d0ca;
-  --labcairn-ink: #17171a;
-  --labcairn-ink-2: #4b4b53;
-  --labcairn-ink-3: #6b6b74;
+  --labcairn-glass: rgb(255 255 255 / 78%);
+  --labcairn-fill: #f8f9fc;
+  --labcairn-fill-2: #eef0f5;
+  --labcairn-line: #e3e8f0;
+  --labcairn-line-2: #d4dce8;
+  --labcairn-ink: #172238;
+  --labcairn-ink-2: #3e4b63;
+  --labcairn-ink-3: #5f6d84;
   --labcairn-on-ink: #ffffff;
 
-  --labcairn-accent: #2f55d4;
-  --labcairn-accent-ink: #2545b4;
-  --labcairn-accent-wash: #e9eefc;
-  --labcairn-accent-line: #b7c6f4;
+  --labcairn-accent: #5264d8;
+  --labcairn-accent-ink: #4453c4;
+  --labcairn-accent-wash: #eef0ff;
+  --labcairn-accent-line: #c3cbf6;
   --labcairn-on-accent: #ffffff;
 
-  --labcairn-ok-wash: #e7f4ec;
-  --labcairn-ok-line: #b2dbc1;
-  --labcairn-warn-wash: #fdf1df;
-  --labcairn-warn-line: #eecb95;
-  --labcairn-danger-wash: #fdeceb;
-  --labcairn-danger-line: #f2bab5;
+  --labcairn-ok-wash: #e4f4ec;
+  --labcairn-ok-line: #a9d8bf;
+  --labcairn-warn-wash: #fbf0de;
+  --labcairn-warn-line: #e8c890;
+  --labcairn-danger-wash: #fbe9ea;
+  --labcairn-danger-line: #eeb6ba;
 
-  --labcairn-shadow-card: 0 1px 2px rgb(17 17 20 / 5%);
+  --labcairn-shadow-card: 0 1px 2px rgb(23 34 56 / 6%);
   --labcairn-shadow-popover:
-    0 10px 28px -8px rgb(17 17 20 / 14%), 0 2px 6px -1px rgb(17 17 20 / 6%);
+    0 10px 28px -8px rgb(23 34 56 / 14%), 0 2px 6px -1px rgb(23 34 56 / 6%);
   --labcairn-shadow-sheet:
-    0 28px 60px -16px rgb(17 17 20 / 24%), 0 6px 16px -4px rgb(17 17 20 / 10%);
+    0 28px 60px -16px rgb(23 34 56 / 24%), 0 6px 16px -4px rgb(23 34 56 / 10%);
 
   /* --- Motion ------------------------------------------------------
    *
@@ -228,48 +233,48 @@
 
   /* --- The accounts surfaces ----------------------------------------
    *
-   * The approved accounts design (docs/design/accounts-ui-2026-12-10.md,
-   * prototype of 2026-12-10) is drawn in the redesign palette, which is
-   * warmer than the desktop frame above and has not landed on main. These
-   * are its values, read off the prototype in both schemes, and they are
-   * named apart so that the accounts surfaces can be drawn as approved
-   * without recolouring the frame the rest of the product is drawn in.
-   * When the redesign palette lands as the frame palette, this block is
-   * what it replaces.
+   * The signed-out sheets, the gate, the account screen and the chip are
+   * drawn against these names (docs/design/accounts-ui-2026-12-10.md), and
+   * so is the home's rail. **On 2026-12-13 the block took the ChatGPT
+   * direction's palette** (docs/design/home-workbench-2026-12-13.md §3),
+   * because the home sits on it: a rail drawn in a warm desk beside a main
+   * column drawn in a cool one would be two products in one window. The
+   * values are the frame roles above where the two agree, and the spacing
+   * steps below are the ones the accounts sheets were laid out on.
    */
-  --accounts-canvas: #f1efe9;
-  --accounts-surface: #fffefa;
-  --accounts-fill: #f6f4ee;
-  --accounts-fill-2: #ebe8e0;
-  --accounts-ink: #1b1a17;
-  --accounts-ink-2: #48453e;
-  --accounts-ink-3: #6d695f;
+  --accounts-canvas: #f4f6fa;
+  --accounts-surface: #ffffff;
+  --accounts-fill: #f8f9fc;
+  --accounts-fill-2: #eef0f5;
+  --accounts-ink: #172238;
+  --accounts-ink-2: #3e4b63;
+  --accounts-ink-3: #5f6d84;
   --accounts-on-ink: #ffffff;
-  --accounts-line: #e1ddd3;
-  --accounts-line-2: #cbc6b9;
-  --accounts-control: #8b8679;
-  --accounts-accent: #2a55c4;
-  --accounts-accent-ink: #1f45a8;
-  --accounts-accent-wash: #e8eefb;
-  --accounts-accent-line: #b3c4ee;
+  --accounts-line: #e3e8f0;
+  --accounts-line-2: #d4dce8;
+  --accounts-control: #7a869b;
+  --accounts-accent: #5264d8;
+  --accounts-accent-ink: #4453c4;
+  --accounts-accent-wash: #eef0ff;
+  --accounts-accent-line: #c3cbf6;
   --accounts-on-accent: #ffffff;
-  --accounts-ok: #1b7a4b;
-  --accounts-ok-wash: #e2f3e9;
-  --accounts-ok-line: #a6d4b9;
-  --accounts-warn: #8f5d0b;
-  --accounts-warn-wash: #fbefd8;
-  --accounts-warn-line: #e5c588;
-  --accounts-danger: #ad382b;
-  --accounts-danger-wash: #fbe9e5;
-  --accounts-danger-line: #ebb7af;
-  --accounts-glass: rgb(255 254 250 / 86%);
-  --accounts-scrim: rgb(27 26 23 / 38%);
+  --accounts-ok: #1e7654;
+  --accounts-ok-wash: #e4f4ec;
+  --accounts-ok-line: #a9d8bf;
+  --accounts-warn: #8f5a0e;
+  --accounts-warn-wash: #fbf0de;
+  --accounts-warn-line: #e8c890;
+  --accounts-danger: #b8444b;
+  --accounts-danger-wash: #fbe9ea;
+  --accounts-danger-line: #eeb6ba;
+  --accounts-glass: rgb(255 255 255 / 88%);
+  --accounts-scrim: rgb(23 34 56 / 38%);
 
-  --accounts-shadow-card: 0 1px 2px rgb(27 26 23 / 6%), 0 1px 1px rgb(27 26 23 / 4%);
+  --accounts-shadow-card: 0 1px 2px rgb(23 34 56 / 6%), 0 1px 1px rgb(23 34 56 / 4%);
   --accounts-shadow-popover:
-    0 12px 32px -10px rgb(27 26 23 / 22%), 0 2px 6px -1px rgb(27 26 23 / 10%);
+    0 12px 32px -10px rgb(23 34 56 / 22%), 0 2px 6px -1px rgb(23 34 56 / 10%);
   --accounts-shadow-sheet:
-    0 28px 60px -16px rgb(27 26 23 / 28%), 0 6px 16px -4px rgb(27 26 23 / 12%);
+    0 28px 60px -16px rgb(23 34 56 / 28%), 0 6px 16px -4px rgb(23 34 56 / 12%);
 
   /* The ring a keyboard-focused control on an accounts surface draws: the
    * surface colour first, so the ring separates from whatever is behind
@@ -340,80 +345,80 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --labcairn-fg: #e8e8e6;
-    --labcairn-bg: #17171a;
-    --labcairn-muted: #a0a0a6;
-    --labcairn-rule: #3a3a40;
-    --labcairn-panel: #1e1e22;
-    --labcairn-warn: #e0a458;
+    --labcairn-fg: #edf2fb;
+    --labcairn-bg: #1e2a3a;
+    --labcairn-muted: #9aa9bc;
+    --labcairn-rule: #2a394d;
+    --labcairn-panel: #182230;
+    --labcairn-warn: #e0b36c;
 
-    --labcairn-ok: #6fbf8b;
-    --labcairn-danger: #e08a7c;
-    --labcairn-info: #7fb2d9;
+    --labcairn-ok: #70c79a;
+    --labcairn-danger: #f08b92;
+    --labcairn-info: #8b9aff;
 
     --labcairn-shadow: 0 1px 2px rgb(0 0 0 / 40%);
 
-    /* The desktop frame's roles, dark scheme. The accent and the danger
-     * colour are pale here, so the text on the accent is the dark ground
-     * and not white: white on `#8fa8ff` is 2.3:1 and `#111113` on it is
-     * 8.5:1 (ui-spec §5.2). */
-    --labcairn-canvas: #111113;
-    --labcairn-surface: #19191c;
-    --labcairn-glass: rgb(25 25 28 / 78%);
-    --labcairn-fill: #202024;
-    --labcairn-fill-2: #28282d;
-    --labcairn-line: #2c2c31;
-    --labcairn-line-2: #3c3c44;
-    --labcairn-ink: #ececea;
-    --labcairn-ink-2: #b9b9b6;
-    --labcairn-ink-3: #9a9a98;
-    --labcairn-on-ink: #111113;
+    /* The desktop frame's roles, dark scheme. The accent is pale here, so
+     * the text on it is the dark ground and not white: white on `#8b9aff`
+     * is 2.6:1 and `#101722` on it is 7.0:1 (home-workbench-2026-12-13
+     * §3.2). */
+    --labcairn-canvas: #101722;
+    --labcairn-surface: #182230;
+    --labcairn-glass: rgb(24 34 48 / 80%);
+    --labcairn-fill: #1e2a3a;
+    --labcairn-fill-2: #253244;
+    --labcairn-line: #2a394d;
+    --labcairn-line-2: #34445a;
+    --labcairn-ink: #edf2fb;
+    --labcairn-ink-2: #c7d1e0;
+    --labcairn-ink-3: #9aa9bc;
+    --labcairn-on-ink: #101722;
 
-    --labcairn-accent: #8fa8ff;
-    --labcairn-accent-ink: #a9bcff;
-    --labcairn-accent-wash: #1b2340;
-    --labcairn-accent-line: #33427a;
-    --labcairn-on-accent: #111113;
+    --labcairn-accent: #8b9aff;
+    --labcairn-accent-ink: #a9b4ff;
+    --labcairn-accent-wash: #293354;
+    --labcairn-accent-line: #3d4a78;
+    --labcairn-on-accent: #101722;
 
-    --labcairn-ok-wash: #14261c;
-    --labcairn-ok-line: #254a35;
-    --labcairn-warn-wash: #2b2110;
-    --labcairn-warn-line: #57411d;
-    --labcairn-danger-wash: #2f1a18;
-    --labcairn-danger-line: #5e2c27;
+    --labcairn-ok-wash: #173226;
+    --labcairn-ok-line: #2a5741;
+    --labcairn-warn-wash: #332716;
+    --labcairn-warn-line: #5c4726;
+    --labcairn-danger-wash: #3a1d22;
+    --labcairn-danger-line: #66313a;
 
     --labcairn-shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
     --labcairn-shadow-popover: 0 10px 28px -8px rgb(0 0 0 / 55%), 0 2px 6px -1px rgb(0 0 0 / 40%);
     --labcairn-shadow-sheet: 0 28px 60px -16px rgb(0 0 0 / 70%), 0 6px 16px -4px rgb(0 0 0 / 50%);
 
     /* The accounts surfaces, dark scheme: the same roles as the light
-     * block above, in the prototype dark values. */
-    --accounts-canvas: #141311;
-    --accounts-surface: #1c1b18;
-    --accounts-fill: #23221e;
-    --accounts-fill-2: #2d2b26;
-    --accounts-ink: #efede7;
-    --accounts-ink-2: #c3c0b7;
-    --accounts-ink-3: #9c988e;
-    --accounts-on-ink: #141311;
-    --accounts-line: #33312c;
-    --accounts-line-2: #47443d;
-    --accounts-control: #77736a;
-    --accounts-accent: #8fb0ff;
-    --accounts-accent-ink: #a9c3ff;
-    --accounts-accent-wash: #1b2542;
-    --accounts-accent-line: #33467d;
-    --accounts-on-accent: #0e1630;
-    --accounts-ok: #6fc996;
-    --accounts-ok-wash: #14281d;
-    --accounts-ok-line: #27503a;
-    --accounts-warn: #e2b463;
-    --accounts-warn-wash: #2a2010;
-    --accounts-warn-line: #58431d;
-    --accounts-danger: #f09085;
-    --accounts-danger-wash: #2f1917;
-    --accounts-danger-line: #5e2d27;
-    --accounts-glass: rgb(28 27 24 / 86%);
+     * block above, in the direction's dark values (2026-12-13). */
+    --accounts-canvas: #101722;
+    --accounts-surface: #182230;
+    --accounts-fill: #1e2a3a;
+    --accounts-fill-2: #253244;
+    --accounts-ink: #edf2fb;
+    --accounts-ink-2: #c7d1e0;
+    --accounts-ink-3: #9aa9bc;
+    --accounts-on-ink: #101722;
+    --accounts-line: #2a394d;
+    --accounts-line-2: #34445a;
+    --accounts-control: #6f7c92;
+    --accounts-accent: #8b9aff;
+    --accounts-accent-ink: #a9b4ff;
+    --accounts-accent-wash: #293354;
+    --accounts-accent-line: #3d4a78;
+    --accounts-on-accent: #101722;
+    --accounts-ok: #70c79a;
+    --accounts-ok-wash: #173226;
+    --accounts-ok-line: #2a5741;
+    --accounts-warn: #e0b36c;
+    --accounts-warn-wash: #332716;
+    --accounts-warn-line: #5c4726;
+    --accounts-danger: #f08b92;
+    --accounts-danger-wash: #3a1d22;
+    --accounts-danger-line: #66313a;
+    --accounts-glass: rgb(24 34 48 / 88%);
     --accounts-scrim: rgb(0 0 0 / 58%);
 
     --accounts-shadow-card: 0 1px 2px rgb(0 0 0 / 45%), 0 1px 1px rgb(0 0 0 / 30%);
@@ -434,80 +439,80 @@
  * The values are stated twice because a media query cannot be lifted out
  * of: `themeStyles.test.ts` watches that the two lists stay identical. */
 :root[data-theme='dark'] {
-  --labcairn-fg: #e8e8e6;
-  --labcairn-bg: #17171a;
-  --labcairn-muted: #a0a0a6;
-  --labcairn-rule: #3a3a40;
-  --labcairn-panel: #1e1e22;
-  --labcairn-warn: #e0a458;
+  --labcairn-fg: #edf2fb;
+  --labcairn-bg: #1e2a3a;
+  --labcairn-muted: #9aa9bc;
+  --labcairn-rule: #2a394d;
+  --labcairn-panel: #182230;
+  --labcairn-warn: #e0b36c;
 
-  --labcairn-ok: #6fbf8b;
-  --labcairn-danger: #e08a7c;
-  --labcairn-info: #7fb2d9;
+  --labcairn-ok: #70c79a;
+  --labcairn-danger: #f08b92;
+  --labcairn-info: #8b9aff;
 
   --labcairn-shadow: 0 1px 2px rgb(0 0 0 / 40%);
 
-  /* The desktop frame's roles, dark scheme. The accent and the danger
-     * colour are pale here, so the text on the accent is the dark ground
-     * and not white: white on `#8fa8ff` is 2.3:1 and `#111113` on it is
-     * 8.5:1 (ui-spec §5.2). */
-  --labcairn-canvas: #111113;
-  --labcairn-surface: #19191c;
-  --labcairn-glass: rgb(25 25 28 / 78%);
-  --labcairn-fill: #202024;
-  --labcairn-fill-2: #28282d;
-  --labcairn-line: #2c2c31;
-  --labcairn-line-2: #3c3c44;
-  --labcairn-ink: #ececea;
-  --labcairn-ink-2: #b9b9b6;
-  --labcairn-ink-3: #9a9a98;
-  --labcairn-on-ink: #111113;
+  /* The desktop frame's roles, dark scheme. The accent is pale here, so
+     * the text on it is the dark ground and not white: white on `#8b9aff`
+     * is 2.6:1 and `#101722` on it is 7.0:1 (home-workbench-2026-12-13
+     * §3.2). */
+  --labcairn-canvas: #101722;
+  --labcairn-surface: #182230;
+  --labcairn-glass: rgb(24 34 48 / 80%);
+  --labcairn-fill: #1e2a3a;
+  --labcairn-fill-2: #253244;
+  --labcairn-line: #2a394d;
+  --labcairn-line-2: #34445a;
+  --labcairn-ink: #edf2fb;
+  --labcairn-ink-2: #c7d1e0;
+  --labcairn-ink-3: #9aa9bc;
+  --labcairn-on-ink: #101722;
 
-  --labcairn-accent: #8fa8ff;
-  --labcairn-accent-ink: #a9bcff;
-  --labcairn-accent-wash: #1b2340;
-  --labcairn-accent-line: #33427a;
-  --labcairn-on-accent: #111113;
+  --labcairn-accent: #8b9aff;
+  --labcairn-accent-ink: #a9b4ff;
+  --labcairn-accent-wash: #293354;
+  --labcairn-accent-line: #3d4a78;
+  --labcairn-on-accent: #101722;
 
-  --labcairn-ok-wash: #14261c;
-  --labcairn-ok-line: #254a35;
-  --labcairn-warn-wash: #2b2110;
-  --labcairn-warn-line: #57411d;
-  --labcairn-danger-wash: #2f1a18;
-  --labcairn-danger-line: #5e2c27;
+  --labcairn-ok-wash: #173226;
+  --labcairn-ok-line: #2a5741;
+  --labcairn-warn-wash: #332716;
+  --labcairn-warn-line: #5c4726;
+  --labcairn-danger-wash: #3a1d22;
+  --labcairn-danger-line: #66313a;
 
   --labcairn-shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
   --labcairn-shadow-popover: 0 10px 28px -8px rgb(0 0 0 / 55%), 0 2px 6px -1px rgb(0 0 0 / 40%);
   --labcairn-shadow-sheet: 0 28px 60px -16px rgb(0 0 0 / 70%), 0 6px 16px -4px rgb(0 0 0 / 50%);
 
   /* The accounts surfaces, dark scheme: the same roles as the light
-   * block above, in the prototype dark values. */
-  --accounts-canvas: #141311;
-  --accounts-surface: #1c1b18;
-  --accounts-fill: #23221e;
-  --accounts-fill-2: #2d2b26;
-  --accounts-ink: #efede7;
-  --accounts-ink-2: #c3c0b7;
-  --accounts-ink-3: #9c988e;
-  --accounts-on-ink: #141311;
-  --accounts-line: #33312c;
-  --accounts-line-2: #47443d;
-  --accounts-control: #77736a;
-  --accounts-accent: #8fb0ff;
-  --accounts-accent-ink: #a9c3ff;
-  --accounts-accent-wash: #1b2542;
-  --accounts-accent-line: #33467d;
-  --accounts-on-accent: #0e1630;
-  --accounts-ok: #6fc996;
-  --accounts-ok-wash: #14281d;
-  --accounts-ok-line: #27503a;
-  --accounts-warn: #e2b463;
-  --accounts-warn-wash: #2a2010;
-  --accounts-warn-line: #58431d;
-  --accounts-danger: #f09085;
-  --accounts-danger-wash: #2f1917;
-  --accounts-danger-line: #5e2d27;
-  --accounts-glass: rgb(28 27 24 / 86%);
+   * block above, in the direction's dark values (2026-12-13). */
+  --accounts-canvas: #101722;
+  --accounts-surface: #182230;
+  --accounts-fill: #1e2a3a;
+  --accounts-fill-2: #253244;
+  --accounts-ink: #edf2fb;
+  --accounts-ink-2: #c7d1e0;
+  --accounts-ink-3: #9aa9bc;
+  --accounts-on-ink: #101722;
+  --accounts-line: #2a394d;
+  --accounts-line-2: #34445a;
+  --accounts-control: #6f7c92;
+  --accounts-accent: #8b9aff;
+  --accounts-accent-ink: #a9b4ff;
+  --accounts-accent-wash: #293354;
+  --accounts-accent-line: #3d4a78;
+  --accounts-on-accent: #101722;
+  --accounts-ok: #70c79a;
+  --accounts-ok-wash: #173226;
+  --accounts-ok-line: #2a5741;
+  --accounts-warn: #e0b36c;
+  --accounts-warn-wash: #332716;
+  --accounts-warn-line: #5c4726;
+  --accounts-danger: #f08b92;
+  --accounts-danger-wash: #3a1d22;
+  --accounts-danger-line: #66313a;
+  --accounts-glass: rgb(24 34 48 / 88%);
   --accounts-scrim: rgb(0 0 0 / 58%);
 
   --accounts-shadow-card: 0 1px 2px rgb(0 0 0 / 45%), 0 1px 1px rgb(0 0 0 / 30%);
