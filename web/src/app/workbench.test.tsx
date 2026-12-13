@@ -39,6 +39,10 @@ let fake: FakeApi
 englishLayerOn()
 
 beforeEach(() => {
+  // The page opens on the home workbench, which has its own frame; this
+  // file is about the revision frame, so its tests start on a revision
+  // screen (ui-spec §4.5). `homeFrame.test.tsx` is the home's.
+  window.history.replaceState(null, '', '#/manuscripts')
   fake = new FakeApi()
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()
@@ -83,7 +87,7 @@ describe('the frame', () => {
   it('draws the one screen the address names, and no other', async () => {
     render(<App />)
 
-    // A first launch lands on the manuscript list, and nothing else is
+    // The tests here start on the manuscript list, and nothing else is
     // stacked under it.
     expect(
       await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),

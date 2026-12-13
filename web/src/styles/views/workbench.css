@@ -49,6 +49,18 @@
   background: var(--accounts-canvas);
 }
 
+/*
+ * The screen wrapper fills the area it is drawn in, so a screen laid out in
+ * percentages has something to be a percentage of. The home's rail takes its
+ * foot from this: without it, the rail ended where its content did.
+ */
+.workbench__screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
 /* The row of controls the record sheet draws for an action the workbench
  * offers — rendering the report, for instance. */
 .workbench__actions {

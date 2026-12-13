@@ -15,6 +15,9 @@ import { FakeApi } from './test/fakeApi'
  */
 
 beforeEach(() => {
+  // The page opens on the home workbench (`#/`); this file is about the
+  // frame, so its tests start on a revision screen (ui-spec §4.5).
+  window.history.replaceState(null, '', '#/manuscripts')
   vi.stubGlobal('fetch', new FakeApi().fetch)
   forgetSessionToken()
 })

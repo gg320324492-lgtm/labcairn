@@ -5715,6 +5715,56 @@
     ]
    ]
   },
+  "docs/acceptance/home-own-frame-2026-12-14.md": {
+   "reason": "the frame record, quoting the interface's own labels and the home's greeting as evidence",
+   "runs": [
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "203c08e0d44ac375",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "670d9743542cae3e",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "e95eeaa34c171c66",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "9fad24e2c377ee89",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "9fad24e2c377ee89",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/acceptance/home-workbench-frontend-2026-12-13.md": {
    "reason": "the record quotes the home's labels it changed and the empty state's words",
    "runs": [
@@ -8279,6 +8329,46 @@
      "design-quotation"
     ],
     [
+     "203c08e0d44ac375",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "45a7f9b1da4ef13d",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "45a7f9b1da4ef13d",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "0e1a7040390fb03e",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "f4a11395e9d932df",
+     4,
+     "product-vocabulary"
+    ],
+    [
      "f0c489dc2296f0dc",
      3,
      "product-vocabulary"
@@ -8492,6 +8582,11 @@
      "1c5c067138704dda",
      2,
      "machine-output"
+    ],
+    [
+     "45a7f9b1da4ef13d",
+     4,
+     "product-vocabulary"
     ],
     [
      "c95c66f3888144b2",
@@ -14136,6 +14231,16 @@
     [
      "2d1341db7717c694",
      4,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/app/homeFrame.test.tsx": {
+   "reason": "the home frame's witness, naming the sidebar row a comment is about",
+   "runs": [
+    [
+     "df3d58c7d84b85f2",
+     2,
      "product-vocabulary"
     ]
    ]
@@ -21356,6 +21461,16 @@
     [
      "49933a1953501c0a",
      3,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "web/src/styles/views/home.css": {
+   "reason": "the home's stylesheet, naming the sidebar row a comment is about",
+   "runs": [
+    [
+     "df3d58c7d84b85f2",
+     2,
      "product-vocabulary"
     ]
    ]

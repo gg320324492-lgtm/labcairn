@@ -16,6 +16,15 @@
  * button land on the view the reader was on there too. The revision frame's
  * top bar, phase rail and overlays are not drawn while it is open.
  *
+ * **The home is a workspace of its own as well, and it is the first
+ * launch's.** `#/` is the home workbench (ui-spec §4.5), and the revision
+ * frame's top bar and six-phase rail belong to a round — a project chooser
+ * is not in one — so the home draws its own sidebar and work area instead.
+ * That is the 2026-12-10 specification's §2 frame note; the home landed
+ * inside the revision frame on 2026-12-13 and was moved to its own frame on
+ * 2026-12-14. A hash the page does not know is still a stale bookmark, and
+ * it still lands on the manuscript list.
+ *
  * **No dependency, and no history of its own.** The product ships two
  * runtime packages, React and React DOM, and the router is the tree's own
  * twenty lines rather than a third. The store is the browser's: the hash is
@@ -28,16 +37,17 @@ import { useSyncExternalStore } from 'react'
 import type { WorkbenchPhase } from '../views/stageFeedback'
 
 /**
- * The screens the page routes between: the four a revision round runs on,
- * in the order it runs, and then the multi-source workspace.
+ * The screens the page routes between: the home, the four a revision round
+ * runs on in the order it runs, and then the multi-source workspace.
  */
-export const SCREENS = ['import', 'manuscripts', 'review', 'apply', 'learning'] as const
+export const SCREENS = ['home', 'import', 'manuscripts', 'review', 'apply', 'learning'] as const
 
 /** One of the screens the page draws. */
 export type Screen = (typeof SCREENS)[number]
 
 /** The address each screen answers to. */
 export const SCREEN_HASHES: Readonly<Record<Screen, string>> = {
+  home: '#/',
   import: '#/import',
   manuscripts: '#/manuscripts',
   review: '#/review',
@@ -67,19 +77,23 @@ export const LEARNING_HASHES: Readonly<Record<LearningView, string>> = {
 }
 
 /**
- * The screen a hash names, or the first screen when it names none.
+ * The screen a hash names, or the home when it names none.
  *
  * **A view's address names the workspace it is drawn in.** `#/learning` and
- * every address under it are the multi-source workspace; anything else the
- * page does not know is a stale bookmark, and lands on the manuscript list
- * as it always did.
+ * every address under it are the multi-source workspace. **An empty hash is
+ * the first launch**, and it is the home: the page opens on the home
+ * workbench. Anything else the page does not know is a stale bookmark, and
+ * lands on the manuscript list as it always did.
  */
 export function screenFromHash(hash: string): Screen {
   const named = SCREENS.find((screen) => SCREEN_HASHES[screen] === hash)
   if (named !== undefined) {
     return named
   }
-  return hash.startsWith(LEARNING_PREFIX) ? 'learning' : 'manuscripts'
+  if (hash.startsWith(LEARNING_PREFIX)) {
+    return 'learning'
+  }
+  return hash === '' ? 'home' : 'manuscripts'
 }
 
 /**

@@ -92,7 +92,7 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "web/src/accounts/copy.test.ts": 53,
     "web/src/test/fakeApi.ts": 2,
     "docs/design/ui-gap-table-2026-12-05.md": 141,
-    "docs/design/ui-spec-2026-12-05.md": 1134,
+    "docs/design/ui-spec-2026-12-05.md": 1162,
     "docs/design/home-workbench-2026-12-13.md": 66,
     "docs/acceptance/home-workbench-frontend-2026-12-13.md": 17,
     "docs/plans/PHASE_4-execution-plan.md": 4378,
@@ -217,6 +217,9 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "docs/acceptance/shell-theme-publishing-2026-12-06.md": 89,
     # Measured on 2026-12-13, after the top-bar theme toggle's record.
     "docs/acceptance/top-bar-theme-toggle-2026-12-13.md": 22,
+    "docs/acceptance/home-own-frame-2026-12-14.md": 22,
+    "web/src/app/homeFrame.test.tsx": 2,
+    "web/src/styles/views/home.css": 2,
 }
 
 
