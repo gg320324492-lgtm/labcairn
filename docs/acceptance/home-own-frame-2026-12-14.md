@@ -9,8 +9,8 @@ is entered into keep the revision frame.
 §5 (the item, now closed) and [`docs/design/ui-spec-2026-12-05.md`](../design/ui-spec-2026-12-05.md)
 §3 and §4.5 (the frame as it now is).
 **Status:** implemented and measured locally on
-`claude/elastic-franklin-9f7898`; the CI result is recorded below once a
-run has answered.
+`claude/elastic-franklin-9f7898`, and the pull request's checks passed
+(26 pass, 0 fail, 1 skip; §3 records the first run and what it caught).
 
 This record states what was changed, what was measured, and what was not
 verified. The product's words are quoted where the record is about them;
@@ -99,9 +99,16 @@ re-run of the six guards this card touches passes 1100 tests.
 
 ## 3. What was not verified
 
-- **CI.** No run had answered when this record was written; the result is
-  appended after the pull request's run settles. The local measurements are
-  the evidence until then.
+- ~~CI. No run had answered when this record was written.~~ **Answered:**
+  the pull request's checks settled at 26 pass, 0 fail, 1 skip (`evaluation`,
+  which the workflow skips on a pull request). The first run failed four
+  legs — three shard legs and the classification witness — for one cause:
+  this record's closing sections were rewritten after its Han runs and
+  total were registered, so the registry held nine runs where the file had
+  ten, and the total read 24 against the pinned 22. The registry and the
+  total were re-pinned in the commit that made the edit, and the Han guards
+  pass 128 locally. That is the same mistake the 2026-12-13 card made: the
+  measurement is taken **after** the record's last edit, not before.
 - **The packaged shell.** The Electron build was not rebuilt or walked. The
   page it loads is the same bundle the service serves, so the frame is the
   same, but the shell was not opened.
