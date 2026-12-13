@@ -217,7 +217,7 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "docs/acceptance/shell-theme-publishing-2026-12-06.md": 89,
     # Measured on 2026-12-13, after the top-bar theme toggle's record.
     "docs/acceptance/top-bar-theme-toggle-2026-12-13.md": 22,
-    "docs/acceptance/home-own-frame-2026-12-14.md": 22,
+    "docs/acceptance/home-own-frame-2026-12-14.md": 24,
     "web/src/app/homeFrame.test.tsx": 2,
     "web/src/styles/views/home.css": 2,
 }
