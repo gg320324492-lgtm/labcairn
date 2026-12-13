@@ -33,7 +33,6 @@ import type {
   ConversationStarted,
   ConversationStartBody,
   ConversationTurn,
-  DistilSkillBody,
   Event,
   EventStreamPage,
   EvidenceRecord,
@@ -82,6 +81,8 @@ import type {
   UsableRule,
 } from '../api/generated'
 import type { RegistryModel } from '../models/contract'
+import { SKILL_DOWNLOAD_FORMAT } from '../skills/download'
+import type { SkillDownload } from '../skills/download'
 import type { SkillAuthor } from '../skills/scope'
 import type { Account, Policy } from '../accounts/types'
 import {
@@ -1424,8 +1425,21 @@ export class FakeApi {
    */
   failSkillList = false
 
-  /** The refusal a distillation is answered with, or `null` for the ordinary answer. */
-  refuseDistil: RefusalBody | null = null
+  /**
+   * The refusal a download is answered with, or `null` for the ordinary
+   * answer. The contract is `web/src/skills/download.ts`; the service does
+   * not serve it yet, so the fake is what the page is measured against.
+   */
+  refuseDownload: RefusalBody | null = null
+
+  /**
+   * Whether a download answers without a `Content-Disposition` header.
+   *
+   * The header is the author of the file's name; a service that omits it is
+   * one the page must still save under a name of its own, not under an empty
+   * one.
+   */
+  downloadWithoutName = false
 
   /** The refusal an archive is answered with, or `null` for the ordinary answer. */
   refuseArchive: RefusalBody | null = null
@@ -1442,8 +1456,8 @@ export class FakeApi {
    */
   refuseSkillsSession: string | null = null
 
-  /** How many distillations the service was asked for. */
-  distillations = 0
+  /** How many skill downloads the service was asked for. */
+  downloads = 0
 
   /** How many selections were written for a round, and how many were cleared. */
   roundSkillWrites = 0
@@ -2214,12 +2228,12 @@ export class FakeApi {
       return jsonResponse(200, this.state.skills)
     }
 
-    if (method === 'POST' && path === '/skills') {
-      return this.distil(init)
-    }
-
     if (method === 'POST' && path.startsWith('/skills/') && path.endsWith('/archive')) {
       return this.archive(path)
+    }
+
+    if (method === 'GET' && path.startsWith('/skills/') && path.endsWith('/download')) {
+      return this.download(path)
     }
 
     if (method === 'GET' && path.startsWith('/skills/')) {
@@ -3341,79 +3355,35 @@ export class FakeApi {
     return true
   }
 
-  /** The requests the client made to one path. */
-  /** Distil a skill: the service's own gates, then the new version. */
-  private distil(init?: RequestInit): Response {
-    this.distillations += 1
-    if (this.refuseDistil !== null) return jsonResponse(403, this.refuseDistil)
-    const body = JSON.parse(init?.body as string) as DistilSkillBody
-    const name = body.display_name
-    const rolePattern =
-      /^(advisor|reviewer|mentor|editor|chair|coauthor|lab|panel|journal)(-[a-z0-9]+)*$/
-    if (!rolePattern.test(name)) {
-      return jsonResponse(403, {
-        reason: 'skill_name_not_a_role',
-        message:
-          `the display name ${JSON.stringify(name)} is not a role pseudonym: it starts with one ` +
-          'of the role words and continues in lowercase segments joined by hyphens.',
-      })
-    }
-    const named = body.project_ids.map((id) =>
-      this.state.projectCards.find((card) => card.project_id === id),
-    )
-    if (named.some((card) => card === undefined) || named.length === 0) {
+  /**
+   * Download one skill, as the contract in `skills/download.ts` serves it:
+   * the detail document, named by the header, under a format marker.
+   */
+  private download(path: string): Response {
+    this.downloads += 1
+    if (this.refuseDownload !== null) return jsonResponse(403, this.refuseDownload)
+    const skillId = decodeURIComponent(path.slice('/skills/'.length, -'/download'.length))
+    const detail = this.state.skillDetails[skillId]
+    if (detail === undefined) {
       return jsonResponse(404, {
-        reason: 'chain_project_not_found',
-        message: 'one of the named projects is not in the store.',
+        reason: 'skill_not_found',
+        message: `the store holds no skill with the id ${JSON.stringify(skillId)} for this organization.`,
       })
     }
-    const papers = named.filter((card): card is ProjectCard => card !== undefined)
-    if (papers.every((card) => card.latest_round === null)) {
-      return jsonResponse(403, {
-        reason: 'skill_without_source',
-        message: 'the marker left no tracked change in the versions named.',
-      })
+    const body: SkillDownload = {
+      format: SKILL_DOWNLOAD_FORMAT,
+      exported_at: '2026-12-13T12:00:00+00:00',
+      skill: detail,
     }
-    const held = Object.values(this.state.skillDetails).filter(
-      (detail) => detail.display_name === name,
+    return jsonResponse(
+      200,
+      body,
+      this.downloadWithoutName
+        ? {}
+        : {
+            'Content-Disposition': `attachment; filename="${detail.display_name}-v${detail.version}.skill.json"`,
+          },
     )
-    const version = held.reduce((newest, detail) => Math.max(newest, detail.version), 0) + 1
-    const opinions = papers.reduce((total, card) => total + card.opinion_count, 0)
-    const changes = opinions * 10
-    const detail: SkillDetail = {
-      skill_id: `skill-${name}-v${version}`,
-      organization_id: SKILL_ORGANIZATION_ID,
-      display_name: name,
-      version,
-      status: 'active',
-      source_project_count: papers.length,
-      source_version_count: papers.length,
-      feedback_event_count: opinions,
-      revision_event_count: changes,
-      decision_count: 0,
-      edit_action_count: 0,
-      selected_round_count: 0,
-      created_at: '2026-12-11T09:00:00+00:00',
-      archived_at: null,
-      edit_kinds: skillFamily(EDIT_KINDS, { insert: changes }),
-      phrasing_moves: skillFamily(PHRASING_MOVES, { add: opinions }),
-      decision_patterns: skillFamily(DECISION_PATTERNS, { undecided: opinions }),
-      unplaced_change_count: 0,
-      provenance: [
-        { source_kind: 'feedback_event', source_count: opinions },
-        { source_kind: 'revision_event', source_count: changes },
-        { source_kind: 'decision', source_count: 0 },
-        { source_kind: 'edit_action', source_count: 0 },
-      ],
-      prompt_summary: [`Selected revision style: ${name} (version ${version})`],
-    }
-    this.state.skillDetails[detail.skill_id] = detail
-    // The listing serves the newest version of each name, by name.
-    this.state.skills = [
-      ...this.state.skills.filter((skill) => skill.display_name !== name),
-      skillSummary(detail),
-    ].sort((left, right) => left.display_name.localeCompare(right.display_name))
-    return jsonResponse(201, detail)
   }
 
   /** Archive one skill: the record stays, and the listing says so. */
@@ -3693,9 +3663,13 @@ function headersOf(headers: HeadersInit | undefined): Record<string, string> {
 }
 
 /** A JSON response, as the service would send it. */
-function jsonResponse(status: number, payload: unknown): Response {
+function jsonResponse(
+  status: number,
+  payload: unknown,
+  headers: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
 }

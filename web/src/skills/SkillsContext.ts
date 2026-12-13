@@ -7,14 +7,14 @@
  * surface imports a type or the hook without importing the provider.
  *
  * **What the three read states are.** The list, the open skill's detail and
- * the papers a distillation may read are each either still being read, the
- * service's answer, or a failure; a fourth answer for the list is that
+ * the paper projects the frame may act on are each either still being read,
+ * the service's answer, or a failure; a fourth answer for the list is that
  * nobody is signed in, which is not a failure and not an empty library.
  */
 
 import { createContext, useContext } from 'react'
 
-import type { DistilSkillBody, ProjectCard, SkillDetail, SkillSummary } from '../api/generated'
+import type { ProjectCard, SkillDetail, SkillSummary } from '../api/generated'
 
 /** What the list read answered, as the sidebar draws it. */
 export type SkillsListState =
@@ -29,7 +29,7 @@ export type SkillDetailState =
   | { readonly kind: 'failed'; readonly message: string; readonly notFound: boolean }
   | { readonly kind: 'ready'; readonly detail: SkillDetail }
 
-/** What the papers read answered, as the distil dialog draws it. */
+/** What the paper-project read answered, as the rail and the composer draw it. */
 export type PapersState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed'; readonly message: string }
@@ -69,17 +69,9 @@ export interface SkillsContextValue {
   readonly openSkill: (skillId: string) => void
   /** Put the detail sheet away and give the focus back to what opened it. */
   readonly closeSkill: () => void
-  /** Whether the distil dialog is open. */
-  readonly dialogOpen: boolean
-  /** Which opening of the dialog this is; a new one starts with fresh choices. */
-  readonly dialogGeneration: number
-  /** Open the distil dialog. */
-  readonly openDialog: () => void
-  /** Put the distil dialog away. */
-  readonly closeDialog: () => void
-  /** The papers a distillation may read. */
+  /** The paper projects the frame may act on, newest first. */
   readonly papers: PapersState
-  /** Read the papers again, after a refusal said one of them is gone. */
+  /** Read the paper projects again. */
   readonly readPapers: () => void
   /** The round the pickers act on, or `null` when the service named none. */
   readonly round: RoundSelection | null
@@ -91,8 +83,10 @@ export interface SkillsContextValue {
   readonly selectRoundSkill: (skillId: string | null) => Promise<void>
   /** Archive one skill; the sheet draws the answer. */
   readonly archive: (skillId: string) => Promise<void>
-  /** Distil a skill; on success the dialog closes and the new skill opens. */
-  readonly distil: (body: DistilSkillBody) => Promise<void>
+  /** Whether a download is on its way to the browser. */
+  readonly downloading: boolean
+  /** Download one server-provided skill as the service names and serves it. */
+  readonly download: (skill: SkillDetail) => Promise<void>
 }
 
 /** The answers that are the same on every render, so a derived state is stable. */

@@ -86,7 +86,6 @@ import { useWorkbench } from './useWorkbench'
 import { HomeProjects } from './HomeProjects'
 import { HomeRail } from './HomeRail'
 import { DeskStyleChip } from '../skills/DeskStyleChip'
-import { DistilDialog } from '../skills/DistilDialog'
 import { HomeComposer } from '../skills/HomeComposer'
 import { SkillSheet } from '../skills/SkillSheet'
 import { SkillsProvider } from '../skills/SkillsProvider'
@@ -478,7 +477,6 @@ export function Workbench(): JSX.Element {
           </div>
 
           <SkillSheet />
-          <DistilDialog />
 
           {sheetPresence.shown ? (
             <RecordSheet

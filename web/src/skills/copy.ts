@@ -70,29 +70,6 @@ export function skillLabel(table: Readonly<Record<string, string>>, label: strin
 }
 
 /**
- * The role words a pseudonym starts with.
- *
- * **These are the service's own vocabulary, not the interface's.** The
- * sentence around them is in the strings table; the words themselves are
- * identifiers the service checks, so they are drawn as the service spells
- * them and are not translated.
- */
-export const SKILL_ROLE_WORDS: readonly string[] = [
-  'advisor',
-  'reviewer',
-  'mentor',
-  'editor',
-  'chair',
-  'coauthor',
-  'lab',
-  'panel',
-  'journal',
-]
-
-/** The example a pseudonym field shows before anything is typed. */
-export const SKILL_NAME_EXAMPLE = 'advisor-2'
-
-/**
  * A project's name as the composer's chip and the popover's foot draw it.
  *
  * **A long title is drawn by its head and its tail**, which is how the

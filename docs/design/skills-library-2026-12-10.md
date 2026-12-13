@@ -12,6 +12,23 @@ The standing rule the card was reordered under is that the frontend and the
 backend are split, the frontend comes first, and the backend is wired in
 only after the owner has seen the interface. Section 10 is what the backend
 card implements against, after that.
+
+**Amended 2026-12-13: user-facing distillation is closed for the initial
+trial.** The product is still a design under a small trial, and
+self-service distillation stays closed while it runs; reopening it is a
+future decision for when the trial expands. This document's §2.1 (`+`
+button), §2.3 (the distil dialog) and the flow row that names the dialog
+therefore do not describe the current app: those surfaces were removed so
+that no page offers to create a style. The library is curated by the
+operator and served from the server — operator-side distillation remains
+the intended path — and a member picks a style in the library, picks one
+while revising, and downloads one the server provides (the download
+contract is `web/src/skills/download.ts`, and §2.2's footer carries the
+button). The consent rule of 2026-12-13 governs the operator's curation on
+the service, not a control in the app. Section 10's backend plan still
+describes the operator-side workflow, and the request contract it names is
+unchanged.
+
 **The home design it sits in:** `docs/design/home-workbench-2026-12-10.md`
 on branch `claude/quirky-shtern-79e125`, and its prototype at
 `E:/labcairn-local/design-review-20261209/home-workbench/`.
@@ -87,7 +104,8 @@ Between **Projects** and **Conversations**, a section titled *styles*:
   (`2 papers · 208 changes`). An archived skill carries an *archived* tag
   instead of the count, so that the name is never cut off to make room.
 - **A `+` at the section's title.** The one way a skill comes into being:
-  it opens the distil dialog.
+  it opens the distil dialog. **Closed for the initial trial (2026-12-13)**
+  — the button is gone and the shelf is read-only; the operator feeds it.
 - **The list is the organization's.** A skill of another organization is
   not in it, and asking for one by id is answered as a skill that is not
   there. There is no "shared with me" and no "public" state to draw.
@@ -130,9 +148,20 @@ composer's chip.
   source ids; it keeps no manuscript text and no person's name."
 - **Footer.** *Archive* (a ghost button, with what archiving means said
   beside it) and *Use for this round* (the primary action). An archived
-  skill has neither: it cannot be selected.
+  skill has neither: it cannot be selected. **Amended 2026-12-13:** the
+  active footer also carries *Download*, which saves the server-provided
+  skill as the service's own JSON document under the service's own name;
+  the contract is `web/src/skills/download.ts`, and an archived skill still
+  has neither footer action.
 
 ### 2.3 The distil dialog
+
+**Closed for the initial trial (2026-12-13).** Self-service distillation
+is closed while the product's small trial runs, and reopening it is a
+future decision: this dialog and the sidebar's `+` were removed, and no
+page offers to create a style. What follows describes the operator-side
+workflow, which is the intended path and which the service's API still
+supports; the app does not draw it.
 
 Opened from the sidebar's `+`. It asks for two things and says what each
 is for.
@@ -171,8 +200,9 @@ same picker appears in three places, and it is the same selection:
 |---|---|---|
 | the sidebar list | one row per skill with its count; the row of the open skill is active | `s1` |
 | the Skill detail | the sheet, with the three families, the provenance, the prompt lines and the guard note | `s2` |
-| distilling | the dialog: papers, the role pseudonym and its rule, what is kept | `s3` |
-| no skills yet | the section says there are none and how the first one comes to exist; no sample data | `s4` |
+| distilling | closed for the initial trial (2026-12-13): no state draws a dialog | — |
+| downloading | the detail sheet's footer saves the server-provided skill | — |
+| no skills yet | the section says there are none and that the styles will appear here; no sample data | `s4` |
 | not signed in | the section says the library belongs to an organization and that signing in shows its skills; no list, and no "empty" | `s5` |
 | choosing at upload | the import screen's card, one radio row per active skill and *not now* | `s6` |
 | choosing from the composer | the style chip and its picker, saying which round it acts on | `s7` |

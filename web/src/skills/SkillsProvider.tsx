@@ -3,10 +3,10 @@
  * surface that draws it.
  *
  * **One read, many surfaces.** The sidebar's styles group, the detail sheet,
- * the distil dialog, the upload card, the composer's chip and the review
- * desk's chip are six drawings of one library, so the list is read once here
- * and each of them draws that one answer. A surface that read the list on its
- * own could show a different library from the one beside it.
+ * the upload card, the composer's chip and the review desk's chip are five
+ * drawings of one library, so the list is read once here and each of them
+ * draws that one answer. A surface that read the list on its own could show a
+ * different library from the one beside it.
  *
  * **The organization is the session's.** Nothing here names an organization:
  * the list is `GET /skills` and each detail is `GET /skills/{id}`, and the
@@ -40,12 +40,12 @@ import type { JSX, ReactNode, RefObject } from 'react'
 
 import { useAccountOptional } from '../accounts/AccountsRoot'
 import { ApiRefusal, describeError } from '../api/client'
-import type { DistilSkillBody, SkillSummary } from '../api/generated'
+import type { SkillDetail, SkillSummary } from '../api/generated'
 import type { RoundCurrentData } from '../views/rounds'
 import {
   archiveSkill,
   clearRoundSkill,
-  distilSkill,
+  downloadSkill,
   listProjectCards,
   listSkills,
   readSkill,
@@ -128,11 +128,10 @@ export function SkillsProvider({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detailRead, setDetailRead] = useState<DetailRead | null>(null)
   const [detailCycle, setDetailCycle] = useState(0)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [dialogGeneration, setDialogGeneration] = useState(0)
   const [papersRead, setPapersRead] = useState<PapersState>(PAPERS_LOADING)
   const [papersCycle, setPapersCycle] = useState(0)
   const [writing, setWriting] = useState(false)
+  const [downloading, setDownloading] = useState(false)
   const [roundSkillRead, setRoundSkillRead] = useState<RoundSkill | null>(null)
 
   /** The element that opened the sheet, so the focus can return to it. */
@@ -206,7 +205,7 @@ export function SkillsProvider({
     }
   }, [selectedId, detailCycle])
 
-  // The papers a distillation may read.
+  // The paper projects the rail and the composer draw.
   useEffect(() => {
     if (!signedIn) return undefined
     let live = true
@@ -301,25 +300,14 @@ export function SkillsProvider({
     node?.focus()
   }, [])
 
-  const openDialog = useCallback((): void => {
-    overlayOpen.current?.()
-    setDialogGeneration((current) => current + 1)
-    setDialogOpen(true)
-  }, [])
-
-  const closeDialog = useCallback((): void => {
-    setDialogOpen(false)
-  }, [])
-
-  // The frame's own overlays open one at a time, and a Skills overlay is one
-  // of them: the frame is told how to put the Skills ones away when it opens
-  // the record sheet or the settings, and is told when one of them opens.
+  // The frame's own overlays open one at a time, and the Skills detail sheet
+  // is one of them: the frame is told how to put it away when it opens the
+  // record sheet or the settings, and is told when the sheet opens.
   useEffect(() => {
     const ref = closeRef
     if (ref === undefined) return undefined
     ref.current = () => {
       setSelectedId(null)
-      setDialogOpen(false)
     }
     return () => {
       ref.current = null
@@ -382,16 +370,12 @@ export function SkillsProvider({
     }
   }, [])
 
-  const distil = useCallback(async (body: DistilSkillBody): Promise<void> => {
-    setWriting(true)
+  const download = useCallback(async (skill: SkillDetail): Promise<void> => {
+    setDownloading(true)
     try {
-      const answer = await distilSkill(body)
-      setDialogOpen(false)
-      setListCycle((current) => current + 1)
-      overlayOpen.current?.()
-      setSelectedId(answer.skill_id)
+      await downloadSkill(skill)
     } finally {
-      setWriting(false)
+      setDownloading(false)
     }
   }, [])
 
@@ -404,10 +388,6 @@ export function SkillsProvider({
       detail,
       openSkill,
       closeSkill,
-      dialogOpen,
-      dialogGeneration,
-      openDialog,
-      closeDialog,
       papers,
       readPapers,
       round: roundSelection,
@@ -415,7 +395,8 @@ export function SkillsProvider({
       writing,
       selectRoundSkill,
       archive,
-      distil,
+      downloading,
+      download,
     }),
     [
       list,
@@ -425,10 +406,6 @@ export function SkillsProvider({
       detail,
       openSkill,
       closeSkill,
-      dialogOpen,
-      dialogGeneration,
-      openDialog,
-      closeDialog,
       papers,
       readPapers,
       roundSelection,
@@ -436,7 +413,8 @@ export function SkillsProvider({
       writing,
       selectRoundSkill,
       archive,
-      distil,
+      downloading,
+      download,
     ],
   )
 

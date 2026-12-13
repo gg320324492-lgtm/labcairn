@@ -1,6 +1,6 @@
 /**
  * Whose styles the library shows: the organization's, split into the
- * member's own distillations and the ones their teammates made.
+ * member's own styles and the ones their teammates made.
  *
  * **The scope is a contract, and the service does not send it yet.** The
  * owner decided on 2026-12-13 that a Skill is shared within its organization
@@ -12,8 +12,8 @@
  *
  * **The backend card must send, on `SkillSummary` and `SkillDetail`:**
  *
- * - `distilled_by: string` — the `account_id` of the member whose
- *   distillation produced the version. The store already holds the column
+ * - `distilled_by: string` — the `account_id` of the member the style is
+ *   attributed to. The store already holds the column
  *   (`skills.distilled_by`); the response models omit it.
  * - `distilled_by_display_name: string` — that member's display name, as
  *   `accounts.display_name` holds it. Sent beside the id because the page

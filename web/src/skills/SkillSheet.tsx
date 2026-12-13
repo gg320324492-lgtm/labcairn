@@ -31,6 +31,14 @@
  * selected.** The banner says why, the record stays on screen, and focus
  * moves to the close button when the sheet opens and returns to the opener
  * when it closes — by the button or by Escape.
+ *
+ * **An active skill can be downloaded.** The owner decided on 2026-12-13
+ * that a member may take a server-provided style away as a file; the button
+ * hands the service's own bytes to the browser under the service's own name
+ * (`download.ts` documents the contract the service must serve). A refusal
+ * is quoted in the same line as the other writes', and the creation of a
+ * style is not offered anywhere in the sheet — the library is fed by the
+ * operator.
  */
 
 import { useEffect, useId, useRef, useState } from 'react'
@@ -282,7 +290,17 @@ function Body({ detail }: { readonly detail: SkillDetail }): JSX.Element {
 
 /** The detail sheet, drawn over the frame's work area. */
 export function SkillSheet(): JSX.Element | null {
-  const { detail, closeSkill, archive, selectRoundSkill, round, writing, me } = useSkills()
+  const {
+    detail,
+    closeSkill,
+    archive,
+    selectRoundSkill,
+    round,
+    writing,
+    me,
+    downloading,
+    download,
+  } = useSkills()
   const closeButton = useRef<HTMLButtonElement | null>(null)
   const nameId = useId()
   /** The last write's refusal, and the skill it was about. */
@@ -362,6 +380,12 @@ export function SkillSheet(): JSX.Element | null {
       setRefusal({ skillId: skill.skill_id, message: describeError(error).message })
     })
   }
+  const onDownload = (): void => {
+    setRefusal(null)
+    download(skill).catch((error: unknown) => {
+      setRefusal({ skillId: skill.skill_id, message: describeError(error).message })
+    })
+  }
 
   const sharedAuthor =
     carriesAuthor(skill) && skill.distilled_by !== me ? skill.distilled_by_display_name : null
@@ -396,6 +420,17 @@ export function SkillSheet(): JSX.Element | null {
                 : SKILL_TEXT['detail.action.archive']}
             </button>
             <span className="skills-sheet__note">{SKILL_TEXT['detail.action.archiveNote']}</span>
+            <button
+              type="button"
+              className="skills-btn"
+              disabled={downloading}
+              onClick={onDownload}
+            >
+              <Icon name="download" />
+              {downloading
+                ? SKILL_TEXT['detail.action.downloading']
+                : SKILL_TEXT['detail.action.download']}
+            </button>
             <span className="skills-sheet__spacer" />
             <button
               type="button"

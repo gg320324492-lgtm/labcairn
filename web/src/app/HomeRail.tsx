@@ -10,11 +10,11 @@
  * rail that held nothing else.
  *
  * **Everything drawn here is the service's answer.** The projects are the
- * paper projects `GET /projects/cards` names — the same read the distil
- * dialog's papers come from — and the row of the frame's current round is
- * the one marked. The conversations are `GET /conversations`, narrowed to
- * the frame's current project, because a conversation belongs to one
- * project; pressing one opens it in the composer, which reads its turns.
+ * paper projects `GET /projects/cards` names — the same read the composer's
+ * project line uses — and the row of the frame's current round is the one
+ * marked. The conversations are `GET /conversations`, narrowed to the
+ * frame's current project, because a conversation belongs to one project;
+ * pressing one opens it in the composer, which reads its turns.
  *
  * **The projects are a list, not links.** The service has no route that
  * selects a project: the frame's round is the newest one the service names.

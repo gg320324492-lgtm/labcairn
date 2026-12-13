@@ -629,8 +629,8 @@ export const TEXT = {
   },
   /**
    * The Skills library's words: the sidebar's styles group, the detail sheet,
-   * the distil dialog, the three pickers, the composer's style chip and the
-   * review desk's chip.
+   * the three pickers, the composer's style chip and the review desk's chip.
+   * The library is fed by the operator: no surface here offers to distil.
    *
    * Flat, and keyed by surface (`skills.sidebar.*`, `skills.detail.*`), so a
    * surface that grows adds its key here rather than opening a second table.
@@ -685,23 +685,22 @@ export const TEXT = {
   },
   skills: {
     'sidebar.title': '风格',
-    'sidebar.add': '提炼一个风格',
     'sidebar.emptyTitle': '还没有风格。',
-    'sidebar.emptyBody': '从批注过的论文里提炼出第一条。',
+    'sidebar.emptyBody': '组织内的风格会出现在这里。',
     'sidebar.signedOutTitle': '风格库属于组织。',
     'sidebar.signedOutBody': '登录组织账号后，这里列出组织内的风格。',
     'sidebar.count': (papers: number, changes: number): string =>
       `${papers} 篇 · ${changes} 处修订`,
     'sidebar.archived': '已归档',
     'sidebar.loading': '正在读取风格…',
-    'scope.own': '我提炼的',
+    'scope.own': '我的风格',
     'scope.groupOrganization': '组织内共享',
     'scope.organization': (name: string): string => `同事 ${name}`,
     'scope.listNote': '风格在本组织内共享：成员可以选用彼此的风格。',
     'scope.sheet': '这个风格来自组织内的另一位成员，可以用于当前这一轮。',
-    'scope.pickerLegend': '我提炼的 / 组织内共享',
-    'scope.onlyOwn': '组织里的其他成员还没有提炼风格。',
-    'scope.onlyOrganization': '你还没有提炼风格；下面是组织内共享的。',
+    'scope.pickerLegend': '我的风格 / 组织内共享',
+    'scope.onlyOwn': '组织里的其他成员还没有风格。',
+    'scope.onlyOrganization': '你还没有风格；下面是组织内共享的。',
     'detail.close': '关闭',
     'detail.loading': '正在读取风格…',
     'detail.notFound': '找不到这个风格，或它属于另一个组织。',
@@ -738,6 +737,8 @@ export const TEXT = {
     'detail.action.use': '用于当前这一轮',
     'detail.action.using': '正在选用…',
     'detail.action.useUnavailable': '还没有可以选用的轮次。',
+    'detail.action.download': '下载',
+    'detail.action.downloading': '正在下载…',
     'detail.footer.archivedNote': '已归档的风格不能再被选择。',
     'picker.title': '这一轮用哪种风格',
     'picker.importTitle': '这一轮用哪种风格？',
@@ -750,22 +751,6 @@ export const TEXT = {
     'picker.noRound': '还没有可以选用的轮次。',
     'picker.actsOn': (project: string): string =>
       `作用于「${project}」最新的一轮，与审阅台上的标签是同一个选择。`,
-    'distil.title': '提炼风格',
-    'distil.lead': '从选中的论文里，读出导师动笔的地方和意见的裁决，算成一份风格。',
-    'distil.papers': '从哪些论文提炼',
-    'distil.loadingPapers': '正在读取论文…',
-    'distil.noPapers': '这里还没有可以提炼的论文。',
-    'distil.paperFact': (version: string, opinions: number): string =>
-      `${version} · ${opinions} 条意见`,
-    'distil.paperNoRound': '还没有轮次',
-    'distil.name': '叫什么',
-    'distil.ruleBefore': '填角色代号，不填人名：以 ',
-    'distil.ruleAfter':
-      ' 开头，后面可以接小写字母或数字，用连字符连接。同一个代号再提炼一次，是下一个版本。',
-    'distil.kept': '只读取已授权的论文；保存的是统计和来源编号，不是原文。',
-    'distil.cancel': '取消',
-    'distil.submit': '提炼',
-    'distil.submitting': '正在提炼…',
     'composer.placeholder': '问 Agent 任何关于你项目的问题…',
     'composer.send': '发送',
     'composer.sending': '正在发送…',
