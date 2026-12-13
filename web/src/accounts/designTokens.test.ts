@@ -7,92 +7,99 @@ import { describe, expect, it } from 'vitest'
 import { packageRoot } from '../test/sourceFiles'
 
 /**
- * The accounts surfaces' tokens are the approved prototype's own values.
+ * The accounts surfaces' tokens are the design direction's own values.
  *
- * **What this watches.** The accounts design is drawn in a palette the frame
- * does not carry, and on spacing, type and radius steps the frame's scales do
- * not hold. Those values live in `styles/tokens.css` under `--accounts-*`
- * names, beside six type steps, and the surfaces refer to them by name. A
- * token is a value somebody chose, and the choice here was the prototype's
- * measurement: this file holds every one of those values to the table read
- * off `E:/labcairn-local/design-review-20261209/accounts/index.html`, so that
- * a value edited in the stylesheet is an act someone re-measures against the
- * prototype rather than a drift.
+ * **What this watches.** The accounts design is drawn in a palette and on
+ * spacing, type and radius steps the frame's scales do not hold. Those values
+ * live in `styles/tokens.css` under `--accounts-*` names, beside six type
+ * steps, and the surfaces refer to them by name. A token is a value somebody
+ * chose: this file holds every one of those values to a table, so that a value
+ * edited in the stylesheet is an act someone re-measures rather than a drift.
+ *
+ * **The table is the ChatGPT direction's palette, read on 2026-12-13.** The
+ * owner chose that direction for the product's surfaces
+ * (`docs/acceptance/owner-decisions-2026-12-13.md`), and the home sits on the
+ * same layer as the signed-out sheets, so both moved together: the table is
+ * the direction's values with the four text colours deepened to the first
+ * step that reaches 4.5:1 on every ground they are drawn on. The values, the
+ * measurements and the deepening are in
+ * `docs/design/home-workbench-2026-12-13.md` §3. Before this date the table
+ * was the 2026-12-10 accounts prototype's, in the warm palette; that palette
+ * is gone from the tree, not carried beside this one.
  *
  * **The dark scheme is stated twice**, once under the media query and once
  * under the page's own `data-theme`, and the two lists are held identical.
  *
- * **What it cannot watch.** Whether the prototype itself changed. The table
- * here is a reading of the prototype of 2026-12-10, and a new prototype is a
- * new reading.
+ * **What it cannot watch.** Whether the direction itself changed. The table
+ * here is a reading of 2026-12-13, and a new direction is a new reading.
  */
 
 const source = readFileSync(resolve(packageRoot, 'src', 'styles', 'tokens.css'), 'utf8')
 
-/** The prototype's light scheme: twenty-seven colours and three shadows. */
+/** The light scheme: twenty-seven colours and three shadows. */
 const LIGHT: Readonly<Record<string, string>> = {
-  '--accounts-canvas': '#f1efe9',
-  '--accounts-surface': '#fffefa',
-  '--accounts-fill': '#f6f4ee',
-  '--accounts-fill-2': '#ebe8e0',
-  '--accounts-ink': '#1b1a17',
-  '--accounts-ink-2': '#48453e',
-  '--accounts-ink-3': '#6d695f',
+  '--accounts-canvas': '#f4f6fa',
+  '--accounts-surface': '#ffffff',
+  '--accounts-fill': '#f8f9fc',
+  '--accounts-fill-2': '#eef0f5',
+  '--accounts-ink': '#172238',
+  '--accounts-ink-2': '#3e4b63',
+  '--accounts-ink-3': '#5f6d84',
   '--accounts-on-ink': '#ffffff',
-  '--accounts-line': '#e1ddd3',
-  '--accounts-line-2': '#cbc6b9',
-  '--accounts-control': '#8b8679',
-  '--accounts-accent': '#2a55c4',
-  '--accounts-accent-ink': '#1f45a8',
-  '--accounts-accent-wash': '#e8eefb',
-  '--accounts-accent-line': '#b3c4ee',
+  '--accounts-line': '#e3e8f0',
+  '--accounts-line-2': '#d4dce8',
+  '--accounts-control': '#7a869b',
+  '--accounts-accent': '#5264d8',
+  '--accounts-accent-ink': '#4453c4',
+  '--accounts-accent-wash': '#eef0ff',
+  '--accounts-accent-line': '#c3cbf6',
   '--accounts-on-accent': '#ffffff',
-  '--accounts-ok': '#1b7a4b',
-  '--accounts-ok-wash': '#e2f3e9',
-  '--accounts-ok-line': '#a6d4b9',
-  '--accounts-warn': '#8f5d0b',
-  '--accounts-warn-wash': '#fbefd8',
-  '--accounts-warn-line': '#e5c588',
-  '--accounts-danger': '#ad382b',
-  '--accounts-danger-wash': '#fbe9e5',
-  '--accounts-danger-line': '#ebb7af',
-  '--accounts-glass': 'rgb(255 254 250 / 86%)',
-  '--accounts-scrim': 'rgb(27 26 23 / 38%)',
-  '--accounts-shadow-card': '0 1px 2px rgb(27 26 23 / 6%), 0 1px 1px rgb(27 26 23 / 4%)',
+  '--accounts-ok': '#1e7654',
+  '--accounts-ok-wash': '#e4f4ec',
+  '--accounts-ok-line': '#a9d8bf',
+  '--accounts-warn': '#8f5a0e',
+  '--accounts-warn-wash': '#fbf0de',
+  '--accounts-warn-line': '#e8c890',
+  '--accounts-danger': '#b8444b',
+  '--accounts-danger-wash': '#fbe9ea',
+  '--accounts-danger-line': '#eeb6ba',
+  '--accounts-glass': 'rgb(255 255 255 / 88%)',
+  '--accounts-scrim': 'rgb(23 34 56 / 38%)',
+  '--accounts-shadow-card': '0 1px 2px rgb(23 34 56 / 6%), 0 1px 1px rgb(23 34 56 / 4%)',
   '--accounts-shadow-popover':
-    '0 12px 32px -10px rgb(27 26 23 / 22%), 0 2px 6px -1px rgb(27 26 23 / 10%)',
+    '0 12px 32px -10px rgb(23 34 56 / 22%), 0 2px 6px -1px rgb(23 34 56 / 10%)',
   '--accounts-shadow-sheet':
-    '0 28px 60px -16px rgb(27 26 23 / 28%), 0 6px 16px -4px rgb(27 26 23 / 12%)',
+    '0 28px 60px -16px rgb(23 34 56 / 28%), 0 6px 16px -4px rgb(23 34 56 / 12%)',
 }
 
-/** The prototype's dark scheme: the same roles, the same count. */
+/** The dark scheme: the same roles, the same count. */
 const DARK: Readonly<Record<string, string>> = {
-  '--accounts-canvas': '#141311',
-  '--accounts-surface': '#1c1b18',
-  '--accounts-fill': '#23221e',
-  '--accounts-fill-2': '#2d2b26',
-  '--accounts-ink': '#efede7',
-  '--accounts-ink-2': '#c3c0b7',
-  '--accounts-ink-3': '#9c988e',
-  '--accounts-on-ink': '#141311',
-  '--accounts-line': '#33312c',
-  '--accounts-line-2': '#47443d',
-  '--accounts-control': '#77736a',
-  '--accounts-accent': '#8fb0ff',
-  '--accounts-accent-ink': '#a9c3ff',
-  '--accounts-accent-wash': '#1b2542',
-  '--accounts-accent-line': '#33467d',
-  '--accounts-on-accent': '#0e1630',
-  '--accounts-ok': '#6fc996',
-  '--accounts-ok-wash': '#14281d',
-  '--accounts-ok-line': '#27503a',
-  '--accounts-warn': '#e2b463',
-  '--accounts-warn-wash': '#2a2010',
-  '--accounts-warn-line': '#58431d',
-  '--accounts-danger': '#f09085',
-  '--accounts-danger-wash': '#2f1917',
-  '--accounts-danger-line': '#5e2d27',
-  '--accounts-glass': 'rgb(28 27 24 / 86%)',
+  '--accounts-canvas': '#101722',
+  '--accounts-surface': '#182230',
+  '--accounts-fill': '#1e2a3a',
+  '--accounts-fill-2': '#253244',
+  '--accounts-ink': '#edf2fb',
+  '--accounts-ink-2': '#c7d1e0',
+  '--accounts-ink-3': '#9aa9bc',
+  '--accounts-on-ink': '#101722',
+  '--accounts-line': '#2a394d',
+  '--accounts-line-2': '#34445a',
+  '--accounts-control': '#6f7c92',
+  '--accounts-accent': '#8b9aff',
+  '--accounts-accent-ink': '#a9b4ff',
+  '--accounts-accent-wash': '#293354',
+  '--accounts-accent-line': '#3d4a78',
+  '--accounts-on-accent': '#101722',
+  '--accounts-ok': '#70c79a',
+  '--accounts-ok-wash': '#173226',
+  '--accounts-ok-line': '#2a5741',
+  '--accounts-warn': '#e0b36c',
+  '--accounts-warn-wash': '#332716',
+  '--accounts-warn-line': '#5c4726',
+  '--accounts-danger': '#f08b92',
+  '--accounts-danger-wash': '#3a1d22',
+  '--accounts-danger-line': '#66313a',
+  '--accounts-glass': 'rgb(24 34 48 / 88%)',
   '--accounts-scrim': 'rgb(0 0 0 / 58%)',
   '--accounts-shadow-card': '0 1px 2px rgb(0 0 0 / 45%), 0 1px 1px rgb(0 0 0 / 30%)',
   '--accounts-shadow-popover':
@@ -162,11 +169,11 @@ function palette(
 }
 
 describe('the accounts tokens', () => {
-  it('are the prototype palette in the light scheme', () => {
+  it('are the direction palette in the light scheme', () => {
     expect(palette(root, LIGHT)).toEqual(LIGHT)
   })
 
-  it('are the prototype palette in the dark scheme, in both places it is stated', () => {
+  it('are the direction palette in the dark scheme, in both places it is stated', () => {
     expect(palette(mediaDark, DARK)).toEqual(DARK)
     expect(palette(attributeDark, DARK)).toEqual(DARK)
   })
@@ -178,7 +185,7 @@ describe('the accounts tokens', () => {
     )
   })
 
-  it('resolve to the sizes the prototype draws, at a sixteen-pixel root', () => {
+  it('resolve to the sizes the sheets were laid out on, at a sixteen-pixel root', () => {
     for (const [name, pixels] of Object.entries(SIZES)) {
       const value = root.get(name)
       expect(value, `${name} is declared`).toMatch(/^[\d.]+rem$/)
@@ -186,7 +193,7 @@ describe('the accounts tokens', () => {
     }
   })
 
-  it('compare exactly, so a value that is not the prototype reading is refused', () => {
+  it('compare exactly, so a value that is not the table’s is refused', () => {
     const sample = declarations('--accounts-canvas: #F1EFE9;')
     expect(palette(sample, LIGHT)).not.toEqual(LIGHT)
     expect(palette(root, { '--accounts-canvas': '#000000' })).not.toEqual({

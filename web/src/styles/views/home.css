@@ -292,3 +292,69 @@
   color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-fine);
 }
+
+/* --- the empty workspace ----------------------------------------------------
+ *
+ * The prototype's empty state: a sheet on the desk, the file mark at its
+ * left, the sentence that says what would make a project, and the one
+ * action — the import screen, where a manuscript becomes one.
+ */
+.home-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-5);
+  padding: var(--labcairn-space-6) var(--accounts-space-22);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-surface);
+  box-shadow: var(--accounts-shadow-card);
+}
+
+.home-empty__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+}
+
+.home-empty__words {
+  min-width: 0;
+}
+
+.home-empty__words b {
+  color: var(--accounts-ink);
+  font-size: var(--labcairn-text-body);
+  font-weight: 600;
+}
+
+.home-empty__words p {
+  margin: var(--labcairn-space-1) 0 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
+.home-empty__import {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+  margin-left: auto;
+  padding: var(--labcairn-space-2) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-accent);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-accent);
+  color: var(--accounts-on-accent);
+  font: inherit;
+  font-size: var(--labcairn-text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-empty__import:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}

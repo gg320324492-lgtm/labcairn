@@ -4286,6 +4286,78 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/tmp/home-redesign/shots-before/home-dark.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/home-workbench-frontend-2026-12-13.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/home-redesign/shots-before/home-light.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/home-workbench-frontend-2026-12-13.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/home-redesign/shots-final/home-dark.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/home-workbench-frontend-2026-12-13.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/home-redesign/shots-final/home-empty-dark.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/home-workbench-frontend-2026-12-13.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/home-redesign/shots-final/home-empty-light.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/home-workbench-frontend-2026-12-13.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/home-redesign/shots-final/home-light.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/home-workbench-frontend-2026-12-13.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/tmp/host-measure-2026-11-29/host.git",
       "expectation": "present",
       "kind": "material",

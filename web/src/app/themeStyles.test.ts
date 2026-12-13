@@ -64,7 +64,7 @@ afterEach(() => {
 
 describe('the dark scheme', () => {
   it('is stated for the page’s own attribute', () => {
-    expect(declarations(":root[data-theme='dark']")).toContain('--labcairn-canvas: #111113;')
+    expect(declarations(":root[data-theme='dark']")).toContain('--labcairn-canvas: #101722;')
   })
 
   it('is the same list of values under the media query, for a page that has not answered', () => {
