@@ -118,6 +118,8 @@ export function SkillsProvider({
 }: SkillsProviderProps): JSX.Element {
   const account = useAccountOptional()
   const signedIn = account !== null && !account.expired
+  /** The signed-in member, as the author contract (`scope.ts`) reads it. */
+  const me = account === null ? null : account.account.account_id
 
   const [listRead, setListRead] = useState<ListRead>({ kind: 'unread' })
   const [listCycle, setListCycle] = useState(0)
@@ -397,6 +399,7 @@ export function SkillsProvider({
     () => ({
       list,
       signedIn,
+      me,
       selectedId,
       detail,
       openSkill,
@@ -417,6 +420,7 @@ export function SkillsProvider({
     [
       list,
       signedIn,
+      me,
       selectedId,
       detail,
       openSkill,

@@ -61,8 +61,19 @@
   cursor: default;
 }
 
-.skills-side__row .skills-chip--warn {
+.skills-side__row .skills-chip--warn,
+.skills-side__row .skills-chip--shared {
   margin-left: auto;
+}
+
+/* The sharing rule, said once under the group's title: a fine line in the
+ * quiet ink, so it is read before the rows and never mistaken for one. */
+.skills-side__scope {
+  margin: 0 0 var(--labcairn-space-2);
+  padding: 0 var(--labcairn-space-3);
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-fine);
+  line-height: 1.55;
 }
 
 .skills-side__rows {
@@ -176,6 +187,14 @@
 
 .skills-chip--soft {
   background: transparent;
+}
+
+/* A teammate's style: the accent wash the version chip uses, so "whose"
+ * reads as one family of facts about a skill and not as a warning. */
+.skills-chip--shared {
+  border-color: var(--accounts-accent-line);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
 }
 
 button.skills-chip {
@@ -436,6 +455,18 @@ button.skills-chip:focus-visible,
   font-size: var(--skills-text-fine);
 }
 
+/* A teammate's style, said in the sheet's body before the counts: the
+ * footer's use button is the same button, so the line is what tells a
+ * reader the style is theirs to select. */
+.skills-sheet__scope {
+  margin: 0;
+  padding: var(--labcairn-space-3) var(--accounts-space-22);
+  border-bottom: 1px solid var(--accounts-accent-line);
+  background: var(--accounts-accent-wash);
+  color: var(--accounts-accent-ink);
+  font-size: var(--skills-text-fine);
+}
+
 .skills-sheet__refusal {
   margin: 0;
   padding: var(--labcairn-space-3) var(--accounts-space-22);
@@ -577,6 +608,39 @@ button.skills-chip:focus-visible,
 
 .skills-picker {
   min-width: 0;
+}
+
+/* The picker's two scopes: a heading with no frame of its own, so the
+ * rows under it keep the shape they had when the picker had no groups. */
+.skills-picker__group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.skills-picker__legend {
+  margin-bottom: var(--labcairn-space-2);
+  padding: 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+}
+
+.skills-picker__note {
+  margin: 0 0 var(--labcairn-space-3);
+}
+
+/* The author under the pseudonym: one line, in the quiet ink. */
+.skills-pick__author {
+  display: block;
+  overflow: hidden;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .skills-pick {

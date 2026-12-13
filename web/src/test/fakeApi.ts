@@ -82,6 +82,7 @@ import type {
   UsableRule,
 } from '../api/generated'
 import type { RegistryModel } from '../models/contract'
+import type { SkillAuthor } from '../skills/scope'
 import type { Account, Policy } from '../accounts/types'
 import {
   fixtureDeliverablesExport,
@@ -1140,6 +1141,69 @@ export function skillsFixture(): {
   return {
     skills,
     skillDetails: { [active.skill_id]: active, [archived.skill_id]: archived },
+  }
+}
+
+/**
+ * A skill a teammate distilled, `reviewer-2`, in the same organization.
+ *
+ * **The default fake does not send it, and that is on purpose.** The author
+ * contract (`web/src/skills/scope.ts`) is not wired in the service yet, so
+ * the fixture that answers by default is the one a service which omits the
+ * fields sends. A test that exercises the organization-shared scope swaps
+ * this in, author fields and all, through `sharedSkillLibrary()`.
+ */
+export const SKILL_SHARED_ID = 'skill-reviewer-2'
+
+/** The account id the fake attributes the teammate's style to. */
+export const SKILL_SHARED_AUTHOR_ID = 'acct_teammate'
+
+/** The teammate's display name, as the accounts service holds it. */
+export const SKILL_SHARED_AUTHOR_NAME = '周岚'
+
+/** The teammate's active skill's detail, with the author fields. */
+export function sharedSkillDetail(): SkillDetail & SkillAuthor {
+  const detail = activeSkillDetail()
+  return {
+    ...detail,
+    skill_id: SKILL_SHARED_ID,
+    display_name: 'reviewer-2',
+    version: 1,
+    source_project_count: 3,
+    source_version_count: 4,
+    revision_event_count: 96,
+    selected_round_count: 1,
+    created_at: '2026-12-02T10:00:00+00:00',
+    distilled_by: SKILL_SHARED_AUTHOR_ID,
+    distilled_by_display_name: SKILL_SHARED_AUTHOR_NAME,
+  }
+}
+
+/**
+ * The listing a service sends once the author fields are wired: the two
+ * skills the fake holds, each attributed to the signed-in member
+ * (`acct_fixture`), and the teammate's style beside them.
+ */
+export function sharedSkillLibrary(): {
+  skills: SkillSummary[]
+  skillDetails: Record<string, SkillDetail>
+} {
+  const fixture = skillsFixture()
+  const author = (detail: SkillDetail): SkillDetail & SkillAuthor => ({
+    ...detail,
+    distilled_by: 'acct_fixture',
+    distilled_by_display_name: '林可',
+  })
+  const own = Object.values(fixture.skillDetails).map(author)
+  const shared = sharedSkillDetail()
+  const summaryOf = (detail: SkillDetail & SkillAuthor): SkillSummary & SkillAuthor => ({
+    ...skillSummary(detail),
+    distilled_by: detail.distilled_by,
+    distilled_by_display_name: detail.distilled_by_display_name,
+  })
+  return {
+    skills: [...own.map(summaryOf), summaryOf(shared)],
+    skillDetails: Object.fromEntries([...own, shared].map((detail) => [detail.skill_id, detail])),
   }
 }
 

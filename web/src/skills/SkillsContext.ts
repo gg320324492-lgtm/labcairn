@@ -56,6 +56,11 @@ export interface SkillsContextValue {
   readonly list: SkillsListState
   /** Whether a person is signed in for this page. */
   readonly signedIn: boolean
+  /**
+   * The signed-in member's account id, or `null` when the page has no
+   * account. The author contract (`scope.ts`) is read against it.
+   */
+  readonly me: string | null
   /** The skill whose detail is open, or `null`. */
   readonly selectedId: string | null
   /** The open skill's detail, or `null` when no sheet is open. */
