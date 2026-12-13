@@ -884,7 +884,7 @@ than left for the next reader to find.**
    **What it binds to is a key of the probe's own** — `probes/capability`
    (`src/labcairn/application/outbound.py:108` — `PROBE_RESOURCE_KEY: str = "probes/capability"`),
    under the task area `workspace`
-   (`src/labcairn/application/context.py:70` — `TASK_AREA_ROOT = "workspace"`) —
+   (`src/labcairn/application/context.py:85` — `TASK_AREA_ROOT = "workspace"`) —
    **so no consent has been spent on the pilot material and none has been
    asked for.** A rule that wants to say something about probing can name
    that key; a rule about one source file cannot reach a probe of an

@@ -1368,6 +1368,8 @@ export type SkillDetail = {
   decision_count: number
   edit_action_count: number
   selected_round_count: number
+  distilled_by: string
+  distilled_by_display_name: string
   created_at: string
   archived_at: string | null
   edit_kinds: SkillCount[]
@@ -1396,6 +1398,8 @@ export type SkillSummary = {
   decision_count: number
   edit_action_count: number
   selected_round_count: number
+  distilled_by: string
+  distilled_by_display_name: string
   created_at: string
   archived_at: string | null
 }

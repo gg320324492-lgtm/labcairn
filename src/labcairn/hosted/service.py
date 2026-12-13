@@ -33,11 +33,15 @@ def hosted_context(configuration: NetworkingConfiguration) -> ApplicationContext
         root / "accounts-workspace",
         task_id=parse_task_id("00000000-0000-7000-8000-000000000000"),
     )
+    store = TaskStore(session)
     return ApplicationContext(
         workspace=workspace,
-        store=TaskStore(session),
+        store=store,
         policy=PermissionPolicy.from_rules(DEFAULT_POLICY_RULES),
         ledger=StoredApprovalLedger(session),
+        # The base context *is* the accounts authority. The request layer
+        # hands each organization's context a session of its own on it.
+        accounts=store,
     )
 
 

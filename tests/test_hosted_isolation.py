@@ -166,6 +166,28 @@ def test_skills_are_physically_scoped_to_their_organization(hosted: HostedHarnes
     )
 
 
+def test_the_author_name_crosses_from_the_accounts_store_into_a_skill_row(
+    hosted: HostedHarness,
+) -> None:
+    """The tenant's own file holds no account table, and the name still arrives.
+
+    The seed writes the signed-up member's real account id into
+    ``skills.distilled_by``; the display name lives only in the deployment's
+    ``accounts.db``. A response built solely from the tenant store would send
+    that id with an empty name, so both fields are asserted on the list and
+    on the detail.
+    """
+    rows = hosted.get("/skills", hosted.first.session)
+    assert rows.status_code == 200, rows.text
+    assert [(row["distilled_by"], row["distilled_by_display_name"]) for row in rows.json()] == [
+        (hosted.first.account_id, "first")
+    ]
+    detail = hosted.get(f"/skills/{hosted.first.skill_id}", hosted.first.session)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["distilled_by"] == hosted.first.account_id
+    assert detail.json()["distilled_by_display_name"] == "first"
+
+
 def test_request_headers_and_queries_cannot_choose_another_organization(
     hosted: HostedHarness,
 ) -> None:

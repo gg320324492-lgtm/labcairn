@@ -76,6 +76,21 @@ Nothing else is needed for the owner's decision: visibility is the session's
 organization, which the reads already scope to, and there is no "shared with
 me" or "public" state to draw.
 
+**Served since 2026-12-13.** The backend card added both fields to
+`SkillSummary` in `src/labcairn/application/skill_library.py` — and so to
+`SkillDetail`, which extends it — and regenerated `web/src/api/generated.ts`.
+`distilled_by` is the row's own column; `distilled_by_display_name` is read
+from the deployment's accounts store through the read-only
+`ApplicationContext.accounts` session, because a hosted organization's store
+is a different database from `accounts.db`. An id that names no account is
+sent with an empty display name, which `scope.ts` still draws as the
+member's own. The witnesses are
+`test_the_list_the_detail_and_the_archive_name_the_rows_author` and
+`test_the_layer_answers_an_empty_name_where_no_account_store_is_given` in
+`tests/test_skill_library_api.py`, and
+`test_the_author_name_crosses_from_the_accounts_store_into_a_skill_row` in
+`tests/test_hosted_isolation.py`.
+
 ## 4. What was measured
 
 | Command | Result |

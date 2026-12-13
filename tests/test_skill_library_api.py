@@ -42,6 +42,7 @@ from labcairn.api import create_app
 from labcairn.api.events import UnwiredEventSource
 from labcairn.application.chain import record_response
 from labcairn.application.review import record_review_decision
+from labcairn.application.skill_library import list_skills
 from labcairn.db.models import (
     AccessGrantRow,
     EditActionRow,
@@ -330,6 +331,7 @@ def owner(api: Harness) -> dict[str, Any]:
         "token": str(issued["token"]),
         "organization_id": str(issued["account"]["organization"]["organization_id"]),
         "account_id": str(issued["account"]["account_id"]),
+        "display_name": str(issued["account"]["display_name"]),
     }
 
 
@@ -489,6 +491,65 @@ def test_a_distilled_skill_carries_the_markers_hand_and_not_the_students(
     assert detail["edit_action_count"] == 1
     assert detail["unplaced_change_count"] == 0
     assert detail["selected_round_count"] == 0
+
+
+def test_the_list_the_detail_and_the_archive_name_the_rows_author(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """Every answer that carries a skill carries whose distillation it was.
+
+    **The owner's decision of 2026-12-13** shares a Skill within its
+    organization, so a row must say whose style it is. The id is the one the
+    store recorded, and the display name is the account's own — sent beside
+    the id because the page does not read the member list. The archive answer
+    is a detail too, and it is read here rather than assumed.
+    """
+    distilled = _distil(api, owner["token"])
+    assert distilled.status_code == 201, distilled.text
+    skill_id = distilled.json()["skill_id"]
+    expected = {
+        "distilled_by": owner["account_id"],
+        "distilled_by_display_name": owner["display_name"],
+    }
+
+    assert {key: distilled.json()[key] for key in expected} == expected
+    listed = api.get("/skills", session=owner["token"])
+    assert listed.status_code == 200, listed.text
+    assert [{key: row[key] for key in expected} for row in listed.json()] == [expected]
+    detail = api.get(f"/skills/{skill_id}", session=owner["token"])
+    assert detail.status_code == 200, detail.text
+    assert {key: detail.json()[key] for key in expected} == expected
+    archived = api.post(f"/skills/{skill_id}/archive", {}, session=owner["token"])
+    assert archived.status_code == 200, archived.text
+    assert {key: archived.json()[key] for key in expected} == expected
+
+
+def test_the_layer_answers_an_empty_name_where_no_account_store_is_given(
+    api: Harness, chain: ChainEnv, owner: dict[str, Any]
+) -> None:
+    """The shared scope is a field, not a guess: no accounts store, no name.
+
+    A context built by hand — the local-first workspace's, or a test's — has
+    no account authority to read. The layer sends the id its own row records
+    and an empty display name, which is the answer a page draws as
+    unattributed; it does not reach into the tenant store for a name that is
+    not there.
+    """
+    distilled = _distil(api, owner["token"])
+    assert distilled.status_code == 201, distilled.text
+
+    with _reading(chain.context.store.session):
+        listed = list_skills(
+            replace(chain.context, accounts=None),
+            organization_id=owner["organization_id"],
+        )
+        named = list_skills(
+            replace(chain.context, accounts=chain.context.store),
+            organization_id=owner["organization_id"],
+        )
+    assert [row.distilled_by for row in listed] == [owner["account_id"]]
+    assert [row.distilled_by_display_name for row in listed] == [""]
+    assert [row.distilled_by_display_name for row in named] == [owner["display_name"]]
 
 
 def test_a_skill_names_every_row_its_counts_came_from(
