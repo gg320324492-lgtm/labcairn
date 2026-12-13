@@ -57,13 +57,23 @@ describe('the address of a screen', () => {
     }
   })
 
+  it('opens the home on a first launch', () => {
+    // The page's first launch has no hash at all, and the home workbench is
+    // what the application opens on (the 2026-12-10 specification, the
+    // owner's first decision). Red when the fallback moves back to the
+    // manuscript list: a reader who opens the product lands inside the
+    // revision workspace they never entered.
+    expect(screenFromHash('')).toBe('home')
+    expect(screenFromHash('#/')).toBe('home')
+  })
+
   it('falls back to the manuscript list for an address it does not know', () => {
-    // An empty hash is the first launch, and an unknown one is a stale
-    // bookmark or a screen that is not routed yet: both land on the list,
-    // which is the screen a reader can act from.
-    expect(screenFromHash('')).toBe('manuscripts')
-    expect(screenFromHash('#/')).toBe('manuscripts')
+    // An unknown hash is a stale bookmark or a screen that is not routed
+    // yet, and it lands on the list, which is the screen a reader can act
+    // from. Red when the unknown-hash fallback and the first-launch one are
+    // made one branch again: a stale bookmark would then open the home.
     expect(screenFromHash('#/nonsense')).toBe('manuscripts')
+    expect(screenFromHash('#/learning-nonsense')).toBe('manuscripts')
   })
 })
 
@@ -107,7 +117,8 @@ describe('the address of a multi-source view', () => {
   it('does not move the fallback for an address outside the workspace', () => {
     // The fallback is the manuscript list, whatever the workspace's own
     // addresses are. Red when a prefix match swallows an unknown address.
-    expect(screenFromHash('')).toBe('manuscripts')
+    // The empty hash is the home and is not this fallback (see "the address
+    // of a screen").
     expect(screenFromHash('#/nonsense')).toBe('manuscripts')
     expect(screenFromHash('#/learningx')).toBe('manuscripts')
     expect(screenFromHash('#/learn')).toBe('manuscripts')
@@ -168,7 +179,7 @@ describe('the screen a phase opens', () => {
 describe('the screen the page is on', () => {
   it('is read from the hash, and read again when the hash changes', async () => {
     render(<ScreenProbe />)
-    expect(screen.getByTestId('screen')).toHaveTextContent('manuscripts')
+    expect(screen.getByTestId('screen')).toHaveTextContent('home')
 
     navigate('review')
     await waitFor(() => {

@@ -126,6 +126,9 @@ let fake: FakeApi
 englishLayerOn()
 
 beforeEach(() => {
+  // The page opens on the home workbench; this file is about the revision
+  // frame's record sheet, so its tests start on a revision screen.
+  window.history.replaceState(null, '', '#/manuscripts')
   fake = new FakeApi()
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()

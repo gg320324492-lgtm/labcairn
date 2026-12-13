@@ -25,6 +25,9 @@ import { TEXT } from './strings'
 let fake: FakeApi
 
 beforeEach(() => {
+  // The top bar is the revision frame's, and the home draws none; the page
+  // opens on the home, so this file starts on a revision screen.
+  window.history.replaceState(null, '', '#/manuscripts')
   fake = new FakeApi()
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()

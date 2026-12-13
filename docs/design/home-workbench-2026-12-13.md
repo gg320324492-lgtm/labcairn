@@ -196,9 +196,18 @@ stylesheet. The six legacy names (`--labcairn-fg`, `-bg`, `-muted`,
 
 ## 5. What this document does not decide
 
-- It does not move the home out of the revision frame's top bar. That is a
+- ~~It does not move the home out of the revision frame's top bar. That is a
   routing change with its own witnesses, and the 2026-12-10 specification's
-  §2 frame note still stands as the target.
+  §2 frame note still stands as the target.~~ **Done on 2026-12-14, on the
+  owner's request.** `#/` is now a screen of its own in `SCREENS` and
+  `SCREEN_HASHES`, and `Workbench.tsx` draws it in its own frame — the
+  sidebar and the work area, no top bar, no six-phase rail, no record sheet.
+  The revision frame keeps the screens a project is entered into, and
+  `#/manuscripts` still draws the home's body under it for the top bar's
+  manuscript switcher. The witnesses are `web/src/app/homeFrame.test.tsx`
+  (the pair: the home has no bar, the review desk still has one) and the
+  first-launch fallback in `router.test.tsx`; ui-spec §3 and §4.5 carry the
+  frame as it now is.
 - It does not decide a serif reading face. The handoff's UI is sans
   throughout; the manuscript body's serif treatment is the review desk's
   question and is not touched here.

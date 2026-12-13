@@ -12,11 +12,20 @@
  * The rail is as tall as the work area and the column beside it scrolls on
  * its own, so the rail's foot stays at the foot of what the reader can see
  * rather than at the foot of however long the manuscripts list is.
+ *
+ * The height is taken from the area, not declared: the screen wrapper has
+ * no height of its own, so `height: 100%` on the home resolved against the
+ * content and left the rail ending where its last row did (the 2026-12-14
+ * page walk found 设置 floating mid-column). `1px` in the grid's row is the
+ * idiom for "fill what the parent stretches me to" without the wrapper
+ * needing a height.
  */
 .home {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: 17rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
+  min-height: 0;
 }
 
 .home__side {

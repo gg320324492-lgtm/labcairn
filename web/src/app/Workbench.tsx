@@ -26,7 +26,11 @@
  * panels the task's record is read from. The multi-source learning line is
  * a workspace of its own (ui-spec §7.6): when the hash names it, the page
  * draws that workspace instead of the top bar, the phase rail and the two
- * overlays, and the manuscript list is where the way in sits.
+ * overlays, and the manuscript list is where the way in sits. **The home
+ * workbench is a workspace of its own in the same way** (ui-spec §4.5):
+ * `#/` is the first launch's screen, and it draws its own sidebar and work
+ * area without the revision frame's top bar, rail and record sheet, because
+ * those belong to a round and a project chooser is not in one.
  *
  * **And the panels that read for themselves read with it.** The mentor's
  * panels hold their own answers, because their questions carry parameters
@@ -110,6 +114,7 @@ export function Workbench(): JSX.Element {
   /** The question in the composer, held here so the prompt chips can fill it. */
   const [question, setQuestion] = useState('')
   const screen = useScreen()
+  const home = screen === 'home'
   const session = useAccountOptional()
   const [action, setAction] = useState<ActionState>(IDLE)
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
@@ -154,6 +159,13 @@ export function Workbench(): JSX.Element {
 
   const onOpenLearning = useCallback((): void => {
     navigate('learning')
+  }, [])
+
+  const onOpenSettings = useCallback((): void => {
+    // The frame opens one overlay at a time (see the top bar).
+    setSheetOpen(false)
+    closeSkills.current?.()
+    setSettingsOpen((current) => !current)
   }, [])
 
   const onEnterProject = useCallback((card: ProjectCard): void => {
@@ -279,6 +291,42 @@ export function Workbench(): JSX.Element {
     [round.opinions.opinions, round.actions, applied],
   )
 
+  // The home's body, drawn in its own frame: the sidebar and the work
+  // area, and no top bar or phase rail (see the docstring). The revision
+  // frame's screens are the ones under the top bar, and the frame below
+  // draws none of them as the home.
+  const homeBody = (
+    <div className="home">
+      <aside className="home__side">
+        <HomeRail
+          openedConversation={openedConversation}
+          refresh={conversationCycle}
+          onOpenConversation={setOpenedConversation}
+          onNewProject={() => {
+            onOpenScreen('import')
+          }}
+          onOpenLearning={onOpenLearning}
+          onOpenSettings={onOpenSettings}
+        />
+      </aside>
+      <div className="home__main">
+        <h1 className="home__greeting">{TEXT.home.greeting}</h1>
+        <HomeComposer
+          opened={openedConversation}
+          onConversation={onConversation}
+          question={{ text: question, onChange: setQuestion }}
+        />
+        <HomeProjects
+          onPrompt={setQuestion}
+          onEnter={onEnterProject}
+          onImport={() => {
+            onOpenScreen('import')
+          }}
+        />
+      </div>
+    </div>
+  )
+
   // The multi-source workspace is a workspace of its own: its own frame,
   // its own way between its five views. The revision frame's top bar, phase
   // rail, record sheet and settings popover belong to a revision round, and
@@ -295,6 +343,46 @@ export function Workbench(): JSX.Element {
           onOpenRevision={onOpenManuscripts}
         />
       </main>
+    )
+  }
+
+  // **The home is a workspace of its own too** (ui-spec §4.5). `#/` is the
+  // page's first launch, and the top bar, the six-phase rail and the record
+  // sheet belong to a revision round: a project chooser is not in one, so
+  // the home draws its sidebar and work area alone. Its settings open from
+  // the sidebar's foot and are drawn here, beside the frame, so the overlay
+  // is reachable without the top bar's button.
+  if (home) {
+    return (
+      <SkillsProvider
+        round={round}
+        onReadFailed={(message) => {
+          setSkillsNotice(message)
+        }}
+        onOverlayOpen={() => {
+          setSettingsOpen(false)
+        }}
+        closeRef={closeSkills}
+      >
+        <ModelsProvider>
+          <main className="workbench">
+            <div className="workbench__area" inert={session?.expired === true}>
+              <div className="workbench__screen" key={screen}>
+                {homeBody}
+              </div>
+            </div>
+            {settingsPresence.shown ? (
+              <SettingsPopover
+                onClose={() => {
+                  setSettingsOpen(false)
+                }}
+                leaving={settingsPresence.leaving}
+                externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
+              />
+            ) : null}
+          </main>
+        </ModelsProvider>
+      </SkillsProvider>
     )
   }
 
@@ -384,40 +472,7 @@ export function Workbench(): JSX.Element {
                   <UploadStyleCard />
                 </ImportView>
               ) : (
-                <div className="home">
-                  <aside className="home__side">
-                    <HomeRail
-                      openedConversation={openedConversation}
-                      refresh={conversationCycle}
-                      onOpenConversation={setOpenedConversation}
-                      onNewProject={() => {
-                        onOpenScreen('import')
-                      }}
-                      onOpenLearning={onOpenLearning}
-                      onOpenSettings={() => {
-                        // The frame opens one overlay at a time (see the top bar).
-                        setSheetOpen(false)
-                        closeSkills.current?.()
-                        setSettingsOpen((current) => !current)
-                      }}
-                    />
-                  </aside>
-                  <div className="home__main">
-                    <h1 className="home__greeting">{TEXT.home.greeting}</h1>
-                    <HomeComposer
-                      opened={openedConversation}
-                      onConversation={onConversation}
-                      question={{ text: question, onChange: setQuestion }}
-                    />
-                    <HomeProjects
-                      onPrompt={setQuestion}
-                      onEnter={onEnterProject}
-                      onImport={() => {
-                        onOpenScreen('import')
-                      }}
-                    />
-                  </div>
-                </div>
+                homeBody
               )}
             </div>
           </div>

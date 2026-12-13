@@ -102,32 +102,33 @@ describe('the way into the multi-source workspace', () => {
   it('is the only way in the first screen offers besides its own', async () => {
     // The home's own controls still do what they did: the way in is one
     // more control, not a replacement for the screen's. Red when the home
-    // stops drawing its own heading or its rail because of it.
+    // stops drawing its own heading or its way in because of it — and red
+    // when the revision frame's top bar comes back above the home: the
+    // home is the first screen and draws its own frame (ui-spec §4.5).
     render(<App />)
 
     expect(
       await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: TEXT.rail.label })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeInTheDocument()
+    expect(theWayIn()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TEXT.topBar.record })).toBeNull()
   })
 })
 
 describe('the multi-source workspace', () => {
-  it('leaves the revision frame behind: no top bar, no phase rail, no overlays', async () => {
-    // Red when the page draws the revision frame's chrome around the
-    // workspace: the six phases are a revision round's, and a reader who is
-    // not in a round is not shown them. The overlays are named too, because
-    // a sheet left open from the revision workspace would be drawn over
-    // this one.
+  it('leaves the home frame behind: no rail, no top bar, no overlays', async () => {
+    // Red when the page draws the home's frame around the workspace: its
+    // rail and its foot are the home's, and the workspace is a place of its
+    // own with its own way between its views. The overlays are named too,
+    // because one left open from another screen would be drawn over this
+    // one.
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.record }))
-    expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
+    await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
 
     await enterFromTheFirstScreen()
     await screen.findByRole('heading', { name: PANELS_EN.workspace.title })
 
-    expect(screen.queryByRole('navigation', { name: TEXT.rail.label })).toBeNull()
+    expect(screen.queryByRole('heading', { name: TEXT.home.projectsTitle })).toBeNull()
     expect(screen.queryByRole('button', { name: TEXT.topBar.record })).toBeNull()
     expect(screen.queryByRole('button', { name: TEXT.topBar.settings })).toBeNull()
     expect(screen.queryByRole('dialog', { name: TEXT.sheet.title })).toBeNull()
@@ -187,10 +188,12 @@ describe('the multi-source workspace', () => {
   })
 
   it('goes back to the revision workspace, which is as it was', async () => {
-    // Red when the way back leaves the workspace mounted, or when the
-    // revision frame is not drawn again on the manuscript list: the reader
-    // would be in the workspace with no way out, or out of it with no
-    // frame.
+    // The way back is the manuscript list, which is where the way in was
+    // when the workspace was placed (ui-spec §7.6), and it draws the home
+    // body under the revision frame's top bar. Red when the way back
+    // leaves the workspace mounted, or when the frame is not drawn again:
+    // the reader would be in the workspace with no way out, or out of it
+    // with no frame.
     render(<App />)
     await enterFromTheFirstScreen()
     await screen.findByRole('heading', { name: PANELS_EN.workspace.title })
@@ -201,7 +204,7 @@ describe('the multi-source workspace', () => {
       await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
     ).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByRole('navigation', { name: TEXT.rail.label })).toBeInTheDocument()
+      expect(theWayIn()).toBeInTheDocument()
     })
     expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: PANELS_EN.workspace.title })).toBeNull()
