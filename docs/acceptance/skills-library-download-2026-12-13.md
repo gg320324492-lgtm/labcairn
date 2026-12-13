@@ -11,15 +11,18 @@ that follows it is recorded in the pull request.
 
 ## 1. The decision this card implements
 
-The owner decided on 2026-12-13 that **the app does not offer a user-facing
-distillation option**. The Skills are curated by the operator and served from
-the server; a member's part is to (a) pick a Skill in the library, (b) pick
-one while revising a paper, and (c) download a Skill the server provides.
-Distillation is an operator-side workflow, and the mentor-consent rule the
-owner recorded the same day governs that workflow on the service, not a
-control in the app. The consent-gate frontend (PR #293) was withdrawn
-unmerged and nothing here builds on it. The owner-decision record is amended
-with a dated note in place.
+The owner decided on 2026-12-13 that **user-facing distillation is closed
+for the initial trial**. The product is still a design under a small trial,
+and reopening self-service distillation is a future decision for when the
+trial expands. Until then the Skills are curated by the operator and served
+from the server — the operator-side distillation capability remains the
+intended path — and a member's part is to (a) pick a Skill in the library,
+(b) pick one while revising a paper, and (c) download a Skill the server
+provides. The mentor-consent rule the owner recorded the same day governs
+that operator-side workflow on the service, not a control in the app. The
+consent-gate frontend (PR #293) was withdrawn unmerged and nothing here
+builds on it. The owner-decision record is amended with a dated note in
+place.
 
 ## 2. What was removed
 
@@ -93,7 +96,7 @@ wheel); it is not about this card's property.
 **The Han accounting moved and was re-pinned.** `web/src/app/strings.ts`
 went from **7856 to 7704** Han characters (`python scripts/cjk_ceilings.py
 --totals`), and `tests/cjk_run_classes.json` was re-pinned run by run: the
-withdrawn dialog's runs are gone, the changed scope labels are
+removed dialog's runs are gone, the changed scope labels are
 `product-vocabulary`, and no new run needed another class. `fakeApi.ts`
 stayed at 6. The re-pin was done in place, keeping line endings and order.
 
@@ -125,6 +128,7 @@ The full suite was run after the last revert: 722 passed.
 - **No CI run.** The local suite is the evidence until the pull request's
   run reports; the delivery run and the witness ledger are recorded there.
 - **The docs' history is not rewritten.** `docs/design/skills-library-2026-12-10.md`
-  keeps the withdrawn design and marks it withdrawn in place, so a reader
-  can see what changed; `docs/design/home-workbench-2026-12-13.md` was read
-  and names no distillation surface, so it was not edited.
+  keeps the original design and marks the distil surfaces closed for the
+  initial trial in place, so a reader can see what changed and what a later
+  trial decision could reopen; `docs/design/home-workbench-2026-12-13.md`
+  was read and names no distillation surface, so it was not edited.

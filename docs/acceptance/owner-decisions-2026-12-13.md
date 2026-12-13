@@ -32,14 +32,17 @@ and the work it leaves open.
   the style is distilled; the material and consent rules apply unchanged.
   Both are policy changes whose implementation (front end first for the
   visibility surface) is open work.
-- **Amended the same day: the app does not distil.** The owner withdrew
-  the user-facing distillation option after this record was written. The
-  Skills are curated by the operator and served from the server; a member's
-  part is to pick one in the library, pick one while revising, and download
-  one the server provides. **The consent rule above governs the operator's
-  own curation on the service, not a control in the app.** The consent-gate
-  frontend (PR #293) was withdrawn unmerged, and the library's surfaces now
-  offer no way to create a style. The implementation record is
+- **Amended the same day: user-facing distillation is closed for the
+  initial trial (2026-12-13).** The product is still a design under a small
+  trial, and self-service distillation stays closed while it runs; whether
+  to reopen it is a future decision for when the trial expands. Until then
+  the Skills are curated by the operator and served from the server — the
+  operator-side distillation capability remains the intended path — and a
+  member's part is to pick one in the library, pick one while revising, and
+  download one the server provides. **The consent rule above governs the
+  operator's own curation on the service, not a control in the app.** The
+  consent-gate frontend (PR #293) was withdrawn unmerged, and the library's
+  surfaces now offer no way to create a style. The implementation record is
   `docs/acceptance/skills-library-download-2026-12-13.md`.
 
 ## The hosted platform
