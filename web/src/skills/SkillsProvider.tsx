@@ -40,7 +40,7 @@ import type { JSX, ReactNode, RefObject } from 'react'
 
 import { useAccountOptional } from '../accounts/AccountsRoot'
 import { ApiRefusal, describeError } from '../api/client'
-import type { DistilSkillBody, SkillSummary } from '../api/generated'
+import type { SkillSummary } from '../api/generated'
 import type { RoundCurrentData } from '../views/rounds'
 import {
   archiveSkill,
@@ -48,12 +48,17 @@ import {
   distilSkill,
   listProjectCards,
   listSkills,
+  readConsent,
   readSkill,
+  recordConsent as recordConsentRequest,
   selectRoundSkill as writeRoundSkill,
   SESSION_REFUSALS,
 } from './api'
+import type { ConsentBody, DistilWithConsentBody } from './api'
 import { SKILL_TEXT } from './copy'
 import {
+  CONSENT_LOADING,
+  CONSENT_NONE,
   DETAIL_LOADING,
   LIST_FAILED,
   LIST_LOADING,
@@ -62,6 +67,8 @@ import {
   SkillsContext,
 } from './SkillsContext'
 import type {
+  ConsentRead,
+  ConsentState,
   PapersState,
   RoundSelection,
   RoundSkill,
@@ -75,6 +82,12 @@ type ListRead =
   | { readonly kind: 'unread' }
   | { readonly kind: 'ready'; readonly skills: readonly SkillSummary[] }
   | { readonly kind: 'failed' }
+
+/** The consent read's state before anything has been asked. */
+const CONSENT_READ_NONE: ConsentRead = { kind: 'none', key: '' }
+
+/** The papers no opening of the dialog has taken out. */
+const EMPTY_PAPERS: ReadonlySet<string> = new Set()
 
 /** What a detail read left behind: an answer, and the skill it is about. */
 interface DetailRead {
@@ -130,6 +143,13 @@ export function SkillsProvider({
   const [dialogGeneration, setDialogGeneration] = useState(0)
   const [papersRead, setPapersRead] = useState<PapersState>(PAPERS_LOADING)
   const [papersCycle, setPapersCycle] = useState(0)
+  /** The papers the reader took out of the distillation, and which opening it was. */
+  const [removedRead, setRemovedRead] = useState<{
+    readonly generation: number
+    readonly ids: ReadonlySet<string>
+  }>({ generation: 0, ids: EMPTY_PAPERS })
+  const [consentRead, setConsentRead] = useState<ConsentRead>(CONSENT_READ_NONE)
+  const [consentCycle, setConsentCycle] = useState(0)
   const [writing, setWriting] = useState(false)
   const [roundSkillRead, setRoundSkillRead] = useState<RoundSkill | null>(null)
 
@@ -219,6 +239,89 @@ export function SkillsProvider({
       live = false
     }
   }, [signedIn, papersCycle])
+
+  // Every opening of the dialog starts afresh: what was unchecked under an
+  // earlier one is not a choice about this one.
+  const removed = removedRead.generation === dialogGeneration ? removedRead.ids : EMPTY_PAPERS
+
+  const togglePaper = useCallback(
+    (projectId: string): void => {
+      setRemovedRead((current) => {
+        const ids = new Set(current.generation === dialogGeneration ? current.ids : EMPTY_PAPERS)
+        if (ids.has(projectId)) ids.delete(projectId)
+        else ids.add(projectId)
+        return { generation: dialogGeneration, ids }
+      })
+    },
+    [dialogGeneration],
+  )
+
+  // The papers the reader kept: every eligible one unless they unchecked it.
+  const chosenIds = useMemo(() => {
+    if (papersRead.kind !== 'ready') return []
+    return papersRead.papers
+      .filter((card) => card.latest_round !== null && !removed.has(card.project_id))
+      .map((card) => card.project_id)
+  }, [papersRead, removed])
+  const chosenKey = chosenIds.join(',')
+
+  // The mentor's consent for the papers this distillation would read. It is
+  // read for the checked set, not for the dialog: a paper taken out of the
+  // distillation is a paper no consent has to cover, and a paper put back is
+  // one that does. What the read leaves behind is keyed by that set, so an
+  // answer about a different set is never drawn as this one's.
+  useEffect(() => {
+    if (!dialogOpen || !signedIn || papersRead.kind !== 'ready' || chosenIds.length === 0) {
+      return undefined
+    }
+    let live = true
+    readConsent(chosenIds)
+      .then((answer) => {
+        if (!live) return
+        setConsentRead(
+          answer === null
+            ? { kind: 'none', key: chosenKey }
+            : {
+                kind: 'ready',
+                key: chosenKey,
+                record: answer.record,
+                coveredProjectIds: answer.project_ids,
+              },
+        )
+      })
+      .catch((error: unknown) => {
+        if (live) {
+          setConsentRead({ kind: 'failed', key: chosenKey, message: describeError(error).message })
+        }
+      })
+    return () => {
+      live = false
+    }
+    // `chosenKey` is the checked set itself: the effect reads the set, and
+    // the key is how a re-render with the same set is told from a new one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dialogOpen, signedIn, papersRead.kind, chosenKey, consentCycle])
+
+  // What the dialog draws: "no record" only when there is nothing to cover
+  // or the answer for this exact set says so; an answer about another set is
+  // still being read.
+  const consent: ConsentState = useMemo(
+    () =>
+      !dialogOpen || papersRead.kind !== 'ready' || chosenIds.length === 0
+        ? CONSENT_NONE
+        : consentRead.key !== chosenKey
+          ? CONSENT_LOADING
+          : consentRead.kind === 'ready'
+            ? {
+                kind: 'ready',
+                record: consentRead.record,
+                coveredProjectIds: consentRead.coveredProjectIds,
+              }
+            : consentRead.kind === 'failed'
+              ? { kind: 'failed', message: consentRead.message }
+              : CONSENT_NONE,
+    [dialogOpen, papersRead.kind, chosenKey, chosenIds.length, consentRead],
+  )
 
   const current = round.current
   const projectId = current?.projectId ?? null
@@ -380,7 +483,17 @@ export function SkillsProvider({
     }
   }, [])
 
-  const distil = useCallback(async (body: DistilSkillBody): Promise<void> => {
+  const recordConsent = useCallback(async (body: ConsentBody): Promise<void> => {
+    setWriting(true)
+    try {
+      await recordConsentRequest(body)
+      setConsentCycle((current) => current + 1)
+    } finally {
+      setWriting(false)
+    }
+  }, [])
+
+  const distil = useCallback(async (body: DistilWithConsentBody): Promise<void> => {
     setWriting(true)
     try {
       const answer = await distilSkill(body)
@@ -407,6 +520,10 @@ export function SkillsProvider({
       closeDialog,
       papers,
       readPapers,
+      removedPapers: removed,
+      togglePaper,
+      consent,
+      recordConsent,
       round: roundSelection,
       roundSkill,
       writing,
@@ -427,6 +544,10 @@ export function SkillsProvider({
       closeDialog,
       papers,
       readPapers,
+      removed,
+      togglePaper,
+      consent,
+      recordConsent,
       roundSelection,
       roundSkill,
       writing,

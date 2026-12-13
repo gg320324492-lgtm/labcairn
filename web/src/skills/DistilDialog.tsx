@@ -36,7 +36,9 @@ import { Icon } from '../accounts/Icons'
 import { cx } from '../app/classNames'
 import { describeError } from '../api/client'
 import type { ProjectCard } from '../api/generated'
-import { SKILL_NAME_EXAMPLE, SKILL_ROLE_WORDS, SKILL_TEXT } from './copy'
+import { ConsentForm } from './ConsentForm'
+import { coversAll } from './consent'
+import { SKILL_NAME_EXAMPLE, SKILL_ROLE_WORDS, SKILL_TEXT, SCOPE_LABELS } from './copy'
 import { useSkills } from './SkillsContext'
 
 /** Why the dialog is still open after a refusal, by the reason's own name. */
@@ -52,17 +54,21 @@ export function DistilDialog(): JSX.Element | null {
 }
 
 function DistilDialogBody(): JSX.Element {
-  const { closeDialog, papers, readPapers, distil, writing } = useSkills()
-  /** The papers the reader took out of the distillation. */
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
+  const { closeDialog, papers, readPapers, removedPapers, togglePaper, consent, distil, writing } =
+    useSkills()
   const [name, setName] = useState('')
   const [refusal, setRefusal] = useState<Refusal | null>(null)
+  /** Whether the consent form is open under the gate's own heading. */
+  const [formOpen, setFormOpen] = useState(false)
   const field = useRef<HTMLInputElement | null>(null)
   /** The first paper that can be checked: where a press with none chosen goes. */
   const firstPaper = useRef<HTMLInputElement | null>(null)
+  /** The way back to the consent: where a press with no consent goes. */
+  const consentButton = useRef<HTMLButtonElement | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const titleId = useId()
   const nameId = useId()
+  const consentId = useId()
 
   // Remember what had the focus, put the caret in the field, and let Escape
   // put the dialog away and give the focus back.
@@ -83,7 +89,23 @@ function DistilDialogBody(): JSX.Element {
 
   const eligible: readonly ProjectCard[] =
     papers.kind === 'ready' ? papers.papers.filter((card) => card.latest_round !== null) : []
-  const chosen = eligible.filter((card) => !removed.has(card.project_id))
+  const chosen = eligible.filter((card) => !removedPapers.has(card.project_id))
+  const chosenIds = chosen.map((card) => card.project_id)
+
+  /**
+   * The record that lets this distillation go, or why none does.
+   *
+   * **All of the papers, one record.** The service answers the record that
+   * covers the checked set; the page holds that answer's own list of papers
+   * against the set it asked about, so a record for some of them is not a
+   * record for this distillation.
+   */
+  const gate: 'open' | 'none' | 'missing' | 'loading' | 'failed' =
+    consent.kind === 'ready'
+      ? coversAll(consent.record, consent.coveredProjectIds, chosenIds)
+        ? 'open'
+        : 'missing'
+      : consent.kind
 
   const close = (): void => {
     closeDialog()
@@ -91,14 +113,6 @@ function DistilDialogBody(): JSX.Element {
   }
   const onScrim = (event: MouseEvent<HTMLDivElement>): void => {
     if (event.target === event.currentTarget) close()
-  }
-  const toggle = (projectId: string): void => {
-    setRemoved((current) => {
-      const next = new Set(current)
-      if (next.has(projectId)) next.delete(projectId)
-      else next.add(projectId)
-      return next
-    })
   }
   const submit = (): void => {
     const displayName = name.trim()
@@ -110,20 +124,30 @@ function DistilDialogBody(): JSX.Element {
       firstPaper.current?.focus()
       return
     }
+    // A consent comes before the papers are read, so a press without one
+    // goes to the record — or, when there is none to read, to the form that
+    // records it — and sends nothing.
+    if (gate !== 'open') {
+      if (consent.kind === 'none' || gate === 'missing') setFormOpen(true)
+      consentButton.current?.focus()
+      return
+    }
     setRefusal(null)
-    distil({ display_name: displayName, project_ids: chosen.map((card) => card.project_id) }).catch(
-      (error: unknown) => {
-        const described = describeError(error)
-        setRefusal({ reason: described.reason ?? '', message: described.message })
-        // A project the store no longer holds: the papers are read again and
-        // every eligible one starts checked, so the row the reader unchecked
-        // leaves rather than staying as a promise.
-        if (described.reason === 'chain_project_not_found') {
-          setRemoved(new Set())
-          readPapers()
-        }
-      },
-    )
+    distil({
+      display_name: displayName,
+      project_ids: chosenIds,
+      record_id: consent.kind === 'ready' ? consent.record.record_id : '',
+    }).catch((error: unknown) => {
+      const described = describeError(error)
+      setRefusal({ reason: described.reason ?? '', message: described.message })
+      // A project the store no longer holds: the papers are read again and
+      // every eligible one starts checked, so the row the reader unchecked
+      // leaves rather than staying as a promise.
+      if (described.reason === 'chain_project_not_found') {
+        for (const card of chosen) togglePaper(card.project_id)
+        readPapers()
+      }
+    })
   }
   const nameRefused = refusal !== null && refusal.reason === 'skill_name_not_a_role'
   const firstEligibleId = eligible[0]?.project_id ?? null
@@ -136,6 +160,60 @@ function DistilDialogBody(): JSX.Element {
         </h2>
         <p className="skills-dialog__lead">{SKILL_TEXT['distil.lead']}</p>
 
+        <h3 className="skills-dialog__heading" id={consentId}>
+          {SKILL_TEXT['consent.heading']}
+        </h3>
+        <div className="skills-consent" role="group" aria-labelledby={consentId}>
+          <p className="skills-hint">{SKILL_TEXT['consent.lead']}</p>
+          {gate === 'loading' ? (
+            <p className="skills-hint">{SKILL_TEXT['consent.state.loading']}</p>
+          ) : consent.kind === 'failed' ? (
+            <p className="skills-hint skills-hint--error">{consent.message}</p>
+          ) : gate === 'open' && consent.kind === 'ready' ? (
+            <>
+              <p className="skills-consent__state skills-consent__state--ok" role="status">
+                {SKILL_TEXT['consent.state.recorded'](
+                  consent.record.role_label,
+                  consent.record.date,
+                  SCOPE_LABELS[consent.record.scope] ?? consent.record.scope,
+                )}
+              </p>
+              <p className="skills-hint">
+                {SKILL_TEXT['consent.recordedBy'](consent.record.recorded_by)}
+              </p>
+            </>
+          ) : (
+            <p className="skills-consent__state skills-consent__state--missing" role="status">
+              {gate === 'missing'
+                ? SKILL_TEXT['consent.state.missing']
+                : SKILL_TEXT['consent.state.none']}
+            </p>
+          )}
+          {formOpen ? (
+            <ConsentForm
+              projectIds={chosenIds}
+              onRecorded={() => {
+                setFormOpen(false)
+              }}
+              onCancel={() => {
+                setFormOpen(false)
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              className="skills-btn"
+              ref={consentButton}
+              onClick={() => {
+                setFormOpen(true)
+              }}
+            >
+              <Icon name="shield" />
+              {SKILL_TEXT['consent.open']}
+            </button>
+          )}
+        </div>
+
         <h3 className="skills-dialog__heading">{SKILL_TEXT['distil.papers']}</h3>
         {papers.kind === 'loading' ? (
           <p className="skills-hint">{SKILL_TEXT['distil.loadingPapers']}</p>
@@ -146,7 +224,7 @@ function DistilDialogBody(): JSX.Element {
         ) : (
           papers.papers.map((card) => {
             const latest = card.latest_round
-            const on = latest !== null && !removed.has(card.project_id)
+            const on = latest !== null && !removedPapers.has(card.project_id)
             return (
               <label
                 key={card.project_id}
@@ -163,7 +241,7 @@ function DistilDialogBody(): JSX.Element {
                   checked={on}
                   disabled={latest === null}
                   onChange={() => {
-                    toggle(card.project_id)
+                    togglePaper(card.project_id)
                   }}
                 />
                 <span className="skills-pick__title">{card.title ?? card.subject_pseudonym}</span>

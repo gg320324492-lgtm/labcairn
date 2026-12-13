@@ -33,6 +33,11 @@ export const SKILL_EDIT_KIND_LABELS: Readonly<Record<string, string>> = {
   move: SKILL_TEXT['editKind.move'],
 }
 
+/** The closed vocabulary of what a mentor's consent covers, in the interface's words. */
+export const SCOPE_LABELS: Readonly<Record<string, string>> = {
+  style_distillation: SKILL_TEXT['consent.scope.styleDistillation'],
+}
+
 /** The service's phrasing-move vocabulary, in the interface's words. */
 export const SKILL_PHRASING_MOVE_LABELS: Readonly<Record<string, string>> = {
   add: SKILL_TEXT['phrasingMove.add'],

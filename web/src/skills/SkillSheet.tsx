@@ -39,7 +39,9 @@ import type { JSX } from 'react'
 import { Icon } from '../accounts/Icons'
 import { describeError } from '../api/client'
 import type { SkillCount, SkillDetail, SkillProvenance } from '../api/generated'
+import { skillConsent } from './consent'
 import {
+  SCOPE_LABELS,
   SKILL_DECISION_PATTERN_LABELS,
   SKILL_EDIT_KIND_LABELS,
   SKILL_PHRASING_MOVE_LABELS,
@@ -209,6 +211,43 @@ function Header({
   )
 }
 
+/**
+ * The consent the style was distilled under.
+ *
+ * **A record or its absence, drawn.** The owner's decision of 2026-12-13
+ * requires the mentor's consent before a style is distilled, so the detail
+ * says whether the record is there: the role label, the day, the scope and
+ * the record's id when it is; the sentence that it is not, when it is not.
+ * The label is a role pseudonym, and the one name drawn is the account that
+ * recorded it — a fact about the person who pressed the button.
+ */
+function ConsentLine({ detail }: { readonly detail: SkillDetail }): JSX.Element {
+  const record = skillConsent(detail)
+  return (
+    <div className="skills-consent-line">
+      <h3 className="skills-prompt__title">{SKILL_TEXT['detail.consent.title']}</h3>
+      {record === null ? (
+        <p className="skills-hint">{SKILL_TEXT['detail.consent.none']}</p>
+      ) : (
+        <>
+          <p className="skills-consent-line__state" role="status">
+            {SKILL_TEXT['detail.consent.recorded'](record.role_label, record.date)}
+          </p>
+          <p className="skills-hint">
+            {SCOPE_LABELS[record.scope] ?? record.scope}
+            {' · '}
+            {SKILL_TEXT['consent.recordedBy'](record.recorded_by)}
+            {' · '}
+            <code className="skills-consent-line__id">
+              {SKILL_TEXT['detail.consent.recordId'](record.record_id)}
+            </code>
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** The sheet's body: the counts, the provenance, the prompt and the guard. */
 function Body({ detail }: { readonly detail: SkillDetail }): JSX.Element {
   const archived = detail.status === 'archived'
@@ -217,6 +256,7 @@ function Body({ detail }: { readonly detail: SkillDetail }): JSX.Element {
       {archived ? (
         <p className="skills-sheet__banner">{SKILL_TEXT['detail.banner.archived']}</p>
       ) : null}
+      <ConsentLine detail={detail} />
       <div className="skills-stats">
         <Stat value={detail.source_project_count} label={SKILL_TEXT['detail.stat.papers']} />
         <Stat value={detail.source_version_count} label={SKILL_TEXT['detail.stat.versions']} />

@@ -83,6 +83,9 @@ import type {
 } from '../api/generated'
 import type { RegistryModel } from '../models/contract'
 import type { Account, Policy } from '../accounts/types'
+import type { ConsentRecord } from '../skills/consent'
+import { CONSENT_REQUIRED_REASON, isRecordDate, isRoleLabel } from '../skills/consent'
+import { consentFixture } from '../skills/consentFixtures'
 import {
   fixtureDeliverablesExport,
   fixturePreview,
@@ -228,6 +231,15 @@ export interface FakeApiState {
   skillDetails: Record<string, SkillDetail>
   /** Every paper project as the home's cards draw it. */
   projectCards: ProjectCard[]
+  /**
+   * The mentor's consent records, by id, with the papers each covers.
+   *
+   * A fixture starts with none: the backend has no consent route yet, and
+   * the gate is shut until a record is there. A test records one through
+   * `POST /skills/consents` — the path the page really takes — or seeds
+   * this map to start with a record in place.
+   */
+  consents: Record<string, { record: ConsentRecord; projectIds: string[] }>
   /** Whether the workspace configures a model a conversation can talk to. */
   agentConfiguration: AgentConfiguration
   /** The models the hosted registry holds, as `GET /models` serves them. */
@@ -1010,7 +1022,16 @@ export function activeSkillDetail(): SkillDetail {
       'Prefer small insertions and rewordings over large rewrites.',
       'Push toward compression when a paragraph carries a repeated claim.',
     ],
+    // The consent the active skill was distilled under, as the detail serves
+    // it: the field the backend card adds to `SkillDetail`. The archived
+    // skill keeps none, so the sheet's two states are both drawn.
+    ...({ consent: activeConsentRecord() } as object),
   }
+}
+
+/** The record the active skill was distilled under. */
+function activeConsentRecord(): ConsentRecord {
+  return { ...consentFixture(), record_id: 'consent-2026-11-27-01', date: '2026-11-27' }
 }
 
 /** An archived skill, `advisor-1`, whose record is kept. */
@@ -1018,9 +1039,12 @@ export const SKILL_ARCHIVED_ID = 'skill-advisor-1'
 
 /** The archived skill's detail. It carries no prompt: it is not consulted. */
 export function archivedSkillDetail(): SkillDetail {
-  const detail = activeSkillDetail()
+  const detail: Record<string, unknown> = { ...activeSkillDetail() }
+  // The archived fixture was distilled before the consent rule: no record,
+  // so the sheet's two consent states are both drawn.
+  delete detail.consent
   return {
-    ...detail,
+    ...(detail as unknown as SkillDetail),
     skill_id: SKILL_ARCHIVED_ID,
     display_name: 'advisor-1',
     version: 1,
@@ -1239,6 +1263,7 @@ export function initialState(): FakeApiState {
     issues: issuesFixture(),
     ...skillsFixture(),
     projectCards: projectCardsFixture(),
+    consents: {},
     agentConfiguration: {
       configured: true,
       provider: 'anthropic',
@@ -1362,6 +1387,9 @@ export class FakeApi {
 
   /** The refusal a distillation is answered with, or `null` for the ordinary answer. */
   refuseDistil: RefusalBody | null = null
+
+  /** The refusal a consent record is answered with, or `null` for the ordinary answer. */
+  refuseConsent: RefusalBody | null = null
 
   /** The refusal an archive is answered with, or `null` for the ordinary answer. */
   refuseArchive: RefusalBody | null = null
@@ -2152,6 +2180,10 @@ export class FakeApi {
 
     if (method === 'POST' && path === '/skills') {
       return this.distil(init)
+    }
+
+    if (path.startsWith('/skills/consents')) {
+      return this.consent(method, path, init)
     }
 
     if (method === 'POST' && path.startsWith('/skills/') && path.endsWith('/archive')) {
@@ -3278,11 +3310,90 @@ export class FakeApi {
   }
 
   /** The requests the client made to one path. */
+  /**
+   * The mentor's consent: the record for a set of papers, and the recording
+   * of one.
+   *
+   * **The service's checks, not the page's.** A label that is a name is
+   * refused with its own reason, a day that is not a day is refused, and a
+   * distillation that names no record — or a record that does not cover
+   * every named paper — is refused with `skill_consent_required`. The page
+   * refuses first, so the fake's refusals are what a page that stopped
+   * checking would meet.
+   */
+  private consent(method: string, path: string, init?: RequestInit): Response {
+    if (method === 'GET') {
+      const query = new URLSearchParams(path.split('?')[1] ?? '')
+      const asked = (query.get('project_ids') ?? '').split(',').filter((id) => id !== '')
+      // The record that covers the most of the papers asked about. A record
+      // that covers only some of them is still an answer: the page holds its
+      // papers against the checked set and keeps the gate shut.
+      const found = Object.values(this.state.consents)
+        .map((entry) => ({
+          entry,
+          covered: asked.filter((id) => entry.projectIds.includes(id)).length,
+        }))
+        .sort((left, right) => right.covered - left.covered)[0]?.entry
+      // The contract's answer: the record and the papers it covers, in the
+      // service's own field names.
+      return jsonResponse(
+        200,
+        found === undefined ? null : { record: found.record, project_ids: found.projectIds },
+      )
+    }
+    const body = JSON.parse(init?.body as string) as {
+      role_label: string
+      scope: string
+      date: string
+      project_ids: string[]
+    }
+    if (!isRoleLabel(body.role_label)) {
+      return jsonResponse(403, {
+        reason: 'consent_role_not_a_role',
+        message:
+          `the role label ${JSON.stringify(body.role_label)} is not a role pseudonym: it starts ` +
+          'with one of the role words and continues in lowercase segments joined by hyphens.',
+      })
+    }
+    if (!isRecordDate(body.date)) {
+      return jsonResponse(403, {
+        reason: 'consent_date_not_a_day',
+        message: `the date ${JSON.stringify(body.date)} is not a day written as YYYY-MM-DD.`,
+      })
+    }
+    if (this.refuseConsent !== null) return jsonResponse(403, this.refuseConsent)
+    const record: ConsentRecord = {
+      ...consentFixture(),
+      record_id: `consent-${String(Object.keys(this.state.consents).length + 1).padStart(2, '0')}`,
+      role_label: body.role_label,
+      scope: body.scope,
+      date: body.date,
+      recorded_by: this.account?.display_name ?? '',
+    }
+    this.state.consents[record.record_id] = { record, projectIds: body.project_ids }
+    return jsonResponse(201, record)
+  }
+
   /** Distil a skill: the service's own gates, then the new version. */
   private distil(init?: RequestInit): Response {
     this.distillations += 1
     if (this.refuseDistil !== null) return jsonResponse(403, this.refuseDistil)
-    const body = JSON.parse(init?.body as string) as DistilSkillBody
+    const body = JSON.parse(init?.body as string) as DistilSkillBody & {
+      readonly record_id?: string
+    }
+    const consentHeld =
+      typeof body.record_id === 'string' ? this.state.consents[body.record_id] : undefined
+    if (
+      consentHeld === undefined ||
+      !body.project_ids.every((id) => consentHeld.projectIds.includes(id))
+    ) {
+      return jsonResponse(403, {
+        reason: CONSENT_REQUIRED_REASON,
+        message:
+          'a style is distilled only under a recorded consent from the mentor, and the ' +
+          'record named does not cover every paper named.',
+      })
+    }
     const name = body.display_name
     const rolePattern =
       /^(advisor|reviewer|mentor|editor|chair|coauthor|lab|panel|journal)(-[a-z0-9]+)*$/
@@ -3342,6 +3453,9 @@ export class FakeApi {
         { source_kind: 'edit_action', source_count: 0 },
       ],
       prompt_summary: [`Selected revision style: ${name} (version ${version})`],
+      // The record the distillation went under, as the detail serves it: the
+      // field the backend card adds to `SkillDetail`.
+      ...({ consent: consentHeld.record } as object),
     }
     this.state.skillDetails[detail.skill_id] = detail
     // The listing serves the newest version of each name, by name.

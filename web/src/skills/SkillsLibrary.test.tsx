@@ -9,10 +9,12 @@
  * **One describe per state.** The sidebar list (1), the active detail (2),
  * the distil dialog (3), the empty shelf (4), the signed-out sidebar (5), the
  * choice at upload (6), the composer's chip and popover (7), the review
- * desk's chip (8) and the archived detail (9). The last two describes are
- * the service's own answers — a read that failed, and the refusals the
- * design branches on — because a failed read is not an empty list and a
- * refusal is not a failure.
+ * desk's chip (8) and the archived detail (9). The consent gate is its own
+ * describe (10) because it is its own rule — the owner's decision of
+ * 2026-12-13 — and each of its tests breaks one way of the gate. The last two
+ * describes are the service's own answers — a read that failed, and the
+ * refusals the design branches on — because a failed read is not an empty
+ * list and a refusal is not a failure.
  *
  * The copy the assertions read is imported, not typed: a Han literal in this
  * file would be Chinese the tree's accounting has to classify, and the
@@ -33,6 +35,8 @@ import { TEXT } from '../app/strings'
 import { ModelsProvider } from '../models/ModelsProvider'
 import { resetModelSelection } from '../models/selection'
 import { FAKE_TOKEN, FakeApi, SECOND_PROJECT_ID, SKILL_ACTIVE_ID } from '../test/fakeApi'
+import type { ConsentRecord } from './consent'
+import { consentFixture } from './consentFixtures'
 import type { RoundCurrentData } from '../views/rounds'
 import { SKILL_NAME_EXAMPLE, SKILL_TEXT, shortProjectName } from './copy'
 import { DeskStyleChip } from './DeskStyleChip'
@@ -127,6 +131,21 @@ async function sidebarRows(): Promise<HTMLElement[]> {
 async function openSkill(name: RegExp): Promise<HTMLElement> {
   fireEvent.click(await screen.findByRole('button', { name }))
   return screen.findByRole('dialog', { name })
+}
+
+/**
+ * Seed a consent record covering the two papers with rounds.
+ *
+ * **Seeded in the service's store, not handed to the component.** The page
+ * still reads it through `GET /skills/consents`, so a test that seeds this
+ * exercises the same read a recorded consent would.
+ */
+function seedConsent(): void {
+  const record: ConsentRecord = { ...consentFixture(), record_id: 'consent-fixture' }
+  fake.state.consents[record.record_id] = {
+    record,
+    projectIds: [fake.reviewCurrentRound.project_id, SECOND_PROJECT_ID],
+  }
 }
 
 /** Give the round a selection, as the service would answer it. */
@@ -365,7 +384,8 @@ describe('state 3 - the distil dialog', () => {
     expect(boxes[0]).toHaveFocus()
   })
 
-  it('sends the name and the papers, then opens the new skill', async () => {
+  it('sends the name and the papers under the recorded consent, then opens the new skill', async () => {
+    seedConsent()
     render(
       <Harness>
         <SkillsSidebar />
@@ -388,10 +408,12 @@ describe('state 3 - the distil dialog', () => {
     expect(JSON.parse(posted?.body ?? '{}')).toEqual({
       display_name: 'reviewer-c',
       project_ids: [fake.reviewCurrentRound.project_id, SECOND_PROJECT_ID],
+      record_id: 'consent-fixture',
     })
   })
 
   it('marks the field when the service says the name is not a role', async () => {
+    seedConsent()
     render(
       <Harness>
         <SkillsSidebar />
@@ -412,6 +434,7 @@ describe('state 3 - the distil dialog', () => {
   })
 
   it('quotes another refusal and reads the papers again when one of them is gone', async () => {
+    seedConsent()
     fake.refuseDistil = {
       reason: 'chain_project_not_found',
       message: 'one of the named projects is not in the store.',
@@ -433,6 +456,215 @@ describe('state 3 - the distil dialog', () => {
     await waitFor(() => {
       expect(fake.requestsTo('/projects/cards').length).toBeGreaterThan(1)
     })
+  })
+})
+
+describe('state 10 - the mentor’s consent gates a distillation', () => {
+  /** Open the dialog and wait for its papers. */
+  async function openDistilDialog(): Promise<HTMLElement> {
+    const add = await screen.findByRole('button', { name: SKILL_TEXT['sidebar.add'] })
+    await waitFor(() => {
+      expect(add).toBeEnabled()
+    })
+    fireEvent.click(add)
+    const dialog = await screen.findByRole('dialog', { name: SKILL_TEXT['distil.title'] })
+    await within(dialog).findAllByRole('checkbox')
+    return dialog
+  }
+
+  /** The form's fields, as the consent form draws them. */
+  async function openForm(dialog: HTMLElement): Promise<{
+    readonly role: HTMLElement
+    readonly date: HTMLElement
+    readonly record: HTMLElement
+  }> {
+    fireEvent.click(within(dialog).getByRole('button', { name: SKILL_TEXT['consent.open'] }))
+    return {
+      role: await within(dialog).findByPlaceholderText(SKILL_TEXT['consent.roleExample']),
+      date: within(dialog).getByDisplayValue(/^\d{4}-\d{2}-\d{2}$/),
+      record: within(dialog).getByRole('button', { name: SKILL_TEXT['consent.record'] }),
+    }
+  }
+
+  it('refuses to distil with no record, says why, and goes to the form', async () => {
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <DistilDialog />
+      </Harness>,
+    )
+
+    const dialog = await openDistilDialog()
+    // The gate says which fact is missing before anything is pressed.
+    expect(await within(dialog).findByText(SKILL_TEXT['consent.state.none'])).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByPlaceholderText(SKILL_NAME_EXAMPLE), {
+      target: { value: 'reviewer-c' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: SKILL_TEXT['distil.submit'] }))
+
+    // Nothing was sent, and the form that records a consent is open.
+    expect(fake.distillations).toBe(0)
+    expect(fake.requestsTo('/skills').filter((r) => r.method === 'POST')).toHaveLength(0)
+    expect(
+      await within(dialog).findByPlaceholderText(SKILL_TEXT['consent.roleExample']),
+    ).toHaveFocus()
+  })
+
+  it('records a consent for the checked papers, then distils under it', async () => {
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <DistilDialog />
+        <SkillSheet />
+      </Harness>,
+    )
+
+    const dialog = await openDistilDialog()
+    const form = await openForm(dialog)
+    // A name is refused on the page, with the sentence that says why, and
+    // nothing is sent to the service.
+    fireEvent.change(form.role, { target: { value: 'Lin' } })
+    fireEvent.click(form.record)
+    expect(within(dialog).getByText(SKILL_TEXT['consent.roleNotARole'])).toBeInTheDocument()
+    expect(fake.requestsTo('/skills/consents').filter((r) => r.method === 'POST')).toHaveLength(0)
+
+    // A role pseudonym and a real day record it, for the papers checked.
+    fireEvent.change(form.role, { target: { value: 'mentor-lab' } })
+    fireEvent.change(form.date, { target: { value: '2026-12-13' } })
+    fireEvent.click(form.record)
+
+    // The gate reads again and says the record is there, with who recorded
+    // it; the distillation then goes under that record.
+    expect(
+      await within(dialog).findByText(
+        SKILL_TEXT['consent.state.recorded'](
+          'mentor-lab',
+          '2026-12-13',
+          SKILL_TEXT['consent.scope.styleDistillation'],
+        ),
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(SKILL_TEXT['consent.recordedBy'](fake.account?.display_name ?? '')),
+    ).toBeInTheDocument()
+    const posted = fake.requestsTo('/skills/consents').find((r) => r.method === 'POST')
+    expect(JSON.parse(posted?.body ?? '{}')).toEqual({
+      role_label: 'mentor-lab',
+      scope: 'style_distillation',
+      date: '2026-12-13',
+      project_ids: [fake.reviewCurrentRound.project_id, SECOND_PROJECT_ID],
+    })
+
+    fireEvent.change(within(dialog).getByPlaceholderText(SKILL_NAME_EXAMPLE), {
+      target: { value: 'reviewer-c' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: SKILL_TEXT['distil.submit'] }))
+    await screen.findByRole('dialog', { name: /reviewer-c/ })
+    expect(fake.distillations).toBe(1)
+    const sent = fake.requests.find((r) => r.method === 'POST' && r.url.endsWith('/skills'))
+    expect((JSON.parse(sent?.body ?? '{}') as { record_id?: string }).record_id).toBe('consent-01')
+  })
+
+  it('keeps the gate shut when the record covers only some of the checked papers', async () => {
+    const record: ConsentRecord = { ...consentFixture(), record_id: 'consent-partial' }
+    fake.state.consents[record.record_id] = {
+      record,
+      projectIds: [fake.reviewCurrentRound.project_id],
+    }
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <DistilDialog />
+      </Harness>,
+    )
+
+    const dialog = await openDistilDialog()
+    expect(await within(dialog).findByText(SKILL_TEXT['consent.state.missing'])).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByPlaceholderText(SKILL_NAME_EXAMPLE), {
+      target: { value: 'reviewer-c' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: SKILL_TEXT['distil.submit'] }))
+    expect(fake.distillations).toBe(0)
+  })
+
+  it('opens the gate when the paper the record did not cover is taken out of the distillation', async () => {
+    const record: ConsentRecord = { ...consentFixture(), record_id: 'consent-partial' }
+    fake.state.consents[record.record_id] = {
+      record,
+      projectIds: [fake.reviewCurrentRound.project_id],
+    }
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <DistilDialog />
+      </Harness>,
+    )
+
+    const dialog = await openDistilDialog()
+    expect(await within(dialog).findByText(SKILL_TEXT['consent.state.missing'])).toBeInTheDocument()
+    // The second paper is the one the record does not cover.
+    fireEvent.click(within(dialog).getAllByRole('checkbox')[1] as HTMLElement)
+    expect(
+      await within(dialog).findByText(
+        SKILL_TEXT['consent.state.recorded'](
+          record.role_label,
+          record.date,
+          SKILL_TEXT['consent.scope.styleDistillation'],
+        ),
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('quotes the service’s refusal of a record and leaves the form open', async () => {
+    fake.refuseConsent = {
+      reason: 'consent_store_unavailable',
+      message: 'the consent store is not answering.',
+    }
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <DistilDialog />
+      </Harness>,
+    )
+
+    const dialog = await openDistilDialog()
+    const form = await openForm(dialog)
+    fireEvent.change(form.role, { target: { value: 'mentor-lab' } })
+    fireEvent.click(form.record)
+    expect(
+      await within(dialog).findByText('the consent store is not answering.'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByPlaceholderText(SKILL_TEXT['consent.roleExample'])).toHaveValue(
+      'mentor-lab',
+    )
+  })
+
+  it('shows the record a style was distilled under, and says when there is none', async () => {
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <SkillSheet />
+      </Harness>,
+    )
+
+    const active = await openSkill(/advisor-2/)
+    expect(
+      within(active).getByText(SKILL_TEXT['detail.consent.recorded']('mentor-lab', '2026-11-27')),
+    ).toBeInTheDocument()
+    expect(
+      within(active).getByText(SKILL_TEXT['detail.consent.recordId']('consent-2026-11-27-01')),
+    ).toBeInTheDocument()
+    // The one name the sheet draws is the account that recorded the consent,
+    // in the line beside the record's scope and id.
+    const line = within(active)
+      .getByText(SKILL_TEXT['detail.consent.recordId']('consent-2026-11-27-01'))
+      .closest('p')
+    expect(line).toHaveTextContent(SKILL_TEXT['consent.recordedBy'](consentFixture().recorded_by))
+
+    // The archived fixture carries no record: the sheet says so.
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['detail.close'] }))
+    const archived = await openSkill(/advisor-1/)
+    expect(within(archived).getByText(SKILL_TEXT['detail.consent.none'])).toBeInTheDocument()
   })
 })
 

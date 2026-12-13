@@ -14,7 +14,9 @@
 
 import { createContext, useContext } from 'react'
 
-import type { DistilSkillBody, ProjectCard, SkillDetail, SkillSummary } from '../api/generated'
+import type { ProjectCard, SkillDetail, SkillSummary } from '../api/generated'
+import type { ConsentBody, DistilWithConsentBody } from './api'
+import type { ConsentRecord } from './consent'
 
 /** What the list read answered, as the sidebar draws it. */
 export type SkillsListState =
@@ -34,6 +36,35 @@ export type PapersState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed'; readonly message: string }
   | { readonly kind: 'ready'; readonly papers: readonly ProjectCard[] }
+
+/**
+ * What the consent read answered, as the distil dialog draws it.
+ *
+ * `covered` is `false` when a record exists but does not cover every
+ * checked paper: the gate stays shut, and the dialog says which fact is
+ * missing rather than that there is no record at all.
+ */
+export type ConsentState =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed'; readonly message: string }
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'ready'
+      readonly record: ConsentRecord
+      /** The papers the record covers, as the service named them. */
+      readonly coveredProjectIds: readonly string[]
+    }
+
+/** What a consent read left behind: an answer, and the papers it was asked about. */
+export type ConsentRead =
+  | { readonly kind: 'none'; readonly key: string }
+  | {
+      readonly kind: 'ready'
+      readonly key: string
+      readonly record: ConsentRecord
+      readonly coveredProjectIds: readonly string[]
+    }
+  | { readonly kind: 'failed'; readonly key: string; readonly message: string }
 
 /** The round the three pickers act on, as the service names it. */
 export interface RoundSelection {
@@ -74,6 +105,14 @@ export interface SkillsContextValue {
   readonly closeDialog: () => void
   /** The papers a distillation may read. */
   readonly papers: PapersState
+  /** The papers the reader took out of the distillation, by id. */
+  readonly removedPapers: ReadonlySet<string>
+  /** Put one paper back into the distillation, or take it out. */
+  readonly togglePaper: (projectId: string) => void
+  /** The mentor's consent for the papers the dialog would distil. */
+  readonly consent: ConsentState
+  /** Record a consent; the answer is read again, so the gate sees it. */
+  readonly recordConsent: (body: ConsentBody) => Promise<void>
   /** Read the papers again, after a refusal said one of them is gone. */
   readonly readPapers: () => void
   /** The round the pickers act on, or `null` when the service named none. */
@@ -87,7 +126,7 @@ export interface SkillsContextValue {
   /** Archive one skill; the sheet draws the answer. */
   readonly archive: (skillId: string) => Promise<void>
   /** Distil a skill; on success the dialog closes and the new skill opens. */
-  readonly distil: (body: DistilSkillBody) => Promise<void>
+  readonly distil: (body: DistilWithConsentBody) => Promise<void>
 }
 
 /** The answers that are the same on every render, so a derived state is stable. */
@@ -96,6 +135,8 @@ export const LIST_LOADING: SkillsListState = { kind: 'loading' }
 export const LIST_FAILED: SkillsListState = { kind: 'failed' }
 export const DETAIL_LOADING: SkillDetailState = { kind: 'loading' }
 export const PAPERS_LOADING: PapersState = { kind: 'loading' }
+export const CONSENT_LOADING: ConsentState = { kind: 'loading' }
+export const CONSENT_NONE: ConsentState = { kind: 'none' }
 
 /** The Skills library, for a surface drawn inside the provider. */
 export const SkillsContext = createContext<SkillsContextValue | null>(null)

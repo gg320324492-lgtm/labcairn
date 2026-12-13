@@ -865,3 +865,69 @@ button.skills-chip:focus-visible,
   font-size: var(--labcairn-text-fine);
   font-weight: 400;
 }
+
+/* --- the mentor's consent -------------------------------------------------
+ *
+ * The gate the owner set on 2026-12-13: a style is distilled only under a
+ * recorded consent. The dialog draws the record's state above the papers,
+ * the form that records one sits under it, and the detail sheet draws the
+ * record a skill was distilled under. A shut gate is drawn in the caution
+ * role, an open one in the ok role; neither adds a colour of its own.
+ */
+
+.skills-consent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--labcairn-space-3);
+}
+
+.skills-consent__state {
+  margin: 0;
+  padding: var(--accounts-space-10) var(--accounts-space-14);
+  border-radius: var(--accounts-radius-choice);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-consent__state--ok {
+  border: 1px solid var(--accounts-ok-line);
+  background: var(--accounts-ok-wash);
+  color: var(--accounts-ok);
+}
+
+.skills-consent__state--missing {
+  border: 1px solid var(--accounts-warn-line);
+  background: var(--accounts-warn-wash);
+  color: var(--accounts-ink-2);
+}
+
+.skills-consent-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--labcairn-space-2);
+  width: 100%;
+}
+
+.skills-consent-form__scope {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.skills-consent-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+}
+
+.skills-consent-line__state {
+  margin: 0;
+  color: var(--accounts-ok);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-consent-line__id {
+  font-family: var(--skills-font-mono);
+  font-size: var(--labcairn-text-fine);
+}

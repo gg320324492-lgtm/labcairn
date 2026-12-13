@@ -39,6 +39,9 @@ import type {
   SkillDetail,
   SkillSummary,
 } from '../api/generated'
+import { readConsentAnswer } from './consent'
+import { CONSENTS_PATH } from './consent'
+import type { ConsentAnswer, ConsentRecord } from './consent'
 import {
   API_PATHS,
   conversationDetailPath,
@@ -127,9 +130,53 @@ export async function readSkill(skillId: string): Promise<SkillDetail> {
   return read<SkillDetail>(await signedInFetch('GET', skillDetailPath(skillId)))
 }
 
+/**
+ * What a distillation is asked for once consent gates it.
+ *
+ * `record_id` is the mentor's consent, and it is the backend card's addition
+ * to `DistilSkillBody`: a service with the rule refuses a body without it
+ * (`skill_consent_required`). The page always sends it, because it never
+ * sends a distillation the gate did not open.
+ */
+export type DistilWithConsentBody = DistilSkillBody & { readonly record_id: string }
+
 /** Distil a skill from the named papers. The refusal's reason is the page's. */
-export async function distilSkill(body: DistilSkillBody): Promise<SkillDetail> {
+export async function distilSkill(body: DistilWithConsentBody): Promise<SkillDetail> {
   return read<SkillDetail>(await signedInFetch('POST', API_PATHS.skills, body))
+}
+
+/**
+ * The record one distillation is asked for, as the interface sends it.
+ *
+ * **Not in `generated.ts`, because the route is not in the contract yet.**
+ * The shape is `consent.ts`'s contract, named in the record for the backend
+ * card; the route answers with `consent.ts`'s `ConsentRecord`.
+ */
+export interface ConsentBody {
+  readonly role_label: string
+  readonly scope: string
+  readonly date: string
+  readonly project_ids: readonly string[]
+}
+
+/** Record a mentor's consent for the named papers, and answer the record. */
+export async function recordConsent(body: ConsentBody): Promise<ConsentRecord> {
+  return read<ConsentRecord>(await signedInFetch('POST', CONSENTS_PATH, body))
+}
+
+/**
+ * The consent record that covers the named papers, or `null`.
+ *
+ * **An answer that cannot be read is "no record".** The gate opens only on
+ * a record that is complete and covers every checked paper, so a body this
+ * build does not understand is a record that does not open it.
+ */
+export async function readConsent(projectIds: readonly string[]): Promise<ConsentAnswer | null> {
+  const query = new URLSearchParams({ project_ids: projectIds.join(',') })
+  const answer = await read<unknown>(
+    await signedInFetch('GET', `${CONSENTS_PATH}?${query.toString()}`),
+  )
+  return readConsentAnswer(answer)
 }
 
 /** Archive one skill; the answer is the skill as it now stands. */
