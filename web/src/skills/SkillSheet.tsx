@@ -47,6 +47,7 @@ import {
   SKILL_TEXT,
   skillLabel,
 } from './copy'
+import { carriesAuthor } from './scope'
 import { useSkills } from './SkillsContext'
 
 /**
@@ -172,14 +173,26 @@ function Provenance({ rows }: { readonly rows: readonly SkillProvenance[] }): JS
   )
 }
 
-/** The header: the name, its three chips, and the close control. */
+/**
+ * The header: the name, its chips, and the close control.
+ *
+ * **A teammate's style names its author.** The owner decided on 2026-12-13
+ * that a Skill is shared within its organization, so the sheet a member
+ * opens may be a style a teammate distilled. When the author fields
+ * (`scope.ts`) say it is somebody else's, the header carries that member's
+ * display name beside the version; the sheet's body says in one line that
+ * the style may be used for the round, because the footer's button is the
+ * same button for every style.
+ */
 function Header({
   detail,
+  sharedAuthor,
   nameId,
   closeButton,
   onClose,
 }: {
   readonly detail: SkillDetail
+  readonly sharedAuthor: string | null
   readonly nameId: string
   readonly closeButton: React.RefObject<HTMLButtonElement | null>
   readonly onClose: () => void
@@ -200,6 +213,11 @@ function Header({
         <span className="skills-chip">
           {SKILL_TEXT['detail.rounds'](detail.selected_round_count)}
         </span>
+        {sharedAuthor === null ? null : (
+          <span className="skills-chip skills-chip--shared">
+            {SKILL_TEXT['scope.organization'](sharedAuthor)}
+          </span>
+        )}
       </div>
       <button type="button" className="skills-btn" ref={closeButton} onClick={onClose}>
         <Icon name="x" />
@@ -264,7 +282,7 @@ function Body({ detail }: { readonly detail: SkillDetail }): JSX.Element {
 
 /** The detail sheet, drawn over the frame's work area. */
 export function SkillSheet(): JSX.Element | null {
-  const { detail, closeSkill, archive, selectRoundSkill, round, writing } = useSkills()
+  const { detail, closeSkill, archive, selectRoundSkill, round, writing, me } = useSkills()
   const closeButton = useRef<HTMLButtonElement | null>(null)
   const nameId = useId()
   /** The last write's refusal, and the skill it was about. */
@@ -345,10 +363,22 @@ export function SkillSheet(): JSX.Element | null {
     })
   }
 
+  const sharedAuthor =
+    carriesAuthor(skill) && skill.distilled_by !== me ? skill.distilled_by_display_name : null
+
   return (
     <aside className="skills-sheet" role="dialog" aria-labelledby={nameId}>
-      <Header detail={skill} nameId={nameId} closeButton={closeButton} onClose={closeSkill} />
+      <Header
+        detail={skill}
+        sharedAuthor={sharedAuthor}
+        nameId={nameId}
+        closeButton={closeButton}
+        onClose={closeSkill}
+      />
       <Body detail={skill} />
+      {sharedAuthor === null ? null : (
+        <p className="skills-sheet__scope">{SKILL_TEXT['scope.sheet']}</p>
+      )}
       {refusalMessage === null ? null : (
         <p className="skills-sheet__refusal" role="alert">
           {refusalMessage}

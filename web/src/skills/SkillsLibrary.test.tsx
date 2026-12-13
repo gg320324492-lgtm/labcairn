@@ -32,7 +32,15 @@ import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
 import { ModelsProvider } from '../models/ModelsProvider'
 import { resetModelSelection } from '../models/selection'
-import { FAKE_TOKEN, FakeApi, SECOND_PROJECT_ID, SKILL_ACTIVE_ID } from '../test/fakeApi'
+import {
+  FAKE_TOKEN,
+  FakeApi,
+  SECOND_PROJECT_ID,
+  SKILL_ACTIVE_ID,
+  SKILL_SHARED_AUTHOR_NAME,
+  SKILL_SHARED_ID,
+  sharedSkillLibrary,
+} from '../test/fakeApi'
 import type { RoundCurrentData } from '../views/rounds'
 import { SKILL_NAME_EXAMPLE, SKILL_TEXT, shortProjectName } from './copy'
 import { DeskStyleChip } from './DeskStyleChip'
@@ -782,6 +790,131 @@ describe('the service refused', () => {
       await within(sheet).findByText('the policy does not permit archiving this skill.'),
     ).toBeInTheDocument()
     expect(fake.state.skillDetails[SKILL_ACTIVE_ID]?.status).toBe('active')
+  })
+})
+
+describe('the organization-shared scope', () => {
+  /** The service as it will answer once the author contract is wired. */
+  function withSharedLibrary(): void {
+    const library = sharedSkillLibrary()
+    fake.state.skills = library.skills
+    fake.state.skillDetails = library.skillDetails
+  }
+
+  it('says the library is shared, and leaves every row the member’s own when no author is sent', async () => {
+    // The default fake sends no author fields: the contract is not wired
+    // yet, and a row nobody attributed is not credited to a guessed name.
+    render(
+      <Harness>
+        <SkillsSidebar />
+      </Harness>,
+    )
+
+    const rows = await sidebarRows()
+    expect(screen.getByText(SKILL_TEXT['scope.listNote'])).toBeInTheDocument()
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      // No row carries a teammate's tag: a row nobody attributed is drawn
+      // as the member's own, chip and all.
+      expect(row.querySelector('.skills-chip--shared')).toBeNull()
+    }
+  })
+
+  it('names the teammate on the row that carries their author, and tags nothing else', async () => {
+    withSharedLibrary()
+    render(
+      <Harness>
+        <SkillsSidebar />
+      </Harness>,
+    )
+
+    const rows = await sidebarRows()
+    expect(rows).toHaveLength(3)
+    const shared = rows.find((row) => row.textContent?.includes('reviewer-2'))
+    expect(shared).toBeDefined()
+    expect(shared).toHaveTextContent(SKILL_TEXT['scope.organization'](SKILL_SHARED_AUTHOR_NAME))
+    // The member's own row keeps its fact and names no teammate.
+    const own = rows.find((row) => row.textContent?.includes('advisor-2'))
+    expect(own).toHaveTextContent(SKILL_TEXT['sidebar.count'](2, 208))
+    expect(own).not.toHaveTextContent(SKILL_TEXT['scope.organization'](SKILL_SHARED_AUTHOR_NAME))
+  })
+
+  it('groups the picker’s rows by scope, and a member selects the teammate’s style', async () => {
+    withSharedLibrary()
+    render(
+      <Harness>
+        <UploadStyleCard />
+      </Harness>,
+    )
+
+    const card = await screen.findByRole('region', { name: SKILL_TEXT['picker.importTitle'] })
+    const groups = within(card).getAllByRole('group')
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toHaveTextContent(SKILL_TEXT['scope.own'])
+    expect(groups[1]).toHaveTextContent(SKILL_TEXT['scope.groupOrganization'])
+    expect(groups[1]).toHaveTextContent(SKILL_TEXT['scope.organization'](SKILL_SHARED_AUTHOR_NAME))
+    // The member's own row does not carry the teammate's name.
+    expect(groups[0]).not.toHaveTextContent(
+      SKILL_TEXT['scope.organization'](SKILL_SHARED_AUTHOR_NAME),
+    )
+    expect(within(card).getByText(SKILL_TEXT['scope.pickerLegend'])).toBeInTheDocument()
+
+    const sharedRadio = within(groups[1] as HTMLElement).getByRole('radio')
+    fireEvent.click(sharedRadio)
+    await waitFor(() => {
+      expect(fake.roundSkillWrites).toBe(1)
+    })
+    expect(fake.reviewCurrentRound.skill_id).toBe(SKILL_SHARED_ID)
+  })
+
+  it('says which scope is empty when only one is drawn', async () => {
+    withSharedLibrary()
+    // Drop the member's own active skill, leaving the teammate's alone.
+    fake.state.skills = fake.state.skills.filter((skill) => skill.skill_id !== SKILL_ACTIVE_ID)
+    delete fake.state.skillDetails[SKILL_ACTIVE_ID]
+    render(
+      <Harness>
+        <UploadStyleCard />
+      </Harness>,
+    )
+
+    const card = await screen.findByRole('region', { name: SKILL_TEXT['picker.importTitle'] })
+    expect(within(card).getAllByRole('group')).toHaveLength(1)
+    expect(within(card).getByText(SKILL_TEXT['scope.onlyOrganization'])).toBeInTheDocument()
+    expect(within(card).queryByText(SKILL_TEXT['scope.pickerLegend'])).toBeNull()
+  })
+
+  it('says so on the sheet of a teammate’s style, and offers the same use button', async () => {
+    withSharedLibrary()
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <SkillSheet />
+      </Harness>,
+    )
+
+    const sheet = await openSkill(/reviewer-2/)
+    expect(
+      within(sheet).getByText(SKILL_TEXT['scope.organization'](SKILL_SHARED_AUTHOR_NAME)),
+    ).toBeInTheDocument()
+    expect(within(sheet).getByText(SKILL_TEXT['scope.sheet'])).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: SKILL_TEXT['detail.action.use'] }))
+    await waitFor(() => {
+      expect(fake.reviewCurrentRound.skill_id).toBe(SKILL_SHARED_ID)
+    })
+  })
+
+  it('draws no sharing line on the member’s own sheet', async () => {
+    withSharedLibrary()
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <SkillSheet />
+      </Harness>,
+    )
+
+    const sheet = await openSkill(/advisor-2/)
+    expect(within(sheet).queryByText(SKILL_TEXT['scope.sheet'])).toBeNull()
   })
 })
 
