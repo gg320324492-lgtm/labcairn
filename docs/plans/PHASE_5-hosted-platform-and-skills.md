@@ -135,13 +135,28 @@ order; each workstream is one card.
    hosted deployment** (owner's answer, 2026-12-10): until the provider,
    From address and TLS mode are given, the service runs on its capturing
    mailer and no mail leaves the machine.
-5. Where the hosted store lives; data residency; backup and retention.
-6. Invite-code semantics: expiry, role granted on join, revocation.
-7. Whether a Skill is private to its owner, shared with the organization, or
-   public in the library; who may select whose style.
-8. Consent for distilling a mentor's style from their marked-up papers — the
-   material and consent rules still apply to the hosted product.
-9. Which models the registry exposes first, and their quotas/pricing.
+5. ~~Where the hosted store lives; data residency; backup and retention.~~
+   **Answered 2026-12-13:** the per-organization SQLite store under
+   `LABCAIRN_HOSTED_ROOT` stands; daily backups; 30-day retention.
+6. ~~Invite-code semantics: expiry, role granted on join, revocation.~~
+   **Answered 2026-12-13:** codes expire in 7 days, grant the member role on
+   join, and are revocable.
+7. ~~Whether a Skill is private to its owner, shared with the organization,
+   or public in the library; who may select whose style.~~ **Answered
+   2026-12-13:** shared within the organization; members may select each
+   other's styles; the public library is not chosen.
+8. ~~Consent for distilling a mentor's style from their marked-up papers~~
+   **Answered 2026-12-13:** the mentor's consent is required and recorded
+   before the style is distilled; the material and consent rules apply.
+9. ~~Which models the registry exposes first, and their quotas/pricing.~~
+   **Answered 2026-12-13:** the service-side registry configuration stands;
+   production will use the official API keys and drop the Magpie gateway
+   then.
+
+The answers above are recorded with the owner's other decisions of the day
+in `docs/acceptance/owner-decisions-2026-12-13.md`. Deployment and branch
+protection both proceed; the checklist is
+`docs/plans/hosted-deployment-checklist-2026-12-13.md`.
 
 ## 5. What this plan does not claim
 
