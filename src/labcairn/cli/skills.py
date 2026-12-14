@@ -26,7 +26,6 @@ somebody has to finish reading.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -236,16 +235,11 @@ def _the_skill_store(
     request's read.
     """
     from labcairn.application.context import ApplicationContext, approval_ledger_for
+    from labcairn.cli.commands import _hosted_root
     from labcairn.hosted.policy import hosted_policy, write_hosted_policy
     from labcairn.hosted.stores import HostedStores
 
-    root = hosted_root
-    if root is None:
-        configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
-        if not configured:
-            _refuse_hosted_root(as_json)
-            raise AssertionError("unreachable")  # the refusal exits
-        root = Path(configured)
+    root = _hosted_root(hosted_root, as_json=as_json)
     stores = HostedStores(root)
     forked = stores.store(organization)
     try:
@@ -260,17 +254,6 @@ def _the_skill_store(
         )
     finally:
         forked.session.close()
-
-
-def _refuse_hosted_root(as_json: bool) -> None:
-    from labcairn.cli.commands import _refuse
-
-    _refuse(
-        "hosted_root_required",
-        "LABCAIRN_HOSTED_ROOT is not configured, and the organization's store lives "
-        "beneath the deployment root.",
-        as_json=as_json,
-    )
 
 
 def _the_skill_read(context: ApplicationContext, skill_id: str, organization: str) -> SkillDetail:

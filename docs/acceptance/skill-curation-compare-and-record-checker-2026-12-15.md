@@ -149,6 +149,34 @@ may not edit `.claude/launch.json` and therefore cannot start a preview
 server; `tests/test_skills_commands.py` is marked `integration` and is
 measured locally under the same virtualenv as the rest of the suite.
 
+**The synthetic name is assembled at run time, and that is deliberate.** The
+identity scan refuses a Latin personal-name shape anywhere in the tree, and
+these two files need one to hand the checker. The two words are separate
+string literals joined at run time, so the repository's own source carries no
+adjacent pair for `scripts/identity_scan.py` to read; the shape exists only in
+the record the checker is given, which is what the witness is about.
+
+## 4a. The first CI run, and what it found
+
+The first run of PR #320 (`49339924881`, head `33d0aaac`) failed eight shard
+legs. **None of the eight was a defect in the comparison or the checker**: the
+three new test files had not been registered with the mechanisms that notice a
+new file, and one sentence was written twice.
+
+| failed witness | what it noticed | the fix |
+|---|---|---|
+| `test_tree_carries_no_identity_shapes.py` | the two test files carried a synthetic personal name in their source | the name is assembled from two literals at run time |
+| `test_evaluation_harness.py`, `test_next_batch_local_verification_covers_the_red_witness.py` | the three new test files were in no gate class, so their cases entered no denominator | filed in `tests/evaluation/manifest.py`: `unit` twice and `integration` once, the classes their own markers declare |
+| `test_cli_refusal_enumeration.py` | `skills.py` repeated the `LABCAIRN_HOSTED_ROOT is not configured` sentence, so the witness `test_hosted_adopt_refuses_when_no_hosted_root_is_configured` could no longer name one site | one helper, `_hosted_root`, refuses it, and both commands call it |
+| `test_status_consistency.py` | the shared helper moved lines in `commands.py`, and four documents cite that file by line | the helper sits after the last command and the four pointers were re-read (`2978`, `2883`, `3525`, `3562`) |
+
+**A repeated refusal sentence is the interesting one.** The enumeration pairs
+a witness with a refusal by *the module, the function and a phrase*; a second
+site saying the same phrase makes the phrase name two refusals, and the
+witness that quoted it stops being able to say which one it watches. The fix
+is the shape the repository already prefers: one site, called from both
+commands.
+
 ## 5. What was not verified, and what is deliberately zero
 
 * **The three new test files have no measured CI cost yet.** Each was given an

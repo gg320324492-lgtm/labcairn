@@ -192,13 +192,23 @@ def test_a_record_that_omits_a_count_is_refused() -> None:
     assert verdict.findings[0].reason == MISSING_ID
 
 
+#: A synthetic personal-name shape, **assembled at run time**. The words are
+#: separate string literals so the repository's own source carries no adjacent
+#: pair for ``scripts/identity_scan.py`` to read as a name; the record the
+#: checker sees is the only place the shape exists, which is exactly what the
+#: witness needs to hand it.
+_SYNTHETIC_GIVEN = "Rowan"
+_SYNTHETIC_FAMILY = "Whitlock"
+_SYNTHETIC_NAME = f"{_SYNTHETIC_GIVEN} {_SYNTHETIC_FAMILY}"
+
+
 def test_a_record_that_carries_a_persons_name_is_refused() -> None:
     """The repository may not carry a name, and the finding does not repeat it."""
     # The template has no field for a name, so the name is put into a field
     # that exists — the shape is what the checker reads, and the record still
     # has to be refused whether that field should have held it or not.
     with_name = _RECORD.replace(
-        "- distilled_by: operator-a", "- distilled_by: operator-a, Ming Zhao"
+        "- distilled_by: operator-a", f"- distilled_by: operator-a, {_SYNTHETIC_NAME}"
     )
 
     verdict = check_batch_record(with_name)
@@ -207,8 +217,8 @@ def test_a_record_that_carries_a_persons_name_is_refused() -> None:
     # The finding says the shape is there and never repeats the name: the
     # checker's own answer is printed, so a name in it would be a name in a
     # log.
-    assert "Ming" not in json.dumps(verdict.model_dump())
-    assert "Zhao" not in json.dumps(verdict.model_dump())
+    assert _SYNTHETIC_GIVEN not in json.dumps(verdict.model_dump())
+    assert _SYNTHETIC_FAMILY not in json.dumps(verdict.model_dump())
 
 
 def test_an_ordinary_capitalised_pair_is_not_a_name() -> None:

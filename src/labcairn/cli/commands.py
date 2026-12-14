@@ -2755,18 +2755,7 @@ def hosted_adopt(
                 f"{location.root} is not an initialised LabCairn workspace",
                 as_json=as_json,
             )
-        root = hosted_root
-        if root is None:
-            import os
-
-            configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
-            if not configured:
-                _refuse(
-                    "hosted_root_required",
-                    "LABCAIRN_HOSTED_ROOT is not configured",
-                    as_json=as_json,
-                )
-            root = Path(configured)
+        root = _hosted_root(hosted_root, as_json=as_json)
         report = adopt_workspace(
             source_root=location.root,
             hosted_root=root,
@@ -5167,6 +5156,29 @@ def papers_feedback_record(
         emit_model(recorded)
     else:
         _console().print(render.render_feedback_recorded(recorded))
+
+
+def _hosted_root(root: Path | None, *, as_json: bool) -> Path:
+    """The deployment root a hosted command operates under.
+
+    **One site for one refusal.** The variable's absence is refused the same
+    way whichever command asked, so the sentence an operator reads and the
+    witness that quotes it are written once — a second copy of the sentence
+    would make the CLI's refusal enumeration unable to say which site a
+    witness watches.
+    """
+    if root is not None:
+        return root
+    import os
+
+    configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
+    if not configured:
+        _refuse(
+            "hosted_root_required",
+            "LABCAIRN_HOSTED_ROOT is not configured",
+            as_json=as_json,
+        )
+    return Path(configured)
 
 
 # The ``skills`` group lives in its own module (:mod:`labcairn.cli.skills`),

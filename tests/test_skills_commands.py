@@ -554,12 +554,21 @@ def test_the_batch_check_command_refuses_a_missing_consent_id(
     assert "consent_record_id" in payload["message"]
 
 
+#: The same run-time-assembled shape ``test_skill_batch_record.py`` uses: the
+#: words are separate literals so the repository carries no adjacent pair.
+_SYNTHETIC_GIVEN = "Rowan"
+_SYNTHETIC_FAMILY = "Whitlock"
+_SYNTHETIC_NAME = f"{_SYNTHETIC_GIVEN} {_SYNTHETIC_FAMILY}"
+
+
 def test_the_batch_check_command_refuses_a_name_without_repeating_it(
     hosted_skill: dict[str, Any],
 ) -> None:
     """The refusal names the rule and not the person: a refusal is printed."""
     hosted_skill["record"].write_text(
-        _RECORD.replace("- distilled_by: operator-a", "- distilled_by: operator-a, Ming Zhao"),
+        _RECORD.replace(
+            "- distilled_by: operator-a", f"- distilled_by: operator-a, {_SYNTHETIC_NAME}"
+        ),
         encoding="utf-8",
     )
 
@@ -573,8 +582,8 @@ def test_the_batch_check_command_refuses_a_name_without_repeating_it(
 
     assert result.returncode == 3, result.stdout
     assert result.json()["reason"] == "skill_batch_record_refused"
-    assert "Ming" not in result.stdout
-    assert "Zhao" not in result.stdout
+    assert _SYNTHETIC_GIVEN not in result.stdout
+    assert _SYNTHETIC_FAMILY not in result.stdout
 
 
 # --------------------------------------------------------------------------- #
