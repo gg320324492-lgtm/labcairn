@@ -121,6 +121,10 @@ witness should read the computed style, not the attribute alone. The
 rehearsal's packaged-shaped arm records the defect without pinning it, which
 is why the five rehearsal files are the only tracked changes here.
 
+**Fixed on 2026-12-14**, by the card after this one; §9 says what changed
+and what was measured afterwards. The text above is kept as the record of
+what this card measured.
+
 ## 5. The build and the overwrite install
 
 Built from this tree with the shell's own chain:
@@ -264,7 +268,56 @@ says.
 `E:/labcairn-local/acceptance-shots-20261214` are outside the repository and
 enter the external-path ledger with this record.
 
-## 9. The screenshot paths, reconciled with the disk (2026-12-14)
+## 9. Fix note: the connected strip is hidden now (2026-12-14)
+
+**The finding in §4 is fixed by the card after this one, on the same day.**
+The text of §4 is kept as the record of what was measured; this section says
+what changed and what was measured afterwards. The tree is branch
+`claude/intelligent-sammet-063ff7`, a worktree over `3ae0bb7f` (current
+`main`).
+
+**The fix.** `renderStrip()` in `shell/src/preload.cjs` wrote `display:flex`
+into the strip's inline style on every render, after setting `strip.hidden`.
+The inline declaration outranks the user agent's `[hidden] { display: none }`,
+so the connected product's strip stayed on screen. The function now computes
+the hidden verdict first and writes that verdict into the inline declaration
+as well: `display:none` when the strip is hidden, `display:flex` whenever it
+is shown. The other states (`starting`, `disconnected`, `failed`) are
+unchanged and visible, and the dev build keeps the strip up in the connected
+state, because there the address and the guard are the point.
+
+**The witness.** `shell/test/preload-mount.test.mjs` now reads the inline
+`display` declaration (`inlineDisplay`) as well as the `hidden` attribute.
+`a connected product shows no strip at all` asserts `display:none` after the
+connected event, and the new `the hidden strip and its inline display agree
+in every state` sweeps `starting` / `disconnected` / `failed` / `connected`
+and the dev build's connected state. Measured on this machine on 2026-12-14:
+with the fix, 206 passed and 0 failed (39.3 s); with a mutation that restores
+the unconditional `display:flex`, 23 passed and 2 failed, and the two red
+cases are exactly those two witnesses.
+
+**The rehearsals now pin the screen reading.** The packaged-shaped arm of
+`rehearse-dev-vite.mjs` and act 1 of `rehearse-loop.mjs` used to log the
+strip reading; both now assert `hidden === true` and a computed
+`display === 'none'` for the connected product. Measured in the real Electron
+window on this machine on 2026-12-14:
+
+```
+rehearse-loop act 1:                  {"hidden":true,"display":"none"}
+rehearse-dev-vite, packaged-shaped:   {"hidden":true,"display":"none"}
+```
+
+All five rehearsals under `shell/scripts/` exit 0 with this tree:
+`rehearse-loop.mjs`, `rehearse-dev-vite.mjs`, `rehearse-lifecycle.mjs`,
+`rehearse-live-guard.mjs` and `rehearse-packaged-shell-env.mjs` (7 passed,
+0 failed).
+
+**What was not measured here.** The installer was not rebuilt: this note
+measures the source tree's Electron window, its shell suite and its
+rehearsals. The packaged build measured in §5–§6 carries the old strip; the
+next packaged measurement is what reads the fix from an installed app.
+
+## 10. The screenshot paths, reconciled with the disk (2026-12-14)
 
 An external-path witness run on the development machine found that the
 three files §6 named directly under

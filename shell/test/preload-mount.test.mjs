@@ -611,6 +611,22 @@ function partOf(found, name) {
   return found === null ? null : found.strip.querySelector(`[data-shell-${name}]`)
 }
 
+/**
+ * The strip's inline `display` declaration, as the cascade sees it.
+ *
+ * The 2026-12-14 window walk measured a connected product whose strip
+ * carried `hidden` and was drawn anyway: the inline `display:flex` the strip
+ * lays itself out with outranks the user agent's `[hidden] { display: none }`
+ * (`docs/acceptance/real-window-2026-12-14.md` §4). This reads the
+ * declaration that won, so a witness can say whether the attribute is
+ * telling the truth about the screen.
+ */
+function inlineDisplay(node) {
+  const style = node.getAttribute('style') ?? ''
+  const match = /(?:^|;)\s*display\s*:\s*([^;]+)/.exec(style)
+  return match === null ? null : match[1].trim()
+}
+
 test('a product build prints no local address and no guard verdict', () => {
   // The owner's three problems: the strip over the top bar carried the
   // service's URL and a session-guard verdict. A product build carries
@@ -643,9 +659,49 @@ test('a connected product shows no strip at all', () => {
   // second bar over the window is the scaffold that was asked to go.
   const document = makeDocument({ bodyExists: true, readyState: 'complete' })
   const preload = runPreload(document)
-  assert.equal(stripIn(document).strip.hidden, false, 'the start-up strip is hidden before the bar is drawn')
+  const strip = () => stripIn(document).strip
+  assert.equal(strip().hidden, false, 'the start-up strip is hidden before the bar is drawn')
+  assert.equal(inlineDisplay(strip()), 'flex', 'the start-up strip is not laid out')
   preload.emit('shell:status', { status: 'connected', detail: '' })
-  assert.equal(stripIn(document).strip.hidden, true, 'a connected product still draws the strip')
+  assert.equal(strip().hidden, true, 'a connected product still draws the strip')
+  assert.equal(
+    inlineDisplay(strip()),
+    'none',
+    'the connected product strip is hidden by its attribute but still laid out: an inline ' +
+      'display outranks [hidden], and the 2026-12-14 window walk measured exactly that chip',
+  )
+})
+
+test('the hidden strip and its inline display agree in every state', () => {
+  // The attribute and the declaration have to move together. This is the
+  // state sweep the defect of 2026-12-14 was missing: the old code wrote
+  // `display:flex` on every render, so `hidden` could be true and the strip
+  // still drawn. A mutation that makes the display unconditional turns this
+  // red on the `connected` step (and on the dev case, where the strip must
+  // stay visible).
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  const strip = () => stripIn(document).strip
+
+  for (const status of ['disconnected', 'failed', 'starting']) {
+    preload.emit('shell:status', { status, detail: '' })
+    assert.equal(strip().hidden, false, `the ${status} strip is hidden`)
+    assert.equal(inlineDisplay(strip()), 'flex', `the ${status} strip is not laid out`)
+  }
+
+  preload.emit('shell:status', { status: 'connected', detail: '' })
+  assert.equal(strip().hidden, true, 'the connected product strip is not hidden')
+  assert.equal(inlineDisplay(strip()), 'none', 'the connected product strip is still laid out')
+
+  // The dev build keeps the strip up in the connected state: there the
+  // address and the guard are the point (owner, 2026-12-12).
+  const devDocument = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const devPreload = runPreload(devDocument)
+  devPreload.emit('shell:guard-grant', { dev: true })
+  devPreload.emit('shell:status', { status: 'connected', detail: 'service at http://127.0.0.1:1' })
+  const devStrip = stripIn(devDocument).strip
+  assert.equal(devStrip.hidden, false, 'the connected dev strip is hidden')
+  assert.equal(inlineDisplay(devStrip), 'flex', 'the connected dev strip is not laid out')
 })
 
 test('a service that has stopped says so, in one quiet bar', () => {

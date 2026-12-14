@@ -212,21 +212,30 @@ function renderStrip() {
   guard.setAttribute('data-shell-guard', currentGuard)
   strip.setAttribute('data-shell-status', currentStatus)
   strip.setAttribute('data-shell-dev', currentDev ? 'true' : 'false')
+  detail.hidden = !currentDev
+  guard.hidden = !currentDev
+  const quiet = currentStatus === 'connected'
+  const hidden = !currentDev && quiet
+  // **`hidden` must mean hidden.** The attribute alone is not enough: the
+  // inline `display:flex` that lays the strip out outranks the user agent's
+  // `[hidden] { display: none }`, and the 2026-12-14 window walk measured the
+  // connected product's strip still on screen because of exactly that
+  // (`docs/acceptance/real-window-2026-12-14.md` §4). So the inline
+  // declaration carries the verdict too: `display:none` when the strip is
+  // hidden, `display:flex` whenever it is shown.
+  strip.hidden = hidden
+  const display = hidden ? 'display:none;' : 'display:flex;'
   strip.setAttribute(
     'style',
     currentDev
       ? 'position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:4px 12px;' +
           'font:12px/1.4 system-ui,sans-serif;background:#1f2430;color:#f4f6fa;' +
-          'display:flex;gap:12px;align-items:center;'
+          display + 'gap:12px;align-items:center;'
       : 'position:fixed;left:12px;bottom:8px;z-index:2147483647;padding:3px 10px;' +
           'font:12px/1.4 system-ui,sans-serif;background:#fbf7ee;color:#4a453c;' +
           'border:1px solid #e3dbc9;border-radius:6px;' +
-          'display:flex;gap:10px;align-items:center;',
+          display + 'gap:10px;align-items:center;',
   )
-  detail.hidden = !currentDev
-  guard.hidden = !currentDev
-  const quiet = currentStatus === 'connected'
-  strip.hidden = !currentDev && quiet
 }
 
 /**
