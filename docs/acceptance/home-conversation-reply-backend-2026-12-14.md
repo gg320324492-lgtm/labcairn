@@ -129,7 +129,30 @@ All are HTTP 200 with the reader's turn recorded, `reply_deferred: true`,
 
 ## 6. CI
 
-Recorded when the run lands.
+**Run 49229004521** (the merge commit `0734522d`) settled at 24 pass, 2 fail,
+1 skipping. The two red legs were the shard-coverage witnesses, and they were
+right: a new test file has no runner-measured cost, so it sat in no shard.
+
+The costs were then re-measured from that run's own `--durations=0` sections:
+
+```
+python .github/remeasure_shards.py 49229004521 --measured-at 0734522d
+```
+
+Every shard balances at 200.9 s on Ubuntu and 422.0 s on Windows (ratio
+1.000), and the figures the three documents print were carried through —
+`.github/CI.md`'s offline total is 1607.0 s, `python.yml`'s floor sentence
+names `test_outsider_claim_count.py` at 82.8 s, and the evaluation plan's
+wall clock reads 422.0 s / 200.9 s over eight shards. The four shard-coverage
+witnesses and the status-consistency witness are green at the tree that
+carries them, and the next push re-runs them on a runner.
+
+**The merge with `main` kept both features.** `#309` (the operator guard)
+landed while this branch was open; its additions moved `cli/commands.py` and
+`api/app.py`, so three conflict hunks were anchor line numbers in the threat
+model and the shell plan. The code merged cleanly, the anchors were
+re-pointed at the merged tree, and `tests/test_skill_library_api.py` (48)
+and this card's own witnesses both pass on the merged commit.
 
 ## 7. The follow-up
 
