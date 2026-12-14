@@ -124,7 +124,8 @@ async function armRefusal() {
     // diagnostic line is what holds "not swallowed"). A product window keeps
     // the machine-readable status and withholds the reason.
     assert.equal(state.stripDetail, '', 'the product strip printed a dev-only detail')
-    assert.equal(state.stripHidden, false, 'the refusal strip is not on screen')
+    assert.equal(state.stripHidden, false, 'the refusal strip is not marked visible')
+    assert.notEqual(state.stripDisplay, 'none', `the refusal strip computed display was ${JSON.stringify(state.stripDisplay)}`)
     assert.equal(state.bridgeStatus, 'failed', 'the bridge did not report the refusal')
     cdp.close()
 
