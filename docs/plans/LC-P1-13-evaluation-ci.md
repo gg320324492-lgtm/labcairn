@@ -123,19 +123,19 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `16422e96c54553fe25073dc1f79d8cc503a1a103` (run 49371612911, the
-last green run of PR #320, whose tree the squash merge reproduces). Summed
-over the five offline classes:
+anchored at `a5a9142181a405ba5b0aa1d135370d73b521e102` (run 49370428828, the
+head of PR #321, whose tree the squash merge reproduces, with the three
+curation files this card adds at their measured costs).
+Summed over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 151.6 s | 460.6 s | 110.5 s | 705.5 s | 321.0 s | **1749.3 s ≈ 29.2 min** |
-| windows-latest | 173.2 s | 1369.9 s | 162.7 s | 1086.0 s | 683.4 s | **3475.2 s ≈ 57.9 min** |
-
-**This table was re-measured on 2026-12-15 from run 49371612911**, the run
-that tested the branch carrying the curation runbook's comparison and
-record checker: the drift witness requires the costs to belong to a tree that
-contains the change.
+| ubuntu-latest | 134.4 s | 423.4 s | 114.6 s | 604.4 s | 272.5 s | **1549.2 s ≈ 25.8 min** |
+| windows-latest | 179.9 s | 1534.3 s | 191.0 s | 1126.7 s | 507.8 s | **3539.8 s ≈ 59.0 min** |
+**This table was re-measured on 2026-12-15 from run 49370428828**, the
+python workflow of the commit that closed the curation batch's own re-measure
+(`2c7f9151`): the costs belong to the tree that carries them, and the
+evaluation's figures are read from that run's own `--durations=0` sections.
 Every figure above comes from that run's own `--durations=0` sections.
 
 The current pull-request wall clock is set by the slowest shard: about 434.4 s

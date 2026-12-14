@@ -292,7 +292,11 @@ def _refusals(as_json: bool) -> Iterator[None]:
     from labcairn.application import ApplicationRefusedError
     from labcairn.cli.models import CLI_REFUSAL_WORKSPACE_UNUSABLE, emit_refusal
     from labcairn.cli.workspace import WorkspaceSetupError
-    from labcairn.hosted.errors import AdoptionRefusedError, HostedStoreError
+    from labcairn.hosted.errors import (
+        AdoptionRefusedError,
+        BatchIngestionRefusedError,
+        HostedStoreError,
+    )
     from labcairn.networking import NetworkingRefusedError
     from labcairn.security.paths import PathRefusedError
     from labcairn.skill_library.operators import SkillOperatorConfigurationError
@@ -312,6 +316,7 @@ def _refusals(as_json: bool) -> Iterator[None]:
         raise typer.Exit(code=EXIT_REFUSED) from None
     except (
         AdoptionRefusedError,
+        BatchIngestionRefusedError,
         HostedStoreError,
         NetworkingRefusedError,
         SkillOperatorConfigurationError,
@@ -2731,6 +2736,34 @@ def _emit_rule(rule: GuidanceRule) -> None:
 # --------------------------------------------------------------------------- #
 
 
+def _the_hosted_root(hosted_root: Path | None) -> Path:
+    """The deployment root, or the refusal that names the variable.
+
+    **One site for one refusal.** Both hosted commands read the same
+    configuration, and the CLI's refusal enumeration pairs every refusal with
+    exactly one witness; two copies of this sentence would be one witness
+    given to two sites, which the enumeration refuses because it cannot tell
+    which copy a witness watches. The refusal is raised as a
+    :class:`~labcairn.hosted.errors.HostedStoreError` — the shape
+    ``_refusals`` renders with the same reason and message, and the shape a
+    helper outside a command's own body can raise without a second
+    ``_refuse`` site.
+    """
+    if hosted_root is not None:
+        return hosted_root
+    import os
+
+    from labcairn.hosted.errors import HostedStoreError
+
+    configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
+    if not configured:
+        raise HostedStoreError(
+            "hosted_root_required",
+            "LABCAIRN_HOSTED_ROOT is not configured",
+        )
+    return Path(configured)
+
+
 @hosted_app.command("adopt")
 def hosted_adopt(
     ctx: typer.Context,
@@ -2760,7 +2793,7 @@ def hosted_adopt(
                 f"{location.root} is not an initialised LabCairn workspace",
                 as_json=as_json,
             )
-        root = _hosted_root(hosted_root, as_json=as_json)
+        root = _the_hosted_root(hosted_root)
         report = adopt_workspace(
             source_root=location.root,
             hosted_root=root,
@@ -2773,6 +2806,66 @@ def hosted_adopt(
             _console().print(
                 f"{'adopted' if model.adopted else 'already adopted'} "
                 f"{model.organization_id}: {model.destination}"
+            )
+
+
+@hosted_app.command("ingest-batch")
+def hosted_ingest_batch(
+    organization_id: Annotated[
+        str, typer.Option("--organization", help="The organization the batch enters.")
+    ],
+    manifest: Annotated[
+        Path, typer.Option("--manifest", help="The batch manifest, outside the repository.")
+    ],
+    hosted_root: Annotated[
+        Path | None,
+        typer.Option(
+            "--hosted-root",
+            help="The deployment root; defaults to LABCAIRN_HOSTED_ROOT.",
+        ),
+    ] = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Ingest one operator's curation batch into an organization's store.
+
+    **The material enters through the product's import path.** The manifest
+    names an operator-owned material root outside the repository; each named
+    copy is placed in the organization workspace and read into the ledger by
+    ``sources ingest``'s own operation, never by this command.
+
+    **The chain rows are the product's writers'.** The batch wraps
+    ``record_revision_events`` and ``record_edits_from_revisions`` with the
+    operator's roster, so every revision event and every edit action is the
+    record those operations make for any caller.
+
+    **The batch's own shape is checked first.** The manifest, the copies and
+    the roster are refused before the chain writers run, so a batch refused
+    there leaves no project, version, edge or chain row. A refusal the
+    organization's policy or a writer makes afterwards leaves the ledger
+    rows the ingestion wrote; the operator fixes the cause and runs the same
+    manifest again, which is idempotent.
+    """
+    from labcairn.cli.models import BatchIngested, emit_model
+    from labcairn.hosted.ingestion import ingest_curation_batch
+
+    with _refusals(as_json):
+        root = _the_hosted_root(hosted_root)
+        report = ingest_curation_batch(
+            hosted_root=root,
+            organization_id=organization_id,
+            manifest_path=manifest,
+        )
+        model = BatchIngested.from_report(report)
+        if as_json:
+            emit_model(model)
+        else:
+            _console().print(
+                f"batch {model.batch_id} -> {model.organization_id}: "
+                f"{model.projects_recorded} project(s) recorded, "
+                f"{model.versions_recorded} version(s) recorded, "
+                f"{model.edges_recorded} edge(s) recorded, "
+                f"{model.revision_event_count} revision event(s), "
+                f"{model.edit_action_count} edit action(s)"
             )
 
 
@@ -5212,29 +5305,6 @@ def papers_feedback_record(
         emit_model(recorded)
     else:
         _console().print(render.render_feedback_recorded(recorded))
-
-
-def _hosted_root(root: Path | None, *, as_json: bool) -> Path:
-    """The deployment root a hosted command operates under.
-
-    **One site for one refusal.** The variable's absence is refused the same
-    way whichever command asked, so the sentence an operator reads and the
-    witness that quotes it are written once — a second copy of the sentence
-    would make the CLI's refusal enumeration unable to say which site a
-    witness watches.
-    """
-    if root is not None:
-        return root
-    import os
-
-    configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
-    if not configured:
-        _refuse(
-            "hosted_root_required",
-            "LABCAIRN_HOSTED_ROOT is not configured",
-            as_json=as_json,
-        )
-    return Path(configured)
 
 
 # The ``skills`` group lives in its own module (:mod:`labcairn.cli.skills`),

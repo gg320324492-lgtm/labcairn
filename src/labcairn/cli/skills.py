@@ -235,11 +235,11 @@ def _the_skill_store(
     request's read.
     """
     from labcairn.application.context import ApplicationContext, approval_ledger_for
-    from labcairn.cli.commands import _hosted_root
+    from labcairn.cli.commands import _the_hosted_root
     from labcairn.hosted.policy import hosted_policy, write_hosted_policy
     from labcairn.hosted.stores import HostedStores
 
-    root = _hosted_root(hosted_root, as_json=as_json)
+    root = _the_hosted_root(hosted_root)
     stores = HostedStores(root)
     forked = stores.store(organization)
     try:

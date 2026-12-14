@@ -1341,6 +1341,13 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         # token is the local origin's defence, not the person's.
         "POST /skills",
         "POST /skills/{skill_id}/archive",
+        # The curation runbook's O2 and O3: the mentor's consent is the
+        # operator's record (recorded and withdrawn through the operator's
+        # own guard), and publishing is the moment a draft is verified. All
+        # three require the signed-in operator the distillation requires.
+        "POST /skills/consents",
+        "POST /skills/consents/{consent_record_id}/withdraw",
+        "POST /skills/{skill_id}/publish",
         "PUT /review/round/skill",
         "DELETE /review/round/skill",
     }

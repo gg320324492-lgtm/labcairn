@@ -279,13 +279,18 @@ outside the repository**, with the material. The repository's batch record
 carries the `consent_record_id`, the role label, the date, the ids and the
 digest; it does not carry the form or the name.
 
-### 5.4 The service does not enforce this
+### 5.4 The service enforces this
 
-There is no consent table for the library, no `POST /skills/consents` route,
-and no `record_id` field on the distillation body. `POST /skills` will
-distil without a consent record if the material gates pass. **The gate is
-the curator's, and this runbook is the only place it is written.** A service
-route and table that make the refusal real are gap O2.
+**Read again on 2026-12-15.** As this runbook was written the gate was the
+curator's and the only place it was written. Since the O2 card
+(`docs/acceptance/skill-curation-o1-o3-2026-12-15.md`) the service holds the
+record in `skill_consents`, records it through `POST /skills/consents`, and
+refuses a distillation no active consent covers with
+`skill_consent_required` — before the first chain row is read. The
+distillation body carries no consent id: the service resolves the record
+that covers the resolved project and version sets, and the version list is
+exact. This section remains the operator's procedure; it is no longer the
+enforcement.
 
 ### 5.5 Withdrawal
 
@@ -321,10 +326,14 @@ The route is `POST /skills`, answered with `201` and a `SkillDetail`
 
 - **`display_name`** is a role pseudonym, not a person's name (§6.4).
 - **`project_ids`** is the set the consent names.
-- **`version_ids`** is the exact set the consent names. **Do not leave it
-  empty**: the route's documented default is every version of every named
-  project, which would read versions the mentor did not mark up and the
-  consent did not cover.
+- **`version_ids`** is the exact set the consent names. An empty list
+  resolves to every version of every named project, and the consent check
+  refuses the call if that resolved set holds a version the consent does not
+  cover (`skill_consent_required`, §5.4) — the service no longer distils
+  first and asks later.
+- **The answer's `status` is `draft`.** The version is not listed and cannot
+  be selected until `POST /skills/{skill_id}/publish` records the curator's
+  verification (§7).
 
 The call needs the account session (`X-Labcairn-Session` or the account
 cookie) and, because `POST` changes something, the service token in
@@ -429,7 +438,7 @@ property is named beside it in `tests/test_skill_library_api.py`.
 
 | field | what must be true | the defect it catches |
 |---|---|---|
-| `display_name`, `version`, `status` | the agreed role label; the expected version; `active` | a person's name, a retry that was not noticed, a wrong batch |
+| `display_name`, `version`, `status` | the agreed role label; the expected version; `draft` while verifying and `active` after publication | a person's name, a retry that was not noticed, a wrong batch, a version published before it was read |
 | `source_project_count`, `source_version_count` | exactly the consent's project and version sets | a version left out or added |
 | `feedback_event_count`, `revision_event_count`, `decision_count`, `edit_action_count` | equal to the manifest's expected totals | the roster, the correspondence, or the chain is not the batch's |
 | `edit_kinds`, `phrasing_moves`, `decision_patterns` | the whole vocabulary is present; the labels the manifest expects are non-zero; every zero is read as a fact | a missing family; a vocabulary drift |
@@ -479,6 +488,13 @@ is arithmetic over authorised rows; "is this a useful style?" is the
 curator's judgement, recorded in words, not a number the product does not
 have.
 
+**The verdict is recorded by the state change.** Since 2026-12-15 a
+production distillation lands in `draft`: *verified* and *verified with
+notes* are recorded by `POST /skills/{skill_id}/publish`, and *rejected* by
+`POST /skills/{skill_id}/archive`. The staging organization remains a
+useful rehearsal, but it is no longer what keeps members from seeing an
+unverified style — the draft state does.
+
 **A second reader is not required today.** The design's provisional default
 is that it is not, because the summary is arithmetic and holds no
 paraphrase; whether a distilled Skill needs one is the owner's open
@@ -489,9 +505,10 @@ label and the flow waits for their verdict.
 
 ### 7.4 On failure
 
-- **A failed check before publication:** archive the staged Skill, do not
-  distil in production, correct the manifest or the chain, and start again
-  as a new batch id. The failed staged Skill stays as a record.
+- **A failed check before publication:** archive the draft (and the staged
+  Skill, if the rehearsal was used), correct the manifest or the chain, and
+  start again as a new batch id. The failed draft stays as a record — an
+  archive retires it from selection and keeps its provenance.
 - **A failed comparison after publication:** archive the production Skill
   at once, record the two details' differing fields, and tell no member the
   style is available.
@@ -599,21 +616,23 @@ on a guess.
 ## 11. What exists today, and what is still to build
 
 The runbook is executable as written only where the tool exists. This is the
-honest split on 2026-12-14.
+honest split, read again on 2026-12-15 after the card that built O1–O3
+(`docs/acceptance/skill-curation-o1-o3-2026-12-15.md`).
 
 | station / step | exists today | where | still to build |
 |---|---|---|---|
 | accounts, sign-in, sessions, service token | yes | `src/labcairn/accounts/`, `src/labcairn/api/accounts_routes.py`, `src/labcairn/api/guards.py` | — |
 | organization-scoped stores | yes | `src/labcairn/hosted/stores.py` | — |
-| source ingest into a local workspace | yes | `labcairn sources ingest` | **a hosted upload/import route, and an ongoing batch ingest into an organization's store** (O1) |
+| source ingest into a local workspace | yes | `labcairn sources ingest` | — |
+| a batch ingest into an organization's store | yes (2026-12-15) | `labcairn hosted ingest-batch` | — |
 | paper project, version, edge, feedback CLI | yes | `labcairn papers grant-add / project-add / version-add / feedback-record` | — |
-| revision-event reader and edit writer | as application functions | `labcairn.papers.revisions.record_revision_events`, `labcairn.papers.edits.record_edits_from_revisions` | **a CLI command or route that wraps them for the operator** (O1) |
-| consent record and enforcement | **no** | owner decision 2026-12-13; this runbook's §5 | **a store table, a route, and the distillation's refusal when it is missing** (O2) |
+| revision-event reader and edit writer | yes, and the operator's wrapper | `labcairn.papers.revisions.record_revision_events`, `labcairn.papers.edits.record_edits_from_revisions`, `labcairn.hosted.ingestion` | — |
+| consent record and enforcement | yes (2026-12-15) | `skill_consents`, `POST /skills/consents`, the refusal in `distil_skill` | — |
 | distillation and its gates | yes | `POST /skills`, `src/labcairn/application/skill_library.py` | — |
 | provenance, counts, role-name refusal | yes | the six tables and the distillation | — |
 | list, detail, archive, versioning | yes | `GET /skills`, `GET /skills/{id}`, `POST /skills/{id}/archive` | — |
 | organization-shared visibility | yes | the route's organization scope; `web/src/skills/scope.ts` | — |
-| a draft state, so a Skill can be verified before it is visible | **no** | — | **a status or a review flag** (O3); the staging pass is the workaround |
+| a draft state, so a Skill can be verified before it is visible | yes (2026-12-15) | `draft` in `skills.status`; `POST /skills/{skill_id}/publish`; the list and selection read only `active` | — |
 | verification read | yes | `GET /skills/{id}` | a single quality report that compares a detail to a manifest (the curator compares fields by hand today) (O4) |
 | round selection and the prompt's use of a Skill | yes | `PUT /review/round/skill`, the prompt path | — |
 | archive stops the prompt, selections stay | yes | `read_round_skill` | — |
@@ -628,19 +647,23 @@ or a draft state would be a flow a curator could not execute.
 
 ## 12. Open items
 
-- **O1 — an operator ingestion path for a hosted organization.** A CLI
-  command or route that (a) ingests a registered copy into an organization's
-  store, (b) reads its tracked changes into `revision_events`, and (c)
-  records the chain's edits from a roster. Today this is an operator script
-  outside the tree; the runbook's manifest is what makes it repeatable.
-- **O2 — a consent record the service holds and checks.** A table, a route,
-  and a refusal on `POST /skills` when the consent does not cover every
-  named version. Until it exists, §5 is a curator's gate and the batch
-  record is the evidence.
-- **O3 — a draft state, or an explicit review flag.** So a Skill can be
-  verified before any member sees it. Until it exists, the staging pass is
-  the control, and the production Skill is visible for the length of the
-  comparison.
+**O1, O2 and O3 were built on 2026-12-15**
+(`docs/acceptance/skill-curation-o1-o3-2026-12-15.md`); they are kept here
+with what was built, because a closed item is how the next reader knows the
+section is history rather than a to-do.
+
+- **O1 — an operator ingestion path for a hosted organization. Built.**
+  `labcairn hosted ingest-batch` copies the manifest's files into the
+  organization workspace, reads them through `ingest_material`, and wraps
+  `record_revision_events` and `record_edits_from_revisions` with the
+  operator's roster.
+- **O2 — a consent record the service holds and checks. Built.** The
+  `skill_consents` table, the two operator routes, and the
+  `skill_consent_required` refusal on `POST /skills`; §5.4 says what
+  changed.
+- **O3 — a draft state, or an explicit review flag. Built.** A distillation
+  lands in `draft`; `POST /skills/{skill_id}/publish` is the verification's
+  record; the list and the selection read only `active`.
 - **O4 — a comparison the product can run.** A read that compares a
   `SkillDetail` with a manifest and says which fields differ. Until it
   exists, the curator compares the fields by hand and records the result.

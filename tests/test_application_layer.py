@@ -373,6 +373,12 @@ _ALLOWED_STORE_READERS = frozenset(
         # project count; no material read passes through it.
         "labcairn.application.workspaces",
         "labcairn.skill_library.models",
+        # The mentor's consent (the curation runbook's O2). It reads and
+        # writes only the consent rows and the skill rows a withdrawal
+        # retires, and asks the project and version tables through their own
+        # readers; no material read passes through it, and the distillation
+        # it gates is the library module above.
+        "labcairn.application.skill_consent",
         # The account system's own boundary: organizations, accounts,
         # memberships, invitations, verification codes and sessions. It
         # reads and writes only those rows, and its session rule is the
@@ -522,6 +528,16 @@ _ALLOWED_STORE_READERS = frozenset(
         # and writes still go through the application layer after resolution.
         "labcairn.hosted.service",
         "labcairn.hosted.stores",
+        # The operator's curation batch (the runbook's O1). It resolves the
+        # organization's store through ``hosted.stores`` and *calls* the
+        # layer's writers — ``record_project``, ``record_version``,
+        # ``record_edge``, ``record_revision_events``,
+        # ``record_edits_from_revisions``, ``ingest_material`` — for every
+        # row it writes. The store handle and the ledger handle it holds are
+        # what those operations are handed; it reads one row of its own
+        # (whether the organization holds a task) through the store's own
+        # session, before any chain row exists.
+        "labcairn.hosted.ingestion",
         # Predate the layer.
         "labcairn.analysis.service",
         "labcairn.recovery.approvals",

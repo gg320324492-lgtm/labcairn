@@ -256,6 +256,18 @@ export type ConflictSide = {
   unit: string | null
 }
 
+export type ConsentBody = {
+  consent_record_id: string
+  mentor_role_label: string
+  scope: string
+  date: string
+  recorded_by: string
+  project_ids: string[]
+  version_ids: string[]
+  signed_form_digest: string
+  storage_ref: string
+}
+
 export type ConversationApprovalUseBody = {
   model_id: string
   prompt?: string | null
@@ -1356,6 +1368,21 @@ export type SignUpBody = {
   organization_name?: string | null
   invite_code?: string | null
   stay_signed_in?: boolean
+}
+
+export type SkillConsent = {
+  consent_record_id: string
+  organization_id: string
+  mentor_role_label: string
+  scope: string
+  date: string
+  recorded_by: string
+  project_ids: string[]
+  version_ids: string[]
+  signed_form_digest: string
+  storage_ref: string
+  withdrawn_at: string | null
+  created_at: string
 }
 
 export type SkillCount = {

@@ -475,6 +475,46 @@ class WorkspaceAdopted(Result):
         )
 
 
+class BatchIngested(Result):
+    """What ``hosted ingest-batch`` found and wrote.
+
+    **The counts are the chain's totals, not deltas.** The writers are
+    idempotent, so a second run over the same manifest reports the same
+    numbers and writes nothing.
+    """
+
+    batch_id: str
+    organization_id: str
+    projects_recorded: int
+    projects_present: int
+    versions_recorded: int
+    versions_present: int
+    edges_recorded: int
+    edges_present: int
+    revision_event_count: int
+    edit_action_count: int
+    source_ids: tuple[str, ...]
+
+    @classmethod
+    def from_report(cls, report: object) -> BatchIngested:
+        from labcairn.hosted.ingestion import BatchIngested as Report
+
+        assert isinstance(report, Report)
+        return cls(
+            batch_id=report.batch_id,
+            organization_id=report.organization_id,
+            projects_recorded=report.projects_recorded,
+            projects_present=report.projects_present,
+            versions_recorded=report.versions_recorded,
+            versions_present=report.versions_present,
+            edges_recorded=report.edges_recorded,
+            edges_present=report.edges_present,
+            revision_event_count=report.revision_event_count,
+            edit_action_count=report.edit_action_count,
+            source_ids=report.source_ids,
+        )
+
+
 class SuggestionAsked(Result):
     """What ``suggest`` asks for, before anything is spent.
 
