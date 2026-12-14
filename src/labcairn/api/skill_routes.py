@@ -27,6 +27,11 @@ from labcairn.accounts.service import AccountRefusedError, CurrentAccount
 from labcairn.api.accounts_routes import signed_in
 from labcairn.api.request_context import context as _context
 from labcairn.application.context import ApplicationContext
+from labcairn.application.skill_consent import (
+    SkillConsent,
+    record_consent,
+    withdraw_consent,
+)
 from labcairn.application.skill_library import (
     RoundSkillSelection,
     SkillDetail,
@@ -36,6 +41,7 @@ from labcairn.application.skill_library import (
     clear_round_skill,
     distil_skill,
     list_skills,
+    publish_skill,
     read_skill,
     read_skill_download,
     select_round_skill,
@@ -51,6 +57,26 @@ class DistilSkillBody(BaseModel):
     project_ids: list[str] = Field(min_length=1)
     #: Empty means every version of every named project.
     version_ids: list[str] = Field(default_factory=list)
+
+
+class ConsentBody(BaseModel):
+    """The mentor's consent, as the operator records it.
+
+    **Roles, a day, ids and a digest.** No field holds a sentence or a
+    person's name; the signed form stays outside the repository and the
+    ``storage_ref`` says where the operator keeps it.
+    """
+
+    consent_record_id: str = Field(min_length=1, max_length=128)
+    mentor_role_label: str = Field(min_length=1, max_length=64)
+    scope: str = Field(min_length=1, max_length=32)
+    #: The day the mentor signed, ``YYYY-MM-DD``.
+    date: str = Field(min_length=10, max_length=10)
+    recorded_by: str = Field(min_length=1, max_length=64)
+    project_ids: list[str] = Field(min_length=1)
+    version_ids: list[str] = Field(min_length=1)
+    signed_form_digest: str = Field(min_length=64, max_length=64)
+    storage_ref: str = Field(min_length=1)
 
 
 class RoundSkillBody(BaseModel):
@@ -125,6 +151,72 @@ def post_skill(
         project_ids=body.project_ids,
         version_ids=body.version_ids,
         distilled_by=current.account_id,
+    )
+
+
+@router.post("/skills/consents", response_model=SkillConsent, status_code=status.HTTP_201_CREATED)
+def post_skill_consent(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    current: Annotated[CurrentAccount, Depends(_skill_operator)],
+    body: ConsentBody,
+) -> SkillConsent:
+    """Record one mentor's consent, as the operator read it from the form.
+
+    **The organisation is the session's, and the operator's capability
+    covers the write.** A consent is the operator's record, not a member's;
+    the member never sees it and never writes one.
+    """
+    return record_consent(
+        context,
+        organization_id=current.organization.organization_id,
+        consent_record_id=body.consent_record_id,
+        mentor_role_label=body.mentor_role_label,
+        scope=body.scope,
+        date=body.date,
+        recorded_by=body.recorded_by,
+        project_ids=body.project_ids,
+        version_ids=body.version_ids,
+        signed_form_digest=body.signed_form_digest,
+        storage_ref=body.storage_ref,
+    )
+
+
+@router.post("/skills/consents/{consent_record_id}/withdraw", response_model=SkillConsent)
+def post_skill_consent_withdrawal(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    current: Annotated[CurrentAccount, Depends(_skill_operator)],
+    consent_record_id: str,
+) -> SkillConsent:
+    """Record the mentor's withdrawal, and retire what was derived under it.
+
+    A withdrawal is an event with an effect: every version distilled under
+    this consent that is not already archived is archived in the same write.
+    """
+    return withdraw_consent(
+        context,
+        organization_id=current.organization.organization_id,
+        consent_record_id=consent_record_id,
+    )
+
+
+@router.post("/skills/{skill_id}/publish", response_model=SkillDetail)
+def post_skill_publish(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    current: Annotated[CurrentAccount, Depends(_skill_operator)],
+    skill_id: str,
+) -> SkillDetail:
+    """Publish a draft, so the organization's members may list and select it.
+
+    **The verification is the curator's, and this is its record.** A
+    distillation lands in draft; publishing is the moment a person compared
+    the counts and the provenance with the batch's manifest and accepted
+    them.
+    """
+    return publish_skill(
+        context,
+        skill_id=skill_id,
+        organization_id=current.organization.organization_id,
+        published_by=current.account_id,
     )
 
 

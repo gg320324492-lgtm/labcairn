@@ -21,6 +21,7 @@ is held by a failure rather than by a sentence.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -344,16 +345,61 @@ def api(chain: ChainEnv) -> Iterator[Harness]:
         yield Harness(wired, mailer)
 
 
+def _record_consent(
+    api: Harness,
+    token: str,
+    *,
+    consent_id: str,
+    mentor: str = "advisor-2",
+    project_ids: tuple[str, ...] = ("proj-1",),
+    version_ids: tuple[str, ...] = ("ver-1", "ver-2"),
+) -> Any:
+    """Record one consent through the operator's route."""
+    return api.post(
+        "/skills/consents",
+        {
+            "consent_record_id": consent_id,
+            "mentor_role_label": mentor,
+            "scope": "style_distillation",
+            "date": "2026-03-05",
+            "recorded_by": "curator-a",
+            "project_ids": list(project_ids),
+            "version_ids": list(version_ids),
+            "signed_form_digest": "a" * 64,
+            "storage_ref": "consent-forms/2026-03-05/mentor-a.pdf",
+        },
+        session=token,
+    )
+
+
 @pytest.fixture
-def owner(api: Harness) -> dict[str, Any]:
-    """The signed-in owner of Cairn Lab, with their session token."""
+def owner(api: Harness, chain: ChainEnv) -> dict[str, Any]:
+    """The signed-in owner of Cairn Lab, with their session token.
+
+    **The owner is the deployment's operator, and the consents are recorded
+    with the owner's own session.** The library now refuses a distillation no
+    consent covers, so the tests that are about the distillation's counts
+    start from a recorded consent; the witnesses about the consent itself
+    call the route directly and read what it does.
+    """
     issued = api.sign_up("owner@example.com", "Cairn Lab")
-    return {
+    owner = {
         "token": str(issued["token"]),
         "organization_id": str(issued["account"]["organization"]["organization_id"]),
         "account_id": str(issued["account"]["account_id"]),
         "display_name": str(issued["account"]["display_name"]),
     }
+    for role in ("advisor-2", "reviewer-b"):
+        recorded = _record_consent(
+            api,
+            owner["token"],
+            consent_id=f"consent-{role}",
+            mentor=role,
+            project_ids=("proj-1",),
+            version_ids=(chain.version_id, chain.second_version_id),
+        )
+        assert recorded.status_code == 201, recorded.text
+    return owner
 
 
 @pytest.fixture
@@ -366,12 +412,48 @@ def other(api: Harness) -> dict[str, Any]:
     }
 
 
-def _distil(api: Harness, token: str, *, display_name: str = "advisor-2", **body: object) -> Any:
-    return api.post(
+class _PublishedAnswer:
+    """A distillation's answer after the helper published it.
+
+    **The witnesses below predate the draft state.** They are about the
+    distillation's counts, provenance and refusals, and the flow they assume
+    is "distilled means a member can see it". The product now asks for a
+    publication between those two facts, so the helper publishes what it
+    distilled and hands the published detail back as the distillation's 201
+    answer. A witness about the draft state itself calls the route directly
+    and reads what the service does.
+    """
+
+    status_code = 201
+
+    def __init__(self, distilled: dict[str, Any], published: dict[str, Any]) -> None:
+        self._distilled = distilled
+        self._published = published
+        self.text = json.dumps(published)
+
+    def json(self) -> dict[str, Any]:
+        return self._published
+
+
+def _distil(
+    api: Harness,
+    token: str,
+    *,
+    display_name: str = "advisor-2",
+    publish: bool = True,
+    **body: object,
+) -> Any:
+    response = api.post(
         "/skills",
         {"display_name": display_name, "project_ids": ["proj-1"], **body},
         session=token,
     )
+    if response.status_code != 201 or not publish:
+        return response
+    distilled = response.json()
+    published = api.post(f"/skills/{distilled['skill_id']}/publish", {}, session=token)
+    assert published.status_code == 200, published.text
+    return _PublishedAnswer(distilled, published.json())
 
 
 def _counts(detail: dict[str, Any], key: str) -> dict[str, int]:
@@ -1394,3 +1476,298 @@ def test_a_presented_session_that_is_not_good_is_refused_not_downgraded(
     )
     assert response.status_code == 401, response.text
     assert response.json()["reason"] == "session_invalid"
+
+
+# --------------------------------------------------------------------------- #
+# the consent and the draft state
+#
+# The witnesses above call ``_distil``, which publishes what it distilled;
+# these call the routes directly, because the state between the two calls is
+# the property under test.
+# --------------------------------------------------------------------------- #
+
+
+def test_a_distillation_without_a_consent_is_refused_and_writes_nothing(
+    api: Harness, chain: ChainEnv
+) -> None:
+    """The mentor's rule is enforced by the service, not only by the runbook.
+
+    The chain's material is fully authorized and would distil; the only
+    missing fact is the consent. The refusal is ``skill_consent_required``,
+    and the library holds no row afterwards — a gate that checked the consent
+    after writing would leave a skill the rule forbids.
+
+    Red by: removing ``require_consent`` from ``distil_skill``.
+    """
+    issued = api.sign_up("owner@example.com", "Cairn Lab")
+    session = str(issued["token"])
+    response = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"], "version_ids": ["ver-1"]},
+        session=session,
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "skill_consent_required"
+
+    listed = api.get("/skills", session=session)
+    assert listed.status_code == 200
+    assert listed.json() == []
+
+
+def test_a_consent_covers_the_versions_it_names_and_no_others(
+    api: Harness, owner: dict[str, Any], chain: ChainEnv
+) -> None:
+    """A consent over one version does not cover a batch reading two.
+
+    The recorded consent names ``ver-1`` only; the distillation resolves
+    every version of ``proj-1``, and ``ver-2`` is not in the list. Coverage is
+    a subset and the version list is exact, so this is the refusal.
+
+    Red by: matching the consent on project ids alone.
+    """
+    partial = _record_consent(
+        api,
+        owner["token"],
+        consent_id="consent-one-version",
+        mentor="advisor-2",
+        version_ids=(chain.version_id,),
+    )
+    assert partial.status_code == 201, partial.text
+
+    # The owner's fixture already recorded a full consent; name a role no
+    # consent covers to isolate the version-coverage rule.
+    response = api.post(
+        "/skills",
+        {
+            "display_name": "reviewer-b",
+            "project_ids": ["proj-1"],
+            "version_ids": [chain.version_id, chain.second_version_id],
+        },
+        session=owner["token"],
+    )
+    assert response.status_code == 201, response.text
+
+    other = api.post(
+        "/skills",
+        {
+            "display_name": "editor-c",
+            "project_ids": ["proj-1"],
+            "version_ids": [chain.version_id],
+        },
+        session=owner["token"],
+    )
+    assert other.status_code == 403, other.text
+    assert other.json()["reason"] == "skill_consent_required"
+
+    # And a consent recorded for ``editor-c`` over one version still does not
+    # cover a batch that reads both.
+    one = _record_consent(
+        api,
+        owner["token"],
+        consent_id="consent-editor-one",
+        mentor="editor-c",
+        version_ids=(chain.version_id,),
+    )
+    assert one.status_code == 201, one.text
+    two = api.post(
+        "/skills",
+        {
+            "display_name": "editor-c",
+            "project_ids": ["proj-1"],
+            "version_ids": [chain.version_id, chain.second_version_id],
+        },
+        session=owner["token"],
+    )
+    assert two.status_code == 403, two.text
+    assert two.json()["reason"] == "skill_consent_required"
+
+
+def test_a_distillation_lands_in_draft_and_is_published_by_the_curator(
+    api: Harness, owner: dict[str, Any], chain: ChainEnv
+) -> None:
+    """Draft is invisible to the list and refused by selection; publish ends both.
+
+    The flow the runbook describes is distil → verify → publish, and this
+    witness holds the middle state: the curator holds the id and may read the
+    detail, the organization's list does not show it, and a round cannot
+    select it.
+
+    Red by: writing ``active`` in ``distil_skill``, or listing every status
+    in ``list_skills``.
+    """
+    distilled = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"]},
+        session=owner["token"],
+    )
+    assert distilled.status_code == 201, distilled.text
+    skill_id = distilled.json()["skill_id"]
+    assert distilled.json()["status"] == "draft"
+
+    assert api.get("/skills", session=owner["token"]).json() == []
+
+    detail = api.get(f"/skills/{skill_id}", session=owner["token"])
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["status"] == "draft"
+
+    selected = api.put(
+        "/review/round/skill",
+        {"project_id": "proj-1", "version_id": "ver-1", "skill_id": skill_id},
+        session=owner["token"],
+    )
+    assert selected.status_code == 403, selected.text
+    assert selected.json()["reason"] == "skill_not_active"
+
+    published = api.post(f"/skills/{skill_id}/publish", {}, session=owner["token"])
+    assert published.status_code == 200, published.text
+    assert published.json()["status"] == "active"
+
+    # **The publication is a record, not only a flag.** The row says which
+    # account verified it and when.
+    with _reading(chain.context.store.session) as session:
+        row = session.scalars(select(SkillRow).where(SkillRow.skill_id == skill_id)).one()
+        assert row.published_by == owner["account_id"]
+        assert row.published_at is not None
+
+    listed = api.get("/skills", session=owner["token"]).json()
+    assert [entry["skill_id"] for entry in listed] == [skill_id]
+
+    selected_again = api.put(
+        "/review/round/skill",
+        {"project_id": "proj-1", "version_id": "ver-1", "skill_id": skill_id},
+        session=owner["token"],
+    )
+    assert selected_again.status_code == 200, selected_again.text
+
+
+def test_a_draft_version_does_not_hide_the_published_one(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """The list shows the newest *published* version of a name.
+
+    A second distillation lands in draft; the organization's members keep the
+    published version 1 they already had.
+
+    Red by: taking the newest version regardless of status.
+    """
+    first = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"]},
+        session=owner["token"],
+    ).json()
+    assert (
+        api.post(f"/skills/{first['skill_id']}/publish", {}, session=owner["token"]).status_code
+        == 200
+    )
+
+    second = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"]},
+        session=owner["token"],
+    ).json()
+    assert second["version"] == 2
+    assert second["status"] == "draft"
+
+    listed = api.get("/skills", session=owner["token"]).json()
+    assert [(entry["skill_id"], entry["version"]) for entry in listed] == [(first["skill_id"], 1)]
+
+
+def test_a_withdrawal_retires_the_versions_distilled_under_it(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """Withdrawal is an event with an effect, not a flag nobody reads.
+
+    The draft was distilled under the consent; withdrawing archives it, and a
+    new distillation over the same versions is refused because no active
+    consent covers them.
+
+    Red by: stamping ``withdrawn_at`` and leaving the derived rows alone.
+    """
+    distilled = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"]},
+        session=owner["token"],
+    ).json()
+    assert (
+        api.post(f"/skills/{distilled['skill_id']}/publish", {}, session=owner["token"]).status_code
+        == 200
+    )
+
+    withdrawn = api.post("/skills/consents/consent-advisor-2/withdraw", {}, session=owner["token"])
+    assert withdrawn.status_code == 200, withdrawn.text
+    assert withdrawn.json()["withdrawn_at"] is not None
+
+    detail = api.get(f"/skills/{distilled['skill_id']}", session=owner["token"])
+    assert detail.json()["status"] == "archived"
+    assert api.get("/skills", session=owner["token"]).json() == []
+
+    again = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"]},
+        session=owner["token"],
+    )
+    assert again.status_code == 403, again.text
+    assert again.json()["reason"] == "skill_consent_required"
+
+
+def test_a_consent_names_roles_and_a_duplicate_id_is_not_rewritten(
+    api: Harness, owner: dict[str, Any], chain: ChainEnv
+) -> None:
+    """A person's name is refused, and a recorded id is a recorded event.
+
+    Red by: accepting the name, or overwriting the row a second id names.
+    """
+    person = _record_consent(
+        api,
+        owner["token"],
+        consent_id="consent-a-person",
+        mentor="Prof. Lin",
+        version_ids=(chain.version_id,),
+    )
+    assert person.status_code == 403, person.text
+    assert person.json()["reason"] == "skill_consent_invalid"
+
+    duplicate = _record_consent(
+        api,
+        owner["token"],
+        consent_id="consent-advisor-2",
+        mentor="advisor-2",
+        version_ids=(chain.version_id,),
+    )
+    assert duplicate.status_code == 403, duplicate.text
+    assert duplicate.json()["reason"] == "skill_consent_duplicate"
+
+
+def test_the_consent_and_publish_routes_are_the_operators(
+    api: Harness, owner: dict[str, Any], chain: ChainEnv
+) -> None:
+    """A member cannot record a consent or publish a draft.
+
+    The capability is the deployment's, exactly as the distillation's; a
+    member who could publish would be verifying the curator's work.
+
+    Red by: dropping the ``_skill_operator`` dependency from either route.
+    """
+    invite = api.post("/organizations/invites", {"role": "member"}, session=owner["token"])
+    assert invite.status_code == 201, invite.text
+    member = api.sign_up("member@example.com", None, invite_code=str(invite.json()["code"]))
+    member_token = str(member["token"])
+    distilled = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"]},
+        session=owner["token"],
+    ).json()
+
+    consent = _record_consent(
+        api,
+        member_token,
+        consent_id="consent-member",
+        mentor="advisor-2",
+        version_ids=(chain.version_id,),
+    )
+    assert consent.status_code == 403, consent.text
+    assert consent.json()["reason"] == "skill_creation_operator_only"
+
+    published = api.post(f"/skills/{distilled['skill_id']}/publish", {}, session=member_token)
+    assert published.status_code == 403, published.text
+    assert published.json()["reason"] == "skill_creation_operator_only"

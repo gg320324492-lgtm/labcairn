@@ -24,9 +24,11 @@ library through the layer or not at all.
 from __future__ import annotations
 
 from labcairn.skill_library.models import (
+    CONSENT_SCOPES,
     SKILL_SOURCE_KINDS,
     SKILL_STATUSES,
     RoundSkillSelectionRow,
+    SkillConsentRow,
     SkillDecisionPatternRow,
     SkillEditKindRow,
     SkillPhrasingMoveRow,
@@ -50,6 +52,7 @@ from labcairn.skill_library.style import (
 )
 
 __all__ = [
+    "CONSENT_SCOPES",
     "COUNTED_CHANGE_KINDS",
     "DECISION_PATTERNS",
     "EDIT_KINDS",
@@ -60,6 +63,7 @@ __all__ = [
     "FeedbackDecision",
     "MarkerChange",
     "RoundSkillSelectionRow",
+    "SkillConsentRow",
     "SkillDecisionPatternRow",
     "SkillEditKindRow",
     "SkillPhrasingMoveRow",

@@ -512,6 +512,58 @@ _ABSENT_REASON_19: Final[tuple[str, ...]] = (
 )
 
 
+#: A commit on a branch the squash-merge batch deleted.
+#:
+#: **The same accident as COMMIT_ON_A_DELETED_BRANCH, one batch later.**
+#: The acceptance records of December 8-14 name the branch head each batch
+#: was measured on or merged from, and the owner merges by squash and then
+#: deletes the branch. The squash rewrites those heads away, so the records
+#: name revisions no clone can resolve; they do so to say what was measured
+#: where, and the declarations below say those revisions are gone.
+COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH: Final[str] = (
+    "A commit on a branch the December squash-merge batch deleted. The "
+    "branch is gone and its head was rewritten into the merge commit, so "
+    "this id is in no branch's history in the published tree; the record "
+    "that names it does so to say what was measured on that branch."
+)
+
+#: The ids this reason covers.
+_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH: Final[tuple[str, ...]] = (
+    "11e8328cc1390628f36568a3abcdcbe4ed550c62",
+    "2bf3a7f770acefde1fd2bbdacbf3553a94637ec2",
+    "31e1ce8f3c664361e93840bce43752987ad5d39a",
+    "404f813ec06c971a06b28cf068ebdf0ad7a1714d",
+    "40e73dbb6dc536b17a56cc063eeafe8cec9fc219",
+    "41c5dc8dc96e3e42d26c39a46cc4ab81257bf6e8",
+    "4342f84d0529b3fd7ea61cfdc084f7fdf9611fab",
+    "44b82b8b951233425b880cef981f94c9fa501d9e",
+    "48da91e9aca0bab278324de14bb5819c4793d12b",
+    "4a154ecb7c69bc383e6f6b754d9be9ccc5c01474",
+    "5474bb343894bc308e889fd10d6c7c9ff586c08d",
+    "6bb21fb49f657d4d60b13c73d5d6cdfa9d68e79b",
+    "6ecf5b4f2e55debcdf80fbc13bd7f9edc9789a3a",
+    "6fe07fddefa54c8d41fca4557889cc5147dbd7b7",
+    "789d48097a0f653dcf1bbce2a60aaa1adbae08d9",
+    "7acecb741c72a7aa4f9b68e5b0f981148d83bd32",
+    "84ea4fa582ad39f7b16e6d655eed5a59fb942871",
+    "8816215809a187428573350aec2e71596e06dc50",
+    "88b428902b05f99ff450eef83d6f62c21d3c4ec6",
+    "891bc4de46484d7862f9d7aa6aa1ff1d6c4e527b",
+    "90a481854cdac53f1f789d63c4f310ed2029aebc",
+    "940b88983b9991e93eb297d5ccca57b7d6f604ca",
+    "af7308ecae8b5209f938c9f485a7801431223ba0",
+    "b06c394b715eddd5deffd95269dd019ba9c1f009",
+    "b176e1525232c37d3337da4ecd340f561d068ddf",
+    "bebdd2c2cd9010fc96f6ac22bd87fe089c3f0477",
+    "c06e98e7a0e0c1d15e2e0c8de0bac4bb6d009a22",
+    "c120ba7a9a81275fbe6e13754072da8c97b7b397",
+    "c820c722e23a4c6ad845571819ad3899322dd159",
+    "e4ea89ee12ce4c8a2174dc366aa6854aac6ff8a1",
+    "f7b74f4ef21a55edc42d159e319c05b70faaeab8",
+    "ff48ead0924f951813a1e36faae4557e1d957126",
+)
+
+
 def _absent(reason: str, *shas: str) -> tuple[Absence, ...]:
     """The absences one reason covers."""
     return tuple(Absence(sha=sha, why=reason) for sha in shas)
@@ -540,6 +592,10 @@ ABSENCES: Final[tuple[Absence, ...]] = (
     *_absent(REASON_17, *_ABSENT_REASON_17),
     *_absent(REASON_18, *_ABSENT_REASON_18),
     *_absent(REASON_19, *_ABSENT_REASON_19),
+    *_absent(
+        COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH,
+        *_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH,
+    ),
 )
 
 #: The absence ids, for the judge to consult without re-parsing the reasons.

@@ -192,6 +192,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_hosted_stores.py": ("integration", "migrations"),
     "test_hosted_isolation.py": ("integration", "api-auth"),
     "test_hosted_migration.py": ("integration", "migrations"),
+    # The operator's curation batch (the runbook's O1): a manifest outside
+    # the repository, generated manuscripts, and the product's own writers
+    # filling a hosted organization's chain. Integration, because it drives
+    # the writers over a real store; the material is synthetic.
+    "test_hosted_ingestion.py": ("integration", "migrations"),
     "test_hosted_cli.py": ("e2e", "cli-task"),
     "test_networking_config.py": ("unit", "typed-contracts"),
     # The home workbench's reads and conversations: the project cards,

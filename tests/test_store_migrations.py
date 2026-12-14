@@ -382,6 +382,9 @@ EXPECTED_TABLES = frozenset(
         # directory inside the organization's store; the project's
         # ``workspace_id`` became a key into it, with ``ON DELETE RESTRICT``.
         "workspaces",
+        # The curation runbook's O2 (revision 0044): the mentor's consent,
+        # which the distillation checks before it reads a chain.
+        "skill_consents",
     }
 )
 
