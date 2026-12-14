@@ -69,6 +69,7 @@ import type {
   Selection,
   SessionInfo,
   SkillDetail,
+  SkillDownload,
   SkillSummary,
   Source,
   SourceView,
@@ -82,7 +83,6 @@ import type {
 } from '../api/generated'
 import type { RegistryModel } from '../models/contract'
 import { SKILL_DOWNLOAD_FORMAT } from '../skills/download'
-import type { SkillDownload } from '../skills/download'
 import type { SkillAuthor } from '../skills/scope'
 import type { Account, Policy } from '../accounts/types'
 import {
@@ -1443,8 +1443,8 @@ export class FakeApi {
 
   /**
    * The refusal a download is answered with, or `null` for the ordinary
-   * answer. The contract is `web/src/skills/download.ts`; the service does
-   * not serve it yet, so the fake is what the page is measured against.
+   * answer. The contract is the service's `SkillDownload` model and
+   * `web/src/skills/download.ts`; the fake answers it the way the route does.
    */
   refuseDownload: RefusalBody | null = null
 
