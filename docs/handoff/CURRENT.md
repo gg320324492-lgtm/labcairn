@@ -1,6 +1,148 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-14 (the Skills route, the pilot reading and the real window) — the download is served, the strip is gone, and the shards were re-anchored twice
+
+- **The Skill download route is served** (2026-12-14, PR #297 -> `b994bacb`):
+  `GET /skills/{skill_id}/download` answers one JSON document — `format`
+  `labcairn.skill/1`, `exported_at` in UTC and `skill`, which is
+  `read_skill`'s own return value, so the file and the detail route cannot
+  drift apart — as an attachment named `<display_name>-v<version>.skill.json`.
+  The organization is the session's, so another organization's id is
+  `skill_not_found` and an unusable session is `session_missing` /
+  `session_invalid`. Measured: 172 passed, 1 skipped (POSIX permission bits)
+  over `test_skill_library_api.py`, `test_hosted_isolation.py` and
+  `test_api.py`, and three mutations were run and reverted; the
+  download-only organization-blind mutation is the one the hosted witness
+  catches. The same pull request re-measured the shard costs `main` was
+  already red on. What remains unverified: no browser check, and whether a
+  member should be able to download a retired skill is a product question
+  the record leaves open. The record is
+  `docs/acceptance/skills-library-download-backend-2026-12-14.md`.
+- **The Phase 5 §5.4 Skill acceptance is read against the pilot data, and
+  the answer is no** (2026-12-14, PR #299 -> `6d616ad2`): the pilot store
+  `E:/labcairn-local/pilot-ws/labcairn.db` is at revision `0035`, and the
+  Skills tables arrive at `0041`, so `skills`, `skill_sources`,
+  `round_skill_selections` and the accounts tables are all absent — a read
+  path handed that store fails with `no such table`, not "no skills". The
+  advisor hand does exist (1,916 `edit_actions`: advisor 1,916 / student
+  903 / model 40) but only in the four raw corpus projects (695 / 380 / 9 /
+  832); the de-identified pilot paper has **0** and no revision edges, so
+  there is nothing to distil a style from. No round has selected a Skill.
+  **The reading found an open gap and did not fix it**: `POST /skills` was
+  guarded only by a signed-in account, so the service still admitted
+  creation while the app had closed it — closed the same day by PR #309
+  (the entry below). Nothing was ingested, no store was written and nothing
+  under `E:/trial-material` was read. The record is
+  `docs/acceptance/skill-acceptance-5-4-2026-12-14.md`.
+- **The real window, the rehearsals and the packaged applied state are
+  measured** (2026-12-14, PR #300 -> `3ae0bb7f`): Electron 45.2.3 launched
+  from the tree, and the dev menu is three top-level menus (app, View,
+  Window) while the product-shaped menu drops Force Reload and Developer
+  Tools; the five shell rehearsals were brought up to the moved design and
+  all exit 0 with `pnpm test` at 205 passed. The installer was built from
+  the tree — `LabCairn Setup 0.1.0.exe`, 233,910,107 B, sha256
+  `e2b0344f...`, with a frozen backend of 44,848,378 B and 2,949 files in
+  `win-unpacked` — and installed over the 2026-12-11 install in 26.3 s,
+  leaving 2,951 files with `resources/web-dist` byte-identical to the
+  tree's `web/dist`. The packaged app was launched and one apply round
+  carried from a fresh, unapplied round to a light-theme applied state with
+  one change written. **The walk found a real defect — the connected
+  strip is drawn anyway** — and did not fix it; PR #305 (below) does. What
+  remains unverified: code signing and SmartScreen, an elevated install,
+  the exports opened in Word, a second monitor and display scaling, and the
+  cause of the sample-round banner. The record is
+  `docs/acceptance/real-window-2026-12-14.md`; its §9 is #305's fix note
+  and its §10 is #306's path reconciliation.
+- **The shard anchor is re-pinned twice, and both were the same defect**
+  (2026-12-14, PR #302 -> `62c16a56`; PR #303 -> `2f3c0a47`): a squash merge
+  replaces the branch commit whose tree the costs were measured at, so
+  `main` carried an anchor no checkout of `main` contains and the anchor
+  witness reddened every pull request. #302 moved #297's anchor to
+  `b994bacb` after `git diff --stat 616dc87b b994bacb -- src/ tests/` came
+  back empty; #303 moved the four places carrying #300's anchor to
+  `3ae0bb7f`. **The costs did not change, because the trees they describe
+  did not** — the measurement is the same one, named at the commit main
+  kept.
+- **The download path moves into the route table** (2026-12-14, PR #304 ->
+  `5a23ae33`): `API_PATHS.skillDownload` and `skillDownloadPath` live in
+  `web/src/api/paths.ts` beside the detail and archive entries;
+  `download.ts` keeps the file's name and the saving, and the fake answers
+  with the generated `SkillDownload` type. The ui-spec's
+  `REVIEW_SUGGESTION_WINDOW_MINUTES` anchor was repaired to the line the new
+  entries moved it to. Measured: web 722 passed in 67 files, typecheck,
+  lint, format and build clean, and 1,036 Python witnesses over the three
+  guards the card touches. The witness is `paths.test.ts`: a path the
+  service does not declare fails it, and the mutation
+  `/skills/{skill_id}/downloads` was run and reverted. What remains
+  unverified: no browser run, and the generated `format` is `string` rather
+  than the literal. The record is
+  `docs/acceptance/skills-library-download-frontend-2026-12-14.md`.
+- **The connected product's status strip is hidden on screen** (2026-12-14,
+  PR #305 -> `d23ee1a6`): `renderStrip()` set `strip.hidden` but then wrote
+  `display:flex` into the inline style, and the inline declaration outranked
+  the user agent's `[hidden] { display: none }`. The inline display now
+  carries the hidden verdict, and the shell witness reads the declaration as
+  well as the attribute. Measured: shell 206 passed in 39.3 s with the fix;
+  the mutation that restores the unconditional `display:flex` leaves 23
+  passed and 2 failed, and the two red cases are exactly the witnesses that
+  read the declaration. The packaged-shaped rehearsal and `rehearse-loop`'s
+  connected act now assert computed `display === 'none'`; all five
+  rehearsals exit 0. What remains unverified: the installer was not
+  rebuilt, so the packaged build #300 measured carries the old strip. The
+  fix note is §9 of `docs/acceptance/real-window-2026-12-14.md`.
+- **The real-window record's screenshot paths are reconciled with the
+  disk** (2026-12-14, PR #306 -> `bde02471`): the three paths the record
+  named sat directly under
+  `E:/labcairn-local/acceptance-shots-20261214`, which the walk never wrote
+  to; the images are in its `applied-round/` subdirectory, and a
+  `rejected-round/` set holds an earlier take the record does not describe.
+  The images were re-read as pictures before the paths were changed — the
+  applied screen carries output version `pv-01a2727d-a524-71`, as the record
+  says — and the ledger was rebuilt with
+  `scripts/build_external_path_ledger.py --write`. Measured:
+  `test_external_path_references.py` 10 passed, and 1,088 passed over shard
+  coverage, status consistency and reference leakage; the disk half skips on
+  a runner. **No claim about what was measured changed: the filenames were
+  wrong, the measurement was not.** The record's §10 says what was
+  reconciled and why.
+- **The multi-project home and the project-owned workspace binding are
+  designed, and nothing is implemented** (2026-12-14, PR #307 -> `79c62d0f`):
+  the organization stays the tenancy key and a workspace becomes a boundary
+  inside it (a row plus a directory); a project's free-string `workspace_id`
+  becomes a foreign key to it, and the workspace id is resolved from the
+  store rather than taken from a request. The migration is additive and
+  reversible — every current deployment is the one-workspace case — and the
+  document ends on six owner decisions (D1 creation, D2 organizational or
+  personal, D3 transfer, D4 project move, D5 residency, D6 filter or group),
+  each with a recommendation. Documentation only — no product code and no
+  test change; the plan's §5.2 deferral gains a pointer to it. The record is
+  `docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`.
+- **Skill creation is the operator's on the service too** (2026-12-14,
+  PR #309 -> `36bf9abd`): the deployment's `LABCAIRN_SKILL_OPERATORS` list is
+  read at start-up, an unconfigured service lists none so creation is
+  closed, and a malformed entry is refused at startup with
+  `skill_operator_not_an_address` rather than silently leaving no operator.
+  `POST /skills` now answers every account that is not on the list with
+  `403 skill_creation_operator_only`; list, detail, download and archive are
+  unchanged, and the organization's `owner` role is not the capability.
+  Measured: `tests/test_skill_library_api.py` 48 passed in 18.05 s on the
+  worktree's own `uv sync` virtualenv, and three mutations were run and
+  reverted — restoring `signed_in` reddens the three account witnesses,
+  `^.*$` reddens the address witness, and defaulting an empty list to a
+  known address reddens the unconfigured-first-account witness. The witness
+  ledger over the range `7414a63f` -> `51abb4cc` reports one renamed
+  witness and none lost: `test_a_member_may_distil_and_archive_and_the_row_names_the_actor`
+  became
+  `test_a_member_is_refused_creation_and_may_select_download_and_archive`
+  (same file), which now holds the archive-actor property under the
+  operator rule. What remains unverified: no in-product grant or role (the
+  operator is an environment entry), and the hosted deployment was not
+  started — the guard is measured through `create_app` and `service_app`.
+  The record is
+  `docs/acceptance/skill-creation-operator-guard-2026-12-14.md`.
+
+
 ## 2026-12-08 (the seam writes across runs, and the interface ships in an installer) — the gap was real and was closed the same day
 
 - **The edit seam now names a sequence of plain runs, not one run** (`bad6657d`).
@@ -199,7 +341,10 @@
   not-verified section names the real window's menu bar, a packaged build,
   both-theme screenshots, the rehearsals (the connected strip's visibility
   would need a look) and the prototype's easing numbers (it declares no
-  transitions).
+  transitions). **Answered 2026-12-14:** PR #300 -> `3ae0bb7f` measured the
+  real window's menu and the packaged build, and PR #305 -> `d23ee1a6` hides
+  the connected strip on screen; the both-theme screenshots are #286's and
+  #287's addenda.
 - **The delivery centre is rebuilt to the redesign draft** (2026-12-12, PR
   #283 -> `dff7c152`): the apply screen now draws the draft — the
   data-source strip at the top, the phase-5/6 eyebrow above the title, a
@@ -306,9 +451,11 @@
   re-pinned; the ui-spec's three moved anchors were repaired from the
   witness's reading. What remains unverified: no browser screenshot, and the
   **service has no download route** — the contract is a design the page is
-  tested against, and a backend card owns it. The record is
-  `docs/acceptance/skills-library-download-2026-12-13.md`. **PR #293, the
-  consent-gate frontend that would have preceded this, was withdrawn
+  tested against, and a backend card owns it. **Answered 2026-12-14:**
+  PR #297 -> `b994bacb` serves `GET /skills/{skill_id}/download`, and PR
+  #304 -> `5a23ae33` moves the path into `web/src/api/paths.ts`. The record
+  is `docs/acceptance/skills-library-download-2026-12-13.md`. **PR #293,
+  the consent-gate frontend that would have preceded this, was withdrawn
   unmerged and nothing builds on it.**
 - **The Skills library draws the organization-shared scope** (2026-12-14,
   PR #292 -> `0dec389b`): the front end only. `web/src/skills/scope.ts` names

@@ -271,7 +271,20 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
-        "docs/acceptance/real-window-2026-12-14.md"
+        "docs/acceptance/real-window-2026-12-14.md",
+        "docs/handoff/CURRENT.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/acceptance-shots-20261214/04-connected-strip-hidden.png",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/connected-strip-verification-supplement-2026-12-14.md"
       ]
     },
     {
