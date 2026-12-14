@@ -129,14 +129,16 @@ All are HTTP 200 with the reader's turn recorded, `reply_deferred: true`,
 
 ## 6. CI
 
-**Run 49229004521** (the merge commit `0734522d`) settled at 24 pass, 2 fail,
+**Run 49229004521** (the merge commit
+`0734522d5042913ae2fda85e6ba27f92fd24f762`) settled at 24 pass, 2 fail,
 1 skipping. The two red legs were the shard-coverage witnesses, and they were
 right: a new test file has no runner-measured cost, so it sat in no shard.
 
 The costs were then re-measured from that run's own `--durations=0` sections:
 
 ```
-python .github/remeasure_shards.py 49229004521 --measured-at 0734522d
+python .github/remeasure_shards.py 49229004521 \
+  --measured-at 0734522d5042913ae2fda85e6ba27f92fd24f762
 ```
 
 Every shard balances at 200.9 s on Ubuntu and 422.0 s on Windows (ratio
