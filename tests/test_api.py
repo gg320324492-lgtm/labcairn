@@ -1778,6 +1778,13 @@ def test_the_contract_names_the_layer_s_response_models() -> None:
         "ChainEdit",
         "ChainEdge",
         "ProjectGraph",
+        # The Skills library's models, and the download's document. The
+        # download route answers bytes, so its 200 names its model in the
+        # route's own declarations; a document with no schema in the
+        # contract would be a file a client had to guess the shape of.
+        "SkillSummary",
+        "SkillDetail",
+        "SkillDownload",
     ):
         assert name in schemas, f"{name} is not in the contract"
 

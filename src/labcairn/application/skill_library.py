@@ -213,6 +213,29 @@ class SkillDetail(SkillSummary):
     prompt_summary: tuple[str, ...]
 
 
+#: The format marker a downloaded skill's document carries. A consumer reads
+#: it and knows which shape the document is; a document without it would be a
+#: JSON file with no way to say what it is.
+SKILL_EXPORT_FORMAT: Final[str] = "labcairn.skill/1"
+
+
+class SkillDownload(Result):
+    """One skill as a portable document: the marker, the moment, the skill.
+
+    **The skill is the detail exactly.** The download is the same bytes a
+    reader already asked for by id — not a narrowed export shape — so a
+    consumer of the file and a caller of the detail route read one model,
+    and a field added to the detail appears in the file without a second
+    place to remember.
+    """
+
+    #: The literal :data:`SKILL_EXPORT_FORMAT`.
+    format: str
+    #: When the document was produced, in UTC.
+    exported_at: datetime
+    skill: SkillDetail
+
+
 class RoundSkillSelection(Result):
     """The skill one round selected, and whose selection it was."""
 
@@ -289,6 +312,26 @@ def read_skill(context: ApplicationContext, *, skill_id: str, organization_id: s
     session = context.store.session
     row = _the_skill(session, skill_id, organization_id)
     return _the_detail(session, row, _author_names(context, [row.distilled_by]))
+
+
+def read_skill_download(
+    context: ApplicationContext, *, skill_id: str, organization_id: str
+) -> SkillDownload:
+    """One skill as the portable document the download route serves.
+
+    **It reads exactly what the detail reads.** The organization boundary is
+    :func:`read_skill`'s — a skill another organization holds is answered as
+    one that is not there — and the ``skill`` member is the value that read
+    returns, not a copy of it.
+
+    :raises ApplicationRefusedError: the store holds no skill with this id
+        for this organization.
+    """
+    return SkillDownload(
+        format=SKILL_EXPORT_FORMAT,
+        exported_at=_moment(None),
+        skill=read_skill(context, skill_id=skill_id, organization_id=organization_id),
+    )
 
 
 def read_round_skill(
@@ -996,9 +1039,11 @@ __all__ = [
     "MARKER_ACTOR_KIND",
     "MAX_DISPLAY_NAME",
     "ROLE_WORDS",
+    "SKILL_EXPORT_FORMAT",
     "RoundSkillSelection",
     "SkillCount",
     "SkillDetail",
+    "SkillDownload",
     "SkillProvenance",
     "SkillSummary",
     "archive_skill",
@@ -1008,5 +1053,6 @@ __all__ = [
     "read_round_skill",
     "read_round_skill_ids",
     "read_skill",
+    "read_skill_download",
     "select_round_skill",
 ]
