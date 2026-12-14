@@ -480,8 +480,8 @@ carry the same sentence and are corrected with it.
 sixteen shard jobs already run. Its cost on an Ubuntu runner over the five
 offline classes is 1581.4 s (about 26.4 minutes) — the
 runner-measured per-file costs in `.github/ci-shards.json`, anchored at
-`51111aa5302ffbae826af5bb0cf5d5f580d76c42`. On a pull request it would add
-about twenty-seven minutes to the wall clock and become the new bottleneck.
+`3ae0bb7fc8669a455d74676191c9608b91d24bee`. On a pull request it would add
+about twenty-six minutes to the wall clock and become the new bottleneck.
 A schedule produces the report without touching that clock.
 
 **Why exactly five classes.** A Phase 1 blocker is held only when every one

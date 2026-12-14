@@ -246,7 +246,7 @@ jobs:
         # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
-        # anchored at 51111aa5302ffbae826af5bb0cf5d5f580d76c42, read from
+        # anchored at 3ae0bb7fc8669a455d74676191c9608b91d24bee, read from
         # the eight-shard run's own log; `tests/test_cli.py` costs 97.96
         # seconds on Windows and 39.83 on Ubuntu there, and the shard matrix
         # above balances on what remains;
@@ -475,7 +475,7 @@ jobs:
   # the Phase 1 blocker table with its denominators. It is not on
   # `pull_request` because a full offline run costs about 26.4 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-# at 51111aa5302ffbae826af5bb0cf5d5f580d76c42, sum to 1581.4 s over the
+# at 3ae0bb7fc8669a455d74676191c9608b91d24bee, sum to 1581.4 s over the
   # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.
