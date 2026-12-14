@@ -117,6 +117,7 @@ from sqlalchemy.orm import Session
 from labcairn.application import consent
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
+from labcairn.application.workspaces import ensure_workspace_for_project
 from labcairn.application.refusal import (
     ApplicationRefusal,
     ApplicationRefusedError,
@@ -340,6 +341,10 @@ def record_project(
     """
     moment = now if now is not None else datetime.now(UTC)
     _require_task_area(context, CapabilityId.FS_WRITE)
+    # The project's workspace_id is a foreign key now. A label first named
+    # after the migration gets its row in the same transaction, so the write
+    # names something without a second caller step.
+    ensure_workspace_for_project(context, request.workspace_id, now=moment)
     if request.consent_ref is not None:
         # **The consent is resolved, not merely recorded.** A project that
         # names a grant the store does not hold has named nothing.

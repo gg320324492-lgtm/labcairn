@@ -69,6 +69,43 @@ class WorkspaceCreated(Result):
     created_at: datetime
 
 
+def ensure_workspace_for_project(
+    context: ApplicationContext,
+    workspace_id: str,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """Make ``workspace_id`` name a row before a project names it.
+
+    **A project's label is how a workspace comes to exist for an existing
+    workflow.** The migration backfills a row for every label a store
+    already holds; this does the same for a label first named after the
+    migration, so ``papers project-add`` keeps working for a caller that has
+    not run ``workspaces create``. The row is the ordinary managed one —
+    ``workspaces/<id>`` — because the default workspace already holds the
+    legacy directory, and nothing here moves material.
+
+    It is a flush, not a commit: the caller's transaction writes the project
+    and the workspace together or not at all.
+    """
+    session = context.store.session
+    if session.scalar(select(WorkspaceRow.workspace_id).where(
+        WorkspaceRow.workspace_id == workspace_id
+    )) is not None:
+        return
+    session.add(
+        WorkspaceRow(
+            workspace_id=workspace_id,
+            organization_id="local",
+            owner_account_id=None,
+            title=workspace_id,
+            root_dir=f"workspaces/{workspace_id}",
+            created_at=now if now is not None else datetime.now(UTC),
+        )
+    )
+    session.flush()
+
+
 def list_workspaces(context: ApplicationContext) -> tuple[WorkspaceListed, ...]:
     """This store's workspaces, oldest first, with their project counts.
 

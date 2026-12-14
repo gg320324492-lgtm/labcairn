@@ -143,7 +143,7 @@ Writes outside that path, in the whole of `src/`:
 | **matplotlib config + font cache** | `src/labcairn/analysis/chart/render.py:590-607` (the pinned directory), `src/labcairn/analysis/chart/render.py:1070-1097` (the font cache), `src/labcairn/analysis/chart/render.py:1100-1157` (the settings file) | **Outside the workspace, in the system temp directory** — `MPL_CONFIG_DIR` is `Path(tempfile.gettempdir()) / "labcairn-matplotlib"` (`src/labcairn/analysis/chart/render.py:267` — `MPL_CONFIG_DIR: Final[Path] = Path(tempfile.gettempdir()) / "labcairn-matplotlib"`). Pinned rather than ambient: an ambient `matplotlibrc` or font cache is an unrecorded input, and an unrecorded input is an input the reproducibility claim cannot cover. |
 | **Workspace config + policy** | `src/labcairn/cli/workspace.py:284-304` | The user's own configuration, written by `labcairn init`. |
 | **The task store** — `labcairn.db` | `src/labcairn/cli/workspace.py:85` — `DATABASE_NAME = "labcairn.db"`, `src/labcairn/cli/workspace.py:190-191` (where the file is named), `src/labcairn/db/session.py:144` — `engine = create_engine(` (the engine call; the read-only engine built from it refuses writes at SQLite), `src/labcairn/db/migrations.py:132` — `engine = create_engine(_as_url(db_path))` (where it is opened), `src/labcairn/db/migrations.py:108` — `engine = create_engine(_as_url(db_path))` (the engine that writes the store's file header, setting its journal mode when the store is built) | The SQLite file at the workspace root, written by the store. It is the **task authority** — the canonical state, not an artefact — and it is the one file in the workspace root that LabCairn writes on every run. **The API's evidence routes write through it** — `POST /claims`, `POST /claims/extract` and `POST /records/{evidence_id}/accept` — so a record's write is the store's transaction, not a file a route names. |
-| **The workspace directories** | `src/labcairn/cli/commands.py:444-448`, `src/labcairn/workspace/roots.py:104` — `output_dir.mkdir(parents=True, exist_ok=True)` | `labcairn init` creates the workspace, its materials directory and its output directory; binding a task creates that task's own output directory, inside the output root it has just bound. Directories, not files — but they are created before any policy is in force, which is why `init` is the one command that may make a directory that did not exist. |
+| **The workspace directories** | `src/labcairn/cli/commands.py:449-453`, `src/labcairn/workspace/roots.py:104` — `output_dir.mkdir(parents=True, exist_ok=True)` | `labcairn init` creates the workspace, its materials directory and its output directory; binding a task creates that task's own output directory, inside the output root it has just bound. Directories, not files — but they are created before any policy is in force, which is why `init` is the one command that may make a directory that did not exist. |
 | **The hosted organization stores** | `src/labcairn/hosted/stores.py:70`, `src/labcairn/hosted/stores.py:146-150`, `src/labcairn/hosted/stores.py:158`, `src/labcairn/hosted/service.py:27-28`, `src/labcairn/hosted/policy.py:46-48`, `src/labcairn/hosted/migration.py:63-74`, `src/labcairn/hosted/migration.py:143-169` | The hosted mode's own root. `stores.py` creates one directory per organization and writes the store file atomically (a temp file, then `os.replace`); `service.py` creates the per-organization directories; `policy.py` writes the tenant's policy file; `migration.py` copies a local workspace's store in — SQLite's own backup for the database, a hard link and a copy for the material, the failed-copy cleanup and the destination's `sqlite3.connect`. None of these is a task artefact: the tenant stores are each organization's canonical state, the same authority the workspace's `labcairn.db` is, and the policy file is that tenant's own configuration. |
 | **TypeScript contract** | `src/labcairn/api/typescript.py:380-381` | A build-time generator, not a runtime path. |
 
@@ -415,7 +415,7 @@ OpenAPI document at `/openapi.json` — is generated locally and is served.
 | Path | Destination | Evidence |
 |---|---|---|
 | Model request | The configured provider's `base_url` | `src/labcairn/providers/pydantic_models.py:122` — `return httpx.AsyncClient(transport=transport, timeout=settings.timeout_s, limits=limits)` — the only place an `httpx.AsyncClient` is **constructed** in the tree. (The other mention, `src/labcairn/providers/usage_capture.py:235` — `client = httpx.AsyncClient(transport=HttpxUsageSniffer(inner))`, is an example inside a docstring, not code.) |
-| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3573` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
+| Local socket probe | `127.0.0.1` only, and it never listens | `src/labcairn/cli/commands.py:3578` — `def _check_port_free(host: str, port: int, *, as_json: bool) -> None:` — `_check_port_free` binds a probe socket to learn whether the address is free. |
 
 **There is no telemetry, no update check, no CDN fetch, no analytics, no
 font download.** `src/labcairn/sources/`, `src/labcairn/material/`,
@@ -778,9 +778,22 @@ the store does not hold is refused before the pointer moves.
 selection with no `--task`.
 
 **What it does not do.** It does not select a **workspace** — no route path
-names one, and the service stays bound to the workspace it was started in. It
-selects a task inside that workspace. A stream already open keeps reading the
-task it was opened for; the selection decides what later requests are about.
+names one for selection, and the service stays bound to the workspace it was
+started in. It selects a task inside that workspace. A stream already open
+keeps reading the task it was opened for; the selection decides what later
+requests are about.
+
+**The workspace listing is a read, and not a selection.** The multi-project
+home's design (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`,
+owner-decided 2026-12-14) adds `GET /workspaces`: the organization's
+workspaces as addresses and project counts, scoped by the store the request
+was authenticated into. It names the groups the home draws; it selects
+nothing, and no route addresses a workspace by id to act inside it. A project
+now carries its workspace as a key (`paper_projects.workspace_id`,
+`ON DELETE RESTRICT`, migration 0043), so the label a project names must
+exist in the same store — a forged label addresses nothing rather than a
+sibling directory. Selecting a workspace would be broader than selecting a
+task, and remains a different operation this service does not have.
 
 ### 6.4 A claim is recorded and proposed by the product, but not verified by it
 
@@ -962,7 +975,7 @@ Stated here because they were real and because the code flagged them itself:
 ### 6.13 A reviewer's change is observed; **why it was changed is not established**
 
 **The tree now holds a table of the reviewer's own prose.** ADR-0014's
-`revision_events` (`src/labcairn/db/models.py:1924` — `__tablename__ = "revision_events"`, written by the migration
+`revision_events` (`src/labcairn/db/models.py:1934` — `__tablename__ = "revision_events"`, written by the migration
 `migrations/versions/0017_revision_events.py`) stores one row per tracked
 change a Word document records: the text that changed, the address it
 changed at, the author and the date. **On the corpus that motivated it,
@@ -1026,9 +1039,9 @@ its evidence on the row.
 **That is a property of the schema and not a promise this document
 makes.** A response that is not `pending` cannot be reached without a
 decider and a non-empty evidence list
-(`src/labcairn/db/models.py:2580` — `name="response_links_a_judgement_needs_a_decider_and_its_evidence",`), and the vocabulary of what an
+(`src/labcairn/db/models.py:2590` — `name="response_links_a_judgement_needs_a_decider_and_its_evidence",`), and the vocabulary of what an
 assessment may rest on **has no member meaning "the change was accepted"**
-(`src/labcairn/db/models.py:2676` — `name="followup_assessments_basis_vocabulary",`) — because acceptance is a fact about the
+(`src/labcairn/db/models.py:2686` — `name="followup_assessments_basis_vocabulary",`) — because acceptance is a fact about the
 process and not about the science, and a product that recorded the
 advisor's correctness as a consequence of the student's change being kept
 would be claiming something it cannot know.

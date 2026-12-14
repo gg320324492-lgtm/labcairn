@@ -42,6 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from labcairn.application.context import ApplicationContext
+from labcairn.application.workspaces import ensure_workspace_for_project
 from labcairn.application.material_ingestion import ingest_material
 from labcairn.application.sources import list_sources
 from labcairn.db.migrations import upgrade_to_head
@@ -162,6 +163,9 @@ def _plant(db_path: Path, workspace: Path) -> ApplicationContext:
     ingest_material(context, now=MOMENT)
     source_id = _source_id_of(context, "manuscript.txt")
     second_source_id = _source_id_of(context, "manuscript-2.txt")
+    # The project's workspace_id is a key now; the demo names the workspace
+    # row it is about before the project cites it.
+    ensure_workspace_for_project(context, "ws-1", now=MOMENT)
     session.add(
         PaperProjectRow(
             project_id="proj-1",

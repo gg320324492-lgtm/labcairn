@@ -465,7 +465,17 @@ def test_the_migration_changes_no_event_and_adds_no_object(tmp_path: Path) -> No
     }
     assert not changed, f"the migration changed a table's row count: {changed}"
     added_tables = sorted(set(rows_after) - set(rows_before))
-    written = {table: rows_after[table] for table in added_tables if rows_after[table]}
+    # Revision 0043 is the one migration whose data step writes into the
+    # table it adds: a store that holds projects gets one ``workspaces`` row
+    # per distinct label they carry (and a store with none gets the default
+    # row), so the key the project holds names something. That is the
+    # documented backfill, not a write through a new object into the store's
+    # existing material; every other added table must still come up empty.
+    written = {
+        table: rows_after[table]
+        for table in added_tables
+        if rows_after[table] and table != "workspaces"
+    }
     assert not written, f"the migration wrote rows into a table it added: {written}"
     objects_after = _objects(db)
     removed = {

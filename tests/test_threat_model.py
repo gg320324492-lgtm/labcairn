@@ -1312,6 +1312,19 @@ def test_the_api_selects_a_task_and_the_document_says_so() -> None:
         "the selection route is not a POST, so the session guard does not cover it"
     )
     for route in routes:
+        if route.path == "/workspaces":
+            # The multi-project home's listing read (owner-decided 2026-12-14):
+            # addresses and project counts, scoped by the store. It names the
+            # groups the home draws; it selects nothing.
+            assert (route.methods or set()) <= {"GET", "HEAD"}, (
+                "the workspace listing must be a read, not a selection"
+            )
+            continue
+        assert not route.path.startswith("/workspaces/"), (
+            f"the API now has a workspace-addressed route at {route.path!r}; selecting "
+            f"or acting inside a workspace is broader than selecting a task, and the "
+            f"threat model must say so"
+        )
         assert "workspace" not in route.path, (
             f"the API now has a route at {route.path!r}; selecting a workspace is "
             f"broader than selecting a task, and the threat model must say so"
