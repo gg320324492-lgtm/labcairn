@@ -54,6 +54,7 @@ from labcairn.api.contracts import (
     ClaimBody,
     ClaimExtractionBody,
     CommentResponses,
+    ConversationApprovalUseBody,
     ConversationMessageBody,
     ConversationStartBody,
     DeliverableFileWire,
@@ -147,6 +148,11 @@ from labcairn.application import (
 )
 from labcairn.application.approvals import ApprovalRequest, ApprovalUse
 from labcairn.application.chain import read_issue_keys
+from labcairn.application.conversation_reply import (
+    ConversationReplyBackend,
+    conversation_reply_use,
+    reply_to_conversation,
+)
 from labcairn.application.home import (
     AgentConfiguration,
     ConversationListed,
@@ -155,6 +161,7 @@ from labcairn.application.home import (
     ConversationTurn,
     ProjectCard,
     agent_configuration,
+    conversation_model_choice,
     list_conversations,
     list_project_cards,
     read_conversation,
@@ -1542,14 +1549,22 @@ def post_conversation_message(
     body: ConversationMessageBody,
     current: Annotated[CurrentAccount | None, Depends(optional_account)],
 ) -> ConversationTurn:
-    """Record the reader's turn in a conversation.
+    """Record the reader's turn in a conversation, and answer it.
 
-    **The agent's reply is deferred, and the answer says so.** The product has
-    no conversation transport yet -- what may be sent, under what consent and
-    against what ceiling is the design's own open question -- so the turn is
-    kept and the response reports ``reply_deferred`` true with no agent
-    message. A send that invented a reply would claim a model answered when
-    nothing was asked.
+    **The reader's turn is recorded first, and it is kept whatever follows.**
+    The sentence was spoken; a refusal that dropped it would lose what the
+    reader said. The agent's turn is the reply path's to add, and a reply that
+    refused leaves the answer's ``agent_reply`` null, ``reply_deferred`` true
+    and ``reply_refusal`` naming the reason.
+
+    **The reply walks the gates the repository already has.** The turn
+    resolves its model through the registry (the body's ``model_id``, or the
+    model the conversation last spoke under), and the reply path spends the
+    ``model.request`` approval the body carried against the ``external_transmit``
+    grant an operator's record supplies for the conversation purpose. A
+    service with no conversation transport wired refuses
+    ``model_suggestion_no_provider``: the real provider path stays wired but
+    unexercised, and no reply is simulated.
 
     **The prompt the turn would carry is returned.** It is composed, not
     sent; the selected Skill's summary is part of it when the turn's
@@ -1563,7 +1578,7 @@ def post_conversation_message(
     uses is where a draft would become a proposal.
     """
     resolved = _resolve_model(request, body.model_id)
-    return send_conversation_message(
+    turn = send_conversation_message(
         context,
         conversation_id=conversation_id,
         text=body.text,
@@ -1571,6 +1586,120 @@ def post_conversation_message(
         model_provider=None if resolved is None else resolved.protocol.value,
         model_provider_model=None if resolved is None else resolved.model_id,
         organization_id=current.organization.organization_id if current is not None else None,
+    )
+    backend = cast(ConversationReplyBackend | None, request.app.state.conversation_reply)
+    try:
+        if backend is None:
+            raise ApplicationRefusedError(
+                ApplicationRefusal.MODEL_SUGGESTION_NO_PROVIDER,
+                "this service has no conversation transport wired, so there is "
+                "nothing to ask. A reply is refused rather than simulated: an "
+                "answer written here would be one no model gave.",
+            )
+        reply_model = (
+            resolved if resolved is not None else _conversation_model(request, context, turn)
+        )
+        if reply_model is None:
+            raise ApplicationRefusedError(
+                ApplicationRefusal.CONVERSATION_MODEL_NOT_CHOSEN,
+                "this turn names no model and the conversation has not spoken "
+                "under one, so there is no model to answer it. The home sends "
+                "the composer's model chip with every turn.",
+            )
+        if body.approval_id is None:
+            raise ApplicationRefusedError(
+                ApplicationRefusal.APPROVAL_MISSING,
+                "the turn carried no model.request approval, so nothing may be "
+                "sent. The reader's turn is recorded; a reply needs an approval "
+                "for this question.",
+            )
+        reply = reply_to_conversation(
+            context,
+            conversation_id=conversation_id,
+            model=reply_model,
+            prompt=turn.agent_prompt.text,
+            text=body.text,
+            approval_id=_parsed_approval_id(body.approval_id),
+            backend=backend,
+        )
+    except ApplicationRefusedError as refused:
+        return turn.model_copy(update={"reply_refusal": refused.reason.value})
+    return turn.model_copy(
+        update={"agent_reply": reply.message, "reply_deferred": False, "reply_refusal": None}
+    )
+
+
+def _conversation_model(
+    request: Request, context: ApplicationContext, turn: ConversationTurn
+) -> RegistryModel | None:
+    """The model a turn that named none answers under, or ``None``.
+
+    **The conversation's own last choice, resolved the way a body's was.** A
+    send that names no model speaks under the one the thread last registered;
+    an id this service cannot resolve refuses the reply with
+    ``conversation_model_unresolved`` rather than answering under a model the
+    reader did not choose.
+    """
+    chosen = conversation_model_choice(context, turn.conversation_id)
+    if chosen is None:
+        return None
+    registry = _registry(request)
+    if registry is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.CONVERSATION_MODEL_UNRESOLVED,
+            f"the conversation speaks under {chosen!r} and this service holds "
+            "no registry to resolve it.",
+        )
+    model = registry.get(chosen)
+    if model is None or not model.available:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.CONVERSATION_MODEL_UNRESOLVED,
+            f"the conversation speaks under {chosen!r}, which this service's "
+            "registry does not offer.",
+        )
+    return model
+
+
+@router.post(
+    "/conversations/{conversation_id}/approval-use",
+    response_model=ApprovalUseBody,
+    tags=["conversation"],
+)
+def post_conversation_approval_use(
+    request: Request,
+    context: Annotated[ApplicationContext, Depends(_context)],
+    conversation_id: str,
+    body: ConversationApprovalUseBody,
+) -> ApprovalUseBody:
+    """The arguments an approval for this turn's reply covers.
+
+    **A caller composes the question; this route answers what consent it
+    needs.** ``POST /approvals`` mints an approval from an ``ApprovalUse``'s
+    four fields, and a workbench that computed those fields itself would be a
+    second derivation — one the reply path then refuses, because the digest no
+    longer covers the bytes actually sent. This route is the one derivation,
+    exposed: it names the resource (the task's own area), the capability
+    (``model.request``) and the arguments (the prompt and the reader's words),
+    so an approval asked for through it is spent by the reply exactly as
+    derived.
+
+    **A conversation the store does not hold is refused**, in the layer's own
+    vocabulary, before anything is derived.
+    """
+    read_conversation(context, conversation_id)
+    model = _resolve_model(request, body.model_id)
+    if model is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.CONVERSATION_MODEL_NOT_CHOSEN,
+            "an approval covers a request to one model, and this body names none.",
+        )
+    use = conversation_reply_use(context, model=model, prompt=body.prompt, text=body.text)
+    return ApprovalUseBody(
+        capability=use.capability,
+        arguments=dict(use.arguments),
+        root_id=use.root_id,
+        resource_key=use.resource_key,
+        depends_on=use.depends_on,
     )
 
 

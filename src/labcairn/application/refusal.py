@@ -651,6 +651,17 @@ class ApplicationRefusal(StrEnum):
     #: This is a different reason from an unknown id because the remedy is
     #: different: choose another model rather than fix the identifier.
     REGISTRY_MODEL_UNAVAILABLE = "registry_model_unavailable"
+    # -- Phase 5.3: the conversation's reply --------------------------------- #
+    #: A send to a conversation that was opened or last spoken under a model,
+    #: when this service holds no registry to resolve that id. The reply is
+    #: refused rather than composed by a model the reader did not choose: a
+    #: substitute would be an answer from a model nobody named. The remedy is
+    #: the service's ``models.json``, not the reader's message.
+    CONVERSATION_MODEL_UNRESOLVED = "conversation_model_unresolved"
+    #: A send to a conversation that names no model at all. The home sends the
+    #: composer's model chip with every turn; a turn that names none is refused
+    #: rather than answered under a default the reader did not pick.
+    CONVERSATION_MODEL_NOT_CHOSEN = "conversation_model_not_chosen"
 
 
 class ApplicationRefusedError(RuntimeError):

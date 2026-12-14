@@ -1309,6 +1309,11 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         # propose-only by construction.
         "POST /conversations",
         "POST /conversations/{conversation_id}/messages",
+        # The reply's approval derivation (2026-12-14). It answers what a
+        # consent ask would cover for one turn's reply; it writes nothing,
+        # and it presents the token because every route of the conversation
+        # surface does.
+        "POST /conversations/{conversation_id}/approval-use",
         # The account system (Phase 5, workstream 5.1). Four of these are
         # the no-account routes a signed-out reader must be able to reach --
         # asking for a code, signing up with it, signing in, and resetting a

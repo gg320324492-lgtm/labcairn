@@ -982,6 +982,24 @@ class ConversationMessageBody(Result):
     text: str = Field(min_length=1)
     #: The registry id the reader picked, carried into this turn's record.
     model_id: str | None = Field(default=None, min_length=1)
+    #: The ``model.request`` approval this turn's reply is spent against.
+    #: **No approval is no reply**: the reply path refuses a turn that names
+    #: none, and the reader's turn is still recorded. Absent means no reply was
+    #: asked for, which is the refusal the answer reports.
+    approval_id: str | None = Field(default=None, min_length=1)
+
+
+class ConversationApprovalUseBody(Result):
+    """What one conversation turn's reply approval would cover.
+
+    The reply path derives the approval's arguments from the composed prompt,
+    the registry entry and the reader's words; this body carries the three so
+    the answer is the same derivation rather than a second spelling of it.
+    """
+
+    model_id: str = Field(min_length=1)
+    prompt: str = Field(min_length=1)
+    text: str = Field(min_length=1)
 
 
 __all__ = [
@@ -991,6 +1009,7 @@ __all__ = [
     "ApprovalUseBody",
     "ClaimBody",
     "CommentResponses",
+    "ConversationApprovalUseBody",
     "ConversationMessageBody",
     "ConversationStartBody",
     "DeliverableFileWire",
