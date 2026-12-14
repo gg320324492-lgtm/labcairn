@@ -3,9 +3,12 @@
 **Date:** 2026-12-14.
 **Type:** a dated acceptance record. Every number below was measured on this
 machine on 2026-12-14 with the command quoted beside it.
-**Tree:** branch `claude/angry-davinci-9b8b20`, a worktree over `f5906620`,
-which carries `main`'s `3ae0bb7f` plus the shard-anchor re-pin the squash
-merge made necessary. This record is committed with the work it describes.
+**Tree:** branch `claude/angry-davinci-9b8b20`, merged over `79c62d0f`
+(`origin/main` when the branch was brought up to date: the shard-anchor
+re-pin of `#303`, the Skill download-route moves of `#304` and `#305`, and
+`#306`–`#307`). This record is committed with the work it describes. The
+code anchors below were re-read against this tree after the base moved; the
+measurements were taken on the same tree.
 **Status:** measured, local evidence only at the time of writing. No push, no
 pull request and no CI run when this record was written; the delivery run that
 follows it is recorded in the pull request.
