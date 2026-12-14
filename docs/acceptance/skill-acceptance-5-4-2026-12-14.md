@@ -147,7 +147,11 @@ The owner decided on 2026-12-13 that distillation is operator-side and that
 user-facing distillation is closed for the trial. §5.4's first clause is
 therefore **the operator's to make true**, on the service, and not a control
 in the app. Making it true would need these steps, in this order; none of
-them was performed on this card:
+them was performed on this card. **This is the summary of the gap this
+measurement found; the formal procedure is
+`docs/plans/skill-curation-runbook-2026-12-14.md`, which reads each station
+against the product as it stands and names the tools that do not yet
+exist.**
 
 1. **Migrate the store to the head that carries the Skills tables.** The pilot
    store is at `0035`; it has to reach `0042`. In a hosted deployment the
