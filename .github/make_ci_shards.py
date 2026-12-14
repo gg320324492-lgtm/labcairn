@@ -424,6 +424,7 @@ def repair_protected_legs(
     partitions: dict[str, list[list[str]]],
     costs: dict[str, dict[str, float]],
     protected: dict[str, set[int]],
+    together: list[list[str]] | None = None,
 ) -> list[tuple[str, str, int, str]]:
     """Move every file outside every protected leg into one, by swapping.
 
@@ -441,13 +442,28 @@ def repair_protected_legs(
     protected leg for an unprotected one, and only a partner that is still
     protected on the other platform stays covered.
 
+    **A partner from a ``together`` group is not a candidate**, and neither
+    is a file that is itself one. Swapping a group member out of its leg puts
+    it where the rest of its group is not, and the group's shared process
+    would then be paid for in two shards — the cost the group exists to
+    avoid. Measured on 2026-12-14: the repair took `test_outsider_path.py`
+    out of Ubuntu shard 0 and split it from `test_outsider_claim_count.py`
+    in shard 7, and the group witness refused the partition this script had
+    just written.
+
     **The pair is chosen to keep the balance.** Among the partners whose
     measured cost is closest to the file's, the one whose leg would end up
     lightest is taken, so the repair spreads over the legs rather than piling
     onto one.
     """
+    # The shard lists hold repository-relative paths and the group holds bare
+    # file names, so both spellings are normalised: a set that never matches
+    # would let the repair split a group and say nothing.
+    grouped = {f"tests/{Path(name).name}" for group in (together or []) for name in group}
     swaps: list[tuple[str, str, int, str]] = []
     for name in files_outside_every_protected_leg(partitions, protected):
+        if name in grouped:
+            continue
         where = _locations(partitions)[name]
         best: tuple[tuple[float, float, str, int], str, int, str] | None = None
         for platform in PLATFORMS:
@@ -458,7 +474,7 @@ def repair_protected_legs(
             platform_loads = _loads(partitions[platform], platform_costs)
             for index in sorted(protected[platform]):
                 for partner in partitions[platform][index]:
-                    if partner == name:
+                    if partner == name or partner in grouped:
                         continue
                     partner_where = _locations(partitions)[partner]
                     # After the swap the partner sits in this platform's
@@ -671,7 +687,7 @@ def main() -> int:
         )
         swaps: list[tuple[str, str, int, str]] = []
     else:
-        swaps = repair_protected_legs(partitions, all_costs, protected)
+        swaps = repair_protected_legs(partitions, all_costs, protected, together)
         rebalance_protected_legs(partitions, all_costs, protected, together)
     for name, platform, index, partner in swaps:
         print(

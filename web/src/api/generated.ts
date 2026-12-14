@@ -1380,6 +1380,12 @@ export type SkillDetail = {
   prompt_summary: string[]
 }
 
+export type SkillDownload = {
+  format: string
+  exported_at: string
+  skill: SkillDetail
+}
+
 export type SkillProvenance = {
   source_kind: string
   source_count: number

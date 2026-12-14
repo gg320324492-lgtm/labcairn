@@ -122,30 +122,24 @@ on `main` is the measurement.
 
 ## 3. What a CI job costs
 
-The per-file costs in `.github/ci-shards.json` are runner measurements from
-run 49134210727, the eight-shard run on PR #295. The anchor is
-`2bf9335fd1517e62f3c4f389da426f5523e115cd`, the squash commit that carried
-the work into `main`: the run itself was on the branch head of PR #295, which
-the merge did not keep, and the branch's `src/` and `tests/` trees are
-identical to the squash commit's (the only differences are the four files
-that record the measurement). Summed over the five offline classes:
+The per-file costs in `.github/ci-shards.json` are runner measurements,
+anchored at `5474bb343894bc308e889fd10d6c7c9ff586c08d` (run 49134210727, the
+eight-shard run on PR #295). Summed over the
+five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 148.0 s | 388.6 s | 117.0 s | 699.6 s | 348.5 s | **1701.7 s ≈ 28.4 min** |
-| windows-latest | 173.1 s | 1087.1 s | 179.5 s | 1049.2 s | 497.4 s | **2986.3 s ≈ 49.8 min** |
+| ubuntu-latest | 153.4 s | 405.8 s | 122.6 s | 664.9 s | 308.0 s | **1654.7 s ≈ 27.6 min** |
+| windows-latest | 197.8 s | 1321.5 s | 231.7 s | 1260.1 s | 553.7 s | **3564.7 s ≈ 59.4 min** |
 
-**This table was re-measured on 2026-12-13 from run 49134210727.** The
-four hosted test files are in it; the partition was rebuilt by the
-generator and the `together` group and the balance were repaired by hand
-after it split them. These figures stand until a later run re-measures
-them. The totals moved **−13.7%** against the previous round, broadly and
-in the same direction across files the tree never touched — that is the
-runner's shape, not the tree's, and `remeasure_shards.py`'s drift report
-said so before the figures were carried forward.
+**This table was re-measured on 2026-12-14 from run 49196913558**, the
+first pull-request run on PR #297: the tree that run tested changed
+`tests/test_hosted_isolation.py`, and the drift witness requires the costs
+to belong to a tree that contains the change. Every figure above comes from
+that run's own `--durations=0` sections.
 
-The current pull-request wall clock is set by the slowest shard: about 373.3 s
-on Windows (6.2 min) and 212.7 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 445.6 s
+on Windows (7.4 min) and 206.9 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from

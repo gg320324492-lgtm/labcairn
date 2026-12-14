@@ -24,6 +24,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -808,7 +809,7 @@ def test_a_request_without_a_session_is_refused(api: Harness) -> None:
 def test_another_organizations_skill_is_answered_as_one_that_is_not_there(
     api: Harness, chain: ChainEnv, owner: dict[str, Any], other: dict[str, Any]
 ) -> None:
-    """The list, the detail and the selection all refuse, and none says why."""
+    """The list, the detail, the download and the selection all refuse, and none says why."""
     detail = _distil(api, owner["token"]).json()
     skill_id = detail["skill_id"]
 
@@ -818,6 +819,11 @@ def test_another_organizations_skill_is_answered_as_one_that_is_not_there(
     read = api.get(f"/skills/{skill_id}", session=other["token"])
     assert read.status_code == 403, read.text
     assert read.json()["reason"] == "skill_not_found"
+
+    downloaded = api.get(f"/skills/{skill_id}/download", session=other["token"])
+    assert downloaded.status_code == 403, downloaded.text
+    assert downloaded.json()["reason"] == "skill_not_found"
+    assert "content-disposition" not in downloaded.headers
 
     selected = api.put(
         "/review/round/skill",
@@ -831,6 +837,123 @@ def test_another_organizations_skill_is_answered_as_one_that_is_not_there(
     assert archived.status_code == 403, archived.text
     assert archived.json()["reason"] == "skill_not_found"
     assert _stored_selections(chain) == []
+
+
+# --------------------------------------------------------------------------- #
+# the download
+# --------------------------------------------------------------------------- #
+
+
+def test_a_download_is_the_detail_as_one_named_json_document(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """The file is the detail route's shape, in one document, under a name.
+
+    **Four properties, and each would pass a test that read only the status
+    code.** The content type says the bytes are JSON and that they are UTF-8;
+    the disposition says the name and that the browser writes them down
+    rather than opening them; the body is one document whose ``skill`` is
+    byte-for-byte what ``GET /skills/{id}`` answers; and the moment the
+    document says it was exported is the moment it was.
+
+    The comparison is between two HTTP answers and not between an answer and
+    the model it was built from, so a route that narrowed the detail — a
+    "download-shaped" view — would fail here.
+    """
+    detail = _distil(api, owner["token"]).json()
+
+    before = datetime.now(UTC)
+    response = api.get(f"/skills/{detail['skill_id']}/download", session=owner["token"])
+    after = datetime.now(UTC)
+    assert response.status_code == 200, response.text
+
+    assert response.headers["content-type"] == "application/json; charset=utf-8"
+    assert (
+        response.headers["content-disposition"]
+        == f'attachment; filename="{detail["display_name"]}-v{detail["version"]}.skill.json"'
+    )
+
+    document = response.json()
+    assert list(document) == ["format", "exported_at", "skill"]
+    assert document["format"] == "labcairn.skill/1"
+    settled = datetime.fromisoformat(document["exported_at"])
+    assert settled.tzinfo is not None and settled.utcoffset() == timedelta(0)
+    assert before <= settled <= after
+
+    read = api.get(f"/skills/{detail['skill_id']}", session=owner["token"])
+    assert read.status_code == 200, read.text
+    assert document["skill"] == read.json()
+    assert document["skill"]["distilled_by"] == owner["account_id"]
+    assert document["skill"]["distilled_by_display_name"] == owner["display_name"]
+
+
+def test_a_download_of_an_archived_skill_is_still_served(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """Archiving retires a style from selection; it does not take the file away.
+
+    A member who downloaded a skill before it was archived has the same
+    bytes afterwards, and a member downloading one the library still holds
+    gets them. The detail answers the archived skill too — the two routes
+    read one model — and the download says the same status the detail does.
+    """
+    detail = _distil(api, owner["token"]).json()
+    archived = api.post(f"/skills/{detail['skill_id']}/archive", {}, session=owner["token"])
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["status"] == "archived"
+
+    response = api.get(f"/skills/{detail['skill_id']}/download", session=owner["token"])
+    assert response.status_code == 200, response.text
+    assert response.json()["skill"] == archived.json()
+    assert response.json()["skill"]["status"] == "archived"
+
+
+@pytest.mark.parametrize(
+    ("session", "reason"),
+    [
+        (None, "session_missing"),
+        ("a session this service never issued", "session_invalid"),
+    ],
+)
+def test_a_download_without_a_usable_session_is_refused(
+    api: Harness, owner: dict[str, Any], session: str | None, reason: str
+) -> None:
+    """There is no organization an anonymous reader could be downloading from."""
+    skill_id = _distil(api, owner["token"]).json()["skill_id"]
+
+    response = api.get(f"/skills/{skill_id}/download", session=session)
+    assert response.status_code == 401, response.text
+    assert response.json()["reason"] == reason
+    assert "content-disposition" not in response.headers
+
+
+def test_a_download_without_the_service_token_is_refused_for_the_missing_session(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """A read needs no service token, and the account session is still required.
+
+    **``session_required`` is not among this route's answers, deliberately.**
+    The service token guards the routes that change something; a download
+    changes nothing, and the account session is what a library read is
+    scoped by. The contract's own list names the three session reasons a
+    client may have to quote, and on this route the two that can happen are
+    ``session_missing`` and ``session_invalid``.
+    """
+    skill_id = _distil(api, owner["token"]).json()["skill_id"]
+
+    response = api.client.get(f"/skills/{skill_id}/download")
+    assert response.status_code == 401, response.text
+    assert response.json()["reason"] == "session_missing"
+    assert "content-disposition" not in response.headers
+
+
+def test_a_download_of_an_id_the_organization_does_not_hold_is_not_there(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """The refusal is the detail's own, and it says only that the id is unknown."""
+    response = api.get("/skills/no-such-skill/download", session=owner["token"])
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "skill_not_found"
 
 
 # --------------------------------------------------------------------------- #
