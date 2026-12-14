@@ -157,7 +157,7 @@ def _backfill_workspaces() -> None:
     # The oldest project's label is the default workspace: it is the one the
     # seam already resolved to before this table existed, so its directory
     # stays the legacy one and no material moves.
-    default_label = connection.exec_driver_sql(
+    default_label: str = connection.exec_driver_sql(
         "SELECT workspace_id FROM paper_projects ORDER BY created_at, project_id LIMIT 1"
     ).scalar_one()
     for (workspace_id,) in rows:

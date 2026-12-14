@@ -167,9 +167,11 @@ def test_an_empty_workspace_can_be_deleted(hosted: HostedHarness) -> None:
     store = hosted.stores.store(hosted.first.organization_id)
     store.session.execute(delete(WorkspaceRow).where(WorkspaceRow.workspace_id == "empty-group"))
     store.session.commit()
-    remaining = store.session.scalars(
-        WorkspaceRow.__table__.select().where(WorkspaceRow.workspace_id == "empty-group")
-    ).all()
+    remaining: list[WorkspaceRow] = list(
+        store.session.scalars(
+            WorkspaceRow.__table__.select().where(WorkspaceRow.workspace_id == "empty-group")
+        ).all()
+    )
     assert remaining == []
 
 
