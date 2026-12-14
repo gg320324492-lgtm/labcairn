@@ -338,3 +338,23 @@ No claim about what was measured changed: the filenames were wrong, the
 measurement was not. `E:/labcairn-local/tmp/verify-20261214/shots/`
 holds the intermediate captures behind the same walk under their own
 names, and is unchanged.
+
+## 11. The Word-open question is answered (2026-12-14)
+
+**§7's third bullet is closed by the record
+`docs/acceptance/word-open-2026-12-14.md`.** The four exported bytes were
+recovered from the browser's in-progress download names, identified by
+SHA-256 against §6's walk log, and opened in the Microsoft Word installed on
+this machine (16.0.17932). Both drafts opened read-only with no error and
+with Word leaving them unmodified — no repair — and the marked draft drew
+its 9 tracked changes and its one comment, together with the round's own
+insertion and deletion. The clean draft drew the round's edit as accepted
+text and still carries the source manuscript's own 7 revisions and comment,
+which the seam did not touch.
+
+**The surviving export is the take after the one §6 reports.** The response
+table and quality report saved to disk name output version
+`pv-01a27281-b580-75`; the drafts are byte-identical across both takes
+(`2a48195b...` and `e08464be...`), so the drafts' reading covers both. The
+earlier take's two text deliverables survive only as the hashes in its own
+log, and its files were not on disk to open. §6's numbers are unchanged.

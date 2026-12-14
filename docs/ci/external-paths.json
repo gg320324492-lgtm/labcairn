@@ -324,6 +324,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/acceptance-shots-20261214/word-exports-20261214",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/word-open-2026-12-14.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/anchor-defect-20261119",
       "expectation": "present",
       "kind": "material",
@@ -5697,6 +5709,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/tmp/verify-20261214/logs/packaged-apply-walk-round.log",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/word-open-2026-12-14.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/tmp/verify-20261214/shots",
       "expectation": "present",
       "kind": "material",
@@ -5706,6 +5730,30 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/real-window-2026-12-14.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/verify-20261214/word-check",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/word-open-2026-12-14.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/verify-20261214/word-check/measure-word.ps1",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/word-open-2026-12-14.md"
       ]
     },
     {
