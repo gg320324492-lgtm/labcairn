@@ -123,20 +123,20 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `b994bacbcf7310ff31cb57c7ffa2c7f811c226c0` (run 49134210727, the
-eight-shard run on PR #295). Summed over the
+anchored at `51111aa5302ffbae826af5bb0cf5d5f580d76c42` (run 49206231959, the
+eight-shard run on PR #300). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 153.4 s | 405.8 s | 122.6 s | 664.9 s | 308.0 s | **1654.7 s ≈ 27.6 min** |
-| windows-latest | 197.8 s | 1321.5 s | 231.7 s | 1260.1 s | 553.7 s | **3564.7 s ≈ 59.4 min** |
+| ubuntu-latest | 129.4 s | 392.5 s | 110.4 s | 634.5 s | 314.7 s | **1581.4 s ≈ 26.4 min** |
+| windows-latest | 185.5 s | 1209.2 s | 180.3 s | 1201.7 s | 513.4 s | **3290.2 s ≈ 54.8 min** |
 
-**This table was re-measured on 2026-12-14 from run 49196913558**, the
-first pull-request run on PR #297: the tree that run tested changed
-`tests/test_hosted_isolation.py`, and the drift witness requires the costs
-to belong to a tree that contains the change. Every figure above comes from
-that run's own `--durations=0` sections.
+**This table was re-measured on 2026-12-14 from run 49206231959**, the
+first pull-request run on PR #300: the tree that run tested changed the
+shell rehearsals, the Han registries and the shard narration, and the drift
+witness requires the costs to belong to a tree that contains the change.
+Every figure above comes from that run's own `--durations=0` sections.
 
 The current pull-request wall clock is set by the slowest shard: about 445.6 s
 on Windows (7.4 min) and 206.9 s on Ubuntu, over eight shards per platform

@@ -134,8 +134,11 @@ try {
   const printed = await waitForLine(/mutation refused: 401 session_required \(sender origin (\S+)\)/)
   assert.equal(printed[1], origin, 'the guard report was accepted from a different sender origin')
 
+  // The surface grew a dev flag and the manuscript-import action (owner,
+  // 2026-12-12); what stays closed is the absence of any string value, which
+  // is the property the token check below holds.
   const bridgeKeys = await cdp.evaluate('Object.keys(window.labcairnShell).sort()')
-  assert.deepEqual(bridgeKeys, ['guard', 'status'], 'the native surface is not the two read-only getters')
+  assert.deepEqual(bridgeKeys, ['dev', 'guard', 'importManuscript', 'status'], 'the native surface is not the four declared members')
   const strings = await cdp.evaluate('Object.values(window.labcairnShell).filter((value) => typeof value === "string")')
   assert.deepEqual(strings, [], 'a native string value could carry a session token')
   const fetchedAgain = await cdp.evaluate(`fetch('/task/select', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"task_id":"00000000-0000-7000-8000-000000000000"}' }).then((response) => response.status)`)

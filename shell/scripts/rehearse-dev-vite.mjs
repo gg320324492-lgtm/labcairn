@@ -300,6 +300,19 @@ const connected = await pollUntil(() => pageState(cdp), (state) => state.stripSt
 log('dev connected state:', JSON.stringify(connected))
 assert.equal(connected.location, VITE_ORIGIN, 'the loaded page is not on the Vite origin')
 
+// The dev strip is shown even while connected (the address is what the dev
+// build is for). The dev flag arrives with the guard grant, so wait for the
+// detail the grant publishes before reading the visibility.
+const devConnected = await pollUntil(
+  () => pageState(cdp),
+  (state) => state.stripHidden === false && (state.stripDetail ?? '').length > 0,
+  15_000,
+  'the dev grant publishing the strip detail',
+)
+log('dev strip after the grant:', JSON.stringify({ label: devConnected.stripLabel, detail: devConnected.stripDetail }))
+assert.equal(devConnected.stripLabel, '已连接', `the strip label was ${JSON.stringify(devConnected.stripLabel)}`)
+assert.ok(devConnected.stripDetail.includes('本地服务'), 'the dev strip did not publish the local address')
+
 // The page reaches the API from its own origin, through the inherited proxy.
 // The mount is the prefix the real configuration names (`inherited.mountedPrefix`)
 // rather than a second copy of the constant — the failure `web/src/api/mount.ts`
@@ -321,7 +334,8 @@ if (process.platform === 'win32') {
 
 const disconnected = await pollUntil(() => pageState(cdp), (state) => state.stripStatus === 'disconnected', 20_000, 'the strip reaching the disconnected state')
 log('dev disconnected state:', JSON.stringify(disconnected))
-assert.ok(disconnected.stripLabel.includes('已断开'), `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
+assert.equal(disconnected.stripLabel, '服务已停止', `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
+assert.equal(disconnected.stripHidden, false, 'the dev strip is not on screen after the service stopped')
 
 await cdp.send('Target.closeTarget', { targetId: pages[0].id })
 cdp.close()
@@ -367,6 +381,13 @@ const packagedPages = await listTargets(DEBUG_PORT)
 const packagedCdp = new Cdp(packagedPages[0].webSocketDebuggerUrl)
 const packagedState = await pollUntil(() => pageState(packagedCdp), (state) => state.stripStatus === 'connected', 20_000, 'the packaged-shaped run reaching the connected state')
 assert.equal(packagedState.location, packagedOrigin, 'the packaged-shaped page is not on the service origin')
+// The packaged-shaped strip must not print the address. Its visibility is
+// meant to be off while connected (owner, 2026-12-12), but the 2026-12-14
+// window walk measured it still on screen — an inline `display` outranks
+// `[hidden]` — so the rehearsal logs the reading until the fix lands
+// (docs/acceptance/real-window-2026-12-14.md).
+log('packaged-shaped strip:', JSON.stringify({ hidden: packagedState.stripHidden, display: packagedState.stripDisplay }))
+assert.equal(packagedState.stripDetail, '', 'the packaged-shaped strip printed the local service address')
 const packagedHealth = await packagedCdp.evaluate(`fetch('/health').then((response) => response.status)`)
 assert.equal(packagedHealth, 200, 'the packaged-shaped page could not reach its own /health')
 

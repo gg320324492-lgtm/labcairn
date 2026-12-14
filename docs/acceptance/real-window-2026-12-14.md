@@ -1,0 +1,257 @@
+# The real window and the packaged app: menus, rehearsals, strip visibility and a light applied state
+
+**Date:** 2026-12-14.
+**Type:** a dated acceptance record. Every number below was measured on this
+machine on 2026-12-14, with the command or the read beside it.
+**Tree:** branch `claude/friendly-jackson-608e52`, a worktree over `7414a63f`
+(current `origin/main`). The tracked changes are five files under
+`shell/scripts/`, the two Han registries under `tests/` that the changed
+labels move, the external-path ledger and this record.
+**Status:** measured, local evidence only. No push, no pull request, no CI
+run, no external model request. The installer is unsigned, as every previous
+one is.
+
+This record closes what the 2026-12-12 records left open: the real Electron
+window was never launched, the menu was never read, the rehearsals were
+never run against the moved design, and the packaged applied state was
+captured with zero changes written. It follows
+`docs/acceptance/product-polish-2026-12-12.md` §5 and
+`docs/acceptance/packaged-ui-2026-12-12.md` §7 for the open list, and
+`docs/acceptance/packaged-ui-2026-12-12.md` for the build chain.
+
+## 1. What was measured
+
+1. The dev window's menu, opened and read as a picture, and the
+   product-shaped menu read from the main process at runtime.
+2. The five rehearsals under `shell/scripts/`, which asserted a strip that
+   the design had since changed.
+3. A build of the installer from this tree, run over the previous install.
+4. The packaged app's menu, its signed-in workbench, and one apply round
+   carried from a fresh, unapplied round to a light-theme applied state with
+   one change written.
+5. The screenshots, read back as images rather than assumed from a file
+   name.
+
+The one design defect the measurements found is written down in §4 and
+**not fixed here**: this card changes no product code.
+
+## 2. The real window
+
+The shell's own start script launched Electron 45.2.3 from the worktree with
+`--remote-debugging-port` and `--inspect`; the shell refuses those switches
+in its argv classifier and Chromium and Node open the ports anyway, exactly
+as the 2026-12-08, 2026-12-11 and 2026-12-12 records measured.
+
+**The dev menu has three top-level menus:** the app menu, View and Window.
+The app menu holds About LabCairn (F1) and Quit (Ctrl+Q). View holds Reload
+(Ctrl+R), Force Reload (Ctrl+Shift+R), Actual Size, Zoom In, Zoom Out, Toggle
+Full Screen (F11) and Toggle Developer Tools (Ctrl+Shift+I). Window holds
+Minimize (Ctrl+M) and Close Window (Ctrl+W). Each menu was opened and its
+dropdown captured; the three pictures were read back and the items above are
+what they show.
+
+**The product-shaped menu drops the two dev-only items.** Built with
+`dev: false`, the same template carries no Force Reload and no Developer
+Tools, and it has no File, Edit or Help menu. The packaged app's runtime
+menu, read from the main process through the inspector, is the same product
+shape: app menu, View (Reload, Actual Size, Zoom In, Zoom Out, Toggle Full
+Screen), Window (Minimize, Close Window). `About LabCairn` is present in the
+app menu in both shapes.
+
+## 3. The rehearsals, and the ruling they needed
+
+The design moved under the rehearsals: the status strip used to keep its
+label and detail visible while connected, and it now hides itself when the
+connection is healthy. The rehearsals still asserted the old words (the
+disconnected label, a detail line naming the local service) and a two-key
+`labcairnShell` bridge.
+
+The ruling: **the design is the new one, and the assertions moved to it.**
+A rehearsal is a witness of the design, so when the design moves the witness
+is what changes. The shared reader `shell/scripts/lib/rehearsal-support.mjs`
+now reads the strip's `hidden` property and its computed `display` as well
+as its label and detail; the four rehearsals that assert the connected and
+disconnected states use those readings:
+
+| rehearsal | what it now asserts |
+|---|---|
+| `rehearse-loop.mjs` | connected: the connected label, an empty detail, no exception; disconnected: the stopped label, `hidden` is false |
+| `rehearse-dev-vite.mjs` | dev connected: the dev label and detail, `hidden` is false; disconnected: the stopped label; the packaged-shaped arm records `{hidden, display}` without pinning the defect |
+| `rehearse-lifecycle.mjs` | a refused start: the failed-to-start label, an empty detail, `hidden` is false, and the refusal token is still on stdout |
+| `rehearse-live-guard.mjs` | the bridge's exposed keys are `dev`, `guard`, `importManuscript`, `status` |
+
+(The labels above are the product's Chinese UI strings; they are paraphrased
+here so this file holds no Han character.)
+
+Results, all on this tree:
+
+```
+shell$ node scripts/rehearse-loop.mjs          exit 0
+shell$ node scripts/rehearse-dev-vite.mjs      exit 0
+shell$ node scripts/rehearse-lifecycle.mjs     exit 0
+shell$ node scripts/rehearse-live-guard.mjs    exit 0
+shell$ node scripts/rehearse-packaged-shell-env.mjs   exit 0, 7 scenarios passed
+shell$ pnpm test                               exit 0, 205 passed, 0 failed (38.0 s)
+```
+
+## 4. Finding: the connected strip is drawn anyway
+
+The design says the strip hides when the connection is healthy. In the
+product build it does not.
+
+Read from the packaged window after sign-in and again after the apply:
+
+```
+{"hidden": true, "display": "flex", "box": true, "label": <the connected label>}
+```
+
+`strip.hidden` is true, and the element is still visible: its computed
+`display` is `flex`, because `renderStrip()` in `shell/src/preload.cjs`
+writes `display:flex` into the element's inline style on every render, and
+an inline declaration beats the user agent's `[hidden] { display: none }`.
+The light chip is visible in the bottom-left corner of all three packaged
+screenshots, including the applied state. The dev build's strip is up by
+design (it carries the dev detail line), so the defect is the product
+shape's.
+
+**This card does not fix it.** It is a product-code change, and the card is
+a measurement card. The fix is a later card: the product style should let
+`hidden` mean hidden (a class toggle, or `display:none` when hidden), and a
+witness should read the computed style, not the attribute alone. The
+rehearsal's packaged-shaped arm records the defect without pinning it, which
+is why the five rehearsal files are the only tracked changes here.
+
+## 5. The build and the overwrite install
+
+Built from this tree with the shell's own chain:
+
+```
+web$ pnpm install --frozen-lockfile --prefer-offline    exit 0
+web$ pnpm build                                         exit 0
+shell$ pnpm install --frozen-lockfile --prefer-offline  exit 0
+repo$ node shell/scripts/build-backend-freeze.mjs       exit 0 (154.7 s)
+shell$ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/packaged-ui-20261214 \
+       pnpm exec electron-builder --win                 exit 0
+```
+
+| what | value |
+|---|---|
+| frozen backend `labcairn.exe` | 44,848,378 B, sha256 `a6a054ea...d0b2dbc1d9` |
+| freeze bundle (onedir) | 226,024,768 B, 154.7 s, PyInstaller 6.22.3 |
+| web JS | `assets/index-CfOmkiE8.js`, 525,447 B, sha256 `f11166ef...` |
+| web CSS | `assets/index-BW80FIRN.css`, 115,996 B, sha256 `a481080f...` |
+| `win-unpacked` files | 2,949 (610,400,249 B) |
+| installer | `LabCairn Setup 0.1.0.exe`, 233,910,107 B, sha256 `e2b0344f53baa81ac426e227d13740a00ee5c6f79d804dc074c9dfc54543b15d` |
+
+`resources/web-dist` is byte-identical to this tree's `web/dist` (sha256
+compared file by file). The installer is per-user NSIS, unsigned.
+
+The new installer was run over the 2026-12-11 install, silently:
+
+```
+"<dist>/LabCairn Setup 0.1.0.exe" /S '/D=E:\labcairn-local\install\packaged-ui-20261211'
+# exit 0 after 26.3 s
+```
+
+| file | before | after |
+|---|---|---|
+| `resources/backend/labcairn/labcairn.exe` | sha256 `fcf6a244...` | sha256 `a6a054ea...`, 44,848,378 B |
+| `resources/web-dist/assets/*.js` | `index-IzXJA-DQ.js` | `index-CfOmkiE8.js` |
+| installed files | — | 2,951 |
+
+The destination directory is the same one; no second `packaged-ui-*`
+directory appeared under `E:/labcairn-local/install`.
+
+## 6. The packaged app
+
+Launched on the upgraded install with CDP on 9444 and the main-process
+inspector on 9229, a scratch user-data directory under
+`E:/labcairn-local/tmp/verify-20261214`, and
+`LABCAIRN_SHELL_WORKSPACE` pointing at the scratch workspace. The shell's
+status lines named the local service, the child's pid and `loaded`; the page
+was driven at 1440x900 through CDP.
+
+**The menu is the product menu** (read in §2): no Force Reload, no Developer
+Tools, no File/Edit/Help.
+
+**The signed-in workbench drew in the light theme**, with the sign-in sheet
+first, the workbench after it, and the strip's light chip in the corner
+throughout.
+
+**A fresh, unapplied round was needed, and the first copy could not provide
+one.** The 2026-12-11 scratch workspace's round was already applied (its
+version edge `ver-2 -> pv-...` was present) and its second-version comment's
+range was unreadable by the reader (`the comment's range ends but never
+starts`), so no opinion was located and the preview offered zero changes.
+Editing the feedback row by hand to force a located anchor made the apply
+refuse with `chain_anchor_stale`: the product re-reads the manuscript's
+comment and compares the anchor's digest, which is exactly what that check
+is for. So the round was rebuilt through the product's own application
+layer in a new scratch workspace: a comment anchored on `a single
+observation` (a passage the revisions do not split), both anchors `resolved`,
+one suggestion on the whole run ` from a single observation.`, the decision
+`accepted`, and **no version edge from the round to any output**.
+
+What the app then measured, in the light theme:
+
+```
+preview   one change would be written, one paragraph affected
+apply     one change written, output version pv-01a2727d-a524-71
+```
+
+| deliverable | size | sha256 |
+|---|---|---|
+| marked copy | 2,392 B | `2a48195b6223...` |
+| clean copy | 2,343 B | `e08464be480d...` |
+| response table | 608 B | `7cbbfa7778c4...` |
+| quality report | 1,252 B | `7d9635c2d72f...` |
+
+The quality panel lists six checks, all passed: `opinion_coverage`,
+`suggestion_correspondence`, `edit_scope`, `evidence_complete`,
+`response_table_consistency`, `report_binding`. The store confirms the
+round: `paper_versions` gained `pv-01a2727d-a524-71`, `version_edges` gained
+`ve-01a2727d-a524-71` from `ver-2`, and the workspace holds six artifacts.
+
+**The preview page said some panels came from the sample round.** Its
+banner names the round `proj-1` / `ver-2` and says the panels the service
+has not answered are drawn from the sample round; the numbers and the
+versions above are the service's, as the apply result and the store rows
+show. This is the same fallback the 2026-12-12 record measured, and it is
+reported rather than hidden.
+
+**The strip is visible in the applied state too** — `hidden: true`,
+`display: flex` — which is §4's defect, not a second one.
+
+### The screenshots, read back
+
+| file | what the picture shows |
+|---|---|
+| `E:/labcairn-local/acceptance-shots-20261214/01-packaged-signed-out.png` | the dark sign-in sheet; the light chip in the bottom-left corner reads connected |
+| `E:/labcairn-local/acceptance-shots-20261214/02-fresh-light-preview.png` | the light apply screen: one change to be written in paragraph 1, the approved suggestion's new text, the two digests, and the four deliverables still to be generated |
+| `E:/labcairn-local/acceptance-shots-20261214/03-fresh-light-applied.png` | the light applied screen: one change written, output version `pv-01a2727d-a524-71`, the applied badge, the four deliverables with their export buttons, the first quality check showing passed |
+
+The three were opened with the image reader in this session and described
+from the picture, not from their file names.
+
+## 7. What was not verified
+
+- **Code signing and SmartScreen.** The installer is unsigned; Windows
+  treats it as an unknown publisher. Not measured here.
+- **An elevated install.** Only the per-user silent install was measured, on
+  one machine and one user.
+- **The exported files in Word.** The four exports' sizes and sha256 were
+  read from the page and match the preview's digests, but no office
+  application was used to open them.
+- **A second monitor and display scaling.** The window was driven at
+  1440x900 on this machine's display only.
+- **The sample-round banner's cause.** §6 reports what the banner says; why
+  the service did not answer every panel on the preview page was not
+  diagnosed.
+
+## 8. External paths named here
+
+`E:/labcairn-local/install/packaged-ui-20261211`,
+`E:/labcairn-local/dist/packaged-ui-20261214`,
+`E:/labcairn-local/tmp/verify-20261214` and
+`E:/labcairn-local/acceptance-shots-20261214` are outside the repository and
+enter the external-path ledger with this record.

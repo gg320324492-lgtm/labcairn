@@ -11971,11 +11971,21 @@
    ]
   },
   "shell/scripts/rehearse-dev-vite.mjs": {
-   "reason": "the disconnected label the rehearsal reads back from the strip",
+   "reason": "the labels the rehearsal reads back from the strip",
    "runs": [
     [
-     "1f0ac6953e0411c0",
+     "5be0323e8adcaeae",
      3,
+     "product-vocabulary"
+    ],
+    [
+     "2fbee191632d47c5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "e96762d0997e3bb5",
+     5,
      "product-vocabulary"
     ]
    ]
@@ -11984,11 +11994,6 @@
    "reason": "the refused label the rehearsal reads back from the strip",
    "runs": [
     [
-     "136de7a8c46fc803",
-     2,
-     "product-vocabulary"
-    ],
-    [
      "018aea82cecb92a5",
      6,
      "product-vocabulary"
@@ -11996,11 +12001,16 @@
    ]
   },
   "shell/scripts/rehearse-loop.mjs": {
-   "reason": "the disconnected label the rehearsal reads back from the strip",
+   "reason": "the labels the rehearsal reads back from the strip",
    "runs": [
     [
-     "1f0ac6953e0411c0",
+     "5be0323e8adcaeae",
      3,
+     "product-vocabulary"
+    ],
+    [
+     "e96762d0997e3bb5",
+     5,
      "product-vocabulary"
     ]
    ]
