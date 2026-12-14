@@ -64,7 +64,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from feedback_chain_fixtures import ChainEnv, a_comment, build_chain
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
@@ -178,6 +178,7 @@ def _second_project(context: ApplicationContext, project_id: str) -> None:
     test's own transaction.
     """
     session = context.store.session
+    ensure_workspace(session, "ws-2")
     session.add(
         PaperProjectRow(
             project_id=project_id,

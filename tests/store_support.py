@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from labcairn.core.ids import (
@@ -35,6 +35,7 @@ from labcairn.core.ids import (
     TaskId,
     new_id,
 )
+from labcairn.db.models import WorkspaceRow
 from labcairn.db.repository import Clock, TaskStore
 from labcairn.db.session import create_db_engine, create_session_factory
 from labcairn.material import ingest_bytes
@@ -65,6 +66,49 @@ STABLE_HASH = hashlib.sha256(b"labcairn-store-test").hexdigest()
 def other_hash(seed: str) -> str:
     """A second stable hash, for tests that need two distinct ones."""
     return hashlib.sha256(seed.encode()).hexdigest()
+
+
+def ensure_workspace(
+    session: Session,
+    workspace_id: str,
+    *,
+    title: str | None = None,
+    root_dir: str = "workspace",
+) -> WorkspaceRow | None:
+    """Make ``workspace_id`` name a row, returning it.
+
+    A project's ``workspace_id`` is a foreign key now, so a test that writes
+    a project row directly — the store tests do, deliberately, because the
+    product's writer for some of these rows lives above them — first needs
+    the workspace the row names. The helper is idempotent so a fixture and a
+    test may both call it.
+
+    **A store that predates revision 0043 has no ``workspaces`` table and no
+    key on the project's ``workspace_id``.** The legacy-row witnesses stage
+    against such a store on purpose, so the helper returns ``None`` there
+    rather than failing: on that schema the label was never a key, and there
+    is nothing to name.
+    """
+    # The same connection the session already holds: an inspector opened on
+    # the engine would want a second connection, and every transaction here
+    # takes the write lock at BEGIN, so that second connection waits on this
+    # one until SQLite reports the database as locked.
+    if not inspect(session.connection()).has_table("workspaces"):
+        return None
+    existing = session.scalar(select(WorkspaceRow).where(WorkspaceRow.workspace_id == workspace_id))
+    if existing is not None:
+        return existing
+    row = WorkspaceRow(
+        workspace_id=workspace_id,
+        organization_id="local",
+        owner_account_id=None,
+        title=title or workspace_id,
+        root_dir=root_dir,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    session.add(row)
+    session.flush()
+    return row
 
 
 # --------------------------------------------------------------------------- #

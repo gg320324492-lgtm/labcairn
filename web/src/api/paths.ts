@@ -115,6 +115,8 @@ export const API_PATHS = {
   roundSkill: '/review/round/skill',
   /** Every paper project as the home's project list draws it. */
   projectCards: '/projects/cards',
+  /** The signed-in organization's workspaces: the home's group headings. */
+  workspaces: '/workspaces',
 
   /** Whether the workspace configures a model a conversation can talk to. */
   agentConfiguration: '/agent/configuration',
@@ -259,25 +261,6 @@ export const APPROVAL_GRANT_PATH = '/approvals/{approval_id}/grant'
  * superseded and kept, and the service's answer is what the panel shows.
  */
 export const PROPOSAL_ACCEPT_PATH = '/records/{evidence_id}/accept'
-
-/**
- * The signed-in organization's workspaces: addresses and project counts.
- *
- * **A declared path, not a served one yet.** The design
- * (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md` §4.2,
- * owner-decided 2026-12-14) gives the route `GET /workspaces`; the backend
- * card serves it. The home reads it through `listWorkspaces` and falls back
- * to the cards' own `workspace_id` when the route is absent, so the page
- * draws the one workspace today's service implies and one group per
- * workspace once the route lands — with no frontend change to make.
- *
- * **Why it is not in `API_PATHS`.** The drift check (`api/paths.test.ts`)
- * asks every `API_PATHS` value be a route the service declares. This one is
- * not declared yet, so it is named here, beside the table, and left out of
- * the comparison on purpose. The backend card that serves it moves it into
- * `API_PATHS` and the drift check begins to hold it.
- */
-export const PLANNED_WORKSPACES_PATH = '/workspaces'
 
 /**
  * The path of one artefact's bytes.

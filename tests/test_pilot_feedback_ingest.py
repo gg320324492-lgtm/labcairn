@@ -41,7 +41,7 @@ from child_encoding import (
     python_child_environment,
 )
 from sqlalchemy import select
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.core.ids import new_id
@@ -106,6 +106,7 @@ def _seed_project(env: StoreEnv, project_id: str = "proj-1") -> None:
     does not hold -- so the happy path needs one row that is not the
     tool's own concern to create.
     """
+    ensure_workspace(env.session, "ws-1")
     env.session.add(
         PaperProjectRow(
             project_id=project_id,

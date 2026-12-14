@@ -32,6 +32,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from docx_fixtures import Comment, Fixture, write_fixture
+from store_support import ensure_workspace
 
 from labcairn.application.context import ApplicationContext
 from labcairn.application.papers import ProjectRequest, record_project
@@ -251,6 +252,7 @@ def build_binding_fixture(env_store: TaskStore, workspace_root: Path) -> Binding
     # table does not hold yet is a reference to nothing — the same refusal the
     # version-store witnesses hold.
     _grant(bookkeeping, project_id)
+    ensure_workspace(bookkeeping.store.session, "ws-binding")
     record_project(
         bookkeeping,
         ProjectRequest(

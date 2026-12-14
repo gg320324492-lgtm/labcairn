@@ -55,7 +55,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy import text as sql_text
 from sqlalchemy.exc import IntegrityError
-from store_support import StoreEnv, make_source_id
+from store_support import StoreEnv, ensure_workspace, make_source_id
 from store_support import env as _shared_env
 from test_analysis_report_render import (
     _read_docx,
@@ -367,6 +367,11 @@ _ALLOWED_STORE_READERS = frozenset(
         # the policy on every version before it reads the first one, and no
         # other operation here reads material.
         "labcairn.application.skill_library",
+        # The multi-project home's workspaces: the read the home's groups
+        # are drawn from and the CLI-first write that makes a workspace. It
+        # reads and writes only the ``workspaces`` rows and the grouped
+        # project count; no material read passes through it.
+        "labcairn.application.workspaces",
         "labcairn.skill_library.models",
         # The account system's own boundary: organizations, accounts,
         # memberships, invitations, verification codes and sessions. It
@@ -3868,6 +3873,7 @@ def test_the_layer_refuses_a_version_that_belongs_to_another_project(
     unknown.
     """
     session = mentor_chain.context.store.session
+    ensure_workspace(session, "ws-1")
     session.add(
         PaperProjectRow(
             project_id="proj-other",

@@ -14,7 +14,8 @@ The commands — ``init``, ``doctor``, ``serve``,
 ``task approval-request/approval-grant``,
 ``sources inspect/ingest/addresses/remove``, ``artifacts list``,
 ``guidance rule-confirm``, ``roles run``,
-``papers grant-add/project-add/version-add/feedback-record``, ``suggest``,
+``papers grant-add/project-add/version-add/feedback-record``,
+``workspaces create``, ``suggest``,
 ``hosted adopt``, ``skills compare/verify/batch-check``
 — and the plumbing they share:
 

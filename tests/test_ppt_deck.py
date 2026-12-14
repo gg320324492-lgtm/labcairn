@@ -45,7 +45,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
@@ -396,6 +396,7 @@ def _build_env(env: StoreEnv, tmp_path: Path, *, policy: PermissionPolicy) -> De
     )
     ingest_material(context, now=MOMENT)
     session = store.session
+    ensure_workspace(session, "ws-deck")
     session.add(
         PaperProjectRow(
             project_id="proj-deck",
