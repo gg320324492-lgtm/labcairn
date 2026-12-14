@@ -21,10 +21,16 @@ layer changed.
 | **Output** | `labcairn.application.model_request.ModelInvocation`: `answer` (the model's text), `provider` and `model` (the two halves the layer joins into `created_by_id = "<provider>:<model>"`), `exchanges` (the provider layer's wire records — digests and counts, never text), `credential_fingerprint` (never the value), and `structured` (the model's answer as a JSON object, or `None`). |
 | **Judged by the layer, not the seam** | the layer decodes `structured` against `ExtractedClaimModel` (`text`, `quote`) and refuses `claim_extraction_not_grounded` when the quotation is not in the stored material. The seam never decides that a model's words are grounded. |
 
-The seam is `labcairn/providers/extraction_seam.py`:
+The seam is `labcairn/hosted/extraction.py`:
 `extraction_backend_for(context)` returns a `ClaimExtractionBackend` or
 `None`; `build_extraction_transport` builds the gated pydantic-ai adapter
-behind it. The hosted assembly's factory
+behind it. **It lives in `labcairn.hosted`, not in `labcairn.providers`**:
+ADR-0006 keeps the provider namespace free of the permission layer (the
+decision crosses that boundary as a caller-supplied object, never as an
+import), and the seam builds and reads `Grant` values, so it belongs to the
+hosted assembly. `tests/test_capability_namespaces.py` is what holds that —
+the first draft of this card put the seam in `providers/` and that witness
+caught it. The hosted assembly's factory
 (`labcairn/cli/commands.py::_claim_extraction_backend`) calls it, so the
 route `POST /claims/extract` resolves a backend per request over the
 caller's tenant context.
@@ -70,10 +76,12 @@ One workspace file — `providers.json`, next to `providers` and
   *name* of the environment variable (`credential_env`) or a path
   (`credential_file`); the value lives in the deployment's environment or a
   file outside the checkout. Nothing in this repository records a key.
-* **The record is the grant.** `transmit_grant` turns it into the
-  `external_transmit` / `transmit` grant row the permission layer reads, with
-  the id prefix `grant-claim-extraction` so an extraction grant never
-  collides with the suggestion loop's for the same subject.
+* **The record is the grant.** `labcairn.application.approvals.
+  transmit_grant_from_record` turns it into the `external_transmit` /
+  `transmit` grant row the permission layer reads, with the id prefix
+  `grant-claim-extraction` so an extraction grant never collides with the
+  suggestion loop's for the same subject. The reader in `providers/` returns
+  the record only; the grant is built in the layer that owns consent.
 * **Opt-in by field, not by flag.** Absence is the off switch: no file, no
   `claim_extraction` record, or a required field still carrying
   `TBD by owner` leaves the service up and the route refusing.
@@ -88,11 +96,11 @@ One workspace file — `providers.json`, next to `providers` and
 Before this card the configured path did not exist on the hosted service;
 the only witnesses of it were the in-process `send=` injection in
 `tests/test_api.py`. The witness of the *wiring* is now
-`tests/test_extraction_seam.py` (9 tests), over real `providers.json` files
+`tests/test_hosted_extraction.py` (9 tests), over real `providers.json` files
 and the fixture transport in `tests/extraction_fixtures.py` — **tests only**,
 no socket, no key spent.
 
-The fixture replaces `extraction_seam.build_extraction_transport`; the
+The fixture replaces `labcairn.hosted.extraction.build_extraction_transport`; the
 record reader, provider lookup, credential load and grant build run
 unchanged, so a green witness exercises every step that decides *whether* to
 ask.
@@ -104,7 +112,7 @@ per run.
 
 | Command | Exit | Result |
 | --- | --- | --- |
-| `pytest -q tests/test_extraction_seam.py` | 0 | 9 passed |
+| `pytest -q tests/test_hosted_extraction.py` | 0 | 9 passed |
 | `pytest -q tests/test_provider_redaction.py` | 0 | 28 passed |
 | `pytest -q tests/test_api.py tests/test_api_refusal_words.py` | 0 | 114 passed, 1 skipped (POSIX permission bits) |
 | `pytest -q tests/test_service_model_wiring.py tests/test_cli_suggest.py tests/test_provider_ceiling.py tests/test_model_registry_api.py tests/test_hosted_cli.py tests/test_hosted_isolation.py tests/test_service_launch.py tests/test_cli_serve_seam.py` | 0 | 128 passed |
@@ -124,11 +132,18 @@ byte-for-byte (the harness lives outside the repository):
 | `extraction_invocation` drops `structured` | `test_a_filled_record_wires_a_backend_and_the_extraction_lands` | red |
 | the backend forgets `capabilities=transport.capabilities()` | 2 witnesses | red |
 
-The redaction witness `test_reveal_call_sites_are_exhaustive` initially went
-red on the new `extraction_seam.py` site; it was **updated deliberately** to
-name both sites, with the reason each exists (factory = the one place the
-value can reach a wire; seam = a scrubber that removes it from a log), rather
-than loosened.
+**Two CI failures the first push found, and what they changed.** The `lint`
+job refused the partition because the new test file sat in shards 6–7, which
+are not yet in branch protection's required set (`pending_protection_addi-
+tions` in `docs/ci/required-checks-reading.json`); it was moved into protected
+shards 4 (Ubuntu) and 5 (Windows). `tests/test_capability_namespaces.py`
+refused the seam's original home in `labcairn.providers` — the ADR-0006
+boundary — so the seam moved to `labcairn.hosted.extraction` and the grant
+builder moved to `labcairn.application.approvals`. After the move the
+`test_reveal_call_sites_are_exhaustive` witness is **unchanged**: the seam's
+scrubber is no longer in `providers/`, so the one provider-factory site the
+witness names is again the only one. Both failures are witnesses doing their
+job, not obstacles.
 
 ## 5. What the owner must supply for the real provider
 
@@ -155,7 +170,7 @@ than loosened.
   context (`account_context`) reaches `extraction_backend_for` over the
   tenant's own workspace root; that was not driven end to end against a
   running hosted service.
-* **The shard costs for `tests/test_extraction_seam.py` are unmeasured**
+* **The shard costs for `tests/test_hosted_extraction.py` are unmeasured**
   (`0.0`, recorded as unmeasured in `.github/ci-shards.json`), and the file
   is placed in both platforms' longest shard until a runner's durations
   supply the real number (`python .github/remeasure_shards.py <run-id>`).
@@ -165,17 +180,20 @@ than loosened.
 
 ## 7. Files
 
-* `src/labcairn/providers/extraction_seam.py` — new: the interface, the
+* `src/labcairn/hosted/extraction.py` — new: the interface, the
   configuration point, the transport and the invocation builder.
-* `src/labcairn/providers/authorisation.py` — `CLAIM_EXTRACTION_KEY`,
-  `read_claim_extraction_record`, and the shared `transmit_grant`
-  (the CLI's `_suggestion_grant` now delegates to it, same behaviour).
+* `src/labcairn/providers/authorisation.py` — `CLAIM_EXTRACTION_KEY` and
+  `read_claim_extraction_record`; the reader still returns a record and
+  nothing from the permission layer.
+* `src/labcairn/application/approvals.py` — `transmit_grant_from_record`,
+  the shared grant builder both features use (the CLI's `_suggestion_grant`
+  delegates to it, same behaviour).
 * `src/labcairn/cli/commands.py` — `_claim_extraction_backend` reads the
   seam instead of returning `None`.
 * `tests/extraction_fixtures.py` — the fixture provider, tests only.
-* `tests/test_extraction_seam.py` — the configured and unconfigured
+* `tests/test_hosted_extraction.py` — the configured and unconfigured
   witnesses.
-* `tests/test_provider_redaction.py` — the reveal-site witness names the
-  seam's scrubber site.
+* **Not changed:** `tests/test_provider_redaction.py`. With the seam outside
+  `providers/`, the reveal-site witness is back to its original one site.
 * `tests/evaluation/manifest.py`, `.github/ci-shards.json` — the new test
   file is partitioned on both platforms with an explicitly unmeasured cost.

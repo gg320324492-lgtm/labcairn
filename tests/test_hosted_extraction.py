@@ -59,14 +59,18 @@ from labcairn.application import (
     list_source_addresses,
     list_sources,
 )
-from labcairn.application.approvals import ApprovalRequest, grant_approval, request_approval
+from labcairn.application.approvals import (
+    ApprovalRequest,
+    grant_approval,
+    request_approval,
+    transmit_grant_from_record,
+)
 from labcairn.application.refusal import ApplicationRefusal
+from labcairn.hosted import extraction
 from labcairn.hosted.backends import HostedBackendFactories
-from labcairn.providers import extraction_seam
 from labcairn.providers.authorisation import (
     CLAIM_EXTRACTION_KEY,
     read_claim_extraction_record,
-    transmit_grant,
 )
 from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.approval import ApprovalLedger
@@ -278,10 +282,10 @@ def test_the_record_is_the_grant_the_transmit_gate_reads(tmp_path: Path) -> None
     record = read_claim_extraction_record(write_providers_file(tmp_path))
     assert record is not None
 
-    grant = transmit_grant(record, grant_id_prefix=extraction_seam.GRANT_ID_PREFIX)
+    grant = transmit_grant_from_record(record, grant_id_prefix=extraction.GRANT_ID_PREFIX)
 
     assert grant is not None
-    assert grant.grant_id == f"{extraction_seam.GRANT_ID_PREFIX}-{SUBJECT_REF}"
+    assert grant.grant_id == f"{extraction.GRANT_ID_PREFIX}-{SUBJECT_REF}"
     assert grant.permission == "external_transmit"
     assert grant.purpose == "transmit"
     assert grant.destination == DESTINATION
@@ -301,7 +305,7 @@ def test_the_configuration_point_is_the_tenant_providers_file(
     write_providers_file(context.workspace.selected_root)
     install_fixture_transport(monkeypatch)
 
-    backend = extraction_seam.extraction_backend_for(context)
+    backend = extraction.extraction_backend_for(context)
 
     assert backend is not None
     assert len(backend.grants) == 1
@@ -374,7 +378,7 @@ def test_a_draft_record_refuses_and_wires_nothing(
     monkeypatch.setenv(CREDENTIAL_ENV, FAKE_KEY)
     write_providers_file(context.workspace.selected_root, draft=True)
 
-    assert extraction_seam.extraction_backend_for(context) is None
+    assert extraction.extraction_backend_for(context) is None
     status, reason, _records = _refused_without_writing(context)
     assert status == 403
     assert reason == ApplicationRefusal.CLAIM_EXTRACTION_NO_PROVIDER.value
@@ -387,7 +391,7 @@ def test_a_missing_credential_refuses_and_prints_no_value(
     monkeypatch.delenv(CREDENTIAL_ENV, raising=False)
     write_providers_file(context.workspace.selected_root)
 
-    backend = extraction_seam.extraction_backend_for(context)
+    backend = extraction.extraction_backend_for(context)
 
     assert backend is None
     captured = capsys.readouterr()
@@ -400,4 +404,4 @@ def test_a_broken_providers_file_does_not_break_the_service(
     """A file an operator is editing is the refusal path, not a crash."""
     (context.workspace.selected_root / "providers.json").write_text("{not json", encoding="utf-8")
 
-    assert extraction_seam.extraction_backend_for(context) is None
+    assert extraction.extraction_backend_for(context) is None

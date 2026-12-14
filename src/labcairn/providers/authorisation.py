@@ -36,10 +36,7 @@ import json
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
-
-if TYPE_CHECKING:
-    from labcairn.security.permissions import Grant
+from typing import Final
 
 #: The file a workspace's model providers are configured in.
 #:
@@ -137,53 +134,6 @@ def read_claim_extraction_record(path: Path) -> Mapping[str, str] | None:
     )
 
 
-def transmit_grant(record: Mapping[str, str], *, grant_id_prefix: str) -> Grant | None:
-    """The transmit grant an authorisation record describes, as a value.
-
-    **The record is the owner's grant**: it names the subject, the scope, the
-    destination and the window. Building the :class:`Grant` here and writing
-    the row is what makes the record checkable by the same machinery every
-    other transmit use is checked by — a feature does not get a parallel
-    permission path. ``grant_id_prefix`` distinguishes the rows two features
-    write for the same subject; the record's own ``grant_id`` wins when it
-    carries one.
-
-    A timestamp that will not parse yields ``None``: a window that cannot be
-    read is not a window, and the grant is not built. The reader has already
-    refused such a record, so this is the second line rather than the first.
-    """
-    from datetime import UTC
-
-    from labcairn.security.permissions import Grant
-
-    try:
-        granted_at = datetime.fromisoformat(record["granted_at"])
-        if granted_at.tzinfo is None:
-            granted_at = granted_at.replace(tzinfo=UTC)
-        expires_at: datetime | None = None
-        if "expires_at" in record:
-            expires_at = datetime.fromisoformat(record["expires_at"])
-            if expires_at.tzinfo is None:
-                expires_at = expires_at.replace(tzinfo=UTC)
-    except ValueError:
-        return None
-    return Grant(
-        grant_id=record.get("grant_id", f"{grant_id_prefix}-{record['subject_ref']}"),
-        subject_ref=record["subject_ref"],
-        permission="external_transmit",
-        purpose="transmit",
-        scope=record.get("scope", f"{record['subject_ref']}/**"),
-        destination=record["destination"],
-        granted_by=record["granted_by"],
-        granted_at=granted_at,
-        expires_at=expires_at,
-        state="active",
-        withdrawn_at=None,
-        withdrawn_by=None,
-        withdrawal_reason=None,
-    )
-
-
 def _read_record(
     path: Path,
     *,
@@ -239,5 +189,4 @@ __all__ = [
     "TBD_BY_OWNER",
     "read_authorisation_record",
     "read_claim_extraction_record",
-    "transmit_grant",
 ]

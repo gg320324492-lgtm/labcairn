@@ -238,7 +238,7 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # Integration, because the witnesses drive the service's route over real
     # files and a real store; the wire is the fixture transport, so no key is
     # spent.
-    "test_extraction_seam.py": ("integration", "api-auth"),
+    "test_hosted_extraction.py": ("integration", "api-auth"),
     # Phase 4 (LC-P4-CAP). The review desk's live seam: the service's
     # /review JSON read as the workbench's own contract types, field by
     # field, and the desk's round — one verdict, one re-read, one apply —

@@ -1,13 +1,13 @@
 """The fixture-backed extraction provider, for tests only. Not a test module.
 
 **Why this exists.** The hosted claim-extraction seam
-(:mod:`labcairn.providers.extraction_seam`) builds a real transport from a
+(:mod:`labcairn.hosted.extraction`) builds a real transport from a
 workspace's ``providers.json``. A witness of the *wiring* should not need a
 network, a provider SDK, or a real key — so this module supplies the two
 halves a test needs:
 
 * :func:`install_fixture_transport` replaces
-  ``extraction_seam.build_extraction_transport`` with a builder that returns
+  ``extraction.build_extraction_transport`` with a builder that returns
   an :class:`FixtureExtractionTransport`. The rest of the seam — the record
   reader, the provider entry lookup, the credential load, the grant — runs
   unchanged, so a witness of the wiring exercises the seam's own code and
@@ -34,8 +34,8 @@ from pathlib import Path
 from typing import Any, cast
 
 from labcairn.application.model_request import ModelInvocation
+from labcairn.hosted.extraction import extraction_invocation
 from labcairn.providers.capabilities import Capability, CapabilityOutcome, ProviderCapabilities
-from labcairn.providers.extraction_seam import extraction_invocation
 
 #: The provider name every fixture record points at, and the name the
 #: ``providers`` object configures. A record naming another provider wires
@@ -176,7 +176,7 @@ def install_fixture_transport(
     swapped here, so a witness exercises every step that decides *whether* to
     ask and only the ask itself is answered locally.
     """
-    from labcairn.providers import extraction_seam
+    from labcairn.hosted import extraction
 
     transport = FixtureExtractionTransport(answer=answer)
 
@@ -185,7 +185,7 @@ def install_fixture_transport(
         transport._model = settings.model
         return transport
 
-    monkeypatch.setattr(extraction_seam, "build_extraction_transport", _build)
+    monkeypatch.setattr(extraction, "build_extraction_transport", _build)
     return transport
 
 

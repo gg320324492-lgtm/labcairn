@@ -31,8 +31,8 @@ loop's wiring reads it:
   ``credential_file``). The value is never in the file.
 * ``claim_extraction`` — the owner's authorisation record (provider,
   destination, subject, granted_by, granted_at, optional window/scope/id).
-  The record *is* the grant: :func:`labcairn.providers.authorisation.
-  transmit_grant` turns it into the row the transmit gate reads.
+  The record *is* the grant: :func:`labcairn.application.approvals.
+  transmit_grant_from_record` turns it into the row the transmit gate reads.
 
 **Every way this can fail to wire resolves to ``None``**, and ``None`` is the
 ordinary state: no file, no record, a draft still carrying ``TBD by owner``,
@@ -43,8 +43,17 @@ with the same refusal it answered before this module existed.
 
 **No credential is printed, logged or recorded.** The value leaves
 :class:`~labcairn.providers.credentials.Credential` in exactly one expression,
-inside ``build_model`` — the same single site every other real call uses —
-and the only thing this module keeps about it is its fingerprint.
+inside ``build_model`` — the same single site every other real call uses.
+This module holds the credential only long enough to hand it to that factory
+and to a scrubber, and the only thing it keeps about it is its fingerprint.
+
+**Why this module is in ``labcairn.hosted`` and not in ``labcairn.providers``.**
+ADR-0006 keeps the provider namespace free of the permission layer: the
+decision crosses that boundary as a caller-supplied object, never as an
+import. The seam builds a :class:`~labcairn.security.permissions.Grant` and
+reads grants back, so it belongs to the layer that owns consent — the
+hosted assembly — and ``tests/test_capability_namespaces.py`` is what says
+so.
 
 **A schema request needs a probe.** The extraction asks for structured
 output, so the transport gates it on the probe record in the store, under the
@@ -68,13 +77,13 @@ import json
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, cast
 
+from labcairn.application.approvals import transmit_grant_from_record
 from labcairn.application.extraction import ClaimExtractionBackend
 from labcairn.application.model_request import ModelInvocation
 from labcairn.application.probe_records import SqliteProbeCache
 from labcairn.providers.authorisation import (
     PROVIDERS_FILE_NAME,
     read_claim_extraction_record,
-    transmit_grant,
 )
 from labcairn.providers.credentials import (
     ProviderSettings,
@@ -137,7 +146,7 @@ def extraction_backend_for(context: ApplicationContext) -> ClaimExtractionBacken
         # a credential that is not there is the unauthorised state, not a
         # crash, and no value is in the message.
         return None
-    grant = transmit_grant(record, grant_id_prefix=GRANT_ID_PREFIX)
+    grant = transmit_grant_from_record(record, grant_id_prefix=GRANT_ID_PREFIX)
     if grant is None:
         return None
     transport = build_extraction_transport(
@@ -145,10 +154,19 @@ def extraction_backend_for(context: ApplicationContext) -> ClaimExtractionBacken
     )
     if transport is None:
         return None
+    try:
+        capabilities = transport.capabilities()
+    finally:
+        # The probe record is read on the service's session, and every
+        # statement on this engine opens ``BEGIN IMMEDIATE`` -- a read
+        # included. Left open, it would hold the write lock for the
+        # backend's whole life; ended here, the lock is released before the
+        # route's own unit of work runs.
+        context.store.session.rollback()
     return ClaimExtractionBackend(
         send=lambda prompt: extraction_invocation(transport, prompt),
         grants=(grant,),
-        capabilities=transport.capabilities(),
+        capabilities=capabilities,
     )
 
 

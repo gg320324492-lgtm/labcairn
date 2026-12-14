@@ -3032,12 +3032,12 @@ def _claim_extraction_backend(context: ApplicationContext) -> ClaimExtractionBac
     read per request: the hosted deployment holds no extraction record of its
     own, and a backend built over it would ask under the deployment's
     authorisation rather than the tenant's. The seam is
-    :func:`labcairn.providers.extraction_seam.extraction_backend_for`; with
+    :func:`labcairn.hosted.extraction.extraction_backend_for`; with
     no filled ``claim_extraction`` record it resolves to ``None`` and the
     route answers the same ``claim_extraction_no_provider`` it answered
     before the seam existed.
     """
-    from labcairn.providers.extraction_seam import extraction_backend_for
+    from labcairn.hosted.extraction import extraction_backend_for
 
     return extraction_backend_for(context)
 
@@ -3236,9 +3236,9 @@ def _suggestion_grant(record: Mapping[str, str]) -> Grant | None:
     machinery every other transmit use is checked by — the loop does not
     get a parallel permission path.
     """
-    from labcairn.providers.authorisation import transmit_grant
+    from labcairn.application.approvals import transmit_grant_from_record
 
-    return transmit_grant(record, grant_id_prefix="grant-model-suggestions")
+    return transmit_grant_from_record(record, grant_id_prefix="grant-model-suggestions")
 
 
 class _TransportSeam(Protocol):
