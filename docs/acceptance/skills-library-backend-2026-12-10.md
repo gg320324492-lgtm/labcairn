@@ -131,6 +131,15 @@ mapped: `skill_not_found` (also the answer for another organization's skill),
 | the closed nine role words | `ROLE_WORDS`, compiled into the name pattern; the seed is the first segment | the seven refused names and the accepted pseudonyms |
 | any member may distil and archive, and the record carries the actor | `skills.distilled_by` and `skills.archived_by` record the signed-in account; no role check; the selection already carries `selected_by` | `test_a_member_may_distil_and_archive_and_the_row_names_the_actor` |
 
+**Superseded 2026-12-14.** The owner closed user-facing distillation for the
+initial trial on 2026-12-13, and `POST /skills` now admits only the
+deployment's configured Skill operators
+(`docs/acceptance/skill-creation-operator-guard-2026-12-14.md`). The row above
+records what was true when it was written; the witness it names was replaced
+by `test_a_member_is_refused_creation_and_may_select_download_and_archive`.
+Archive still carries the actor and has no role check, because the decision
+closed distillation and not archive.
+
 The design's fourth decision, a second reader, was not among the owner's four.
 The draft's default stands: a distilled skill is `active` at once, because its
 provenance is its evidence and the derivation is arithmetic. The record says

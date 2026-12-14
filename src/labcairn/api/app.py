@@ -117,7 +117,7 @@ holds its session for as long as it streams.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol, cast
@@ -165,6 +165,7 @@ from labcairn.hosted.backends import HostedBackendFactories
 from labcairn.hosted.stores import HostedStoreError, HostedStores
 from labcairn.networking import NetworkingConfiguration, NetworkingRefusedError
 from labcairn.providers.registry import ModelRegistry
+from labcairn.skill_library.operators import SkillOperatorConfiguration
 
 #: The logger the service records its requests in.
 logger = logging.getLogger("labcairn.api")
@@ -269,6 +270,7 @@ def create_app(
     networking: NetworkingConfiguration | None = None,
     hosted_stores: HostedStores | None = None,
     hosted_backends: HostedBackendFactories | None = None,
+    skill_operators: Collection[str] = (),
 ) -> FastAPI:
     """The service, bound to a task.
 
@@ -308,6 +310,12 @@ def create_app(
     :param stage_work: the effect a stage run performs.
     :param static_dir: the built web app to serve, so that the browser and the
         API share one origin.
+    :param skill_operators: the sign-in addresses that may create a Skill.
+        Empty -- the default -- refuses every creation, which is the trial's
+        closed state; the deployment reads the list from
+        ``LABCAIRN_SKILL_OPERATORS`` and passes it here.
+        :class:`~labcairn.skill_library.operators.SkillOperatorConfigurationError`
+        if an entry cannot be an account destination.
     :raises BindRefusedError: *host* is not a loopback address.
     """
     ensure_loopback(host)
@@ -349,6 +357,9 @@ def create_app(
         accounts_mailer if accounts_mailer is not None else mailer_from_environment()
     )
     app.state.accounts_clock = accounts_clock
+    #: The Skill-curation operators, normalized once so the route's check is
+    #: one set membership. Empty means creation is closed.
+    app.state.skill_operators = SkillOperatorConfiguration.from_addresses(skill_operators).accounts
     app.state.networking = configuration
     app.state.hosted_stores = hosted_stores
     app.state.hosted_backends = hosted_backends

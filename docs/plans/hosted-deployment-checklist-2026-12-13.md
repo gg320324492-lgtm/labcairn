@@ -23,6 +23,7 @@ here has been run yet.
 | `LABCAIRN_DOMAIN` | owner |
 | `LABCAIRN_TLS_MODE` | owner |
 | `LABCAIRN_ALLOWED_ORIGINS` | owner |
+| `LABCAIRN_SKILL_OPERATORS` | owner: comma-separated sign-in addresses that may create a Skill; unset means creation is closed (2026-12-14) |
 
 ## 3. The steps
 
