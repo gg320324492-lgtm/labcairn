@@ -519,6 +519,92 @@ def test_the_swap_pass_closes_a_balance_the_coverage_rule_would_refuse(
     )
 
 
+#: A fixture for the repair. `test_x.py` has no protected leg at all, so the
+#: repair must swap it into one -- and the partner nearest to it by cost is
+#: `test_group_a.py`, a member of a `together` group. A repair that ignored
+#: the groups would swap that member out and split the group. `test_x.py` sits
+#: only in the Ubuntu partition, so the choice is made there and not by a
+#: candidate on the other platform.
+REPAIR_WITNESS_LAYOUT: Final[dict[str, list[list[str]]]] = {
+    "ubuntu-latest": [
+        ["tests/test_a.py", "tests/test_group_a.py", "tests/test_group_b.py"],
+        ["tests/test_b.py", "tests/test_c.py"],
+        ["tests/test_d.py", "tests/test_e.py"],
+        ["tests/test_x.py"],
+    ],
+    "windows-latest": [
+        ["tests/test_a.py", "tests/test_b.py"],
+        ["tests/test_c.py", "tests/test_d.py", "tests/test_group_a.py", "tests/test_group_b.py"],
+        ["tests/test_e.py"],
+    ],
+}
+
+#: Costs for the repair fixture. `test_group_a.py` is the same cost as
+#: `test_x.py` (5 s), so it is the nearest partner, and the next-nearest is
+#: `test_a.py` (3 s, two seconds away). A repair that knows the groups takes
+#: `test_a.py`; one that does not takes `test_group_a.py` and splits the group.
+REPAIR_WITNESS_COSTS: Final[dict[str, dict[str, float]]] = {
+    "ubuntu-latest": {
+        "test_a.py": 3.0,
+        "test_b.py": 2.0,
+        "test_c.py": 2.0,
+        "test_d.py": 2.0,
+        "test_e.py": 2.0,
+        "test_group_a.py": 5.0,
+        "test_group_b.py": 1.0,
+        "test_x.py": 5.0,
+    },
+    "windows-latest": {
+        "test_a.py": 2.0,
+        "test_b.py": 3.0,
+        "test_c.py": 2.0,
+        "test_d.py": 2.0,
+        "test_e.py": 2.0,
+        "test_group_a.py": 5.0,
+        "test_group_b.py": 1.0,
+    },
+}
+
+
+def test_the_repair_does_not_split_a_file_that_shares_a_run(repo_root: Path) -> None:
+    """The coverage repair swaps a file into a protected leg, never a group member out.
+
+    **The defect this pins.** Measured on 2026-12-14, after PR #295's squash:
+    `test_outsider_claim_count.py` and `test_outsider_path.py` share one walk
+    and are held in one shard by `together`, but the repair swapped
+    `test_outsider_path.py` out of Ubuntu shard 0 for `test_evidence_retrieval.py`
+    and left the group split between shards 0 and 7 — and the group witness
+    refused the partition the generator had just written. The partner here is
+    chosen by cost alone, so a repair that does not know the groups takes a
+    group member.
+
+    **What is driven.** The generator's own repair, on a fixture with one file
+    in no protected leg and a `together` member as its nearest-cost partner.
+    The repair must move `test_x.py` into a protected leg (the property it
+    exists for) and must not remove either group member from its leg.
+    """
+    module = _load_shard_generator(repo_root)
+    protected: dict[str, set[int]] = {platform: {0, 1, 2} for platform in PLATFORMS}
+    together = [["test_group_a.py", "test_group_b.py"]]
+    partitions = {
+        platform: [list(group) for group in REPAIR_WITNESS_LAYOUT[platform]]
+        for platform in PLATFORMS
+    }
+
+    module.repair_protected_legs(partitions, REPAIR_WITNESS_COSTS, protected, together)
+
+    for platform in PLATFORMS:
+        where = {name: index for index, group in enumerate(partitions[platform]) for name in group}
+        assert where["tests/test_group_a.py"] == where["tests/test_group_b.py"], (
+            f"on {platform}, the repair split the together group across legs "
+            f"{where['tests/test_group_a.py']} and {where['tests/test_group_b.py']}"
+        )
+        if "tests/test_x.py" in where:
+            assert where["tests/test_x.py"] < 3, (
+                f"on {platform}, the repair left test_x.py in a leg no merge waits for"
+            )
+
+
 def _groups_split_across_shards(
     document: dict[str, Any],
     platform: str,

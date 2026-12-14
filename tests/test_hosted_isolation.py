@@ -188,6 +188,35 @@ def test_the_author_name_crosses_from_the_accounts_store_into_a_skill_row(
     assert detail.json()["distilled_by_display_name"] == "first"
 
 
+def test_a_download_is_served_inside_its_organization_only(hosted: HostedHarness) -> None:
+    """The download route is scoped exactly as the detail is, and it serves the file.
+
+    **The hosted deployment is the case the route is for.** Each organization
+    has its own store file, so a refusal here is physical as well as read:
+    the other organization's id is not in this organization's database at
+    all, and the answer says only that the id is unknown — never that it
+    belongs to somebody else.
+    """
+    served = hosted.get(f"/skills/{hosted.first.skill_id}/download", hosted.first.session)
+    assert served.status_code == 200, served.text
+    document = served.json()
+    assert document["format"] == "labcairn.skill/1"
+    assert document["skill"]["skill_id"] == hosted.first.skill_id
+    assert document["skill"]["organization_id"] == hosted.first.organization_id
+    assert document["skill"]["distilled_by"] == hosted.first.account_id
+    assert document["skill"]["distilled_by_display_name"] == "first"
+    assert (
+        served.headers["content-disposition"]
+        == f'attachment; filename="{document["skill"]["display_name"]}'
+        f'-v{document["skill"]["version"]}.skill.json"'
+    )
+
+    other = hosted.get(f"/skills/{hosted.second.skill_id}/download", hosted.first.session)
+    assert other.status_code == 403, other.text
+    assert other.json()["reason"] == "skill_not_found"
+    assert "content-disposition" not in other.headers
+
+
 def test_request_headers_and_queries_cannot_choose_another_organization(
     hosted: HostedHarness,
 ) -> None:
