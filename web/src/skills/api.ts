@@ -241,7 +241,9 @@ export async function conversationApprovalUse(
  * **No approval is minted here.** The ask is the service's own `POST
  * /approvals`, carrying the derivation `conversationApprovalUse` answered, and
  * the grant is `POST /approvals/{id}/grant` — the same pair the figure and the
- * suggestion desk walk. The approval lapses on the session's own window, the
+ * suggestion desk walk. **The ask names no stage**: a conversation turn is not
+ * a step of the revision round, and the service's own `approval` default is
+ * the row it writes. The approval lapses on the session's own window, the
  * way a suggestion's does: a consent that outlives the question is one nobody
  * can be said to have given.
  *
@@ -264,7 +266,6 @@ export async function authorizeConversationReply(
       resource_key: use.resource_key,
       depends_on: use.depends_on ?? [],
       expires_at: expiresAt,
-      stage_name: 'conversation',
     }),
   )
   const approvalId = requested.approval.approval_id

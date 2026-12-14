@@ -1493,6 +1493,20 @@ export class FakeApi {
   conversationGrants = 0
 
   /**
+   * Whether the next `POST /approvals` is a conversation turn's ask.
+   *
+   * **Set by the derivation, consumed by the ask.** The desk and the figure ask
+   * with bodies a conversation's ask also matches (the same capability, a stage
+   * of their own), so the fake cannot tell them apart from the body alone; the
+   * page's own order can — it derives, then asks — so the derivation marks the
+   * next ask and the ask clears the mark.
+   */
+  private conversationAskPending = false
+
+  /** The approval ids the fake minted for a conversation turn's reply. */
+  private readonly conversationApprovalIds = new Set<string>()
+
+  /**
    * Whether a turn's reply is refused, and the reason it carries.
    *
    * `null` means the gates permit the reply and the agent's turn is recorded
@@ -2046,10 +2060,7 @@ export class FakeApi {
 
     if (method === 'POST' && path.endsWith('/grant')) {
       const approvalId = path.replace('/approvals/', '').replace('/grant', '')
-      if (
-        approvalId.startsWith('0193f0a1-0000-7000-8000-0000000000') &&
-        this.conversationGrants > 0
-      ) {
+      if (this.conversationApprovalIds.has(approvalId)) {
         // The conversation's own approval: the mint above answered it granted,
         // and this door records the operator's answer to the same row.
         return jsonResponse(200, {
@@ -2092,7 +2103,11 @@ export class FakeApi {
 
     if (method === 'POST' && path === '/approvals') {
       const asked = JSON.parse(init?.body as string) as ApprovalBody
-      if (asked.stage_name === 'conversation') {
+      // **The conversation's ask is the one its derivation just preceded.**
+      // The desk's and the figure's asks carry bodies this one also matches,
+      // so the order is what tells them apart: derive, then ask.
+      if (this.conversationAskPending) {
+        this.conversationAskPending = false
         if (this.refuseConversationApproval) {
           return jsonResponse(403, {
             reason: 'consent_no_grant',
@@ -3708,6 +3723,7 @@ export class FakeApi {
       })
     }
     this.conversationApprovalUses += 1
+    this.conversationAskPending = true
     const use: ApprovalUseBody = {
       capability: 'model.request',
       arguments: {
@@ -3787,6 +3803,7 @@ export class FakeApi {
       granted_at: '2026-12-11T09:00:30+00:00',
     }
     this.conversationGrants += 1
+    this.conversationApprovalIds.add(String(approval.approval_id))
     return {
       operation: {
         task_id: TASK_ID,

@@ -1,0 +1,11 @@
+[watch] 26 pending, 0 pass, 0 fail, 1 skipping (elapsed 0m02s)
+[watch] 20 pending, 4 pass, 2 fail, 1 skipping (elapsed 1m04s)
+[watch] 16 pending, 8 pass, 2 fail, 1 skipping (elapsed 2m06s)
+[watch] 15 pending, 8 pass, 3 fail, 1 skipping (elapsed 3m08s)
+[watch] 13 pending, 9 pass, 4 fail, 1 skipping (elapsed 4m11s)
+[watch] 8 pending, 13 pass, 5 fail, 1 skipping (elapsed 5m13s)
+[watch] 6 pending, 14 pass, 6 fail, 1 skipping (elapsed 7m19s)
+[watch] 4 pending, 16 pass, 6 fail, 1 skipping (elapsed 8m21s)
+[watch] 2 pending, 18 pass, 6 fail, 1 skipping (elapsed 9m24s)
+[watch] 0 pending, 19 pass, 7 fail, 1 skipping (elapsed 10m26s)
+[watch] settled: 19 pass, 7 fail, 1 skipping

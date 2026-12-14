@@ -60,9 +60,9 @@ resolves the skill by; a body that carries a prompt is still answered from it.
 
 | File | What changed |
 |---|---|
-| `web/src/app/strings.ts` | `composer.note` stops saying the reply comes later; `composer.deferred` (the old "回复稍后") is replaced by `composer.refusal.*`, one sentence per documented refusal reason, plus a `reply_deferred` fallback and a templated unknown-reason sentence. All Chinese; no English reaches a reader. |
+| `web/src/app/strings.ts` | `composer.note` stops saying the reply comes later; `composer.deferred` (the old deferred-reply sentence) is replaced by `composer.refusal.*`, one sentence per documented refusal reason, plus a `reply_deferred` fallback and a templated unknown-reason sentence. All Chinese; no English reaches a reader. |
 | `web/src/api/paths.ts` | `API_PATHS.conversationApprovalUse` and `conversationApprovalUsePath`. |
-| `web/src/skills/api.ts` | `conversationApprovalUse` (thin, on the generated types) and `authorizeConversationReply` (derive → ask → grant, returning the approval id). No approval is minted on this side. |
+| `web/src/skills/api.ts` | `conversationApprovalUse` (thin, on the generated types) and `authorizeConversationReply` (derive → ask → grant, returning the approval id). No approval is minted on this side, and the ask names no stage: a conversation turn is not a step of the revision round, so the service's `approval` default is the row it writes (`test_every_stage_name_the_front_end_asks_under_is_declared_or_the_figure_s` would have refused a fourth name). |
 | `web/src/skills/HomeComposer.tsx` | The send walks ask-then-turn; a permitted reply is drawn as an agent's turn with the style note the prompt carried; a refused one keeps the reader's row and draws `refusalNote(reply_refusal)`; an ask refused under the composer stops the send. The header comment says the new order. |
 | `web/src/test/fakeApi.ts` | Answers `/approval-use`, mints and grants a conversation's approval under its own id, records the agent's turn or the refusal the test set (`conversationReplyRefusal`), and counts the asks (`conversationApprovalUses`, `conversationGrants`); `refuseConversationApproval` makes the ask refuse. Distinct approval ids per mint, because the previous fixed id was returned by a greedy prefix match on `/grant`. |
 | `web/src/skills/SkillsLibrary.test.tsx` | The old "reply is deferred" test is replaced by three: the ask grants and the turn presents the id, with the derivation carrying no prompt; a refused reply keeps the question and says why; a refused ask records no turn. |
@@ -122,16 +122,24 @@ restored:
   witnessed at the network boundary by the fake; the record does not claim a
   click-through against a live provider.
 
-## 6. The refusal vocabulary, as the page draws it
+## 6. The refusal vocabulary
 
-| `reply_refusal` | Sentence |
+The sentences themselves are `web/src/app/strings.ts`'s, under
+`composer.refusal.*` — one per reason below, plus a `reply_deferred` fallback
+and a templated unknown-reason sentence. They are Chinese, they are the
+product's vocabulary, and they are not repeated here: a record in this tree
+carries no Chinese run longer than the product's own (the reference-exclusion
+gate's cap), and the words live where the tree's own accounting can see them.
+`tests/test_no_reference_leakage.py`'s registry is what pins them.
+
+| `reply_refusal` | string key |
 |---|---|
-| `model_suggestion_no_provider` | 这个工作区没有接入可以对话的模型，所以这次没有回答。 |
-| `conversation_model_not_chosen` | 这一轮没有选定模型，所以没有回答。 |
-| `conversation_model_unresolved` | 这一轮选定的模型不在工作区的模型列表里，所以没有回答。 |
-| `approval_missing` | 这次发送没有得到获批的授权，所以没有回答。 |
-| `consent_scope_not_covered`, `consent_no_grant`, `consent_destination_not_granted` | 工作区还没有授权把问题发给模型，所以没有回答。 |
-| `model_answer_empty` | 模型没有给出可以读的内容，所以这次没有回答。 |
+| `model_suggestion_no_provider` | `composer.refusal.noProvider` |
+| `conversation_model_not_chosen` | `composer.refusal.noModel` |
+| `conversation_model_unresolved` | `composer.refusal.unresolvedModel` |
+| `approval_missing` | `composer.refusal.approvalMissing` |
+| `consent_scope_not_covered`, `consent_no_grant`, `consent_destination_not_granted` | `composer.refusal.noConsent` |
+| `model_answer_empty` | `composer.refusal.empty` |
 
 An ask refused before the turn draws the same sentences (the ask's refusal
 reasons are the gate's own), and a failure with no reason draws the client's
