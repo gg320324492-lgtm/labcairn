@@ -2731,6 +2731,34 @@ def _emit_rule(rule: GuidanceRule) -> None:
 # --------------------------------------------------------------------------- #
 
 
+def _the_hosted_root(hosted_root: Path | None) -> Path:
+    """The deployment root, or the refusal that names the variable.
+
+    **One site for one refusal.** Both hosted commands read the same
+    configuration, and the CLI's refusal enumeration pairs every refusal with
+    exactly one witness; two copies of this sentence would be one witness
+    given to two sites, which the enumeration refuses because it cannot tell
+    which copy a witness watches. The refusal is raised as a
+    :class:`~labcairn.hosted.errors.HostedStoreError` — the shape
+    ``_refusals`` renders with the same reason and message, and the shape a
+    helper outside a command's own body can raise without a second
+    ``_refuse`` site.
+    """
+    if hosted_root is not None:
+        return hosted_root
+    import os
+
+    from labcairn.hosted.errors import HostedStoreError
+
+    configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
+    if not configured:
+        raise HostedStoreError(
+            "hosted_root_required",
+            "LABCAIRN_HOSTED_ROOT is not configured",
+        )
+    return Path(configured)
+
+
 @hosted_app.command("adopt")
 def hosted_adopt(
     ctx: typer.Context,
@@ -2760,18 +2788,7 @@ def hosted_adopt(
                 f"{location.root} is not an initialised LabCairn workspace",
                 as_json=as_json,
             )
-        root = hosted_root
-        if root is None:
-            import os
-
-            configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
-            if not configured:
-                _refuse(
-                    "hosted_root_required",
-                    "LABCAIRN_HOSTED_ROOT is not configured",
-                    as_json=as_json,
-                )
-            root = Path(configured)
+        root = _the_hosted_root(hosted_root)
         report = adopt_workspace(
             source_root=location.root,
             hosted_root=root,
@@ -2827,18 +2844,7 @@ def hosted_ingest_batch(
     from labcairn.hosted.ingestion import ingest_curation_batch
 
     with _refusals(as_json):
-        root = hosted_root
-        if root is None:
-            import os
-
-            configured = os.environ.get("LABCAIRN_HOSTED_ROOT", "").strip()
-            if not configured:
-                _refuse(
-                    "hosted_root_required",
-                    "LABCAIRN_HOSTED_ROOT is not configured",
-                    as_json=as_json,
-                )
-            root = Path(configured)
+        root = _the_hosted_root(hosted_root)
         report = ingest_curation_batch(
             hosted_root=root,
             organization_id=organization_id,
