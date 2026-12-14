@@ -378,6 +378,10 @@ EXPECTED_TABLES = frozenset(
         "skill_decision_patterns",
         "skill_sources",
         "round_skill_selections",
+        # The multi-project home (revision 0043). A workspace is a row and a
+        # directory inside the organization's store; the project's
+        # ``workspace_id`` became a key into it, with ``ON DELETE RESTRICT``.
+        "workspaces",
     }
 )
 
