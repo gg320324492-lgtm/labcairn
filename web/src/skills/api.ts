@@ -45,8 +45,9 @@ import {
   roundSkillClearPath,
   skillArchivePath,
   skillDetailPath,
+  skillDownloadPath,
 } from '../api/paths'
-import { saveSkillDownload, skillDownloadFileName, skillDownloadPath } from './download'
+import { saveSkillDownload, skillDownloadFileName } from './download'
 
 /** What a refusal body can carry: the API's field and the account service's. */
 interface RefusalShape {
@@ -139,9 +140,9 @@ export async function readSkill(skillId: string): Promise<SkillDetail> {
 /**
  * Download one server-provided skill.
  *
- * The route is the contract `download.ts` documents, not one the service
- * serves yet. The bytes are handed to the browser untouched and land under
- * the service's own name, because a file renamed by the page is a file the
+ * The route is the service's declared one (`download.ts` documents the
+ * answer). The bytes are handed to the browser untouched and land under the
+ * service's own name, because a file renamed by the page is a file the
  * service cannot be held to. A refusal is thrown as the API's own, so the
  * sheet quotes the service's sentence.
  */

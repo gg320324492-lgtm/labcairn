@@ -109,6 +109,8 @@ export const API_PATHS = {
   skillDetail: '/skills/{skill_id}',
   /** Archiving one skill: a change, so the token covers it. */
   skillArchive: '/skills/{skill_id}/archive',
+  /** One skill as the portable file the service serves, named by its header. */
+  skillDownload: '/skills/{skill_id}/download',
   /** The style one round selects, and the way to clear it. */
   roundSkill: '/review/round/skill',
   /** Every paper project as the home's project list draws it. */
@@ -131,6 +133,11 @@ export function skillDetailPath(skillId: string): string {
 /** One skill's archive, addressed the same way its detail is. */
 export function skillArchivePath(skillId: string): string {
   return API_PATHS.skillArchive.replace('{skill_id}', encodeURIComponent(skillId))
+}
+
+/** One skill's download, addressed the same way the detail is. */
+export function skillDownloadPath(skillId: string): string {
+  return API_PATHS.skillDownload.replace('{skill_id}', encodeURIComponent(skillId))
 }
 
 /** The round whose selection is cleared, addressed by its two names. */
