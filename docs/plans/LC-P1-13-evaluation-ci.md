@@ -123,23 +123,23 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `68a9eea96e337db115acb91458a5a2a95b2f1553` (run 49308730062, the
-branch head of PR #316, whose tree is the merge commit's). Summed over the
-five offline classes:
+anchored at `16422e96c54553fe25073dc1f79d8cc503a1a103` (run 49371612911, the
+last green run of PR #320, whose tree the squash merge reproduces). Summed
+over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 140.0 s | 373.4 s | 122.8 s | 695.2 s | 296.9 s | **1628.3 s ≈ 27.1 min** |
-| windows-latest | 197.8 s | 1277.8 s | 169.1 s | 1219.6 s | 540.8 s | **3405.1 s ≈ 56.8 min** |
+| ubuntu-latest | 151.6 s | 460.6 s | 110.5 s | 705.5 s | 321.0 s | **1749.3 s ≈ 29.2 min** |
+| windows-latest | 173.2 s | 1369.9 s | 162.7 s | 1086.0 s | 683.4 s | **3475.2 s ≈ 57.9 min** |
 
-**This table was re-measured on 2026-12-15 from run 49359569636**, the
-the squash merge of PR #319 (`68a9eea9`), whose tree is the branch head's, whose tree added the multi-project home's
-workspaces: the drift witness requires the costs to belong to a tree that
+**This table was re-measured on 2026-12-15 from run 49371612911**, the run
+that tested the branch carrying the curation runbook's comparison and
+record checker: the drift witness requires the costs to belong to a tree that
 contains the change.
 Every figure above comes from that run's own `--durations=0` sections.
 
-The current pull-request wall clock is set by the slowest shard: about 396.8 s
-on Windows (6.6 min) and 200.7 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 434.4 s
+on Windows (7.2 min) and 218.7 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from

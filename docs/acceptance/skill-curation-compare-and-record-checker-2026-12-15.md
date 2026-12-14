@@ -3,11 +3,12 @@
 **Written:** 2026-12-15.
 **Branch:** `claude/focused-shannon-707702` (worktree `focused-shannon-707702`),
 from `main` at `b7b517a0`.
-**Status:** implementation and local measurement. The two commands, the three
-library modules behind them and three test files are in the tree; the targeted
-suites, lint and type checks were measured locally. The shard costs for the
-three new test files are **explicitly zero and unmeasured** until a CI run
-supplies them (section 5); the CI run and merge are what section 6 records.
+**Status:** implemented, measured locally and on the runner. The two commands,
+the three library modules behind them and three test files are in the tree;
+the targeted suites, lint and type checks were measured locally, and all
+seventeen required checks were green on `16422e96` (PR #320). The three new
+test files' shard costs are runner measurements (section 5), and the shard
+file's anchor is that run's head. The merge is the owner's.
 **What it implements:** `docs/plans/skill-curation-runbook-2026-12-14.md` §12's
 O4 (*"a read that compares a `SkillDetail` with a manifest and says which
 fields differ"*) and O6 (*"a checker that reads a batch record and refuses a
@@ -177,33 +178,51 @@ witness that quoted it stops being able to say which one it watches. The fix
 is the shape the repository already prefers: one site, called from both
 commands.
 
-## 5. What was not verified, and what is deliberately zero
+## 5. What was measured in CI, and what was not
 
-* **The three new test files have no measured CI cost yet.** Each was given an
-  explicit `0.0` at both platforms so the shard file can be rebuilt — the
-  coverage test refuses a file with no recorded cost, and the rebuilding
-  script refuses to guess one. **The numbers are not measurements**, and the
-  shard file's `measured_at` still names `c4c0d6d`, which is the commit the
-  other costs came from. `.github/remeasure_shards.py <run-id>` reads the real
-  per-file seconds out of the run that tests this branch and writes them back;
-  until then a zero under-states the shard that carries these files.
+**The three new test files now carry runner measurements.** The green run of
+PR #320 (`49371612911`, head `16422e96`) was read with
+`python .github/remeasure_shards.py --from <logs> --measured-at 16422e96…`
+and the table rebuilt from it:
+
+| file | ubuntu-latest | windows-latest |
+|---|---:|---:|
+| `test_skill_manifest_compare.py` | 0.91 s | 0.01 s |
+| `test_skill_batch_record.py` | 1.17 s | 2.19 s |
+| `test_skills_commands.py` | 13.21 s | 20.74 s |
+
+The shard file's anchor is now `16422e96`, so `test_ci_shard_coverage.py`'s
+ancestor check is satisfied by the commit the costs came from. **The two
+zeros in the earlier draft of this section are gone** — the note that said
+"the numbers are not measurements" was true of the draft and is not true of
+this table.
+
+**One number is a floor rather than a measurement.** `test_skill_manifest_compare.py`
+records `0.01 s` on Windows, and that is what `--durations=0` offers: the
+file's fourteen tests each finish under five milliseconds, pytest lists only
+the slowest one, and the reader sums what the log shows. The file's share of
+its shard is therefore under-stated by a few tenths of a second — which is
+the size of the shard's slack, not of its balance.
+
+**And one witness failed on Ubuntu and nowhere else.** On the second run
+(`49367240991`, head `5e52baa7`) `test_the_compare_command_will_not_guess_the_organization`
+was the only red leg's only failure: it looked for `--organization` inside the
+refusal's rendered panel, and Rich wrapped the panel at a break inside the
+option's name. This is the project's standing lesson — *length is not the
+test, where the wrap falls is* — and the witness now asks the command tree
+which options are required, which is the property it was ever about. The
+mutation that removes the requirement still turns it red.
+
+**What this record does not claim.**
+
 * **No hosted deployment was exercised end to end.** The commands were run
   against an organization store migrated and adopted with the product's own
   operations; the service's own hosted request path was not run in the same
   measurement.
-* **The whole suite was not run locally.** The files this work touches and the
-  suites that read the changed surface were; the shard legs are the CI's.
-* **A batch has not been curated with these commands.
-
-**And one witness failed on Ubuntu and nowhere else.** On the second run
-(`49367240991`, head `5e52baa7`) `test_the_compare_command_will_not_guess_the_
-organization` was the only red leg's only failure: it looked for
-`--organization` inside the refusal's rendered panel, and Rich wrapped the
-panel at a break inside the option's name. This is the project's standing
-lesson — *length is not the test, where the wrap falls is* — and the witness
-now asks the command tree which options are required, which is the property
-it was ever about. The mutation that removes the requirement still turns it
-red. The runbook's flow is
+* **The whole suite was not run locally.** The files this work touches and
+  the suites that read the changed surface were; the shard legs are the CI's,
+  and all of them are green on `16422e96`.
+* **A batch has not been curated with these commands.** The runbook's flow is
   documented and the two reads exist; the first real batch is still the
   trial's.
 
