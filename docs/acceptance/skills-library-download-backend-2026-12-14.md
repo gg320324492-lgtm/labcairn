@@ -154,6 +154,14 @@ re-measurement at the merged revision â€” exactly what PR #279 did after #278 â€
 or the drift witness's anchor test goes red there. The figures below carry
 that re-measurement's numbers.
 
+**Pointer (2026-12-14, after the merge).** The work landed as `b994bacb`.
+`git diff --stat 616dc87b b994bacb -- src/ tests/` is empty, so the squash
+kept the measured tree byte for byte; the anchor was re-pinned to
+`b994bacb` in `.github/ci-shards.json`, `.github/CI.md`,
+`.github/workflows/python.yml` and `docs/plans/LC-P1-13-evaluation-ci.md`,
+and every figure was left as measured. The paragraphs above are the state
+as measured and are not rewritten.
+
 ## 5. What the shard re-measurement moved
 
 | Figure | `4342f84d` (pre-squash) | `2bf9335f` (merged `main`) | `5474bb34` (this branch) |
