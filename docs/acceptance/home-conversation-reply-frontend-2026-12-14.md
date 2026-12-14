@@ -147,6 +147,30 @@ sentence.
 
 ## 7. CI and the merge
 
-Recorded here when the run settles: the run id, the tally, the shard
-re-measurement (`python .github/remeasure_shards.py <run-id>`) and the witness
-ledger (`python scripts/witness_ledger.py <before> <after>`).
+**PR #312 merged into `main` as `89c5a6c9`**, after three runs. The first
+(run 49257229314, `a3225491`) failed `release-contents` and the `python`
+shards on the Chinese this record had copied into its own refusal table — the
+reference-exclusion gate refuses Han in a record, and the words belong to
+`app/strings.ts`; the stage-name witness also refused the ask's
+`stage_name: 'conversation'`, a name the revision plan does not carry.
+`f73114a9` fixed both. The second run was green (26 pass, 0 fail, 1
+skipping) on `9bf2d4ef`; `main` had moved, so the merge of `origin/main` at
+`cf8459b9` was pushed as `0cf3ceba` and the third run was green on it —
+**26 pass, 0 fail, 1 skipping (evaluation, scheduled)**.
+
+**The shard costs were re-measured** from run 49262747564, the merge commit's
+own run:
+
+```
+python .github/remeasure_shards.py 49262747564 \
+  --measured-at 89c5a6c9830912bccf439f89747fccebd68c4be7
+```
+
+Every shard balances at 204.2 s on Ubuntu and 423.8 s on Windows (ratio
+1.000), and the figures the three documents print were carried through —
+`.github/CI.md`'s offline total is 1633.1 s, `python.yml`'s floor sentence
+names `test_outsider_claim_count.py` at 89.38 s, and the evaluation plan's
+wall clock reads 423.8 s / 204.2 s over eight shards.
+
+**The witness ledger** `51abb4cc..89c5a6c9`: LOST none; ADDED one,
+`test_a_body_with_no_prompt_is_derived_from_the_conversation_itself`.
