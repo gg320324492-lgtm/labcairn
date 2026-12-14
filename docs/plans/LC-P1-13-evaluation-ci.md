@@ -123,31 +123,31 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `89c5a6c9830912bccf439f89747fccebd68c4be7` (run 49262747564, the
-merge commit of PR #312). Summed over the
+anchored at `c34c0d6d0a0f933364011d8b5e8fba7759e6030e` (run 49308730062, the
+branch head of PR #316, whose tree is the merge commit's). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 134.6 s | 391.6 s | 132.1 s | 673.9 s | 300.9 s | **1633.1 s ≈ 27.2 min** |
-| windows-latest | 192.3 s | 1180.9 s | 183.7 s | 1263.1 s | 570.0 s | **3389.9 s ≈ 56.5 min** |
+| ubuntu-latest | 131.0 s | 383.8 s | 110.2 s | 642.4 s | 337.7 s | **1605.2 s ≈ 26.8 min** |
+| windows-latest | 190.9 s | 1196.2 s | 201.2 s | 1129.6 s | 456.5 s | **3174.3 s ≈ 52.9 min** |
 
-**This table was re-measured on 2026-12-14 from run 49262747564**, the
-merge commit of PR #312: the tree that run tested changed the
+**This table was re-measured on 2026-12-14 from run 49308730062**, the
+branch head of PR #316 (its tree is the merge commit `8ac171c9`'s): the tree that run tested changed the
 shell rehearsals, the Han registries and the shard narration, and the drift
 witness requires the costs to belong to a tree that contains the change.
 Every figure above comes from that run's own `--durations=0` sections.
 
-The current pull-request wall clock is set by the slowest shard: about 422.0 s
-on Windows (7.0 min) and 200.9 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 396.8 s
+on Windows (6.6 min) and 200.7 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 27.2 minutes — roughly a twenty-five-minute increase on
+bottleneck at about 26.8 minutes — roughly a twenty-five-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 56.5 minutes, which is not a
+shard jobs. On Windows it would be about 52.9 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable

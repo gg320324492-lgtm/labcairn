@@ -574,6 +574,55 @@ def access_grants(context: ApplicationContext) -> tuple[Grant, ...]:
     return grants
 
 
+def transmit_grant_from_record(record: Mapping[str, str], *, grant_id_prefix: str) -> Grant | None:
+    """The transmit grant an authorisation record describes, as a value.
+
+    **The record is the owner's grant**: it names the subject, the scope, the
+    destination and the window. The row is built here, in the layer that owns
+    consent, so a feature's authorisation record is checked by the same
+    machinery every other transmit use is checked by — a feature does not get
+    a parallel permission path. ``grant_id_prefix`` distinguishes the rows two
+    features write for the same subject; the record's own ``grant_id`` wins
+    when it carries one.
+
+    **It lives here, not with the reader.** The reader is in
+    ``labcairn.providers``, and ADR-0006 keeps that namespace free of the
+    permission layer: the decision crosses the boundary as a caller-supplied
+    object, never as an import. A reader that built :class:`Grant` values
+    would have merged the two vocabularies.
+
+    A timestamp that will not parse yields ``None``: a window that cannot be
+    read is not a window, and the grant is not built. The reader has already
+    refused such a record, so this is the second line rather than the first.
+    """
+    try:
+        granted_at = datetime.fromisoformat(record["granted_at"])
+        if granted_at.tzinfo is None:
+            granted_at = granted_at.replace(tzinfo=UTC)
+        expires_at: datetime | None = None
+        if "expires_at" in record:
+            expires_at = datetime.fromisoformat(record["expires_at"])
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+    except ValueError:
+        return None
+    return Grant(
+        grant_id=record.get("grant_id", f"{grant_id_prefix}-{record['subject_ref']}"),
+        subject_ref=record["subject_ref"],
+        permission="external_transmit",
+        purpose="transmit",
+        scope=record.get("scope", f"{record['subject_ref']}/**"),
+        destination=record["destination"],
+        granted_by=record["granted_by"],
+        granted_at=granted_at,
+        expires_at=expires_at,
+        state="active",
+        withdrawn_at=None,
+        withdrawn_by=None,
+        withdrawal_reason=None,
+    )
+
+
 __all__ = [
     "ApprovalConsumed",
     "ApprovalGranted",
@@ -586,4 +635,5 @@ __all__ = [
     "register_access_grant",
     "request_approval",
     "spendable_approval",
+    "transmit_grant_from_record",
 ]
