@@ -400,11 +400,20 @@ def test_the_fingerprint_identifies_a_key_without_revealing_it() -> None:
 
 @pytest.mark.unit
 def test_reveal_call_sites_are_exhaustive() -> None:
-    """There is exactly one way the secret leaves, and grep finds it.
+    """Every way the secret leaves is named, and grep finds exactly these.
 
     ADR-0002 §"No secrets in the record" is only as good as the number of places
-    the value can travel. Three call sites, all of them the provider factory or a
-    test, and a new one has to show up here.
+    the value can travel. **Two, and each for a different reason**:
+
+    * ``pydantic_models.py`` -- the provider factory, where the value reaches
+      the SDK and therefore the wire. This is the only place it can leave the
+      process.
+    * ``extraction_seam.py`` -- the extraction transport's own redactor,
+      which scrubs the value out of a log. Same shape as
+      ``cli.commands.credential_redactor`` for the suggestion loop: the
+      value reaches a scrubber, which removes it, and never a wire.
+
+    A new site has to show up here and say which of the two it is.
     """
     package = Path(__file__).resolve().parents[1] / "src" / "labcairn" / "providers"
     product_sites: list[str] = []
@@ -412,9 +421,9 @@ def test_reveal_call_sites_are_exhaustive() -> None:
         for line in source.read_text(encoding="utf-8").splitlines():
             if ".reveal()" in line:
                 product_sites.append(source.name)
-    assert product_sites == ["pydantic_models.py"], (
-        "the credential must reach a provider SDK through exactly one expression, in the "
-        f"provider factory; found {product_sites}"
+    assert product_sites == ["extraction_seam.py", "pydantic_models.py"], (
+        "the credential may reach a provider SDK only in the factory, and a scrubber only in "
+        f"the seam that wires one; found {product_sites}"
     )
 
 

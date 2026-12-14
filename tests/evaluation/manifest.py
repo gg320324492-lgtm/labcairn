@@ -229,6 +229,16 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the route's own refusal unchanged. Integration, because the witnesses
     # are the CLI's own assembly over real files and the service's routes.
     "test_service_model_wiring.py": ("integration", "api-auth"),
+    # Phase 5.2 hosted claim extraction's provider seam: a filled
+    # ``claim_extraction`` record in the tenant's ``providers.json`` reaches
+    # the hosted service as a backend and the extraction records the model's
+    # proposal, and every unauthorised state (no file, no record, a draft,
+    # an unknown provider, a credential that is not there, a file that is not
+    # JSON) resolving to the unchanged ``claim_extraction_no_provider``.
+    # Integration, because the witnesses drive the service's route over real
+    # files and a real store; the wire is the fixture transport, so no key is
+    # spent.
+    "test_extraction_seam.py": ("integration", "api-auth"),
     # Phase 4 (LC-P4-CAP). The review desk's live seam: the service's
     # /review JSON read as the workbench's own contract types, field by
     # field, and the desk's round — one verdict, one re-read, one apply —

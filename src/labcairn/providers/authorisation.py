@@ -1,10 +1,19 @@
-"""The workspace's real-model authorisation record, as one reader.
+"""The workspace's real-model authorisation records, as one reader.
 
 **One reader, two surfaces.** The CLI reads this record to wire the real-model
 suggestion backend, and the API serves it to the workbench so the desk can
 offer the real mode only when the workspace authorised one. Two readers would
 be two spellings of what "authorised" means, and the surface that disagreed
 would be the one a person trusted while the other refused the run.
+
+**One record per feature, under its own key.** ``providers.json`` holds an
+authorisation record for the suggestion loop (``model_suggestions``) and one
+for hosted claim extraction (``claim_extraction``). The two carry the same
+fields and the same rules — the record *is* the owner's grant, and a feature
+asks only for what it needs — so they share :func:`_read_record` and differ
+in the key they are filed under. A second reader would be a second spelling
+of "authorised"; a second *key* is one authorisation per feature, because the
+owner authorises a destination and a purpose, not a workspace.
 
 **The record carries no secret.** The credential stays in the provider entry's
 ``credential_env`` / ``credential_file`` sources, never beside the
@@ -27,7 +36,10 @@ import json
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from labcairn.security.permissions import Grant
 
 #: The file a workspace's model providers are configured in.
 #:
@@ -46,6 +58,17 @@ PROVIDERS_FILE_NAME = "providers.json"
 #: ``credential_env`` / ``credential_file`` sources, so no secret sits beside
 #: the authorisation it is spent under.
 MODEL_SUGGESTIONS_KEY = "model_suggestions"
+
+#: The key of the hosted claim-extraction authorisation record, at the top
+#: level of ``providers.json``.
+#:
+#: Same fields, same rules, different feature: the owner authorises *a
+#: provider, a destination, a project and a window* for claim extraction
+#: separately from the suggestion loop, because the two send different
+#: material to different places under different purposes. A hosted service
+#: that finds no record under this key refuses every extraction with
+#: ``claim_extraction_no_provider`` and writes nothing.
+CLAIM_EXTRACTION_KEY = "claim_extraction"
 
 #: The field value that means "the owner has not answered yet". An
 #: authorisation record still carrying it is a draft, and a draft authorises
@@ -83,30 +106,110 @@ MODEL_SUGGESTIONS_REQUIRED: Final[tuple[str, ...]] = (
 
 
 def read_authorisation_record(path: Path) -> Mapping[str, str] | None:
-    """The authorisation record, or ``None`` when it does not authorise.
+    """The suggestion loop's authorisation record, or ``None``.
 
     A record that is not a mapping, that carries an unknown field, that
     leaves a required field empty or placeholder, or whose ``granted_at``
     is not a timestamp, authorises nothing.
     """
+    return _read_record(
+        path,
+        key=MODEL_SUGGESTIONS_KEY,
+        allowed=MODEL_SUGGESTIONS_FIELDS,
+        required=MODEL_SUGGESTIONS_REQUIRED,
+    )
+
+
+def read_claim_extraction_record(path: Path) -> Mapping[str, str] | None:
+    """The claim-extraction authorisation record, or ``None``.
+
+    The same fields and the same rules as the suggestion loop's record; the
+    only difference is the key it lives under. A hosted extraction with no
+    filled record here has no provider, and the route says so with
+    ``claim_extraction_no_provider`` rather than asking a model nobody
+    authorised.
+    """
+    return _read_record(
+        path,
+        key=CLAIM_EXTRACTION_KEY,
+        allowed=MODEL_SUGGESTIONS_FIELDS,
+        required=MODEL_SUGGESTIONS_REQUIRED,
+    )
+
+
+def transmit_grant(record: Mapping[str, str], *, grant_id_prefix: str) -> Grant | None:
+    """The transmit grant an authorisation record describes, as a value.
+
+    **The record is the owner's grant**: it names the subject, the scope, the
+    destination and the window. Building the :class:`Grant` here and writing
+    the row is what makes the record checkable by the same machinery every
+    other transmit use is checked by — a feature does not get a parallel
+    permission path. ``grant_id_prefix`` distinguishes the rows two features
+    write for the same subject; the record's own ``grant_id`` wins when it
+    carries one.
+
+    A timestamp that will not parse yields ``None``: a window that cannot be
+    read is not a window, and the grant is not built. The reader has already
+    refused such a record, so this is the second line rather than the first.
+    """
+    from datetime import UTC
+
+    from labcairn.security.permissions import Grant
+
+    try:
+        granted_at = datetime.fromisoformat(record["granted_at"])
+        if granted_at.tzinfo is None:
+            granted_at = granted_at.replace(tzinfo=UTC)
+        expires_at: datetime | None = None
+        if "expires_at" in record:
+            expires_at = datetime.fromisoformat(record["expires_at"])
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+    except ValueError:
+        return None
+    return Grant(
+        grant_id=record.get("grant_id", f"{grant_id_prefix}-{record['subject_ref']}"),
+        subject_ref=record["subject_ref"],
+        permission="external_transmit",
+        purpose="transmit",
+        scope=record.get("scope", f"{record['subject_ref']}/**"),
+        destination=record["destination"],
+        granted_by=record["granted_by"],
+        granted_at=granted_at,
+        expires_at=expires_at,
+        state="active",
+        withdrawn_at=None,
+        withdrawn_by=None,
+        withdrawal_reason=None,
+    )
+
+
+def _read_record(
+    path: Path,
+    *,
+    key: str,
+    allowed: frozenset[str],
+    required: tuple[str, ...],
+) -> Mapping[str, str] | None:
+    """One record under *key*, or ``None`` when it does not authorise."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
     if not isinstance(raw, Mapping):
         return None
-    record = raw.get(MODEL_SUGGESTIONS_KEY)
+    record = raw.get(key)
     if not isinstance(record, Mapping):
         return None
 
     fields = set(record)
-    if not fields <= set(MODEL_SUGGESTIONS_FIELDS):
+    if not fields <= set(allowed):
         return None
     values: dict[str, str] = {}
-    for field in MODEL_SUGGESTIONS_FIELDS:
+    for field in allowed:
         value = record.get(field)
         if value is None:
-            if field in MODEL_SUGGESTIONS_REQUIRED:
+            if field in required:
                 return None
             continue
         if not isinstance(value, str) or not value.strip():
@@ -128,10 +231,13 @@ def read_authorisation_record(path: Path) -> Mapping[str, str] | None:
 
 
 __all__ = [
+    "CLAIM_EXTRACTION_KEY",
     "MODEL_SUGGESTIONS_FIELDS",
     "MODEL_SUGGESTIONS_KEY",
     "MODEL_SUGGESTIONS_REQUIRED",
     "PROVIDERS_FILE_NAME",
     "TBD_BY_OWNER",
     "read_authorisation_record",
+    "read_claim_extraction_record",
+    "transmit_grant",
 ]

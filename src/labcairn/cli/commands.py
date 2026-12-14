@@ -3026,15 +3026,20 @@ def _conversation_reply_backend(
 
 
 def _claim_extraction_backend(context: ApplicationContext) -> ClaimExtractionBackend | None:
-    """The hosted claim-extraction backend, when the host supplies one.
+    """The hosted claim-extraction backend, from the tenant's own record.
 
-    This deployment has no claim-extraction provider wiring, so the route
-    refuses with ``claim_extraction_no_provider``. The context is deliberately
-    unused: inventing a transport from a tenant's provider file would grant a
-    permission the host never supplied.
+    **The tenant's providers file is the configuration point**, and it is
+    read per request: the hosted deployment holds no extraction record of its
+    own, and a backend built over it would ask under the deployment's
+    authorisation rather than the tenant's. The seam is
+    :func:`labcairn.providers.extraction_seam.extraction_backend_for`; with
+    no filled ``claim_extraction`` record it resolves to ``None`` and the
+    route answers the same ``claim_extraction_no_provider`` it answered
+    before the seam existed.
     """
-    del context
-    return None
+    from labcairn.providers.extraction_seam import extraction_backend_for
+
+    return extraction_backend_for(context)
 
 
 def service_stage_work(context: ApplicationContext) -> StageWork:
@@ -3231,36 +3236,9 @@ def _suggestion_grant(record: Mapping[str, str]) -> Grant | None:
     machinery every other transmit use is checked by — the loop does not
     get a parallel permission path.
     """
-    from datetime import UTC
+    from labcairn.providers.authorisation import transmit_grant
 
-    from labcairn.security.permissions import Grant
-
-    try:
-        granted_at = datetime.fromisoformat(record["granted_at"])
-        if granted_at.tzinfo is None:
-            granted_at = granted_at.replace(tzinfo=UTC)
-        expires_at: datetime | None = None
-        if "expires_at" in record:
-            expires_at = datetime.fromisoformat(record["expires_at"])
-            if expires_at.tzinfo is None:
-                expires_at = expires_at.replace(tzinfo=UTC)
-    except ValueError:
-        return None
-    return Grant(
-        grant_id=record.get("grant_id", f"grant-model-suggestions-{record['subject_ref']}"),
-        subject_ref=record["subject_ref"],
-        permission="external_transmit",
-        purpose="transmit",
-        scope=record.get("scope", f"{record['subject_ref']}/**"),
-        destination=record["destination"],
-        granted_by=record["granted_by"],
-        granted_at=granted_at,
-        expires_at=expires_at,
-        state="active",
-        withdrawn_at=None,
-        withdrawn_by=None,
-        withdrawal_reason=None,
-    )
+    return transmit_grant(record, grant_id_prefix="grant-model-suggestions")
 
 
 class _TransportSeam(Protocol):
