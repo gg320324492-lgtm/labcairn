@@ -12,10 +12,17 @@
  * reader chose; a send opens a conversation about the frame's current
  * project (`POST /conversations`) and records the reader's turn
  * (`POST /conversations/{id}/messages`), both carrying that choice as
- * `model_id`. The transport to a model is not built, so the turn's own
- * answer says the reply is deferred, and the turn carries the prompt the
- * agent would read — which is where the chip's selection becomes visible:
- * the prompt names the style the round selected, or says it carries none.
+ * `model_id`. **The answer comes back with the turn**: a permitted reply is
+ * the agent's row the service recorded, and a refused one is
+ * `reply_refusal`, which this page says in the reader's language.
+ *
+ * **The consent ask walks the service's own door.** A send first derives the
+ * approval this turn's reply covers (`POST /conversations/{id}/approval-use`,
+ * with no prompt: the service composes the one the send will send), asks
+ * `POST /approvals` for it and takes the grant, then presents the id with the
+ * turn. A workspace with no transmit grant is refused at the ask, and that
+ * refusal is the turn's — the reader's question is kept and the page says
+ * why no answer comes.
  *
  * **The chip acts on the frame's current round**, the newest round the
  * service names, and the popover says which project that is. The review
@@ -34,25 +41,74 @@
  * read whole (`GET /conversations/{id}`) and its turns are drawn as they
  * were said — the reader's and the agent's, each under its own name. What
  * this page adds to a turn it recorded itself is the note a recorded turn
- * carries: that the reply is deferred, and the style the prompt carried. A
- * turn read back says only what was said, because the service's read does
- * not carry the prompt that produced it.
+ * carries: the style the prompt carried, or the refusal that kept the
+ * question unanswered. A turn read back says only what was said, because
+ * the service's read does not carry either.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
-import { describeError } from '../api/client'
+import { ApiRefusal, describeError } from '../api/client'
 import type { ConversationMessage } from '../api/generated'
 import { MODEL_TEXT } from '../models/copy'
 import { ModelPicker } from '../models/ModelPicker'
 import { useModels } from '../models/ModelsContext'
-import { readConversation, sendConversationMessage, startConversation } from './api'
+import {
+  authorizeConversationReply,
+  readConversation,
+  sendConversationMessage,
+  startConversation,
+} from './api'
 import { SKILL_TEXT, shortProjectName } from './copy'
 import { useSkills } from './SkillsContext'
 import type { PapersState } from './SkillsContext'
 import { StylePicker } from './StylePicker'
+
+/**
+ * How long a reply's consent stays answerable.
+ *
+ * The same window the suggestion desk's ask carries: a consent that outlives
+ * the question is one nobody can be said to have given.
+ */
+const CONVERSATION_APPROVAL_WINDOW_MINUTES = 10
+
+/** The service's `reply_refusal` vocabulary, in the reader's words. */
+function refusalNote(reason: string): string {
+  switch (reason) {
+    case 'model_suggestion_no_provider':
+      return SKILL_TEXT['composer.refusal.noProvider']
+    case 'conversation_model_not_chosen':
+      return SKILL_TEXT['composer.refusal.noModel']
+    case 'conversation_model_unresolved':
+      return SKILL_TEXT['composer.refusal.unresolvedModel']
+    case 'approval_missing':
+      return SKILL_TEXT['composer.refusal.approvalMissing']
+    case 'consent_scope_not_covered':
+    case 'consent_no_grant':
+    case 'consent_destination_not_granted':
+      return SKILL_TEXT['composer.refusal.noConsent']
+    case 'model_answer_empty':
+      return SKILL_TEXT['composer.refusal.empty']
+    default:
+      return SKILL_TEXT['composer.refusal.unknown'](reason)
+  }
+}
+
+/**
+ * Why a consent ask was refused, in the reader's words.
+ *
+ * The ask is the service's `POST /approvals`, and its refusal is the gate's
+ * own — `consent_no_grant` when the workspace grants no transmit for this
+ * purpose, and a policy denial before that. A refusal that names a reason is
+ * drawn from the same vocabulary the reply's own refusals use; a failure
+ * with no reason is the request's own words.
+ */
+function askRefusalNote(error: unknown): string {
+  if (error instanceof ApiRefusal) return refusalNote(error.reason)
+  return describeError(error).message
+}
 
 /** One turn this page shows: who said it, the words, and what this page can add. */
 interface Turn {
@@ -229,10 +285,13 @@ export function HomeComposer({
     if (projectId === null) return
     setSending(true)
     setRefusalFor(null)
+    // The conversation this probe is about: the one already open, or the one
+    // the send opens before the consent ask — the derivation is addressed by
+    // the thread's id, so the thread exists before the ask does.
+    let about =
+      conversation !== null && conversation.projectId === projectId ? conversation.id : null
     try {
-      let id =
-        conversation !== null && conversation.projectId === projectId ? conversation.id : null
-      if (id === null) {
+      if (about === null) {
         // The question that opens a conversation is its title, so the rail
         // can name it without reading its turns.
         const started = await startConversation({
@@ -240,33 +299,68 @@ export function HomeComposer({
           title: body,
           model_id: chosen?.id ?? null,
         })
-        id = started.conversation_id
-        setConversation({ projectId, id })
-        told.current?.(id)
+        about = started.conversation_id
+        setConversation({ projectId, id: about })
+        told.current?.(about)
       }
-      const turn = await sendConversationMessage(id, { text: body, model_id: chosen?.id ?? null })
+      // **The consent comes before the turn.** The approval is spent by the
+      // reply the turn asks for, so it is minted, granted and presented with
+      // the turn; a workspace that refuses the ask is refused here, and the
+      // reader's question is not recorded against a reply nobody may send.
+      let approvalId: string | null = null
+      if (chosen !== null) {
+        approvalId = await authorizeConversationReply(
+          about,
+          { model_id: chosen.id, text: body },
+          new Date(Date.now() + CONVERSATION_APPROVAL_WINDOW_MINUTES * 60_000).toISOString(),
+        )
+      }
+      const turn = await sendConversationMessage(about, {
+        text: body,
+        model_id: chosen?.id ?? null,
+        approval_id: approvalId,
+      })
       const prompt = turn.agent_prompt
       const carried =
         prompt.skill_id === null || prompt.skill_display_name === null
           ? null
           : { name: prompt.skill_display_name, version: prompt.skill_version ?? 0 }
-      const recordedTurn: Turn = {
+      const styleNote =
+        carried === null
+          ? SKILL_TEXT['composer.withoutSkill']
+          : SKILL_TEXT['composer.withSkill'](carried.name, carried.version)
+      const readerTurn: Turn = {
         key: turn.reader_message.message_id ?? `${turns.length}`,
         who: 'reader',
         text: turn.reader_message.text ?? body,
-        note:
-          SKILL_TEXT['composer.deferred'] +
-          (carried === null
-            ? SKILL_TEXT['composer.withoutSkill']
-            : SKILL_TEXT['composer.withSkill'](carried.name, carried.version)),
+        note: null,
+      }
+      const next: Turn[] = [...turns, readerTurn]
+      if (turn.agent_reply !== null) {
+        next.push({
+          key: turn.agent_reply.message_id ?? `${turns.length + 1}`,
+          who: 'agent',
+          text: turn.agent_reply.text ?? '',
+          note: styleNote,
+        })
+      } else {
+        // **The refused turn says why, in the reader's words, and keeps the
+        // question.** The service recorded it either way; this note is what
+        // the reader is shown about the answer that did not come.
+        next[next.length - 1] = {
+          ...readerTurn,
+          note: refusalNote(turn.reply_refusal ?? 'reply_deferred') + styleNote,
+        }
       }
       setRecorded({
         projectId,
-        turns: [...turns, recordedTurn],
+        turns: next,
       })
       setText('')
     } catch (error: unknown) {
-      setRefusalFor({ projectId, message: describeError(error).message })
+      // The ask was refused, or the send failed: the refusal is drawn under
+      // the composer and the question stays in the box for the next try.
+      setRefusalFor({ projectId, message: askRefusalNote(error) })
     } finally {
       setSending(false)
     }

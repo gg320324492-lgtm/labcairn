@@ -258,7 +258,7 @@ export type ConflictSide = {
 
 export type ConversationApprovalUseBody = {
   model_id: string
-  prompt: string
+  prompt?: string | null
   text: string
 }
 
