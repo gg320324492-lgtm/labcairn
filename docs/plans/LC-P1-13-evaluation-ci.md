@@ -123,26 +123,23 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `2bf9335fd1517e62f3c4f389da426f5523e115cd` (run 49134210727, the
+anchored at `5474bb343894bc308e889fd10d6c7c9ff586c08d` (run 49134210727, the
 eight-shard run on PR #295). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 132.5 s | 388.6 s | 110.2 s | 680.7 s | 277.4 s | **1589.5 s ≈ 26.5 min** |
-| windows-latest | 181.4 s | 1252.2 s | 167.4 s | 1242.8 s | 523.5 s | **3367.4 s ≈ 56.1 min** |
+| ubuntu-latest | 153.4 s | 405.8 s | 122.6 s | 664.9 s | 308.0 s | **1654.7 s ≈ 27.6 min** |
+| windows-latest | 197.8 s | 1321.5 s | 231.7 s | 1260.1 s | 553.7 s | **3564.7 s ≈ 59.4 min** |
 
-**This table was re-measured on 2026-12-14 from run 49137140193**, the
-`main` run at `2bf9335f` that followed PR #295's squash: the earlier anchor
-named the pre-squash branch commit, which the merged tree never grew out
-of, and the costs were re-read from the merged run's own logs. The totals moved
-+12.8% on Windows and -6.6% on Ubuntu against the pre-squash table -
-broadly and in the same direction across files the tree never touched,
-which is the runner's shape rather than the tree's. These figures stand
-until a later run re-measures them.
+**This table was re-measured on 2026-12-14 from run 49196913558**, the
+first pull-request run on PR #297: the tree that run tested changed
+`tests/test_hosted_isolation.py`, and the drift witness requires the costs
+to belong to a tree that contains the change. Every figure above comes from
+that run's own `--durations=0` sections.
 
-The current pull-request wall clock is set by the slowest shard: about 420.9 s
-on Windows (7.0 min) and 198.7 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 445.6 s
+on Windows (7.4 min) and 206.9 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from

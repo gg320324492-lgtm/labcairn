@@ -126,27 +126,51 @@ python .github/remeasure_shards.py 49137140193 --repo gg320324492-lgtm/labcairn
 ```
 
 The re-measured anchor and every shifted figure are described in §5.
-Because a changed `tests/` file makes the drift witness demand a fresh
-measurement anyway, this card's own witness changes are covered by the same
-re-measurement: its anchor is a commit this tree grew out of and its costs
-come from a runner.
+
+**A second measurement was needed, and the first pull request showed why.**
+Measuring at `2bf9335f` put the anchor on `main`, which is right for `main`,
+but this card changes `tests/test_hosted_isolation.py` — and the drift
+witness refuses any file under `src/` or `tests/` changed since the anchor
+whose cost exceeds the partition's slack. On Windows that file costs
+294.71 s against a slack of 253 s, so the pull request's first run
+(`49196913558`) was red on `python-quality (windows-latest, shard 6)` and
+`python-quality (ubuntu-latest, shard 2)`, both on:
+
+> the anchor `2bf9335f` could be compared against HEAD, but on windows-latest
+> these files changed since the costs were measured, and each costs more than
+> the partition's slack (253s): `['tests/test_hosted_isolation.py']`
+
+So the costs the branch carries are read from **that run's own logs**, where
+the changed file's cost is current:
+
+```
+python .github/remeasure_shards.py 49196913558 --repo gg320324492-lgtm/labcairn
+```
+
+The anchor is now `5474bb34`, this card's own commit. **The consequence is
+recorded rather than hidden:** the squash that lands this work replaces
+`5474bb34` with a new commit on `main`, so `main` needs one follow-up
+re-measurement at the merged revision — exactly what PR #279 did after #278 —
+or the drift witness's anchor test goes red there. The figures below carry
+that re-measurement's numbers.
 
 ## 5. What the shard re-measurement moved
 
-| Figure | Before (`4342f84d`, pre-squash) | Now (`2bf9335f`, merged `main`) |
-|--------|---------------------------------|---------------------------------|
-| five-class total, Ubuntu | 1701.7 s | **1589.5 s** (−6.6 %) |
-| five-class total, Windows | 2986.3 s | **3367.4 s** (+12.8 %) |
-| slowest shard, Ubuntu | 212.7 s | **198.7 s** |
-| slowest shard, Windows | 373.3 s | **420.9 s** |
-| `tests/test_cli.py`, Ubuntu | 49.41 s | 58.76 s |
-| `tests/test_cli.py`, Windows | 101.02 s | 120.80 s |
-| heaviest Ubuntu file | `test_outsider_claim_count.py`, 90.3 s | same file, 94.8 s |
-| files whose cost changed | — | 268 of 288 Ubuntu, 282 of 288 Windows |
+| Figure | `4342f84d` (pre-squash) | `2bf9335f` (merged `main`) | `5474bb34` (this branch) |
+|--------|-------------------------|----------------------------|--------------------------|
+| five-class total, Ubuntu | 1701.7 s | 1589.5 s | **1654.7 s** |
+| five-class total, Windows | 2986.3 s | 3367.4 s | **3564.7 s** |
+| slowest shard, Ubuntu | 212.7 s | 198.7 s | **206.9 s** |
+| slowest shard, Windows | 373.3 s | 420.9 s | **445.6 s** |
+| `tests/test_cli.py`, Ubuntu | 49.41 s | 58.76 s | 51.05 s |
+| `tests/test_cli.py`, Windows | 101.02 s | 120.80 s | 123.28 s |
+| heaviest Ubuntu file | `test_outsider_claim_count.py`, 90.3 s | 94.8 s | **116.6 s** |
+| `tests/test_hosted_isolation.py`, Windows | — | 294.71 s | 329.54 s |
 
-The movement is in **both directions and on files the tree never touched**,
-which is the runner's shape rather than this card's: the same suite, the same
-tree, two different runner days.
+The movement from one measurement to the next is in **both directions and on
+files the tree never touched**, which is the runner's shape rather than any
+card's: the same suite, two different runner days. The one figure this card
+does move is `test_hosted_isolation.py`'s, by the download witness it gained.
 
 **Two things the re-measurement itself needed fixing for, and both are now
 witnessed.**
