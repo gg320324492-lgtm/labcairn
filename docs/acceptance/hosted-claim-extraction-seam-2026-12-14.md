@@ -170,10 +170,13 @@ job, not obstacles.
   context (`account_context`) reaches `extraction_backend_for` over the
   tenant's own workspace root; that was not driven end to end against a
   running hosted service.
-* **The shard costs for `tests/test_hosted_extraction.py` are unmeasured**
-  (`0.0`, recorded as unmeasured in `.github/ci-shards.json`), and the file
-  is placed in both platforms' longest shard until a runner's durations
-  supply the real number (`python .github/remeasure_shards.py <run-id>`).
+* **The shard costs for `tests/test_hosted_extraction.py` were unmeasured
+  when the file first landed** (`0.0`, placed in the longest shard as a
+  guess), and **were re-measured from this card's own CI run** (run
+  `49308730062`) on the same day: 1.44 s on Ubuntu, 0.92 s on Windows, with
+  the rest of the table re-anchored. The new figures and the anchor they
+  were measured at are in `.github/ci-shards.json`; the documents that
+  print the offline cost totals were corrected with them.
 * **The owner's record content** — destination, subject, scope, window — is
   the owner's decision; this card only defines where it goes and what it
   means.
@@ -196,4 +199,5 @@ job, not obstacles.
 * **Not changed:** `tests/test_provider_redaction.py`. With the seam outside
   `providers/`, the reveal-site witness is back to its original one site.
 * `tests/evaluation/manifest.py`, `.github/ci-shards.json` — the new test
-  file is partitioned on both platforms with an explicitly unmeasured cost.
+  file is partitioned on both platforms; its cost is the runner's own
+  measurement after this card's first run.
