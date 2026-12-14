@@ -54,11 +54,8 @@ from typing import Final, Protocol
 from labcairn.application.approvals import ApprovalUse
 from labcairn.application.context import ApplicationContext
 from labcairn.application.home import (
-    KIND_TEXT,
-    ROLE_AGENT,
     ConversationMessage,
-    next_conversation_seq,
-    register_conversation_model,
+    record_agent_turn,
 )
 from labcairn.application.model_refusals import ModelRefusal
 from labcairn.application.model_request import ModelInvocation, request_model
@@ -67,10 +64,9 @@ from labcairn.application.refusal import (
     ApplicationRefusedError,
     model_refused,
 )
-from labcairn.core.ids import ApprovalId, new_id
+from labcairn.core.ids import ApprovalId
 from labcairn.core.providers.protocol import ModelRequest
 from labcairn.core.providers.usage import Unknown, UnknownReason
-from labcairn.db.models import ConversationMessageRow
 from labcairn.providers.adapter import ExchangeRecord, OutboundDisclosure, prompt_digest
 from labcairn.providers.registry import RegistryModel
 from labcairn.security.capabilities import CapabilityId, ModelRequestArgs
@@ -302,7 +298,7 @@ def reply_to_conversation(
             f"the model {model.id!r} answered the conversation's turn with "
             "nothing, so no agent turn was recorded.",
         )
-    message = _record_agent_turn(
+    message = record_agent_turn(
         context,
         conversation_id=conversation_id,
         model_id=model.id,
@@ -314,51 +310,4 @@ def reply_to_conversation(
         model_id=model.id,
         destination=destination,
         event_id=answered.exchange_event_id,
-    )
-
-
-def _record_agent_turn(
-    context: ApplicationContext,
-    *,
-    conversation_id: str,
-    model_id: str,
-    text: str,
-    moment: datetime,
-) -> ConversationMessage:
-    """Write the agent's turn under the conversation's next ``seq``.
-
-    **The conversation's timestamp is not moved here.** The turn was sent at
-    the reader's moment; the reply lands beside it, and a send that starts and
-    finishes in one request has one time. A thread sorted by the send's time
-    still names the right thread as newest.
-    """
-    row = ConversationMessageRow(
-        message_id=str(new_id()),
-        conversation_id=conversation_id,
-        seq=next_conversation_seq(context, conversation_id),
-        role=ROLE_AGENT,
-        kind=KIND_TEXT,
-        text=text,
-        model_id=model_id,
-        created_at=moment,
-    )
-    context.store.session.add(row)
-    register_conversation_model(
-        context,
-        conversation_id=conversation_id,
-        model_id=model_id,
-        provider="",
-        provider_model="",
-        turn_id=row.message_id,
-        moment=moment,
-    )
-    context.store.session.commit()
-    return ConversationMessage(
-        message_id=row.message_id,
-        seq=row.seq,
-        role=row.role,
-        kind=row.kind,
-        text=row.text,
-        model_id=row.model_id,
-        created_at=row.created_at,
     )

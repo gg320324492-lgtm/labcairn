@@ -623,6 +623,57 @@ def start_conversation(
     )
 
 
+def record_agent_turn(
+    context: ApplicationContext,
+    *,
+    conversation_id: str,
+    model_id: str,
+    text: str,
+    moment: datetime,
+) -> ConversationMessage:
+    """Write the agent's turn under the conversation's next ``seq``.
+
+    **The writer lives here because the conversation's rows do.** The reply
+    path decides *whether* an answer may be recorded; how a turn is stored is
+    this module's, the same way the reader's turn is, so the sequence rule and
+    the once-per-id model registration are one rule for both speakers.
+
+    **The conversation's timestamp is not moved here.** The turn was sent at
+    the reader's moment; the reply lands beside it, and a send that starts and
+    finishes in one request has one time.
+    """
+    row = ConversationMessageRow(
+        message_id=str(new_id()),
+        conversation_id=conversation_id,
+        seq=next_conversation_seq(context, conversation_id),
+        role=ROLE_AGENT,
+        kind=KIND_TEXT,
+        text=text,
+        model_id=model_id,
+        created_at=moment,
+    )
+    context.store.session.add(row)
+    _register_model(
+        context,
+        conversation_id=conversation_id,
+        model_id=model_id,
+        provider="",
+        provider_model="",
+        turn_id=row.message_id,
+        moment=moment,
+    )
+    context.store.session.commit()
+    return ConversationMessage(
+        message_id=row.message_id,
+        seq=row.seq,
+        role=row.role,
+        kind=row.kind,
+        text=row.text,
+        model_id=row.model_id,
+        created_at=row.created_at,
+    )
+
+
 def conversation_model_choice(context: ApplicationContext, conversation_id: str) -> str | None:
     """The registry id a conversation would speak under, or ``None``.
 
