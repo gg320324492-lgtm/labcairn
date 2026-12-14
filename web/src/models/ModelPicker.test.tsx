@@ -233,9 +233,13 @@ describe('the model picker in the composer', () => {
     const turn = fake.requests.find(
       (asked) => asked.method === 'POST' && asked.url.endsWith('/messages'),
     )
+    // **And the approval the model's reply spends**, which is what the turn
+    // presents: the gates see an authorised request, not a turn that merely
+    // names a model.
     expect(JSON.parse(turn?.body ?? '{}')).toEqual({
       text: 'What does the core say?',
       model_id: 'second',
+      approval_id: expect.any(String) as unknown,
     })
 
     // The next question goes to the conversation the first one opened, and
@@ -252,6 +256,7 @@ describe('the model picker in the composer', () => {
     expect(JSON.parse(turns[1]?.body ?? '{}')).toEqual({
       text: 'And the second core?',
       model_id: 'second',
+      approval_id: expect.any(String) as unknown,
     })
   })
 

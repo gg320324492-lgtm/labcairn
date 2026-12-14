@@ -123,6 +123,8 @@ export const API_PATHS = {
   conversationDetail: '/conversations/{conversation_id}',
   /** One conversation's turns. */
   conversationMessages: '/conversations/{conversation_id}/messages',
+  /** What an approval for one conversation turn's reply would cover. */
+  conversationApprovalUse: '/conversations/{conversation_id}/approval-use',
 } as const
 
 /** One skill, addressed by the id a round selects. */
@@ -157,6 +159,14 @@ export function conversationDetailPath(conversationId: string): string {
 /** One conversation's turns, addressed by the conversation's id. */
 export function conversationMessagesPath(conversationId: string): string {
   return API_PATHS.conversationMessages.replace(
+    '{conversation_id}',
+    encodeURIComponent(conversationId),
+  )
+}
+
+/** The approval derivation for one conversation turn, by the thread's id. */
+export function conversationApprovalUsePath(conversationId: string): string {
+  return API_PATHS.conversationApprovalUse.replace(
     '{conversation_id}',
     encodeURIComponent(conversationId),
   )

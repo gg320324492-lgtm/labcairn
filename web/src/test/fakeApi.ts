@@ -24,8 +24,10 @@ import type {
   ApprovalBody,
   ApprovalGranted,
   ApprovalRequested,
+  ApprovalUseBody,
   ArtifactReceipt,
   ArtifactView,
+  ConversationApprovalUseBody,
   ConversationListed,
   ConversationMessage,
   ConversationMessageBody,
@@ -1392,6 +1394,8 @@ interface FakeConversation {
   readonly createdAt: string
   updatedAt: string
   readonly messages: ConversationMessage[]
+  /** Whether a reply is refused, and why — the service's `reply_refusal` vocabulary. */
+  replyRefusal: string | null
 }
 
 export class FakeApi {
@@ -1481,6 +1485,30 @@ export class FakeApi {
 
   /** How many turns were recorded in a conversation. */
   conversationSends = 0
+
+  /** How many times a turn's approval derivation was asked for. */
+  conversationApprovalUses = 0
+
+  /** How many approvals the fake granted for a conversation turn's reply. */
+  conversationGrants = 0
+
+  /**
+   * Whether a turn's reply is refused, and the reason it carries.
+   *
+   * `null` means the gates permit the reply and the agent's turn is recorded
+   * and served. A reason is the service's `reply_refusal` vocabulary — the
+   * refusals `docs/acceptance/home-conversation-reply-backend-2026-12-14.md`
+   * §5 documents — and the reader's turn is recorded either way.
+   */
+  conversationReplyRefusal: string | null = null
+
+  /**
+   * Whether the workspace refuses to mint a conversation turn's approval.
+   *
+   * A workspace with no `external_transmit` grant for the purpose is refused
+   * by its own gate, before any reply is asked for. The reader's turn stays.
+   */
+  refuseConversationApproval = false
 
   /** The conversations the fake holds, by id. */
   private readonly conversations = new Map<string, FakeConversation>()
@@ -1943,6 +1971,7 @@ export class FakeApi {
           created_at: '2026-12-10T09:00:00+00:00',
         },
       ],
+      replyRefusal: null,
     })
     this.conversations.set('conv-seed-2', {
       projectId: FIXTURE_PROJECT_ID,
@@ -1969,6 +1998,7 @@ export class FakeApi {
           created_at: '2026-12-09T09:05:00+00:00',
         },
       ],
+      replyRefusal: null,
     })
   }
 
@@ -2016,6 +2046,26 @@ export class FakeApi {
 
     if (method === 'POST' && path.endsWith('/grant')) {
       const approvalId = path.replace('/approvals/', '').replace('/grant', '')
+      if (
+        approvalId.startsWith('0193f0a1-0000-7000-8000-0000000000') &&
+        this.conversationGrants > 0
+      ) {
+        // The conversation's own approval: the mint above answered it granted,
+        // and this door records the operator's answer to the same row.
+        return jsonResponse(200, {
+          approval: {
+            approval_id: approvalId,
+            task_id: TASK_ID,
+            operation_id: '0193f0a1-0000-7000-8000-0000000000c4',
+            capability: 'model.request',
+            resource_key: 'output',
+            args_digest: 'e'.repeat(64),
+            state: 'granted',
+            expires_at: '2026-12-11T09:10:00+00:00',
+            granted_at: '2026-12-11T09:00:30+00:00',
+          },
+        } satisfies ApprovalGranted)
+      }
       const approval = this.state.task.approvals.find((item) => item.approval_id === approvalId)
       if (this.grantDelayMs > 0) {
         await new Promise((resolve) => {
@@ -2041,6 +2091,17 @@ export class FakeApi {
     }
 
     if (method === 'POST' && path === '/approvals') {
+      const asked = JSON.parse(init?.body as string) as ApprovalBody
+      if (asked.stage_name === 'conversation') {
+        if (this.refuseConversationApproval) {
+          return jsonResponse(403, {
+            reason: 'consent_no_grant',
+            message: 'the workspace grants no external transmit for this purpose.',
+          })
+        }
+        const granted = this.grantConversationApproval(asked)
+        return jsonResponse(201, granted)
+      }
       this.approvalRequests += 1
       if (this.refuseApprovalAsks) {
         return jsonResponse(403, {
@@ -2318,6 +2379,10 @@ export class FakeApi {
 
     if (method === 'POST' && path.startsWith('/conversations/') && path.endsWith('/messages')) {
       return this.recordTheTurn(path, init)
+    }
+
+    if (method === 'POST' && path.startsWith('/conversations/') && path.endsWith('/approval-use')) {
+      return this.conversationApprovalUseOf(path, init)
     }
 
     if (method === 'GET' && path === '/conversations') {
@@ -3531,6 +3596,7 @@ export class FakeApi {
       createdAt: '2026-12-11T09:00:00+00:00',
       updatedAt: '2026-12-11T09:00:00+00:00',
       messages: [],
+      replyRefusal: null,
     })
     const started: ConversationStarted = {
       conversation_id: conversationId,
@@ -3557,33 +3623,105 @@ export class FakeApi {
     const seq = conversation.messages.length + 1
     conversation.updatedAt = '2026-12-11T09:01:00+00:00'
     this.conversationSends += 1
-    const skillId = this.reviewCurrentRound.skill_id
-    const detail = skillId === null ? undefined : this.state.skillDetails[skillId]
+    const readerMessage: ConversationMessage = {
+      message_id: `${conversationId}-m${seq}`,
+      seq,
+      role: 'reader',
+      kind: 'question',
+      text: body.text,
+      model_id: body.model_id ?? null,
+      created_at: '2026-12-11T09:01:00+00:00',
+    }
+    conversation.messages.push(readerMessage)
+    // **The service's order, in the fake too.** No approval is no reply, and
+    // the refusal is the one the service names: the reader's row is kept and
+    // the answer reports why nothing was asked.
+    const refusal =
+      body.approval_id === undefined || body.approval_id === null
+        ? 'approval_missing'
+        : this.conversationReplyRefusal
+    let reply: ConversationMessage | null = null
+    if (refusal === null) {
+      reply = {
+        message_id: `${conversationId}-m${seq + 1}`,
+        seq: seq + 1,
+        role: 'agent',
+        kind: 'answer',
+        text: this.conversationReplyText(),
+        model_id: body.model_id ?? null,
+        created_at: '2026-12-11T09:01:01+00:00',
+      }
+      conversation.messages.push(reply)
+    }
+    conversation.replyRefusal = refusal
     const turn: ConversationTurn = {
       conversation_id: conversationId,
-      reader_message: {
-        message_id: `${conversationId}-m${seq}`,
-        seq,
-        role: 'reader',
-        kind: 'question',
-        text: body.text,
-        model_id: body.model_id ?? null,
-        created_at: '2026-12-11T09:01:00+00:00',
-      },
-      agent_reply: null,
-      reply_deferred: true,
+      reader_message: readerMessage,
+      agent_reply: reply,
+      reply_deferred: refusal !== null,
+      reply_refusal: refusal,
       agent_prompt: {
-        text:
-          detail === undefined
-            ? 'The reader asks about the open project.'
-            : `The reader asks about the open project. ${detail.prompt_summary.join(' ')}`,
-        skill_id: detail?.skill_id ?? null,
-        skill_display_name: detail?.display_name ?? null,
-        skill_version: detail?.version ?? null,
+        text: this.conversationPrompt(),
+        skill_id: this.currentRoundSkill()?.skill_id ?? null,
+        skill_display_name: this.currentRoundSkill()?.display_name ?? null,
+        skill_version: this.currentRoundSkill()?.version ?? null,
       },
     }
-    conversation.messages.push(turn.reader_message)
     return jsonResponse(200, turn)
+  }
+
+  /** The prompt the send would carry, with the round's style summary in it. */
+  private conversationPrompt(): string {
+    const skillId = this.reviewCurrentRound.skill_id
+    const detail = skillId === null ? undefined : this.state.skillDetails[skillId]
+    return detail === undefined
+      ? 'The reader asks about the open project.'
+      : `The reader asks about the open project. ${detail.prompt_summary.join(' ')}`
+  }
+
+  private currentRoundSkill(): SkillDetail | undefined {
+    const skillId = this.reviewCurrentRound.skill_id
+    return skillId === null ? undefined : this.state.skillDetails[skillId]
+  }
+
+  /** The words a permitted reply carries: a synthetic answer, never a model's. */
+  private conversationReplyText(): string {
+    return 'A suggested revision in the selected style, with its evidence cited.'
+  }
+
+  /** Derive the approval a turn's reply is spent against, as the service does. */
+  private conversationApprovalUseOf(path: string, init?: RequestInit): Response {
+    const conversationId = decodeURIComponent(
+      path.slice('/conversations/'.length, -'/approval-use'.length),
+    )
+    if (!this.conversations.has(conversationId)) {
+      return jsonResponse(404, {
+        reason: 'conversation_not_found',
+        message: `the store holds no conversation with the id ${JSON.stringify(conversationId)}.`,
+      })
+    }
+    const body = JSON.parse(init?.body as string) as ConversationApprovalUseBody
+    if (body.model_id === '') {
+      return jsonResponse(409, {
+        reason: 'conversation_model_not_chosen',
+        message: 'an approval covers a request to one model, and this body names none.',
+      })
+    }
+    this.conversationApprovalUses += 1
+    const use: ApprovalUseBody = {
+      capability: 'model.request',
+      arguments: {
+        provider: 'anthropic',
+        model: body.model_id,
+        path: 'output',
+        excerpts: [`${body.prompt ?? this.conversationPrompt()}\n\n${body.text}`],
+        purpose: 'transmit',
+      },
+      root_id: 'root-conversation',
+      resource_key: 'output',
+      depends_on: [],
+    }
+    return jsonResponse(200, use)
   }
 
   /** The conversations the store holds, newest first, as the listing answers. */
@@ -3625,6 +3763,43 @@ export class FakeApi {
   private projectTitle(projectId: string): string | null {
     const card = this.state.projectCards.find((item) => item.project_id === projectId)
     return card?.title ?? card?.subject_pseudonym ?? null
+  }
+
+  /**
+   * Mint the approval a conversation turn's reply spends.
+   *
+   * **A conversation's approval has its own id.** The other surfaces' ask
+   * answers one fixed id and adds the row to the task's list, because their
+   * approval is the task's own record; a conversation's is spent inside the
+   * turn's request, so the fake hands back a distinct id and counts the
+   * grants rather than drawing a row the Approval panel would show.
+   */
+  private grantConversationApproval(body: ApprovalBody): ApprovalRequested {
+    const approval: Approval = {
+      approval_id: `0193f0a1-0000-7000-8000-0000000000${(this.conversationGrants + 17).toString(16).padStart(2, '0')}`,
+      task_id: TASK_ID,
+      operation_id: '0193f0a1-0000-7000-8000-0000000000c4',
+      capability: body.capability,
+      resource_key: body.resource_key,
+      args_digest: 'e'.repeat(64),
+      state: 'granted',
+      expires_at: body.expires_at,
+      granted_at: '2026-12-11T09:00:30+00:00',
+    }
+    this.conversationGrants += 1
+    return {
+      operation: {
+        task_id: TASK_ID,
+        run_id: '0193f0a1-0000-7000-8000-0000000000d2',
+        stage_id: '0193f0a1-0000-7000-8000-0000000000d1',
+        state: 'awaiting_approval',
+        capability: body.capability,
+        resource_key: body.resource_key,
+        depends_on: body.depends_on ?? [],
+        args_digest: approval.args_digest,
+      },
+      approval,
+    }
   }
 
   requestsTo(path: string): RecordedRequest[] {

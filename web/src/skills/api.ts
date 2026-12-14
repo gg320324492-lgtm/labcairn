@@ -26,6 +26,9 @@ import { ApiFailure, ApiRefusal } from '../api/client'
 import type { ModelChoice } from '../models/contract'
 import type {
   AgentConfiguration,
+  ApprovalRequested,
+  ApprovalUseBody,
+  ConversationApprovalUseBody,
   ConversationListed,
   ConversationMessageBody,
   ConversationRead,
@@ -40,6 +43,9 @@ import type {
 } from '../api/generated'
 import {
   API_PATHS,
+  APPROVAL_REQUEST_PATH,
+  approvalGrantPath,
+  conversationApprovalUsePath,
   conversationDetailPath,
   conversationMessagesPath,
   roundSkillClearPath,
@@ -192,7 +198,14 @@ export async function startConversation(
   return read<ConversationStarted>(await signedInFetch('POST', API_PATHS.conversations, body))
 }
 
-/** Record the reader's turn, with the model they chose; the answer says whether the reply is deferred. */
+/**
+ * Record the reader's turn, with the model they chose.
+ *
+ * **The answer carries the agent's turn, or a refusal.** A turn the gates
+ * permitted comes back with `agent_reply` and `reply_deferred` false; one they
+ * did not comes back with `agent_reply` null and `reply_refusal` naming the
+ * reason, and the reader's row is kept either way.
+ */
 export async function sendConversationMessage(
   conversationId: string,
   body: ConversationMessageBody & ModelChoice,
@@ -200,4 +213,61 @@ export async function sendConversationMessage(
   return read<ConversationTurn>(
     await signedInFetch('POST', conversationMessagesPath(conversationId), body),
   )
+}
+
+/**
+ * What an approval for one turn's reply covers.
+ *
+ * **The derivation is the service's, not this page's.** The reply path derives
+ * an approval's four fields from the prompt it composed, the registry entry and
+ * the reader's words; a page that spelled those itself would be a second
+ * derivation, and the digest the reply spends would not cover the bytes it
+ * sent. **The prompt is not sent**, for the same reason: it depends on the
+ * project's newest round and the requesting organization's skill, so the
+ * service composes the one the send will send.
+ */
+export async function conversationApprovalUse(
+  conversationId: string,
+  body: ConversationApprovalUseBody,
+): Promise<ApprovalUseBody> {
+  return read<ApprovalUseBody>(
+    await signedInFetch('POST', conversationApprovalUsePath(conversationId), body),
+  )
+}
+
+/**
+ * Ask for consent for one turn's reply, and take the operator's grant.
+ *
+ * **No approval is minted here.** The ask is the service's own `POST
+ * /approvals`, carrying the derivation `conversationApprovalUse` answered, and
+ * the grant is `POST /approvals/{id}/grant` — the same pair the figure and the
+ * suggestion desk walk. The approval lapses on the session's own window, the
+ * way a suggestion's does: a consent that outlives the question is one nobody
+ * can be said to have given.
+ *
+ * **A gate that refuses is the turn's refusal, not the page's error.** A
+ * workspace with no grant for this transmit refuses `POST /approvals` by its
+ * reason; that error is handed back untouched, so the composer can say the
+ * reader's question was kept and why no reply comes.
+ */
+export async function authorizeConversationReply(
+  conversationId: string,
+  body: ConversationApprovalUseBody,
+  expiresAt: string,
+): Promise<string> {
+  const use = await conversationApprovalUse(conversationId, body)
+  const requested = await read<ApprovalRequested>(
+    await signedInFetch('POST', APPROVAL_REQUEST_PATH, {
+      capability: use.capability,
+      arguments: use.arguments ?? {},
+      root_id: use.root_id,
+      resource_key: use.resource_key,
+      depends_on: use.depends_on ?? [],
+      expires_at: expiresAt,
+      stage_name: 'conversation',
+    }),
+  )
+  const approvalId = requested.approval.approval_id
+  await answered(await signedInFetch('POST', approvalGrantPath(String(approvalId))))
+  return String(approvalId)
 }
