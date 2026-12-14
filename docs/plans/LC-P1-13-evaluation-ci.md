@@ -123,26 +123,26 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `4342f84d0529b3fd7ea61cfdc084f7fdf9611fab` (run 49134210727, the
+anchored at `2bf9335fd1517e62f3c4f389da426f5523e115cd` (run 49134210727, the
 eight-shard run on PR #295). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 148.0 s | 388.6 s | 117.0 s | 699.6 s | 348.5 s | **1701.7 s ≈ 28.4 min** |
-| windows-latest | 173.1 s | 1087.1 s | 179.5 s | 1049.2 s | 497.4 s | **2986.3 s ≈ 49.8 min** |
+| ubuntu-latest | 132.5 s | 388.6 s | 110.2 s | 680.7 s | 277.4 s | **1589.5 s ≈ 26.5 min** |
+| windows-latest | 181.4 s | 1252.2 s | 167.4 s | 1242.8 s | 523.5 s | **3367.4 s ≈ 56.1 min** |
 
-**This table was re-measured on 2026-12-13 from run 49134210727.** The
-four hosted test files are in it; the partition was rebuilt by the
-generator and the `together` group and the balance were repaired by hand
-after it split them. These figures stand until a later run re-measures
-them. The totals moved **−13.7%** against the previous round, broadly and
-in the same direction across files the tree never touched — that is the
-runner's shape, not the tree's, and `remeasure_shards.py`'s drift report
-said so before the figures were carried forward.
+**This table was re-measured on 2026-12-14 from run 49137140193**, the
+`main` run at `2bf9335f` that followed PR #295's squash: the earlier anchor
+named the pre-squash branch commit, which the merged tree never grew out
+of, and the costs were re-read from the merged run's own logs. The totals moved
++12.8% on Windows and -6.6% on Ubuntu against the pre-squash table -
+broadly and in the same direction across files the tree never touched,
+which is the runner's shape rather than the tree's. These figures stand
+until a later run re-measures them.
 
-The current pull-request wall clock is set by the slowest shard: about 373.3 s
-on Windows (6.2 min) and 212.7 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 420.9 s
+on Windows (7.0 min) and 198.7 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from

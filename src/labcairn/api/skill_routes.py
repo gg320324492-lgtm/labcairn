@@ -30,12 +30,14 @@ from labcairn.application.context import ApplicationContext
 from labcairn.application.skill_library import (
     RoundSkillSelection,
     SkillDetail,
+    SkillDownload,
     SkillSummary,
     archive_skill,
     clear_round_skill,
     distil_skill,
     list_skills,
     read_skill,
+    read_skill_download,
     select_round_skill,
 )
 
@@ -102,6 +104,53 @@ def get_skill(
     """
     return read_skill(
         context, skill_id=skill_id, organization_id=current.organization.organization_id
+    )
+
+
+@router.get(
+    "/skills/{skill_id}/download",
+    response_model=SkillDownload,
+    response_class=Response,
+    responses={
+        # The route answers bytes, so the 200 is declared with its model
+        # here: a route whose response class is ``Response`` gets no schema
+        # of its own, and a file with no schema in the contract is a file a
+        # client has to guess the shape of.
+        status.HTTP_200_OK: {"model": SkillDownload},
+    },
+)
+def get_skill_download(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    current: Annotated[CurrentAccount, Depends(signed_in)],
+    skill_id: str,
+) -> Response:
+    """One skill as a file: the portable document, named after the skill.
+
+    **The answer is an attachment, and the name is the service's.** The body
+    is the JSON document :mod:`labcairn.api.typescript` is generated from, so
+    the content type is declared rather than sniffed from a name; the
+    ``Content-Disposition`` header is what a browser saves it under, and the
+    page reads the same name instead of inventing one. ``<role>-v<version>``
+    is the name because two versions of one role are two files.
+
+    **The organization is the session's, exactly as the detail's.** A skill
+    of another organization is answered as one that is not there. Archiving
+    does not take a skill out of the library's downloads: the record and its
+    provenance stay, and the file is what a reader came for.
+
+    **The bytes are the contract's, and the header says so.** A plain
+    ``Response`` rather than a file on disk: there is no file to point at,
+    and the middleware's ``nosniff`` and ``no-store`` pair is exactly what a
+    document carrying prompt lines should be served with.
+    """
+    document = read_skill_download(
+        context, skill_id=skill_id, organization_id=current.organization.organization_id
+    )
+    named = f"{document.skill.display_name}-v{document.skill.version}.skill.json"
+    return Response(
+        content=document.model_dump_json(),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{named}"'},
     )
 
 
