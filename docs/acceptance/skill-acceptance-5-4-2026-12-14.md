@@ -203,6 +203,14 @@ because "closed in the app" and "closed on the service" are two different
 surfaces, and only the first is true today. It is listed as a follow-up, not
 done on this card.
 
+**Closed the same day.** The follow-up this gap named landed on 2026-12-14:
+`POST /skills` now admits only the deployment's configured Skill operators
+(`LABCAIRN_SKILL_OPERATORS`) and answers every other signed-in account with
+`skill_creation_operator_only`. The reading is
+`docs/acceptance/skill-creation-operator-guard-2026-12-14.md`; the paragraph
+above is kept as what was true when the gap was written, not as the current
+state.
+
 ## 6. The verdict
 
 - **Clause 1 — a Skill distilled from the pilot's marked-up papers exists with

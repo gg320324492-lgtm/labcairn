@@ -634,7 +634,10 @@ draft's run was not read past the ninth before the backend left the tree.
    purpose today, with the question of a purpose of its own open
    (section 10.2).
 3. **Who may distil and who may archive** — any member of the organization,
-   provisionally.
+   provisionally. **Answered 2026-12-13 for distillation:** the operator
+   curates and the service serves, and `POST /skills` now admits only the
+   deployment's configured operators (2026-12-14); archiving stays with any
+   member as built.
 4. **Whether a distilled skill needs a second reader** before it can be
    selected. The pilot's rule memory requires one for a model's proposed
    rule statement; a skill's summary is arithmetic over authorized rows and

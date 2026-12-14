@@ -18,12 +18,12 @@ caller cannot ask for another organization's library by naming it.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, Field
 
-from labcairn.accounts.service import CurrentAccount
+from labcairn.accounts.service import AccountRefusedError, CurrentAccount
 from labcairn.api.accounts_routes import signed_in
 from labcairn.api.request_context import context as _context
 from labcairn.application.context import ApplicationContext
@@ -70,17 +70,53 @@ def get_skills(
     return list(list_skills(context, organization_id=current.organization.organization_id))
 
 
+def _skill_operator(
+    request: Request,
+    current: Annotated[CurrentAccount, Depends(signed_in)],
+) -> CurrentAccount:
+    """The signed-in account, if the deployment configured it as an operator.
+
+    **Creation is the operator's curation, and the deployment says who that
+    is.** The owner's decision of 2026-12-13 closes user-facing distillation
+    for the trial: the Skills are curated by the operator and served from the
+    server, and a member's part is to select one and download it. The
+    addresses are read from ``LABCAIRN_SKILL_OPERATORS`` at start-up
+    (:mod:`labcairn.skill_library.operators`); an unconfigured service lists
+    none, so creation is closed rather than open.
+
+    **The organization's role is not consulted.** ``owner`` is a membership
+    role that says who may invite and revoke, and the decision gives curation
+    to the service's operator, not to whichever account administers an
+    organization. The refusal says whose capability it is, and it never names
+    the configured addresses.
+    """
+    operators = cast(
+        "frozenset[str]",
+        getattr(request.app.state, "skill_operators", frozenset()),
+    )
+    if current.account.destination not in operators:
+        raise AccountRefusedError(
+            "skill_creation_operator_only",
+            "creating a Skill is the operator's curation; a member selects and "
+            "downloads the Skills the service provides",
+            status=403,
+        )
+    return current
+
+
 @router.post("/skills", response_model=SkillDetail, status_code=status.HTTP_201_CREATED)
 def post_skill(
     context: Annotated[ApplicationContext, Depends(_context)],
-    current: Annotated[CurrentAccount, Depends(signed_in)],
+    current: Annotated[CurrentAccount, Depends(_skill_operator)],
     body: DistilSkillBody,
 ) -> SkillDetail:
     """Distil a Skill from the marker hand in the named papers' versions.
 
-    **It changes something, so the session token covers it.** A skill is
-    derived from material the policy and the project's grant must both
-    permit; the layer asks both before it reads a row.
+    **It changes something, so the session token covers it, and it creates a
+    style, so the operator's capability covers it too.** A skill is derived
+    from material the policy and the project's grant must both permit; the
+    layer asks both before it reads a row, and the operator check runs before
+    the layer is entered at all.
     """
     return distil_skill(
         context,

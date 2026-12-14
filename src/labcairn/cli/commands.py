@@ -51,7 +51,7 @@ import ipaddress
 import json
 import socket
 import uuid
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -289,6 +289,7 @@ def _refusals(as_json: bool) -> Iterator[None]:
     from labcairn.hosted.errors import AdoptionRefusedError, HostedStoreError
     from labcairn.networking import NetworkingRefusedError
     from labcairn.security.paths import PathRefusedError
+    from labcairn.skill_library.operators import SkillOperatorConfigurationError
 
     try:
         yield
@@ -303,7 +304,12 @@ def _refusals(as_json: bool) -> Iterator[None]:
             as_json=as_json,
         )
         raise typer.Exit(code=EXIT_REFUSED) from None
-    except (AdoptionRefusedError, HostedStoreError, NetworkingRefusedError) as error:
+    except (
+        AdoptionRefusedError,
+        HostedStoreError,
+        NetworkingRefusedError,
+        SkillOperatorConfigurationError,
+    ) as error:
         emit_refusal(error.reason, error.detail, as_json=as_json)
         raise typer.Exit(code=EXIT_REFUSED) from None
     except PathRefusedError as error:
@@ -2878,8 +2884,12 @@ def serve(
     with _refusals(as_json):
         from labcairn.hosted.service import hosted_context
         from labcairn.networking import NetworkingConfiguration
+        from labcairn.skill_library.operators import SkillOperatorConfiguration
 
         configuration = NetworkingConfiguration.from_environment()
+        #: The Skill-curation operators, read at start-up. A malformed entry
+        #: is refused here rather than silently running with no operator.
+        operators = SkillOperatorConfiguration.from_environment()
         _check_host(host, as_json=as_json)
         _check_port(port, as_json=as_json)
         if configuration.hosted:
@@ -2900,6 +2910,7 @@ def serve(
                 extra_origins=origins,
                 static_dir=workbench,
                 networking=configuration,
+                skill_operators=operators.accounts,
             )
         else:
             with application_context(location, config, task_id) as context:
@@ -2910,6 +2921,7 @@ def serve(
                     extra_origins=origins,
                     static_dir=workbench,
                     select_task=task_selector(location, config),
+                    skill_operators=operators.accounts,
                 )
         model = _service_report(app, host=host, port=port, task_id=task_id, static_dir=workbench)
         if as_json:
@@ -2928,6 +2940,7 @@ def service_app(
     static_dir: Path | None,
     select_task: TaskSelector | None = None,
     networking: NetworkingConfiguration | None = None,
+    skill_operators: Collection[str] = (),
 ) -> FastAPI:
     """The service, as this command builds it.
 
@@ -2974,6 +2987,7 @@ def service_app(
             event_source=StoreEventSource(),
             networking=networking,
             hosted_backends=factories,
+            skill_operators=skill_operators,
         )
     return create_app(
         context,
@@ -2987,6 +3001,7 @@ def service_app(
         event_source=StoreEventSource(),
         stage_work=service_stage_work(context),
         role_runs=role_run_backend(context),
+        skill_operators=skill_operators,
     )
 
 
