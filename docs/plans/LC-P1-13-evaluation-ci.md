@@ -122,10 +122,13 @@ on `main` is the measurement.
 
 ## 3. What a CI job costs
 
-The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `4342f84d0529b3fd7ea61cfdc084f7fdf9611fab` (run 49134210727, the
-eight-shard run on PR #295). Summed over the
-five offline classes:
+The per-file costs in `.github/ci-shards.json` are runner measurements from
+run 49134210727, the eight-shard run on PR #295. The anchor is
+`2bf9335fd1517e62f3c4f389da426f5523e115cd`, the squash commit that carried
+the work into `main`: the run itself was on the branch head of PR #295, which
+the merge did not keep, and the branch's `src/` and `tests/` trees are
+identical to the squash commit's (the only differences are the four files
+that record the measurement). Summed over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

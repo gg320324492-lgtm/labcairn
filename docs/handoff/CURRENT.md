@@ -15,13 +15,17 @@
 - **G1-1's five findings are all fixed, and the gate is still PENDING.** The
   record carries a dated table naming the commit for each
   (`docs/acceptance/LC-P4-PILOT-G1-1-agent-participant-2026-12-07.md` §6);
-  the verdict paragraph is left as the walk measured it.
+  the verdict paragraph is left as the walk measured it. **Answered
+  2026-12-13:** the P4-G1 gate is passed (PR #289 -> `3dd5273d`).
 - **G1-1 was re-walked on the repaired tree and now reaches the delivery
   centre** (`docs/acceptance/LC-P4-PILOT-G1-1-rewalk-2026-12-08.md`): export
   200 with four digest-checked deliverables, all six quality checks passed,
   2 of 4 accepted edits applied with 2 handed over, and the round opened by
   the public `papers` commands. G1-1's system-capability condition is met;
   the gate stays PENDING for G1-2..G1-4 and for the packaged-build walk.
+  **Answered 2026-12-13:** the P4-G1 gate is **passed** by the owner's
+  decision (PR #289 -> `3dd5273d`), with G1-4's student-participant
+  condition recorded as not met literally.
 - **G2-3's real request was sent, and four things it measured are recorded**
   (`docs/acceptance/LC-P4-PILOT-G2-3-real-run-2026-12-08.md`, machine record
   `docs/acceptance/LC-P4-PILOT-G2-3-account-2026-12-08.json`). Run
@@ -246,6 +250,186 @@
   0.359 s, run 0.533708 s, 160 estimated tokens and 0 measured, no
   suggestion recorded, stop reason `consecutive_failures`). The approval is
   spent and there was no retry; the record's section 9 carries the table.
+- **The operator-side Skill curation runbook is written**
+  (2026-12-14, PR #296 -> `e8b721ab`): the five stations the owner asked for
+  — collect the marked-up papers and the roster, record the mentor's consent,
+  distil, verify, publish — written against the product as it stands, with
+  every station saying which tool exists today and which is still to build:
+  an operator ingestion path (O1), a consent table and route (O2), a draft
+  state (O3), a machine comparison of two details (O4), a version history
+  (O5) and a checker for the batch record (O6). The service has no draft
+  state, so the runbook's staging pass is what keeps the owner's
+  verify-before-publish order. Documentation only — no product code and no
+  test change; the external-path ledger gains the two
+  `E:/labcairn-local` sites the runbook names. The record is
+  `docs/plans/skill-curation-runbook-2026-12-14.md`. **The same pull request
+  repaired the anchor #295's squash merge broke**: `.github/ci-shards.json`
+  had been anchored at PR #295's branch head, a revision the squash merge did
+  not keep, and seven shards went red on every pull request; the anchor now
+  names `2bf9335f`, whose `src/` and `tests/` trees are byte-identical to the
+  branch head's — the four differing files are the ones that record the
+  measurement. `tests/test_record_citations.py` still fails locally on
+  citations this object store cannot reach; the new file is not among its
+  findings.
+- **The Skills author fields are served on the list and the detail**
+  (2026-12-14, PR #295 -> `2bf9335f`): `SkillSummary` — and so
+  `SkillDetail` — carry `distilled_by` (the row's own column) and
+  `distilled_by_display_name`, read from the deployment's accounts store
+  through a read-only `ApplicationContext.accounts` session, because a
+  hosted organization's store is a different database from `accounts.db`;
+  local-first mode reuses its own session instead. An id that names no
+  account is sent with an empty display name, which `scope.ts` still draws
+  as the member's own. Witnesses: the list, the detail and the archive name
+  the author; a context without an accounts store answers an empty name; a
+  hosted tenant row crosses the two files and arrives with its author's
+  display name (the ledger `4e476cc4` -> `2bf9335f`: 3 added, none lost). The
+  shard costs were re-measured from run 49134210727, where
+  `tests/test_hosted_isolation.py` had outgrown the partition's slack; the
+  totals moved -13.7% and the commit says that is the runner's shape, not the
+  tree's. `web/src/api/generated.ts` was regenerated, and the Han registry
+  was re-pinned. The record's "served since 2026-12-13" note is
+  `docs/acceptance/skills-organization-shared-frontend-2026-12-14.md` §3. The
+  pull request's checks settled at 26 pass, 1 skip.
+- **The app's distillation surface is gone, and the skill download is in**
+  (2026-12-13, PR #294 -> `4e476cc4`): the owner's same-day amendment that
+  user-facing distillation is closed for the initial trial removes the distil
+  dialog, the sidebar's `+`, the provider's dialog state and `distilSkill`,
+  its 16 `distil.*` keys and the stylesheet rules; the library's surfaces
+  now offer no way to create a style. The detail sheet's footer gains
+  **Download** on an active skill, built against a documented contract
+  (`web/src/skills/download.ts`) that names the route, the
+  `labcairn.skill/1` format and the service's own filename. Every
+  selection path (`PUT /review/round/skill` from the sidebar, the sheet, the
+  upload card, the composer and the review desk) is untouched. Measured:
+  web 722 passed in 67 files, typecheck, lint, format and build clean; the
+  Han total moved `strings.ts` 7856 -> 7704 and the run registry was
+  re-pinned; the ui-spec's three moved anchors were repaired from the
+  witness's reading. What remains unverified: no browser screenshot, and the
+  **service has no download route** — the contract is a design the page is
+  tested against, and a backend card owns it. The record is
+  `docs/acceptance/skills-library-download-2026-12-13.md`. **PR #293, the
+  consent-gate frontend that would have preceded this, was withdrawn
+  unmerged and nothing builds on it.**
+- **The Skills library draws the organization-shared scope** (2026-12-14,
+  PR #292 -> `0dec389b`): the front end only. `web/src/skills/scope.ts` names
+  the author contract the backend card must fill and the one rule that reads
+  a row's scope; the sidebar states the sharing rule once and names a
+  teammate on a row that carries their author; the picker groups its rows
+  under *my distillations* and *shared in the organization* and says which
+  scope is empty when only one is drawn; the detail sheet names a
+  teammate's style and says it may be used. A row the service did not
+  attribute reads as the member's own, never a guessed name — which is the
+  answer that held until #295 served the fields. Measured: web 723 passed in
+  67 files, typecheck, lint (0 errors), format and build clean; the Han
+  accounting re-pinned (`strings.ts` +96, `fakeApi.ts` +4) and the ui-spec's
+  `fakeApi.ts:2483 -> 2547` anchor repaired; four mutation checks went red
+  each on its named witness. What remains unverified at the record: the
+  service sent no author (closed by #295), a second organization, and a
+  browser screenshot. The record is
+  `docs/acceptance/skills-organization-shared-frontend-2026-12-14.md`.
+- **The home workbench draws its own frame** (2026-12-13, PR #291 ->
+  `aee1e745`): `#/` joins `SCREENS` and `SCREEN_HASHES`, is the empty hash
+  as well, and the page opens on it; `Workbench.tsx` draws the home without
+  the revision frame's top bar, six-phase rail or record sheet, with the
+  settings opening from the sidebar's foot. The screens a project is entered
+  into keep the revision frame, and `#/manuscripts` draws the same home body
+  under it. The owner's page walk found the settings row floating mid-column — the
+  screen wrapper had no height, so the home's `height: 100%` resolved
+  against its content — and `.workbench__screen` declares `height: 100%` /
+  `min-height: 0` now, with a witness that reads the rule. Measured: web 713
+  passed in 66 files, typecheck, lint (0 errors), format and build clean;
+  the page, built and served, shows `#/` without `.top-bar` or a phase rail
+  and `#/review` with both, the rail 742 px in a 742 px window and 272 px
+  wide, the settings row's bottom edge at 726 px; three mutation checks went red. The
+  pull request's checks settled at 26 pass, 0 fail, 1 skip; the first run
+  failed four legs for one cause — the record's closing sections were
+  rewritten after its Han runs and total were registered — and the registry
+  and total were re-pinned in the commit that made the edit. What remains
+  unverified: the packaged shell, a real signed-in session, the keyboard
+  path through the home's settings, and `#/manuscripts` on its own merits.
+  The record is `docs/acceptance/home-own-frame-2026-12-14.md`.
+- **The home workbench lands in the ChatGPT direction's palette**
+  (2026-12-13, PR #290 -> `0bb1253e`): the front end of the direction the
+  owner chose the same day. Every `--labcairn-*` and `--accounts-*` role
+  takes the direction's values in both themes and the token names did not
+  change, so no view's stylesheet was edited for it; the four light text
+  colours the handoff gave below 4.5:1 were deepened along their own hue and
+  the lowest dark reading is 5.04:1; the greeting and the three prompts are
+  the prototype's; the empty workspace draws its own state with the import
+  action as its one way in. The design record is
+  `docs/design/home-workbench-2026-12-13.md`. Measured: web 707 passed in 65
+  files, typecheck, lint (12 pre-existing `react-refresh` warnings), format
+  and build clean, and the six Python guards 1088 passed; the nine new Han
+  runs in `strings.ts` were registered as `product-vocabulary` and the total
+  pinned at 7760. The screens were read by eye from six screenshots outside
+  the repository at 1191 x 742, both themes. The first CI run failed the
+  shard legs and two jobs for one cause — the two records the commit added
+  carried Chinese the registries had not measured, because the measurement
+  was taken before they were added to the index — which the record names as
+  a mistake the local run should have caught. What remains unverified: a
+  real conversation's composer reply, which the service defers.
+- **The owner's answers of 2026-12-13 are recorded, and the pilot gate is
+  closed as passed** (2026-12-13, PR #289 -> `3dd5273d`): the answers were
+  given in the session's decision dialogs and cover the pilot verdict, the
+  home design and the hosted policy, and the plan's §4 questions 5–9 are
+  answered in place (`docs/plans/PHASE_5-hosted-platform-and-skills.md`).
+  **The P4-G1 gate is passed**, with the 2026-12-09 signed agent walk as the
+  trial evidence for G1-2..G1-4 and **G1-4's student-participant condition
+  recorded as not met literally** — the participant was an agent session, as
+  the trial record says; the verdict is a dated note in
+  `P4-G1-G4-record-skeleton.md` and the skeleton's slots keep their measured
+  cells. The other answers: Q5 the per-organization SQLite store under
+  `LABCAIRN_HOSTED_ROOT` stands, with daily backups and 30-day retention; Q6
+  invite codes expire in 7 days, grant the member role on join and are
+  revocable; Q7 a Skill is shared within its organization and not public,
+  and members may select each other's styles; Q8 the mentor's consent is
+  required and recorded before the style is distilled; Q9 the first models
+  are service-configured, the official API keys replace them later and the
+  Magpie gateway is dropped at that point, and deployment and branch
+  protection both proceed with the owner supplying the domain and SMTP
+  parameters and adding the four shard legs to GitHub's protection. The
+  home workbench takes the ChatGPT direction over the blue-pencil one. The
+  Skills answer was **amended the same day**: user-facing distillation is
+  closed for the initial trial, which #294 implements. The record is
+  `docs/acceptance/owner-decisions-2026-12-13.md`, and it states that it
+  implements none of the answers.
+- **The top bar's last button is the light/dark switch** (2026-12-13, PR
+  #288 -> `351668b7`): the owner reported that the bar's last button and the
+  home rail's settings row both opened settings and that the button read as a
+  theme toggle. The cause was an icon/behaviour mismatch — the button was
+  the settings entry, drawn with a cog whose shape reads as a sun — and the
+  owner's decision makes it the theme switch: sun while the page is dark,
+  moon while it is light, writing the same stored preference the popover's
+  theme row writes. Settings stay on the home rail's bottom-left row only,
+  and the workbench screens draw no rail, so the popover is not reachable
+  from them; the record states that narrowing so it is not silent. The
+  ui-spec says the same (§3.1, the migration table, the sketch's theme glyph) and the
+  three moved anchors were repaired from the witness's own reading.
+  Measured: web 705 passed in 65 files, typecheck, lint, format and build
+  clean; the Han accounting gained the record's ten runs and 1012 Python
+  witnesses passed in the four guards. What remains unverified: no packaged
+  build, no real window and no screenshot of the toggle. The record is
+  `docs/acceptance/top-bar-theme-toggle-2026-12-13.md`.
+- **The product polish record's web surfaces are photographed** (2026-12-13,
+  PR #287 -> `872d9c70`): the record said screenshots in both themes were
+  not taken; the addendum photographs the home/workbench in dark and light
+  and the settings overlay in light, from the merged `main` build at
+  `6110a9b5`, served over the scratch workspace at a 1200 x 800 viewport,
+  as three 640 x 426 JPEGs outside the repository. What a browser render
+  cannot show stays unverified: the native menu bar, the preload status
+  strip, and motion, which is animation state. Nothing here is a shot of the
+  packaged app. Section 7 corrects section 6's ledger note, and
+  `docs/ci/external-paths.json` gains the three paths the addendum names.
+- **The delivery centre's rebuilt screen is photographed** (2026-12-13, PR
+  #286 -> `6110a9b5`): the rebuild record said no screenshots were produced;
+  the addendum captures the rebuilt and pre-rebuild screens, each in light
+  and dark, from the two builds' own `web/dist` over one scratch workspace,
+  and publishes a comparison page on this machine's artifact service. They
+  are pane-sized JPEGs at two widths (454 px and 800 px), not the 1200 x 800
+  PNGs the record suggested, so the pair compares structure and wording and
+  not pixel geometry; they were not taken through the dev server, and
+  nothing here is a shot of the packaged app. The external-path ledger gains
+  the directory and file the addendum names.
 - **The shard costs were re-measured after #278** (2026-12-12, PR #279 ->
   `dc33fcd9`): the measurement is run 48954377971, the push run on main
   after the merge; the anchor is `286d2c4a`, the four hosted test files
@@ -278,7 +462,11 @@
   (`registry_model_*`) without writing; one real request under the owner's
   authorisation returned `provider_quota` — no reply, not retried (0.743 s,
   160 estimated tokens). **A successful model answer is still unverified.**
-  Witness ledger `f58a14db` -> `46227028`: none lost.
+  Witness ledger `f58a14db` -> `46227028`: none lost. **Answered 2026-12-12:**
+  the next day's Magpie-gateway walk (PR #281 -> `e759f056`, the entry
+  below) spent one approval on one request and recorded a suggestion; what
+  stays unverified there is the MiniMax provider itself, measured provider
+  usage and a production gateway.
 - **The model registry is served, and `model_id` is honoured** (2026-12-11,
   PR #275 -> `5b63de95`): `models.json` beside `providers.json` (keys in the
   credential files outside the repository), `GET /models` with the five agreed
@@ -299,7 +487,8 @@
   availability states, and no field anywhere accepts a URL or a key; the
   three request bodies carry `model_id`. The contract is
   `web/src/models/contract.ts` and the fixtures answer it; the service's
-  `/models` route is the backend card's job. The Han totals were re-pinned
+  `/models` route is the backend card's job. **Answered 2026-12-11:** PR
+  #275 -> `5b63de95` (the entry above) serves it. The Han totals were re-pinned
   (`strings.ts` 7669 -> 7700), and the first CI run's nine drifted ui-spec
   anchors were re-anchored in `e4ea89ee`. Witness ledger `555e2f70` ->
   `6824e633`: none lost. The shard costs are re-measured from the main run

@@ -2048,7 +2048,8 @@
         "docs/acceptance/rule-memory-and-skills-provenance-2026-12-07.md",
         "docs/handoff/CURRENT.md",
         "docs/papers/pilot-method.md",
-        "docs/plans/PHASE_2-pilot-task-breakdown.md"
+        "docs/plans/PHASE_2-pilot-task-breakdown.md",
+        "docs/plans/skill-curation-runbook-2026-12-14.md"
       ]
     },
     {
@@ -3983,6 +3984,7 @@
         "docs/ci/external-path-presence.md",
         "docs/plans/LC-P1-13-evaluation-ci.md",
         "docs/plans/LC-P3-07-drill-matrix-design.md",
+        "docs/plans/skill-curation-runbook-2026-12-14.md",
         "tests/evaluation/runner.py",
         "tests/test_scaffolding.py"
       ]
