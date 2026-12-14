@@ -35,7 +35,7 @@
  * **An active skill can be downloaded.** The owner decided on 2026-12-13
  * that a member may take a server-provided style away as a file; the button
  * hands the service's own bytes to the browser under the service's own name
- * (`download.ts` documents the contract the service must serve). A refusal
+ * (`api/paths.ts` carries the route, `download.ts` the file's name). A refusal
  * is quoted in the same line as the other writes', and the creation of a
  * style is not offered anywhere in the sheet — the library is fed by the
  * operator.

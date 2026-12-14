@@ -29,7 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountsRoot } from '../accounts/AccountsRoot'
 import { api } from '../api/client'
 import type { ReviewRoundCurrent } from '../api/generated'
-import { API_PATHS } from '../api/paths'
+import { API_PATHS, skillDownloadPath } from '../api/paths'
 import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
 import { ModelsProvider } from '../models/ModelsProvider'
@@ -407,8 +407,12 @@ describe('state 3 - the download of a server-provided skill', () => {
       expect(body.format).toBe(SKILL_DOWNLOAD_FORMAT)
       expect(body.skill.skill_id).toBe(SKILL_ACTIVE_ID)
 
-      // A read changes nothing, so it carries the session and no token.
-      const read = fake.requests.find((request) => request.url.endsWith('/download'))
+      // A read changes nothing, so it carries the session and no token. The
+      // address is the route table's, which `paths.test.ts` holds against the
+      // route the service declares.
+      const read = fake.requests.find(
+        (request) => request.url === skillDownloadPath(SKILL_ACTIVE_ID),
+      )
       expect(read?.method).toBe('GET')
       expect(read?.credentials).toBe('same-origin')
       expect(read?.headers['authorization']).toBeUndefined()
