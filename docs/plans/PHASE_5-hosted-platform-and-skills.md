@@ -74,6 +74,20 @@ path from a local workspace.
 with witnesses; the service runs behind the configured domain; every read and
 write is tenant-scoped.
 
+**The multi-project design (2026-12-14).** *"The single-task binding revisited
+for a multi-project home"* now has its own design:
+`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`. It makes
+the organization the tenancy key and the **workspace** a boundary inside it — a
+row in the organization's store plus a directory — with a project's
+`workspace_id` becoming a foreign key to that row. It proposes the API
+(workspace-scoped reads, the workspace id resolved from the store rather than
+treated as a path), the home's workspace group, an additive and reversible
+migration in which every current deployment is the one-workspace case, and the
+six owner decisions (workspace visibility, creation entry, transfer, project
+moves, residency, the filter's shape) the implementation waits on. Nothing in
+it is implemented; the design is a card of its own, and the acceptance above is
+unchanged by it.
+
 ### 5.3 Central model configuration
 
 **Backend.** A registry the developer maintains: per model a display name,
