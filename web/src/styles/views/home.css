@@ -230,6 +230,23 @@
   gap: var(--labcairn-space-6);
 }
 
+/* One workspace's group: a heading over its cards (design D6). The heading is
+ * the group's name, read as a heading rather than a chip, so the columns the
+ * cards sit in keep the rhythm a flat grid had. */
+.home-workspace {
+  margin: 0 0 var(--labcairn-space-8);
+}
+
+.home-workspace__title {
+  margin: 0 0 var(--labcairn-space-5);
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
 .home-project {
   display: flex;
   flex-direction: column;

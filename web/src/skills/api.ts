@@ -43,6 +43,7 @@ import type {
 } from '../api/generated'
 import {
   API_PATHS,
+  PLANNED_WORKSPACES_PATH,
   APPROVAL_REQUEST_PATH,
   approvalGrantPath,
   conversationApprovalUsePath,
@@ -54,6 +55,28 @@ import {
   skillDownloadPath,
 } from '../api/paths'
 import { saveSkillDownload, skillDownloadFileName } from './download'
+
+/**
+ * One of the organization's workspaces, as the home's workspace groups draw
+ * it.
+ *
+ * **This is the backend contract the frontend card names and does not add.**
+ * Design §4.2 (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`,
+ * owner-decided 2026-12-14) settles `GET /workspaces` as the organization's
+ * workspaces, each `{workspace_id, title, created_at, project_count}`. The
+ * home reads only `workspace_id` and `title`: the id groups the cards and the
+ * title is the heading. `created_at` and `project_count` are named here so
+ * the shape matches the contract the backend card implements, and so this
+ * file does not silently diverge from it. The generated type
+ * (`web/src/api/generated.ts`) is what the backend card regenerates once the
+ * route exists; this local type is the same shape until then.
+ */
+export interface WorkspaceListed {
+  readonly workspace_id: string
+  readonly title: string
+  readonly created_at: string
+  readonly project_count: number
+}
 
 /** What a refusal body can carry: the API's field and the account service's. */
 interface RefusalShape {
@@ -178,6 +201,24 @@ export async function clearRoundSkill(projectId: string, versionId: string): Pro
 /** Every paper project as the home's project list draws it. */
 export async function listProjectCards(): Promise<ProjectCard[]> {
   return read<ProjectCard[]>(await signedInFetch('GET', API_PATHS.projectCards))
+}
+
+/**
+ * The signed-in organization's workspaces, as the home's workspace groups
+ * need them: each one's id and title.
+ *
+ * **The read is the design's, and the service does not serve it yet.** Design
+ * §4.2 (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`)
+ * settles `GET /workspaces` as `workspace_id`, `title`, `created_at` and a
+ * project count; the backend card serves it. Until then this asks
+ * `PLANNED_WORKSPACES_PATH`, and the home that calls it treats a refusal as
+ * *no workspace list* and groups by the cards' own `workspace_id` instead —
+ * the one-workspace case today, and a per-workspace grouping the day the
+ * route answers. The title falls back to the id, which is what a workspace
+ * whose row the caller cannot yet read would leave the page with anyway.
+ */
+export async function listWorkspaces(): Promise<WorkspaceListed[]> {
+  return read<WorkspaceListed[]>(await signedInFetch('GET', PLANNED_WORKSPACES_PATH))
 }
 
 /** Whether the workspace configures a model a conversation can talk to. */

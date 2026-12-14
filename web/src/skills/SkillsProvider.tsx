@@ -48,6 +48,7 @@ import {
   downloadSkill,
   listProjectCards,
   listSkills,
+  listWorkspaces,
   readSkill,
   selectRoundSkill as writeRoundSkill,
   SESSION_REFUSALS,
@@ -68,6 +69,7 @@ import type {
   SkillDetailState,
   SkillsContextValue,
   SkillsListState,
+  WorkspacesState,
 } from './SkillsContext'
 
 /** What a list read left behind, before the session is taken into account. */
@@ -130,6 +132,7 @@ export function SkillsProvider({
   const [detailCycle, setDetailCycle] = useState(0)
   const [papersRead, setPapersRead] = useState<PapersState>(PAPERS_LOADING)
   const [papersCycle, setPapersCycle] = useState(0)
+  const [workspacesRead, setWorkspacesRead] = useState<WorkspacesState>({ kind: 'idle' })
   const [writing, setWriting] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [roundSkillRead, setRoundSkillRead] = useState<RoundSkill | null>(null)
@@ -215,6 +218,28 @@ export function SkillsProvider({
       })
       .catch((error: unknown) => {
         if (live) setPapersRead({ kind: 'failed', message: describeError(error).message })
+      })
+    return () => {
+      live = false
+    }
+  }, [signedIn, papersCycle])
+
+  // The organization's workspaces, for the home's groups. The read is the
+  // design's route and may not be served yet; a refusal leaves the state
+  // `idle`, which the home reads as *group by the cards' own workspace_id*.
+  // Re-read whenever the papers are re-read, so the two never disagree about
+  // which workspaces exist.
+  useEffect(() => {
+    if (!signedIn) return undefined
+    let live = true
+    listWorkspaces()
+      .then((workspaces) => {
+        if (live && workspaces.length > 0) setWorkspacesRead({ kind: 'ready', workspaces })
+      })
+      .catch(() => {
+        // The route is not served yet, or the answer was unreadable: the home
+        // falls back to the cards. Not a notice, because the cards still draw.
+        if (live) setWorkspacesRead({ kind: 'idle' })
       })
     return () => {
       live = false
@@ -389,6 +414,7 @@ export function SkillsProvider({
       openSkill,
       closeSkill,
       papers,
+      workspaces: workspacesRead,
       readPapers,
       round: roundSelection,
       roundSkill,
@@ -407,6 +433,7 @@ export function SkillsProvider({
       openSkill,
       closeSkill,
       papers,
+      workspacesRead,
       readPapers,
       roundSelection,
       roundSkill,
