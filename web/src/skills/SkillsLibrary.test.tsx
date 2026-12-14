@@ -104,6 +104,9 @@ function useTestRound(): SkillsRound {
  * whatever is mounted. The gate is the real one, so a surface is drawn for
  * the account the fake service says is signed in.
  */
+/** The words a permitted reply carries — the fake's synthetic answer. */
+const A_REPLY_TEXT = 'A suggested revision in the selected style, with its evidence cited.'
+
 function Harness({ children }: { readonly children: ReactNode }): JSX.Element {
   const round = useTestRound()
   return (
@@ -612,7 +615,7 @@ describe('state 7 - the composer’s style chip', () => {
     ).toBeInTheDocument()
   })
 
-  it('sends the question, and says the reply is deferred with the style the prompt carried', async () => {
+  it('asks for the consent, sends the turn with the approval, and draws the answer', async () => {
     roundSelects(SKILL_ACTIVE_ID)
     render(
       <Harness>
@@ -634,13 +637,75 @@ describe('state 7 - the composer’s style chip', () => {
     fireEvent.change(box, { target: { value: 'Why is this paragraph marked?' } })
     fireEvent.click(send)
 
+    // **The door, the ask, the grant, the turn — in that order.** The turn was
+    // presented with the id the service minted, and the derivation was asked
+    // with no prompt: the service composes the one the send will send.
+    expect(await screen.findByText('Why is this paragraph marked?')).toBeInTheDocument()
+    expect(await screen.findByText(A_REPLY_TEXT)).toBeInTheDocument()
+    expect(fake.conversationSends).toBe(1)
+    expect(fake.conversationApprovalUses).toBe(1)
+    expect(fake.conversationGrants).toBe(1)
+    const derived = fake.requests.find((request) => request.url.includes('/approval-use'))
+    expect(derived?.body).not.toContain('"prompt"')
+    const sent = fake.requests.find((request) => request.url.includes('/messages'))
+    const sentBody = JSON.parse(sent?.body ?? '{}') as { approval_id?: string | null }
+    expect(sentBody.approval_id).toBeTruthy()
+    // The answer's turn is drawn under the agent's name, with the style the
+    // prompt carried; the reader's own turn carries no note.
+    expect(screen.getByText(SKILL_TEXT['composer.agent'])).toBeInTheDocument()
+    expect(screen.getByText(SKILL_TEXT['composer.withSkill']('advisor-2', 2))).toBeInTheDocument()
+  })
+
+  it('keeps the question and says why no reply came when a gate refuses the reply', async () => {
+    fake.conversationReplyRefusal = 'model_suggestion_no_provider'
+    roundSelects(SKILL_ACTIVE_ID)
+    render(
+      <Harness>
+        <HomeComposer />
+      </Harness>,
+    )
+
+    const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    await waitFor(() => {
+      expect(box).toBeEnabled()
+    })
+    fireEvent.change(box, { target: { value: 'Why is this paragraph marked?' } })
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.send'] }))
+
     expect(
       await screen.findByText(
-        SKILL_TEXT['composer.deferred'] + SKILL_TEXT['composer.withSkill']('advisor-2', 2),
+        SKILL_TEXT['composer.refusal.noProvider'] +
+          SKILL_TEXT['composer.withSkill']('advisor-2', 2),
       ),
     ).toBeInTheDocument()
+    // The reader's words are kept, and no agent's turn is drawn.
     expect(screen.getByText('Why is this paragraph marked?')).toBeInTheDocument()
-    expect(fake.conversationSends).toBe(1)
+    expect(screen.queryByText(A_REPLY_TEXT)).toBeNull()
+    expect(screen.queryAllByText(SKILL_TEXT['composer.agent'])).toHaveLength(0)
+  })
+
+  it('does not send the turn when the workspace refuses the consent ask', async () => {
+    fake.refuseConversationApproval = true
+    roundSelects(SKILL_ACTIVE_ID)
+    render(
+      <Harness>
+        <HomeComposer />
+      </Harness>,
+    )
+
+    const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    await waitFor(() => {
+      expect(box).toBeEnabled()
+    })
+    fireEvent.change(box, { target: { value: 'Why is this paragraph marked?' } })
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.send'] }))
+
+    // **No turn is recorded against a reply nobody may send.** The ask was
+    // refused with the gate's own reason, and the composer says it in the
+    // reader's words.
+    expect(await screen.findByText(SKILL_TEXT['composer.refusal.noConsent'])).toBeInTheDocument()
+    expect(fake.conversationSends).toBe(0)
+    expect(fake.conversationGrants).toBe(0)
   })
 
   it('is off, and says so, when the registry holds no available model', async () => {

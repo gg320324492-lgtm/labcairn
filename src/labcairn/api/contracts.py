@@ -995,10 +995,18 @@ class ConversationApprovalUseBody(Result):
     The reply path derives the approval's arguments from the composed prompt,
     the registry entry and the reader's words; this body carries the three so
     the answer is the same derivation rather than a second spelling of it.
+
+    **The prompt may be left out, and then the service composes it.** The
+    prompt depends on the project's newest round and the requesting
+    organization's skill, so a caller that does not hold it would have to
+    reproduce ``agent_prompt`` to fill this field — a second derivation of the
+    bytes the reply sends. A body with ``prompt`` absent is answered from
+    :func:`labcairn.application.home.agent_prompt`, which is the same call the
+    send makes; a body that carries one is answered from it as given.
     """
 
     model_id: str = Field(min_length=1)
-    prompt: str = Field(min_length=1)
+    prompt: str | None = Field(default=None, min_length=1)
     text: str = Field(min_length=1)
 
 

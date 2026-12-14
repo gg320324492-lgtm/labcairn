@@ -614,3 +614,42 @@ def test_the_approval_use_route_answers_the_derivation_the_reply_spends(
     # same arguments once both are in their canonical JSON form.
     assert _canonical(body["arguments"]) == _canonical(derived.arguments)
     assert body["arguments"]["purpose"] == CONVERSATION_PURPOSE
+
+
+def test_a_body_with_no_prompt_is_derived_from_the_conversation_itself(
+    context: ApplicationContext, project_id: str
+) -> None:
+    """The route composes the prompt the send will send when the body omits it.
+
+    **This is what lets a page walk the door at all.** The prompt depends on the
+    project's newest round and the requesting organization's skill, so a page
+    holds no copy of it before a turn has been recorded; the derivation answers
+    from ``agent_prompt`` — the same call the send makes — and an approval
+    minted from that answer covers the bytes the reply sends.
+    """
+    recorder = Recorder()
+    with _app(
+        context,
+        registry=ModelRegistry(models=(_model(),)),
+        backend=_backend(recorder, [_grant(task_id=str(context.task_id))]),
+    ) as client:
+        token = str(client.get("/session").json()["token"])
+        conversation_id = _open(client, token, project_id)
+        model = _model()
+        text = "Which comments are still undecided?"
+        prompt = agent_prompt(context, conversation_id=conversation_id).text
+        _ = recorder
+        context.store.session.rollback()
+        answer = client.post(
+            f"/conversations/{conversation_id}/approval-use",
+            json={"model_id": model.id, "text": text},
+            headers=_auth(token),
+        )
+        assert answer.status_code == 200, answer.text
+        body = answer.json()
+
+    derived = conversation_reply_use(context, model=model, prompt=prompt, text=text)
+    assert body["capability"] == "model.request"
+    assert body["root_id"] == derived.root_id
+    assert body["resource_key"] == derived.resource_key
+    assert _canonical(body["arguments"]) == _canonical(derived.arguments)

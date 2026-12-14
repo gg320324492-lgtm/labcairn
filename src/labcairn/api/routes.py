@@ -161,6 +161,7 @@ from labcairn.application.home import (
     ConversationTurn,
     ProjectCard,
     agent_configuration,
+    agent_prompt,
     conversation_model_choice,
     list_conversations,
     list_project_cards,
@@ -1670,6 +1671,7 @@ def post_conversation_approval_use(
     context: Annotated[ApplicationContext, Depends(_context)],
     conversation_id: str,
     body: ConversationApprovalUseBody,
+    current: Annotated[CurrentAccount | None, Depends(optional_account)],
 ) -> ApprovalUseBody:
     """The arguments an approval for this turn's reply covers.
 
@@ -1683,6 +1685,13 @@ def post_conversation_approval_use(
     so an approval asked for through it is spent by the reply exactly as
     derived.
 
+    **A body that carries no prompt is answered from the conversation's own**
+    (:func:`labcairn.application.home.agent_prompt`), composed with the same
+    organization the send resolves the skill by. The home sends no prompt for
+    exactly that reason: the prompt depends on the round and on the
+    organization, and a page that recomposed it would be the second derivation
+    this route exists to prevent.
+
     **A conversation the store does not hold is refused**, in the layer's own
     vocabulary, before anything is derived.
     """
@@ -1693,7 +1702,14 @@ def post_conversation_approval_use(
             ApplicationRefusal.CONVERSATION_MODEL_NOT_CHOSEN,
             "an approval covers a request to one model, and this body names none.",
         )
-    use = conversation_reply_use(context, model=model, prompt=body.prompt, text=body.text)
+    prompt = body.prompt
+    if prompt is None:
+        prompt = agent_prompt(
+            context,
+            conversation_id=conversation_id,
+            organization_id=current.organization.organization_id if current is not None else None,
+        ).text
+    use = conversation_reply_use(context, model=model, prompt=prompt, text=body.text)
     return ApprovalUseBody(
         capability=use.capability,
         arguments=dict(use.arguments),
