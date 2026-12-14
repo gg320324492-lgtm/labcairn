@@ -503,10 +503,13 @@ def test_the_cli_module_names_no_layer_module_at_module_level(repo_root: Path) -
         "pays for the whole application."
     )
     project = [name for name in imported if name.startswith("labcairn.")]
-    assert project == ["labcairn.api.bind"], (
-        f"the CLI names {project} at module level and not just the bind defaults. "
-        "The docstring says the bind module is the only one, so a second one has "
-        "to be argued for and the docstring has to be told about it."
+    #: The two project modules this file names at module level, and why each
+    #: is one. A third has to be argued for here as well as in the docstring.
+    allowed = ["labcairn.api.bind", "labcairn.cli.skills"]
+    assert sorted(project) == allowed, (
+        f"the CLI names {project} at module level and not just {allowed}. The "
+        "docstring says which modules are named, so a new one has to be argued "
+        "for and the docstring has to be told about it."
     )
 
 

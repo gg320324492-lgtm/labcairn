@@ -33,6 +33,8 @@ from labcairn.cli.models import (
     FeedbackRecorded,
     GrantRecorded,
     ProviderFinding,
+    SkillComparisonReport,
+    SkillVerificationReport,
     SuggestionAsked,
     SuggestionOutcome,
     WorkspaceInitialised,
@@ -439,6 +441,7 @@ def render_grant_recorded(model: GrantRecorded) -> RenderableType:
 
 __all__ = [
     "render_artifacts",
+    "render_comparison",
     "render_doctor",
     "render_feedback_recorded",
     "render_grant_recorded",
@@ -453,3 +456,34 @@ __all__ = [
     "render_task_state",
     "render_version_stored",
 ]
+
+
+def render_comparison(model: SkillComparisonReport | SkillVerificationReport) -> RenderableType:
+    """A skill's comparison as a table: what agrees, what differs, by how much.
+
+    **Agreement is a row with the word in it, not a missing row.** A reader
+    who saw only differences would not know whether the other fields were
+    compared, and a field that was never compared and a field that agreed
+    look the same in a list of differences.
+    """
+    comparison = model.comparison if isinstance(model, SkillVerificationReport) else model.report
+    title = (
+        f"skill {model.skill_id} — manifest {model.manifest.consent_record_id}, "
+        f"version {model.manifest.version}"
+    )
+    table = Table(title=title, expand=False, title_justify="left")
+    table.add_column("field")
+    table.add_column("manifest", justify="right")
+    table.add_column("detail", justify="right")
+    table.add_column("difference", justify="right")
+    for field in comparison.agreed_fields:
+        table.add_row(field, "", "", Text("agrees", style="green"))
+    for difference in comparison.differing_fields:
+        gap = "differs" if difference.difference is None else f"{difference.difference:+d}"
+        table.add_row(
+            Text(difference.field, style="bold"),
+            difference.manifest_value,
+            difference.detail_value,
+            Text(gap, style="yellow"),
+        )
+    return table

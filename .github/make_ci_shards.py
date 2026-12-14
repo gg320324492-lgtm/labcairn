@@ -268,7 +268,18 @@ def _improve(
     about the destination leg and can refuse; the pass then leaves that
     file where it is and tries the next one.
     """
-    grouped = {name for unit in together for name in unit}
+    # **Two spellings, because the caller's units wear two.** ``balance``
+    # works in bare file names; the repair and rebalance passes work in
+    # ``tests/<name>`` paths, because that is what the workflow hands pytest.
+    # A set built from one spelling silently fails to recognise the other,
+    # and a ``together`` member then moves alone — the exact cost the group
+    # exists to prevent.
+    grouped = {
+        candidate
+        for unit in together
+        for name in unit
+        for candidate in (name, name if name.startswith("tests/") else f"tests/{name}")
+    }
     while True:
         slowest = max(range(len(groups)), key=lambda index: loads[index])
         shortest = min(range(len(groups)), key=lambda index: loads[index])
@@ -336,7 +347,18 @@ def _swap(
     balance for a hole either way round. A ``together`` unit never moves on
     its own, for the same reason ``_improve`` refuses it.
     """
-    grouped = {name for unit in together for name in unit}
+    # **Two spellings, because the caller's units wear two.** ``balance``
+    # works in bare file names; the repair and rebalance passes work in
+    # ``tests/<name>`` paths, because that is what the workflow hands pytest.
+    # A set built from one spelling silently fails to recognise the other,
+    # and a ``together`` member then moves alone — the exact cost the group
+    # exists to prevent.
+    grouped = {
+        candidate
+        for unit in together
+        for name in unit
+        for candidate in (name, name if name.startswith("tests/") else f"tests/{name}")
+    }
     while True:
         slowest = max(range(len(groups)), key=lambda index: loads[index])
         shortest = min(range(len(groups)), key=lambda index: loads[index])

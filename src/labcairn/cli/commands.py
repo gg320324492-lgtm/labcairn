@@ -32,8 +32,8 @@ layer module is named at module level — every layer name is imported
 *inside* the command that uses it — and the module-level imports of this
 module, outside the standard library and Typer, are exactly these:
 :mod:`labcairn.api.bind`, for the two defaults ``serve``'s own signature
-needs. Everything that package imports is the standard library, so naming it
-costs the CLI nothing it was trying to avoid.
+needs, and :mod:`labcairn.cli.skills`, which registers the ``skills`` group
+and keeps its own layer imports inside its commands.
 
 **That is only possible because the command line does not mention the layer.**
 Typer builds the command line from a command's *parameters*, and every
@@ -5305,3 +5305,13 @@ def papers_feedback_record(
         emit_model(recorded)
     else:
         _console().print(render.render_feedback_recorded(recorded))
+
+
+# The ``skills`` group lives in its own module (:mod:`labcairn.cli.skills`),
+# because it is the first group that reads a hosted organization's store and
+# its layer shape is imported there lazily rather than as one more name in this
+# file. Registering it at the end keeps the command tree in one place while the
+# module that does the work imports this one's helpers.
+from labcairn.cli.skills import register as _register_skills  # noqa: E402
+
+_register_skills(app)

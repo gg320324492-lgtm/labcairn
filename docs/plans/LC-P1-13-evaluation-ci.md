@@ -123,22 +123,23 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `2c7f91514519ffb9246d94370889b05d696b5784` (run 49370428828).
+anchored at `a5a9142181a405ba5b0aa1d135370d73b521e102` (run 49370428828, the
+head of PR #321, whose tree the squash merge reproduces, with the three
+curation files this card adds at their measured costs).
 Summed over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 132.3 s | 410.2 s | 114.6 s | 604.4 s | 272.5 s | **1533.9 s ≈ 25.6 min** |
-| windows-latest | 177.7 s | 1513.6 s | 191.0 s | 1126.7 s | 507.8 s | **3516.8 s ≈ 58.6 min** |
-
+| ubuntu-latest | 134.4 s | 423.4 s | 114.6 s | 604.4 s | 272.5 s | **1549.2 s ≈ 25.8 min** |
+| windows-latest | 179.9 s | 1534.3 s | 191.0 s | 1126.7 s | 507.8 s | **3539.8 s ≈ 59.0 min** |
 **This table was re-measured on 2026-12-15 from run 49370428828**, the
 python workflow of the commit that closed the curation batch's own re-measure
 (`2c7f9151`): the costs belong to the tree that carries them, and the
 evaluation's figures are read from that run's own `--durations=0` sections.
 Every figure above comes from that run's own `--durations=0` sections.
 
-The current pull-request wall clock is set by the slowest shard: about 396.8 s
-on Windows (6.6 min) and 200.7 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 434.4 s
+on Windows (7.2 min) and 218.7 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from

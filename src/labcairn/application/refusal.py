@@ -646,6 +646,9 @@ class ApplicationRefusal(StrEnum):
     SKILL_CONSENT_INVALID = "skill_consent_invalid"
     SKILL_CONSENT_VERSION_NOT_IN_PROJECT = "skill_consent_version_not_in_project"
     SKILL_NOT_DRAFT = "skill_not_draft"
+    SKILL_MANIFEST_INVALID = "skill_manifest_invalid"
+    SKILL_BATCH_RECORD_INVALID = "skill_batch_record_invalid"
+    SKILL_BATCH_RECORD_REFUSED = "skill_batch_record_refused"
     # -- Phase 5.3: the model registry's own reasons ------------------------ #
     #: A request named a model the registry does not hold. A request never
     #: falls back to another model: a silent substitute would put words in a
@@ -1002,6 +1005,9 @@ SKILL_REFUSALS: Mapping[SkillRefusal, ApplicationRefusal] = {
         ApplicationRefusal.SKILL_CONSENT_VERSION_NOT_IN_PROJECT
     ),
     SkillRefusal.SKILL_NOT_DRAFT: ApplicationRefusal.SKILL_NOT_DRAFT,
+    SkillRefusal.SKILL_MANIFEST_INVALID: ApplicationRefusal.SKILL_MANIFEST_INVALID,
+    SkillRefusal.SKILL_BATCH_RECORD_INVALID: ApplicationRefusal.SKILL_BATCH_RECORD_INVALID,
+    SkillRefusal.SKILL_BATCH_RECORD_REFUSED: ApplicationRefusal.SKILL_BATCH_RECORD_REFUSED,
 }
 
 

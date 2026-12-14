@@ -16,7 +16,7 @@ The commands — ``init``, ``doctor``, ``serve``,
 ``guidance rule-confirm``, ``roles run``,
 ``papers grant-add/project-add/version-add/feedback-record``,
 ``workspaces create``, ``suggest``,
-``hosted adopt/ingest-batch``
+``hosted adopt/ingest-batch``, ``skills compare/verify/batch-check``
 — and the plumbing they share:
 
 * **every command's data comes from the application layer.** A command here

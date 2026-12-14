@@ -62,3 +62,17 @@ class SkillRefusal(StrEnum):
     #: The Skill is not in draft, and only a draft is published. A record is
     #: not rewritten, and publishing an archived version would resurrect it.
     SKILL_NOT_DRAFT = "skill_not_draft"
+    #: The document offered as a batch's manifest is not one: a section is
+    #: missing, a vocabulary is not the whole vocabulary, or a field holds a
+    #: value the comparison cannot use. **A comparison against a document
+    #: that lost a section would report agreement with nothing**, so the
+    #: manifest is refused before it becomes the left side of an answer.
+    SKILL_MANIFEST_INVALID = "skill_manifest_invalid"
+    #: The text offered as a batch record is not one: it carries no title, no
+    #: type line or no status line. **A document that says none of those is
+    #: not a record with findings; it is not a record.**
+    SKILL_BATCH_RECORD_INVALID = "skill_batch_record_invalid"
+    #: The record is a batch record, and it failed the check: a missing id, a
+    #: name, or a count that disagrees. The message names the first finding;
+    #: the checker's own report names all of them.
+    SKILL_BATCH_RECORD_REFUSED = "skill_batch_record_refused"

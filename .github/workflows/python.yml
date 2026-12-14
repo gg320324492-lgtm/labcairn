@@ -235,7 +235,7 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`) and the floor moved with it. Eight shards
-        # balance on Windows (439.6 s × 8, ratio 1.000); on Ubuntu the
+        # balance on Windows (442.5 s × 8, ratio 1.000); on Ubuntu the
         # heaviest file is the single file `test_outsider_claim_count.py` at 65.97 s,
         # and its shard comes to 191.8 s like the others (max/min
         # 1.000) — so the balance property is "no file can be moved to
@@ -246,7 +246,7 @@ jobs:
         # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
-        # anchored at 2c7f91514519ffb9246d94370889b05d696b5784, read from
+        # anchored at a5a9142181a405ba5b0aa1d135370d73b521e102, read from
         # the eight-shard run's own log; `tests/test_cli.py` costs 76.72
         # seconds on Windows and 59.95 on Ubuntu there, and the shard matrix
         # above balances on what remains;
@@ -473,9 +473,9 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 25.6 minutes on an
+  # `pull_request` because a full offline run costs about 25.8 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-# at 2c7f91514519ffb9246d94370889b05d696b5784, sum to 1533.9 s over the
+# at a5a9142181a405ba5b0aa1d135370d73b521e102, sum to 1549.2 s over the
   # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.
