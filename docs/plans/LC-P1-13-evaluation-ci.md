@@ -123,19 +123,19 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `c34c0d6d0a0f933364011d8b5e8fba7759e6030e` (run 49308730062, the
+anchored at `00e51053e184f1387ce8aaa6dfa3fe2845060f69` (run 49308730062, the
 branch head of PR #316, whose tree is the merge commit's). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 131.0 s | 383.8 s | 110.2 s | 642.4 s | 337.7 s | **1605.2 s ≈ 26.8 min** |
-| windows-latest | 190.9 s | 1196.2 s | 201.2 s | 1129.6 s | 456.5 s | **3174.3 s ≈ 52.9 min** |
+| ubuntu-latest | 140.0 s | 373.4 s | 122.8 s | 695.2 s | 296.9 s | **1628.3 s ≈ 27.1 min** |
+| windows-latest | 197.8 s | 1277.8 s | 169.1 s | 1219.6 s | 540.8 s | **3405.1 s ≈ 56.8 min** |
 
-**This table was re-measured on 2026-12-14 from run 49308730062**, the
-branch head of PR #316 (its tree is the merge commit `8ac171c9`'s): the tree that run tested changed the
-shell rehearsals, the Han registries and the shard narration, and the drift
-witness requires the costs to belong to a tree that contains the change.
+**This table was re-measured on 2026-12-15 from run 49359569636**, the
+head of PR #319 (`00e51053`), whose tree added the multi-project home's
+workspaces: the drift witness requires the costs to belong to a tree that
+contains the change.
 Every figure above comes from that run's own `--durations=0` sections.
 
 The current pull-request wall clock is set by the slowest shard: about 396.8 s

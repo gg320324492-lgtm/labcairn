@@ -779,9 +779,22 @@ the store does not hold is refused before the pointer moves.
 selection with no `--task`.
 
 **What it does not do.** It does not select a **workspace** — no route path
-names one, and the service stays bound to the workspace it was started in. It
-selects a task inside that workspace. A stream already open keeps reading the
-task it was opened for; the selection decides what later requests are about.
+names one for selection, and the service stays bound to the workspace it was
+started in. It selects a task inside that workspace. A stream already open
+keeps reading the task it was opened for; the selection decides what later
+requests are about.
+
+**The workspace listing is a read, and not a selection.** The multi-project
+home's design (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`,
+owner-decided 2026-12-14) adds `GET /workspaces`: the organization's
+workspaces as addresses and project counts, scoped by the store the request
+was authenticated into. It names the groups the home draws; it selects
+nothing, and no route addresses a workspace by id to act inside it. A project
+now carries its workspace as a key (`paper_projects.workspace_id`,
+`ON DELETE RESTRICT`, migration 0043), so the label a project names must
+exist in the same store — a forged label addresses nothing rather than a
+sibling directory. Selecting a workspace would be broader than selecting a
+task, and remains a different operation this service does not have.
 
 ### 6.4 A claim is recorded and proposed by the product, but not verified by it
 
@@ -963,7 +976,7 @@ Stated here because they were real and because the code flagged them itself:
 ### 6.13 A reviewer's change is observed; **why it was changed is not established**
 
 **The tree now holds a table of the reviewer's own prose.** ADR-0014's
-`revision_events` (`src/labcairn/db/models.py:1924` — `__tablename__ = "revision_events"`, written by the migration
+`revision_events` (`src/labcairn/db/models.py:1934` — `__tablename__ = "revision_events"`, written by the migration
 `migrations/versions/0017_revision_events.py`) stores one row per tracked
 change a Word document records: the text that changed, the address it
 changed at, the author and the date. **On the corpus that motivated it,
@@ -1027,9 +1040,9 @@ its evidence on the row.
 **That is a property of the schema and not a promise this document
 makes.** A response that is not `pending` cannot be reached without a
 decider and a non-empty evidence list
-(`src/labcairn/db/models.py:2580` — `name="response_links_a_judgement_needs_a_decider_and_its_evidence",`), and the vocabulary of what an
+(`src/labcairn/db/models.py:2590` — `name="response_links_a_judgement_needs_a_decider_and_its_evidence",`), and the vocabulary of what an
 assessment may rest on **has no member meaning "the change was accepted"**
-(`src/labcairn/db/models.py:2676` — `name="followup_assessments_basis_vocabulary",`) — because acceptance is a fact about the
+(`src/labcairn/db/models.py:2686` — `name="followup_assessments_basis_vocabulary",`) — because acceptance is a fact about the
 process and not about the science, and a product that recorded the
 advisor's correctness as a consequence of the student's change being kept
 would be claiming something it cannot know.

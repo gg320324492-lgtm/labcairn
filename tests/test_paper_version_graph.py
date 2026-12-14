@@ -100,6 +100,14 @@ def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
     session.execute(
         text(
+            "INSERT OR IGNORE INTO workspaces (workspace_id, organization_id, "
+            "owner_account_id, title, root_dir, created_at) VALUES "
+            "('ws-1', 'local', NULL, 'ws-1', 'workspace', :t)"
+        ),
+        {"t": NOW.isoformat()},
+    )
+    session.execute(
+        text(
             "INSERT INTO paper_projects (project_id, workspace_id, "
             "subject_pseudonym, consent_ref, created_at) VALUES "
             "('proj-1', 'ws-1', 'student-a', 'grant-1', :t)"

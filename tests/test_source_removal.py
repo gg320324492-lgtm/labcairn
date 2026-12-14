@@ -53,7 +53,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text as sql_text
 from sqlalchemy.orm import Session
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.application import (
@@ -251,6 +251,7 @@ def _a_version_naming(
     whose file is taken back — so the version has to be a real row with a real
     foreign key, not a shape assembled in a test.
     """
+    ensure_workspace(env.session, "ws-1")
     put_paper_project(
         env.session,
         PaperProject(

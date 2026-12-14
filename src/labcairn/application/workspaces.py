@@ -1,0 +1,212 @@
+"""The multi-project home's workspaces: the read, and the write the CLI makes.
+
+**A workspace is an organization's row and directory** (design
+``docs/design/multi-project-home-and-workspace-binding-2026-12-14.md``,
+decision W1). The organization stays the tenancy key — the store a context
+holds is already that organization's own file (D5) — so a read of the store
+is organization-scoped by construction and never takes an organization id
+from a request.
+
+**The read carries addresses and counts, no material.** ``GET /workspaces``
+answers the fields the home groups its cards by: the workspace's id, the
+title it draws as a heading, when the row was created, and how many projects
+name it. The home reads only ``workspace_id`` and ``title``; ``created_at``
+and ``project_count`` are carried so the served body matches the generated
+type without a later edit.
+
+**Creation is CLI-first** (D1). There is deliberately no create route: an
+owner's standing instruction is that a workspace comes into being through
+``labcairn workspaces create``, and a surface that could mint one would be a
+second way to make the thing the design gives one way of making.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+
+from labcairn.application.context import ApplicationContext
+from labcairn.application.models import Result
+from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.db.models import PaperProjectRow, WorkspaceRow
+
+#: The closed shape a workspace id must have. The same rule the organization
+#: id follows: a caller-minted key, and the filesystem path is composed from
+#: the row rather than concatenated from the id.
+_WORKSPACE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
+
+
+class WorkspaceListed(Result):
+    """One workspace, as the home's workspace groups draw it.
+
+    **Addresses and counts, not material.** ``workspace_id`` is the group's
+    key and matches ``ProjectCard.workspace_id``; ``title`` is the heading;
+    ``project_count`` says how many projects name it. No directory, no
+    account and no material is carried.
+    """
+
+    workspace_id: str
+    title: str
+    created_at: datetime
+    project_count: int
+
+
+class WorkspaceCreated(Result):
+    """The workspace a ``labcairn workspaces create`` wrote.
+
+    The directory is named for the operator's benefit — it is relative to
+    the organization's own directory, and the matrix says where the material
+    will live — and is not an address the service will resolve from a
+    request.
+    """
+
+    workspace_id: str
+    title: str
+    root_dir: str
+    created_at: datetime
+
+
+def ensure_workspace_for_project(
+    context: ApplicationContext,
+    workspace_id: str,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """Make ``workspace_id`` name a row before a project names it.
+
+    **A project's label is how a workspace comes to exist for an existing
+    workflow.** The migration backfills a row for every label a store
+    already holds; this does the same for a label first named after the
+    migration, so ``papers project-add`` keeps working for a caller that has
+    not run ``workspaces create``. The row is the ordinary managed one —
+    ``workspaces/<id>`` — because the default workspace already holds the
+    legacy directory, and nothing here moves material.
+
+    It is a flush, not a commit: the caller's transaction writes the project
+    and the workspace together or not at all.
+    """
+    session = context.store.session
+    if (
+        session.scalar(
+            select(WorkspaceRow.workspace_id).where(WorkspaceRow.workspace_id == workspace_id)
+        )
+        is not None
+    ):
+        return
+    session.add(
+        WorkspaceRow(
+            workspace_id=workspace_id,
+            organization_id="local",
+            owner_account_id=None,
+            title=workspace_id,
+            root_dir=f"workspaces/{workspace_id}",
+            created_at=now if now is not None else datetime.now(UTC),
+        )
+    )
+    session.flush()
+
+
+def list_workspaces(context: ApplicationContext) -> tuple[WorkspaceListed, ...]:
+    """This store's workspaces, oldest first, with their project counts.
+
+    **Organization-scoped by the store, not by a filter.** The context's
+    session is the organization's own store file, so every row it reads is
+    that organization's; two organizations are two files and neither read
+    can see the other's. The count is one grouped query rather than a read
+    per workspace.
+
+    :raises ApplicationRefusedError: the task's own store session is not
+        usable.
+    """
+    session = context.store.session
+    counts = dict(
+        session.execute(
+            select(PaperProjectRow.workspace_id, func.count()).group_by(
+                PaperProjectRow.workspace_id
+            )
+        ).all()
+    )
+    rows: Sequence[WorkspaceRow] = session.scalars(
+        select(WorkspaceRow).order_by(WorkspaceRow.created_at, WorkspaceRow.workspace_id)
+    ).all()
+    return tuple(
+        WorkspaceListed(
+            workspace_id=row.workspace_id,
+            title=row.title,
+            created_at=row.created_at,
+            project_count=int(counts.get(row.workspace_id, 0)),
+        )
+        for row in rows
+    )
+
+
+def create_workspace(
+    context: ApplicationContext,
+    *,
+    workspace_id: str,
+    title: str,
+    organization_id: str = "local",
+    owner_account_id: str | None = None,
+    now: datetime | None = None,
+) -> WorkspaceCreated:
+    """Write one workspace row for this store.
+
+    **The id is checked against a closed shape before it is written.** A key
+    that cannot be a workspace id is refused by name rather than stored and
+    discovered later, and the refusal is the same one a forged path would
+    meet: the id is a label the store resolves, never a path a caller
+    composes.
+
+    **A second write with the same id is refused.** The id is minted once,
+    and a workspace that overwrote another would make two directories wear
+    one name.
+
+    **The directory is the row's, not the request's.** The default workspace
+    keeps ``workspace``; every other one records ``workspaces/<id>`` and its
+    directory is created on demand, when a project is created in it. The
+    command records the row and the path it will use; it does not move
+    material (D3/D4).
+
+    :raises ApplicationRefusedError: the id is not a workspace id, or the
+        store already holds it.
+    """
+    if not _WORKSPACE_ID.match(workspace_id):
+        raise ApplicationRefusedError(
+            ApplicationRefusal.ARGUMENTS_INVALID,
+            f"the workspace id {workspace_id!r} is not a workspace id. A workspace "
+            "id is 1 to 128 ASCII letters, digits, underscores or hyphens, and "
+            "begins with a letter or a digit.",
+        )
+    moment = now if now is not None else datetime.now(UTC)
+    session = context.store.session
+    taken = session.scalar(
+        select(WorkspaceRow.workspace_id).where(WorkspaceRow.workspace_id == workspace_id)
+    )
+    if taken is not None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.PAPER_ALREADY_RECORDED,
+            f"the store already holds a workspace with the id {workspace_id!r}. "
+            "A workspace id is minted once: a second write with it would be a "
+            "second workspace wearing one name, and a reader could not tell "
+            "which of the two the store is talking about.",
+        )
+    root_dir = f"workspaces/{workspace_id}"
+    row = WorkspaceRow(
+        workspace_id=workspace_id,
+        organization_id=organization_id,
+        owner_account_id=owner_account_id,
+        title=title,
+        root_dir=root_dir,
+        created_at=moment,
+    )
+    session.add(row)
+    session.commit()
+    return WorkspaceCreated(
+        workspace_id=row.workspace_id,
+        title=row.title,
+        root_dir=row.root_dir,
+        created_at=row.created_at,
+    )

@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.application.approvals import (
@@ -190,6 +190,7 @@ def _a_graph(context: ApplicationContext) -> None:
     written directly — the product has no writer for grants yet, and what
     the operations ask is the store's own reader over it.
     """
+    ensure_workspace(context.store.session, "workspace-1")
     record_project(
         context,
         ProjectRequest(

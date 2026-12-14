@@ -203,6 +203,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the named round, the agent configuration and the conversation
     # surface, all through the service and the session token.
     "test_home_api.py": ("integration", "api-auth"),
+    # The multi-project home's workspace read and write, and the project's
+    # key into it. Hosted harness for the organization boundary, so it is
+    # the API class like the home's own read.
+    "test_workspaces.py": ("integration", "api-auth"),
     "test_api_concurrency.py": ("integration", "event-append"),
     # Phase 4 (LC-P4-CAP). The review workbench's seam: opinions read with
     # their suggestion and decision as separate records, the manuscript in

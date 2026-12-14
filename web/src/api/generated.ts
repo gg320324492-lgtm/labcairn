@@ -1662,6 +1662,13 @@ export type VerificationRecord = {
 export type VerificationStatus =
   'planned' | 'extracted' | 'verified_by_rule' | 'user_attested' | 'conflicted' | 'unsupported'
 
+export type WorkspaceListed = {
+  workspace_id: string
+  title: string
+  created_at: string
+  project_count: number
+}
+
 export type labcairn__application__quality_checks__CheckOutcome = {
   check: string
   passed: boolean

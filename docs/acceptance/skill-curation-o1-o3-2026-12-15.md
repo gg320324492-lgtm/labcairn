@@ -70,7 +70,7 @@ here exactly as it refuses them on any other surface.
 ## 2. O2 — the consent the service holds and checks
 
 **The table.** `skill_consents` (`src/labcairn/skill_library/models.py`,
-migration `0043_skill_consent_and_draft.py`), keyed by
+migration `0044_skill_consent_and_draft.py`), keyed by
 `(organization_id, consent_record_id)`. Its columns are the runbook's §5.3
 fields: `mentor_role_label`, `scope`, `signed_on` (the record's `date`),
 `recorded_by`, `project_ids`, `version_ids`, `signed_form_digest`,
