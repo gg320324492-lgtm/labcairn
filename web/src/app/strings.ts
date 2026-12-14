@@ -682,6 +682,10 @@ export const TEXT = {
     emptyTitle: '这个工作区还没有论文项目。',
     emptyBody: '导入一篇带批注的文稿，就会出现第一个项目。',
     importFirst: '导入第一篇文稿',
+    /** The heading over one workspace's cards, read out with the group's name. */
+    workspaceTitle: (title: string): string => `工作区 ${title}`,
+    /** A listed workspace that holds no project the filter shows. */
+    workspaceEmpty: '这个工作区还没有项目。',
   },
   skills: {
     'sidebar.title': '风格',

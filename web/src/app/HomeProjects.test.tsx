@@ -304,6 +304,103 @@ describe('the project cards', () => {
   })
 })
 
+/** The group whose heading reads out the named workspace title. */
+async function groupNamed(title: string): Promise<HTMLElement> {
+  const heading = await screen.findByRole('heading', { name: TEXT.home.workspaceTitle(title) })
+  const group = heading.closest('section')
+  if (group === null) throw new Error(`the workspace heading ${title} is in no group`)
+  return group
+}
+
+describe('the workspace groups (design D6)', () => {
+  it('groups each workspace’s cards under the workspace list’s own title', async () => {
+    // Two workspaces, and the cards the fixture already holds split between
+    // them. The list names both; the home draws a group per workspace, and
+    // each group holds only its own workspace's cards.
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: '主研究',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 2,
+      },
+      {
+        workspace_id: 'ws-second',
+        title: '第二研究',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 1,
+      },
+    ]
+    const fixtures = projectCardsFixture()
+    // The third card moves to the second workspace.
+    fake.state.projectCards = fixtures.map((card) =>
+      card.project_id === THIRD_PROJECT_ID ? { ...card, workspace_id: 'ws-second' } : card,
+    )
+
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    // The heading is the list's title, not the id.
+    const first = await groupNamed('主研究')
+    const second = await groupNamed('第二研究')
+    expect(within(first).getAllByRole('article')).toHaveLength(2)
+    expect(
+      within(second).getByRole('heading', { name: 'A paper with no round yet' }),
+    ).toBeInTheDocument()
+    // The card the fixture puts in the second workspace is not in the first.
+    expect(within(first).queryByRole('heading', { name: 'A paper with no round yet' })).toBeNull()
+  })
+
+  it('falls back to one group named by the cards’ workspace_id when the list is absent', async () => {
+    // The route is not served (`state.workspaces` is empty), so the home has
+    // no list. Every fixture card is `ws-core`, so there is one group, its
+    // heading is the id the card carries, and all three cards are in it.
+    expect(fake.state.workspaces).toHaveLength(0)
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    const group = await groupNamed('ws-core')
+    expect(within(group).getAllByRole('article')).toHaveLength(3)
+  })
+
+  it('draws a listed workspace that holds no project as a group with its empty line', async () => {
+    // A workspace the list names but no card belongs to is still a group:
+    // selecting it is a place the home can draw, not a heading that vanishes.
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: '主研究',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 3,
+      },
+      {
+        workspace_id: 'ws-empty',
+        title: '空研究',
+        created_at: '2026-10-03T08:00:00+00:00',
+        project_count: 0,
+      },
+    ]
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    const empty = await groupNamed('空研究')
+    expect(within(empty).queryAllByRole('article')).toHaveLength(0)
+    expect(within(empty).getByText(TEXT.home.workspaceEmpty)).toBeInTheDocument()
+  })
+})
+
 describe("a card's way in", () => {
   it('addresses that project and version, opens the review desk, and marks the project in the rail', async () => {
     render(<App />)

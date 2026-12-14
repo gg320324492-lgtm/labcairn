@@ -15,6 +15,7 @@
 import { createContext, useContext } from 'react'
 
 import type { ProjectCard, SkillDetail, SkillSummary } from '../api/generated'
+import type { WorkspaceListed } from './api'
 
 /** What the list read answered, as the sidebar draws it. */
 export type SkillsListState =
@@ -34,6 +35,21 @@ export type PapersState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed'; readonly message: string }
   | { readonly kind: 'ready'; readonly papers: readonly ProjectCard[] }
+
+/**
+ * What the organization's workspace read answered.
+ *
+ * **A refusal is not a failure here.** The workspace list is the design's
+ * route (`GET /workspaces`, design §4.2) and the service does not serve it
+ * yet; the home that draws the groups treats an absent list as *one
+ * workspace, named by the cards' own `workspace_id`*, which is the
+ * one-workspace case today. So a read that failed is the same answer as a
+ * read that was never possible, and neither is an error the page shows: the
+ * cards still draw, grouped the way the fallback groups them.
+ */
+export type WorkspacesState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'ready'; readonly workspaces: readonly WorkspaceListed[] }
 
 /** The round the three pickers act on, as the service names it. */
 export interface RoundSelection {
@@ -71,6 +87,12 @@ export interface SkillsContextValue {
   readonly closeSkill: () => void
   /** The paper projects the frame may act on, newest first. */
   readonly papers: PapersState
+  /**
+   * The organization's workspaces, as the home's groups read them. `idle`
+   * until the (design-declared) read answers, or forever when it never does
+   * — the home groups by the cards' own `workspace_id` either way.
+   */
+  readonly workspaces: WorkspacesState
   /** Read the paper projects again. */
   readonly readPapers: () => void
   /** The round the pickers act on, or `null` when the service named none. */
