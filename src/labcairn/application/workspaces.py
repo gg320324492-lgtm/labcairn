@@ -89,9 +89,12 @@ def ensure_workspace_for_project(
     and the workspace together or not at all.
     """
     session = context.store.session
-    if session.scalar(select(WorkspaceRow.workspace_id).where(
-        WorkspaceRow.workspace_id == workspace_id
-    )) is not None:
+    if (
+        session.scalar(
+            select(WorkspaceRow.workspace_id).where(WorkspaceRow.workspace_id == workspace_id)
+        )
+        is not None
+    ):
         return
     session.add(
         WorkspaceRow(

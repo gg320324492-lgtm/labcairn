@@ -42,9 +42,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from labcairn.application.context import ApplicationContext
-from labcairn.application.workspaces import ensure_workspace_for_project
 from labcairn.application.material_ingestion import ingest_material
 from labcairn.application.sources import list_sources
+from labcairn.application.workspaces import ensure_workspace_for_project
 from labcairn.db.migrations import upgrade_to_head
 from labcairn.db.models import (
     EditActionRow,

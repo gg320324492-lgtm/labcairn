@@ -117,13 +117,13 @@ from sqlalchemy.orm import Session
 from labcairn.application import consent
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
-from labcairn.application.workspaces import ensure_workspace_for_project
 from labcairn.application.refusal import (
     ApplicationRefusal,
     ApplicationRefusedError,
     consent_refusal_name,
     paper_refusal_name,
 )
+from labcairn.application.workspaces import ensure_workspace_for_project
 from labcairn.core.ids import new_id
 from labcairn.db.repository import (
     VersionStoreError,
