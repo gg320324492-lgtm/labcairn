@@ -230,12 +230,20 @@ reported rather than hidden.
 
 | file | what the picture shows |
 |---|---|
-| `E:/labcairn-local/acceptance-shots-20261214/01-packaged-signed-out.png` | the dark sign-in sheet; the light chip in the bottom-left corner reads connected |
-| `E:/labcairn-local/acceptance-shots-20261214/02-fresh-light-preview.png` | the light apply screen: one change to be written in paragraph 1, the approved suggestion's new text, the two digests, and the four deliverables still to be generated |
-| `E:/labcairn-local/acceptance-shots-20261214/03-fresh-light-applied.png` | the light applied screen: one change written, output version `pv-01a2727d-a524-71`, the applied badge, the four deliverables with their export buttons, the first quality check showing passed |
+| `E:/labcairn-local/acceptance-shots-20261214/applied-round/01-packaged-signed-out.png` | the dark sign-in sheet; the light chip in the bottom-left corner reads connected |
+| `E:/labcairn-local/acceptance-shots-20261214/applied-round/02-fresh-light-preview.png` | the light apply screen: one change to be written in paragraph 1, the approved suggestion's new text, the two digests, and the four deliverables still to be generated |
+| `E:/labcairn-local/acceptance-shots-20261214/applied-round/03-fresh-light-applied.png` | the light applied screen: one change written, output version `pv-01a2727d-a524-71`, the applied badge, the four deliverables with their export buttons, the first quality check showing passed |
 
 The three were opened with the image reader in this session and described
 from the picture, not from their file names.
+
+**A second set of the same three sits in `rejected-round/`.** That take
+applied an earlier round and reported output version
+`pv-01a2727b-b580-75`; the applied round this record reports is
+`pv-01a2727d-a524-71`, whose applied screen carries that version. The
+reconciled paths above are the `applied-round` copies, and the pictures in
+them were re-read on 2026-12-14 to check that they show what this table
+says.
 
 ## 7. What was not verified
 
@@ -308,3 +316,25 @@ All five rehearsals under `shell/scripts/` exit 0 with this tree:
 measures the source tree's Electron window, its shell suite and its
 rehearsals. The packaged build measured in §5–§6 carries the old strip; the
 next packaged measurement is what reads the fix from an installed app.
+
+## 10. The screenshot paths, reconciled with the disk (2026-12-14)
+
+An external-path witness run on the development machine found that the
+three files §6 named directly under
+`E:/labcairn-local/acceptance-shots-20261214` were not on disk, while the
+ledger (built from this record) said they were. The disk holds that
+directory and its two round subdirectories; no file was written directly
+into it.
+
+**What was done.** The table in §6 now names the copies that exist — the
+`applied-round/` subdirectory of
+`E:/labcairn-local/acceptance-shots-20261214` — and the ledger was rebuilt
+against them. The three images were re-read as pictures before the paths
+were changed, and the applied screen's output version is
+`pv-01a2727d-a524-71`, as §6 says; the `rejected-round/` copies show an
+earlier round and are not the ones this record describes.
+
+No claim about what was measured changed: the filenames were wrong, the
+measurement was not. `E:/labcairn-local/tmp/verify-20261214/shots/`
+holds the intermediate captures behind the same walk under their own
+names, and is unchanged.
