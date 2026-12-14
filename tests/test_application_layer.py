@@ -367,6 +367,11 @@ _ALLOWED_STORE_READERS = frozenset(
         # the policy on every version before it reads the first one, and no
         # other operation here reads material.
         "labcairn.application.skill_library",
+        # The multi-project home's workspaces: the read the home's groups
+        # are drawn from and the CLI-first write that makes a workspace. It
+        # reads and writes only the ``workspaces`` rows and the grouped
+        # project count; no material read passes through it.
+        "labcairn.application.workspaces",
         "labcairn.skill_library.models",
         # The account system's own boundary: organizations, accounts,
         # memberships, invitations, verification codes and sessions. It
