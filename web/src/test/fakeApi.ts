@@ -84,6 +84,7 @@ import type {
   UsableRule,
 } from '../api/generated'
 import type { RegistryModel } from '../models/contract'
+import type { WorkspaceListed } from '../skills/api'
 import { SKILL_DOWNLOAD_FORMAT } from '../skills/download'
 import type { SkillAuthor } from '../skills/scope'
 import type { Account, Policy } from '../accounts/types'
@@ -232,6 +233,17 @@ export interface FakeApiState {
   skillDetails: Record<string, SkillDetail>
   /** Every paper project as the home's cards draw it. */
   projectCards: ProjectCard[]
+  /**
+   * The organization's workspaces, as the home's groups read them.
+   *
+   * **Empty by default, because the service does not serve the route yet.**
+   * The design (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`,
+   * §4.2) settles `GET /workspaces`; the backend card serves it. While this
+   * list is empty the fake answers `404`, the way today's service would, and
+   * the home falls back to grouping by each card's `workspace_id`. A test
+   * that wants groups fills it.
+   */
+  workspaces: WorkspaceListed[]
   /** Whether the workspace configures a model a conversation can talk to. */
   agentConfiguration: AgentConfiguration
   /** The models the hosted registry holds, as `GET /models` serves them. */
@@ -1322,6 +1334,7 @@ export function initialState(): FakeApiState {
     issues: issuesFixture(),
     ...skillsFixture(),
     projectCards: projectCardsFixture(),
+    workspaces: [],
     agentConfiguration: {
       configured: true,
       provider: 'anthropic',
@@ -2350,6 +2363,16 @@ export class FakeApi {
 
     if (method === 'GET' && path === '/projects/cards') {
       return jsonResponse(200, this.state.projectCards)
+    }
+
+    // The design's workspace list (design §4.2). It is served here only when a
+    // test fills `state.workspaces`; otherwise it refuses the way a service
+    // without the route does, and the home groups by each card's workspace_id.
+    if (method === 'GET' && path === '/workspaces') {
+      if (this.state.workspaces.length === 0) {
+        return jsonResponse(404, { reason: 'not_found', message: 'no route serves /workspaces' })
+      }
+      return jsonResponse(200, this.state.workspaces)
     }
 
     if (method === 'GET' && path === '/agent/configuration') {

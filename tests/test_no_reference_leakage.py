@@ -1589,6 +1589,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/app/router.test.tsx": 2,
     "web/src/app/router.ts": 2,
     "web/src/app/strings.test.ts": 4,
+    "web/src/app/HomeProjects.test.tsx": 4,
     "web/src/app/strings.ts": 22,
     "web/src/app/workbench.test.tsx": 2,
     "web/index.html": 5,

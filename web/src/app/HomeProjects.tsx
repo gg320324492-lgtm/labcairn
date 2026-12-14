@@ -36,6 +36,7 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import type { ProjectCard } from '../api/generated'
+import type { WorkspaceListed } from '../skills/api'
 import { useSkills } from '../skills/SkillsContext'
 import { cx } from './classNames'
 import { TEXT } from './strings'
@@ -138,6 +139,56 @@ function EmptyProjects({ onImport }: { readonly onImport: () => void }): JSX.Ele
   )
 }
 
+/** One workspace's group: its heading, and the cards that belong to it. */
+interface WorkspaceGroup {
+  readonly workspaceId: string
+  readonly title: string
+  readonly cards: readonly ProjectCard[]
+}
+
+/**
+ * The cards grouped by the workspace each belongs to (design D6,
+ * `docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`).
+ *
+ * **The grouping is by the card's own `workspace_id`, never by a guess.**
+ * A card carries the workspace it belongs to as an id
+ * (`ProjectCard.workspace_id`), so a group is every card with that id. The
+ * order is the order the workspace list names them, and any workspace the
+ * list does not name — or every group, when there is no list — follows the
+ * order the cards first appear in.
+ *
+ * **A workspace with no projects is still a group.** The list names an
+ * empty workspace as one with zero cards, so selecting it is a real place
+ * the home can draw rather than a heading that vanishes.
+ *
+ * **The title comes from the list; the id is the fallback.** Until the
+ * backend serves `GET /workspaces`, no card's id has a title, so the heading
+ * is the id — a one-group home that names its workspace the way the service
+ * already names it. The day the route answers, the title is the list's.
+ */
+function groupByWorkspace(
+  cards: readonly ProjectCard[],
+  workspaces: readonly WorkspaceListed[],
+): WorkspaceGroup[] {
+  const groups = new Map<string, { title: string; cards: ProjectCard[] }>()
+  for (const workspace of workspaces) {
+    groups.set(workspace.workspace_id, { title: workspace.title, cards: [] })
+  }
+  for (const card of cards) {
+    const group = groups.get(card.workspace_id)
+    if (group !== undefined) {
+      group.cards.push(card)
+    } else {
+      groups.set(card.workspace_id, { title: card.workspace_id, cards: [card] })
+    }
+  }
+  return [...groups].map(([workspaceId, group]) => ({
+    workspaceId,
+    title: group.title,
+    cards: group.cards,
+  }))
+}
+
 interface HomeProjectsProps {
   /** A prompt was pressed: its sentence goes into the composer. */
   readonly onPrompt: (sentence: string) => void
@@ -148,10 +199,12 @@ interface HomeProjectsProps {
 }
 
 export function HomeProjects({ onPrompt, onEnter, onImport }: HomeProjectsProps): JSX.Element {
-  const { papers, signedIn } = useSkills()
+  const { papers, workspaces, signedIn } = useSkills()
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all')
   const projects = papers.kind === 'ready' ? papers.papers : []
-  const shown = projects.filter((card) => filter === 'all' || stateOf(card) === filter)
+  const listed = workspaces.kind === 'ready' ? workspaces.workspaces : []
+  const visible = projects.filter((card) => filter === 'all' || stateOf(card) === filter)
+  const groups = groupByWorkspace(visible, listed)
 
   return (
     <>
@@ -192,14 +245,28 @@ export function HomeProjects({ onPrompt, onEnter, onImport }: HomeProjectsProps)
         <p className="home-projects__hint">{papers.message}</p>
       ) : projects.length === 0 ? (
         <EmptyProjects onImport={onImport} />
-      ) : shown.length === 0 ? (
+      ) : visible.length === 0 ? (
         <p className="home-projects__hint">{TEXT.home.projectsEmpty}</p>
       ) : (
-        <div className="home-projects stagger">
-          {shown.map((card) => (
-            <ProjectView key={card.project_id} card={card} onEnter={onEnter} />
-          ))}
-        </div>
+        groups.map((group) => (
+          <section key={group.workspaceId} className="home-workspace">
+            <h4
+              className="home-workspace__title"
+              aria-label={TEXT.home.workspaceTitle(group.title)}
+            >
+              {group.title}
+            </h4>
+            {group.cards.length === 0 ? (
+              <p className="home-projects__hint">{TEXT.home.workspaceEmpty}</p>
+            ) : (
+              <div className="home-projects stagger">
+                {group.cards.map((card) => (
+                  <ProjectView key={card.project_id} card={card} onEnter={onEnter} />
+                ))}
+              </div>
+            )}
+          </section>
+        ))
       )}
     </>
   )

@@ -112,7 +112,8 @@ design is the completion of that sentence, not a departure from it.
    workspace per organization for every project whose `workspace_id` has no
    row, and the old directory keeps its name (§6).
 
-**Open — the owner decides (§8):**
+**Open — the owner decides (§8).** *Settled 2026-12-14: the owner took the
+recommendation on all six; §8 records the decisions and what each declined.*
 
 - D1: Workspace creation's entry — CLI-first, or a route the home's **new-project button**
   calls.
@@ -337,9 +338,9 @@ its labels are the implementing card's to write.
    cards, conversations and Skills scopes. The new-project button opens the import screen
    **into the open workspace**.
 2. **The cards are unchanged in shape**, because a card is already
-   addresses and counts (`ProjectCard`); they gain nothing new to read. The
-   filter's third chip becomes **workspace**, or the cards are grouped under a
-   per-workspace heading, by D6.
+   addresses and counts (`ProjectCard`); they gain nothing new to read. D6
+   chose the second of the two: **the cards are grouped under a
+   per-workspace heading**, rather than the filter gaining a workspace chip.
 3. **The sidebar's projects rows become links now that there is a route to
    select a project's workspace.** The rail's own docstring says they are
    rows because *"the service has no route that selects a project"*; this
@@ -464,14 +465,23 @@ workspace"* (§5.2) asks for, and it is what a witness checks (§9).
 
 ## 8. The owner decisions this design depends on
 
-| # | decision | the design's recommendation | what changes if the owner answers otherwise |
+**Decided by the owner on 2026-12-14: each answer is the recommendation the
+right-hand column proposed.** The table now records the decision in place of
+the recommendation, and keeps the alternative that was declined so a later
+reader sees what the answer ruled out. The frontend card of the same day
+(`docs/acceptance/multi-project-home-frontend-2026-12-14.md`) implements the
+home against D6 and builds its workspace read against the contract D1 leaves
+in place — `GET /workspaces` and the per-workspace reads — with fixtures; no
+route is added by the frontend.
+
+| # | decision | the owner's decision (2026-12-14) | what would have changed had the owner answered otherwise |
 |---|---|---|---|
-| D1 | **How is a workspace created?** | CLI first (`labcairn workspaces create`), the route after; the CLI already creates projects, and a route is the same card later. | A route-first answer adds `POST /workspaces` now and the CLI wraps it. |
-| D2 | **Is a workspace organizational (every member reads it) or personal (an access list)?** | **Organizational (W1)** — matches the organization tenancy key and the shared-Skills decision. | **Personal (W2)** adds a `workspace_members` table and a resolution step in every material read; the home hides unreadable workspaces. |
-| D3 | **How is a workspace shared or transferred?** | Out of scope for the first card; the owner column exists, and transfer is a later write. | If transfer is needed now, it is a `POST /workspaces/{id}/transfer` with an audit row. |
-| D4 | **May a project move between workspaces?** | **No** in the first card; `ON DELETE RESTRICT` and no move route. | A move route must re-root the project's material, which is a copy-and-verify like the adoption tool. |
-| D5 | **Residency: one host per organization, or per workspace?** | **Per organization**, as the owner accepted on 2026-12-13. | Per workspace revives W3 and multiplies backups and the accounts authority. |
-| D6 | **Does the home filter by workspace, or group cards under a heading?** | **Group under a heading** — less new UI, and the workspace is visible on the card's line. | A filter chip is a smaller change still; a separate workspace screen is larger. |
+| D1 | **How is a workspace created?** | **CLI first** (`labcairn workspaces create`), the route after; the CLI already creates projects, and a route is the same card later. The home's new-project button therefore creates a project into the **open workspace** and never creates a workspace. | A route-first answer would have added `POST /workspaces` now and the CLI would wrap it. |
+| D2 | **Is a workspace organizational (every member reads it) or personal (an access list)?** | **Organizational (W1)** — matches the organization tenancy key and the shared-Skills decision. Every member of the organization may read every workspace of it. | **Personal (W2)** would add a `workspace_members` table and a resolution step in every material read; the home would hide unreadable workspaces. |
+| D3 | **How is a workspace shared or transferred?** | **Out of scope for the first card**; the owner column exists, and transfer is a later write. | If transfer were needed now, it would be a `POST /workspaces/{id}/transfer` with an audit row. |
+| D4 | **May a project move between workspaces?** | **No**; `ON DELETE RESTRICT` and no move route. A workspace's project set is fixed for the first card. | A move route would have to re-root the project's material, a copy-and-verify like the adoption tool. |
+| D5 | **Residency: one host per organization, or per workspace?** | **Per organization** — one store and one directory tree per organization, as the owner accepted on 2026-12-13. A workspace is a boundary inside that store, not a second store. | Per workspace would revive W3 and multiply backups and the accounts authority. |
+| D6 | **Does the home filter by workspace, or group cards under a heading?** | **Group under a heading** — less new UI, and the workspace is visible as the group's own heading over its cards. | A filter chip would be a smaller change still; a separate workspace screen would be larger. |
 
 **Decisions this design does not depend on, and does not reopen:** the
 palette and composition (2026-12-13); Skills visibility (organization,
