@@ -255,14 +255,20 @@ const connected = await pollUntil(
 log('act 1 connected state:', JSON.stringify(connected))
 
 // The product build's strip rule (owner, 2026-12-12): while the service is
-// connected the strip is meant to be off screen, and it never prints the
-// local address. The address half is asserted here. The visibility half is
-// measured by the 2026-12-14 window walk, which found the strip still on
-// screen because its inline `display` outranks the `[hidden]` rule; this
-// rehearsal logs the reading and waits for the fix rather than pinning the
-// defect — docs/acceptance/real-window-2026-12-14.md carries the finding.
+// connected the strip is off screen, and it never prints the local address.
+// The 2026-12-14 window walk found the strip still on screen because its
+// inline `display` outranked `[hidden]`; the fix of 2026-12-14 makes the
+// inline declaration carry the verdict, and this rehearsal pins both
+// readings — the attribute and the computed style
+// (docs/acceptance/real-window-2026-12-14.md).
 assert.equal(connected.stripDetail, '', 'the product strip printed the local service address')
 assert.equal(connected.stripLabel, '已连接', `the strip label was ${JSON.stringify(connected.stripLabel)}`)
+assert.equal(connected.stripHidden, true, 'the connected product strip is not hidden')
+assert.equal(
+  connected.stripDisplay,
+  'none',
+  `the connected product strip is hidden by its attribute but still laid out (display ${JSON.stringify(connected.stripDisplay)})`,
+)
 
 // AC-1 at the window itself: the page the shell loaded is the service's own
 // origin, and the page agrees.
