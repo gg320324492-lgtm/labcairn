@@ -480,6 +480,14 @@ def test_a_project_filter_narrows_the_answer(trajectory: ChainEnv) -> None:
     foreign_version = f"{trajectory.version_id}-foreign"
     trajectory.context.store.session.execute(
         sql_text(
+            "INSERT OR IGNORE INTO workspaces (workspace_id, organization_id,"
+            " owner_account_id, title, root_dir, created_at) VALUES"
+            " ('ws-other', 'local', NULL, 'ws-other', 'workspace', :moment)"
+        ),
+        {"moment": MOMENT.isoformat()},
+    )
+    trajectory.context.store.session.execute(
+        sql_text(
             "INSERT INTO paper_projects (project_id, workspace_id, subject_pseudonym,"
             " consent_ref, created_at) VALUES ('proj-other', 'ws-other', 'subject-2',"
             " NULL, :moment)"

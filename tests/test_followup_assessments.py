@@ -40,7 +40,7 @@ from feedback_chain_fixtures import MOMENT, ChainEnv, a_comment, build_chain
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
@@ -634,6 +634,7 @@ def test_a_case_held_only_in_another_project_is_refused(chain: ChainEnv) -> None
 
     # A second project, with a change of its own. **The rows are written
     # directly**, the way the chain's scaffolding writes the version graph.
+    ensure_workspace(session, "ws-1")
     session.add(
         PaperProjectRow(
             project_id="proj-2",

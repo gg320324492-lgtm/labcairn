@@ -253,6 +253,7 @@ from labcairn.application.trajectory import (
     search_trajectory,
     usable_guidance,
 )
+from labcairn.application.workspaces import WorkspaceListed, list_workspaces
 from labcairn.core.ids import ApprovalId, TaskId, is_uuid7, new_id
 from labcairn.evidence.record import EvidenceRecord
 from labcairn.guidance.models import GuidanceRule
@@ -1446,6 +1447,30 @@ def get_project_cards(
     or nowhere; see :mod:`labcairn.application.home`.
     """
     return list(list_project_cards(context))
+
+
+@router.get("/workspaces", response_model=list[WorkspaceListed], tags=["home"])
+def get_workspaces(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[WorkspaceListed]:
+    """This organization's workspaces, oldest first, with their project counts.
+
+    **The home groups its project cards by workspace** (D6), and it had no
+    route that named one: the cards already carried a ``workspace_id``, but
+    nothing said what the id's title was or which workspaces existed. This is
+    the read the frontend record's §5 contract names.
+
+    **It is organization-scoped by the store, not by a request parameter.**
+    The context's session is the organization's own store file (D5), so every
+    row read here is that organization's; two organizations are two files and
+    neither read can see the other's. The workspace id is never a path, and
+    nothing here resolves one.
+
+    **Addresses and counts only.** Each entry carries the workspace's id, its
+    title, when the row was created and how many projects name it; no
+    directory, account or material.
+    """
+    return list(list_workspaces(context))
 
 
 @router.get("/agent/configuration", response_model=AgentConfiguration, tags=["settings"])

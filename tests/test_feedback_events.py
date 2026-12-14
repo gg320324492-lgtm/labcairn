@@ -60,7 +60,7 @@ from feedback_chain_fixtures import (
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from store_support import StoreEnv, db_path_for
+from store_support import StoreEnv, db_path_for, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.application import chain as chain_layer
@@ -641,6 +641,7 @@ def _another_project_with_a_key(chain: ChainEnv, *, issue_key: str) -> None:
     project is not something the product can be asked to write here.
     """
     session = chain.context.store.session
+    ensure_workspace(session, "ws-1")
     session.add(
         PaperProjectRow(
             project_id="proj-2",
@@ -1104,6 +1105,7 @@ def _mixed_reply_project(env: StoreEnv, tmp_path: Path) -> MixedReplyEnv:
     chain = build_chain(env.store(), workspace)
     context = chain.context
     other_project_id = "proj-other"
+    ensure_workspace(context.store.session, "ws-1")
     context.store.session.add(
         PaperProjectRow(
             project_id=other_project_id,

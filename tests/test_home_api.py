@@ -40,7 +40,7 @@ import pytest
 from fastapi.testclient import TestClient
 from feedback_chain_fixtures import MOMENT, ChainEnv, a_comment, build_chain
 from sqlalchemy import select
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.api import create_app
@@ -188,6 +188,7 @@ def test_project_cards_list_a_project_with_no_round(tmp_path: Path, env: StoreEn
         policy=policy,
         ledger=ApprovalLedger(),
     )
+    ensure_workspace(env.session, "ws-1")
     env.session.add(
         PaperProjectRow(
             project_id="proj-empty",

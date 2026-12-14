@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 
 from labcairn.accounts.mail import CapturingMailer
 from labcairn.accounts.service import ACCOUNT_SESSION_HEADER
@@ -119,6 +119,7 @@ class HostedHarness:
                 policy=policy,
                 ledger=StoredApprovalLedger(store.session),
             )
+            ensure_workspace(store.session, f"{label}-workspace")
             project = record_project(
                 context,
                 ProjectRequest(

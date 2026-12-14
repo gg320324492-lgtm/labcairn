@@ -865,6 +865,14 @@ def _a_paper_version_naming(session: Session, source_id: str, digest: str) -> No
     """
     session.execute(
         sql_text(
+            "INSERT OR IGNORE INTO workspaces (workspace_id, organization_id, "
+            "owner_account_id, title, root_dir, created_at) "
+            "VALUES ('ws-1', 'local', NULL, 'ws-1', 'workspace', :created)"
+        ),
+        {"created": _MOMENT.isoformat()},
+    )
+    session.execute(
+        sql_text(
             "INSERT INTO paper_projects "
             "(project_id, workspace_id, subject_pseudonym, consent_ref, created_at) "
             "VALUES ('proj-1', 'ws-1', 'subject', NULL, :created)"

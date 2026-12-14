@@ -43,7 +43,6 @@ import type {
 } from '../api/generated'
 import {
   API_PATHS,
-  PLANNED_WORKSPACES_PATH,
   APPROVAL_REQUEST_PATH,
   approvalGrantPath,
   conversationApprovalUsePath,
@@ -207,18 +206,16 @@ export async function listProjectCards(): Promise<ProjectCard[]> {
  * The signed-in organization's workspaces, as the home's workspace groups
  * need them: each one's id and title.
  *
- * **The read is the design's, and the service does not serve it yet.** Design
+ * **The route is served, and it is organization-scoped by the store.** Design
  * §4.2 (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`)
  * settles `GET /workspaces` as `workspace_id`, `title`, `created_at` and a
- * project count; the backend card serves it. Until then this asks
- * `PLANNED_WORKSPACES_PATH`, and the home that calls it treats a refusal as
- * *no workspace list* and groups by the cards' own `workspace_id` instead —
- * the one-workspace case today, and a per-workspace grouping the day the
- * route answers. The title falls back to the id, which is what a workspace
- * whose row the caller cannot yet read would leave the page with anyway.
+ * project count; the backend card serves it as `API_PATHS.workspaces`. The
+ * home still treats a refusal as *no workspace list* and groups by the
+ * cards' own `workspace_id`, so a store whose read fails draws the same page
+ * it drew before the route existed. The title falls back to the id.
  */
 export async function listWorkspaces(): Promise<WorkspaceListed[]> {
-  return read<WorkspaceListed[]>(await signedInFetch('GET', PLANNED_WORKSPACES_PATH))
+  return read<WorkspaceListed[]>(await signedInFetch('GET', API_PATHS.workspaces))
 }
 
 /** Whether the workspace configures a model a conversation can talk to. */

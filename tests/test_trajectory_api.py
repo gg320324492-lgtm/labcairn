@@ -48,7 +48,7 @@ from docx_fixtures import Fixture, write_fixture
 from fastapi.testclient import TestClient
 from feedback_chain_fixtures import MOMENT, ChainEnv, a_comment, allow_all, build_chain
 from sqlalchemy import text as sql_text
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.api import create_app
@@ -168,6 +168,7 @@ def _project_and_versions(workspace: Path, task_id: str) -> CliChain:
         }
         first_id, first_sha = by_name["manuscript.docx"]
         second_id, second_sha = by_name["manuscript-2.docx"]
+        ensure_workspace(session, "ws-1")
         session.add(
             PaperProjectRow(
                 project_id="proj-1",
@@ -640,6 +641,7 @@ def test_sources_ingest_reports_a_refused_project_and_still_succeeds(
     engine = create_db_engine(location.root / config.database)
     factory = create_session_factory(engine)
     with session_scope(factory) as session:
+        ensure_workspace(session, "ws-1")
         session.add(
             PaperProjectRow(
                 project_id="proj-bare",
