@@ -55,7 +55,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy import text as sql_text
 from sqlalchemy.exc import IntegrityError
-from store_support import StoreEnv, make_source_id
+from store_support import StoreEnv, ensure_workspace, make_source_id
 from store_support import env as _shared_env
 from test_analysis_report_render import (
     _read_docx,
@@ -3868,6 +3868,7 @@ def test_the_layer_refuses_a_version_that_belongs_to_another_project(
     unknown.
     """
     session = mentor_chain.context.store.session
+    ensure_workspace(session, "ws-1")
     session.add(
         PaperProjectRow(
             project_id="proj-other",

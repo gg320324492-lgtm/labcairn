@@ -39,7 +39,8 @@
         "tests/test_fake_provider_determinism.py",
         "tests/test_hosted_migration.py",
         "tests/test_next_batch_wholesale_overwrite.py",
-        "tests/test_local_ref_exposure.py"
+        "tests/test_local_ref_exposure.py",
+        "tests/test_workspaces.py"
       ],
       [
         "tests/test_readme_accuracy.py",
@@ -340,7 +341,8 @@
         "tests/test_shard_cost_drift.py",
         "tests/test_pixel_comparison.py",
         "tests/test_material_version.py",
-        "tests/test_material_addressing.py"
+        "tests/test_material_addressing.py",
+        "tests/test_workspaces.py"
       ],
       [
         "tests/test_outsider_claim_count.py",
@@ -906,7 +908,8 @@
       "test_workbench_real_browser.py": 0.84,
       "test_workbench_serve_helper.py": 11.3,
       "test_workspace_boundaries.py": 0.01,
-      "test_workspace_path_length.py": 0.68
+      "test_workspace_path_length.py": 0.68,
+      "test_workspaces.py": 0.0
     },
     "windows-latest": {
       "test_access_grant_schema.py": 7.36,
@@ -1197,7 +1200,8 @@
       "test_workbench_real_browser.py": 1.24,
       "test_workbench_serve_helper.py": 29.91,
       "test_workspace_boundaries.py": 1.12,
-      "test_workspace_path_length.py": 0.01
+      "test_workspace_path_length.py": 0.01,
+      "test_workspaces.py": 0.0
     }
   },
   "previous": {

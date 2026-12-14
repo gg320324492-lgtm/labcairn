@@ -28,6 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from docx_fixtures import Comment, Fixture, Revision, write_fixture
+from store_support import ensure_workspace
 
 from labcairn.application.context import ApplicationContext
 from labcairn.application.material_ingestion import ingest_material
@@ -283,6 +284,7 @@ def build_chain(
     second_source_id = _source_id(context, "manuscript-2.docx")
 
     session = store.session
+    ensure_workspace(session, "ws-1")
     session.add(
         PaperProjectRow(
             project_id="proj-1",

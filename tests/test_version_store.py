@@ -57,7 +57,7 @@ from feedback_chain_fixtures import ChainEnv, a_comment, build_chain
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 
 from conftest import migrated_database_from
 from labcairn.application import (
@@ -241,6 +241,10 @@ def _context(env: StoreEnv, workspace_root: Path) -> ApplicationContext:
     _add_material(context, _SECOND, "the second draft")
     _add_material(context, _SECRET, "a draft nobody may read")
     _grant(context)
+    # The project's workspace_id is a key now, so the workspace it names
+    # has a row before the first project names it.
+    ensure_workspace(context.store.session, "workspace-1")
+    context.store.session.commit()
     return context
 
 

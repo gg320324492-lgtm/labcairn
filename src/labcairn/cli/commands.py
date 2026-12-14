@@ -220,6 +220,10 @@ papers_app = typer.Typer(
     help="Register the paper project, version and comments a review round is made from.",
     no_args_is_help=True,
 )
+workspaces_app = typer.Typer(
+    help="Create the organization's workspaces — the groups the home draws.",
+    no_args_is_help=True,
+)
 hosted_app = typer.Typer(help="Operate the hosted deployment.", no_args_is_help=True)
 
 app.add_typer(task_app, name="task")
@@ -228,6 +232,7 @@ app.add_typer(artifacts_app, name="artifacts")
 app.add_typer(guidance_app, name="guidance")
 app.add_typer(roles_app, name="roles")
 app.add_typer(papers_app, name="papers")
+app.add_typer(workspaces_app, name="workspaces")
 app.add_typer(hosted_app, name="hosted")
 
 
@@ -4958,6 +4963,57 @@ def papers_grant_add(
         emit_model(recorded)
     else:
         _console().print(render.render_grant_recorded(recorded))
+
+
+@workspaces_app.command("create")
+def workspaces_create(
+    ctx: typer.Context,
+    workspace_id: Annotated[
+        str,
+        typer.Option("--workspace-id", help="The id the workspace is recorded under."),
+    ],
+    title: Annotated[
+        str,
+        typer.Option("--title", help="The heading the home draws the workspace's group under."),
+    ],
+    task: TaskOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Create one workspace — the group the home draws project cards under.
+
+    **Workspace creation is CLI-first** (design decision D1, 2026-12-14).
+    There is no create route: a workspace comes into being through this
+    command, and a surface that could mint one would be a second way to make
+    what the design gives one way of making.
+
+    **The id is checked before it is written.** A key that cannot be a
+    workspace id is refused by name, and a second write with the same id is
+    refused too: an id is minted once, and a workspace that overwrote
+    another would make two directories wear one name.
+
+    **The store is the organization's own file**, so the row lands in it and
+    is scoped to it; nothing here names another organization's store. The
+    workspace's directory is recorded (``workspaces/<id>``) and created on
+    demand when a project is created in it; no material moves.
+    """
+    from labcairn.application.workspaces import create_workspace
+    from labcairn.cli.models import emit_model
+    from labcairn.cli.workspace import application_context, locate
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        config = _require_workspace(location, as_json=as_json)
+        task_id = _select_task(config, task, as_json=as_json)
+        with application_context(location, config, task_id) as context:
+            created = create_workspace(context, workspace_id=workspace_id, title=title)
+    if as_json:
+        emit_model(created)
+    else:
+        _console().print(
+            f"Created workspace {created.workspace_id!r} ({created.title!r}); "
+            f"its directory is {created.root_dir!r}."
+        )
 
 
 @papers_app.command("project-add")

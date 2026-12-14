@@ -18,8 +18,10 @@ The count reads **forty-five** at this writing: the two review tables
 and the capability probe's record (``probe_records``) are this phase's
 additions. The home workbench added the conversation pair
 (``conversations``, ``conversation_messages``) in revision 0039, which
-brings the count to forty-seven. The number is re-derived from the
-``__tablename__`` lines, never carried forward.
+brings the count to forty-seven; the multi-project home added
+``workspaces`` in revision 0043, which brings the count to forty-eight.
+The number is re-derived from the ``__tablename__`` lines, never carried
+forward.
 
 Three decisions in this file are load bearing, and two of them were corrections
 rather than design:
@@ -1599,10 +1601,18 @@ class PaperProjectRow(Base):
     #: Caller-minted, not a row number: a project may be cited from an
     #: earlier run, so identity cannot depend on insertion order.
     project_id: Mapped[str] = mapped_column(Text, nullable=False, primary_key=True)
-    #: The workspace the material lives in. A project's material is in a
-    #: workspace, and the workspace is what the permission boundary is
-    #: checked against.
-    workspace_id: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The workspace the material lives in, as a key into ``workspaces``.
+    #: A project's material is in a workspace, and the workspace is what
+    #: the permission boundary is checked against. The foreign key is
+    #: ``ON DELETE RESTRICT``: a workspace that holds a project cannot be
+    #: deleted until the project is gone (D4 — a project does not move
+    #: between workspaces, and deletion is a policy question, not a
+    #: cascade).
+    workspace_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("workspaces.workspace_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
     #: A pseudonym for the subject. **Never** the author's name — see the
     #: class docstring.
     subject_pseudonym: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -4535,4 +4545,68 @@ class ConversationMessageRow(Base):
             name="conversation_messages_kind_vocabulary",
         ),
         Index("ix_conversation_messages_conversation", "conversation_id"),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# the multi-project home's workspaces
+# --------------------------------------------------------------------------- #
+
+
+class WorkspaceRow(Base):
+    """One workspace of one organization: a row and a directory.
+
+    **A workspace is an organizational boundary, not a second tenant.**
+    Two organizations never share a store; two workspaces in one
+    organization share the organization's accounts, Skills and store file,
+    and each holds its own projects, conversations and material directory.
+    ``owner_account_id`` and ``organization_id`` are **informational** — the
+    account that created the row and the organization it was created for —
+    and neither is an access rule: the store is already the organization's
+    own file (D5), so a read of the store is organization-scoped by
+    construction, and sharing inside the organization is organization-wide
+    (D2, 2026-12-14). They are plain text rather than foreign keys because a
+    local-first store has no ``organizations`` row and the hosted seam writes
+    its own organization row *after* the migration has run, so a key would
+    be unsatisfiable on the path that creates the first workspace.
+
+    **``root_dir`` is the workspace's directory, relative to the
+    organization's own directory.** The default workspace keeps the
+    directory the seam already resolves — ``workspace`` — so the material
+    does not move; every later workspace records ``workspaces/<id>`` and its
+    directory is created on demand. A rollback reads the column rather than
+    guessing which directory may be removed.
+
+    **``workspace_id`` is a caller-minted id like a project's**, for the
+    same reason: identity cannot depend on insertion order, and a row may
+    be cited from an earlier run.
+    """
+
+    __tablename__ = "workspaces"
+
+    #: Row identity, table-wide, never the record's identity.
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    #: Caller-minted identity, so a workspace may be cited from an earlier
+    #: run and identity cannot depend on insertion order.
+    workspace_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    #: The organization this workspace was created for. Informational — see
+    #: the class docstring.
+    organization_id: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The account that created the workspace. ``None`` when a local-first
+    #: workspace or a migration backfills one, because neither act is
+    #: performed by an account. Informational, not an access rule.
+    owner_account_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: The label the home draws the workspace's group heading with.
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    #: The workspace's directory, relative to the organization's own
+    #: directory. The default workspace keeps ``workspace``; a later one
+    #: records ``workspaces/<id>``.
+    root_dir: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "length(workspace_id) > 0 AND length(title) > 0 AND length(root_dir) > 0",
+            name="workspaces_key_present",
+        ),
     )

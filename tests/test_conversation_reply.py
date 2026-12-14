@@ -50,7 +50,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from store_support import StoreEnv
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _env_fixture
 
 from labcairn.api.app import create_app
@@ -164,6 +164,7 @@ def context(env: StoreEnv, workspace_root: Path) -> ApplicationContext:
 @pytest.fixture
 def project_id(context: ApplicationContext) -> str:
     identifier = "proj-conversation"
+    ensure_workspace(context.store.session, str(context.workspace.task_id))
     context.store.session.add(
         PaperProjectRow(
             project_id=identifier,
