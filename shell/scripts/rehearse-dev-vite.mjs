@@ -381,12 +381,19 @@ const packagedPages = await listTargets(DEBUG_PORT)
 const packagedCdp = new Cdp(packagedPages[0].webSocketDebuggerUrl)
 const packagedState = await pollUntil(() => pageState(packagedCdp), (state) => state.stripStatus === 'connected', 20_000, 'the packaged-shaped run reaching the connected state')
 assert.equal(packagedState.location, packagedOrigin, 'the packaged-shaped page is not on the service origin')
-// The packaged-shaped strip must not print the address. Its visibility is
-// meant to be off while connected (owner, 2026-12-12), but the 2026-12-14
-// window walk measured it still on screen — an inline `display` outranks
-// `[hidden]` — so the rehearsal logs the reading until the fix lands
-// (docs/acceptance/real-window-2026-12-14.md).
+// The packaged-shaped strip must not print the address and must not be on
+// screen while connected (owner, 2026-12-12). The 2026-12-14 window walk
+// measured it still on screen — an inline `display` outranked `[hidden]` —
+// and the fix of 2026-12-14 makes the inline declaration carry the verdict
+// (`docs/acceptance/real-window-2026-12-14.md`). Both readings are pinned
+// here: the attribute alone was the reading that lied.
 log('packaged-shaped strip:', JSON.stringify({ hidden: packagedState.stripHidden, display: packagedState.stripDisplay }))
+assert.equal(packagedState.stripHidden, true, 'the connected packaged-shaped strip is not hidden')
+assert.equal(
+  packagedState.stripDisplay,
+  'none',
+  `the connected packaged-shaped strip is hidden by its attribute but still laid out (display ${JSON.stringify(packagedState.stripDisplay)})`,
+)
 assert.equal(packagedState.stripDetail, '', 'the packaged-shaped strip printed the local service address')
 const packagedHealth = await packagedCdp.evaluate(`fetch('/health').then((response) => response.status)`)
 assert.equal(packagedHealth, 200, 'the packaged-shaped page could not reach its own /health')
