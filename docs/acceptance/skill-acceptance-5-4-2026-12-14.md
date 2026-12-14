@@ -35,9 +35,9 @@ owner's 2026-12-13 decision that distillation is operator-side is
 `docs/acceptance/owner-decisions-2026-12-13.md` (the Skills section).
 
 The read paths this record inspects are in
-`src/labcairn/application/skill_library.py`: `list_skills` (:249),
-`read_skill` (:282), `read_round_skill` (:294) and `read_round_skill_ids`
-(:324). Every one of them reads a table this record shows the pilot store
+`src/labcairn/application/skill_library.py`: `list_skills` (:272),
+`read_skill` (:305), `read_round_skill` (:337) and `read_round_skill_ids`
+(:367). Every one of them reads a table this record shows the pilot store
 does not have.
 
 ## 2. What the pilot store is
@@ -118,7 +118,7 @@ consent and material rules for that are the operator's to satisfy (§4).
 ## 4. Whether any round selected a Skill
 
 A round's selection is a row in `round_skill_selections`, read by
-`read_round_skill` (:294) and `read_round_skill_ids` (:324). Neither table
+`read_round_skill` (:337) and `read_round_skill_ids` (:367). Neither table
 exists in the pilot store, and neither does the skill the selection would
 name. The suggestion loop records no skill either: neither `runs` nor
 `model_suggestion_runs` has a skill column.
@@ -163,11 +163,11 @@ exist.**
    hosted layer copies in (`src/labcairn/hosted/stores.py:76`,
    `ensure_organization`), because `distil_skill`'s first check is that the
    store holds the organization (`_the_organization`,
-   `src/labcairn/application/skill_library.py:592`).
+   `src/labcairn/application/skill_library.py:635`).
 2. **Record the mentor's consent first.** The owner's rule is that
    distillation requires the mentor's consent, recorded before the style is
    distilled. A project's grant is what the layer checks
-   (`_require_the_named_grant`, `src/labcairn/application/skill_library.py:690`),
+   (`_require_the_named_grant`, `src/labcairn/application/skill_library.py:733`),
    and the project must name a `store_read` / `read` grant for that project
    (`DISTILLATION_PERMISSION`/`DISTILLATION_PURPOSE`,
    `src/labcairn/application/skill_library.py:114-115`). The pilot's raw
@@ -178,24 +178,24 @@ exist.**
    chain recorded.** The layer reads the chain's `edit_actions` and
    `revision_events`; a project with no recorded advisor change is refused as
    "a marker hand with no tracked change in it"
-   (`distil_skill`'s docstring, :349). For the de-identified paper this step
+   (`distil_skill`'s docstring, :420). For the de-identified paper this step
    does not yet exist at all — it has one input version and no revisions.
 4. **Run the distillation with a role pseudonym.** `POST /skills` calls
-   `distil_skill` (`src/labcairn/api/skill_routes.py:71`); the display name
+   `distil_skill` (`src/labcairn/api/skill_routes.py:73`); the display name
    must be a role pseudonym such as `advisor-2`, never a person's name
-   (`_role_pseudonym`, `src/labcairn/application/skill_library.py:604`).
+   (`_role_pseudonym`, `src/labcairn/application/skill_library.py:647`).
 5. **Validate, then publish.** A distillation records provenance rows
    (`skill_sources`) per chain row a count came from; the round numbers
    (`skill_edit_kinds`, `skill_phrasing_moves`, `skill_decision_patterns`)
    are stored, never a sentence of a manuscript.
 6. **Select it for a round.** `PUT /review/round/skill`
-   (`src/labcairn/api/skill_routes.py:123`) writes `round_skill_selections`;
+   (`src/labcairn/api/skill_routes.py:172`) writes `round_skill_selections`;
    only then does a suggestion's prompt carry the style (`routes.py:1821-1830`).
 
 **One thing this card found that the owner should see.** The owner's decision
 says user-facing distillation is closed, and the front end no longer offers
 to create a style. But `POST /skills` is still routed and is guarded only by
-a signed-in account (`src/labcairn/api/skill_routes.py:71-90`): any member of
+a signed-in account (`src/labcairn/api/skill_routes.py:73-91`): any member of
 an organization can still call it. That is not a witness this card was asked
 to fix, and it is not broken by anything here — the layer's own policy and
 grant checks still run before a row is read. It is recorded as an open gap
