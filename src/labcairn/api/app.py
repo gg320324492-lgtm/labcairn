@@ -157,6 +157,7 @@ from labcairn.api.session import (
 )
 from labcairn.api.skill_routes import router as skills_router
 from labcairn.application import ApplicationContext, ClaimExtractionBackend
+from labcairn.application.conversation_reply import ConversationReplyBackend
 from labcairn.application.model_suggestions import ModelSuggestionBackend
 from labcairn.application.refusal import ApplicationRefusedError
 from labcairn.application.roles_run import RoleRunBackend
@@ -262,6 +263,7 @@ def create_app(
     claim_extraction: ClaimExtractionBackend | None = None,
     model_suggestions: ModelSuggestionBackend | None = None,
     model_registry: ModelRegistry | None = None,
+    conversation_reply: ConversationReplyBackend | None = None,
     role_runs: RoleRunBackend | None = None,
     stage_work: StageWork | None = None,
     static_dir: Path | None = None,
@@ -297,6 +299,11 @@ def create_app(
     :param model_registry: the service's chooseable models. Without one the
         registry read answers an empty list and a request naming a model is
         refused in the layer's vocabulary.
+    :param conversation_reply: the transport and grants a home conversation's
+        reply may spend. Without one ``POST /conversations/{id}/messages``
+        records the reader's turn and answers ``reply_deferred`` true with
+        ``model_suggestion_no_provider``, because a reply this service cannot
+        ask for is not one it may simulate.
     :param model_suggestions: the real-model transport and grants a
         suggestion run may spend. Without one ``POST /review/suggest`` in
         ``real`` mode refuses with ``model_suggestion_no_provider`` and
@@ -348,6 +355,7 @@ def create_app(
     app.state.claim_extraction = claim_extraction
     app.state.model_suggestions = model_suggestions
     app.state.model_registry = model_registry
+    app.state.conversation_reply = conversation_reply
     app.state.role_runs = role_runs
     app.state.stage_work = stage_work
     #: The account mailer. Without configuration this is a capturing mailer:

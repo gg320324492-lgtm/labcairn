@@ -256,6 +256,12 @@ export type ConflictSide = {
   unit: string | null
 }
 
+export type ConversationApprovalUseBody = {
+  model_id: string
+  prompt: string
+  text: string
+}
+
 export type ConversationListed = {
   conversation_id: string
   project_id: string
@@ -278,6 +284,7 @@ export type ConversationMessage = {
 export type ConversationMessageBody = {
   text: string
   model_id?: string | null
+  approval_id?: string | null
 }
 
 export type ConversationRead = {
@@ -310,6 +317,7 @@ export type ConversationTurn = {
   reader_message: ConversationMessage
   agent_reply: ConversationMessage | null
   reply_deferred: boolean
+  reply_refusal?: string | null
   agent_prompt: AgentPrompt
 }
 

@@ -224,7 +224,17 @@ class ConversationTurn(Result):
     conversation_id: str
     reader_message: ConversationMessage
     agent_reply: ConversationMessage | None
+    #: True when no agent turn was recorded — because no reply was asked, or
+    #: because the reply path refused. ``reply_refusal`` says which.
     reply_deferred: bool
+    #: The reply path's reason, when it refused (an *ApplicationRefusal*
+    #: value), or ``None``. A service with no transport wired answers
+    #: ``model_suggestion_no_provider``; a turn whose model cannot be resolved
+    #: answers ``conversation_model_unresolved``; a missing approval answers
+    #: ``approval_missing``; a grant that does not reach the destination
+    #: answers the consent layer's own reason (``consent_no_grant`` and its
+    #: siblings). **The reader's turn is recorded either way.**
+    reply_refusal: str | None = None
     #: What a transport would send with this turn. **Composed, not sent**:
     #: see :func:`agent_prompt`.
     agent_prompt: AgentPrompt
@@ -476,6 +486,49 @@ def _register_model(
     )
 
 
+def next_conversation_seq(context: ApplicationContext, conversation_id: str) -> int:
+    """The ``seq`` the conversation's next turn takes.
+
+    **An empty thread has no last seq**, and ``None`` from the store is a
+    measured absence rather than an unknown number: the first message of a
+    thread is seq 1.
+    """
+    last_seq = context.store.session.scalar(
+        select(ConversationMessageRow.seq)
+        .where(ConversationMessageRow.conversation_id == conversation_id)
+        .order_by(ConversationMessageRow.seq.desc())
+        .limit(1)
+    )
+    return int(last_seq) + 1 if last_seq is not None else 1
+
+
+def register_conversation_model(
+    context: ApplicationContext,
+    *,
+    conversation_id: str,
+    model_id: str,
+    provider: str,
+    provider_model: str,
+    turn_id: str,
+    moment: datetime,
+) -> None:
+    """The public spelling of :func:`_register_model`, for the reply path.
+
+    The reply module records the agent's turn under the same model the reader's
+    turn registered, and a second private copy of the once-per-id rule would be
+    a second place the rule could differ.
+    """
+    _register_model(
+        context,
+        conversation_id=conversation_id,
+        model_id=model_id,
+        provider=provider,
+        provider_model=provider_model,
+        turn_id=turn_id,
+        moment=moment,
+    )
+
+
 def _current_model(
     context: ApplicationContext, conversation_id: str
 ) -> ConversationModelRegistrationRow | None:
@@ -568,6 +621,75 @@ def start_conversation(
         model_id=model_id,
         created_at=moment,
     )
+
+
+def record_agent_turn(
+    context: ApplicationContext,
+    *,
+    conversation_id: str,
+    model_id: str,
+    text: str,
+    moment: datetime,
+) -> ConversationMessage:
+    """Write the agent's turn under the conversation's next ``seq``.
+
+    **The writer lives here because the conversation's rows do.** The reply
+    path decides *whether* an answer may be recorded; how a turn is stored is
+    this module's, the same way the reader's turn is, so the sequence rule and
+    the once-per-id model registration are one rule for both speakers.
+
+    **The conversation's timestamp is not moved here.** The turn was sent at
+    the reader's moment; the reply lands beside it, and a send that starts and
+    finishes in one request has one time.
+    """
+    row = ConversationMessageRow(
+        message_id=str(new_id()),
+        conversation_id=conversation_id,
+        seq=next_conversation_seq(context, conversation_id),
+        role=ROLE_AGENT,
+        kind=KIND_TEXT,
+        text=text,
+        model_id=model_id,
+        created_at=moment,
+    )
+    context.store.session.add(row)
+    _register_model(
+        context,
+        conversation_id=conversation_id,
+        model_id=model_id,
+        provider="",
+        provider_model="",
+        turn_id=row.message_id,
+        moment=moment,
+    )
+    context.store.session.commit()
+    return ConversationMessage(
+        message_id=row.message_id,
+        seq=row.seq,
+        role=row.role,
+        kind=row.kind,
+        text=row.text,
+        model_id=row.model_id,
+        created_at=row.created_at,
+    )
+
+
+def conversation_model_choice(context: ApplicationContext, conversation_id: str) -> str | None:
+    """The registry id a conversation would speak under, or ``None``.
+
+    **The latest registration, and the row's opening choice behind it.** A
+    thread's turns register the model each used; before any turn, the choice
+    the reader made when opening the thread is the one the row carries. The
+    reply path reads this rather than only the registrations, so a thread
+    opened under a model answers under it on its first turn.
+
+    :raises ApplicationRefusedError: the store holds no such conversation.
+    """
+    row = _conversation_row(context, conversation_id)
+    current = _current_model(context, conversation_id)
+    if current is not None:
+        return current.model_id
+    return row.model_id
 
 
 def read_conversation(context: ApplicationContext, conversation_id: str) -> ConversationRead:
@@ -690,16 +812,7 @@ def send_conversation_message(
     prompt = agent_prompt(context, conversation_id=conversation_id, organization_id=organization_id)
     row = _conversation_row(context, conversation_id)
     moment = now if now is not None else datetime.now(UTC)
-    last_seq = context.store.session.scalar(
-        select(ConversationMessageRow.seq)
-        .where(ConversationMessageRow.conversation_id == conversation_id)
-        .order_by(ConversationMessageRow.seq.desc())
-        .limit(1)
-    )
-    #: An empty thread has no last seq: max() answers None because no row
-    #: exists -- a measured absence, not an unknown number; the first
-    #: message of a thread is seq 1.
-    seq = int(last_seq) + 1 if last_seq is not None else 1
+    seq = next_conversation_seq(context, conversation_id)
     message = ConversationMessageRow(
         message_id=str(new_id()),
         conversation_id=conversation_id,

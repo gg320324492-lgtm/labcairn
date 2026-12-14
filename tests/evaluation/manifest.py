@@ -219,6 +219,7 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # service's own edge over real rows.
     "test_model_registry.py": ("unit", "typed-contracts"),
     "test_model_registry_api.py": ("integration", "api-auth"),
+    "test_conversation_reply.py": ("integration", "api-auth"),
     # Phase 4 (P4-CAP §7.2). The service's real-model wiring: the workspace's
     # own authorisation record, read from providers.json, resolved against
     # the provider it names, and carried onto the service as the backend a

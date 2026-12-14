@@ -123,14 +123,14 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `3ae0bb7fc8669a455d74676191c9608b91d24bee` (run 49206231959, the
+anchored at `0734522d5042913ae2fda85e6ba27f92fd24f762` (run 49206231959, the
 eight-shard run on PR #300). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 129.4 s | 392.5 s | 110.4 s | 634.5 s | 314.7 s | **1581.4 s ≈ 26.4 min** |
-| windows-latest | 185.5 s | 1209.2 s | 180.3 s | 1201.7 s | 513.4 s | **3290.2 s ≈ 54.8 min** |
+| ubuntu-latest | 134.4 s | 378.2 s | 109.6 s | 682.7 s | 302.0 s | **1607.0 s ≈ 26.8 min** |
+| windows-latest | 199.9 s | 1224.5 s | 186.1 s | 1170.5 s | 595.1 s | **3376.0 s ≈ 56.3 min** |
 
 **This table was re-measured on 2026-12-14 from run 49206231959**, the
 first pull-request run on PR #300: the tree that run tested changed the
@@ -138,16 +138,16 @@ shell rehearsals, the Han registries and the shard narration, and the drift
 witness requires the costs to belong to a tree that contains the change.
 Every figure above comes from that run's own `--durations=0` sections.
 
-The current pull-request wall clock is set by the slowest shard: about 445.6 s
-on Windows (7.4 min) and 206.9 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 422.0 s
+on Windows (7.0 min) and 200.9 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 28.4 minutes — roughly a twenty-five-minute increase on
+bottleneck at about 26.8 minutes — roughly a twenty-five-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 49.8 minutes, which is not a
+shard jobs. On Windows it would be about 56.3 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable

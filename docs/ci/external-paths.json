@@ -271,7 +271,8 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
-        "docs/acceptance/real-window-2026-12-14.md"
+        "docs/acceptance/real-window-2026-12-14.md",
+        "docs/handoff/CURRENT.md"
       ]
     },
     {
