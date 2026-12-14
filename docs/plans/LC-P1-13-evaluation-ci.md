@@ -123,7 +123,7 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `00e51053e184f1387ce8aaa6dfa3fe2845060f69` (run 49308730062, the
+anchored at `68a9eea96e337db115acb91458a5a2a95b2f1553` (run 49308730062, the
 branch head of PR #316, whose tree is the merge commit's). Summed over the
 five offline classes:
 
@@ -133,7 +133,7 @@ five offline classes:
 | windows-latest | 197.8 s | 1277.8 s | 169.1 s | 1219.6 s | 540.8 s | **3405.1 s ≈ 56.8 min** |
 
 **This table was re-measured on 2026-12-15 from run 49359569636**, the
-head of PR #319 (`00e51053`), whose tree added the multi-project home's
+the squash merge of PR #319 (`68a9eea9`), whose tree is the branch head's, whose tree added the multi-project home's
 workspaces: the drift witness requires the costs to belong to a tree that
 contains the change.
 Every figure above comes from that run's own `--durations=0` sections.
