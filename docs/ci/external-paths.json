@@ -275,7 +275,7 @@
       ]
     },
     {
-      "path": "E:/labcairn-local/acceptance-shots-20261214/01-packaged-signed-out.png",
+      "path": "E:/labcairn-local/acceptance-shots-20261214/applied-round/01-packaged-signed-out.png",
       "expectation": "present",
       "kind": "material",
       "presence": "by-disk",
@@ -287,7 +287,7 @@
       ]
     },
     {
-      "path": "E:/labcairn-local/acceptance-shots-20261214/02-fresh-light-preview.png",
+      "path": "E:/labcairn-local/acceptance-shots-20261214/applied-round/02-fresh-light-preview.png",
       "expectation": "present",
       "kind": "material",
       "presence": "by-disk",
@@ -299,7 +299,7 @@
       ]
     },
     {
-      "path": "E:/labcairn-local/acceptance-shots-20261214/03-fresh-light-applied.png",
+      "path": "E:/labcairn-local/acceptance-shots-20261214/applied-round/03-fresh-light-applied.png",
       "expectation": "present",
       "kind": "material",
       "presence": "by-disk",
@@ -5673,6 +5673,18 @@
     },
     {
       "path": "E:/labcairn-local/tmp/verify-20261214",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/real-window-2026-12-14.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/verify-20261214/shots",
       "expectation": "present",
       "kind": "material",
       "presence": "by-disk",

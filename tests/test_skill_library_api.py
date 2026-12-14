@@ -66,6 +66,10 @@ from labcairn.skill_library.models import (
     SkillRow,
     SkillSourceRow,
 )
+from labcairn.skill_library.operators import (
+    SkillOperatorConfiguration,
+    SkillOperatorConfigurationError,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -315,11 +319,27 @@ def chain(env: StoreEnv, tmp_path: Path) -> ChainEnv:
     return built
 
 
+#: The sign-in address this harness configures as the deployment's operator.
+_OPERATOR_ADDRESS = "owner@example.com"
+
+
 @pytest.fixture
 def api(chain: ChainEnv) -> Iterator[Harness]:
-    """The service over the chain's own task, with a capturing mailer."""
+    """The service over the chain's own task, with a capturing mailer.
+
+    **The owner's sign-in address is the deployment's operator.** The
+    owner's decision of 2026-12-13 gives Skill creation to the operator the
+    service is configured with, so the harness configures one: the address
+    the ``owner`` fixture signs up with. A member who joins that
+    organization is not on the list and is refused the creation.
+    """
     mailer = CapturingMailer()
-    app = create_app(chain.context, event_source=UnwiredEventSource(), accounts_mailer=mailer)
+    app = create_app(
+        chain.context,
+        event_source=UnwiredEventSource(),
+        accounts_mailer=mailer,
+        skill_operators=(_OPERATOR_ADDRESS,),
+    )
     with TestClient(app) as wired:
         yield Harness(wired, mailer)
 
@@ -661,29 +681,21 @@ def test_a_version_named_is_the_only_version_read(
     assert response.json()["reason"] == "skill_without_source"
 
 
-def test_a_member_may_distil_and_archive_and_the_row_names_the_actor(
+def test_the_operator_may_create_a_skill_and_the_row_names_the_actor(
     api: Harness, chain: ChainEnv, owner: dict[str, Any]
 ) -> None:
-    """Any member of the organization may distil and archive, and the row says who did.
+    """The configured operator may create and archive, and the row says who did.
 
-    **The owner's decision of 2026-12-10.** The rule is permissive on
-    purpose, and the record carries the actor: without the column, a row
-    could not say whether the version was distilled by the person who signed
-    in or by a bug. The second archive is sent by the owner and must not
-    rewrite the first actor or the first moment.
+    **The owner's decision of 2026-12-13.** Creating a style is the
+    deployment's operator curation, and the record carries the actor:
+    without the column, a row could not say whether the version was created
+    by the operator who signed in or by a bug.
     """
-    invite = api.post("/organizations/invites", {"role": "member"}, session=owner["token"])
-    assert invite.status_code == 201, invite.text
-    member = api.sign_up("member@example.com", None, invite_code=str(invite.json()["code"]))
-    member_token = str(member["token"])
-    member_id = str(member["account"]["account_id"])
-    assert str(member["account"]["organization"]["organization_id"]) == owner["organization_id"]
-
-    distilled = _distil(api, member_token)
+    distilled = _distil(api, owner["token"])
     assert distilled.status_code == 201, distilled.text
     skill_id = distilled.json()["skill_id"]
 
-    archived = api.post(f"/skills/{skill_id}/archive", {}, session=member_token)
+    archived = api.post(f"/skills/{skill_id}/archive", {}, session=owner["token"])
     assert archived.status_code == 200, archived.text
     # **The fields are read inside the reading block.** The read holds the
     # engine's write lock until it is rolled back, and an attribute touched
@@ -691,8 +703,56 @@ def test_a_member_may_distil_and_archive_and_the_row_names_the_actor(
     # new transaction the test never closes.
     with _reading(chain.context.store.session) as session:
         row = session.scalars(select(SkillRow)).one()
-        assert row.distilled_by == member_id
+        assert row.distilled_by == owner["account_id"]
         assert row.status == "archived"
+        assert row.archived_by == owner["account_id"]
+
+
+def test_a_member_is_refused_creation_and_may_select_download_and_archive(
+    api: Harness, chain: ChainEnv, owner: dict[str, Any]
+) -> None:
+    """A member's part is to pick and download; creation is the operator's.
+
+    **The owner's decision of 2026-12-13.** The operator curates the Skills
+    and serves them; a member selects one, downloads it, and -- as the
+    library was built -- retires one from selection. The witness drives both
+    halves through the API: the operator's skill exists, the member's own
+    creation is refused with the reason that names the rule and stores
+    nothing, the operator's skill is in the member's list and downloads
+    whole, and the member's archive records the member. **Archive was left
+    as built**: the decision closed distillation, and the second archive
+    below shows the first actor and moment are not rewritten.
+    """
+    created = _distil(api, owner["token"])
+    assert created.status_code == 201, created.text
+    skill_id = created.json()["skill_id"]
+
+    invite = api.post("/organizations/invites", {"role": "member"}, session=owner["token"])
+    assert invite.status_code == 201, invite.text
+    member = api.sign_up("member@example.com", None, invite_code=str(invite.json()["code"]))
+    member_token = str(member["token"])
+    member_id = str(member["account"]["account_id"])
+    assert str(member["account"]["organization"]["organization_id"]) == owner["organization_id"]
+
+    refused = _distil(api, member_token)
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["reason"] == "skill_creation_operator_only"
+    assert "operator" in refused.json()["detail"]
+    with _reading(chain.context.store.session) as session:
+        assert len(list(session.scalars(select(SkillRow)).all())) == 1
+
+    listed = api.get("/skills", session=member_token)
+    assert listed.status_code == 200, listed.text
+    assert [row["skill_id"] for row in listed.json()] == [skill_id]
+
+    downloaded = api.get(f"/skills/{skill_id}/download", session=member_token)
+    assert downloaded.status_code == 200, downloaded.text
+    assert downloaded.json()["skill"]["skill_id"] == skill_id
+
+    archived = api.post(f"/skills/{skill_id}/archive", {}, session=member_token)
+    assert archived.status_code == 200, archived.text
+    with _reading(chain.context.store.session) as session:
+        row = session.scalars(select(SkillRow)).one()
         assert row.archived_by == member_id
         first_moment = row.archived_at
 
@@ -702,6 +762,82 @@ def test_a_member_may_distil_and_archive_and_the_row_names_the_actor(
         row = session.scalars(select(SkillRow)).one()
         assert row.archived_by == member_id
         assert row.archived_at == first_moment
+
+
+def test_an_organizations_owner_is_not_an_operator_unless_configured(
+    api: Harness, other: dict[str, Any]
+) -> None:
+    """The membership role is not the capability; the deployment's list is.
+
+    **The reading this pins away.** "The operator curates" could be read as
+    "the organization's owner curates", which would give every
+    organization's first account a capability the decision gave to the
+    service. The other organization's owner is signed in, holds the
+    ``owner`` membership, is not on the configured list, and is refused.
+    """
+    refused = _distil(api, other["token"])
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["reason"] == "skill_creation_operator_only"
+
+
+def test_an_unconfigured_service_refuses_creation_for_its_first_account(
+    chain: ChainEnv,
+) -> None:
+    """With no operator address configured, creation is closed to everyone.
+
+    **A missing variable is a closed door, not an open one.** The trial
+    closed user-facing distillation, so a service nobody configured must not
+    create styles for its first account; a default that allowed creation
+    would reopen the surface on every deployment that forgot the variable.
+    """
+    mailer = CapturingMailer()
+    app = create_app(chain.context, event_source=UnwiredEventSource(), accounts_mailer=mailer)
+    with TestClient(app) as wired:
+        harness = Harness(wired, mailer)
+        issued = harness.sign_up("closed@example.com", "Closed Lab")
+        refused = _distil(harness, str(issued["token"]))
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["reason"] == "skill_creation_operator_only"
+
+
+def test_the_operator_list_is_read_normalized_and_comma_separated() -> None:
+    """The deployment may spell the addresses in any case and with spaces."""
+    configuration = SkillOperatorConfiguration.from_environment(
+        {"LABCAIRN_SKILL_OPERATORS": " Owner@Example.com , , second@example.org "}
+    )
+    assert configuration.accounts == frozenset({"owner@example.com", "second@example.org"})
+
+
+def test_an_unset_operator_list_configures_none() -> None:
+    """No variable is the closed default, not a blank address."""
+    assert SkillOperatorConfiguration.from_environment({}).accounts == frozenset()
+
+
+def test_a_malformed_operator_address_is_refused_at_startup() -> None:
+    """An entry that can never match an account is refused, not skipped.
+
+    **The defect this pins.** A skipped entry would leave a deployment that
+    meant to name an operator running with none, and every request would
+    still answer -- the green report nobody questions.
+    """
+    with pytest.raises(SkillOperatorConfigurationError) as refusal:
+        SkillOperatorConfiguration.from_environment({"LABCAIRN_SKILL_OPERATORS": "the operator"})
+    assert refusal.value.reason == "skill_operator_not_an_address"
+
+
+def test_the_service_builder_carries_the_operator_list(chain: ChainEnv) -> None:
+    """The host hands the deployment's list to the app it builds."""
+    from labcairn.cli.commands import service_app
+
+    app = service_app(
+        chain.context,
+        host="127.0.0.1",
+        port=8000,
+        extra_origins=(),
+        static_dir=None,
+        skill_operators=("Owner@Example.com",),
+    )
+    assert app.state.skill_operators == frozenset({"owner@example.com"})
 
 
 # --------------------------------------------------------------------------- #
@@ -733,6 +869,7 @@ def test_a_source_the_policy_denies_is_refused_before_anything_is_stored(
         replace(chain.context, policy=deny),
         event_source=UnwiredEventSource(),
         accounts_mailer=mailer,
+        skill_operators=(_OPERATOR_ADDRESS,),
     )
     with TestClient(app) as wired:
         harness = Harness(wired, mailer)

@@ -86,7 +86,18 @@ makes a re-run conflict rather than overwrite it.
 | `LABCAIRN_ALLOWED_ORIGINS` | comma-separated HTTPS origins on the domain or its subdomains, including the exact public origin |
 
 With none set, local-first mode is unchanged. With any set, all four are
-required. Named refusals are `hosted_root_required`, `hosted_root_invalid`,
+required.
+
+**A fifth variable is read beside them (2026-12-14).** `LABCAIRN_SKILL_OPERATORS`
+lists, comma-separated, the sign-in addresses that may create a Skill
+(`src/labcairn/skill_library/operators.py`). Unset or blank means no operator
+and creation is refused to every account, which is the trial's closed state;
+a malformed entry is refused at start-up with `skill_operator_not_an_address`.
+It is read whether or not the four above are set, because a local-first
+service has the same `POST /skills` route and the same closed default. See
+`docs/acceptance/skill-creation-operator-guard-2026-12-14.md`.
+
+Named refusals are `hosted_root_required`, `hosted_root_invalid`,
 `hosted_domain_required`, `hosted_domain_invalid`, `hosted_tls_mode_required`,
 `hosted_tls_mode_invalid`, `hosted_allowed_origins_required`,
 `hosted_allowed_origins_duplicate`, `hosted_allowed_origin_invalid`, and
