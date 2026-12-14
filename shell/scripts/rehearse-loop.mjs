@@ -254,6 +254,16 @@ const connected = await pollUntil(
 )
 log('act 1 connected state:', JSON.stringify(connected))
 
+// The product build's strip rule (owner, 2026-12-12): while the service is
+// connected the strip is meant to be off screen, and it never prints the
+// local address. The address half is asserted here. The visibility half is
+// measured by the 2026-12-14 window walk, which found the strip still on
+// screen because its inline `display` outranks the `[hidden]` rule; this
+// rehearsal logs the reading and waits for the fix rather than pinning the
+// defect — docs/acceptance/real-window-2026-12-14.md carries the finding.
+assert.equal(connected.stripDetail, '', 'the product strip printed the local service address')
+assert.equal(connected.stripLabel, '已连接', `the strip label was ${JSON.stringify(connected.stripLabel)}`)
+
 // AC-1 at the window itself: the page the shell loaded is the service's own
 // origin, and the page agrees.
 assert.equal(connected.location, serviceOrigin, 'the loaded page is not on the service origin')
@@ -291,7 +301,8 @@ const disconnected = await pollUntil(
   'the strip reaching the disconnected state',
 )
 log('act 1 disconnected state:', JSON.stringify(disconnected))
-assert.ok(disconnected.stripLabel.includes('已断开'), `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
+assert.equal(disconnected.stripLabel, '服务已停止', `the strip says ${JSON.stringify(disconnected.stripLabel)}`)
+assert.equal(disconnected.stripHidden, false, 'the strip is not on screen when the service is gone')
 
 cdpOne.close()
 await waitForExit(shellOne.child, 15_000) || (shellOne.child.kill(), await waitForExit(shellOne.child, 8_000))
@@ -369,7 +380,7 @@ assert.equal(rendererSurface.hasProcess, false, 'the renderer could see `process
 assert.equal(rendererSurface.hasRequire, false, 'the renderer could see `require`')
 assert.equal(rendererSurface.hasIpcRenderer, false, 'the renderer could see `ipcRenderer`')
 assert.equal(rendererSurface.hasModule, false, 'the renderer could see `module`')
-assert.deepEqual(rendererSurface.bridgeKeys, ['guard', 'status'], `the exposed surface is not the one the preload declares: ${JSON.stringify(rendererSurface.bridgeKeys)}`)
+assert.deepEqual(rendererSurface.bridgeKeys, ['dev', 'guard', 'importManuscript', 'status'], `the exposed surface is not the one the preload declares: ${JSON.stringify(rendererSurface.bridgeKeys)}`)
 assert.equal(rendererSurface.bridgeStatusType, 'function')
 assert.deepEqual(rendererSurface.bridgeStringValues, [], 'the native surface carries a string value the page could read as data')
 
@@ -403,7 +414,7 @@ assert.ok(electronGoneThree, 'the shell did not exit after its window closed')
 assert.equal(shellThree.child.exitCode, 0, `the shell exited with code ${shellThree.child.exitCode}, not 0`)
 pidIsGone(servicePidThree, 'act 3 after the shell closed its window')
 await assertPortFree(servicePortThree, 'act 3 after the shell exited')
-log('act 3 result: no node surface in the renderer; bridge is {status}; both refusals printed and effective; clean close')
+log('act 3 result: no node surface in the renderer; bridge is {dev, guard, importManuscript, status}; both refusals printed and effective; clean close')
 
 log('=== closure rehearsal passed ===')
 log(`scratch workspace (act 1): ${workspaceOne}`)

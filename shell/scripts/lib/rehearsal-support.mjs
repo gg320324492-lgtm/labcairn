@@ -119,7 +119,15 @@ export async function pageState(cdp) {
       status: node.getAttribute('data-shell-status'),
       label: label === null ? null : label.textContent,
       detail: detail === null ? null : detail.textContent,
-      guard: guard === null ? null : guard.getAttribute('data-shell-guard')
+      guard: guard === null ? null : guard.getAttribute('data-shell-guard'),
+      // Whether the strip is actually on screen. The preload sets the hidden
+      // attribute for a connected product build, but an inline display value
+      // outranks the user-agent [hidden] rule, so the attribute alone is not
+      // the appearance. The 2026-12-14 window walk measured exactly that
+      // difference (the connected product strip stays visible); the reading
+      // below is how a rehearsal sees it.
+      hidden: node.hidden,
+      display: getComputedStyle(node).display
     };
   })()`)
   // The document-shape reading: a page whose parser was disturbed never
@@ -145,6 +153,8 @@ export async function pageState(cdp) {
     stripStatus: strip === null ? null : strip.status,
     stripLabel: strip === null ? null : strip.label,
     stripDetail: strip === null ? null : strip.detail,
+    stripHidden: strip === null ? null : strip.hidden,
+    stripDisplay: strip === null ? null : strip.display,
     bridgeStatus,
     stripGuard: strip === null ? null : strip.guard,
     guardStatus,

@@ -118,8 +118,13 @@ async function armRefusal() {
     )
     log(`refusal window state: ${JSON.stringify({ location: state.location, strip: state.stripStatus, bridge: state.bridgeStatus })}`)
     assert.equal(state.location, 'null', 'the refusal window is not on about:blank')
-    assert.match(state.stripLabel ?? '', /拒绝：服务未能启动/, `the strip label was ${JSON.stringify(state.stripLabel)}`)
-    assert.match(state.stripDetail ?? '', /workspace_not_initialised/, 'the strip did not carry the refusal reason')
+    assert.equal(state.stripLabel, '服务未能启动', `the strip label was ${JSON.stringify(state.stripLabel)}`)
+    // The product strip carries the state word only; the CLI's reason is the
+    // dev build's detail (the shell printed it above, and the assertion on the
+    // diagnostic line is what holds "not swallowed"). A product window keeps
+    // the machine-readable status and withholds the reason.
+    assert.equal(state.stripDetail, '', 'the product strip printed a dev-only detail')
+    assert.equal(state.stripHidden, false, 'the refusal strip is not on screen')
     assert.equal(state.bridgeStatus, 'failed', 'the bridge did not report the refusal')
     cdp.close()
 
