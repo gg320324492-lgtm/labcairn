@@ -70,6 +70,7 @@ if TYPE_CHECKING:
     from labcairn.api.selection import TaskSelector
     from labcairn.application import ApplicationContext, MaterialIngested, SourceAddress
     from labcairn.application.approvals import ApprovalUse
+    from labcairn.application.conversation_reply import ConversationReplyBackend
     from labcairn.application.extraction import ClaimExtractionBackend
     from labcairn.application.material_ingestion import SourceRemoved
     from labcairn.application.model_request import ModelInvocation
@@ -2965,6 +2966,7 @@ def service_app(
             model_suggestions=model_suggestion_backend,
             role_runs=role_run_backend,
             claim_extraction=_claim_extraction_backend,
+            conversation_reply=_conversation_reply_backend,
         )
         return create_app(
             context,
@@ -2988,6 +2990,24 @@ def service_app(
         stage_work=service_stage_work(context),
         role_runs=role_run_backend(context),
     )
+
+
+def _conversation_reply_backend(
+    context: ApplicationContext,
+) -> ConversationReplyBackend | None:
+    """The hosted conversation-reply backend, when the host supplies one.
+
+    **This deployment wires no transport, and the reason is a card, not an
+    oversight.** A conversation reply spends a ``model.request`` approval and an
+    ``external_transmit`` grant written for the ``conversation`` purpose, and
+    the grants a tenant may offer are the host's to declare. Until a host
+    declares them, the reply refuses with ``model_suggestion_no_provider`` and
+    the reader's turn is kept. The context is deliberately unused: building a
+    transport from a tenant's provider file would spend a permission the host
+    never supplied.
+    """
+    del context
+    return None
 
 
 def _claim_extraction_backend(context: ApplicationContext) -> ClaimExtractionBackend | None:

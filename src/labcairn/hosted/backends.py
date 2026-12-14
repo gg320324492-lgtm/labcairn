@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from labcairn.application.context import ApplicationContext
+from labcairn.application.conversation_reply import ConversationReplyBackend
 from labcairn.application.extraction import ClaimExtractionBackend
 from labcairn.application.model_suggestions import ModelSuggestionBackend
 from labcairn.application.roles_run import RoleRunBackend
@@ -27,6 +28,7 @@ class HostedBackendFactories:
     model_suggestions: Callable[[ApplicationContext], ModelSuggestionBackend | None]
     role_runs: Callable[[ApplicationContext], RoleRunBackend | None]
     claim_extraction: Callable[[ApplicationContext], ClaimExtractionBackend | None]
+    conversation_reply: Callable[[ApplicationContext], ConversationReplyBackend | None]
 
 
 __all__ = ["HostedBackendFactories"]
