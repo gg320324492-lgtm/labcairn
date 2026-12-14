@@ -480,7 +480,7 @@ carry the same sentence and are corrected with it.
 sixteen shard jobs already run. Its cost on an Ubuntu runner over the five
 offline classes is 1628.3 s (about 27.1 minutes) — the
 runner-measured per-file costs in `.github/ci-shards.json`, anchored at
-`00e51053e184f1387ce8aaa6dfa3fe2845060f69`. On a pull request it would add
+`68a9eea96e337db115acb91458a5a2a95b2f1553`. On a pull request it would add
 about twenty-seven minutes to the wall clock and become the new bottleneck.
 A schedule produces the report without touching that clock.
 
