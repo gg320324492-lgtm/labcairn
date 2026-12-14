@@ -123,17 +123,17 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `0734522d5042913ae2fda85e6ba27f92fd24f762` (run 49206231959, the
-eight-shard run on PR #300). Summed over the
+anchored at `89c5a6c9830912bccf439f89747fccebd68c4be7` (run 49262747564, the
+merge commit of PR #312). Summed over the
 five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 134.4 s | 378.2 s | 109.6 s | 682.7 s | 302.0 s | **1607.0 s ≈ 26.8 min** |
-| windows-latest | 199.9 s | 1224.5 s | 186.1 s | 1170.5 s | 595.1 s | **3376.0 s ≈ 56.3 min** |
+| ubuntu-latest | 134.6 s | 391.6 s | 132.1 s | 673.9 s | 300.9 s | **1633.1 s ≈ 27.2 min** |
+| windows-latest | 192.3 s | 1180.9 s | 183.7 s | 1263.1 s | 570.0 s | **3389.9 s ≈ 56.5 min** |
 
-**This table was re-measured on 2026-12-14 from run 49206231959**, the
-first pull-request run on PR #300: the tree that run tested changed the
+**This table was re-measured on 2026-12-14 from run 49262747564**, the
+merge commit of PR #312: the tree that run tested changed the
 shell rehearsals, the Han registries and the shard narration, and the drift
 witness requires the costs to belong to a tree that contains the change.
 Every figure above comes from that run's own `--durations=0` sections.
@@ -145,9 +145,9 @@ figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 26.8 minutes — roughly a twenty-five-minute increase on
+bottleneck at about 27.2 minutes — roughly a twenty-five-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 56.3 minutes, which is not a
+shard jobs. On Windows it would be about 56.5 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable
