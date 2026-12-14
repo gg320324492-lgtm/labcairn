@@ -44,3 +44,21 @@ class SkillRefusal(StrEnum):
     SKILL_NOT_ACTIVE = "skill_not_active"
     #: The round named holds no selection to clear.
     SKILL_SELECTION_NOT_FOUND = "skill_selection_not_found"
+    #: A distillation was asked for over versions no consent covers. The
+    #: mentor's consent is recorded before the first read of a chain, and a
+    #: batch no consent covers does not reach the distillation.
+    SKILL_CONSENT_REQUIRED = "skill_consent_required"
+    #: No consent carries the id the operator named.
+    SKILL_CONSENT_NOT_FOUND = "skill_consent_not_found"
+    #: A consent with this id is already recorded. A record is an event and
+    #: is not rewritten; a renewal is a new record with its own id.
+    SKILL_CONSENT_DUPLICATE = "skill_consent_duplicate"
+    #: A consent field is missing, malformed or outside its vocabulary.
+    SKILL_CONSENT_INVALID = "skill_consent_invalid"
+    #: The consent names a version one of its named projects does not hold.
+    #: A version not named is not covered, and a version nobody holds is not
+    #: a version the mentor could have signed for.
+    SKILL_CONSENT_VERSION_NOT_IN_PROJECT = "skill_consent_version_not_in_project"
+    #: The Skill is not in draft, and only a draft is published. A record is
+    #: not rewritten, and publishing an archived version would resurrect it.
+    SKILL_NOT_DRAFT = "skill_not_draft"

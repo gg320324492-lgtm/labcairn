@@ -378,6 +378,9 @@ EXPECTED_TABLES = frozenset(
         "skill_decision_patterns",
         "skill_sources",
         "round_skill_selections",
+        # The curation runbook's O2: the mentor's consent, which the
+        # distillation checks before it reads a chain.
+        "skill_consents",
     }
 )
 

@@ -49,11 +49,16 @@ from labcairn.skill_library.style import (
     PHRASING_MOVES,
 )
 
-#: The two states a skill is in. A distilled skill is ``active``: its
-#: provenance rows are its evidence and the derivation is arithmetic, so
-#: there is no unreviewed proposal in it for a second reader to confirm.
-#: ``archived`` retires a style from selection and keeps the record.
-SKILL_STATUSES: tuple[str, ...] = ("active", "archived")
+#: The three states a skill is in. **A distillation lands in ``draft``**:
+#: its provenance rows are its evidence, but publishing is the curator's
+#: verification, and a member must not select or list a style nobody has
+#: verified yet. ``active`` is a published version, and ``archived`` retires
+#: a style from selection and keeps the record.
+SKILL_STATUSES: tuple[str, ...] = ("draft", "active", "archived")
+
+#: The one thing a mentor's consent can cover today. A closed vocabulary,
+#: and the schema holds it rather than leaving the rule to every caller.
+CONSENT_SCOPES: tuple[str, ...] = ("style_distillation",)
 
 #: The kinds of chain row a skill's provenance can name.
 SKILL_SOURCE_KINDS: tuple[str, ...] = (
@@ -126,6 +131,18 @@ class SkillRow(Base):
     display_name: Mapped[str] = mapped_column(String(64), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: The consent this version was distilled under, if the store recorded
+    #: one. The library is served from the deployment, and the mentor's
+    #: consent is the operator's record; the id is what a withdrawal follows
+    #: to the versions derived under it. A version distilled before consent
+    #: was enforced holds ``NULL`` rather than an invented id.
+    consent_record_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: The account whose verification published the draft, and the moment.
+    #: Present exactly when a draft has been published by this revision's
+    #: rule; a row that was written ``active`` before the draft state existed
+    #: holds ``NULL``, because no publisher can be invented for it.
+    published_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     #: The account that distilled this version. Any member of the
     #: organization may; the column is how the record says which one.
     distilled_by: Mapped[str] = mapped_column(Text, nullable=False)
@@ -278,3 +295,66 @@ class RoundSkillSelectionRow(Base):
     )
     selected_by: Mapped[str] = mapped_column(Text, nullable=False)
     selected_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+
+class SkillConsentRow(Base):
+    """One mentor's recorded consent to distil a style from named versions.
+
+    **The record is the operator's, and it carries roles, not names.** A
+    mentor's signed form holds their name and signature and is kept outside
+    the repository with the material; this row holds the role label, the
+    scope, the day it was signed, the exact projects and versions it covers,
+    the digest of the signed form and the operator's own reference to where
+    the form lives. There is no column a person's name could be written into.
+
+    **A version not named is not covered.** The lists are the consent's whole
+    scope: a distillation over a version the list does not hold is refused,
+    and a later batch over new versions is a new consent.
+
+    **Withdrawal is a moment, not a deletion.** ``withdrawn_at`` records when
+    the mentor withdrew, and the record stays. The versions derived under it
+    are retired from selection in the same write.
+    """
+
+    __tablename__ = "skill_consents"
+    __table_args__ = (
+        CheckConstraint(_in("scope", CONSENT_SCOPES), name="ck_skill_consents_scope_is_known"),
+        CheckConstraint(
+            "length(consent_record_id) > 0 AND length(mentor_role_label) > 0 "
+            "AND length(recorded_by) > 0",
+            name="ck_skill_consents_labels_present",
+        ),
+        CheckConstraint("length(signed_on) = 10", name="ck_skill_consents_signed_on_is_a_day"),
+        CheckConstraint(
+            "length(signed_form_digest) = 64",
+            name="ck_skill_consents_digest_is_sha256",
+        ),
+        CheckConstraint("length(storage_ref) > 0", name="ck_skill_consents_storage_ref_present"),
+        CheckConstraint(
+            "length(project_ids) > 2 AND length(version_ids) > 2",
+            name="ck_skill_consents_lists_present",
+        ),
+    )
+
+    #: The record is the organization's, so its id is unique within one only.
+    organization_id: Mapped[str] = mapped_column(
+        Text,
+        ForeignKey("organizations.organization_id"),
+        primary_key=True,
+    )
+    consent_record_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    #: A role label such as ``mentor-a``. Never a person's name.
+    mentor_role_label: Mapped[str] = mapped_column(String(64), nullable=False)
+    scope: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: The day the mentor signed, ``YYYY-MM-DD``. The runbook's ``date``.
+    signed_on: Mapped[str] = mapped_column(String(10), nullable=False)
+    #: The curator's role label. Never a name.
+    recorded_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: The covered ids, as a JSON array of strings. Addresses only.
+    project_ids: Mapped[str] = mapped_column(Text, nullable=False)
+    version_ids: Mapped[str] = mapped_column(Text, nullable=False)
+    signed_form_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Where the operator keeps the signed form. Outside the repository.
+    storage_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)

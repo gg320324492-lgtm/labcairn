@@ -58,7 +58,6 @@ store's own ``unit(...)``.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -78,6 +77,7 @@ from labcairn.application.refusal import (
     consent_refusal_name,
     skill_refused,
 )
+from labcairn.application.skill_consent import require_consent
 from labcairn.core.ids import new_id
 from labcairn.db.models import PaperVersionRow, ReviewDecisionRow
 from labcairn.db.repository import list_access_grants, load_paper_project
@@ -93,6 +93,13 @@ from labcairn.skill_library.models import (
     SkillSourceRow,
 )
 from labcairn.skill_library.refusals import SkillRefusal
+from labcairn.skill_library.roles import (
+    MAX_ROLE_LABEL as MAX_DISPLAY_NAME,
+)
+from labcairn.skill_library.roles import (
+    ROLE_WORDS,
+    is_role_label,
+)
 from labcairn.skill_library.style import (
     DECISION_PATTERNS,
     EDIT_KINDS,
@@ -114,31 +121,18 @@ MARKER_ACTOR_KIND: Final[str] = "advisor"
 DISTILLATION_PERMISSION: Final[str] = "store_read"
 DISTILLATION_PURPOSE: Final[str] = "read"
 
-#: The words a role pseudonym may start with. The display name says what a
-#: style is, and a person's name is not a role: the shape below is refused
-#: unless the first segment is one of these, so "advisor-2" and "reviewer-b"
-#: are names a skill may carry and "tianzhi-wang" is not.
-ROLE_WORDS: Final[tuple[str, ...]] = (
-    "advisor",
-    "reviewer",
-    "mentor",
-    "editor",
-    "chair",
-    "coauthor",
-    "lab",
-    "panel",
-    "journal",
-)
-
-#: The longest a display name may be, which is the column's own length.
-MAX_DISPLAY_NAME: Final[int] = 64
-
-_ROLE_NAME: Final[re.Pattern[str]] = re.compile(rf"^(?:{'|'.join(ROLE_WORDS)})(?:-[a-z0-9]+)*$")
+#: The role vocabulary and its shape live in the library's own module, and
+#: are re-exported here because this module is where a caller expects them.
+#: **One list, two callers**: a Skill's display name and a consent's role
+#: label are the same kind of name, and a second list would be a second
+#: answer. (The names are imported above with the rest of the module's
+#: imports; they are re-exported by being names of this module.)
 
 #: The feedback grades that are comments. An ``inferred`` row is a candidate
 #: nobody read, and "a candidate is not a comment".
 _COMMENT_GRADES: Final[frozenset[str]] = frozenset({"observed", "human_verified"})
 
+_STATUS_DRAFT: Final[str] = "draft"
 _STATUS_ACTIVE: Final[str] = "active"
 _STATUS_ARCHIVED: Final[str] = "archived"
 
@@ -270,21 +264,31 @@ class _Sources:
 
 
 def list_skills(context: ApplicationContext, *, organization_id: str) -> tuple[SkillSummary, ...]:
-    """The organization's skills — the newest version of each — by name.
+    """The organization's published skills — the newest version of each — by name.
 
     **Newest version of each name.** A name is one skill and a version is a
     row; the list shows the row a reader would select, and an older version
     a round still holds is reachable by its id.
 
+    **A draft is not listed.** Publishing is the curator's verification, and
+    a member's list is the published set: a draft version is reachable by its
+    id for the curator who distilled it, and nowhere else. The newest
+    *published* version of a name is the one the list shows, so a draft
+    distilled after an active version does not hide the active one.
+
     **An organization with no skills is an empty list, not a refusal.**
     """
     session = context.store.session
+    published = (
+        SkillRow.organization_id == organization_id,
+        SkillRow.status == _STATUS_ACTIVE,
+    )
     newest = (
         select(
             SkillRow.display_name.label("display_name"),
             func.max(SkillRow.version).label("version"),
         )
-        .where(SkillRow.organization_id == organization_id)
+        .where(*published)
         .group_by(SkillRow.display_name)
         .subquery()
     )
@@ -295,7 +299,7 @@ def list_skills(context: ApplicationContext, *, organization_id: str) -> tuple[S
             (SkillRow.display_name == newest.c.display_name)
             & (SkillRow.version == newest.c.version),
         )
-        .where(SkillRow.organization_id == organization_id)
+        .where(*published)
         .order_by(SkillRow.display_name)
     ).all()
     names = _author_names(context, [row.distilled_by for row in rows])
@@ -439,6 +443,17 @@ def distil_skill(
             )
     versions = _the_versions(session, projects, version_ids)
     _require_authorization(context, projects, versions, at=moment)
+    # **The consent is asked before the first chain row is read.** The
+    # mentor's rule is that the style is distilled only from versions they
+    # signed for, and asking after the read would have derived a profile from
+    # material nobody allowed.
+    approval = require_consent(
+        session,
+        organization_id=organization_id,
+        mentor_role_label=name,
+        project_ids=projects,
+        version_ids=tuple(version.version_id for version in versions),
+    )
 
     sources = _read_sources(context, projects, versions)
     if not sources.changes:
@@ -457,7 +472,8 @@ def distil_skill(
             organization_id=organization_id,
             display_name=name,
             version=version,
-            status=_STATUS_ACTIVE,
+            status=_STATUS_DRAFT,
+            consent_record_id=approval.consent_record_id,
             distilled_by=distilled_by,
             archived_by=None,
             source_project_count=len(sources.source_project_ids),
@@ -499,6 +515,45 @@ def distil_skill(
     return _the_detail(session, row, _author_names(context, [row.distilled_by]))
 
 
+def publish_skill(
+    context: ApplicationContext,
+    *,
+    skill_id: str,
+    organization_id: str,
+    published_by: str,
+    now: datetime | None = None,
+) -> SkillDetail:
+    """Publish a draft skill, so a member can list and select it.
+
+    **Publishing is the verification's moment.** A distillation lands in
+    ``draft``, and the curator compares the counts and the provenance with
+    the batch's manifest; this call is the record that the comparison was
+    made. It is the one transition that makes a style visible.
+
+    **Publishing is idempotent for an active version.** A second call returns
+    the version as it stands and writes nothing. An archived version is
+    refused: publishing it would resurrect a record that was retired.
+
+    :raises ApplicationRefusedError: the organization holds no such skill, or
+        the skill is archived.
+    """
+    session = context.store.session
+    row = _the_skill(session, skill_id, organization_id)
+    if row.status == _STATUS_ARCHIVED:
+        raise skill_refused(
+            SkillRefusal.SKILL_NOT_DRAFT,
+            f"the skill {skill_id!r} is archived, and publishing it would "
+            "resurrect a record that was retired. A retired version stays in "
+            "the record and is not selected.",
+        )
+    if row.status == _STATUS_DRAFT:
+        row.status = _STATUS_ACTIVE
+        row.published_by = published_by
+        row.published_at = _moment(now)
+        session.commit()
+    return _the_detail(session, row, _author_names(context, [row.distilled_by]))
+
+
 def archive_skill(
     context: ApplicationContext,
     *,
@@ -513,11 +568,16 @@ def archive_skill(
     stands; the moment it was first archived is not rewritten by a second
     call.
 
+    **A draft is retired too.** A consent withdrawn before a draft was
+    published archives the draft, and the record of a style nobody may use
+    must be able to say so; an archive that only moved ``active`` would leave
+    the draft selectable-looking in the store.
+
     :raises ApplicationRefusedError: the organization holds no such skill.
     """
     session = context.store.session
     row = _the_skill(session, skill_id, organization_id)
-    if row.status == _STATUS_ACTIVE:
+    if row.status != _STATUS_ARCHIVED:
         row.status = _STATUS_ARCHIVED
         row.archived_at = _moment(now)
         row.archived_by = archived_by
@@ -547,11 +607,12 @@ def select_round_skill(
     replaced selection leaves no row behind.
 
     **The skill must be the organization's and active.** A skill of another
-    organization is answered as one that is not there, and an archived skill
-    is refused with its own reason.
+    organization is answered as one that is not there; a draft nobody has
+    verified and an archived version are both refused, with the reason saying
+    which state the version is in.
 
     :raises ApplicationRefusedError: the skill is not the organization's, is
-        archived, or the round is not a version of the project.
+        not active, or the round is not a version of the project.
     """
     session = context.store.session
     moment = _moment(now)
@@ -559,8 +620,10 @@ def select_round_skill(
     if skill.status != _STATUS_ACTIVE:
         raise skill_refused(
             SkillRefusal.SKILL_NOT_ACTIVE,
-            f"the skill {skill_id!r} is archived, and an archived skill is not "
-            "selected. The record stays for its provenance.",
+            f"the skill {skill_id!r} is {skill.status}, and a member selects only "
+            "a published version. A draft is visible to the curator until it is "
+            "verified, and an archived version stays in the record for its "
+            "provenance.",
         )
     if project_row(session, project_id) is None:
         raise chain_refused(
@@ -654,7 +717,7 @@ def _role_pseudonym(display_name: str) -> str:
     stored name starts with a role word and holds nothing but lowercase
     letters, digits and hyphens.
     """
-    if len(display_name) > MAX_DISPLAY_NAME or not _ROLE_NAME.match(display_name):
+    if not is_role_label(display_name):
         raise skill_refused(
             SkillRefusal.SKILL_NAME_NOT_A_ROLE,
             f"{display_name!r} is not a role pseudonym. A skill is called by a role "

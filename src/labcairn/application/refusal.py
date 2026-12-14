@@ -640,6 +640,12 @@ class ApplicationRefusal(StrEnum):
     SKILL_WITHOUT_SOURCE = "skill_without_source"
     SKILL_NOT_ACTIVE = "skill_not_active"
     SKILL_SELECTION_NOT_FOUND = "skill_selection_not_found"
+    SKILL_CONSENT_REQUIRED = "skill_consent_required"
+    SKILL_CONSENT_NOT_FOUND = "skill_consent_not_found"
+    SKILL_CONSENT_DUPLICATE = "skill_consent_duplicate"
+    SKILL_CONSENT_INVALID = "skill_consent_invalid"
+    SKILL_CONSENT_VERSION_NOT_IN_PROJECT = "skill_consent_version_not_in_project"
+    SKILL_NOT_DRAFT = "skill_not_draft"
     # -- Phase 5.3: the model registry's own reasons ------------------------ #
     #: A request named a model the registry does not hold. A request never
     #: falls back to another model: a silent substitute would put words in a
@@ -988,6 +994,14 @@ SKILL_REFUSALS: Mapping[SkillRefusal, ApplicationRefusal] = {
     SkillRefusal.SKILL_WITHOUT_SOURCE: ApplicationRefusal.SKILL_WITHOUT_SOURCE,
     SkillRefusal.SKILL_NOT_ACTIVE: ApplicationRefusal.SKILL_NOT_ACTIVE,
     SkillRefusal.SKILL_SELECTION_NOT_FOUND: ApplicationRefusal.SKILL_SELECTION_NOT_FOUND,
+    SkillRefusal.SKILL_CONSENT_REQUIRED: ApplicationRefusal.SKILL_CONSENT_REQUIRED,
+    SkillRefusal.SKILL_CONSENT_NOT_FOUND: ApplicationRefusal.SKILL_CONSENT_NOT_FOUND,
+    SkillRefusal.SKILL_CONSENT_DUPLICATE: ApplicationRefusal.SKILL_CONSENT_DUPLICATE,
+    SkillRefusal.SKILL_CONSENT_INVALID: ApplicationRefusal.SKILL_CONSENT_INVALID,
+    SkillRefusal.SKILL_CONSENT_VERSION_NOT_IN_PROJECT: (
+        ApplicationRefusal.SKILL_CONSENT_VERSION_NOT_IN_PROJECT
+    ),
+    SkillRefusal.SKILL_NOT_DRAFT: ApplicationRefusal.SKILL_NOT_DRAFT,
 }
 
 

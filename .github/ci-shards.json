@@ -39,7 +39,8 @@
         "tests/test_review_dossier.py",
         "tests/test_gold_set_labels.py",
         "tests/test_skill_library_style.py",
-        "tests/test_source_removal.py"
+        "tests/test_source_removal.py",
+        "tests/test_hosted_ingestion.py"
       ],
       [
         "tests/test_readme_accuracy.py",
@@ -494,7 +495,8 @@
         "tests/test_cli_support.py",
         "tests/test_security_paths.py",
         "tests/test_workspace_path_length.py",
-        "tests/test_security_injection.py"
+        "tests/test_security_injection.py",
+        "tests/test_hosted_ingestion.py"
       ],
       [
         "tests/test_pilot_round_witness.py",
@@ -909,7 +911,8 @@
       "test_workbench_real_browser.py": 0.78,
       "test_workbench_serve_helper.py": 13.48,
       "test_workspace_boundaries.py": 0.01,
-      "test_workspace_path_length.py": 0.64
+      "test_workspace_path_length.py": 0.64,
+      "test_hosted_ingestion.py": 0.0
     },
     "windows-latest": {
       "test_access_grant_schema.py": 4.91,
@@ -1201,7 +1204,8 @@
       "test_workbench_real_browser.py": 1.44,
       "test_workbench_serve_helper.py": 29.53,
       "test_workspace_boundaries.py": 2.3,
-      "test_workspace_path_length.py": 0.04
+      "test_workspace_path_length.py": 0.04,
+      "test_hosted_ingestion.py": 0.0
     }
   },
   "previous": {
