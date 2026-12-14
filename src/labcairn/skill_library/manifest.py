@@ -60,10 +60,13 @@ MANIFEST_SOURCE_KINDS: Final[tuple[str, ...]] = (
     "revision_event",
 )
 
-#: The statuses a manifest may expect. ``active`` is what a distillation
-#: writes; ``archived`` is the retirement §8.3 records, and a manifest that
-#: names it is comparing a production Skill that a later read retired.
-MANIFEST_STATUSES: Final[frozenset[str]] = frozenset({"active", "archived"})
+#: The statuses a manifest may expect. **The same closed set the library's
+#: own status column holds** — ``draft`` while a version is being verified,
+#: ``active`` once it is published, ``archived`` once it is retired (§8.3).
+#: A manifest is written before the distillation and compared at station 4,
+#: so it names the status the batch expects to find; a status the schema
+#: cannot hold is not one a comparison target may name.
+MANIFEST_STATUSES: Final[frozenset[str]] = frozenset({"active", "archived", "draft"})
 
 #: The display name's shape: a role word, optionally qualified by lower-case
 #: segments. **The same rule the library applies** — a manifest is not a

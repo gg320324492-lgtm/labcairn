@@ -144,7 +144,7 @@ def _manifest_document(**overrides: Any) -> dict[str, Any]:
         "format": "labcairn.skill-manifest/1",
         "display_name": "advisor-2",
         "version": 1,
-        "status": "active",
+        "status": "draft",
         "source_project_count": 1,
         "source_version_count": 2,
         "feedback_event_count": 2,
@@ -365,6 +365,26 @@ def hosted_skill(env: StoreEnv, tmp_path: Path) -> Iterator[dict[str, Any]]:
         signed = harness.sign_up(_OPERATOR_ADDRESS, "Cairn Lab")
         token = str(signed["token"])
         organization_id = str(signed["account"]["organization"]["organization_id"])
+        # **The consent comes first.** The library refuses a distillation no
+        # consent covers — the mentor's consent is recorded before the first
+        # read of a chain — so this fixture records one through the operator's
+        # own route, exactly as the runbook's station 2 does.
+        consent = harness.post(
+            "/skills/consents",
+            {
+                "consent_record_id": "consent-2026-12-15-01",
+                "mentor_role_label": "advisor-2",
+                "scope": "style_distillation",
+                "date": "2026-12-15",
+                "recorded_by": "curator-a",
+                "project_ids": [built.project_id],
+                "version_ids": [built.version_id, built.second_version_id],
+                "signed_form_digest": "a" * 64,
+                "storage_ref": "consent-forms/2026-12-15/mentor-a.pdf",
+            },
+            session=token,
+        )
+        assert consent.status_code == 201, consent.text
         created = harness.post(
             "/skills",
             {"display_name": "advisor-2", "project_ids": [built.project_id]},

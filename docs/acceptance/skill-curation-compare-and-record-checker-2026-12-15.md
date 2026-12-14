@@ -178,6 +178,31 @@ witness that quoted it stops being able to say which one it watches. The fix
 is the shape the repository already prefers: one site, called from both
 commands.
 
+## 4b. The merge with O1-O3, and two facts it changed
+
+PR #321 landed O1-O3 (batch ingest, a consent the service holds, a draft
+state) on `main` while this branch was open, and it changed two things this
+card had to follow rather than assume:
+
+* **A distillation now needs a recorded consent.** `POST /skills` refuses
+  with `skill_consent_required` when no consent covers the versions named.
+  The command witness's fixture therefore records one through the operator's
+  own route — `POST /skills/consents` — before it distils, which is the
+  runbook's station 2 performed by the product. **The comparison and the
+  checker needed no change for this**; the fixture needed a station in front
+  of it.
+* **A fresh Skill is `draft`, not `active`.** This is O3's review flag, and
+  it is the state station 4 reads: the old manifest vocabulary was
+  `{active, archived}` and would have called every draft skill a difference.
+  `MANIFEST_STATUSES` is now the schema's own closed set — `draft`,
+  `active`, `archived` — and the test manifests expect `draft`, which is what
+  a comparison at station 4 actually sees.
+
+**What this says about the shapes.** Both defects were caught by the tests
+rather than by reading the diff: the 403 came back from the route, and the
+`draft` difference came back from the comparison itself, named field by
+field — which is the report doing the job it exists for.
+
 ## 5. What was measured in CI, and what was not
 
 **The three new test files now carry runner measurements.** The green run of
