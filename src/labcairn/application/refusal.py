@@ -640,6 +640,9 @@ class ApplicationRefusal(StrEnum):
     SKILL_WITHOUT_SOURCE = "skill_without_source"
     SKILL_NOT_ACTIVE = "skill_not_active"
     SKILL_SELECTION_NOT_FOUND = "skill_selection_not_found"
+    SKILL_MANIFEST_INVALID = "skill_manifest_invalid"
+    SKILL_BATCH_RECORD_INVALID = "skill_batch_record_invalid"
+    SKILL_BATCH_RECORD_REFUSED = "skill_batch_record_refused"
     # -- Phase 5.3: the model registry's own reasons ------------------------ #
     #: A request named a model the registry does not hold. A request never
     #: falls back to another model: a silent substitute would put words in a
@@ -988,6 +991,9 @@ SKILL_REFUSALS: Mapping[SkillRefusal, ApplicationRefusal] = {
     SkillRefusal.SKILL_WITHOUT_SOURCE: ApplicationRefusal.SKILL_WITHOUT_SOURCE,
     SkillRefusal.SKILL_NOT_ACTIVE: ApplicationRefusal.SKILL_NOT_ACTIVE,
     SkillRefusal.SKILL_SELECTION_NOT_FOUND: ApplicationRefusal.SKILL_SELECTION_NOT_FOUND,
+    SkillRefusal.SKILL_MANIFEST_INVALID: ApplicationRefusal.SKILL_MANIFEST_INVALID,
+    SkillRefusal.SKILL_BATCH_RECORD_INVALID: ApplicationRefusal.SKILL_BATCH_RECORD_INVALID,
+    SkillRefusal.SKILL_BATCH_RECORD_REFUSED: ApplicationRefusal.SKILL_BATCH_RECORD_REFUSED,
 }
 
 

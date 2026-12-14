@@ -1,0 +1,180 @@
+# The curation runbook's O4 and O6: the comparison, and the batch-record checker
+
+**Written:** 2026-12-15.
+**Branch:** `claude/focused-shannon-707702` (worktree `focused-shannon-707702`),
+from `main` at `b7b517a0`.
+**Status:** implementation and local measurement. The two commands, the three
+library modules behind them and three test files are in the tree; the targeted
+suites, lint and type checks were measured locally. The shard costs for the
+three new test files are **explicitly zero and unmeasured** until a CI run
+supplies them (section 5); the CI run and merge are what section 6 records.
+**What it implements:** `docs/plans/skill-curation-runbook-2026-12-14.md` §12's
+O4 (*"a read that compares a `SkillDetail` with a manifest and says which
+fields differ"*) and O6 (*"a checker that reads a batch record and refuses a
+missing id, a name or a count mismatch"*). The station-4 checklist it serves is
+§7.1; the template it reads is §Annex C.
+**What it does not implement:** **O5, a Skill's version history in the
+interface, remains a later frontend card.** O1, O2 and O3 are a sibling card
+and are untouched here; they are the ingestion path, the consent record the
+service holds, and the draft state.
+
+## 1. What landed
+
+### 1.1 O4 — the comparison the product can run
+
+| module | what it is |
+|---|---|
+| `src/labcairn/skill_library/manifest.py` | `SkillManifest`: the batch's import manifest, parsed from the JSON document the operator keeps. Every field §7.1 compares; the whole vocabulary of each counted family, zero counts included; the project ids, the version ids and the consent id; a role-pseudonym rule for `display_name` and `mentor_role_label`; `parse_manifest` and `read_manifest`, which refuse a document that is missing a section, a vocabulary or an id |
+| `src/labcairn/skill_library/compare.py` | `compare_skill_to_manifest`: two values in, one `SkillQualityReport` out. Names every field that agrees and every field that differs, with both sides and the count gap |
+
+The fields the comparison reads are `COMPARED_FIELDS` plus `prompt_summary`:
+`display_name`, `version`, `status`, the six source counts,
+`unplaced_change_count`, `edit_kinds`, `phrasing_moves`, `decision_patterns`,
+`provenance`, and `prompt_summary`.
+
+**The two properties §7.1 says must hold even when every count matches** are
+checked rather than left to the reader:
+
+* the prompt summary is re-rendered from the detail's own counts by the
+  product's `render_style_summary` and compared to the detail's own lines, so
+  a sentence a model composed is a **differing field** — and the report carries
+  the line's number and its label word, never the line;
+* a label present on one side of a family and absent on the other is a
+  difference, and a label outside the vocabulary is reported as a drift, so a
+  family cannot "agree" while carrying a fourth kind nothing expected.
+
+**What is deliberately not compared.** `skill_id`, the organization, the
+timestamps, `selected_round_count` and the author's display name are minted by
+the store at distillation time; a manifest that named them would be a manifest
+predicting an id.
+
+### 1.2 O6 — the batch-record checker
+
+| module | what it is |
+|---|---|
+| `src/labcairn/skill_library/batch_record.py` | `check_batch_record` (every finding) and `require_batch_record` (the layer's one refusal, naming the first finding). The record is Markdown, written to §Annex C's template, and read against a **closed key set** per section |
+
+The three defects §12 names each have a reason of their own:
+
+| reason | what it catches |
+|---|---|
+| `batch_record_missing_id` | an absent or empty consent id, project, version, skill id, or a count that was never recorded |
+| `batch_record_carries_a_name` | a Latin personal-name shape, **narrowed by the same rule `scripts/identity_scan.py` applies**: both words must be capitalised-only in the record. The finding says the shape is there and does not repeat the name |
+| `batch_record_count_mismatch` | section 2's `expected_*` against section 3's own count, and both against the manifest's, a count that is not a whole number, and a consent or version set the manifest does not name |
+
+Shape findings (`batch_record_shape_invalid`) cover a missing title, type line
+or status line, a missing section, an unknown key, a repeated key and a status
+outside the template's four.
+
+### 1.3 The commands
+
+`labcairn skills compare`, `labcairn skills verify` and `labcairn skills
+batch-check`, in their own module `src/labcairn/cli/skills.py` and registered
+from `src/labcairn/cli/commands.py`. `verify` is the two reads as one report
+and one exit code. **A difference is `EXIT_REFUSED` (3)**, so the station is a
+gate and not a report somebody has to finish reading.
+
+The organization is a **required option**, never a default: a hosted deploy
+keeps one store per organization, and the store is opened through the same
+helpers a request uses (`HostedStores`, `hosted_policy`, `current_task`), so
+the command's read is the request's read. A new refusal pair —
+`skill_manifest_invalid`, `skill_batch_record_invalid`,
+`skill_batch_record_refused` — joins the library's closed vocabulary in both
+`SkillRefusal` and `ApplicationRefusal`.
+
+## 2. What was measured
+
+Measured on 2026-12-15 in this worktree, with its own virtualenv
+(`uv sync --frozen`), `TEMP`/`TMP` at `E:/labcairn-local/tmp`, and a
+`--basetemp` outside the repository.
+
+| suite | result |
+|---|---|
+| `tests/test_skill_manifest_compare.py` | **14 passed** |
+| `tests/test_skill_batch_record.py` | **18 passed** |
+| `tests/test_skills_commands.py` | **9 passed** |
+| the three together | **41 passed** (25.81 s) |
+| `tests/test_status_consistency.py` | 936 passed |
+| `tests/test_ci_shard_coverage.py`, `tests/test_type_check_scope.py` | 61 passed |
+| `tests/test_cli_layer_models.py`, `tests/test_quickstart_commands.py`, `tests/test_cli.py` | 29 passed |
+| the anchors, shards, type scope, the three new files and `test_cli_layer_models.py`, together | **1046 passed** (60.41 s) |
+| `ruff check src tests scripts .github conftest.py` | All checks passed |
+| `ruff format --check` over the same paths | 641 files already formatted |
+| `mypy --strict src` and the three new test files | Success, 261 source files |
+
+The command file's own anchor witnesses (`docs/status-consistency`) were
+re-measured: `commands.py`'s only edit is eleven lines appended after the last
+command, so every document pointer into the file still lands where it says.
+
+## 3. The mutation checks
+
+Each mutation was applied in place, the named suite run, and the file restored.
+**The tree was quiet**: no other session was measuring this checkout.
+
+| mutation | witnesses that went red |
+|---|---|
+| `_count_differences` never reports a label (the hand-comparison defect) | 3: a moved label, a missing label, a vocabulary drift |
+| the prompt summary is never re-rendered | 1: a sentence a model composed |
+| the manifest's role-pseudonym rule is disabled | 1: a person's name in a manifest |
+| `_missing_ids` is never called | 4: no consent id, no count, a prose count, the all-findings read |
+| the name detector is disabled | 1: a person's name in a record |
+| the record's own two counts are never compared | 2: a count stated two ways, the all-findings read |
+| the manifest comparison never runs | 2: a count that disagrees with the manifest, another consent |
+| `skills compare` exits 0 on a difference | 2: the exit code, the rendered table |
+
+**One mutation is recorded because it came back green and was wrong.** The
+first attempt wrapped the count comparison in `[] or _count_differences(...)`,
+which is the identity — a mutation that changes nothing — and the suite stayed
+green because the comparison still ran. It was replaced with one that removes
+the reporting, which the same witnesses caught. A mutation that does not
+change the behaviour is not a measurement of the witnesses.
+
+## 4. What the witnesses stand on
+
+**The O4 and O6 unit files build their own values.** The detail in
+`test_skill_manifest_compare.py` is shaped field by field like the library's
+own and its prompt lines are rendered by the product's `render_style_summary`;
+the counts are the ones the chain fixture produces, asserted independently in
+`tests/test_skill_library_api.py`. The manifest and the record are synthetic:
+the batch id, the project ids, the version ids and the consent id are the test
+files' own. **No real batch is described, and nothing is copied from a
+manuscript.**
+
+**The command file distils a real skill through the product's own path.** A
+chain is built by the product's fixture, a Skill is distilled through
+`POST /skills` against that chain, and the store is adopted into a deployment
+root with the product's own `adopt_workspace`. The command then reads it the
+way a hosted request does. That is the placement chosen because this session
+may not edit `.claude/launch.json` and therefore cannot start a preview
+server; `tests/test_skills_commands.py` is marked `integration` and is
+measured locally under the same virtualenv as the rest of the suite.
+
+## 5. What was not verified, and what is deliberately zero
+
+* **The three new test files have no measured CI cost yet.** Each was given an
+  explicit `0.0` at both platforms so the shard file can be rebuilt — the
+  coverage test refuses a file with no recorded cost, and the rebuilding
+  script refuses to guess one. **The numbers are not measurements**, and the
+  shard file's `measured_at` still names `c4c0d6d`, which is the commit the
+  other costs came from. `.github/remeasure_shards.py <run-id>` reads the real
+  per-file seconds out of the run that tests this branch and writes them back;
+  until then a zero under-states the shard that carries these files.
+* **No hosted deployment was exercised end to end.** The commands were run
+  against an organization store migrated and adopted with the product's own
+  operations; the service's own hosted request path was not run in the same
+  measurement.
+* **The whole suite was not run locally.** The files this work touches and the
+  suites that read the changed surface were; the shard legs are the CI's.
+* **A batch has not been curated with these commands.** The runbook's flow is
+  documented and the two reads exist; the first real batch is still the
+  trial's.
+
+## 6. The runbook, after this card
+
+§12's O4 and O6 are implemented; O5 (the version history in the interface)
+remains a later frontend card, as the design says
+(`docs/design/skills-library-2026-12-10.md` §10 names it a later card, and
+older versions are reachable by id today). The runbook's §11 table still reads
+as it did on 2026-12-14; this card does not rewrite it, and the line that says
+*"the curator compares fields by hand today"* is now a description of a
+workaround the product no longer requires.

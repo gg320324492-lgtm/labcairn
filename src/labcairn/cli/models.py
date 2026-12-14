@@ -45,6 +45,9 @@ from labcairn.application.material_ingestion import MaterialIngested
 from labcairn.application.models import Result
 from labcairn.application.refusal import ApplicationRefusedError
 from labcairn.application.trajectory import TrajectoryIngested
+from labcairn.skill_library.batch_record import BatchRecordVerdict
+from labcairn.skill_library.compare import SkillQualityReport
+from labcairn.skill_library.manifest import SkillManifest
 
 #: The JSON style every machine-readable form uses.
 #:
@@ -594,6 +597,35 @@ class GrantRecorded(Result):
     expires_at: str | None
 
 
+class SkillComparisonReport(Result):
+    """What ``skills compare`` found: the report, and the values it compared.
+
+    **The manifest is echoed whole.** A report that named the differing fields
+    without the manifest would leave a reader asking what the right-hand side
+    of each comparison was; the batch record's "comparison of the two
+    details" line quotes this document.
+    """
+
+    skill_id: str
+    organization_id: str
+    manifest: SkillManifest
+    report: SkillQualityReport
+    agrees: bool
+
+
+class SkillVerificationReport(Result):
+    """What ``skills verify`` found: the comparison and the record's check."""
+
+    skill_id: str
+    organization_id: str
+    manifest: SkillManifest
+    comparison: SkillQualityReport
+    record: BatchRecordVerdict
+    #: Both halves held. **The gate's own value**, so a caller does not have
+    #: to compute it from two boolean members and get one of them wrong.
+    holds: bool
+
+
 __all__ = [
     "ApiSessionFinding",
     "CapabilityFinding",
@@ -604,6 +636,8 @@ __all__ = [
     "PolicyFinding",
     "ProviderFinding",
     "ServiceStarting",
+    "SkillComparisonReport",
+    "SkillVerificationReport",
     "SourceRootFinding",
     "SuggestionAsked",
     "SuggestionOutcome",
