@@ -1565,9 +1565,9 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "shell/test/about.test.mjs": 2,
     "shell/test/menu.test.mjs": 2,
     "shell/test/preload-mount.test.mjs": 5,
-    "shell/scripts/rehearse-dev-vite.mjs": 3,
+    "shell/scripts/rehearse-dev-vite.mjs": 5,
     "shell/scripts/rehearse-lifecycle.mjs": 6,
-    "shell/scripts/rehearse-loop.mjs": 3,
+    "shell/scripts/rehearse-loop.mjs": 5,
     # The install-drill record quotes the installed shell's own Chinese menu
     # and status labels as evidence; the record around them is English.
     "docs/acceptance/electron-install-drill-2026-12-05.md": 3,

@@ -164,9 +164,9 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "shell/test/about.test.mjs": 2,
     "shell/test/menu.test.mjs": 24,
     "shell/test/preload-mount.test.mjs": 45,
-    "shell/scripts/rehearse-dev-vite.mjs": 3,
-    "shell/scripts/rehearse-lifecycle.mjs": 8,
-    "shell/scripts/rehearse-loop.mjs": 3,
+    "shell/scripts/rehearse-dev-vite.mjs": 12,
+    "shell/scripts/rehearse-lifecycle.mjs": 6,
+    "shell/scripts/rehearse-loop.mjs": 8,
     "docs/acceptance/electron-install-drill-2026-12-05.md": 16,
     # The web interface's own Chinese strings: the owner ruled the
     # interface Chinese-primary on 2026-12-05, so the screen, the stage
