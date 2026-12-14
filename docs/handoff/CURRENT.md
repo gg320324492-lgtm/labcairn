@@ -1,7 +1,7 @@
 # LabCairn — Current handoff
 
 
-## 2026-12-14 (the Skills route, the pilot reading and the real window) — the download is served, the strip is gone, and the shards were re-anchored twice
+## 2026-12-14 (the Skills route, the home reply and the real window) — the download is served, the reply is answered, the drafts open in Word, and the shards were re-anchored twice
 
 - **The Skill download route is served** (2026-12-14, PR #297 -> `b994bacb`):
   `GET /skills/{skill_id}/download` answers one JSON document — `format`
@@ -53,7 +53,9 @@
   the exports opened in Word, a second monitor and display scaling, and the
   cause of the sample-round banner. The record is
   `docs/acceptance/real-window-2026-12-14.md`; its §9 is #305's fix note
-  and its §10 is #306's path reconciliation.
+  and its §10 is #306's path reconciliation. **Answered 2026-12-14:** the
+  exports were opened in Word by PR #313 -> `08b4fd93` (the entry below);
+  the installer is still unsigned, so SmartScreen is still unmeasured.
 - **The shard anchor is re-pinned twice, and both were the same defect**
   (2026-12-14, PR #302 -> `62c16a56`; PR #303 -> `2f3c0a47`): a squash merge
   replaces the branch commit whose tree the costs were measured at, so
@@ -141,6 +143,115 @@
   started — the guard is measured through `create_app` and `service_app`.
   The record is
   `docs/acceptance/skill-creation-operator-guard-2026-12-14.md`.
+- **A home conversation's turn is answered, behind the same gates the desk
+  walks** (2026-12-14, PR #308 -> `51abb4cc`): the reader's turn is recorded
+  first and stays recorded; the model is the body's `model_id`, else the
+  conversation's last registration, else the id the thread was opened under,
+  and an id this service cannot resolve refuses rather than substitutes; the
+  reply spends one single-use `model.request` approval after the budget
+  preflight and the `external_transmit` grant, and the answer is recorded as
+  the thread's next `seq` with rôle `agent`, which the existing read serves.
+  Every refusal is HTTP 200 with `reply_deferred: true` and a `reply_refusal`
+  naming the reason — `model_suggestion_no_provider`,
+  `conversation_model_not_chosen`, `conversation_model_unresolved`,
+  `approval_missing`, the three `consent_*` reasons and `model_answer_empty`.
+  Measured: the nine witnesses in `tests/test_conversation_reply.py` green,
+  and five mutations each reddening between one and four of them; the
+  two-model witness was added because the registry-resolves-first-entry
+  mutation had reddened none. The merge with #309 kept both features and the
+  shard costs were re-measured from its own run (200.9 s Ubuntu / 422.0 s
+  Windows per shard), which the coverage witnesses had reddened first
+  because the new test file had no runner-measured cost. What remains
+  unverified: no real model request (the service wires no transport, so the
+  main line refuses `model_suggestion_no_provider`), the exchange record's
+  usage fields are `Unknown` because the seam reports none, and deciding
+  which tenant may spend is a host's and recorded as the follow-up. The
+  record is `docs/acceptance/home-conversation-reply-backend-2026-12-14.md`.
+- **The refusal arm of the connected-strip fix reads computed display too**
+  (2026-12-14, PR #310 -> `cf8459b9`): `rehearse-lifecycle.mjs`'s refusal
+  arm already asserted the machine-readable `hidden`; it now also asserts
+  the computed `display` is not `none`, so an inline declaration cannot
+  defeat the diagnostic page the way one defeated the connected chip. That
+  makes four rehearsals reading the strip; the other three are #305's.
+  Measured: `shell` `pnpm test` 205 passed in 40.7 s, and the dev, live-guard
+  and packaged-shaped rehearsals each exit 0 with the expected
+  `hidden`/`display` pair; the mutation that restores the unconditional
+  inline `display:flex` reddened the unit witness. The connected window was
+  captured over CDP and read back as a picture — no chip at the bottom left —
+  and that screenshot is named in the external-path ledger. What remains
+  unverified: no CI run was started by this card, and it does not re-run the
+  packaged installer or the Python suite. The record is
+  `docs/acceptance/connected-strip-verification-supplement-2026-12-14.md`.
+- **The home composer asks for the reply's consent and draws the answer**
+  (2026-12-14, PR #312 -> `89c5a6c9`): the composer stops promising a later
+  reply; a send derives the approval (`POST /conversations/{id}/approval-use`,
+  whose `prompt` became optional and is filled from `agent_prompt`), asks
+  `POST /approvals`, takes the grant and presents the id with the turn; a
+  permitted reply is drawn as the agent's turn under the agent's name and a
+  refused one keeps the reader's row and says why in the interface's own
+  language, one sentence per documented reason. **A workspace with no
+  transmit grant is refused at the ask, and no turn is recorded** — an ask
+  the grant refuses is not an attempt. Measured: the derivation witness
+  `test_a_body_with_no_prompt_is_derived_from_the_conversation_itself` and
+  the page's mutation checks; the first run was red on two causes the record
+  names as its own mistakes — Han copied into the record's refusal table,
+  which the reference-exclusion gate refuses, and a `stage_name:
+  'conversation'` the revision plan does not carry — and `f73114a9` fixed
+  both; the second run was green and the third was green over the merged
+  `origin/main`. The shard costs were re-measured from the merge commit's own
+  run and every shard balances at 204.2 s / 423.8 s (this entry's merge
+  follows in the next one). The witness ledger `51abb4cc..89c5a6c9`: none
+  lost, one added. What remains unverified: no real model request — the
+  shipping service wires no transport, so a turn on the main line draws the
+  `model_suggestion_no_provider` refusal. The record is
+  `docs/acceptance/home-conversation-reply-frontend-2026-12-14.md`.
+- **The shard table is re-anchored to the reply card's merge** (2026-12-14,
+  PR #314 -> `88e6cd2f`): #312 changed `tests/test_conversation_reply.py`
+  and the Han pins, so the costs no longer described `main`. They are re-read
+  from the merge commit's own run (49262747564, at `89c5a6c9`) and every
+  shard balances at 204.2 s on Ubuntu and 423.8 s on Windows, ratio 1.000;
+  the three documents that print the evaluation job's cost carry the new
+  anchor and figures (`.github/CI.md`'s offline total 1633.1 s, the floor
+  sentence's `test_outsider_claim_count.py` at 89.38 s, the evaluation
+  plan's eight-shard wall clock). This is the same defect the two re-anchors
+  earlier today were, and it is the one a squash merge creates. Nothing
+  remains unverified: the numbers are a runner's, named at the commit `main`
+  keeps.
+- **The walk's exported drafts open in Word without a repair** (2026-12-14,
+  PR #313 -> `08b4fd93`): both `.docx` files the packaged app exported open in
+  Word 16.0 build 16.0.17932 on Windows 11, and Word leaves both unmodified —
+  `Saved = true` straight after the open, the observable that separates
+  "opened it" from "repaired it". The marked draft carries 9 revisions (5
+  insertions / 4 deletions) and 1 comment, the clean draft 7 (4 / 3) and 1
+  comment; both are one page and 43 words. The two text deliverables were
+  read as text: the response table carries one accepted opinion whose anchor
+  resolved, and the quality report says 1 of 1 approved edits was written
+  through the seam and no opinion is unresolved. The bytes are the last
+  take's, identified by size and SHA-256 against the walk's own log, and the
+  drafts hash the same in both takes. What remains unverified: the installer
+  is still unsigned, so SmartScreen is unmeasured; only this Word build was
+  tried, not macOS or an older Word; the screen capture caught another
+  window, so the evidence is Word's object model and its markup PDF export
+  rather than a photograph; and the earlier take's response table and
+  quality report were never written to disk. The record is
+  `docs/acceptance/word-open-2026-12-14.md`.
+- **The home's project cards are grouped under a per-workspace heading**
+  (2026-12-14, PR #315 -> `27b5eba9`): `HomeProjects` groups its filtered
+  cards by each card's own `workspace_id` and draws a heading per group; the
+  title comes from the design's `GET /workspaces` read (held in the Skills
+  context as `WorkspacesState`) and falls back to the id when the route is
+  not served, so today's one-workspace service draws one correctly named
+  group and a future titled group per workspace needs no frontend change. A
+  listed workspace with no project still draws its heading and its own empty
+  line, and no creation control is added (D1). Measured: three new witnesses
+  hold the grouping (list title, id fallback, empty listed workspace), each
+  mutation-checked; the Han totals/ceiling/class pins were re-measured for
+  the two new interface strings and the two moved ui-spec anchors
+  re-pointed. What remains unverified: the backend's `GET /workspaces` is
+  not served yet, so every group is titled by the id fallback on the main
+  line. The record is
+  `docs/acceptance/multi-project-home-frontend-2026-12-14.md`, and it names
+  the `GET /workspaces` contract the next card must serve.
 
 
 ## 2026-12-08 (the seam writes across runs, and the interface ships in an installer) — the gap was real and was closed the same day
@@ -514,7 +625,10 @@
   carried Chinese the registries had not measured, because the measurement
   was taken before they were added to the index — which the record names as
   a mistake the local run should have caught. What remains unverified: a
-  real conversation's composer reply, which the service defers.
+  real conversation's composer reply, which the service defers. **Answered
+  2026-12-14:** PR #308 -> `51abb4cc` answers the turn and PR #312 ->
+  `89c5a6c9` draws it under the composer; what stays unverified is a real
+  model request, because the shipping service wires no transport.
 - **The owner's answers of 2026-12-13 are recorded, and the pilot gate is
   closed as passed** (2026-12-13, PR #289 -> `3dd5273d`): the answers were
   given in the session's decision dialogs and cover the pilot verdict, the
@@ -599,6 +713,10 @@
   `Secure` / `HttpOnly` / `SameSite=Strict`; the local single-workspace mode
   is unchanged. Deferred: the richer multi-project home, hosted claim
   extraction (`claim_extraction_no_provider`) and the real deployment.
+  **Answered 2026-12-14:** the multi-project home is designed (PR #307 ->
+  `79c62d0f`) and its frontend half has landed — the cards grouped under a
+  per-workspace heading (PR #315 -> `27b5eba9`) — while the `GET /workspaces`
+  route it reads is still unserved.
   Witness ledger `46227028` -> `286d2c4a`: 35 added, none lost. The shard
   costs are re-measured from the main run after this merge.
 - **The model registry was walked on a live service** (2026-12-12, PR #277
