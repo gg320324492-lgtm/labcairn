@@ -193,7 +193,17 @@ commands.
   measurement.
 * **The whole suite was not run locally.** The files this work touches and the
   suites that read the changed surface were; the shard legs are the CI's.
-* **A batch has not been curated with these commands.** The runbook's flow is
+* **A batch has not been curated with these commands.
+
+**And one witness failed on Ubuntu and nowhere else.** On the second run
+(`49367240991`, head `5e52baa7`) `test_the_compare_command_will_not_guess_the_
+organization` was the only red leg's only failure: it looked for
+`--organization` inside the refusal's rendered panel, and Rich wrapped the
+panel at a break inside the option's name. This is the project's standing
+lesson — *length is not the test, where the wrap falls is* — and the witness
+now asks the command tree which options are required, which is the property
+it was ever about. The mutation that removes the requirement still turns it
+red. The runbook's flow is
   documented and the two reads exist; the first real batch is still the
   trial's.
 

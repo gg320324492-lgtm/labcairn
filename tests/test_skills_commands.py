@@ -396,6 +396,30 @@ def hosted_skill(env: StoreEnv, tmp_path: Path) -> Iterator[dict[str, Any]]:
     }
 
 
+def _required_options(*path: str) -> list[str]:
+    """The long options a command requires, read from the command tree.
+
+    **Why the tree and not the output.** ``run_cli`` pins ``COLUMNS`` so a
+    rendered table lays out the same way twice, but a *refusal* goes through
+    Rich's error panel, whose wrapping can put a line break inside an option
+    name. A witness that searched the panel for the name would fail on some
+    widths for a reason that has nothing to do with the property.
+    """
+    from typer.main import get_command
+
+    from labcairn.cli.commands import app
+
+    command: Any = get_command(app)
+    for name in path:
+        command = command.commands[name]
+    return sorted(
+        option
+        for parameter in command.params
+        if getattr(parameter, "required", False)
+        for option in getattr(parameter, "opts", ())
+    )
+
+
 def _compare(hosted: dict[str, Any], *extra: str) -> Any:
     return run_cli(
         "--workspace",
@@ -476,7 +500,11 @@ def test_the_compare_command_will_not_guess_the_organization(
     )
 
     assert result.returncode == 2, result.stdout
-    assert "--organization" in result.stderr
+    # **The property is read from the command tree, not from the error panel.**
+    # The CLI renders its refusals through Rich at a wrapped width, and a wrap
+    # that falls inside a phrase truncates it — so the option's name is asked
+    # of the parser that requires it rather than looked for in the panel.
+    assert "--organization" in _required_options("skills", "compare")
 
 
 def test_the_compare_command_renders_a_table_without_json(
