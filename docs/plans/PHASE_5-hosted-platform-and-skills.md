@@ -174,7 +174,22 @@ protection both proceed; the checklist is
 
 ## 5. What this plan does not claim
 
-- Nothing is implemented; these are workstreams and acceptance criteria.
-- The designs referenced (home workbench, networking) live on their own
-  branches/PRs until landed.
+- ~~Nothing is implemented; these are workstreams and acceptance criteria.~~
+  **Scope note, 2026-12-15.** That was true when the plan was written and it
+  is not true today. Accounts and sessions, the hosted alignment, the
+  service-side model registry, Skills (list, detail, archive, the frontend
+  version history and the download route `GET /skills/{skill_id}/download`),
+  the home workbench's conversation reply, workspaces and the
+  workspace-scoped reads, and the curation runbook's O1–O6 have all landed
+  in dated pieces. Each piece carries its own acceptance record under
+  `docs/acceptance/`, and `docs/handoff/CURRENT.md` dates them. The
+  measurements in this plan are unchanged; this note says only which of the
+  workstreams have since been crossed.
+- ~~The designs referenced (home workbench, networking) live on their own
+  branches/PRs until landed.~~ **Both are on `main` as of 2026-12-15:**
+  `docs/design/home-workbench-2026-12-13.md` (implemented in dated pieces,
+  including #315/#319/#325 for the multi-project home) and
+  `docs/design/networking-configuration-2026-12-10.md`. What is still not
+  done is the owner's deployment step, which
+  `docs/acceptance/hosted-alignment-2026-12-12.md` §5 keeps open.
 - The local-first product continues to work while the hosted work proceeds.
