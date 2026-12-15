@@ -123,6 +123,8 @@ export function Workbench(): JSX.Element {
   const [skillsNotice, setSkillsNotice] = useState<string | null>(null)
   /** The conversation the rail opened or the composer started, by id. */
   const [openedConversation, setOpenedConversation] = useState<string | null>(null)
+  /** The workspace the home has open; `null` is the first the list names. */
+  const [openWorkspace, setOpenWorkspace] = useState<string | null>(null)
   /** Moves whenever a conversation is opened or started, so the rail reads again. */
   const [conversationCycle, setConversationCycle] = useState(0)
   /** Where the Skills library leaves the way to put its own overlays away. */
@@ -165,26 +167,6 @@ export function Workbench(): JSX.Element {
     setSheetOpen(false)
     closeSkills.current?.()
     setSettingsOpen((current) => !current)
-  }, [])
-
-  const onEnterProject = useCallback((card: ProjectCard): void => {
-    const latest = card.latest_round
-    if (latest === null) {
-      // A project with no round has nothing to review yet: the import
-      // screen is where a version of it is brought in.
-      navigate('import')
-      return
-    }
-    // The frame addresses that project and version from here on, and the
-    // overlays and the conversation that belonged to the last one go.
-    closeSkills.current?.()
-    setOpenedConversation(null)
-    setEntered({
-      projectId: card.project_id,
-      versionId: latest.version_id,
-      createdAt: latest.created_at,
-    })
-    navigate('review')
   }, [])
 
   const onConversation = useCallback((conversationId: string): void => {
@@ -271,6 +253,44 @@ export function Workbench(): JSX.Element {
 
   const task = reads.state.data?.task ?? null
   const boundTaskId = reads.health.data?.task_id ?? null
+
+  /**
+   * Enter a project in the revision frame, bound to its workspace.
+   *
+   * **The binding is the workspace's current task (design §4.4).** A
+   * workspace row names the task its revision work is about; opening a
+   * project from workspace B selects B's task, so the frame's material
+   * reads are B's and a round cannot be reviewed against A's output. A
+   * workspace that names no task leaves the frame as it is — the design's
+   * own answer for a workspace whose revision work has not started. The
+   * selection is a service write, and the frame reads again from its
+   * answer rather than marking the task itself.
+   */
+  const onEnterProject = useCallback(
+    (card: ProjectCard, currentTask: string | null): void => {
+      const latest = card.latest_round
+      if (latest === null) {
+        // A project with no round has nothing to review yet: the import
+        // screen is where a version of it is brought in.
+        navigate('import')
+        return
+      }
+      // The frame addresses that project and version from here on, and the
+      // overlays and the conversation that belonged to the last one go.
+      closeSkills.current?.()
+      setOpenedConversation(null)
+      setEntered({
+        projectId: card.project_id,
+        versionId: latest.version_id,
+        createdAt: latest.created_at,
+      })
+      if (currentTask !== null && currentTask !== boundTaskId) {
+        onSelectTask(currentTask)
+      }
+      navigate('review')
+    },
+    [boundTaskId, onSelectTask],
+  )
   const openFact = standingFact(round.opinions.opinions, round.actions)
   // The rail's own reading of the round: the same opinions and the same
   // verdicts the switcher's fact is counted from, held as one object so the
@@ -300,6 +320,9 @@ export function Workbench(): JSX.Element {
         <HomeRail
           openedConversation={openedConversation}
           refresh={conversationCycle}
+          workspaceId={openWorkspace}
+          onSelectWorkspace={setOpenWorkspace}
+          onEnterProject={onEnterProject}
           onOpenConversation={setOpenedConversation}
           onNewProject={() => {
             onOpenScreen('import')
@@ -321,6 +344,7 @@ export function Workbench(): JSX.Element {
           onImport={() => {
             onOpenScreen('import')
           }}
+          openWorkspaceId={openWorkspace}
         />
       </div>
     </div>
@@ -355,6 +379,7 @@ export function Workbench(): JSX.Element {
     return (
       <SkillsProvider
         round={round}
+        workspaceId={openWorkspace}
         onReadFailed={(message) => {
           setSkillsNotice(message)
         }}
@@ -388,6 +413,7 @@ export function Workbench(): JSX.Element {
   return (
     <SkillsProvider
       round={round}
+      workspaceId={openWorkspace}
       onReadFailed={(message) => {
         setSkillsNotice(message)
       }}

@@ -46,9 +46,11 @@ import {
   archiveSkill,
   clearRoundSkill,
   downloadSkill,
+  firstWorkspaceId,
   listProjectCards,
   listSkills,
   listSkillVersions,
+  listWorkspaceProjectCards,
   listWorkspaces,
   readSkill,
   selectRoundSkill as writeRoundSkill,
@@ -108,6 +110,17 @@ export interface SkillsRound {
 interface SkillsProviderProps {
   /** The frame's round: what the pickers act on, and the way to read it again. */
   readonly round: SkillsRound
+  /**
+   * The workspace the home has open, or `null` for the first one the list
+   * names.
+   *
+   * The cards the home draws are that workspace's, read through the scoped
+   * route when the service serves it (design §4.2). The provider falls back
+   * to the unscoped read, and then to grouping every workspace's cards,
+   * when it does not — so a service without the route draws the page it
+   * drew before the workspace group existed.
+   */
+  readonly workspaceId?: string | null
   /** Tell the frame a list read failed; the frame's notice draws it. */
   readonly onReadFailed?: ((message: string) => void) | undefined
   /** A Skills overlay is opening: the frame puts its own overlays away. */
@@ -124,6 +137,7 @@ function isSessionRefusal(error: unknown): boolean {
 
 export function SkillsProvider({
   round,
+  workspaceId = null,
   onReadFailed,
   onOverlayOpen,
   closeRef,
@@ -249,11 +263,22 @@ export function SkillsProvider({
     }
   }, [selectedId, versionsCycle])
 
-  // The paper projects the rail and the composer draw.
+  // The workspace the home opens: the one the reader chose, or the first
+  // the list names. A list that was never served leaves it `null` and the
+  // home reads every workspace's cards, which is the one-workspace page.
+  const openWorkspace =
+    workspaceId ??
+    (workspacesRead.kind === 'ready' ? firstWorkspaceId(workspacesRead.workspaces) : null)
+
+  // The paper projects the rail and the composer draw: the open workspace's
+  // when the scoped route answers, and every workspace's when it does not.
+  // The scoped read falls back itself, so one effect covers both.
   useEffect(() => {
     if (!signedIn) return undefined
     let live = true
-    listProjectCards()
+    const read =
+      openWorkspace === null ? listProjectCards() : listWorkspaceProjectCards(openWorkspace)
+    read
       .then((papers) => {
         if (live) setPapersRead({ kind: 'ready', papers })
       })
@@ -263,7 +288,7 @@ export function SkillsProvider({
     return () => {
       live = false
     }
-  }, [signedIn, papersCycle])
+  }, [signedIn, papersCycle, openWorkspace])
 
   // The organization's workspaces, for the home's groups. The read is the
   // design's route and may not be served yet; a refusal leaves the state
