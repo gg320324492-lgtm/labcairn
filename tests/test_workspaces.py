@@ -221,9 +221,7 @@ def test_an_unnamed_selection_a_workspace_already_names_writes_no_other_row(
     )
     assert named.status_code == 200, named.text
 
-    unnamed = hosted.post(
-        "/task/select", {"task_id": hosted.first.task_id}, hosted.first.session
-    )
+    unnamed = hosted.post("/task/select", {"task_id": hosted.first.task_id}, hosted.first.session)
     assert unnamed.status_code == 200, unnamed.text
 
     rows = _listed(hosted, hosted.first.session)
