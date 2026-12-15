@@ -253,6 +253,14 @@ export interface FakeApiState {
    * that wants groups fills it.
    */
   workspaces: WorkspaceListed[]
+  /**
+   * Whether the service serves the workspace-scoped reads (design §4.2).
+   *
+   * The sibling backend card serves them; the fake refuses by default so
+   * the home's fallback to the store-wide reads is what every other test
+   * measures. A test that wants the scoped path turns this on.
+   */
+  workspaceScopesServed: boolean
   /** Whether the workspace configures a model a conversation can talk to. */
   agentConfiguration: AgentConfiguration
   /** The models the hosted registry holds, as `GET /models` serves them. */
@@ -1389,6 +1397,7 @@ export function initialState(): FakeApiState {
     skillVersions: skillVersionsFixture(),
     projectCards: projectCardsFixture(),
     workspaces: [],
+    workspaceScopesServed: false,
     agentConfiguration: {
       configured: true,
       provider: 'anthropic',
@@ -2442,6 +2451,56 @@ export class FakeApi {
         return jsonResponse(404, { reason: 'not_found', message: 'no route serves /workspaces' })
       }
       return jsonResponse(200, this.state.workspaces)
+    }
+
+    // The workspace-scoped reads (design §4.2). Served only where a test
+    // asks for them, because this branch's `main` does not serve the routes;
+    // the refusal below is what the home's fallback is written against.
+    if (method === 'GET' && path.startsWith('/workspaces/')) {
+      const scoped = /^\/workspaces\/([^/]+)\/(projects\/cards|projects|conversations)$/.exec(path)
+      const workspaceId = scoped === null ? null : decodeURIComponent(scoped[1] ?? '')
+      const known =
+        workspaceId !== null &&
+        this.state.workspaces.some((workspace) => workspace.workspace_id === workspaceId)
+      if (this.state.workspaceScopesServed && scoped !== null && known && workspaceId !== null) {
+        if (scoped[2] === 'projects/cards') {
+          return jsonResponse(
+            200,
+            this.state.projectCards.filter((card) => card.workspace_id === workspaceId),
+          )
+        }
+        if (scoped[2] === 'projects') {
+          return jsonResponse(
+            200,
+            this.state.projectCards
+              .filter((card) => card.workspace_id === workspaceId)
+              .map((card) => ({
+                project_id: card.project_id,
+                workspace_id: card.workspace_id,
+                subject_pseudonym: card.subject_pseudonym,
+                consent_ref: card.consent_ref,
+                created_at: card.created_at,
+                title: card.title,
+                title_source: card.title_source,
+              })),
+          )
+        }
+        const projects = new Set(
+          this.state.projectCards
+            .filter((card) => card.workspace_id === workspaceId)
+            .map((card) => card.project_id),
+        )
+        return jsonResponse(
+          200,
+          this.listTheConversations().filter((conversation) =>
+            projects.has(conversation.project_id),
+          ),
+        )
+      }
+      return jsonResponse(404, {
+        reason: 'not_found',
+        message: 'no route serves the workspace-scoped reads',
+      })
     }
 
     if (method === 'GET' && path === '/agent/configuration') {

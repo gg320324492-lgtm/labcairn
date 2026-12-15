@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccountsRoot } from '../accounts/AccountsRoot'
 import { api } from '../api/client'
-import type { ReviewRoundCurrent } from '../api/generated'
+import type { ProjectCard, ReviewRoundCurrent } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 import { forgetSessionToken } from '../api/session'
 import { ModelsProvider } from '../models/ModelsProvider'
@@ -32,6 +32,7 @@ import { HomeComposer } from '../skills/HomeComposer'
 import { SkillsProvider } from '../skills/SkillsProvider'
 import type { SkillsRound } from '../skills/SkillsProvider'
 import { FAKE_TOKEN, FakeApi, SECOND_PROJECT_ID } from '../test/fakeApi'
+import { FIXTURE_PROJECT_ID } from '../views/deliveryFixture'
 import type { RoundCurrentData } from '../views/rounds'
 import { HomeRail } from './HomeRail'
 import { TEXT } from './strings'
@@ -84,13 +85,22 @@ interface Presses {
   readonly newProject: () => void
   readonly learning: () => void
   readonly settings: () => void
+  readonly selectWorkspace?: (workspaceId: string) => void
+  readonly enterProject?: (card: ProjectCard, currentTask: string | null) => void
 }
 
 /** The rail and the composer, sharing the conversation that is open. */
-function RailHarness({ newProject, learning, settings }: Presses): JSX.Element {
+function RailHarness({
+  newProject,
+  learning,
+  settings,
+  selectWorkspace = () => {},
+  enterProject = () => {},
+}: Presses): JSX.Element {
   const round = useTestRound()
   const [opened, setOpened] = useState<string | null>(null)
   const [cycle, setCycle] = useState(0)
+  const [workspace, setWorkspace] = useState<string | null>(null)
   return (
     <AccountsRoot>
       <SkillsProvider round={round}>
@@ -98,6 +108,12 @@ function RailHarness({ newProject, learning, settings }: Presses): JSX.Element {
           <HomeRail
             openedConversation={opened}
             refresh={cycle}
+            workspaceId={workspace}
+            onSelectWorkspace={(workspaceId) => {
+              setWorkspace(workspaceId)
+              selectWorkspace(workspaceId)
+            }}
+            onEnterProject={enterProject}
             onOpenConversation={setOpened}
             onNewProject={newProject}
             onOpenLearning={learning}
@@ -153,10 +169,10 @@ describe('the home rail', () => {
     fireEvent.click(newProject)
     expect(pressed).toEqual(['new'])
 
-    // The projects are the cards the service names, and the one the frame's
-    // round is about is the marked one.
+    // The projects are the cards the service names, drawn as links, and the
+    // one the frame's round is about is the marked one.
     const projects = await waitFor(() => {
-      const rows = within(sectionOf(TEXT.home.projects)).getAllByRole('listitem')
+      const rows = within(sectionOf(TEXT.home.projects)).getAllByRole('link')
       expect(rows).toHaveLength(fake.state.projectCards.length)
       return rows
     })
@@ -256,5 +272,119 @@ describe('the home rail', () => {
     })
     expect(conversations[0]).toHaveTextContent('Why is the core dated to 1487?')
     expect(conversations[0]).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('draws the workspaces with their project counts, marks the open one, and reports the one pressed', async () => {
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 2,
+      },
+      {
+        workspace_id: 'ws-second',
+        title: 'Second studies',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 1,
+      },
+    ]
+    const selected: string[] = []
+    render(
+      <RailHarness
+        newProject={() => {}}
+        learning={() => {}}
+        settings={() => {}}
+        selectWorkspace={(workspaceId) => selected.push(workspaceId)}
+      />,
+    )
+
+    const rows = await waitFor(() => {
+      const found = within(sectionOf(TEXT.home.workspace)).getAllByRole('button')
+      expect(found).toHaveLength(2)
+      return found
+    })
+    // Each row is its title and the number of projects the list counts.
+    expect(rows[0]).toHaveTextContent('Core studies')
+    expect(rows[0]).toHaveTextContent('2')
+    expect(rows[1]).toHaveTextContent('Second studies')
+    // The first listed workspace is the open one until the reader chooses.
+    expect(rows[0]).toHaveAttribute('aria-current', 'true')
+    expect(rows[1]).not.toHaveAttribute('aria-current')
+
+    fireEvent.click(rows[1] as HTMLElement)
+    expect(selected).toEqual(['ws-second'])
+  })
+
+  it('offers each project as a link that enters it with its workspace’s current task', async () => {
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 2,
+        current_task_id: 'task-ws-core',
+      },
+    ]
+    const entered: Array<[string, string | null]> = []
+    render(
+      <RailHarness
+        newProject={() => {}}
+        learning={() => {}}
+        settings={() => {}}
+        enterProject={(card, currentTask) => entered.push([card.project_id, currentTask])}
+      />,
+    )
+
+    const links = await waitFor(() => {
+      const found = within(sectionOf(TEXT.home.projects)).getAllByRole('link')
+      expect(found).toHaveLength(fake.state.projectCards.length)
+      return found
+    })
+    // The row is a link, not a row that only looks like one (design §5.3).
+    expect(links[0]?.tagName).toBe('A')
+    fireEvent.click(links[0] as HTMLElement)
+    expect(entered).toEqual([[FIXTURE_PROJECT_ID, 'task-ws-core']])
+  })
+
+  it('asks for the open workspace’s conversations through the scoped read when the service serves it', async () => {
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 2,
+      },
+      {
+        workspace_id: 'ws-second',
+        title: 'Second studies',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 1,
+      },
+    ]
+    fake.state.workspaceScopesServed = true
+    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+
+    const rows = await waitFor(() => {
+      const found = within(sectionOf(TEXT.home.workspace)).getAllByRole('button')
+      expect(found).toHaveLength(2)
+      return found
+    })
+    await waitFor(() => {
+      expect(
+        fake.requests.some((request) => request.url.endsWith('/workspaces/ws-core/conversations')),
+      ).toBe(true)
+    })
+
+    // Selecting the other workspace re-reads that workspace's conversations
+    // rather than the store-wide list.
+    fireEvent.click(rows[1] as HTMLElement)
+    await waitFor(() => {
+      expect(
+        fake.requests.some((request) =>
+          request.url.endsWith('/workspaces/ws-second/conversations'),
+        ),
+      ).toBe(true)
+    })
   })
 })

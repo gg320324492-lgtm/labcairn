@@ -355,6 +355,63 @@ describe('the workspace groups (design D6)', () => {
     expect(within(first).queryByRole('heading', { name: 'A paper with no round yet' })).toBeNull()
   })
 
+  it('reads the open workspace’s cards through the scoped route, and re-reads them when the reader chooses another', async () => {
+    // The scoped reads are the sibling backend card's; this branch's service
+    // does not serve them, so the fake serves them only when asked.
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 2,
+      },
+      {
+        workspace_id: 'ws-second',
+        title: 'Second studies',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 1,
+      },
+    ]
+    fake.state.workspaceScopesServed = true
+    const fixtures = projectCardsFixture()
+    fake.state.projectCards = fixtures.map((card) =>
+      card.project_id === THIRD_PROJECT_ID ? { ...card, workspace_id: 'ws-second' } : card,
+    )
+    render(<App />)
+
+    await waitFor(() => {
+      expect(
+        fake.requests.some((request) => request.url.endsWith('/workspaces/ws-core/projects/cards')),
+      ).toBe(true)
+    })
+    await waitFor(() => {
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+    })
+
+    const rail = (await screen.findByRole('heading', { name: TEXT.home.workspace })).closest(
+      'section',
+    )
+    if (rail === null) throw new Error('the workspace group is in no section')
+    fireEvent.click(within(rail).getByRole('button', { name: /Second studies/ }))
+
+    await waitFor(() => {
+      expect(
+        fake.requests.some((request) =>
+          request.url.endsWith('/workspaces/ws-second/projects/cards'),
+        ),
+      ).toBe(true)
+    })
+    await waitFor(() => {
+      const articles = screen.getAllByRole('article')
+      expect(articles).toHaveLength(1)
+      expect(
+        within(articles[0] as HTMLElement).getByRole('heading', {
+          name: 'A paper with no round yet',
+        }),
+      ).toBeInTheDocument()
+    })
+  })
+
   it('falls back to one group named by the cards’ workspace_id when the list is absent', async () => {
     // The route is not served (`state.workspaces` is empty), so the home has
     // no list. Every fixture card is `ws-core`, so there is one group, its
@@ -425,11 +482,66 @@ describe("a card's way in", () => {
     window.location.hash = '#/manuscripts'
     await waitFor(() => {
       const marked = screen
-        .getAllByRole('listitem')
+        .getAllByRole('link')
         .filter((item) => item.getAttribute('aria-current') === 'true')
       expect(marked).toHaveLength(1)
       expect(marked[0]).toHaveTextContent('A second paper the mentor marked up')
     })
+  })
+
+  it('binds the revision frame to the current task its workspace names', async () => {
+    // Design §4.4: the workspace row names its current task, and entering a
+    // project from that workspace selects it, so the frame's material reads
+    // are that workspace's.
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 3,
+        current_task_id: 'task-ws-core',
+      },
+    ]
+    render(<App />)
+
+    const second = await cardNamed('A second paper the mentor marked up')
+    fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
+
+    await waitFor(() => {
+      expect(
+        fake.requests.some(
+          (request) =>
+            request.method === 'POST' &&
+            request.url.replace(/^\/api/, '') === API_PATHS.taskSelect &&
+            (request.body ?? '').includes('task-ws-core'),
+        ),
+      ).toBe(true)
+    })
+  })
+
+  it('leaves the selection alone when the workspace names no current task', async () => {
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 3,
+      },
+    ]
+    render(<App />)
+
+    const second = await cardNamed('A second paper the mentor marked up')
+    fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/review')
+    })
+    expect(
+      fake.requests.some(
+        (request) =>
+          request.method === 'POST' && request.url.replace(/^\/api/, '') === API_PATHS.taskSelect,
+      ),
+    ).toBe(false)
   })
 
   it('goes to the import screen for a project with no round', async () => {

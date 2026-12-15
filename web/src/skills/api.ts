@@ -35,6 +35,7 @@ import type {
   ConversationStarted,
   ConversationStartBody,
   ConversationTurn,
+  PaperProjectListed,
   ProjectCard,
   RoundSkillBody,
   RoundSkillSelection,
@@ -75,6 +76,34 @@ export interface WorkspaceListed {
   readonly title: string
   readonly created_at: string
   readonly project_count: number
+  /**
+   * The task this workspace's revision work is bound to, or `null`.
+   *
+   * **Design §4.4 names it; no route serves it yet.** The selection moves
+   * from the organization's file to the workspace row
+   * (`current_task_id`, nullable), and the revision frame binds through it:
+   * a project entered from workspace B selects B's task, so the frame reads
+   * B's material. The backend card has not moved the selection, so the
+   * field is optional here and an answer without it leaves the frame as it
+   * is. A fixture in the web tests supplies it until the route does.
+   */
+  readonly current_task_id?: string | null
+}
+
+/** The workspace a home should open when the reader has not chosen one. */
+export function firstWorkspaceId(workspaces: readonly WorkspaceListed[]): string | null {
+  return workspaces[0]?.workspace_id ?? null
+}
+
+/** The task a workspace names as current, or `null` when it names none. */
+export function currentTaskOf(
+  workspaces: readonly WorkspaceListed[],
+  workspaceId: string | null,
+): string | null {
+  if (workspaceId === null) return null
+  return (
+    workspaces.find((workspace) => workspace.workspace_id === workspaceId)?.current_task_id ?? null
+  )
 }
 
 /** What a refusal body can carry: the API's field and the account service's. */
@@ -268,6 +297,52 @@ export async function listProjectCards(): Promise<ProjectCard[]> {
  */
 export async function listWorkspaces(): Promise<WorkspaceListed[]> {
   return read<WorkspaceListed[]>(await signedInFetch('GET', API_PATHS.workspaces))
+}
+
+/**
+ * The per-workspace reads the home's open workspace and the revision frame
+ * bind through (design §4.2, §4.4).
+ *
+ * **These are the backend card's routes, and they are served.** The sibling
+ * card landed `GET /workspaces/{id}/projects/cards`, `/projects` and
+ * `/conversations`, answering exactly what the unscoped reads answer,
+ * narrowed to one workspace (design §4.2). The frontend asks for them where
+ * the design says the home reads one workspace, and still falls back to the
+ * unscoped read when the route refuses, so a service that serves no scoped
+ * read draws the page it drew before them.
+ */
+async function workspaceRead<T>(
+  workspaceId: string,
+  tail: string,
+  fallback: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await read<T>(
+      await signedInFetch('GET', `/workspaces/${encodeURIComponent(workspaceId)}/${tail}`),
+    )
+  } catch {
+    return fallback()
+  }
+}
+
+/** One workspace's project cards, oldest first, the home's own shape. */
+export async function listWorkspaceProjectCards(workspaceId: string): Promise<ProjectCard[]> {
+  return workspaceRead(workspaceId, 'projects/cards', listProjectCards)
+}
+
+/** One workspace's project addresses, oldest first. The home draws cards,
+ * and reads this one only when a surface needs the bare addresses. */
+export async function listWorkspaceProjects(workspaceId: string): Promise<PaperProjectListed[]> {
+  return workspaceRead(workspaceId, 'projects', async () =>
+    read<PaperProjectListed[]>(await signedInFetch('GET', '/projects')),
+  )
+}
+
+/** One workspace's conversations, newest first. */
+export async function listWorkspaceConversations(
+  workspaceId: string,
+): Promise<ConversationListed[]> {
+  return workspaceRead(workspaceId, 'conversations', listConversations)
 }
 
 /** Whether the workspace configures a model a conversation can talk to. */

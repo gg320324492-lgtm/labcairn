@@ -36,6 +36,7 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import type { ProjectCard } from '../api/generated'
+import { currentTaskOf } from '../skills/api'
 import type { WorkspaceListed } from '../skills/api'
 import { useSkills } from '../skills/SkillsContext'
 import { cx } from './classNames'
@@ -64,10 +65,13 @@ function day(when: string): string {
 /** One project as a card. */
 function ProjectView({
   card,
+  workspaceList,
   onEnter,
 }: {
   readonly card: ProjectCard
-  readonly onEnter: (card: ProjectCard) => void
+  /** The workspace list the card's current task is read from (design §4.4). */
+  readonly workspaceList: readonly WorkspaceListed[]
+  readonly onEnter: (card: ProjectCard, currentTask: string | null) => void
 }): JSX.Element {
   const state = stateOf(card)
   const latest = card.latest_round
@@ -103,7 +107,7 @@ function ProjectView({
         type="button"
         className="home-project__open"
         onClick={() => {
-          onEnter(card)
+          onEnter(card, currentTaskOf(workspaceList, card.workspace_id))
         }}
       >
         {TEXT.home.enterProject}
@@ -192,19 +196,30 @@ function groupByWorkspace(
 interface HomeProjectsProps {
   /** A prompt was pressed: its sentence goes into the composer. */
   readonly onPrompt: (sentence: string) => void
-  /** A card's way in was pressed. */
-  readonly onEnter: (card: ProjectCard) => void
+  /**
+   * A card's way in was pressed: open that project's round in the revision
+   * frame, bound to the task its workspace names as current.
+   */
+  readonly onEnter: (card: ProjectCard, currentTask: string | null) => void
   /** The empty state's way in was pressed: the import screen opens. */
   readonly onImport: () => void
+  /** The workspace the home has open: its group is the marked one. */
+  readonly openWorkspaceId?: string | null
 }
 
-export function HomeProjects({ onPrompt, onEnter, onImport }: HomeProjectsProps): JSX.Element {
+export function HomeProjects({
+  onPrompt,
+  onEnter,
+  onImport,
+  openWorkspaceId = null,
+}: HomeProjectsProps): JSX.Element {
   const { papers, workspaces, signedIn } = useSkills()
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all')
   const projects = papers.kind === 'ready' ? papers.papers : []
   const listed = workspaces.kind === 'ready' ? workspaces.workspaces : []
   const visible = projects.filter((card) => filter === 'all' || stateOf(card) === filter)
   const groups = groupByWorkspace(visible, listed)
+  const open = openWorkspaceId ?? listed[0]?.workspace_id ?? null
 
   return (
     <>
@@ -249,7 +264,11 @@ export function HomeProjects({ onPrompt, onEnter, onImport }: HomeProjectsProps)
         <p className="home-projects__hint">{TEXT.home.projectsEmpty}</p>
       ) : (
         groups.map((group) => (
-          <section key={group.workspaceId} className="home-workspace">
+          <section
+            key={group.workspaceId}
+            className="home-workspace"
+            aria-current={group.workspaceId === open ? 'true' : undefined}
+          >
             <h4
               className="home-workspace__title"
               aria-label={TEXT.home.workspaceTitle(group.title)}
@@ -261,7 +280,12 @@ export function HomeProjects({ onPrompt, onEnter, onImport }: HomeProjectsProps)
             ) : (
               <div className="home-projects stagger">
                 {group.cards.map((card) => (
-                  <ProjectView key={card.project_id} card={card} onEnter={onEnter} />
+                  <ProjectView
+                    key={card.project_id}
+                    card={card}
+                    workspaceList={listed}
+                    onEnter={onEnter}
+                  />
                 ))}
               </div>
             )}

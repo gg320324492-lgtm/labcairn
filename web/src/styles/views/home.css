@@ -172,6 +172,24 @@
   white-space: nowrap;
 }
 
+.home-rail__count {
+  margin-left: auto;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-fine);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-rail__row:link,
+.home-rail__row:visited {
+  color: var(--accounts-ink-2);
+  text-decoration: none;
+}
+
+.home-rail__row--active:link,
+.home-rail__row--active:visited {
+  color: var(--accounts-accent-ink);
+}
+
 .home-rail__foot {
   display: flex;
   flex-direction: column;

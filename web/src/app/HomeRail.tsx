@@ -12,15 +12,22 @@
  * **Everything drawn here is the service's answer.** The projects are the
  * paper projects `GET /projects/cards` names — the same read the composer's
  * project line uses — and the row of the frame's current round is the one
- * marked. The conversations are `GET /conversations`, narrowed to the
+ * marked. The conversations are the open workspace's, read through
+ * `GET /workspaces/{id}/conversations` when the service serves it and
+ * through `GET /conversations` when it does not, then narrowed to the
  * frame's current project, because a conversation belongs to one project;
  * pressing one opens it in the composer, which reads its turns.
  *
- * **The projects are a list, not links.** The service has no route that
- * selects a project: the frame's round is the newest one the service names.
- * A row that looked like a link and moved nothing would be a promise the
- * service does not keep, so the rows are drawn as rows and the current one
- * carries `aria-current`.
+ * **The workspaces are rows, and the projects are links.** The workspace
+ * group is design §5.1's: each workspace is a row with its title and the
+ * number of projects it holds, the open one carrying `aria-current`;
+ * selecting one re-reads the home through that workspace's conversations
+ * and, when the service serves the scoped route, its cards. The project
+ * rows are links now that there is a way into a project: pressing one opens
+ * that project's newest round in the revision frame, through the frame's
+ * own `onEnterProject`, which also binds the frame to the workspace's
+ * current task (§4.4). A row whose project has no round opens the import
+ * screen, exactly as the card's way in does.
  *
  * **What the two entries at the foot do is the frame's.** The new-project
  * button goes to the import screen, where a manuscript becomes a project;
@@ -32,8 +39,13 @@ import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
-import type { ConversationListed } from '../api/generated'
-import { listConversations } from '../skills/api'
+import type { ConversationListed, ProjectCard } from '../api/generated'
+import {
+  currentTaskOf,
+  firstWorkspaceId,
+  listConversations,
+  listWorkspaceConversations,
+} from '../skills/api'
 import { SkillsSidebar } from '../skills/SkillsSidebar'
 import { useSkills } from '../skills/SkillsContext'
 import { cx } from './classNames'
@@ -44,6 +56,14 @@ interface HomeRailProps {
   readonly openedConversation: string | null
   /** Changes whenever a conversation is opened or started, so the list is read again. */
   readonly refresh: number
+  /** The workspace the home has open, or `null` for the first one listed. */
+  readonly workspaceId: string | null
+  readonly onSelectWorkspace: (workspaceId: string) => void
+  /**
+   * Enter a project in the revision frame, bound to the task its workspace
+   * names as current (or `null` when it names none).
+   */
+  readonly onEnterProject: (card: ProjectCard, currentTask: string | null) => void
   readonly onOpenConversation: (conversationId: string) => void
   readonly onNewProject: () => void
   readonly onOpenLearning: () => void
@@ -53,21 +73,30 @@ interface HomeRailProps {
 export function HomeRail({
   openedConversation,
   refresh,
+  workspaceId,
+  onSelectWorkspace,
+  onEnterProject,
   onOpenConversation,
   onNewProject,
   onOpenLearning,
   onOpenSettings,
 }: HomeRailProps): JSX.Element {
-  const { signedIn, papers, round } = useSkills()
+  const { signedIn, papers, workspaces, round } = useSkills()
   const [conversations, setConversations] = useState<readonly ConversationListed[]>([])
   const projectId = round?.projectId ?? null
+  const workspaceList = workspaces.kind === 'ready' ? workspaces.workspaces : []
+  const openWorkspace = workspaceId ?? firstWorkspaceId(workspaceList)
 
-  // The workspace's conversations. A read that fails leaves the rail as it
-  // was — an empty list — because the frame's own notice carries failures.
+  // The open workspace's conversations, read through the scoped route when
+  // the service serves it and through the store-wide one when it does not.
+  // A read that fails leaves the rail as it was — an empty list — because
+  // the frame's own notice carries failures.
   useEffect(() => {
     if (!signedIn) return undefined
     let live = true
-    listConversations()
+    const read =
+      openWorkspace === null ? listConversations() : listWorkspaceConversations(openWorkspace)
+    read
       .then((answer) => {
         if (live) setConversations(answer)
       })
@@ -77,7 +106,7 @@ export function HomeRail({
     return () => {
       live = false
     }
-  }, [signedIn, refresh])
+  }, [signedIn, refresh, openWorkspace])
 
   const projects = papers.kind === 'ready' ? papers.papers : []
   // A conversation is named by a read that needs a session, so a rail whose
@@ -99,19 +128,52 @@ export function HomeRail({
         {TEXT.home.newProject}
       </button>
 
+      {workspaceList.length === 0 ? null : (
+        <section>
+          <h2 className="home-rail__title">{TEXT.home.workspace}</h2>
+          <ul className="home-rail__nav">
+            {workspaceList.map((workspace) => {
+              const active = workspace.workspace_id === openWorkspace
+              return (
+                <li key={workspace.workspace_id}>
+                  <button
+                    type="button"
+                    className={cx('home-rail__row', active && 'home-rail__row--active')}
+                    aria-current={active ? 'true' : undefined}
+                    onClick={() => {
+                      onSelectWorkspace(workspace.workspace_id)
+                    }}
+                  >
+                    <Icon name="folder" />
+                    <span className="home-rail__name">{workspace.title}</span>
+                    <span className="home-rail__count">{workspace.project_count}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
       <section>
         <h2 className="home-rail__title">{TEXT.home.projects}</h2>
         <ul className="home-rail__nav">
           {projects.map((card) => {
             const active = card.project_id === projectId
             return (
-              <li
-                key={card.project_id}
-                className={cx('home-rail__item', active && 'home-rail__item--active')}
-                aria-current={active ? 'true' : undefined}
-              >
-                <Icon name="file" />
-                <span className="home-rail__name">{card.title ?? card.subject_pseudonym}</span>
+              <li key={card.project_id}>
+                <a
+                  href={card.latest_round === null ? '#/import' : '#/review'}
+                  className={cx('home-rail__row', active && 'home-rail__row--active')}
+                  aria-current={active ? 'true' : undefined}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    onEnterProject(card, currentTaskOf(workspaceList, card.workspace_id))
+                  }}
+                >
+                  <Icon name="file" />
+                  <span className="home-rail__name">{card.title ?? card.subject_pseudonym}</span>
+                </a>
               </li>
             )
           })}

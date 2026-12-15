@@ -72,6 +72,12 @@ const SHAPES = {
     </>
   ),
   chat: <path d="M4 5h12v8.5H9l-3.5 3v-3H4z" />,
+  folder: (
+    <>
+      <path d="M3.5 6.5h5l1.5 2h6.5v7H3.5z" />
+      <path d="M3.5 6.5V4.8h4.2l1.3 1.7" />
+    </>
+  ),
   half: (
     <>
       <circle cx="10" cy="10" r="6.5" />
