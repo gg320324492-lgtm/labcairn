@@ -550,8 +550,11 @@ describe("a card's way in", () => {
     const third = await cardNamed('A paper with no round yet')
     fireEvent.click(within(third).getByRole('button', { name: TEXT.home.enterProject }))
 
+    // The import screen the project has no round on opens in the project's
+    // own workspace, carried in the address, so the reader brings the
+    // version in where the project lives rather than wherever they were.
     await waitFor(() => {
-      expect(window.location.hash).toBe('#/import')
+      expect(window.location.hash).toBe('#/import?workspace=ws-core')
     })
     expect(
       fake.requests.some((request) => request.url.includes(`project_id=${THIRD_PROJECT_ID}`)),

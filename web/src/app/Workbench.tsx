@@ -73,7 +73,7 @@ import { StepsView } from '../views/StepsView'
 import { VersionSelect } from '../views/VersionSelect'
 import type { WorkbenchPhase } from '../views/stageFeedback'
 import { RecordSheet } from './RecordSheet'
-import { navigate, phaseScreen, useScreen } from './router'
+import { navigate, phaseScreen, useScreen, useWorkspace } from './router'
 import type { Screen } from './router'
 import { SettingsPopover } from './SettingsPopover'
 import { standingFact } from './opinionStanding'
@@ -123,8 +123,17 @@ export function Workbench(): JSX.Element {
   const [skillsNotice, setSkillsNotice] = useState<string | null>(null)
   /** The conversation the rail opened or the composer started, by id. */
   const [openedConversation, setOpenedConversation] = useState<string | null>(null)
-  /** The workspace the home has open; `null` is the first the list names. */
-  const [openWorkspace, setOpenWorkspace] = useState<string | null>(null)
+  /**
+   * The workspace the home has open; `null` is the first the list names.
+   *
+   * **It is the address's, not this page's.** The selected workspace is in
+   * the hash (`#/?workspace=…`), so a reload, a bookmark and the import
+   * handoff all keep it, and there is one source of truth for which
+   * workspace the home is on. `selectWorkspace` moves the hash; the screens
+   * fall back to the organization's default when the id names no listed
+   * workspace.
+   */
+  const openWorkspace = useWorkspace()
   /** Moves whenever a conversation is opened or started, so the rail reads again. */
   const [conversationCycle, setConversationCycle] = useState(0)
   /** Where the Skills library leaves the way to put its own overlays away. */
@@ -146,8 +155,23 @@ export function Workbench(): JSX.Element {
     navigate(phaseScreen(phase))
   }, [])
 
-  const onOpenScreen = useCallback((next: Screen): void => {
-    navigate(next)
+  /**
+   * Go to a screen, carrying the open workspace across the import handoff.
+   *
+   * **The new-project button opens the import screen in the workspace the
+   * reader chose.** The import screen is where material is brought in, and
+   * a reader who leaves it should land back on the workspace they started
+   * from; the learning workspace is its own, so it carries nothing.
+   */
+  const onOpenScreen = useCallback(
+    (next: Screen): void => {
+      navigate(next, next === 'learning' ? null : openWorkspace)
+    },
+    [openWorkspace],
+  )
+
+  const onSelectWorkspace = useCallback((workspaceId: string): void => {
+    navigate('home', workspaceId)
   }, [])
 
   const onOpenApply = useCallback((): void => {
@@ -271,8 +295,9 @@ export function Workbench(): JSX.Element {
       const latest = card.latest_round
       if (latest === null) {
         // A project with no round has nothing to review yet: the import
-        // screen is where a version of it is brought in.
-        navigate('import')
+        // screen is where a version of it is brought in — in the workspace
+        // the project belongs to, carried in the address.
+        navigate('import', card.workspace_id)
         return
       }
       // The frame addresses that project and version from here on, and the
@@ -321,7 +346,7 @@ export function Workbench(): JSX.Element {
           openedConversation={openedConversation}
           refresh={conversationCycle}
           workspaceId={openWorkspace}
-          onSelectWorkspace={setOpenWorkspace}
+          onSelectWorkspace={onSelectWorkspace}
           onEnterProject={onEnterProject}
           onOpenConversation={setOpenedConversation}
           onNewProject={() => {

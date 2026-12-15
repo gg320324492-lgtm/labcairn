@@ -46,7 +46,7 @@ import {
   archiveSkill,
   clearRoundSkill,
   downloadSkill,
-  firstWorkspaceId,
+  resolveWorkspaceId,
   listProjectCards,
   listSkills,
   listSkillVersions,
@@ -267,8 +267,9 @@ export function SkillsProvider({
   // the list names. A list that was never served leaves it `null` and the
   // home reads every workspace's cards, which is the one-workspace page.
   const openWorkspace =
-    workspaceId ??
-    (workspacesRead.kind === 'ready' ? firstWorkspaceId(workspacesRead.workspaces) : null)
+    workspacesRead.kind === 'ready'
+      ? resolveWorkspaceId(workspacesRead.workspaces, workspaceId)
+      : workspaceId
 
   // The paper projects the rail and the composer draw: the open workspace's
   // when the scoped route answers, and every workspace's when it does not.

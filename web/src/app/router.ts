@@ -58,6 +58,48 @@ export const SCREEN_HASHES: Readonly<Record<Screen, string>> = {
 /** The prefix every multi-source view's address begins with. */
 const LEARNING_PREFIX = `${SCREEN_HASHES.learning}/`
 
+/** The key the open workspace is carried under in an address. */
+export const WORKSPACE_PARAM = 'workspace'
+
+/**
+ * The part of an address before any query.
+ *
+ * **A workspace is a property of the screen, not a screen of its own.** The
+ * home carries the workspace it has open in the address (`#/?workspace=…`,
+ * design §4.1), and the import screen carries it across the handoff so the
+ * reader comes back to the same one. The route is the part before the `?`,
+ * so every lookup of a screen or a view reads the route alone.
+ */
+function routeOf(hash: string): string {
+  const at = hash.indexOf('?')
+  return at < 0 ? hash : hash.slice(0, at)
+}
+
+/**
+ * The workspace an address names, or `null` when it names none.
+ *
+ * **The id is read from the address, and resolved against the list.** An
+ * organization's workspaces are the service's answer, so this function only
+ * parses; the screens fall back to the organization's default when the id
+ * names no listed workspace, which is how a stale bookmark lands where a
+ * stale screen hash already lands.
+ */
+export function workspaceFromHash(hash: string): string | null {
+  const at = hash.indexOf('?')
+  if (at < 0) return null
+  const named = new URLSearchParams(hash.slice(at + 1)).get(WORKSPACE_PARAM)
+  return named === null || named === '' ? null : named
+}
+
+/** The address of a screen, under a workspace when one is named. */
+export function screenHash(screen: Screen, workspaceId?: string | null): string {
+  if (workspaceId === undefined || workspaceId === null) {
+    return SCREEN_HASHES[screen]
+  }
+  const query = new URLSearchParams({ [WORKSPACE_PARAM]: workspaceId })
+  return `${SCREEN_HASHES[screen]}?${query.toString()}`
+}
+
 /**
  * The views the multi-source workspace draws, in the order its navigation
  * lists them. The first one is what the workspace opens on.
@@ -86,14 +128,15 @@ export const LEARNING_HASHES: Readonly<Record<LearningView, string>> = {
  * lands on the manuscript list as it always did.
  */
 export function screenFromHash(hash: string): Screen {
-  const named = SCREENS.find((screen) => SCREEN_HASHES[screen] === hash)
+  const route = routeOf(hash)
+  const named = SCREENS.find((screen) => SCREEN_HASHES[screen] === route)
   if (named !== undefined) {
     return named
   }
-  if (hash.startsWith(LEARNING_PREFIX)) {
+  if (route.startsWith(LEARNING_PREFIX)) {
     return 'learning'
   }
-  return hash === '' ? 'home' : 'manuscripts'
+  return route === '' ? 'home' : 'manuscripts'
 }
 
 /**
@@ -105,7 +148,8 @@ export function screenFromHash(hash: string): Screen {
  * workspace gets the workspace.
  */
 export function learningViewFromHash(hash: string): LearningView {
-  return LEARNING_VIEWS.find((view) => LEARNING_HASHES[view] === hash) ?? 'trajectory'
+  const route = routeOf(hash)
+  return LEARNING_VIEWS.find((view) => LEARNING_HASHES[view] === route) ?? 'trajectory'
 }
 
 /**
@@ -131,8 +175,8 @@ export function phaseScreen(phase: WorkbenchPhase): Screen {
 }
 
 /** Go to a screen. The hash is the record; nothing else is kept. */
-export function navigate(screen: Screen): void {
-  window.location.hash = SCREEN_HASHES[screen]
+export function navigate(screen: Screen, workspaceId?: string | null): void {
+  window.location.hash = screenHash(screen, workspaceId)
 }
 
 /** Go to a view of the multi-source workspace. The hash is the record. */
@@ -166,4 +210,14 @@ function learningSnapshot(): LearningView {
 /** The multi-source view the page's hash names, read again on every change. */
 export function useLearningView(): LearningView {
   return useSyncExternalStore(subscribe, learningSnapshot, learningSnapshot)
+}
+
+/** What the hash says about the open workspace now. */
+function workspaceSnapshot(): string | null {
+  return workspaceFromHash(window.location.hash)
+}
+
+/** The workspace the page's hash names, read again on every change. */
+export function useWorkspace(): string | null {
+  return useSyncExternalStore(subscribe, workspaceSnapshot, workspaceSnapshot)
 }
