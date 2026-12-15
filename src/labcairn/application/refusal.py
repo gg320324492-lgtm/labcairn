@@ -309,6 +309,13 @@ class ApplicationRefusal(StrEnum):
     PAPER_VERSION_NOT_FOUND = "paper_version_not_found"
     #: The store holds no edge with that id.
     PAPER_EDGE_NOT_FOUND = "paper_edge_not_found"
+    # -- the multi-project home's workspaces -------------------------------- #
+    #
+    #: **The workspace is named and this store does not hold it.** The
+    #: workspace-scoped reads resolve the id against the store rather than
+    #: composing a path from it, so an id that names no row is refused here
+    #: and no directory is ever built out of it.
+    WORKSPACE_NOT_FOUND = "workspace_not_found"
     #: **The frozen contract refused the row.** The three facts that stay
     #: apart, the forbidden self-parent and the confirmation's own rules are
     #: the contracts' rules, and the store asks them rather than restating

@@ -253,6 +253,11 @@ from labcairn.application.trajectory import (
     search_trajectory,
     usable_guidance,
 )
+from labcairn.application.workspace_reads import (
+    list_workspace_conversations,
+    list_workspace_project_cards,
+    list_workspace_projects,
+)
 from labcairn.application.workspaces import WorkspaceListed, list_workspaces
 from labcairn.core.ids import ApprovalId, TaskId, is_uuid7, new_id
 from labcairn.evidence.record import EvidenceRecord
@@ -1471,6 +1476,73 @@ def get_workspaces(
     directory, account or material.
     """
     return list(list_workspaces(context))
+
+
+@router.get(
+    "/workspaces/{workspace_id}/projects/cards",
+    response_model=list[ProjectCard],
+    tags=["home"],
+)
+def get_workspace_project_cards(
+    workspace_id: str,
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[ProjectCard]:
+    """One workspace's project cards, oldest first, in the store-wide shape.
+
+    **The home groups its cards by workspace and had to read them
+    store-wide**, keeping only the cards whose ``workspace_id`` it had
+    already seen (design §4.2). This is the read the grouping wanted: the
+    workspace is resolved against the store first, and the cards are the
+    same cards ``GET /projects/cards`` serves, narrowed by the projects'
+    own column.
+
+    **A workspace this store does not hold is refused, not answered with an
+    empty list.** An empty list means *this workspace holds no project*; a
+    misaddressed id is a different answer, and the two must not look alike.
+
+    **The id is resolved from the store and never composed into a path.**
+    The scoped read applies the same organization boundary the store-wide
+    read does: the context's session is the organization's own file (D5).
+    """
+    return list(list_workspace_project_cards(context, workspace_id))
+
+
+@router.get(
+    "/workspaces/{workspace_id}/projects",
+    response_model=list[PaperProjectListed],
+    tags=["home"],
+)
+def get_workspace_projects(
+    workspace_id: str,
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[PaperProjectListed]:
+    """One workspace's paper projects, oldest first, as addresses.
+
+    The same rows ``GET /projects`` serves, narrowed to the workspace's own
+    projects. The workspace is resolved from the store first, so an id this
+    store does not hold is refused rather than answered with an empty list.
+    """
+    return list(list_workspace_projects(context, workspace_id))
+
+
+@router.get(
+    "/workspaces/{workspace_id}/conversations",
+    response_model=list[ConversationListed],
+    tags=["home"],
+)
+def get_workspace_conversations(
+    workspace_id: str,
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> list[ConversationListed]:
+    """One workspace's conversations, newest first.
+
+    A conversation is bound to a project and the project names the
+    workspace, so this is the store-wide conversation listing narrowed
+    through the projects' rows. The workspace is resolved from the store
+    first; an id this store does not hold is refused, not answered with an
+    empty list.
+    """
+    return list(list_workspace_conversations(context, workspace_id))
 
 
 @router.get("/agent/configuration", response_model=AgentConfiguration, tags=["settings"])

@@ -789,7 +789,17 @@ home's design (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.
 owner-decided 2026-12-14) adds `GET /workspaces`: the organization's
 workspaces as addresses and project counts, scoped by the store the request
 was authenticated into. It names the groups the home draws; it selects
-nothing, and no route addresses a workspace by id to act inside it. A project
+nothing. **The per-workspace reads are reads too:**
+
+- `GET /workspaces/{workspace_id}/projects`
+- `GET /workspaces/{workspace_id}/projects/cards`
+- `GET /workspaces/{workspace_id}/conversations`
+
+They narrow those store-wide listings to one workspace, and the workspace is
+resolved against the store before anything is read — an id this store does
+not hold is refused by name and no directory is composed from it. They
+select nothing and they write nothing.
+A project
 now carries its workspace as a key (`paper_projects.workspace_id`,
 `ON DELETE RESTRICT`, migration 0043), so the label a project names must
 exist in the same store — a forged label addresses nothing rather than a

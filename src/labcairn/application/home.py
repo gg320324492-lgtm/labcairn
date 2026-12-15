@@ -66,6 +66,7 @@ from labcairn.db.models import (
     ConversationMessageRow,
     ConversationModelRegistrationRow,
     ConversationRow,
+    PaperProjectRow,
     PaperVersionRow,
     SourceRow,
 )
@@ -284,8 +285,17 @@ def _title_for_version(context: ApplicationContext, version_id: str) -> tuple[st
     return None, TITLE_ABSENT
 
 
-def list_project_cards(context: ApplicationContext) -> tuple[ProjectCard, ...]:
+def list_project_cards(
+    context: ApplicationContext,
+    *,
+    workspace_id: str | None = None,
+) -> tuple[ProjectCard, ...]:
     """Every paper project, oldest first, with the newest round's facts.
+
+    **``workspace_id`` narrows the cards to one workspace's projects**, and
+    the card's shape does not change: the workspace-scoped read is this read
+    with a filter, so the two cannot drift apart. ``None`` keeps the
+    store-wide listing the home's fallback still reads.
 
     **The newest round is the listing's first row per project**, so the card
     and ``GET /review/rounds`` cannot name two different rounds, and a round
@@ -308,7 +318,7 @@ def list_project_cards(context: ApplicationContext) -> tuple[ProjectCard, ...]:
         newest_round.setdefault(listed.project_id, listed)
 
     cards: list[ProjectCard] = []
-    for project in list_paper_projects(context):
+    for project in list_paper_projects(context, workspace_id=workspace_id):
         round_ = newest_round.get(project.project_id)
         title: str | None = None
         title_source = TITLE_ABSENT
@@ -557,20 +567,40 @@ def _message_count(context: ApplicationContext, conversation_id: str) -> int:
     return int(count)
 
 
-def list_conversations(context: ApplicationContext) -> tuple[ConversationListed, ...]:
+def list_conversations(
+    context: ApplicationContext,
+    *,
+    workspace_id: str | None = None,
+) -> tuple[ConversationListed, ...]:
     """Every conversation this workspace holds, newest first.
 
     **The title falls back to the project's.** A thread the reader did not name
     is shown by its project's derived title, so the home's list is readable
     without asking for the project cards twice. The count is the number of
     turns stored; the message read is what returns their words.
+
+    **``workspace_id`` narrows the listing to threads about one workspace's
+    projects.** A conversation has no workspace column of its own — it is
+    bound to a project, and the project names the workspace — so the filter
+    is a subquery over the projects' rows. ``None`` keeps the store-wide
+    listing every earlier caller reads.
     """
-    rows = context.store.session.scalars(
-        select(ConversationRow).order_by(
-            ConversationRow.updated_at.desc(), ConversationRow.conversation_id
+    query = select(ConversationRow)
+    if workspace_id is not None:
+        query = query.where(
+            ConversationRow.project_id.in_(
+                select(PaperProjectRow.project_id).where(
+                    PaperProjectRow.workspace_id == workspace_id
+                )
+            )
         )
+    rows = context.store.session.scalars(
+        query.order_by(ConversationRow.updated_at.desc(), ConversationRow.conversation_id)
     ).all()
-    titles = {card.project_id: card.title for card in list_project_cards(context)}
+    titles = {
+        card.project_id: card.title
+        for card in list_project_cards(context, workspace_id=workspace_id)
+    }
     return tuple(
         ConversationListed(
             conversation_id=row.conversation_id,
