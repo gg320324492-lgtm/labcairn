@@ -14,6 +14,13 @@ name it. The home reads only ``workspace_id`` and ``title``; ``created_at``
 and ``project_count`` are carried so the served body matches the generated
 type without a later edit.
 
+**A selection is recorded on the workspace it is about** (design §4.4).
+``POST /task/select`` moves the service's binding and then points one row's
+``current_task_id`` at the task, so the home's frame and the service's
+health answer name the same task. A body that names a workspace writes that
+row; one that names none writes the default row, the workspace the service
+is started in.
+
 **Creation is CLI-first** (D1). There is deliberately no create route: an
 owner's standing instruction is that a workspace comes into being through
 ``labcairn workspaces create``, and a surface that could mint one would be a
@@ -38,6 +45,12 @@ from labcairn.db.models import PaperProjectRow, WorkspaceRow
 #: the row rather than concatenated from the id.
 _WORKSPACE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 
+#: The default workspace's directory, relative to the organization's own.
+#: Revision 0043 gives only that row the legacy directory (design §6.3), so
+#: the value is how the default workspace is recognised without a
+#: ``root_kind`` column.
+_LEGACY_ROOT_DIR = "workspace"
+
 
 class WorkspaceListed(Result):
     """One workspace, as the home's workspace groups draw it.
@@ -46,12 +59,20 @@ class WorkspaceListed(Result):
     key and matches ``ProjectCard.workspace_id``; ``title`` is the heading;
     ``project_count`` says how many projects name it. No directory, no
     account and no material is carried.
+
+    **``current_task_id`` is the task the workspace's revision work is
+    about** (design §4.4), and it is ``None`` for a workspace whose revision
+    work has not started. It is an address the frame binds through, not a
+    claim about the service's current binding: the service holds one
+    binding, and the row that names the workspace it is started in is where
+    a selection is recorded.
     """
 
     workspace_id: str
     title: str
     created_at: datetime
     project_count: int
+    current_task_id: str | None = None
 
 
 class WorkspaceCreated(Result):
@@ -138,9 +159,76 @@ def list_workspaces(context: ApplicationContext) -> tuple[WorkspaceListed, ...]:
             title=row.title,
             created_at=row.created_at,
             project_count=int(counts.get(row.workspace_id, 0)),
+            current_task_id=row.current_task_id,
         )
         for row in rows
     )
+
+
+def resolve_selection_workspace(
+    context: ApplicationContext, workspace_id: str | None, task_id: str
+) -> WorkspaceRow | None:
+    """The workspace a selection is recorded on, or ``None`` when there is none.
+
+    **A selection that names a workspace is about that workspace.** The row
+    is resolved from this store through :func:`require_workspace`, so an id
+    no row carries is refused — a workspace another organization holds is
+    simply a row this store does not hold — and the refusal happens before
+    the selection moves anything.
+
+    **A selection that names none is about the workspace the service was
+    started in**, unless a row already names the task. The service holds one
+    binding and the workbench sends no workspace id, so the row that
+    describes its own workspace is where the value goes: the default row,
+    whose directory is the one the service binds (the legacy ``workspace``
+    root, design §6.3; the oldest row when a hand-built store has none).
+
+    **A task some other row already names is left where it is.** The
+    workbench selects a workspace's task only after reading it from that
+    workspace's row, so writing the default row there would make two rows
+    claim one task — and the home would then open the wrong workspace's
+    frame. The selection is already recorded on the row that named it, and
+    the row that named it is the answer.
+
+    :raises ApplicationRefusedError: ``workspace_id`` names no row of this
+        store.
+    """
+    session = context.store.session
+    if workspace_id is not None:
+        return require_workspace(context, workspace_id)
+    named: WorkspaceRow | None = session.scalars(
+        select(WorkspaceRow).where(WorkspaceRow.current_task_id == task_id)
+    ).first()
+    if named is not None:
+        return named
+    return session.scalars(
+        select(WorkspaceRow).order_by(
+            WorkspaceRow.root_dir != _LEGACY_ROOT_DIR,
+            WorkspaceRow.created_at,
+            WorkspaceRow.workspace_id,
+        )
+    ).first()
+
+
+def record_current_task(
+    context: ApplicationContext, row: WorkspaceRow | None, task_id: str
+) -> None:
+    """Point *row* at the task a successful selection bound the service to.
+
+    **Called after the selection succeeded, never before.** The selector (or
+    the hosted seam) has already refused a task this store does not hold, so
+    the value written here names a task that existed at the moment it was
+    written. A selection is a change to the workspace's pointer, and this is
+    the row's half of that pointer — the file the hosted seam writes and the
+    row the home reads must say the same task.
+
+    ``row`` is ``None`` for a store that holds no workspace row at all; the
+    selection stands on its own there and there is nothing to point.
+    """
+    if row is None:
+        return
+    row.current_task_id = task_id
+    context.store.session.commit()
 
 
 def require_workspace(context: ApplicationContext, workspace_id: str) -> WorkspaceRow:

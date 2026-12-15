@@ -10,12 +10,22 @@ the property                       the witness
 =================================  =======================================
 the read carries the contract      ``GET /workspaces`` serves exactly
                                    ``workspace_id``, ``title``,
-                                   ``created_at`` and ``project_count``,
-                                   and the count is the projects that
-                                   name the workspace
+                                   ``created_at``, ``project_count`` and
+                                   ``current_task_id``, and the count is
+                                   the projects that name the workspace
 the organization boundary          two organizations' lists name only
                                    their own workspaces, and neither can
                                    see the other's
+the selection                      ``POST /task/select`` points the named
+                                   workspace's ``current_task_id`` at the
+                                   task, or the default workspace when the
+                                   body names none; a workspace this store
+                                   does not hold is refused without moving
+                                   the binding or writing a row
+the null the selection leaves      a workspace whose revision work has not
+                                   started answers ``current_task_id: null``,
+                                   including every row a pre-0046 store
+                                   already held
 the write                          ``create_workspace`` adds a workspace
                                    the read then shows, holding nothing;
                                    a duplicate id and a malformed id are
@@ -39,6 +49,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command as alembic_command
@@ -53,11 +64,13 @@ from store_support import migrated_db as _migrated_db
 from labcairn.application.context import ApplicationContext
 from labcairn.application.papers import ProjectRequest, record_project
 from labcairn.application.refusal import ApplicationRefusedError
+from labcairn.application.tasks import create_task
 from labcairn.application.workspaces import create_workspace
 from labcairn.core.ids import TaskId
 from labcairn.db.migrations import alembic_config
 from labcairn.db.models import WorkspaceRow
 from labcairn.db.repository import StoredApprovalLedger, TaskStore
+from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
 
 pytestmark = pytest.mark.integration
@@ -67,8 +80,9 @@ hosted = _hosted
 db_path = _db_path
 migrated_db = _migrated_db
 
-#: The fields the frontend record's §5 contract names, exactly.
-CONTRACT_FIELDS = {"workspace_id", "title", "created_at", "project_count"}
+#: The fields the frontend record's §5 contract names, exactly, with the
+#: selection the backend card added under design §4.4.
+CONTRACT_FIELDS = {"workspace_id", "title", "created_at", "project_count", "current_task_id"}
 
 
 def _context_for(harness: HostedHarness, organization: object) -> ApplicationContext:
@@ -105,6 +119,9 @@ def test_each_organization_lists_only_its_own_workspaces(hosted: HostedHarness) 
     # The seeded project's label is the only one with a project; the store's
     # default workspace holds none.
     assert sum(row["project_count"] for row in rows) == 1
+    # No selection has been made through the service, so no workspace names
+    # a task: the field is present and null, not absent and not invented.
+    assert all(row["current_task_id"] is None for row in rows)
 
     second = hosted.get("/workspaces", hosted.second.session)
     assert second.status_code == 200, second.text
@@ -112,6 +129,145 @@ def test_each_organization_lists_only_its_own_workspaces(hosted: HostedHarness) 
     assert "second-workspace" in second_ids
     assert "first-workspace" not in second_ids
     assert second_ids.isdisjoint(set(by_id) - {"default"})
+
+
+# --------------------------------------------------------------------------- #
+# the selection
+# --------------------------------------------------------------------------- #
+
+
+def _current_task(hosted: HostedHarness, organization: object) -> str:
+    """The selection the hosted seam holds for *organization*, as its file says it."""
+    organization_id = organization.organization_id  # type: ignore[attr-defined]
+    store = hosted.stores.store(organization_id)
+    try:
+        return str(hosted.stores.current_task(organization_id, store))
+    finally:
+        store.session.close()
+
+
+def _listed(hosted: HostedHarness, session: str = "") -> dict[str, dict[str, Any]]:
+    response = hosted.get("/workspaces", session=session or None)
+    assert response.status_code == 200, response.text
+    return {row["workspace_id"]: row for row in response.json()}
+
+
+def _another_task(hosted: HostedHarness, organization: object) -> str:
+    """A second task in *organization*'s store, so a refused selection has somewhere to go."""
+    organization_id = organization.organization_id  # type: ignore[attr-defined]
+    store = hosted.stores.store(organization_id)
+    try:
+        created = create_task(
+            store=store,
+            policy=PermissionPolicy.from_rules([Rule(effect=Permission.ALLOW, pattern="**")]),
+            workspace_root=hosted.stores.workspace_root(organization_id),
+            title="The other task",
+            goal=TaskGoal(
+                objective="Check the second observation.",
+                success_criterion="A cited answer, or an honest 'not established'.",
+            ),
+        )
+        return str(created.task.task_id)
+    finally:
+        store.session.close()
+
+
+def test_a_selection_naming_a_workspace_is_recorded_on_that_row(hosted: HostedHarness) -> None:
+    """The body's workspace is where the value goes, and nowhere else."""
+    context = _context_for(hosted, hosted.first)
+    create_workspace(context, workspace_id="second-group", title="Second group")
+    response = hosted.post(
+        "/task/select",
+        {"task_id": hosted.first.task_id, "workspace_id": "second-group"},
+        hosted.first.session,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["task_id"] == hosted.first.task_id
+
+    rows = _listed(hosted, hosted.first.session)
+    assert rows["second-group"]["current_task_id"] == hosted.first.task_id
+    # The unnamed rows are the control: a write that always landed on one row
+    # would still satisfy the assertion above.
+    assert rows["default"]["current_task_id"] is None
+    assert rows["first-workspace"]["current_task_id"] is None
+
+
+def test_a_selection_naming_no_workspace_lands_on_the_default(hosted: HostedHarness) -> None:
+    """The workbench's own call has no workspace to name, and still writes a row."""
+    response = hosted.post("/task/select", {"task_id": hosted.first.task_id}, hosted.first.session)
+    assert response.status_code == 200, response.text
+
+    rows = _listed(hosted, hosted.first.session)
+    assert rows["default"]["current_task_id"] == hosted.first.task_id
+    assert rows["first-workspace"]["current_task_id"] is None
+
+
+def test_an_unnamed_selection_a_workspace_already_names_writes_no_other_row(
+    hosted: HostedHarness,
+) -> None:
+    """The workbench's own call must not make a second row claim the same task.
+
+    The frame selects a workspace's task only after reading it from that
+    workspace's row. If the unnamed call then wrote the default row too, two
+    rows would name one task and opening the default workspace would show the
+    other one's frame. The workspace that already names the task keeps it.
+    """
+    context = _context_for(hosted, hosted.first)
+    create_workspace(context, workspace_id="second-group", title="Second group")
+    named = hosted.post(
+        "/task/select",
+        {"task_id": hosted.first.task_id, "workspace_id": "second-group"},
+        hosted.first.session,
+    )
+    assert named.status_code == 200, named.text
+
+    unnamed = hosted.post("/task/select", {"task_id": hosted.first.task_id}, hosted.first.session)
+    assert unnamed.status_code == 200, unnamed.text
+
+    rows = _listed(hosted, hosted.first.session)
+    assert rows["second-group"]["current_task_id"] == hosted.first.task_id
+    assert rows["default"]["current_task_id"] is None
+    assert rows["first-workspace"]["current_task_id"] is None
+
+
+def test_a_selection_naming_no_workspace_of_this_store_moves_nothing(
+    hosted: HostedHarness,
+) -> None:
+    """The refusal comes before the binding and before any row is written.
+
+    The task the body names is a *different* task from the one the seam
+    already holds, so a refusal that happened after the selection moved would
+    leave the pointer on that task and fail the pointer assertion. Naming the
+    task already selected would make the two orders indistinguishable.
+    """
+    other = _another_task(hosted, hosted.first)
+    before_pointer = _current_task(hosted, hosted.first)
+    before_rows = _listed(hosted, hosted.first.session)
+    response = hosted.post(
+        "/task/select",
+        {"task_id": other, "workspace_id": "no-such-workspace"},
+        hosted.first.session,
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "workspace_not_found"
+    assert _current_task(hosted, hosted.first) == before_pointer
+    assert _listed(hosted, hosted.first.session) == before_rows
+
+
+def test_a_selection_in_one_organization_never_reaches_another(hosted: HostedHarness) -> None:
+    """The row is the organization's, like every other row of its store."""
+    response = hosted.post("/task/select", {"task_id": hosted.first.task_id}, hosted.first.session)
+    assert response.status_code == 200, response.text
+    for row in _listed(hosted, hosted.second.session).values():
+        assert row["current_task_id"] is None
+
+    foreign = hosted.post(
+        "/task/select",
+        {"task_id": hosted.first.task_id, "workspace_id": "second-workspace"},
+        hosted.first.session,
+    )
+    assert foreign.status_code == 403, foreign.text
+    assert foreign.json()["reason"] == "workspace_not_found"
 
 
 # --------------------------------------------------------------------------- #
@@ -321,17 +477,25 @@ def test_a_store_at_0042_backfills_one_row_per_distinct_label(db_path: Path) -> 
             row[0]
             for row in connection.execute("SELECT organization_id FROM workspaces").fetchall()
         }
+        selections = dict(
+            connection.execute("SELECT workspace_id, current_task_id FROM workspaces").fetchall()
+        )
     finally:
         connection.close()
     assert roots == {"older-ws": "workspace", "newer-ws": "workspaces/newer-ws"}
     assert organizations == {"org-1"}
+    # Revision 0046 adds the selection and invents none: rows a store already
+    # held come out of the migration naming no task.
+    assert selections == {"older-ws": None, "newer-ws": None}
 
 
 def test_a_fresh_store_has_one_default_workspace(migrated_db: Path) -> None:
     """A store with no projects still resolves to a workspace."""
     connection = sqlite3.connect(migrated_db)
     try:
-        rows = connection.execute("SELECT workspace_id, title, root_dir FROM workspaces").fetchall()
+        rows = connection.execute(
+            "SELECT workspace_id, title, root_dir, current_task_id FROM workspaces"
+        ).fetchall()
     finally:
         connection.close()
-    assert rows == [("default", "My workspace", "workspace")]
+    assert rows == [("default", "My workspace", "workspace", None)]

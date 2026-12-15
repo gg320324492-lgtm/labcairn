@@ -110,7 +110,10 @@ import screen marks that workspace again. `HomeProjects.test.tsx`'s existing
   otherwise.** `GET /workspaces` does not serialize `current_task_id`, so the
   revision frame's task binding is exercised through the fixture until the
   backend card lands; entering from a workspace whose row names no task
-  posts no `taskSelect`.
+  posts no `taskSelect`. **Updated 2026-12-15:** revision 0046 serves the
+  field and records the selection on a row; the workbench still posts only
+  the task, so its own calls take the backend's unnamed rule. See
+  `docs/acceptance/workspace-current-task-backend-2026-12-15.md`.
 - **No CI run has seen this work.** These are local measurements; the first
   run starts the required checks, and a change under `tests/` (the two pinned
   tables and the class registry) makes the shard-cost witness ask for a

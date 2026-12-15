@@ -4602,6 +4602,11 @@ class WorkspaceRow(Base):
     #: directory. The default workspace keeps ``workspace``; a later one
     #: records ``workspaces/<id>``.
     root_dir: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The task this workspace's revision work is about, as design §4.4
+    #: binds the frame. ``None`` is a workspace whose revision work has not
+    #: started — the design's own reading of a workspace with no current
+    #: task — and every row written before revision 0046 carries it.
+    current_task_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     __table_args__ = (

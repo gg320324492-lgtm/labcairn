@@ -143,7 +143,10 @@ regenerate.
   the frontend card's work.
 - **The current-task selection is not workspace-scoped.** Design §4.4's
   per-workspace `current_task_id` is still a later step, unchanged by this
-  card.
+  card. **Updated 2026-12-15:** revision 0046 adds the column, serves it on
+  `GET /workspaces` and records the selection on a row; the scoped reads are
+  unchanged. See
+  `docs/acceptance/workspace-current-task-backend-2026-12-15.md`.
 - **`labcairn workspaces create` remains the only creation path** (D1), and
   no move/transfer route exists (D4).
 - **The scoped reads are read-only.** There is no scoped write of any kind;

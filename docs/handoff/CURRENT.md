@@ -82,6 +82,25 @@
   changed; the pull request settled 26 successful checks and 1 skipped.
 - Witness ledger `6c1eda24` -> `2c74b347`: 5,145 -> 5,147 test functions,
   2 added, **LOST none** (both additions in `tests/test_workspaces.py`).
+- **The workspace names its current task** (2026-12-15, PR #331): revision
+  0046 adds `workspaces.current_task_id` (nullable, no backfill), and
+  `GET /workspaces` serves it per row, so the revision frame's binding no
+  longer depends on a fixture-only shape (design §4.4). `POST /task/select`
+  records the selection on a row after the selection succeeded; the body may
+  name the workspace (`workspace_id`, optional, resolved against this store
+  before anything moves — an unknown id is refused `workspace_not_found`
+  with the binding and every row untouched), and a body that names none
+  records the service's own workspace unless a row already names the task.
+  No route selects a workspace; `docs/THREAT-MODEL.md` §6.3 carries the
+  dated sentence. Measured locally 2026-12-15: `test_workspaces.py` 15
+  passed, the six-file related run 314 passed and 1 skipped, ruff / format /
+  `mypy --strict` clean, `test_ci_shard_coverage.py` 57 passed; five
+  mutation checks redden their named witnesses and were reverted. What
+  remains unverified: no live browser or window request, the workbench still
+  posts only the task (sending the open workspace is the next frontend
+  step), and full per-workspace binding through a path or header is still
+  the design's later step. The record is
+  `docs/acceptance/workspace-current-task-backend-2026-12-15.md`.
 
 
 ## 2026-12-15 (the seam, the workspaces and the curation runbook) — the extraction has a configuration point, the home's workspace read is served, and five of the runbook's six items are built

@@ -200,9 +200,18 @@ class TaskSelectBody(Result):
     The id is a string and not a parsed id type here, because the refusal for
     a malformed id belongs to the same vocabulary as the refusal for an id the
     store does not hold — and the layer is where that vocabulary lives.
+
+    **``workspace_id`` names the workspace the selection is recorded on**
+    (design §4.4). It is optional because the workbench as it stands sends
+    only the task, and its own workspace is the service's; a caller that
+    opens another workspace names it here so that workspace's row — not the
+    service's own — comes to hold the selection. It still does not select a
+    workspace: the service keeps the root it was started with, and this
+    field only says which row's ``current_task_id`` the selection writes.
     """
 
     task_id: str = Field(min_length=1)
+    workspace_id: str | None = Field(default=None, min_length=1)
 
 
 class ClaimExtractionBody(Result):

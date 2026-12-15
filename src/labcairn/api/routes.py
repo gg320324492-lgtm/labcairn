@@ -258,7 +258,12 @@ from labcairn.application.workspace_reads import (
     list_workspace_project_cards,
     list_workspace_projects,
 )
-from labcairn.application.workspaces import WorkspaceListed, list_workspaces
+from labcairn.application.workspaces import (
+    WorkspaceListed,
+    list_workspaces,
+    record_current_task,
+    resolve_selection_workspace,
+)
 from labcairn.core.ids import ApprovalId, TaskId, is_uuid7, new_id
 from labcairn.evidence.record import EvidenceRecord
 from labcairn.guidance.models import GuidanceRule
@@ -530,8 +535,16 @@ def post_task_select(
 
     **Already-open streams are not re-bound.** Each stream reads the task it
     was opened for; a selection decides what requests made after it are about.
+
+    **The workspace's row is pointed at the selected task, after the
+    selection succeeded.** The body may name the workspace (design §4.4);
+    naming one this store does not hold is refused *before* anything moves,
+    so a refusal leaves both the binding and every row as they were. A body
+    that names none is recorded on the workspace the service is started in,
+    which is the row the home reads for it.
     """
     selected = _selected_task_id(body.task_id)
+    row = resolve_selection_workspace(context, body.workspace_id, str(selected))
     networking = cast(NetworkingConfiguration, request.app.state.networking)
     if networking.hosted:
         from labcairn.hosted.stores import HostedStores
@@ -539,6 +552,7 @@ def post_task_select(
         stores = cast(HostedStores, request.app.state.hosted_stores)
         organization_id = cast(str, request.state.tenant_organization_id)
         stores.select_task(organization_id, context.store, selected)
+        record_current_task(context, row, str(selected))
         return Health(
             status="ok",
             host=cast(str, request.app.state.host),
@@ -548,7 +562,8 @@ def post_task_select(
         )
     selector = cast(TaskSelector, request.app.state.select_task)
     base = cast(ApplicationContext, request.app.state.context)
-    request.app.state.context = selector(base, context, _selected_task_id(body.task_id))
+    request.app.state.context = selector(base, context, selected)
+    record_current_task(context, row, str(selected))
     return get_health(request)
 
 
