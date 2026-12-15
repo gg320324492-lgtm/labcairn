@@ -619,6 +619,11 @@ The runbook is executable as written only where the tool exists. This is the
 honest split, read again on 2026-12-15 after the card that built O1–O3
 (`docs/acceptance/skill-curation-o1-o3-2026-12-15.md`).
 
+**Re-read again the same day.** #320 (`6c1eda24`) built O4 and O6 and #324
+(`2f7af226`) built O5's frontend; the download route had landed earlier as
+#297 (`b994bacb`). The rows keep their original cells and carry dated
+pointers instead of being rewritten.
+
 | station / step | exists today | where | still to build |
 |---|---|---|---|
 | accounts, sign-in, sessions, service token | yes | `src/labcairn/accounts/`, `src/labcairn/api/accounts_routes.py`, `src/labcairn/api/guards.py` | — |
@@ -633,12 +638,12 @@ honest split, read again on 2026-12-15 after the card that built O1–O3
 | list, detail, archive, versioning | yes | `GET /skills`, `GET /skills/{id}`, `POST /skills/{id}/archive` | — |
 | organization-shared visibility | yes | the route's organization scope; `web/src/skills/scope.ts` | — |
 | a draft state, so a Skill can be verified before it is visible | yes (2026-12-15) | `draft` in `skills.status`; `POST /skills/{skill_id}/publish`; the list and selection read only `active` | — |
-| verification read | yes | `GET /skills/{id}` | a single quality report that compares a detail to a manifest (the curator compares fields by hand today) (O4) |
+| verification read | yes | `GET /skills/{id}` | a single quality report that compares a detail to a manifest (the curator compares fields by hand today) (O4) — **built 2026-12-15** (PR #320 -> `6c1eda24`; `docs/acceptance/skill-curation-compare-and-record-checker-2026-12-15.md`) |
 | round selection and the prompt's use of a Skill | yes | `PUT /review/round/skill`, the prompt path | — |
 | archive stops the prompt, selections stay | yes | `read_round_skill` | — |
-| a Skill's version history in the UI | **no** | the design says a later card | (O5, not this runbook's dependency) |
-| download a Skill | as this runbook was written, the front end's contract only; the server route is a separate open card | `docs/acceptance/skills-library-download-2026-12-13.md` | the route; not part of curation |
-| a curation register schema/checker | **no** | this runbook's §5 and §9 | **a checker that reads a batch record and refuses a missing id, a name or a count mismatch** (O6) |
+| a Skill's version history in the UI | **no** — **the frontend draws it since 2026-12-15** (PR #324 -> `2f7af226`; `docs/acceptance/skills-version-history-frontend-2026-12-15.md`), and the route it reads is not served yet | the design says a later card; the sheet reads a named route and draws a fallback until it exists | (O5, not this runbook's dependency) |
+| download a Skill | as this runbook was written, the front end's contract only; the server route is a separate open card — **served 2026-12-14** (PR #297 -> `b994bacb`; `docs/acceptance/skills-library-download-backend-2026-12-14.md`). Whether a member may download a retired Skill stays an open product question (`docs/handoff/CURRENT.md`, 2026-12-14 block) | `docs/acceptance/skills-library-download-2026-12-13.md` | the route; not part of curation |
+| a curation register schema/checker | **no** — **built 2026-12-15** (PR #320 -> `6c1eda24`; `docs/acceptance/skill-curation-compare-and-record-checker-2026-12-15.md`) | this runbook's §5 and §9 | **a checker that reads a batch record and refuses a missing id, a name or a count mismatch** (O6) |
 | the batch record template | this runbook, Annex C | `docs/plans/skill-curation-runbook-2026-12-14.md` | the first batch that uses it |
 
 **The gaps are not obstacles to writing the runbook; they are what the
@@ -667,11 +672,18 @@ section is history rather than a to-do.
 - **O4 — a comparison the product can run.** A read that compares a
   `SkillDetail` with a manifest and says which fields differ. Until it
   exists, the curator compares the fields by hand and records the result.
+  **Built 2026-12-15** (PR #320 -> `6c1eda24`;
+  `docs/acceptance/skill-curation-compare-and-record-checker-2026-12-15.md`).
+  The sentences above are kept as the gap it closed.
 - **O5 — a version history in the interface.** The design says a later
-  card; older versions are reachable by id today.
+  card; older versions are reachable by id today. **The frontend half
+  landed 2026-12-15** (PR #324 -> `2f7af226`;
+  `docs/acceptance/skills-version-history-frontend-2026-12-15.md`); the
+  route `GET /skills/{skill_id}/versions` it reads is still not served.
 - **O6 — a checker for the batch record.** The repository's rule is that a
   claim is watched. The batch record's shape is a template today; nothing
-  refuses a record that omits the consent id or carries a name.
+  refuses a record that omits the consent id or carries a name. **Built
+  2026-12-15** (PR #320 -> `6c1eda24`; same record as O4).
 
 ## 13. Measurements
 
