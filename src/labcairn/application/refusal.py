@@ -642,6 +642,7 @@ class ApplicationRefusal(StrEnum):
     SKILL_NOT_FOUND = "skill_not_found"
     ORGANIZATION_NOT_FOUND = "organization_not_found"
     SKILL_NAME_NOT_A_ROLE = "skill_name_not_a_role"
+    SKILL_SUMMARY_INVALID = "skill_summary_invalid"
     SKILL_VERSION_NOT_IN_PROJECT = "skill_version_not_in_project"
     SKILL_MATERIAL_NOT_FOUND = "skill_material_not_found"
     SKILL_WITHOUT_SOURCE = "skill_without_source"
@@ -999,6 +1000,7 @@ SKILL_REFUSALS: Mapping[SkillRefusal, ApplicationRefusal] = {
     SkillRefusal.SKILL_NOT_FOUND: ApplicationRefusal.SKILL_NOT_FOUND,
     SkillRefusal.ORGANIZATION_NOT_FOUND: ApplicationRefusal.ORGANIZATION_NOT_FOUND,
     SkillRefusal.SKILL_NAME_NOT_A_ROLE: ApplicationRefusal.SKILL_NAME_NOT_A_ROLE,
+    SkillRefusal.SKILL_SUMMARY_INVALID: ApplicationRefusal.SKILL_SUMMARY_INVALID,
     SkillRefusal.SKILL_VERSION_NOT_IN_PROJECT: ApplicationRefusal.SKILL_VERSION_NOT_IN_PROJECT,
     SkillRefusal.SKILL_MATERIAL_NOT_FOUND: ApplicationRefusal.SKILL_MATERIAL_NOT_FOUND,
     SkillRefusal.SKILL_WITHOUT_SOURCE: ApplicationRefusal.SKILL_WITHOUT_SOURCE,

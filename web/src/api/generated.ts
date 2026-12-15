@@ -370,6 +370,7 @@ export type DistilSkillBody = {
   display_name: string
   project_ids: string[]
   version_ids?: string[]
+  summary?: string | null
 }
 
 export type Event = {
@@ -1441,6 +1442,16 @@ export type SkillSummary = {
   selected_round_count: number
   distilled_by: string
   distilled_by_display_name: string
+  created_at: string
+  archived_at: string | null
+}
+
+export type SkillVersionEntry = {
+  skill_id: string
+  version: number
+  status: string
+  summary: string | null
+  distilled_by_role: string | null
   created_at: string
   archived_at: string | null
 }

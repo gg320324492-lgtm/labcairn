@@ -43,8 +43,9 @@ from labcairn.accounts.service import ACCOUNT_SESSION_HEADER
 from labcairn.api import create_app
 from labcairn.api.events import UnwiredEventSource
 from labcairn.application.chain import record_response
+from labcairn.application.refusal import ApplicationRefusedError
 from labcairn.application.review import record_review_decision
-from labcairn.application.skill_library import list_skills
+from labcairn.application.skill_library import distil_skill, list_skills
 from labcairn.db.models import (
     AccessGrantRow,
     EditActionRow,
@@ -1039,6 +1040,10 @@ def test_another_organizations_skill_is_answered_as_one_that_is_not_there(
     assert read.status_code == 403, read.text
     assert read.json()["reason"] == "skill_not_found"
 
+    versioned = api.get(f"/skills/{skill_id}/versions", session=other["token"])
+    assert versioned.status_code == 403, versioned.text
+    assert versioned.json()["reason"] == "skill_not_found"
+
     downloaded = api.get(f"/skills/{skill_id}/download", session=other["token"])
     assert downloaded.status_code == 403, downloaded.text
     assert downloaded.json()["reason"] == "skill_not_found"
@@ -1771,3 +1776,133 @@ def test_the_consent_and_publish_routes_are_the_operators(
     published = api.post(f"/skills/{distilled['skill_id']}/publish", {}, session=member_token)
     assert published.status_code == 403, published.text
     assert published.json()["reason"] == "skill_creation_operator_only"
+
+
+# --------------------------------------------------------------------------- #
+# the version history (O5)
+# --------------------------------------------------------------------------- #
+
+
+def test_the_version_history_is_the_chain_newest_first_with_its_notes(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """The whole chain of the name, newest first, with the note recorded.
+
+    The id names one row; the history is every row of the organization under
+    the same display name. A note is drawn only where the operator wrote one,
+    an empty note is ``null`` rather than an empty string, and the archive
+    time is present on exactly the archived row. Newest first is part of the
+    answer, not only of the sheet's sort.
+    """
+    first = api.post(
+        "/skills",
+        {"display_name": "advisor-2", "project_ids": ["proj-1"]},
+        session=owner["token"],
+    )
+    assert first.status_code == 201, first.text
+    first_id = str(first.json()["skill_id"])
+    published = api.post(f"/skills/{first_id}/publish", {}, session=owner["token"])
+    assert published.status_code == 200, published.text
+    second = api.post(
+        "/skills",
+        {
+            "display_name": "advisor-2",
+            "project_ids": ["proj-1"],
+            "summary": "  second pass  ",
+        },
+        session=owner["token"],
+    )
+    assert second.status_code == 201, second.text
+    second_id = str(second.json()["skill_id"])
+    archived = api.post(f"/skills/{first_id}/archive", {}, session=owner["token"])
+    assert archived.status_code == 200, archived.text
+
+    response = api.get(f"/skills/{first_id}/versions", session=owner["token"])
+    assert response.status_code == 200, response.text
+    entries = response.json()
+    assert [entry["version"] for entry in entries] == [2, 1]
+    assert [entry["skill_id"] for entry in entries] == [second_id, first_id]
+    assert [entry["status"] for entry in entries] == ["draft", "archived"]
+    assert [entry["summary"] for entry in entries] == ["second pass", None]
+    assert [entry["distilled_by_role"] for entry in entries] == ["owner", "owner"]
+    assert entries[0]["archived_at"] is None
+    assert entries[1]["archived_at"] is not None
+    assert all(datetime.fromisoformat(entry["created_at"]) for entry in entries)
+    # **A role, not a person.** The account's display name never crosses.
+    assert owner["display_name"] not in response.text
+
+
+def test_the_history_names_the_actors_membership_role_not_the_account(
+    api: Harness, chain: ChainEnv, owner: dict[str, Any]
+) -> None:
+    """``distilled_by_role`` is read from the membership, and is null without one.
+
+    A member of the organization carries ``member``; an account the
+    organization holds no membership for carries ``null``. Neither answer
+    carries the account's id or its display name: the history says which
+    role, not which person.
+    """
+    detail = _distil(api, owner["token"]).json()
+    skill_id = str(detail["skill_id"])
+
+    invite = api.post("/organizations/invites", {"role": "member"}, session=owner["token"])
+    assert invite.status_code == 201, invite.text
+    member = api.sign_up("member@example.com", None, invite_code=str(invite.json()["code"]))
+    member_id = str(member["account"]["account_id"])
+
+    session = chain.context.store.session
+    row = session.scalars(select(SkillRow).where(SkillRow.skill_id == skill_id)).one()
+    row.distilled_by = member_id
+    session.commit()
+
+    entries = api.get(f"/skills/{skill_id}/versions", session=owner["token"]).json()
+    assert [entry["distilled_by_role"] for entry in entries] == ["member"]
+
+    row = session.scalars(select(SkillRow).where(SkillRow.skill_id == skill_id)).one()
+    row.distilled_by = "acct-with-no-membership"
+    session.commit()
+
+    entries = api.get(f"/skills/{skill_id}/versions", session=owner["token"]).json()
+    assert [entry["distilled_by_role"] for entry in entries] == [None]
+
+
+def test_a_note_is_one_bounded_line(api: Harness, chain: ChainEnv, owner: dict[str, Any]) -> None:
+    """A note longer than the column, or split across lines, is refused.
+
+    The route's body refuses the length at the edge; the application layer
+    refuses it too, so a caller that does not pass through the route cannot
+    store a note the column could not hold. A refused note is not truncated:
+    a truncated sentence is one the operator did not write.
+    """
+    too_long = api.post(
+        "/skills",
+        {
+            "display_name": "advisor-2",
+            "project_ids": ["proj-1"],
+            "summary": "x" * 501,
+        },
+        session=owner["token"],
+    )
+    assert too_long.status_code == 422, too_long.text
+
+    with pytest.raises(ApplicationRefusedError) as refused:
+        distil_skill(
+            chain.context,
+            organization_id=owner["organization_id"],
+            display_name="advisor-2",
+            project_ids=["proj-1"],
+            distilled_by=owner["account_id"],
+            summary="x" * 501,
+        )
+    assert refused.value.reason.value == "skill_summary_invalid"
+
+    with pytest.raises(ApplicationRefusedError) as broken:
+        distil_skill(
+            chain.context,
+            organization_id=owner["organization_id"],
+            display_name="advisor-2",
+            project_ids=["proj-1"],
+            distilled_by=owner["account_id"],
+            summary="first line\nsecond line",
+        )
+    assert broken.value.reason.value == "skill_summary_invalid"

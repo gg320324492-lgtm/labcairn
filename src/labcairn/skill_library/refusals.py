@@ -31,6 +31,10 @@ class SkillRefusal(StrEnum):
     #: The display name is not shaped like a role pseudonym. The library
     #: stores what a style is called, and a person's name is not a role.
     SKILL_NAME_NOT_A_ROLE = "skill_name_not_a_role"
+    #: The note offered beside a version is longer than the column, or holds
+    #: something that is not a single line. The note is the operator's own
+    #: sentence and stays bounded; a refused note is not silently truncated.
+    SKILL_SUMMARY_INVALID = "skill_summary_invalid"
     #: A version was named that the project does not hold.
     SKILL_VERSION_NOT_IN_PROJECT = "skill_version_not_in_project"
     #: A version's material is not in the ledger, so there is nothing whose

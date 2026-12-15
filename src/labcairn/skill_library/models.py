@@ -7,13 +7,21 @@ name. The row carries an organization, a role pseudonym, a version, a status
 and counts; the style summary itself is three child tables of counts over
 closed vocabularies.
 
-**Why the summary is not one text column.** "Structured fields, not prose"
-is a rule about what may be stored, and a schema can hold that rule or leave
-it to every caller. Here it is held by the schema: **there is no column in
-any of these tables that a sentence of the manuscript could be written
-into**. The free-text columns are ids, a bounded display name the service
-shapes as a role pseudonym, and closed vocabularies the constraints below
-check. A profile is a claim about counts, and a count is an integer.
+**Why the style's summary is not one text column.** "Structured fields, not
+prose" is a rule about what may be stored, and a schema can hold that rule or
+leave it to every caller. Here it is held by the schema: no column holds a
+sentence of the manuscript. The free-text columns are ids, a bounded display
+name the service shapes as a role pseudonym, and closed vocabularies the
+constraints below check. A profile is a claim about counts, and a count is an
+integer.
+
+**The one note column, and why it is not a hole in that rule.**
+``skills.summary`` is the operator's own note about a version — the sentence
+the version history draws beside the version chip. It is **not** the style's
+summary and it is never derived from the chain: the distillation route
+accepts it from the operator and a caller that names none records none. The
+column is bounded at :data:`MAX_SKILL_SUMMARY` characters, and the check
+constraint below holds that bound in the schema rather than in every writer.
 
 **A version is a row, and a row is never rewritten.** Distilling again under
 a name an organization already uses adds the next version beside the first;
@@ -59,6 +67,11 @@ SKILL_STATUSES: tuple[str, ...] = ("draft", "active", "archived")
 #: The one thing a mentor's consent can cover today. A closed vocabulary,
 #: and the schema holds it rather than leaving the rule to every caller.
 CONSENT_SCOPES: tuple[str, ...] = ("style_distillation",)
+
+#: The longest note a version may carry. The column and the schema's check
+#: hold the same bound; the application layer refuses anything longer rather
+#: than letting SQLite store it and a reader discover the difference.
+MAX_SKILL_SUMMARY: int = 500
 
 #: The kinds of chain row a skill's provenance can name.
 SKILL_SOURCE_KINDS: tuple[str, ...] = (
@@ -115,6 +128,10 @@ class SkillRow(Base):
             "length(distilled_by) > 0",
             name="ck_skills_distilled_by_present",
         ),
+        CheckConstraint(
+            f"summary IS NULL OR length(summary) <= {MAX_SKILL_SUMMARY}",
+            name="ck_skills_summary_bounded",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -131,6 +148,12 @@ class SkillRow(Base):
     display_name: Mapped[str] = mapped_column(String(64), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: The operator's note recorded beside this version, or ``NULL`` when
+    #: none was typed. **Not the style's summary** -- the profile is the
+    #: three child tables -- and never written from the chain: the
+    #: distillation's caller records it, and a caller that names none
+    #: records none.
+    summary: Mapped[str | None] = mapped_column(String(MAX_SKILL_SUMMARY), nullable=True)
     #: The consent this version was distilled under, if the store recorded
     #: one. The library is served from the deployment, and the mentor's
     #: consent is the operator's record; the id is what a withdrawal follows
