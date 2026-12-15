@@ -47,6 +47,7 @@ import type { JSX } from 'react'
 import { Icon } from '../accounts/Icons'
 import { describeError } from '../api/client'
 import type { SkillCount, SkillDetail, SkillProvenance } from '../api/generated'
+import type { SkillVersionListed } from './api'
 import {
   SKILL_DECISION_PATTERN_LABELS,
   SKILL_EDIT_KIND_LABELS,
@@ -57,6 +58,7 @@ import {
 } from './copy'
 import { carriesAuthor } from './scope'
 import { useSkills } from './SkillsContext'
+import type { SkillVersionsState } from './SkillsContext'
 
 /**
  * The bar track's width in the sheet's own geometry, in pixels.
@@ -235,8 +237,106 @@ function Header({
   )
 }
 
-/** The sheet's body: the counts, the provenance, the prompt and the guard. */
-function Body({ detail }: { readonly detail: SkillDetail }): JSX.Element {
+/** The status word of one version, in the interface's own vocabulary. */
+const VERSION_STATUS_LABELS: Readonly<Record<string, string>> = {
+  draft: SKILL_TEXT['detail.status.draft'],
+  active: SKILL_TEXT['detail.status.active'],
+  archived: SKILL_TEXT['detail.status.archived'],
+}
+
+/** The role words a version's actor may carry; a role the map lacks is drawn as sent. */
+const VERSION_ROLE_LABELS: Readonly<Record<string, string>> = {
+  owner: SKILL_TEXT['detail.history.role.owner'],
+  member: SKILL_TEXT['detail.history.role.member'],
+}
+
+/** One history entry, as the sheet draws it. */
+function VersionEntry({ entry }: { readonly entry: SkillVersionListed }): JSX.Element {
+  const statusClass =
+    entry.status === 'active'
+      ? 'skills-chip skills-chip--ok'
+      : entry.status === 'archived'
+        ? 'skills-chip skills-chip--warn'
+        : 'skills-chip'
+  const role = entry.distilled_by_role
+  return (
+    <li className="skills-history__entry">
+      <div className="skills-history__head">
+        <span className="skills-chip skills-chip--accent">v{entry.version}</span>
+        <span className={statusClass}>{VERSION_STATUS_LABELS[entry.status] ?? entry.status}</span>
+        <time className="skills-history__date" dateTime={entry.created_at}>
+          {entry.created_at.slice(0, 10)}
+        </time>
+        {role === null ? null : (
+          <span className="skills-chip skills-history__actor">
+            {SKILL_TEXT['detail.history.actor'](VERSION_ROLE_LABELS[role] ?? role)}
+          </span>
+        )}
+      </div>
+      {entry.summary === null ? null : <p className="skills-history__summary">{entry.summary}</p>}
+    </li>
+  )
+}
+
+/**
+ * The version history: every version of this style's name, newest first.
+ *
+ * **The service may not serve the route yet.** `GET /skills/{id}/versions`
+ * is this card's declared contract (`api.ts` names its fields); until the
+ * backend card serves it, the read answers `idle` and the section draws the
+ * current version from the detail the sheet already holds, with one line
+ * saying that is all it has. A one-entry list drawn as though it were the
+ * whole chain would be a history that lies about its completeness.
+ *
+ * **No person's name is drawn.** An entry may carry the actor's role label
+ * (`owner`/`member`); the service's person display names are not read here,
+ * because a history is about which version, not who typed it.
+ */
+function VersionHistory({
+  detail,
+  versions,
+}: {
+  readonly detail: SkillDetail
+  readonly versions: SkillVersionsState
+}): JSX.Element {
+  const idle = versions.kind !== 'ready'
+  const entries: readonly SkillVersionListed[] =
+    versions.kind === 'ready'
+      ? versions.versions
+      : [
+          {
+            skill_id: detail.skill_id,
+            version: detail.version,
+            status: detail.status,
+            summary: null,
+            distilled_by_role: null,
+            created_at: detail.created_at,
+            archived_at: detail.archived_at,
+          },
+        ]
+  return (
+    <section className="skills-history" aria-label={SKILL_TEXT['detail.history.title']}>
+      <h3 className="skills-history__title">{SKILL_TEXT['detail.history.title']}</h3>
+      <ol className="skills-history__list">
+        {entries.map((entry) => (
+          <VersionEntry key={entry.skill_id} entry={entry} />
+        ))}
+      </ol>
+      {idle ? (
+        <p className="skills-history__note">{SKILL_TEXT['detail.history.currentOnly']}</p>
+      ) : null}
+    </section>
+  )
+}
+
+/** The sheet's body: the counts, the provenance, the history, the prompt and the guard. */
+function Body({
+  detail,
+  versions,
+}: {
+  readonly detail: SkillDetail
+  readonly versions: SkillVersionsState
+}): JSX.Element {
   const archived = detail.status === 'archived'
   return (
     <div className="skills-sheet__body">
@@ -276,6 +376,7 @@ function Body({ detail }: { readonly detail: SkillDetail }): JSX.Element {
         </div>
       </div>
       <Provenance rows={detail.provenance} />
+      <VersionHistory detail={detail} versions={versions} />
       <h3 className="skills-prompt__title">{SKILL_TEXT['detail.prompt.title']}</h3>
       <div className="skills-prompt__box">
         {archived ? SKILL_TEXT['detail.prompt.archived'] : detail.prompt_summary.join('\n')}
@@ -292,6 +393,7 @@ function Body({ detail }: { readonly detail: SkillDetail }): JSX.Element {
 export function SkillSheet(): JSX.Element | null {
   const {
     detail,
+    versions,
     closeSkill,
     archive,
     selectRoundSkill,
@@ -399,7 +501,7 @@ export function SkillSheet(): JSX.Element | null {
         closeButton={closeButton}
         onClose={closeSkill}
       />
-      <Body detail={skill} />
+      <Body detail={skill} versions={versions} />
       {sharedAuthor === null ? null : (
         <p className="skills-sheet__scope">{SKILL_TEXT['scope.sheet']}</p>
       )}

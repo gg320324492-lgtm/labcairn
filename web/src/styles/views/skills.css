@@ -422,6 +422,67 @@ button.skills-chip:focus-visible,
   color: var(--accounts-ink-3);
 }
 
+/* The version history: the chain of versions a style's name holds. The
+ * entries are a list because their order is the claim (newest first), and
+ * the date is drawn in the service's own calendar rather than a locale's
+ * wording, so two readers compare the same string. */
+.skills-history {
+  margin: 0 0 var(--accounts-space-10);
+}
+
+.skills-history__title {
+  margin: 0 0 var(--accounts-space-5);
+  font-size: var(--labcairn-text-caption);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.skills-history__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skills-history__entry {
+  padding: var(--labcairn-space-4) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-choice);
+  background: var(--accounts-fill);
+}
+
+.skills-history__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+}
+
+.skills-history__actor {
+  color: var(--accounts-ink-2);
+}
+
+.skills-history__date {
+  color: var(--accounts-ink-3);
+  font-family: var(--skills-font-mono);
+  font-size: var(--skills-text-fine);
+}
+
+.skills-history__summary {
+  margin: var(--labcairn-space-3) 0 0;
+  color: var(--accounts-ink-2);
+  font-size: var(--skills-text-fine);
+  line-height: 1.55;
+}
+
+.skills-history__note {
+  margin: var(--labcairn-space-3) 0 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--skills-text-micro);
+}
+
 .skills-prompt__title {
   margin: 0 0 var(--accounts-space-5);
   font-size: var(--labcairn-text-caption);

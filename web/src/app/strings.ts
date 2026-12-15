@@ -730,6 +730,12 @@ export const TEXT = {
     'detail.provenance.decisions': (count: number): string => `决策 ${count}`,
     'detail.provenance.edits': (count: number): string => `应用编辑 ${count}`,
     'detail.provenance.note': '每个计数都能追到链上的行编号',
+    'detail.history.title': '版本历史',
+    'detail.history.currentOnly': '暂只列出当前版本。',
+    'detail.history.actor': (role: string): string => `整理者 ${role}`,
+    'detail.history.role.owner': '所有者',
+    'detail.history.role.member': '成员',
+    'detail.status.draft': '草稿',
     'detail.prompt.title': 'Agent 会读到的提示',
     'detail.prompt.archived': '已归档：Agent 不再读这份提示。',
     'detail.guard':

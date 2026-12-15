@@ -9,7 +9,9 @@
  * **One describe per state.** The sidebar list (1), the active detail (2),
  * the download (3), the empty shelf (4), the signed-out sidebar (5), the
  * choice at upload (6), the composer's chip and popover (7), the review
- * desk's chip (8) and the archived detail (9). The last two describes are
+ * desk's chip (8) and the archived detail (9), plus the version history
+ * (10), which is drawn from the declared route or falls back to the
+ * current version when the service does not serve it. The last two describes are
  * the service's own answers — a read that failed, and the refusals the
  * design branches on — because a failed read is not an empty list and a
  * refusal is not a failure. **No state offers to create a skill**: the owner
@@ -38,8 +40,10 @@ import {
   FAKE_TOKEN,
   FakeApi,
   SKILL_ACTIVE_ID,
+  SKILL_OWN_AUTHOR_NAME,
   SKILL_SHARED_AUTHOR_NAME,
   SKILL_SHARED_ID,
+  SKILL_VERSION_SUMMARY,
   sharedSkillLibrary,
 } from '../test/fakeApi'
 import type { RoundCurrentData } from '../views/rounds'
@@ -215,7 +219,13 @@ describe('state 2 - the detail of an active skill', () => {
     const prompt = within(sheet).getByText(SKILL_TEXT['detail.prompt.title']).nextElementSibling
     expect(prompt).toHaveTextContent(detail?.prompt_summary.join(' ') ?? '')
     expect(within(sheet).getByText(SKILL_TEXT['detail.guard'])).toBeInTheDocument()
-    expect(within(sheet).getByText(SKILL_TEXT['detail.status.active'])).toBeInTheDocument()
+    // The status chip in the header; the version history draws the same word
+    // for the current row, so the header is named rather than the whole sheet.
+    const header = sheet.querySelector('.skills-sheet__header')
+    expect(header).not.toBeNull()
+    expect(
+      within(header as HTMLElement).getByText(SKILL_TEXT['detail.status.active']),
+    ).toBeInTheDocument()
   })
 
   it('draws the phrasing moves largest first, and the provenance in its fixed order', async () => {
@@ -777,7 +787,12 @@ describe('state 9 - the detail of an archived skill', () => {
 
     const sheet = await openSkill(/advisor-1/)
     expect(within(sheet).getByText(SKILL_TEXT['detail.banner.archived'])).toBeInTheDocument()
-    expect(within(sheet).getByText(SKILL_TEXT['detail.status.archived'])).toBeInTheDocument()
+    // The header chip, not the history entry that carries the same word.
+    const header = sheet.querySelector('.skills-sheet__header')
+    expect(header).not.toBeNull()
+    expect(
+      within(header as HTMLElement).getByText(SKILL_TEXT['detail.status.archived']),
+    ).toBeInTheDocument()
     expect(within(sheet).getByText(SKILL_TEXT['detail.prompt.archived'])).toBeInTheDocument()
     expect(within(sheet).getByText(SKILL_TEXT['detail.footer.archivedNote'])).toBeInTheDocument()
     expect(within(sheet).getByText(SKILL_TEXT['detail.stat.papers'])).toBeInTheDocument()
@@ -787,6 +802,64 @@ describe('state 9 - the detail of an archived skill', () => {
     expect(
       within(sheet).queryByRole('button', { name: SKILL_TEXT['detail.action.use'] }),
     ).toBeNull()
+  })
+})
+
+describe('state 10 - the version history', () => {
+  it('draws every version of the name, newest first, with its date, note and role label', async () => {
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <SkillSheet />
+      </Harness>,
+    )
+
+    const sheet = await openSkill(/advisor-2/)
+    const history = await within(sheet).findByRole('region', {
+      name: SKILL_TEXT['detail.history.title'],
+    })
+    const entries = within(history).getAllByRole('listitem')
+    expect(entries).toHaveLength(2)
+
+    // The newest version first: its number, its date, its note and the
+    // role label the service named — never the person who held the role.
+    expect(entries[0]).toHaveTextContent('v2')
+    expect(entries[0]).toHaveTextContent('2026-11-28')
+    expect(entries[0]).toHaveTextContent(SKILL_VERSION_SUMMARY)
+    expect(entries[0]).toHaveTextContent(
+      SKILL_TEXT['detail.history.actor'](SKILL_TEXT['detail.history.role.member']),
+    )
+    expect(within(history).queryByText(SKILL_OWN_AUTHOR_NAME)).toBeNull()
+
+    // The older version follows, with its archived chip and no actor line
+    // because the service named no role for it.
+    expect(entries[1]).toHaveTextContent('v1')
+    expect(entries[1]).toHaveTextContent('2026-11-10')
+    expect(entries[1]).toHaveTextContent(SKILL_TEXT['detail.status.archived'])
+    expect(entries[1]?.querySelector('.skills-history__actor')).toBeNull()
+
+    // The full list is not the fallback, so the sheet makes no apology.
+    expect(within(history).queryByText(SKILL_TEXT['detail.history.currentOnly'])).toBeNull()
+  })
+
+  it('draws the current version alone, and says so, when the service does not serve the route', async () => {
+    fake.state.skillVersions = {}
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <SkillSheet />
+      </Harness>,
+    )
+
+    const sheet = await openSkill(/advisor-2/)
+    const history = await within(sheet).findByRole('region', {
+      name: SKILL_TEXT['detail.history.title'],
+    })
+    const entries = within(history).getAllByRole('listitem')
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toHaveTextContent('v2')
+    expect(entries[0]).toHaveTextContent('2026-11-28')
+    expect(within(history).getByText(SKILL_TEXT['detail.history.currentOnly'])).toBeInTheDocument()
   })
 })
 

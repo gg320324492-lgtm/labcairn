@@ -15,7 +15,7 @@
 import { createContext, useContext } from 'react'
 
 import type { ProjectCard, SkillDetail, SkillSummary } from '../api/generated'
-import type { WorkspaceListed } from './api'
+import type { SkillVersionListed, WorkspaceListed } from './api'
 
 /** What the list read answered, as the sidebar draws it. */
 export type SkillsListState =
@@ -50,6 +50,19 @@ export type PapersState =
 export type WorkspacesState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'ready'; readonly workspaces: readonly WorkspaceListed[] }
+
+/**
+ * What the open skill's version-history read answered.
+ *
+ * **An unserved route is not a failure here.** The history is the design's
+ * later card and the service may not serve `GET /skills/{id}/versions` yet,
+ * so `idle` means both *still being read* and *no list will come*. The sheet
+ * draws the current version from the detail it already holds in that case,
+ * and says so, rather than showing a history that claims to be complete.
+ */
+export type SkillVersionsState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'ready'; readonly versions: readonly SkillVersionListed[] }
 
 /** The round the three pickers act on, as the service names it. */
 export interface RoundSelection {
@@ -93,6 +106,12 @@ export interface SkillsContextValue {
    * — the home groups by the cards' own `workspace_id` either way.
    */
   readonly workspaces: WorkspacesState
+  /**
+   * The open skill's version history, newest first. `idle` until the read
+   * answers, or forever when the service does not serve the route; the
+   * sheet falls back to the current version in that case.
+   */
+  readonly versions: SkillVersionsState
   /** Read the paper projects again. */
   readonly readPapers: () => void
   /** The round the pickers act on, or `null` when the service named none. */
