@@ -1577,6 +1577,7 @@ export type TaskPlan = {
 
 export type TaskSelectBody = {
   task_id: string
+  workspace_id?: string | null
 }
 
 export type TaskState = {
@@ -1678,6 +1679,7 @@ export type WorkspaceListed = {
   title: string
   created_at: string
   project_count: number
+  current_task_id?: string | null
 }
 
 export type labcairn__application__quality_checks__CheckOutcome = {

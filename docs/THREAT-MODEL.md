@@ -784,6 +784,18 @@ started in. It selects a task inside that workspace. A stream already open
 keeps reading the task it was opened for; the selection decides what later
 requests are about.
 
+**A workspace in the body is not a workspace selection (2026-12-15).** Since
+revision 0046 the request body may carry an optional `workspace_id` (design
+§4.4). It says which workspace's row records the selection, and it is
+resolved against this store *before* anything moves: an id no row carries is
+refused as `workspace_not_found`, the binding stays where it was, and no row
+is written. The service keeps the root it was started with, and a body that
+names none records the workspace the service is started in unless a row
+already names the task. `tests/test_workspaces.py` watches the named write,
+the refusal's order and the organization boundary;
+`docs/acceptance/workspace-current-task-backend-2026-12-15.md` is the
+record.
+
 **The workspace listing is a read, and not a selection.** The multi-project
 home's design (`docs/design/multi-project-home-and-workspace-binding-2026-12-14.md`,
 owner-decided 2026-12-14) adds `GET /workspaces`: the organization's

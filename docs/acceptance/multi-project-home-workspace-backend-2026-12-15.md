@@ -121,7 +121,10 @@ mutation was reverted:
 - **The current-task selection is not moved.** The selection file is
   unchanged and still read; the design's §4.4 per-workspace
   `current_task_id` is a later step, and the revision-frame binding depends
-  on it.
+  on it. **Updated 2026-12-15:** revision 0046 adds the column and serves
+  it, and `POST /task/select` records the selection on a row; the design's
+  full per-workspace binding (workspace in the path or a header) is still
+  later. See `docs/acceptance/workspace-current-task-backend-2026-12-15.md`.
 - **`labcairn workspaces create` is local-first only.** It writes to the
   store the CLI is bound to; a hosted deployment has no CLI path to an
   organization's store yet, and there is deliberately no create route (D1).

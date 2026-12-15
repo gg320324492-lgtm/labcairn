@@ -119,7 +119,14 @@ class HostedHarness:
                 policy=policy,
                 ledger=StoredApprovalLedger(store.session),
             )
-            ensure_workspace(store.session, f"{label}-workspace")
+            # The label is a later workspace, not the store's default: it
+            # records a managed directory the way ``create_workspace`` does,
+            # so the default row is the one the migration made.
+            ensure_workspace(
+                store.session,
+                f"{label}-workspace",
+                root_dir=f"workspaces/{label}-workspace",
+            )
             project = record_project(
                 context,
                 ProjectRequest(

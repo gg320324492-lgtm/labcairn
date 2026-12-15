@@ -130,6 +130,12 @@ witnesses that serve a workspace list without serving the scoped routes.
   a fixture that adds the field. The frontend reading is optional, so a
   service without it changes nothing; the day the field is served, the
   binding works without a frontend change.
+  **Updated 2026-12-15:** revision 0046 serves it, and
+  `POST /task/select` records the selection on the row (named by an optional
+  body field, or the service's own workspace when the body names none). See
+  `docs/acceptance/workspace-current-task-backend-2026-12-15.md`. The
+  workbench still posts only the task, so its own calls never name a
+  workspace; sending the open workspace is the next frontend step.
 - **The workspace selection is frame state, not an address.** The design's
   §4.1 note anticipates a workspace-scoped home hash; this card selects in
   the frame, so a stale hash cannot name a workspace and the design's
@@ -149,7 +155,7 @@ witnesses that serve a workspace list without serving the scoped routes.
 | `GET /workspaces/{id}/projects/cards` | the home's cards for the open workspace | served; PR #325 |
 | `GET /workspaces/{id}/conversations` | the rail's conversations for the open workspace | served; PR #325 |
 | `GET /workspaces/{id}/projects` | bare project addresses; no surface reads it yet | served; PR #325 |
-| `current_task_id` on `GET /workspaces` | the revision frame's task binding (design §4.4) | not served; design's later step, no route named |
+| `current_task_id` on `GET /workspaces` | the revision frame's task binding (design §4.4) | served 2026-12-15 (revision 0046; `docs/acceptance/workspace-current-task-backend-2026-12-15.md`) |
 
 A service that serves no scoped read still draws the page it drew after the
 D6 card, through the fallback. Until `current_task_id` is serialized, the
