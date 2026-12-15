@@ -31,7 +31,7 @@ assertions below say so.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -94,10 +94,10 @@ _CLAIM = "The control group measured 4.253."
 _QUOTE = "4.253"
 
 _MOMENT = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
-#: The approval's expiry must stay ahead of the wall clock; an offset from
+#: The approval's expiry must stay ahead of the wall clock. An offset from
 #: ``_MOMENT`` expired on 2026-12-15 and reddened this file for the date
-#: rather than for the property under test.
-_FUTURE = datetime(2099, 12, 31, tzinfo=UTC)
+#: rather than for the property under test, so it is measured from the run.
+_FUTURE = datetime.now(UTC) + timedelta(days=30)
 
 
 # --------------------------------------------------------------------------- #
