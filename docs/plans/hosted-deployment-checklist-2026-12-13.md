@@ -4,6 +4,10 @@
 parameters marked *owner*; every step below is the owner's to run. Nothing
 here has been run yet.
 
+**Execution plan:** [`hosted-deployment-execution-plan-2026-12-15.md`](hosted-deployment-execution-plan-2026-12-15.md)
+stages these steps, states the gates that precede them, and lists what the
+owner still supplies. It runs nothing and changes none of the decisions here.
+
 ## 1. What the owner supplies
 
 - The domain: the public name the service answers on.
