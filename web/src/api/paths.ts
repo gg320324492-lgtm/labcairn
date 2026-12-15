@@ -107,6 +107,8 @@ export const API_PATHS = {
   skills: '/skills',
   /** One skill, by the id a round selects. */
   skillDetail: '/skills/{skill_id}',
+  /** Every version of the style one skill id belongs to, newest first. */
+  skillVersions: '/skills/{skill_id}/versions',
   /** Archiving one skill: a change, so the token covers it. */
   skillArchive: '/skills/{skill_id}/archive',
   /** One skill as the portable file the service serves, named by its header. */

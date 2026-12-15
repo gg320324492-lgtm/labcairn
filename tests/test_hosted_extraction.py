@@ -94,9 +94,10 @@ _CLAIM = "The control group measured 4.253."
 _QUOTE = "4.253"
 
 _MOMENT = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
-#: The approval's expiry must stay ahead of the wall clock. An offset from
-#: ``_MOMENT`` expired on 2026-12-15 and reddened this file for the date
-#: rather than for the property under test, so it is measured from the run.
+#: **An expiry is read against the wall clock, not the fixture's moment.**
+#: A horizon fixed a day after ``_MOMENT`` made this witness pass on the day
+#: it was written and fail the next, with a refusal that had nothing to do
+#: with the extraction it watches. The horizon is measured from now.
 _FUTURE = datetime.now(UTC) + timedelta(days=30)
 
 
