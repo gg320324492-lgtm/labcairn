@@ -66,7 +66,7 @@ from typing import Final
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from labcairn.accounts.models import AccountRow, OrganizationRow
+from labcairn.accounts.models import AccountRow, OrganizationMemberRow, OrganizationRow
 from labcairn.application import chain as chain_layer
 from labcairn.application import consent
 from labcairn.application.context import ApplicationContext
@@ -85,6 +85,7 @@ from labcairn.papers.chain import ChainRefusal, project_row
 from labcairn.security.capabilities import CapabilityId
 from labcairn.security.permissions import may_use
 from labcairn.skill_library.models import (
+    MAX_SKILL_SUMMARY,
     RoundSkillSelectionRow,
     SkillDecisionPatternRow,
     SkillEditKindRow,
@@ -184,6 +185,29 @@ class SkillSummary(Result):
     #: That account's display name, or an empty string when the account
     #: table holds no row for the id.
     distilled_by_display_name: str
+    created_at: datetime
+    archived_at: datetime | None
+
+
+class SkillVersionEntry(Result):
+    """One version of one style, as a history draws it.
+
+    **A role label, never a person.** ``distilled_by_role`` is the organization
+    membership role (``owner``/``member``) of the account that distilled the
+    version, or ``NULL`` when no membership can be named. The account's
+    display name is deliberately absent: a history is about which version,
+    not who typed it.
+
+    ``summary`` is the operator's note recorded beside the version, or
+    ``NULL`` when none was recorded. It is content, drawn verbatim, and is
+    never the style's counts.
+    """
+
+    skill_id: str
+    version: int
+    status: str
+    summary: str | None
+    distilled_by_role: str | None
     created_at: datetime
     archived_at: datetime | None
 
@@ -318,6 +342,49 @@ def read_skill(context: ApplicationContext, *, skill_id: str, organization_id: s
     return _the_detail(session, row, _author_names(context, [row.distilled_by]))
 
 
+def list_skill_versions(
+    context: ApplicationContext, *, skill_id: str, organization_id: str
+) -> tuple[SkillVersionEntry, ...]:
+    """Every version of the style the named id belongs to, newest first.
+
+    **A name is one skill and a version is a row.** The id names one row; the
+    history is every row of that organization under the same display name,
+    ordered by version descending, draft and archived versions included. The
+    first entry is the row the id names when it is the newest — a detail
+    opened for an older version still reads the whole chain around it.
+
+    **The organization boundary is the detail's.** An id another organization
+    holds is answered as one that is not there, and the versions of that id
+    are not read at all.
+
+    :raises ApplicationRefusedError: the store holds no skill with this id
+        for this organization.
+    """
+    session = context.store.session
+    row = _the_skill(session, skill_id, organization_id)
+    rows = session.scalars(
+        select(SkillRow)
+        .where(
+            SkillRow.organization_id == organization_id,
+            SkillRow.display_name == row.display_name,
+        )
+        .order_by(SkillRow.version.desc())
+    ).all()
+    roles = _author_roles(context, organization_id, [version.distilled_by for version in rows])
+    return tuple(
+        SkillVersionEntry(
+            skill_id=version.skill_id,
+            version=version.version,
+            status=version.status,
+            summary=version.summary,
+            distilled_by_role=roles.get(version.distilled_by),
+            created_at=version.created_at,
+            archived_at=version.archived_at,
+        )
+        for version in rows
+    )
+
+
 def read_skill_download(
     context: ApplicationContext, *, skill_id: str, organization_id: str
 ) -> SkillDownload:
@@ -401,6 +468,7 @@ def distil_skill(
     project_ids: Sequence[str],
     version_ids: Sequence[str] = (),
     distilled_by: str,
+    summary: str | None = None,
     now: datetime | None = None,
 ) -> SkillDetail:
     """Distil a Skill from the marker hand in the named papers' versions.
@@ -429,6 +497,7 @@ def distil_skill(
     moment = _moment(now)
     _the_organization(session, organization_id)
     name = _role_pseudonym(display_name)
+    note = _the_version_note(summary)
     projects = tuple(dict.fromkeys(project_id for project_id in project_ids if project_id.strip()))
     if not projects:
         raise chain_refused(
@@ -473,6 +542,7 @@ def distil_skill(
             display_name=name,
             version=version,
             status=_STATUS_DRAFT,
+            summary=note,
             consent_record_id=approval.consent_record_id,
             distilled_by=distilled_by,
             archived_by=None,
@@ -725,6 +795,35 @@ def _role_pseudonym(display_name: str) -> str:
             f"joined by hyphens, such as 'advisor-2' — and never by a person's name.",
         )
     return display_name
+
+
+def _the_version_note(summary: str | None) -> str | None:
+    """The operator's note as the row stores it, or the reason it is not one.
+
+    **Whitespace is not a note.** An empty or whitespace-only note is stored
+    as ``NULL``: a version with no note is the same fact as a note of
+    nothing, and a reader should not have to tell them apart. A note is one
+    line, bounded at :data:`MAX_SKILL_SUMMARY` characters; a longer one is
+    refused rather than truncated, because a truncated note is a sentence
+    the operator did not write.
+    """
+    if summary is None:
+        return None
+    note = summary.strip()
+    if not note:
+        return None
+    if len(note) > MAX_SKILL_SUMMARY:
+        raise skill_refused(
+            SkillRefusal.SKILL_SUMMARY_INVALID,
+            f"the note beside a version is at most {MAX_SKILL_SUMMARY} characters, "
+            f"and this one is {len(note)}.",
+        )
+    if "\n" in note or "\r" in note:
+        raise skill_refused(
+            SkillRefusal.SKILL_SUMMARY_INVALID,
+            "the note beside a version is one line, and this one carries a line break.",
+        )
+    return note
 
 
 def _the_versions(
@@ -1000,6 +1099,33 @@ def _author_names(context: ApplicationContext, account_ids: Sequence[str]) -> Ma
     ).all()
     names = {str(account_id): str(display_name) for account_id, display_name in found}
     return {account_id: names.get(account_id, "") for account_id in wanted}
+
+
+def _author_roles(
+    context: ApplicationContext, organization_id: str, account_ids: Sequence[str]
+) -> Mapping[str, str | None]:
+    """The membership role each account holds in this organization.
+
+    **A role, not a name.** The version history names the actor as the
+    membership role the account holds in the skill's own organization
+    (``owner``/``member``); a person's display name never crosses this
+    boundary. The accounts store is a different database, so a context
+    without one — the local-first workspace — answers ``None`` for every id,
+    and so does an account whose membership the organization does not hold.
+    """
+    wanted = tuple(dict.fromkeys(account_id for account_id in account_ids if account_id))
+    if not wanted:
+        return {}
+    if context.accounts is None:
+        return dict.fromkeys(wanted, None)
+    found = context.accounts.session.execute(
+        select(OrganizationMemberRow.account_id, OrganizationMemberRow.role).where(
+            OrganizationMemberRow.account_id.in_(wanted),
+            OrganizationMemberRow.organization_id == organization_id,
+        )
+    ).all()
+    roles = {str(account_id): str(role) for account_id, role in found}
+    return {account_id: roles.get(account_id) for account_id in wanted}
 
 
 def _the_summary(session: Session, row: SkillRow, names: Mapping[str, str]) -> SkillSummary:

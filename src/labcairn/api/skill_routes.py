@@ -37,15 +37,18 @@ from labcairn.application.skill_library import (
     SkillDetail,
     SkillDownload,
     SkillSummary,
+    SkillVersionEntry,
     archive_skill,
     clear_round_skill,
     distil_skill,
+    list_skill_versions,
     list_skills,
     publish_skill,
     read_skill,
     read_skill_download,
     select_round_skill,
 )
+from labcairn.skill_library.models import MAX_SKILL_SUMMARY
 
 router = APIRouter(tags=["skills"])
 
@@ -57,6 +60,9 @@ class DistilSkillBody(BaseModel):
     project_ids: list[str] = Field(min_length=1)
     #: Empty means every version of every named project.
     version_ids: list[str] = Field(default_factory=list)
+    #: The operator's note about this version, when they typed one. Content,
+    #: not a label: the version history draws it verbatim.
+    summary: str | None = Field(default=None, max_length=MAX_SKILL_SUMMARY)
 
 
 class ConsentBody(BaseModel):
@@ -151,6 +157,7 @@ def post_skill(
         project_ids=body.project_ids,
         version_ids=body.version_ids,
         distilled_by=current.account_id,
+        summary=body.summary,
     )
 
 
@@ -232,6 +239,26 @@ def get_skill(
     """
     return read_skill(
         context, skill_id=skill_id, organization_id=current.organization.organization_id
+    )
+
+
+@router.get("/skills/{skill_id}/versions", response_model=list[SkillVersionEntry])
+def get_skill_versions(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    current: Annotated[CurrentAccount, Depends(signed_in)],
+    skill_id: str,
+) -> list[SkillVersionEntry]:
+    """Every version of the style the id belongs to, newest first.
+
+    **The organization is the session's, and the actor is a role.** A skill
+    of another organization is answered as one that is not there, exactly as
+    the detail is; each entry names its distiller's membership role
+    (``owner``/``member``), never the person's name.
+    """
+    return list(
+        list_skill_versions(
+            context, skill_id=skill_id, organization_id=current.organization.organization_id
+        )
     )
 
 
