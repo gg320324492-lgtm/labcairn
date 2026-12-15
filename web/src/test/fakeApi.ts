@@ -84,7 +84,7 @@ import type {
   UsableRule,
 } from '../api/generated'
 import type { RegistryModel } from '../models/contract'
-import type { WorkspaceListed } from '../skills/api'
+import type { SkillVersionListed, WorkspaceListed } from '../skills/api'
 import { SKILL_DOWNLOAD_FORMAT } from '../skills/download'
 import type { SkillAuthor } from '../skills/scope'
 import type { Account, Policy } from '../accounts/types'
@@ -231,6 +231,15 @@ export interface FakeApiState {
   skills: SkillSummary[]
   /** Each skill's detail, keyed by the id the listing named. */
   skillDetails: Record<string, SkillDetail>
+  /**
+   * Each skill's version history, as `GET /skills/{id}/versions` serves it.
+   *
+   * **Empty by default means the route is not served.** The frontend card
+   * declares the contract (`web/src/skills/api.ts`) and the backend card
+   * serves it; a test that wants the unserved answer empties this map, and
+   * the fake answers `404` the way today's service would.
+   */
+  skillVersions: Record<string, SkillVersionListed[]>
   /** Every paper project as the home's cards draw it. */
   projectCards: ProjectCard[]
   /**
@@ -1171,6 +1180,50 @@ export function skillsFixture(): {
   }
 }
 
+/** The curator's note one fixture version carries, as the service would send it. */
+export const SKILL_VERSION_SUMMARY = '合并第二轮批注。'
+
+/**
+ * The version history, as the declared `GET /skills/{id}/versions` route
+ * serves it: newest first, one entry with a curator's note and a role label
+ * and one with neither, so a test can see both shapes drawn.
+ */
+export function skillVersionsFixture(): Record<string, SkillVersionListed[]> {
+  return {
+    [SKILL_ACTIVE_ID]: [
+      {
+        skill_id: SKILL_ACTIVE_ID,
+        version: 2,
+        status: 'active',
+        summary: SKILL_VERSION_SUMMARY,
+        distilled_by_role: 'member',
+        created_at: '2026-11-28T09:00:00+00:00',
+        archived_at: null,
+      },
+      {
+        skill_id: 'skill-advisor-2-v1',
+        version: 1,
+        status: 'archived',
+        summary: null,
+        distilled_by_role: null,
+        created_at: '2026-11-10T08:30:00+00:00',
+        archived_at: '2026-11-28T09:00:00+00:00',
+      },
+    ],
+    [SKILL_ARCHIVED_ID]: [
+      {
+        skill_id: SKILL_ARCHIVED_ID,
+        version: 1,
+        status: 'archived',
+        summary: null,
+        distilled_by_role: 'owner',
+        created_at: '2026-11-05T10:00:00+00:00',
+        archived_at: '2026-11-20T12:00:00+00:00',
+      },
+    ],
+  }
+}
+
 /**
  * A skill a teammate distilled, `reviewer-2`, in the same organization.
  *
@@ -1333,6 +1386,7 @@ export function initialState(): FakeApiState {
     interrupted: interruptedFixture(),
     issues: issuesFixture(),
     ...skillsFixture(),
+    skillVersions: skillVersionsFixture(),
     projectCards: projectCardsFixture(),
     workspaces: [],
     agentConfiguration: {
@@ -2339,6 +2393,21 @@ export class FakeApi {
 
     if (method === 'GET' && path.startsWith('/skills/') && path.endsWith('/download')) {
       return this.download(path)
+    }
+
+    // The version history's declared contract (`web/src/skills/api.ts`). A
+    // map with no entry for the id is the unserved route: the sheet falls
+    // back to the current version, and a test sees that fallback.
+    if (method === 'GET' && path.startsWith('/skills/') && path.endsWith('/versions')) {
+      const skillId = decodeURIComponent(path.slice('/skills/'.length, -'/versions'.length))
+      const versions = this.state.skillVersions[skillId]
+      if (versions === undefined) {
+        return jsonResponse(404, {
+          reason: 'not_found',
+          message: `no route serves the version history of ${JSON.stringify(skillId)}`,
+        })
+      }
+      return jsonResponse(200, versions)
     }
 
     if (method === 'GET' && path.startsWith('/skills/')) {
@@ -3525,6 +3594,15 @@ export class FakeApi {
     this.state.skills = this.state.skills.map((skill) =>
       skill.skill_id === skillId ? skillSummary(archived) : skill,
     )
+    // The row the version history names moved with it; a re-read draws it.
+    const history = this.state.skillVersions[skillId]
+    if (history !== undefined) {
+      this.state.skillVersions[skillId] = history.map((entry) =>
+        entry.skill_id === skillId
+          ? { ...entry, status: 'archived', archived_at: archived.archived_at }
+          : entry,
+      )
+    }
     return jsonResponse(200, archived)
   }
 

@@ -48,6 +48,7 @@ import {
   downloadSkill,
   listProjectCards,
   listSkills,
+  listSkillVersions,
   listWorkspaces,
   readSkill,
   selectRoundSkill as writeRoundSkill,
@@ -69,6 +70,7 @@ import type {
   SkillDetailState,
   SkillsContextValue,
   SkillsListState,
+  SkillVersionsState,
   WorkspacesState,
 } from './SkillsContext'
 
@@ -83,6 +85,15 @@ interface DetailRead {
   readonly skillId: string
   readonly state: SkillDetailState
 }
+
+/** What a version-history read left behind: an answer, and the skill it is about. */
+interface VersionsRead {
+  readonly skillId: string
+  readonly state: SkillVersionsState
+}
+
+/** The one idle version-history answer, stable across renders. */
+const VERSIONS_IDLE: SkillVersionsState = { kind: 'idle' }
 
 /**
  * What the Skills library needs from the frame's round: the round the
@@ -130,6 +141,8 @@ export function SkillsProvider({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detailRead, setDetailRead] = useState<DetailRead | null>(null)
   const [detailCycle, setDetailCycle] = useState(0)
+  const [versionsRead, setVersionsRead] = useState<VersionsRead | null>(null)
+  const [versionsCycle, setVersionsCycle] = useState(0)
   const [papersRead, setPapersRead] = useState<PapersState>(PAPERS_LOADING)
   const [papersCycle, setPapersCycle] = useState(0)
   const [workspacesRead, setWorkspacesRead] = useState<WorkspacesState>({ kind: 'idle' })
@@ -141,6 +154,8 @@ export function SkillsProvider({
   const opener = useRef<HTMLElement | null>(null)
   /** Which detail read is current, so an older answer cannot replace a newer one. */
   const detailSequence = useRef(0)
+  /** The same guard for the version history, which is its own read. */
+  const versionsSequence = useRef(0)
   /** The latest handlers, without making a read depend on them. */
   const readFailed = useRef(onReadFailed)
   const overlayOpen = useRef(onOverlayOpen)
@@ -208,6 +223,32 @@ export function SkillsProvider({
     }
   }, [selectedId, detailCycle])
 
+  // The open skill's version history. The route is this card's declared
+  // contract (`api.ts` names its fields) and the service may not serve it
+  // yet, so a refusal or a failure is the same answer as no route at all:
+  // `idle`, which the sheet draws as the current version from the detail.
+  // A failure is not reported to the frame — the sheet is still complete
+  // without the older versions, so nothing on the page is broken.
+  useEffect(() => {
+    if (selectedId === null) return undefined
+    let live = true
+    const sequence = ++versionsSequence.current
+    listSkillVersions(selectedId)
+      .then((answer) => {
+        if (live && sequence === versionsSequence.current) {
+          setVersionsRead({ skillId: selectedId, state: { kind: 'ready', versions: answer } })
+        }
+      })
+      .catch(() => {
+        if (live && sequence === versionsSequence.current) {
+          setVersionsRead({ skillId: selectedId, state: VERSIONS_IDLE })
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [selectedId, versionsCycle])
+
   // The paper projects the rail and the composer draw.
   useEffect(() => {
     if (!signedIn) return undefined
@@ -269,6 +310,13 @@ export function SkillsProvider({
       : detailRead !== null && detailRead.skillId === selectedId
         ? detailRead.state
         : DETAIL_LOADING
+
+  // The history belongs to the skill that is open now; an answer about the
+  // previous one is not drawn while the next read is on its way.
+  const versions: SkillVersionsState =
+    selectedId !== null && versionsRead !== null && versionsRead.skillId === selectedId
+      ? versionsRead.state
+      : VERSIONS_IDLE
 
   const papers: PapersState = signedIn ? papersRead : PAPERS_LOADING
 
@@ -390,6 +438,8 @@ export function SkillsProvider({
       const answer = await archiveSkill(skillId)
       setDetailRead({ skillId, state: { kind: 'ready', detail: answer } })
       setListCycle((current) => current + 1)
+      // The row this version's history names has a new status.
+      setVersionsCycle((current) => current + 1)
     } finally {
       setWriting(false)
     }
@@ -415,6 +465,7 @@ export function SkillsProvider({
       closeSkill,
       papers,
       workspaces: workspacesRead,
+      versions,
       readPapers,
       round: roundSelection,
       roundSkill,
@@ -434,6 +485,7 @@ export function SkillsProvider({
       closeSkill,
       papers,
       workspacesRead,
+      versions,
       readPapers,
       roundSelection,
       roundSkill,

@@ -1486,7 +1486,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/accounts/AuthSheets.tsx": 2,
     "web/src/accounts/Avatar.test.ts": 3,
     "web/src/accounts/copy.test.ts": 15,
-    "web/src/test/fakeApi.ts": 2,
+    "web/src/test/fakeApi.ts": 7,
     "docs/design/ui-gap-table-2026-12-05.md": 8,
     "shell/src/manuscript-import.mjs": 5,
     "shell/test/manuscript-import.test.mjs": 4,
