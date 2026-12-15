@@ -9,7 +9,9 @@
   here with the checks it settled and what it did not verify. The sentences
   below that these cards answered keep their wording and gain a dated
   pointer; nothing earlier is rewritten. **PR #328 (a Skill's version
-  history backend) is open, not landed**, and nothing below depends on it.
+  history backend) landed as `fde9dc29` while this block was in review**,
+  after the entries below were written; where it answers a sentence here,
+  that sentence gains a dated pointer rather than being rewritten.
 - **A Skill's version history is drawn in the detail sheet** (2026-12-15,
   PR #324 -> `2f7af226`): the sheet reads the declared
   `GET /skills/{skill_id}/versions` contract and draws every version newest
@@ -26,10 +28,11 @@
   (`strings.ts` 7863 -> 7885; `fakeApi.ts` longest run 2 -> 7, total 6 ->
   13). Three mutation checks redden their named witnesses and were reverted.
   The pull request settled 26 successful checks and 1 skipped (read with
-  `gh pr checks` on 2026-12-15). What remains unverified: **the versions
-  route is not served**, so the fallback is what a reader sees today; no
-  packaged or browser window was opened, and no real service request
-  exercised the section. The record is
+  `gh pr checks` on 2026-12-15). What remains unverified at the merge:
+  **the versions route is not served**, so the fallback is what a reader
+  sees today (2026-12-15: served by PR #328 -> `fde9dc29`, which also
+  moves the route into `API_PATHS`); no packaged or browser window was
+  opened, and no real service request exercised the section. The record is
   `docs/acceptance/skills-version-history-frontend-2026-12-15.md`.
 - **The workspace-scoped project and conversation reads are served**
   (2026-12-15, PR #325 -> merge `fc629b92`, branch head `87eb26b2`):
