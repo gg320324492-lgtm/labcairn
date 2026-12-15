@@ -1320,11 +1320,18 @@ def test_the_api_selects_a_task_and_the_document_says_so() -> None:
                 "the workspace listing must be a read, not a selection"
             )
             continue
-        assert not route.path.startswith("/workspaces/"), (
-            f"the API now has a workspace-addressed route at {route.path!r}; selecting "
-            f"or acting inside a workspace is broader than selecting a task, and the "
-            f"threat model must say so"
-        )
+        if route.path.startswith("/workspaces/"):
+            # The per-workspace scoped reads (design §4.2, owner-decided
+            # 2026-12-14): each narrows a store-wide listing to one workspace
+            # this store holds. **A read inside a workspace is not a
+            # selection**, and a write here would be the broader operation
+            # this branch forbids — so the method is what is watched.
+            assert (route.methods or set()) <= {"GET", "HEAD"}, (
+                f"the API now has a workspace-addressed route that is not a read "
+                f"at {route.path!r}; acting inside a workspace is broader than "
+                f"selecting a task, and the threat model must say so"
+            )
+            continue
         assert "workspace" not in route.path, (
             f"the API now has a route at {route.path!r}; selecting a workspace is "
             f"broader than selecting a task, and the threat model must say so"
@@ -1334,6 +1341,7 @@ def test_the_api_selects_a_task_and_the_document_says_so() -> None:
     assert "### 6.3 The workbench can switch the selected project" in model
     assert "POST /task/select" in model
     assert "current_task" in model
+    assert "GET /workspaces/{workspace_id}/projects" in model
 
 
 def test_only_the_layers_operation_runs_the_ledger_checks() -> None:

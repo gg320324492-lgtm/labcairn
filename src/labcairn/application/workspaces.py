@@ -143,6 +143,32 @@ def list_workspaces(context: ApplicationContext) -> tuple[WorkspaceListed, ...]:
     )
 
 
+def require_workspace(context: ApplicationContext, workspace_id: str) -> WorkspaceRow:
+    """The row ``workspace_id`` names, or a refusal that it names nothing.
+
+    **The workspace is resolved from the store, never composed into a
+    path.** A scoped read is allowed to narrow to a row this store holds;
+    an id that no row carries is refused by name, and no directory is built
+    from a caller's string. A malformed id is simply an id no row carries,
+    so it meets the same refusal.
+
+    The store is already the organization's own file, so a row found here is
+    this organization's row (design D5); the boundary witness is two
+    organizations' stores, not a filter on this query.
+
+    :raises ApplicationRefusedError: no row carries the id.
+    """
+    row = context.store.session.scalar(
+        select(WorkspaceRow).where(WorkspaceRow.workspace_id == workspace_id)
+    )
+    if row is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.WORKSPACE_NOT_FOUND,
+            f"this store holds no workspace named {workspace_id!r}",
+        )
+    return row
+
+
 def create_workspace(
     context: ApplicationContext,
     *,

@@ -351,8 +351,17 @@ def ingest_paper_trajectory(
     )
 
 
-def list_paper_projects(context: ApplicationContext) -> tuple[PaperProjectListed, ...]:
+def list_paper_projects(
+    context: ApplicationContext,
+    *,
+    workspace_id: str | None = None,
+) -> tuple[PaperProjectListed, ...]:
     """The paper projects the store holds, oldest first.
+
+    **``workspace_id`` narrows the listing to one workspace's projects.**
+    The filter is a column on the project's own row; the workspace itself is
+    resolved from the store by the caller, never from a path. ``None`` keeps
+    the store-wide listing every earlier caller reads.
 
     **A listing of what ingesting can be asked about.** The CLI's
     ``sources ingest`` reads a whole workspace's material and then offers
@@ -364,8 +373,11 @@ def list_paper_projects(context: ApplicationContext) -> tuple[PaperProjectListed
     :raises ApplicationRefusedError: the task's own store session is not
         usable.
     """
+    query = select(PaperProjectRow)
+    if workspace_id is not None:
+        query = query.where(PaperProjectRow.workspace_id == workspace_id)
     rows: Sequence[PaperProjectRow] = context.store.session.scalars(
-        select(PaperProjectRow).order_by(PaperProjectRow.created_at, PaperProjectRow.project_id)
+        query.order_by(PaperProjectRow.created_at, PaperProjectRow.project_id)
     ).all()
     return tuple(
         PaperProjectListed(

@@ -51,6 +51,7 @@ from store_support import env as _shared_env
 from store_support import migrated_db as _migrated_db
 
 from labcairn.application.context import ApplicationContext
+from labcairn.application.papers import ProjectRequest, record_project
 from labcairn.application.refusal import ApplicationRefusedError
 from labcairn.application.workspaces import create_workspace
 from labcairn.core.ids import TaskId
@@ -142,6 +143,114 @@ def test_an_id_that_cannot_be_a_workspace_id_is_refused(hosted: HostedHarness) -
     context = _context_for(hosted, hosted.first)
     with pytest.raises(ApplicationRefusedError):
         create_workspace(context, workspace_id="../escape", title="Escape")
+
+
+# --------------------------------------------------------------------------- #
+# the workspace-scoped reads
+# --------------------------------------------------------------------------- #
+
+#: The three reads design §4.2 names, one path per shape the home groups by.
+SCOPED_READS = (
+    "/workspaces/{workspace}/projects/cards",
+    "/workspaces/{workspace}/projects",
+    "/workspaces/{workspace}/conversations",
+)
+
+
+def _record_a_project(hosted: HostedHarness, workspace_id: str, project_id: str) -> None:
+    """Put one more project in the first organization, in its own workspace."""
+    context = _context_for(hosted, hosted.first)
+    if workspace_id not in {"first-workspace", "default"}:
+        create_workspace(context, workspace_id=workspace_id, title=workspace_id)
+    record_project(
+        context,
+        ProjectRequest(
+            project_id=project_id,
+            workspace_id=workspace_id,
+            subject_pseudonym=f"{project_id}-subject",
+        ),
+    )
+
+
+def test_scoped_reads_serve_one_workspace_in_the_store_wide_shape(
+    hosted: HostedHarness,
+) -> None:
+    """Each read narrows to the named workspace and keeps the global shape.
+
+    ``first-workspace`` holds the seeded project and conversation;
+    ``other-group`` is made here and holds a project of its own; ``default``
+    holds nothing. Three answers, so a filter that did nothing and a filter
+    that dropped everything are both red.
+    """
+    _record_a_project(hosted, "other-group", "other-project")
+
+    cards = hosted.get("/workspaces/first-workspace/projects/cards", hosted.first.session)
+    assert cards.status_code == 200, cards.text
+    first_cards = cards.json()
+    assert [card["project_id"] for card in first_cards] == ["first-project"]
+
+    # The card's shape is the store-wide card's shape, measured against the
+    # route itself rather than a copied field list.
+    store_wide = hosted.get("/projects/cards", hosted.first.session)
+    assert store_wide.status_code == 200, store_wide.text
+    by_id = {card["project_id"]: card for card in store_wide.json()}
+    assert first_cards[0] == by_id["first-project"]
+    assert set(first_cards[0]) == set(by_id["first-project"])
+
+    other_cards = hosted.get("/workspaces/other-group/projects/cards", hosted.first.session)
+    assert other_cards.status_code == 200, other_cards.text
+    assert [card["project_id"] for card in other_cards.json()] == ["other-project"]
+
+    empty_cards = hosted.get("/workspaces/default/projects/cards", hosted.first.session)
+    assert empty_cards.status_code == 200, empty_cards.text
+    assert empty_cards.json() == []
+
+    projects = hosted.get("/workspaces/first-workspace/projects", hosted.first.session)
+    assert projects.status_code == 200, projects.text
+    assert [row["project_id"] for row in projects.json()] == ["first-project"]
+    assert set(projects.json()[0]) == set(hosted.get("/projects", hosted.first.session).json()[0])
+
+    other_projects = hosted.get("/workspaces/other-group/projects", hosted.first.session)
+    assert [row["project_id"] for row in other_projects.json()] == ["other-project"]
+
+    conversations = hosted.get("/workspaces/first-workspace/conversations", hosted.first.session)
+    assert conversations.status_code == 200, conversations.text
+    assert [row["conversation_id"] for row in conversations.json()] == [
+        hosted.first.conversation_id
+    ]
+    assert conversations.json()[0] == hosted.get("/conversations", hosted.first.session).json()[0]
+
+    other_conversations = hosted.get("/workspaces/other-group/conversations", hosted.first.session)
+    assert other_conversations.status_code == 200, other_conversations.text
+    assert other_conversations.json() == []
+
+    empty_conversations = hosted.get("/workspaces/default/conversations", hosted.first.session)
+    assert empty_conversations.json() == []
+
+
+def test_scoped_reads_refuse_a_workspace_this_store_does_not_hold(
+    hosted: HostedHarness,
+) -> None:
+    """A misaddressed workspace is refused, and another organization's is absent.
+
+    The two cases are one refusal on purpose: the second organization's
+    workspace is not a special case in this store, it is simply a row this
+    store does not hold. The control at the end is the second organization
+    reading its own workspace, so the witness is not satisfied by every read
+    refusing.
+    """
+    for template in SCOPED_READS:
+        missing = hosted.get(template.format(workspace="no-such-workspace"), hosted.first.session)
+        assert missing.status_code == 403, (template, missing.text)
+        assert missing.json()["reason"] == "workspace_not_found"
+
+        foreign = hosted.get(template.format(workspace="second-workspace"), hosted.first.session)
+        assert foreign.status_code == 403, (template, foreign.text)
+        assert foreign.json()["reason"] == "workspace_not_found"
+
+    cards = hosted.get("/workspaces/second-workspace/projects/cards", hosted.second.session)
+    assert cards.status_code == 200, cards.text
+    assert [card["project_id"] for card in cards.json()] == ["second-project"]
 
 
 # --------------------------------------------------------------------------- #
