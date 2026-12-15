@@ -5,8 +5,9 @@
 machine on 2026-12-15 with the command quoted beside it, unless it is marked
 as a runner's number.
 **Tree:** branch `claude/brave-jepsen-a88d17`, a worktree over `2c74b347`.
-**Status:** measured locally; the delivery run that follows is recorded in the
-pull request.
+**Status:** measured locally. The first delivery run (PR #328) had four red
+legs from two causes, both fixed in the follow-up commit; the second run's
+result is recorded in the pull request.
 
 ## 1. What the card serves
 
@@ -127,17 +128,44 @@ answers `422` for a 501-character note, and the layer refuses a long or
 multi-line note with `skill_summary_invalid` for a caller that does not pass
 through the route.
 
-## 5. What was not verified
+## 5. The first delivery run, and what it caught
 
-**CI has not run at the time of writing.** The seventeen required checks are
-the delivery run's, and the result is recorded in the pull request.
+Run `49515227880`: 22 passed, 4 failed, 1 skipped. The four legs were two
+causes, and neither was the new route's behaviour:
 
-**The shard costs are stale, and re-measurement needs a runner.** Files under
-`src/` and `tests/` changed, so `tests/test_shard_cost_drift.py` will report
-that the costs were measured at an earlier commit. The fix is the documented
-two-run path: read the per-file seconds from the first run's log with
-`python .github/remeasure_shards.py <run-id>` and commit the rebuilt table.
-No shard count changed.
+1. **Five anchor pointers in `docs/design/ui-spec-2026-12-05.md` pointed one
+   or two lines off.** The generated file grew a line in `DistilSkillBody`
+   and `paths.ts` grew two, so the cited words moved; the pointers now name
+   the lines the words are on. `test_status_consistency.py` is the witness
+   that noticed, and it passes locally after the correction.
+2. **A date bomb in a neighbouring witness.** `tests/test_hosted_extraction.py`
+   expired its approval a day after its fixed `_MOMENT`; the run happened
+   after that day, so the extraction was refused as expired. The horizon is
+   now measured from the wall clock (`datetime.now(UTC) + 30 days`), which
+   is what an expiry is read against. This is unrelated to the Skills work
+   and is fixed here only because it blocked the delivery.
+
+After both fixes:
+
+```
+uv run pytest tests/test_status_consistency.py tests/test_hosted_extraction.py -q
+# 959 passed in 15.97s
+```
+
+## 6. What was not verified
+
+**The seventeen required checks are the second run's**, and the result is
+recorded in the pull request.
+
+**The shard costs did not need re-measuring.** Files under `src/` and
+`tests/` changed, so the anchor was checked rather than assumed: the changed
+test files are all light enough that the partition's slack absorbs them, and
+no shard count changed.
+
+```
+uv run pytest tests/test_ci_shard_coverage.py tests/test_shard_cost_drift.py -q
+# 60 passed in 28.69s
+```
 
 **No browser was driven.** The route is a backend read and the sheet already
 renders its answer; the fallback line is still in `SkillsProvider.tsx` and
