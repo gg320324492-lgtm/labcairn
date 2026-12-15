@@ -1,6 +1,89 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-15 (the Skill history, the scoped reads, the home's binding, and the stale pointers) — four cards land, and the sentences they answered gain a dated note
+
+- **The gap this block closes** (2026-12-15): the block below brought the
+  handoff current **through #321**. Four pull requests landed after it with
+  no entry of their own — #324, #325, #326 and #327 — and each is recorded
+  here with the checks it settled and what it did not verify. The sentences
+  below that these cards answered keep their wording and gain a dated
+  pointer; nothing earlier is rewritten. **PR #328 (a Skill's version
+  history backend) landed as `fde9dc29` while this block was in review**,
+  after the entries below were written; where it answers a sentence here,
+  that sentence gains a dated pointer rather than being rewritten.
+- **A Skill's version history is drawn in the detail sheet** (2026-12-15,
+  PR #324 -> `2f7af226`): the sheet reads the declared
+  `GET /skills/{skill_id}/versions` contract and draws every version newest
+  first — the version chip, the status chip, the creation date as
+  `YYYY-MM-DD`, the curator's note verbatim, and the actor's membership role
+  label; **no person's name is drawn**. Until the route is served the section
+  draws the current version from the detail it already holds and says so,
+  rather than drawing one row as the whole chain. Frontend only; no backend
+  route is added and the route is declared locally rather than in
+  `API_PATHS`. Measured locally 2026-12-15: `pnpm --dir web test` 729
+  passed over 67 files, typecheck / lint / format / build clean,
+  `tests/test_status_consistency.py` 944 passed, `test_ci_shard_coverage.py`
+  57 passed (no re-measurement needed), and the Han pins re-measured
+  (`strings.ts` 7863 -> 7885; `fakeApi.ts` longest run 2 -> 7, total 6 ->
+  13). Three mutation checks redden their named witnesses and were reverted.
+  The pull request settled 26 successful checks and 1 skipped (read with
+  `gh pr checks` on 2026-12-15). What remains unverified at the merge:
+  **the versions route is not served**, so the fallback is what a reader
+  sees today (2026-12-15: served by PR #328 -> `fde9dc29`, which also
+  moves the route into `API_PATHS`); no packaged or browser window was
+  opened, and no real service request exercised the section. The record is
+  `docs/acceptance/skills-version-history-frontend-2026-12-15.md`.
+- **The workspace-scoped project and conversation reads are served**
+  (2026-12-15, PR #325 -> merge `fc629b92`, branch head `87eb26b2`):
+  `GET /workspaces/{workspace_id}/projects/cards`, `/projects` and
+  `/conversations` resolve the workspace from the store first — never from a
+  path — and refuse an id no row carries as `workspace_not_found`; a
+  workspace the store holds and that holds nothing answers `[]`. The card
+  and listing shapes are the store-wide routes' own, because the scoped
+  reads are those readers with a workspace filter, not a second
+  implementation. The wrappers live in `application/workspace_reads.py` so
+  the dependency points one way and no paper or guidance import cycle is
+  created. The store-wide reads are unchanged and no create, move or
+  transfer route was added: D1 and D4 stand. Measured locally 2026-12-15:
+  `test_workspaces.py` 10 passed (2 added), the combined four-file run 119
+  passed, `test_api.py` 106 passed and 1 skipped, ruff and mypy clean; four
+  mutation checks are recorded. The pull request settled 26 successful
+  checks and 1 skipped. What remains unverified: no live request drew the
+  reads, and the frontend had not moved onto them at the merge (the sibling
+  card did, below). The record is
+  `docs/acceptance/workspace-scoped-reads-2026-12-15.md`.
+- **The home is bound to its workspaces** (2026-12-15, PR #326 ->
+  `2c74b347`): the rail draws one row per workspace with its project count
+  and marks the open one `aria-current`; the project rows became links whose
+  press takes the frame's own `onEnterProject`; the revision frame binds the
+  workspace's `current_task_id` by posting `POST /task/select` before it
+  reads again; and the provider reads the scoped cards with the store-wide
+  read as the fallback. A service that answers no workspace list draws no
+  group, and the rail is the rail it was. Frontend only — no backend code
+  changed. Measured locally 2026-12-15: `pnpm --dir web test` 735 passed
+  over 67 files (six new witnesses, each mutation-checked), typecheck /
+  lint / format / build clean, the Han-accounting and no-reference pins
+  passed, and the status-consistency anchors were re-pointed (three moves:
+  `Workbench.tsx` 464 -> 490 and 514 -> 540, `fakeApi.ts` 2749 -> 2809)
+  with `test_status_consistency.py` green. The pull request settled 26
+  successful checks and 1 skipped. What remains unverified: no route
+  serializes a workspace's `current_task_id` yet, the open workspace is
+  frame state rather than an address, and the new-project entry does not
+  carry the open workspace into the import screen. The record is
+  `docs/acceptance/workspace-binding-frontend-2026-12-15.md`.
+- **Five stale sections gained dated pointers** (2026-12-15, PR #327 ->
+  `e35cf8c7`): PHASE_5 §5, the home workbench §5, hosted alignment §5, the
+  real-window §7 and the skill-curation runbook §11–§12 each kept their
+  original wording and gained a dated amendment naming the card that
+  answered it (#308 `51abb4cc`, #312 `89c5a6c9`, #315 `27b5eba9`, #319
+  `68a9eea9`, #316 `8ac171c9`, #320 `6c1eda24`, #324 `2f7af226`, #325
+  `87eb26b2`, #297 `b994bacb`). No measurement is rewritten and no test is
+  changed; the pull request settled 26 successful checks and 1 skipped.
+- Witness ledger `6c1eda24` -> `2c74b347`: 5,145 -> 5,147 test functions,
+  2 added, **LOST none** (both additions in `tests/test_workspaces.py`).
+
+
 ## 2026-12-15 (the seam, the workspaces and the curation runbook) — the extraction has a configuration point, the home's workspace read is served, and five of the runbook's six items are built
 
 - **The gap this block closes** (2026-12-15): PR #317 (`ff859200`) brought
@@ -67,7 +150,11 @@
   unverified, as the record leaves it: the per-workspace scoped reads
   (design §4.2) are not served, the current-task selection is not moved,
   `workspaces create` is local-first only, deletion is not a route, and
-  the rail, sidebar and revision-frame frontend work is a later card. The
+  the rail, sidebar and revision-frame frontend work is a later card.
+  (2026-12-15: the scoped reads were served by PR #325 -> merge
+  `fc629b92`, branch head `87eb26b2`, and the rail, sidebar and
+  revision-frame frontend work landed as PR #326 -> `2c74b347`; see the
+  block above.) The
   record's "CI has not run" line was answered by the merge: PR #319's
   checks settled at 26 successful and 1 skipped. The record is
   `docs/acceptance/multi-project-home-workspace-backend-2026-12-15.md`.
@@ -125,7 +212,8 @@
   not a measurement**: `test_skill_manifest_compare.py` records 0.01 s on
   Windows because every case finishes under five milliseconds. O5, a
   Skill's version history in the interface, remains a later frontend
-  card. The record is
+  card. (2026-12-15: the frontend landed as PR
+  #324 -> `2f7af226`.) The record is
   `docs/acceptance/skill-curation-compare-and-record-checker-2026-12-15.md`.
 - Witness ledger `ff859200` -> `6c1eda24`: 5,075 -> 5,145 test functions,
   70 added, **LOST none**. Every one of the five pull requests settled at
