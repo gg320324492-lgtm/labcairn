@@ -1,6 +1,138 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-15 (the seam, the workspaces and the curation runbook) — the extraction has a configuration point, the home's workspace read is served, and five of the runbook's six items are built
+
+- **The gap this block closes** (2026-12-15): PR #317 (`ff859200`) brought
+  the handoff current **through #314** and named #315 as the next card;
+  #316's merge (`8ac171c9`) already sat in that tree and was missed, and
+  #318–#321 landed after it with no entry of their own. Everything through
+  #321 is recorded below; nothing earlier is rewritten, and a sentence this
+  work answered keeps its wording and gains a dated pointer.
+- **Hosted claim extraction is wired to a configured provider seam**
+  (2026-12-14, PR #316 -> merge `8ac171c9`, branch head `c34c0d6d`): the
+  interface is one callable in `src/labcairn/hosted/extraction.py`
+  (`extraction_backend_for` returns a backend or `None`;
+  `build_extraction_transport` builds the gated adapter) and the
+  configuration is a `claim_extraction` block in the workspace's
+  `providers.json` naming the provider, the destination, the `subject_ref`
+  project, `granted_by` / `granted_at` and optionally scope, expiry and a
+  grant id. The record is turned into the `external_transmit` / `transmit`
+  grant by `labcairn.application.approvals`; a credential is an environment
+  variable's **name** or a file outside the checkout, never a value in the
+  repository; an unconfigured deployment still refuses
+  `claim_extraction_no_provider`, and an unprobed provider refuses
+  `model_schema_unprobed`. The witnesses use a fixture transport for tests
+  only — no socket and no key spent. Measured 2026-12-14: 9 passed
+  (`test_hosted_extraction.py`), 28 (`test_provider_redaction.py`), 114
+  passed and 1 skipped (`test_api.py`, `test_api_refusal_words.py`), 128
+  over the eight service, CLI and hosted files, 141
+  (`test_ci_shard_coverage.py`, `test_evaluation_harness.py`),
+  `ruff check` / `ruff format --check` clean, `mypy --strict` no issues in
+  693 source files; the mutation that returns `None` again, reads the
+  wrong record, drops `structured` or drops the capabilities is red at its
+  named witness and every source was restored byte-for-byte. What remains
+  unverified: **no real provider request was made and no hosted deployment
+  was started**, and the new test file's shard cost was a `0.0` placeholder
+  at the merge — PR #318 replaced it the same day. The record is
+  `docs/acceptance/hosted-claim-extraction-seam-2026-12-14.md`.
+- **The shard costs were re-measured after the seam's merge** (2026-12-14,
+  PR #318 -> `4110be01`, merged by `b7b517a0`):
+  `python .github/remeasure_shards.py 49308730062` read the per-file
+  seconds out of the CI run that tested PR #316's branch head, wrote
+  `tests/test_hosted_extraction.py` as 1.44 s on Ubuntu and 0.92 s on
+  Windows in place of the placeholder, rebuilt both partitions, and carried
+  the totals into `.github/CI.md` (1605.2 s, about 26.8 minutes) and the
+  plan's table (`docs/plans/LC-P1-13-evaluation-ci.md`, 1605.2 s and
+  3174.3 s). That anchor was itself replaced by the later runs; at
+  `6c1eda24` the shard file's `measured_at` reads `a5a91421`, and main's
+  push run `49381403079` at `6c1eda24` is green.
+- **The workspace row, the project binding and `GET /workspaces` are
+  served** (2026-12-15, PR #319 -> `68a9eea9`): migration
+  `0043_workspaces.py` creates a `workspaces` table (caller-minted
+  `workspace_id`, informational `organization_id` and `owner_account_id`,
+  `title`, `root_dir`, `created_at`), backfills one row per distinct label
+  a store already holds — the oldest keeping the legacy `workspace`
+  directory, every other recording `workspaces/<id>` — and adds
+  `paper_projects.workspace_id` with `ON DELETE RESTRICT`. `GET
+  /workspaces` serves this store's workspaces oldest first with
+  `project_count`; `labcairn workspaces create --workspace-id --title` is
+  the only write and there is deliberately no create route (D1). Measured
+  2026-12-15: 294 passed over the fourteen affected suites plus 8
+  witnesses in `tests/test_workspaces.py`, 106 passed and 1 skipped in
+  `test_api.py`, 57 in `test_ci_shard_coverage.py`, `ruff check` /
+  `ruff format --check` clean, `mypy --strict src` no issues in 255 files;
+  three mutations (disabled backfill, `CASCADE` in place of `RESTRICT`,
+  disabled id-shape check) each turned the named witness red. What remains
+  unverified, as the record leaves it: the per-workspace scoped reads
+  (design §4.2) are not served, the current-task selection is not moved,
+  `workspaces create` is local-first only, deletion is not a route, and
+  the rail, sidebar and revision-frame frontend work is a later card. The
+  record's "CI has not run" line was answered by the merge: PR #319's
+  checks settled at 26 successful and 1 skipped. The record is
+  `docs/acceptance/multi-project-home-workspace-backend-2026-12-15.md`.
+- **The curation runbook's O1, O2 and O3 are built** (2026-12-15, PR #321
+  -> `a5a91421`): `labcairn hosted ingest-batch --organization --manifest
+  [--hosted-root] [--json]` copies an operator's manifest-described
+  material into the organization's workspace and writes
+  project/version/edge/revision/edit rows through the product's own
+  writers, with the roster pre-flight refusing before any row is written,
+  idempotence on a re-run and a refusal when a copy's bytes changed
+  (`batch_material_changed`); migration `0044_skill_consent_and_draft.py`
+  adds `skill_consents`, `POST /skills/consents` and its withdraw route
+  are the operator's, and `distil_skill` refuses without a consent;
+  a Skill now lands in `draft`, the list shows the newest **published**
+  version per name, selection refuses a non-active version, publish
+  records `published_by` / `published_at`, and archiving retires drafts.
+  Measured 2026-12-15: 55 passed (`test_skill_library_api.py`), 56
+  (`test_skill_library_style.py`, `test_skill_contracts.py`), 6
+  (`test_hosted_ingestion.py`), 30 (`test_store_migrations.py`), 47 over
+  the four hosted files, 57 (`test_ci_shard_coverage.py`), 978
+  (`test_status_consistency.py`, `test_threat_model.py`), 3
+  (`test_api.py -k "mutating_surface or checked_in_typescript or
+  contract_names"`), `ruff check` / `ruff format --check` clean,
+  `mypy --strict` no issues in 698 source files; six mutations each
+  turned the named witness red. The TypeScript contract was regenerated
+  and no UI consumes the three routes yet. What remains unverified: no
+  real deployment ran the batch, no real material, form or person's name
+  was involved, and the command's console rendering is exercised through
+  the underlying function rather than the installed script. The shard
+  cost was a `0.0` placeholder at the merge; the shard file at
+  `6c1eda24` carries `test_hosted_ingestion.py` at 2.5 s Ubuntu and
+  30.4 s Windows. The record is
+  `docs/acceptance/skill-curation-o1-o3-2026-12-15.md`.
+- **The curation runbook's O4 and O6 are built** (2026-12-15, PR #320 ->
+  `6c1eda24`): `skill_library/manifest.py` reads and refuses the batch's
+  import manifest, `skill_library/compare.py` names every field that
+  differs between a `SkillDetail` and it (the prompt summary is
+  re-rendered from the detail's own lines, so a model-composed sentence is
+  a difference and the report carries the line number and label, never
+  the line), and `skill_library/batch_record.py` checks a §Annex C record
+  against a closed key set with the three reasons §12 named
+  (`batch_record_missing_id`, `batch_record_carries_a_name`,
+  `batch_record_count_mismatch`). `labcairn skills compare|verify|batch-check`
+  reach them from the console script, and a difference exits `EXIT_REFUSED`.
+  Measured: 14 witnesses in `test_skill_manifest_compare.py`, 18 in
+  `test_skill_batch_record.py`, 9 in `test_skills_commands.py`; all
+  seventeen required checks — the set read on 2026-11-18 at
+  `f11fc332278de65c5db8d4d7bb997d10b50e3c75` — were green on `16422e96`,
+  and the first run
+  (`49339924881`, head `33d0aaac`) failed eight shard legs for
+  registration reasons rather than defects — the new files were missing
+  from the evaluation manifest and carried a synthetic name shape, one
+  refusal sentence was written twice, and one Rich wrap split
+  `--organization` on Ubuntu — all four fixed. **One number is a floor,
+  not a measurement**: `test_skill_manifest_compare.py` records 0.01 s on
+  Windows because every case finishes under five milliseconds. O5, a
+  Skill's version history in the interface, remains a later frontend
+  card. The record is
+  `docs/acceptance/skill-curation-compare-and-record-checker-2026-12-15.md`.
+- Witness ledger `ff859200` -> `6c1eda24`: 5,075 -> 5,145 test functions,
+  70 added, **LOST none**. Every one of the five pull requests settled at
+  26 successful checks and 1 skipped (read with `gh pr checks` on
+  2026-12-15).
+
+
 ## 2026-12-14 (the Skills route, the home reply and the real window) — the download is served, the reply is answered, the drafts open in Word, and the shards were re-anchored twice
 
 - **The Skill download route is served** (2026-12-14, PR #297 -> `b994bacb`):
@@ -249,7 +381,8 @@
   the two new interface strings and the two moved ui-spec anchors
   re-pointed. What remains unverified: the backend's `GET /workspaces` is
   not served yet, so every group is titled by the id fallback on the main
-  line. The record is
+  line. **Answered 2026-12-15:** PR #319 -> `68a9eea9` serves it, so the
+  group's title is read rather than fallen back to. The record is
   `docs/acceptance/multi-project-home-frontend-2026-12-14.md`, and it names
   the `GET /workspaces` contract the next card must serve.
 
@@ -517,7 +650,9 @@
   state, so the runbook's staging pass is what keeps the owner's
   verify-before-publish order. Documentation only — no product code and no
   test change; the external-path ledger gains the two
-  `E:/labcairn-local` sites the runbook names. The record is
+  `E:/labcairn-local` sites the runbook names. **Answered 2026-12-15:**
+  O1, O2 and O3 landed in PR #321 -> `a5a91421`; O4 and O6 in PR #320 ->
+  `6c1eda24`; O5 remains open. The record is
   `docs/plans/skill-curation-runbook-2026-12-14.md`. **The same pull request
   repaired the anchor #295's squash merge broke**: `.github/ci-shards.json`
   had been anchored at PR #295's branch head, a revision the squash merge did
@@ -716,7 +851,9 @@
   **Answered 2026-12-14:** the multi-project home is designed (PR #307 ->
   `79c62d0f`) and its frontend half has landed — the cards grouped under a
   per-workspace heading (PR #315 -> `27b5eba9`) — while the `GET /workspaces`
-  route it reads is still unserved.
+  route it reads is still unserved. **Answered 2026-12-15:** the seam is
+  built with its configuration point (PR #316 -> `8ac171c9`) and
+  `GET /workspaces` is served (PR #319 -> `68a9eea9`).
   Witness ledger `46227028` -> `286d2c4a`: 35 added, none lost. The shard
   costs are re-measured from the main run after this merge.
 - **The model registry was walked on a live service** (2026-12-12, PR #277
