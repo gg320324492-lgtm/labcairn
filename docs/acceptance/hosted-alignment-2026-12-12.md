@@ -196,8 +196,21 @@ Python changes under `src/` and `tests/`; the main window must run
 
 * A richer multi-project home and project-owned workspace binding. The
   per-organization task selection is the cheap, tenant-safe part; the richer
-  model needs its own ownership and API design.
+  model needs its own ownership and API design. **Landed in dated pieces
+  (2026-12-14/15):** #315 (`27b5eba9`) groups the home's project cards under
+  a per-workspace heading, #319 (`68a9eea9`) adds workspaces, binds each
+  project to one and serves `GET /workspaces`, and #325 (`87eb26b2`) serves
+  the workspace-scoped project and conversation reads. The records are
+  `docs/acceptance/multi-project-home-frontend-2026-12-14.md`,
+  `docs/acceptance/multi-project-home-workspace-backend-2026-12-15.md` and
+  `docs/acceptance/workspace-scoped-reads-2026-12-15.md`.
 * Hosted claim extraction remains unwired and refuses with
   `claim_extraction_no_provider`; this card does not invent a provider the
-  owner has not supplied.
+  owner has not supplied. **A configured seam landed 2026-12-14** (PR #316
+  -> `8ac171c9`; branch commits `adb33113`, `53643968`): extraction is one
+  callable in `src/labcairn/hosted/extraction.py` configured by a
+  `claim_extraction` block in the workspace's `providers.json`, and an
+  unconfigured deployment still refuses `claim_extraction_no_provider`. What
+  remains unwired is a real provider the owner has not supplied. The record
+  is `docs/acceptance/hosted-claim-extraction-seam-2026-12-14.md`.
 * Actual TLS and domain deployment, certificate renewal and proxy policy.

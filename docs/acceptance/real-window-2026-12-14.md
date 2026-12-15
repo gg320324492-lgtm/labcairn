@@ -253,7 +253,10 @@ says.
   one machine and one user.
 - **The exported files in Word.** The four exports' sizes and sha256 were
   read from the page and match the preview's digests, but no office
-  application was used to open them.
+  application was used to open them. **Answered 2026-12-14**, by §11 and
+  `docs/acceptance/word-open-2026-12-14.md`: the four files were recovered,
+  identified by SHA-256 against §6's walk log and opened in Microsoft Word,
+  which drew the marked draft's tracked changes and comment.
 - **A second monitor and display scaling.** The window was driven at
   1440x900 on this machine's display only.
 - **The sample-round banner's cause.** §6 reports what the banner says; why

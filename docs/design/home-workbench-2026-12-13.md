@@ -213,3 +213,11 @@ stylesheet. The six legacy names (`--labcairn-fg`, `-bg`, `-muted`,
   question and is not touched here.
 - It does not wire any backend. The conversation's turns are recorded and
   the reply is deferred, exactly as the 2026-12-10 backend record says.
+  **Answered on 2026-12-14.** The reply is no longer deferred: the backend
+  card records the turn and answers it through the registry and the gates
+  (PR #308 -> `51abb4cc`,
+  `docs/acceptance/home-conversation-reply-backend-2026-12-14.md`), and the
+  composer draws the answer and a refused turn's reason (PR #312 ->
+  `89c5a6c9`,
+  `docs/acceptance/home-conversation-reply-frontend-2026-12-14.md`). The
+  sentence above is kept as the design's own scope statement.
