@@ -36,7 +36,7 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import type { ProjectCard } from '../api/generated'
-import { currentTaskOf } from '../skills/api'
+import { currentTaskOf, resolveWorkspaceId } from '../skills/api'
 import type { WorkspaceListed } from '../skills/api'
 import { useSkills } from '../skills/SkillsContext'
 import { cx } from './classNames'
@@ -219,7 +219,7 @@ export function HomeProjects({
   const listed = workspaces.kind === 'ready' ? workspaces.workspaces : []
   const visible = projects.filter((card) => filter === 'all' || stateOf(card) === filter)
   const groups = groupByWorkspace(visible, listed)
-  const open = openWorkspaceId ?? listed[0]?.workspace_id ?? null
+  const open = resolveWorkspaceId(listed, openWorkspaceId)
 
   return (
     <>

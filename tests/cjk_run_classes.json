@@ -22299,6 +22299,21 @@
      "product-vocabulary"
     ]
    ]
+  },
+  "web/src/app/workspaceAddress.test.tsx": {
+   "reason": "the address witnesses' own workspace titles, in the interface's language",
+   "runs": [
+    [
+     "17ee191ea981ed20",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "39fe958fcd4483a6",
+     4,
+     "product-vocabulary"
+    ]
+   ]
   }
  }
 }

@@ -186,6 +186,7 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "web/src/app/reportVerdict.test.tsx": 2,
     "web/src/app/router.test.tsx": 4,
     "web/src/app/router.ts": 2,
+    "web/src/app/workspaceAddress.test.tsx": 7,
     "web/src/app/strings.test.ts": 50,
     "web/src/app/HomeProjects.test.tsx": 23,
     "web/src/app/strings.ts": 7885,

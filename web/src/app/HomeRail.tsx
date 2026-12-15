@@ -42,13 +42,14 @@ import { Icon } from '../accounts/Icons'
 import type { ConversationListed, ProjectCard } from '../api/generated'
 import {
   currentTaskOf,
-  firstWorkspaceId,
+  resolveWorkspaceId,
   listConversations,
   listWorkspaceConversations,
 } from '../skills/api'
 import { SkillsSidebar } from '../skills/SkillsSidebar'
 import { useSkills } from '../skills/SkillsContext'
 import { cx } from './classNames'
+import { screenHash } from './router'
 import { TEXT } from './strings'
 
 interface HomeRailProps {
@@ -85,7 +86,7 @@ export function HomeRail({
   const [conversations, setConversations] = useState<readonly ConversationListed[]>([])
   const projectId = round?.projectId ?? null
   const workspaceList = workspaces.kind === 'ready' ? workspaces.workspaces : []
-  const openWorkspace = workspaceId ?? firstWorkspaceId(workspaceList)
+  const openWorkspace = resolveWorkspaceId(workspaceList, workspaceId)
 
   // The open workspace's conversations, read through the scoped route when
   // the service serves it and through the store-wide one when it does not.
@@ -163,7 +164,11 @@ export function HomeRail({
             return (
               <li key={card.project_id}>
                 <a
-                  href={card.latest_round === null ? '#/import' : '#/review'}
+                  href={
+                    card.latest_round === null
+                      ? screenHash('import', card.workspace_id)
+                      : '#/review'
+                  }
                   className={cx('home-rail__row', active && 'home-rail__row--active')}
                   aria-current={active ? 'true' : undefined}
                   onClick={(event) => {

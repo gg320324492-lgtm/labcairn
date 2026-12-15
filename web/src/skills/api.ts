@@ -96,6 +96,28 @@ export function firstWorkspaceId(workspaces: readonly WorkspaceListed[]): string
   return workspaces[0]?.workspace_id ?? null
 }
 
+/**
+ * The workspace a home opens: the one the address names when the list holds
+ * it, and the organization's default when it does not.
+ *
+ * **A stale address is not an empty home.** The id in the hash can name a
+ * workspace another organization holds, one that was never created, or one
+ * this reader can no longer see. Reading the scoped routes through it would
+ * answer with a refusal or an empty list — a page that looks like an empty
+ * organization rather than a stale bookmark. The screens resolve the id
+ * against the list first, so the stale address lands where a stale screen
+ * hash already lands: the default.
+ */
+export function resolveWorkspaceId(
+  workspaces: readonly WorkspaceListed[],
+  named: string | null,
+): string | null {
+  if (named !== null && workspaces.some((workspace) => workspace.workspace_id === named)) {
+    return named
+  }
+  return firstWorkspaceId(workspaces)
+}
+
 /** The task a workspace names as current, or `null` when it names none. */
 export function currentTaskOf(
   workspaces: readonly WorkspaceListed[],
