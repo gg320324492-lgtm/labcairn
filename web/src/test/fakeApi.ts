@@ -256,10 +256,9 @@ export interface FakeApiState {
   /**
    * Whether the service serves the workspace-scoped reads (design §4.2).
    *
-   * The sibling backend card serves them; this branch's `main` does not. A
-   * test that wants the scoped path turns this on, and every other test keeps
-   * the refusal a service without the routes answers, so the home's fallback
-   * to the store-wide reads is the default.
+   * The sibling backend card serves them; the fake refuses by default so
+   * the home's fallback to the store-wide reads is what every other test
+   * measures. A test that wants the scoped path turns this on.
    */
   workspaceScopesServed: boolean
   /** Whether the workspace configures a model a conversation can talk to. */

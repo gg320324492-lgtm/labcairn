@@ -303,13 +303,13 @@ export async function listWorkspaces(): Promise<WorkspaceListed[]> {
  * The per-workspace reads the home's open workspace and the revision frame
  * bind through (design §4.2, §4.4).
  *
- * **These are the backend card's routes, and they are not on this branch's
- * `main` yet.** The contract is settled — `GET /workspaces/{id}/projects/cards`,
- * `/projects` and `/conversations` answer exactly what the unscoped reads
- * answer, narrowed to one workspace — and the sibling card serves it. The
- * frontend asks for them where the design says the home reads one workspace,
- * and falls back to the unscoped read when the route refuses, so a store
- * whose service does not serve them draws the page it drew before.
+ * **These are the backend card's routes, and they are served.** The sibling
+ * card landed `GET /workspaces/{id}/projects/cards`, `/projects` and
+ * `/conversations`, answering exactly what the unscoped reads answer,
+ * narrowed to one workspace (design §4.2). The frontend asks for them where
+ * the design says the home reads one workspace, and still falls back to the
+ * unscoped read when the route refuses, so a service that serves no scoped
+ * read draws the page it drew before them.
  */
 async function workspaceRead<T>(
   workspaceId: string,

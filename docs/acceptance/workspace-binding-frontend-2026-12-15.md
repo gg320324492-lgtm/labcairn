@@ -13,7 +13,8 @@ scope; D5 residency is per organization; D6 cards stay grouped under a
 per-workspace heading.
 **Scope:** the frontend only. **No backend code was changed.** Two backend
 facts stand under this work and are named in §4: the scoped reads are the
-sibling card's, and no route serializes a workspace's `current_task_id` yet.
+sibling card's (PR #325, merged while this card was in review), and no route
+serializes a workspace's `current_task_id` yet.
 
 This record names ids, paths and counts. It carries no conversation, no
 material, and no sentence the product draws in a language other than English.
@@ -114,12 +115,14 @@ witnesses that serve a workspace list without serving the scoped routes.
 
 - **CI has not run.** The suite and the four web commands above are local
   measurements. The first push starts the required checks.
-- **No real service serves the scoped reads yet.** The routes are the sibling
-  backend card's (`GET /workspaces/{id}/projects/cards`, `/projects`,
-  `/conversations`); this branch's `main` declares none of them. The web
-  tests serve them from `web/src/test/fakeApi.ts`, and the product falls back
-  to the store-wide reads until they land. No live request to a scoped route
-  was made.
+- **The scoped reads landed while this card was in review.** The sibling
+  backend card merged as PR #325 (`Serve the workspace-scoped project and
+  conversation reads`) and this branch was brought up to date with it, so
+  `GET /workspaces/{id}/projects/cards`, `/projects` and `/conversations` are
+  now declared by the service. The web tests still serve them from
+  `web/src/test/fakeApi.ts`, and the paths the frontend asks for were checked
+  against the routes' declared spellings rather than through a live request;
+  no request to a scoped route was made against a running service.
 - **No route serializes `current_task_id`.** `GET /workspaces` on `main`
   answers `workspace_id`, `title`, `created_at` and `project_count`, and
   nothing else; design §4.4's per-workspace selection is a later backend
@@ -143,12 +146,12 @@ witnesses that serve a workspace list without serving the scoped routes.
 
 | route | what the frontend does with it | state |
 |---|---|---|
-| `GET /workspaces/{id}/projects/cards` | the home's cards for the open workspace | not on `main`; sibling card (design §4.2) |
-| `GET /workspaces/{id}/conversations` | the rail's conversations for the open workspace | not on `main`; sibling card |
-| `GET /workspaces/{id}/projects` | bare project addresses; no surface reads it yet | not on `main`; sibling card |
+| `GET /workspaces/{id}/projects/cards` | the home's cards for the open workspace | served; PR #325 |
+| `GET /workspaces/{id}/conversations` | the rail's conversations for the open workspace | served; PR #325 |
+| `GET /workspaces/{id}/projects` | bare project addresses; no surface reads it yet | served; PR #325 |
 | `current_task_id` on `GET /workspaces` | the revision frame's task binding (design §4.4) | not served; design's later step, no route named |
 
-Until the first three land, every scoped read the frontend makes is refused
-and answered by the store-wide fallback; the home draws the page it drew
-after the D6 card. Until the fourth lands, the frame enters projects and
-reads the bound task exactly as it did before this card.
+A service that serves no scoped read still draws the page it drew after the
+D6 card, through the fallback. Until `current_task_id` is serialized, the
+frame enters projects and reads the bound task exactly as it did before this
+card.
