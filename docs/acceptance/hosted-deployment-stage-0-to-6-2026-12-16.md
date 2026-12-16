@@ -213,3 +213,18 @@ here.
 
 The account password and bearer tokens are not written here. Credentials
 remain outside the repository, named by path only.
+
+## 6. Follow-up, 2026-12-16: G3 local backup restored and drilled
+
+A dated follow-up is recorded in
+`docs/acceptance/hosted-backup-restore-drill-2026-12-16.md`. On 2026-12-16
+the server backup script was corrected (flat workspace copies, hosted policy
+included, private ownership and modes, same-day replacement) and a fresh
+backup was written at 23:21 local time. A restore drill into a separate
+temporary path verified both SQLite databases with `PRAGMA integrity_check`
+`ok`, zero table-count differences against read-only live snapshots, matching
+dump digests, and matching workspace and policy digests; the live store was
+not modified. The G3 row above remains the reading at the time it was taken:
+the local backup and restore drill are now complete, while an offsite/OSS
+copy remains unconfigured and blocked on an owner-supplied target and
+credential.
