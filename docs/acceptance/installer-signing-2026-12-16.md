@@ -55,7 +55,8 @@ version `0.1.0`, unsigned, built from that tree. The signature status of a
 file on disk can be read without any certificate:
 
 ```
-Get-AuthenticodeSignature 'E:/labcairn-local/dist/packaged-ui-20261214/LabCairn Setup 0.1.0.exe'
+# <dist> is E:/labcairn-local/dist/packaged-ui-20261214
+Get-AuthenticodeSignature '<dist>/LabCairn Setup 0.1.0.exe'
 ```
 
 The 2026-11-25 drill (`docs/acceptance/LC-P3-05-v010-install-drill-2026-11-25.md`)

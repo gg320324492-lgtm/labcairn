@@ -1576,6 +1576,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/installer-signing-2026-12-16.md",
         "docs/acceptance/real-window-2026-12-14.md"
       ]
     },
@@ -3792,6 +3793,7 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-cli-suggest-2026-11-27.md",
+        "docs/acceptance/installer-signing-2026-12-16.md",
         "docs/acceptance/model-registry-real-service-2026-12-12.md",
         "docs/plans/PHASE_3-work-orders.md"
       ]
