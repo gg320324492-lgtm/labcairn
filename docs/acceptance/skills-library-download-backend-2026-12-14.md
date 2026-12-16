@@ -219,7 +219,11 @@ figures: `.github/CI.md`, `.github/workflows/python.yml` and
 - **Archived skills download.** The detail route answers an archived skill,
   and the download serves it; the witness holds that. Whether a member should
   be able to download a retired skill is a product question nobody has asked,
-  and this card does not decide it.
+  and this card does not decide it. **Answered 2026-12-16:** the owner chose
+  active-only download — only an `active` Skill is downloadable and the route
+  will refuse an archived or draft one, with the archived detail still
+  readable; the implementation is a separate card. See
+  `docs/acceptance/skills-retired-download-policy-2026-12-16.md`.
 
 ## 7. The frontend follow-up (owned by a later card)
 

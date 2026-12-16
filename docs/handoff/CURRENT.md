@@ -298,7 +298,12 @@
   catches. The same pull request re-measured the shard costs `main` was
   already red on. What remains unverified: no browser check, and whether a
   member should be able to download a retired skill is a product question
-  the record leaves open. The record is
+  the record leaves open. **Answered 2026-12-16:** the owner chose
+  active-only download — only an `active` Skill is downloadable, and the
+  route refuses an archived or draft one while the archived detail stays
+  readable; see
+  `docs/acceptance/skills-retired-download-policy-2026-12-16.md`. The
+  record is
   `docs/acceptance/skills-library-download-backend-2026-12-14.md`.
 - **The Phase 5 §5.4 Skill acceptance is read against the pilot data, and
   the answer is no** (2026-12-14, PR #299 -> `6d616ad2`): the pilot store
