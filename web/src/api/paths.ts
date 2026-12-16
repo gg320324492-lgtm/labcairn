@@ -21,7 +21,7 @@
  * how it got there.
  */
 
-import type { ApplyReviewBody, MeetingIngestBody, PptIngestBody } from './generated'
+import type { ApplyReviewBody, MeetingIngestBody, PptIngestBody, TaskSelectBody } from './generated'
 
 /** The paths the workbench reads, keyed by what they are for. */
 export const API_PATHS = {
@@ -302,9 +302,22 @@ export function eventsStreamPath(afterSeq: number, pollSeconds?: number): string
   return `${API_PATHS.eventsStream}?${query.join('&')}`
 }
 
-/** Which task the service should be bound to. */
-export function taskSelectBody(taskId: string): { task_id: string } {
-  return { task_id: taskId }
+/**
+ * Which task the service should be bound to, and — when the selection was
+ * made from a workspace — the workspace row that records it.
+ *
+ * **The field is omitted when there is no workspace.** An unnamed selection
+ * keeps the service's own default rule (a body without `workspace_id`), so a
+ * workbench with no workspace open posts exactly the body it always has.
+ * The workspace id is the row the caller's current task was read from; it is
+ * a label the service resolves from its store, never a path this client
+ * composes.
+ */
+export function taskSelectBody(taskId: string, workspaceId?: string | null): TaskSelectBody {
+  if (workspaceId === undefined || workspaceId === null || workspaceId === '') {
+    return { task_id: taskId }
+  }
+  return { task_id: taskId, workspace_id: workspaceId }
 }
 
 /**

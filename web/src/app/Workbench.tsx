@@ -252,9 +252,9 @@ export function Workbench(): JSX.Element {
   }, [readAgain])
 
   const onSelectTask = useCallback(
-    (taskId: string) => {
+    (taskId: string, workspaceId: string | null = null) => {
       setAction({ ...IDLE, selecting: true })
-      void api.post<Health>(API_PATHS.taskSelect, taskSelectBody(taskId)).then(
+      void api.post<Health>(API_PATHS.taskSelect, taskSelectBody(taskId, workspaceId)).then(
         () => {
           setAction(IDLE)
           // The verdict belongs to the task that was rendered, and another
@@ -288,7 +288,10 @@ export function Workbench(): JSX.Element {
    * workspace that names no task leaves the frame as it is — the design's
    * own answer for a workspace whose revision work has not started. The
    * selection is a service write, and the frame reads again from its
-   * answer rather than marking the task itself.
+   * answer rather than marking the task itself. **The selection names the
+   * card's workspace** so the service records the task on the same row it
+   * was read from; a selection with no workspace open sends no
+   * `workspace_id` and keeps the service's default rule.
    */
   const onEnterProject = useCallback(
     (card: ProjectCard, currentTask: string | null): void => {
@@ -310,7 +313,7 @@ export function Workbench(): JSX.Element {
         createdAt: latest.created_at,
       })
       if (currentTask !== null && currentTask !== boundTaskId) {
-        onSelectTask(currentTask)
+        onSelectTask(currentTask, card.workspace_id)
       }
       navigate('review')
     },

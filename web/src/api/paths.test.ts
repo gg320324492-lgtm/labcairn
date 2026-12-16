@@ -16,6 +16,7 @@ import {
   GUIDANCE_RULE_CONFIRM_PATH,
   PROPOSAL_ACCEPT_PATH,
   REPORT_RENDER_PATH,
+  taskSelectBody,
 } from './paths'
 
 /**
@@ -195,5 +196,17 @@ describe('the development proxy', () => {
     expect(typeof options.rewrite).toBe('function')
     expect(options.rewrite?.(`${DEV_API_BASE}/task`)).toBe('/task')
     expect(options.rewrite?.('/task')).toBe('/task')
+  })
+})
+
+describe('the selection body', () => {
+  it('carries workspace_id only when a workspace names the selection', () => {
+    expect(taskSelectBody('task-1', 'ws-core')).toEqual({
+      task_id: 'task-1',
+      workspace_id: 'ws-core',
+    })
+    expect(taskSelectBody('task-1')).toEqual({ task_id: 'task-1' })
+    expect(taskSelectBody('task-1', null)).toEqual({ task_id: 'task-1' })
+    expect(taskSelectBody('task-1', '')).toEqual({ task_id: 'task-1' })
   })
 })
