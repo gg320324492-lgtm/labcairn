@@ -235,14 +235,13 @@ export async function readSkill(skillId: string): Promise<SkillDetail> {
  * - `created_at`, `archived_at` — the timestamps the detail already carries.
  *
  * The type is the generated one, so the client cannot drift from the
- * response model; the name stays because the provider and the sheet read it.
+ * response model.
  */
-export type SkillVersionListed = SkillVersionEntry
 
 /** One skill's version history, newest first. */
-export async function listSkillVersions(skillId: string): Promise<SkillVersionListed[]> {
+export async function listSkillVersions(skillId: string): Promise<SkillVersionEntry[]> {
   const path = API_PATHS.skillVersions.replace('{skill_id}', encodeURIComponent(skillId))
-  return read<SkillVersionListed[]>(await signedInFetch('GET', path))
+  return read<SkillVersionEntry[]>(await signedInFetch('GET', path))
 }
 
 /**
