@@ -155,8 +155,14 @@ describe('the workspace in the address', () => {
     const rows = await workspaceRows()
     expect(rows[0]).toHaveAttribute('aria-current', 'true')
     expect(rows[1]).not.toHaveAttribute('aria-current')
-    expect(
-      fake.requests.some((request) => request.url.includes('/workspaces/ws-core/projects/cards')),
-    ).toBe(true)
+    // The rows arrive in the commit that resolves the default; the scoped
+    // read is a passive effect behind it, so wait for the request rather
+    // than assuming it was recorded by the time the rows were found. (The
+    // sibling witness in `HomeProjects.test.tsx` waits the same way.)
+    await waitFor(() => {
+      expect(
+        fake.requests.some((request) => request.url.includes('/workspaces/ws-core/projects/cards')),
+      ).toBe(true)
+    })
   })
 })
