@@ -14,8 +14,8 @@
 
 import { createContext, useContext } from 'react'
 
-import type { ProjectCard, SkillDetail, SkillSummary } from '../api/generated'
-import type { SkillVersionListed, WorkspaceListed } from './api'
+import type { ProjectCard, SkillDetail, SkillSummary, SkillVersionEntry } from '../api/generated'
+import type { WorkspaceListed } from './api'
 
 /** What the list read answered, as the sidebar draws it. */
 export type SkillsListState =
@@ -54,15 +54,15 @@ export type WorkspacesState =
 /**
  * What the open skill's version-history read answered.
  *
- * **An unserved route is not a failure here.** The history is the design's
- * later card and the service may not serve `GET /skills/{id}/versions` yet,
- * so `idle` means both *still being read* and *no list will come*. The sheet
- * draws the current version from the detail it already holds in that case,
- * and says so, rather than showing a history that claims to be complete.
+ * **The route is served.** `GET /skills/{id}/versions` answers the full
+ * chain, so a failure is a failure of that read and not an absent route: the
+ * sheet draws the service's own message rather than inventing a one-entry
+ * history from the detail it already holds.
  */
 export type SkillVersionsState =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'ready'; readonly versions: readonly SkillVersionListed[] }
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed'; readonly message: string }
+  | { readonly kind: 'ready'; readonly versions: readonly SkillVersionEntry[] }
 
 /** The round the three pickers act on, as the service names it. */
 export interface RoundSelection {
@@ -107,9 +107,9 @@ export interface SkillsContextValue {
    */
   readonly workspaces: WorkspacesState
   /**
-   * The open skill's version history, newest first. `idle` until the read
-   * answers, or forever when the service does not serve the route; the
-   * sheet falls back to the current version in that case.
+   * The open skill's version history, newest first. It is still loading
+   * until the service answers, and a failed read carries the service's own
+   * message rather than falling back to the current version.
    */
   readonly versions: SkillVersionsState
   /** Read the paper projects again. */
