@@ -228,3 +228,13 @@ not modified. The G3 row above remains the reading at the time it was taken:
 the local backup and restore drill are now complete, while an offsite/OSS
 copy remains unconfigured and blocked on an owner-supplied target and
 credential.
+
+## 7. Follow-up, 2026-12-17: same-host backup decision recorded
+
+On 2026-12-17 the owner clarified that the proposed backup location is the
+same current lightweight/ECS server, accepted same-host redundancy for the
+initial small trial, and asked that the risk be recorded explicitly. The
+decision, what it protects and does not protect against, and the conditions
+under which a true offsite target becomes mandatory are recorded in
+`docs/acceptance/hosted-same-host-backup-decision-2026-12-17.md`. It is not
+an offsite backup; the offsite item stays deferred.

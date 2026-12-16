@@ -167,3 +167,9 @@ a least-privilege write credential installed outside the repository. The
 offsite upload, retention and restore-from-offsite test have not been
 configured or performed and are recorded as open until that target is
 supplied.
+
+**Pointer, 2026-12-17:** the owner accepted the same-host arrangement for the
+initial small trial and asked that its risk be recorded explicitly; see
+`docs/acceptance/hosted-same-host-backup-decision-2026-12-17.md`. This is
+same-host redundancy, not offsite backup, and a true offsite target remains
+deferred until the conditions stated in that record hold.
