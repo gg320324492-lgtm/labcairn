@@ -2114,7 +2114,27 @@ export class FakeApi {
     }
 
     if (method === 'POST' && path === '/task/select') {
-      const body = JSON.parse(init?.body as string) as { task_id: string }
+      const body = JSON.parse(init?.body as string) as {
+        task_id: string
+        workspace_id?: string | null
+      }
+      // A named workspace is resolved from the store before anything moves,
+      // the way the service's route does; an id no row carries is refused
+      // as `workspace_not_found` and nothing is written.
+      const namedWorkspace =
+        body.workspace_id === undefined || body.workspace_id === null
+          ? undefined
+          : this.state.workspaces.find((workspace) => workspace.workspace_id === body.workspace_id)
+      if (
+        body.workspace_id !== undefined &&
+        body.workspace_id !== null &&
+        namedWorkspace === undefined
+      ) {
+        return jsonResponse(403, {
+          reason: 'workspace_not_found',
+          message: `this store holds no workspace named '${body.workspace_id}'`,
+        })
+      }
       const selected = this.taskStates.get(body.task_id)
       if (selected === undefined) {
         return jsonResponse(403, {
@@ -2126,6 +2146,15 @@ export class FakeApi {
       // new task — the fake changes the same two answers for the same reason.
       this.state.task = selected
       this.state.health = { ...this.state.health, task_id: body.task_id }
+      // A named workspace's row records the selection, as the service does.
+      if (namedWorkspace !== undefined) {
+        const workspaceId = namedWorkspace.workspace_id
+        this.state.workspaces = this.state.workspaces.map((workspace) =>
+          workspace.workspace_id === workspaceId
+            ? { ...workspace, current_task_id: body.task_id }
+            : workspace,
+        )
+      }
       return jsonResponse(200, this.state.health)
     }
 
