@@ -171,18 +171,45 @@ the same token then returned 401. The stored state after these checks was
 one account, one organization, seven session rows and two revoked sessions.
 The owner's password is not recorded in this document.
 
-## 4. What remains unverified
+## 4. Updates, backups and owner smoke
+
+After the record above was first committed, the owner chose to apply the
+pending system upgrades immediately. `DEBIAN_FRONTEND=noninteractive apt-get
+upgrade -y` upgraded 60 packages and kept `cloud-init` and `fwupd` back, then
+the host rebooted. A new reading of `apt list --upgradable` showed only those
+two kept-back packages. During the first minute after boot nginx was still
+activating; on the next reading it was active and the co-located sites had
+their pre-reboot answers again. The final service reading was `active` for
+nginx, labcairn, frps, docker, mysql, ssh and pm2-admin. LabCairn's loopback
+health was ok, its HTTPS root returned 200, `agent.mnb-lab.cn` returned 200,
+and `mnb-lab.cn`, `www.mnb-lab.cn`, `openoutland.com`, `www.openoutland.com`
+and `releases.mnb-lab.cn` returned 301 as before.
+
+The owner chose local daily backups with 30 days of retention. A daily
+`systemd` timer now runs `/usr/local/sbin/labcairn-backup`, which uses SQLite's
+`.backup` for `accounts.db` and each organization database, `rsync` for the
+workspace trees, and deletes dated directories older than 30 days. An
+immediate run produced `/srv/labcairn/backups/daily/2026-12-16/accounts.db`;
+`PRAGMA integrity_check` answered `ok`. A restore drill has not been run.
+
+The owner used the product's forgot-password flow through
+`https://labcairn.mnb-lab.cn`, set a new password, signed in successfully,
+and instructed that the branch be pushed and a pull request opened. This is
+the G7 acceptance. The new password was set by the owner and is not recorded
+here.
+
+## 5. What remains unverified
 
 | Gate | State |
 |---|---|
-| G0 | Owner authorized SSH execution and supplied the instance identity. There is no standing maintenance window for updates. |
-| G1 | 68 pending updates were reported at the later welcome-screen reading; no `apt upgrade` and no reboot was run. A window is needed and will briefly affect the other services on this host. |
-| G2 | Open. DNS A record and certificate were completed for `labcairn.mnb-lab.cn`; HSTS and TLS 1.2/1.3 were applied as the proposed defaults, not as a separately stated owner decision. |
-| G3 | Hosted root is `/srv/labcairn/hosted`; backups directory exists, but no backup job, retention check or restore drill has been run. |
+| G0 | Owner authorized SSH execution and supplied the instance identity. |
+| G1 | Upgrades and reboot completed; two apt-kept-back packages remain. |
+| G2 | DNS, certificate, HTTPS and TLS settings are live. HSTS and TLS 1.2/1.3 were applied as proposed defaults, not as a separately stated owner decision. |
+| G3 | Local daily backups are configured and one backup passed an integrity check; no restore drill has been run. |
 | G4 | SMTP is working. Skill operators were left unset, so Skill creation is closed. |
 | G5 | No model registry, provider credential, claim-extraction authorization or live spend authorization was supplied. |
 | G6 | Pilot workspace adoption was not authorized; no tenant data was copied. |
-| G7 | The owner has not yet signed in through `https://labcairn.mnb-lab.cn` and accepted the smoke result. |
+| G7 | Owner signed in through the domain and accepted the smoke result. |
 
 The account password and bearer tokens are not written here. Credentials
 remain outside the repository, named by path only.
