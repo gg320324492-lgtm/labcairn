@@ -1,5 +1,12 @@
 # The Skills version history in the interface (O5, frontend)
 
+**Follow-up, 2026-12-16.** The route this record declared is now served:
+`GET /skills/{skill_id}/versions` landed in PR #328 -> `fde9dc29`
+(`docs/acceptance/skills-version-history-backend-2026-12-15.md`). The fallback
+line and its current-version-only path were removed by the follow-up card
+(`docs/acceptance/skills-version-history-live-2026-12-16.md`); the sections
+below are kept as the record of the first card and its measurements.
+
 **What this is.** The curation runbook's O5 gap — *a Skill's version history in
 the interface* (`docs/plans/skill-curation-runbook-2026-12-14.md`, §12) — closed
 on the frontend side. The Skill detail sheet now draws a **version history**

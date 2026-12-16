@@ -731,7 +731,6 @@ export const TEXT = {
     'detail.provenance.edits': (count: number): string => `应用编辑 ${count}`,
     'detail.provenance.note': '每个计数都能追到链上的行编号',
     'detail.history.title': '版本历史',
-    'detail.history.currentOnly': '暂只列出当前版本。',
     'detail.history.actor': (role: string): string => `整理者 ${role}`,
     'detail.history.role.owner': '所有者',
     'detail.history.role.member': '成员',
