@@ -46,8 +46,7 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import { describeError } from '../api/client'
-import type { SkillCount, SkillDetail, SkillProvenance } from '../api/generated'
-import type { SkillVersionListed } from './api'
+import type { SkillCount, SkillDetail, SkillProvenance, SkillVersionEntry } from '../api/generated'
 import {
   SKILL_DECISION_PATTERN_LABELS,
   SKILL_EDIT_KIND_LABELS,
@@ -251,7 +250,7 @@ const VERSION_ROLE_LABELS: Readonly<Record<string, string>> = {
 }
 
 /** One history entry, as the sheet draws it. */
-function VersionEntry({ entry }: { readonly entry: SkillVersionListed }): JSX.Element {
+function VersionEntry({ entry }: { readonly entry: SkillVersionEntry }): JSX.Element {
   const statusClass =
     entry.status === 'active'
       ? 'skills-chip skills-chip--ok'
@@ -281,49 +280,28 @@ function VersionEntry({ entry }: { readonly entry: SkillVersionListed }): JSX.El
 /**
  * The version history: every version of this style's name, newest first.
  *
- * **The service may not serve the route yet.** `GET /skills/{id}/versions`
- * is this card's declared contract (`api.ts` names its fields); until the
- * backend card serves it, the read answers `idle` and the section draws the
- * current version from the detail the sheet already holds, with one line
- * saying that is all it has. A one-entry list drawn as though it were the
- * whole chain would be a history that lies about its completeness.
+ * **The route is served.** `GET /skills/{id}/versions` answers the full
+ * chain; the section draws what it answered and never invents a one-entry
+ * history from the detail. A failed read draws the service's own message,
+ * because a one-entry list drawn as the whole chain would lie about its
+ * completeness.
  *
  * **No person's name is drawn.** An entry may carry the actor's role label
  * (`owner`/`member`); the service's person display names are not read here,
  * because a history is about which version, not who typed it.
  */
-function VersionHistory({
-  detail,
-  versions,
-}: {
-  readonly detail: SkillDetail
-  readonly versions: SkillVersionsState
-}): JSX.Element {
-  const idle = versions.kind !== 'ready'
-  const entries: readonly SkillVersionListed[] =
-    versions.kind === 'ready'
-      ? versions.versions
-      : [
-          {
-            skill_id: detail.skill_id,
-            version: detail.version,
-            status: detail.status,
-            summary: null,
-            distilled_by_role: null,
-            created_at: detail.created_at,
-            archived_at: detail.archived_at,
-          },
-        ]
+function VersionHistory({ versions }: { readonly versions: SkillVersionsState }): JSX.Element {
   return (
     <section className="skills-history" aria-label={SKILL_TEXT['detail.history.title']}>
       <h3 className="skills-history__title">{SKILL_TEXT['detail.history.title']}</h3>
-      <ol className="skills-history__list">
-        {entries.map((entry) => (
-          <VersionEntry key={entry.skill_id} entry={entry} />
-        ))}
-      </ol>
-      {idle ? (
-        <p className="skills-history__note">{SKILL_TEXT['detail.history.currentOnly']}</p>
+      {versions.kind === 'ready' ? (
+        <ol className="skills-history__list">
+          {versions.versions.map((entry) => (
+            <VersionEntry key={entry.skill_id} entry={entry} />
+          ))}
+        </ol>
+      ) : versions.kind === 'failed' ? (
+        <p className="skills-history__note">{versions.message}</p>
       ) : null}
     </section>
   )
@@ -376,7 +354,7 @@ function Body({
         </div>
       </div>
       <Provenance rows={detail.provenance} />
-      <VersionHistory detail={detail} versions={versions} />
+      <VersionHistory versions={versions} />
       <h3 className="skills-prompt__title">{SKILL_TEXT['detail.prompt.title']}</h3>
       <div className="skills-prompt__box">
         {archived ? SKILL_TEXT['detail.prompt.archived'] : detail.prompt_summary.join('\n')}

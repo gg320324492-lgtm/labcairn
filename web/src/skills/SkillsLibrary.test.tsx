@@ -10,13 +10,12 @@
  * the download (3), the empty shelf (4), the signed-out sidebar (5), the
  * choice at upload (6), the composer's chip and popover (7), the review
  * desk's chip (8) and the archived detail (9), plus the version history
- * (10), which is drawn from the declared route or falls back to the
- * current version when the service does not serve it. The last two describes are
- * the service's own answers — a read that failed, and the refusals the
- * design branches on — because a failed read is not an empty list and a
- * refusal is not a failure. **No state offers to create a skill**: the owner
- * decided on 2026-12-13 that the app does not distil, and the empty shelf is
- * the one that would have offered it.
+ * (10), which is drawn from the live `GET /skills/{id}/versions` route. The
+ * last two describes are the service's own answers — a read that failed, and
+ * the refusals the design branches on — because a failed read is not an
+ * empty list and a refusal is not a failure. **No state offers to create a
+ * skill**: the owner decided on 2026-12-13 that the app does not distil, and
+ * the empty shelf is the one that would have offered it.
  *
  * The copy the assertions read is imported, not typed: a Han literal in this
  * file would be Chinese the tree's accounting has to classify, and the
@@ -818,8 +817,12 @@ describe('state 10 - the version history', () => {
     const history = await within(sheet).findByRole('region', {
       name: SKILL_TEXT['detail.history.title'],
     })
-    const entries = within(history).getAllByRole('listitem')
+    const entries = await within(history).findAllByRole('listitem')
     expect(entries).toHaveLength(2)
+
+    // The history was read from the live versions route, not derived from
+    // the detail the sheet already holds.
+    expect(fake.requestsTo(`/skills/${SKILL_ACTIVE_ID}/versions`)).toHaveLength(1)
 
     // The newest version first: its number, its date, its note and the
     // role label the service named — never the person who held the role.
@@ -837,13 +840,10 @@ describe('state 10 - the version history', () => {
     expect(entries[1]).toHaveTextContent('2026-11-10')
     expect(entries[1]).toHaveTextContent(SKILL_TEXT['detail.status.archived'])
     expect(entries[1]?.querySelector('.skills-history__actor')).toBeNull()
-
-    // The full list is not the fallback, so the sheet makes no apology.
-    expect(within(history).queryByText(SKILL_TEXT['detail.history.currentOnly'])).toBeNull()
   })
 
-  it('draws the current version alone, and says so, when the service does not serve the route', async () => {
-    fake.state.skillVersions = {}
+  it('draws the service’s own refusal, not a one-entry history, when the versions read fails', async () => {
+    delete fake.state.skillVersions[SKILL_ACTIVE_ID]
     render(
       <Harness>
         <SkillsSidebar />
@@ -855,11 +855,11 @@ describe('state 10 - the version history', () => {
     const history = await within(sheet).findByRole('region', {
       name: SKILL_TEXT['detail.history.title'],
     })
-    const entries = within(history).getAllByRole('listitem')
-    expect(entries).toHaveLength(1)
-    expect(entries[0]).toHaveTextContent('v2')
-    expect(entries[0]).toHaveTextContent('2026-11-28')
-    expect(within(history).getByText(SKILL_TEXT['detail.history.currentOnly'])).toBeInTheDocument()
+    expect(
+      await within(history).findByText(/the store holds no skill with the id/),
+    ).toBeInTheDocument()
+    expect(within(history).queryAllByRole('listitem')).toHaveLength(0)
+    expect(within(history).queryByText('v2')).toBeNull()
   })
 })
 

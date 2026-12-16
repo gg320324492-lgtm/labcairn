@@ -73,6 +73,7 @@ import type {
   SkillDetail,
   SkillDownload,
   SkillSummary,
+  SkillVersionEntry,
   Source,
   SourceView,
   Task,
@@ -84,7 +85,7 @@ import type {
   UsableRule,
 } from '../api/generated'
 import type { RegistryModel } from '../models/contract'
-import type { SkillVersionListed, WorkspaceListed } from '../skills/api'
+import type { WorkspaceListed } from '../skills/api'
 import { SKILL_DOWNLOAD_FORMAT } from '../skills/download'
 import type { SkillAuthor } from '../skills/scope'
 import type { Account, Policy } from '../accounts/types'
@@ -234,12 +235,10 @@ export interface FakeApiState {
   /**
    * Each skill's version history, as `GET /skills/{id}/versions` serves it.
    *
-   * **Empty by default means the route is not served.** The frontend card
-   * declares the contract (`web/src/skills/api.ts`) and the backend card
-   * serves it; a test that wants the unserved answer empties this map, and
-   * the fake answers `404` the way today's service would.
+   * A key the map lacks is answered `skill_not_found` the way the live route
+   * answers an id the organization does not hold.
    */
-  skillVersions: Record<string, SkillVersionListed[]>
+  skillVersions: Record<string, SkillVersionEntry[]>
   /** Every paper project as the home's cards draw it. */
   projectCards: ProjectCard[]
   /**
@@ -1192,11 +1191,11 @@ export function skillsFixture(): {
 export const SKILL_VERSION_SUMMARY = '合并第二轮批注。'
 
 /**
- * The version history, as the declared `GET /skills/{id}/versions` route
+ * The version history, as the live `GET /skills/{id}/versions` route
  * serves it: newest first, one entry with a curator's note and a role label
  * and one with neither, so a test can see both shapes drawn.
  */
-export function skillVersionsFixture(): Record<string, SkillVersionListed[]> {
+export function skillVersionsFixture(): Record<string, SkillVersionEntry[]> {
   return {
     [SKILL_ACTIVE_ID]: [
       {
@@ -2404,16 +2403,16 @@ export class FakeApi {
       return this.download(path)
     }
 
-    // The version history's declared contract (`web/src/skills/api.ts`). A
-    // map with no entry for the id is the unserved route: the sheet falls
-    // back to the current version, and a test sees that fallback.
+    // The version history's live route, scoped to the session's
+    // organization exactly as the detail is: an id the organization holds
+    // no entry for is answered `skill_not_found` with status 403.
     if (method === 'GET' && path.startsWith('/skills/') && path.endsWith('/versions')) {
       const skillId = decodeURIComponent(path.slice('/skills/'.length, -'/versions'.length))
       const versions = this.state.skillVersions[skillId]
       if (versions === undefined) {
-        return jsonResponse(404, {
-          reason: 'not_found',
-          message: `no route serves the version history of ${JSON.stringify(skillId)}`,
+        return jsonResponse(403, {
+          reason: 'skill_not_found',
+          message: `the store holds no skill with the id ${JSON.stringify(skillId)} for this organization.`,
         })
       }
       return jsonResponse(200, versions)
