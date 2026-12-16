@@ -94,8 +94,8 @@ interface VersionsRead {
   readonly state: SkillVersionsState
 }
 
-/** The one idle version-history answer, stable across renders. */
-const VERSIONS_IDLE: SkillVersionsState = { kind: 'idle' }
+/** The one loading version-history answer, stable across renders. */
+const VERSIONS_LOADING: SkillVersionsState = { kind: 'loading' }
 
 /**
  * What the Skills library needs from the frame's round: the round the
@@ -237,12 +237,9 @@ export function SkillsProvider({
     }
   }, [selectedId, detailCycle])
 
-  // The open skill's version history. The route is this card's declared
-  // contract (`api.ts` names its fields) and the service may not serve it
-  // yet, so a refusal or a failure is the same answer as no route at all:
-  // `idle`, which the sheet draws as the current version from the detail.
-  // A failure is not reported to the frame — the sheet is still complete
-  // without the older versions, so nothing on the page is broken.
+  // The open skill's version history. The route is served, so a refusal or
+  // a failure is the read's own answer: the sheet shows the service's
+  // message instead of drawing a one-entry history as the whole chain.
   useEffect(() => {
     if (selectedId === null) return undefined
     let live = true
@@ -253,9 +250,12 @@ export function SkillsProvider({
           setVersionsRead({ skillId: selectedId, state: { kind: 'ready', versions: answer } })
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (live && sequence === versionsSequence.current) {
-          setVersionsRead({ skillId: selectedId, state: VERSIONS_IDLE })
+          setVersionsRead({
+            skillId: selectedId,
+            state: { kind: 'failed', message: describeError(error).message },
+          })
         }
       })
     return () => {
@@ -342,7 +342,7 @@ export function SkillsProvider({
   const versions: SkillVersionsState =
     selectedId !== null && versionsRead !== null && versionsRead.skillId === selectedId
       ? versionsRead.state
-      : VERSIONS_IDLE
+      : VERSIONS_LOADING
 
   const papers: PapersState = signedIn ? papersRead : PAPERS_LOADING
 
