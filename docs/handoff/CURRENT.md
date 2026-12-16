@@ -1,6 +1,48 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-16 (the Skill version-history backend and the handoff PR) — the gap the block below named in passing is closed, and O5's dated sentence gains its pointer
+
+- **A Skill's version history is served** (2026-12-15, PR #328 ->
+  `fde9dc29`): `GET /skills/{skill_id}/versions` answers the whole chain of
+  a name under the session's organization, newest first, with the version
+  id, the version number, the status, the operator's note (`summary`), the
+  creation and archive times and the distiller's membership role
+  (`owner`/`member`, or `null` without one) — **never the account's display
+  name**. Another organization's id answers `skill_not_found` (403) exactly
+  as the detail does. `skills.summary` is nullable, bounded at 500
+  characters and one line (migration `0045`, `ck_skills_summary_bounded`);
+  existing rows stay `NULL`. The route moves into `API_PATHS` and the
+  client type becomes an alias of the generated `SkillVersionEntry`.
+  Measured locally 2026-12-15: `test_skill_library_api.py` and
+  `test_store_migrations.py` 88 passed; the surrounding run 152 passed and
+  1 skipped (the POSIX-permission-bits test); the Han and no-reference pins
+  118 passed (no Chinese was added); `test_status_consistency.py` and
+  `test_hosted_extraction.py` 959 passed; `test_ci_shard_coverage.py` and
+  `test_shard_cost_drift.py` 60 passed (no shard re-measurement needed);
+  ruff check, ruff format --check and `mypy --strict` clean (710 files);
+  web typecheck / lint / format clean and 47 tests passed over
+  `paths.test.ts` and `SkillsLibrary.test.tsx`; five mutation checks
+  redden their named witnesses. The first delivery run (`49515227880`) was
+  22 passed, 4 failed, 1 skipped — five moved ui-spec anchors and a
+  neighbouring hosted-extraction approval pinned a day after its fixed
+  `_MOMENT`, both fixed — and the second settled 26 successful checks and
+  1 skipped (read with `gh pr checks` on 2026-12-16). Witness ledger
+  `2c74b347` -> `fde9dc29`: 5,147 -> 5,150 test functions, 3 added,
+  LOST none. What remains unverified: no browser was driven, and the
+  frontend's fallback line in `SkillsProvider.tsx` is still there —
+  removing it is the frontend card's change. (2026-12-16: removed by PR
+  #333 -> `f327de2d`, which reads the live route.) The record is
+  `docs/acceptance/skills-version-history-backend-2026-12-15.md`.
+- **The handoff PR that carried the block below** (2026-12-15, PR #329 ->
+  `3a05ae73`): brought the handoff current through #327 (the block below,
+  90 insertions and 2 deletions, all in `docs/handoff/CURRENT.md`), added
+  the dated pointers, and named #328 as landed while the block was in
+  review; the branch's hosted-extraction fix was already on `main` through
+  #328, so the squash carries only the handoff file. The pull request
+  settled 26 successful checks and 1 skipped (read with `gh pr checks` on
+  2026-12-16).
+
 ## 2026-12-15 (the Skill history, the scoped reads, the home's binding, and the stale pointers) — four cards land, and the sentences they answered gain a dated note
 
 - **The gap this block closes** (2026-12-15): the block below brought the
@@ -764,7 +806,10 @@
   test change; the external-path ledger gains the two
   `E:/labcairn-local` sites the runbook names. **Answered 2026-12-15:**
   O1, O2 and O3 landed in PR #321 -> `a5a91421`; O4 and O6 in PR #320 ->
-  `6c1eda24`; O5 remains open. The record is
+  `6c1eda24`; O5 remains open. (2026-12-15: O5's frontend landed as PR
+  #324 -> `2f7af226` and its backend was served by PR #328 ->
+  `fde9dc29`; 2026-12-16: the live read and the fallback's removal
+  followed as PR #333 -> `f327de2d`.) The record is
   `docs/plans/skill-curation-runbook-2026-12-14.md`. **The same pull request
   repaired the anchor #295's squash merge broke**: `.github/ci-shards.json`
   had been anchored at PR #295's branch head, a revision the squash merge did
