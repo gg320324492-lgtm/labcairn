@@ -19,12 +19,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountsRoot } from '../accounts/AccountsRoot'
 import { App } from '../App'
 import { api } from '../api/client'
-import type { ProjectCard, ReviewRoundCurrent } from '../api/generated'
+import type { ProjectCard, ReviewRoundCurrent, Task } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 import { forgetSessionToken } from '../api/session'
 import { SkillsProvider } from '../skills/SkillsProvider'
 import type { SkillsRound } from '../skills/SkillsProvider'
-import { FakeApi, projectCardsFixture, SECOND_PROJECT_ID, THIRD_PROJECT_ID } from '../test/fakeApi'
+import {
+  FakeApi,
+  projectCardsFixture,
+  SECOND_PROJECT_ID,
+  TASK_ID,
+  THIRD_PROJECT_ID,
+} from '../test/fakeApi'
 import type { RoundCurrentData } from '../views/rounds'
 import { HomeProjects } from './HomeProjects'
 import { TEXT } from './strings'
@@ -458,6 +464,13 @@ describe('the workspace groups (design D6)', () => {
   })
 })
 
+/** A task the store can bind to, named by a workspace's current_task_id. */
+function withWorkspaceTask(taskId: string, title: string): void {
+  const task: Task = { ...fake.state.task.task, task_id: taskId, title }
+  fake.state.tasks = [...fake.state.tasks, task]
+  fake.taskStates.set(taskId, { ...fake.state.task, task })
+}
+
 describe("a card's way in", () => {
   it('addresses that project and version, opens the review desk, and marks the project in the rail', async () => {
     render(<App />)
@@ -491,8 +504,9 @@ describe("a card's way in", () => {
 
   it('binds the revision frame to the current task its workspace names', async () => {
     // Design §4.4: the workspace row names its current task, and entering a
-    // project from that workspace selects it, so the frame's material reads
-    // are that workspace's.
+    // project from that workspace selects it together with the workspace id,
+    // so the service records the task on the row it was read from.
+    withWorkspaceTask('task-ws-core', 'The workspace task')
     fake.state.workspaces = [
       {
         workspace_id: 'ws-core',
@@ -508,14 +522,92 @@ describe("a card's way in", () => {
     fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
 
     await waitFor(() => {
-      expect(
-        fake.requests.some(
-          (request) =>
-            request.method === 'POST' &&
-            request.url.replace(/^\/api/, '') === API_PATHS.taskSelect &&
-            (request.body ?? '').includes('task-ws-core'),
-        ),
-      ).toBe(true)
+      const post = fake.requests.find(
+        (request) =>
+          request.method === 'POST' && request.url.replace(/^\/api/, '') === API_PATHS.taskSelect,
+      )
+      expect(post).toBeDefined()
+      expect(JSON.parse(post?.body ?? '{}')).toEqual({
+        task_id: 'task-ws-core',
+        workspace_id: 'ws-core',
+      })
+    })
+    await waitFor(() => {
+      expect(fake.state.health.task_id).toBe('task-ws-core')
+    })
+  })
+
+  it('names the card’s own workspace rather than the home’s open one', async () => {
+    // The home has ws-core open, and the entered card belongs to ws-second.
+    // The selection follows the workspace whose row named the task, not the
+    // workspace the home happens to be showing.
+    withWorkspaceTask('task-ws-second', 'The second workspace task')
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 2,
+      },
+      {
+        workspace_id: 'ws-second',
+        title: 'Second studies',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 1,
+        current_task_id: 'task-ws-second',
+      },
+    ]
+    fake.state.projectCards = projectCardsFixture().map((card) =>
+      card.project_id === SECOND_PROJECT_ID ? { ...card, workspace_id: 'ws-second' } : card,
+    )
+    window.location.hash = '#/?workspace=ws-core'
+    render(<App />)
+
+    const second = await cardNamed('A second paper the mentor marked up')
+    fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
+
+    await waitFor(() => {
+      const post = fake.requests.find(
+        (request) =>
+          request.method === 'POST' && request.url.replace(/^\/api/, '') === API_PATHS.taskSelect,
+      )
+      expect(post).toBeDefined()
+      expect(JSON.parse(post?.body ?? '{}')).toEqual({
+        task_id: 'task-ws-second',
+        workspace_id: 'ws-second',
+      })
+    })
+  })
+
+  it('shows the refusal and leaves the binding alone when the named workspace is unknown', async () => {
+    withWorkspaceTask('task-ws-core', 'The workspace task')
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 3,
+        current_task_id: 'task-ws-core',
+      },
+    ]
+    render(<App />)
+
+    const second = await cardNamed('A second paper the mentor marked up')
+    // The workspace list the home read is now stale: the store no longer
+    // holds the workspace the card's row named.
+    fake.state.workspaces = []
+    fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
+
+    expect(await screen.findByText(new RegExp(TEXT.frame.serviceRefused))).toBeInTheDocument()
+    expect(screen.getByText(/this store holds no workspace named/)).toBeInTheDocument()
+    expect(fake.state.health.task_id).toBe(TASK_ID)
+    const post = fake.requests.find(
+      (request) =>
+        request.method === 'POST' && request.url.replace(/^\/api/, '') === API_PATHS.taskSelect,
+    )
+    expect(JSON.parse(post?.body ?? '{}')).toEqual({
+      task_id: 'task-ws-core',
+      workspace_id: 'ws-core',
     })
   })
 
