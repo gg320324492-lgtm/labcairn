@@ -3124,6 +3124,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/hosted-deployment-g6-2026-12-17.md",
         "docs/acceptance/LC-P4-PILOT-dangling-source-ids-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-first-round-2026-11-26.md",
         "docs/acceptance/LC-P4-PILOT-import-2026-11-25.md",
@@ -3344,6 +3345,7 @@
       "note": "the workspace registry configuration named by the Phase 5.3 record",
       "announcements": [],
       "sites": [
+        "docs/acceptance/hosted-deployment-g5-2026-12-17.md",
         "docs/acceptance/model-registry-backend-2026-12-11.md"
       ]
     },
@@ -3793,6 +3795,7 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P4-PILOT-cli-suggest-2026-11-27.md",
+        "docs/acceptance/hosted-deployment-g5-2026-12-17.md",
         "docs/acceptance/installer-signing-2026-12-16.md",
         "docs/acceptance/model-registry-real-service-2026-12-12.md",
         "docs/plans/PHASE_3-work-orders.md"

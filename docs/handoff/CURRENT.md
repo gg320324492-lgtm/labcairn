@@ -1,6 +1,116 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-16 (the staged plan, the live history read, the signing answer and the workspace carry) — the handoff is current through #338
+
+The retired-download policy decision (PR #336 -> `00c416b9`) is a dated
+pointer under the 2026-12-14 download entry below; it is not repeated here.
+
+- **The hosted deployment plan is staged and not executed** (plan dated
+  2026-12-15, PR #332 -> `667fd1ea`): the 2026-12-13 checklist is converted
+  into `docs/plans/hosted-deployment-execution-plan-2026-12-15.md` (1,022
+  lines, stages 0-13 from the safety and access check to rollback). Every
+  stage names the owner gate that blocks it and the values the owner still
+  supplies; as of 2026-12-15 none of the sixteen items listed in §19 has
+  been supplied and the deployment is blocked at G0. One correction the
+  code makes to the checklist is stated: `LABCAIRN_TLS_MODE` accepts only
+  `proxy`, while the certificate source remains the reverse proxy's
+  decision; the checklist gains a pointer to the plan. No server was
+  contacted, no SSH session was opened, no secret was recorded. The pull
+  request settled 26 successful checks and 1 skipped (read with `gh pr
+  view` on 2026-12-16). What remains unverified: every stage is unexecuted,
+  and the facts are a reading of the code as of 2026-12-15. The plan is
+  `docs/plans/hosted-deployment-execution-plan-2026-12-15.md`.
+- **The Skill version history reads the live route** (2026-12-16, PR #333
+  -> `f327de2d`): the frontend's one-entry fallback in `VersionHistory`
+  (`web/src/skills/SkillSheet.tsx`) is removed; the section draws only what
+  `GET /skills/{skill_id}/versions` answers — the heading alone while
+  loading and the service's own refusal on failure — and
+  `detail.history.currentOnly` is removed from `web/src/app/strings.ts`.
+  The `SkillVersionListed` alias is gone and the generated
+  `SkillVersionEntry` is used directly; the fake answers `403
+  skill_not_found` for an unknown id, and the state union is
+  `loading | failed | ready`. Measured locally 2026-12-16: `pnpm --dir web
+  test` 68 files, 739 passed; typecheck, lint (0 errors, the 12 pre-existing
+  warnings), format and build exit 0; `test_chinese_totals_pin.py`,
+  `test_chinese_run_classes.py` and `test_no_reference_leakage.py` 128
+  passed, `test_status_consistency.py` 954 passed,
+  `test_ci_shard_coverage.py` and `test_shard_cost_drift.py` 60 passed (no
+  shard re-measurement needed); the `strings.ts` Han total moved 7885 ->
+  7877, the longest run stays 22, one `product-vocabulary` run is removed
+  and the total is re-pinned; the ui-spec anchor `fakeApi.ts:2808` ->
+  `:2807`; four mutation checks redden their named witnesses. The pull
+  request settled 26 successful checks and 1 skipped (read with `gh pr
+  view` on 2026-12-16). What remains unverified: no packaged or browser
+  window and no running FastAPI service were driven, and the fake is not
+  the live service. The record is
+  `docs/acceptance/skills-version-history-live-2026-12-16.md`.
+- **Installer signing: no certificate was supplied and the four open items
+  are restated as blocked** (2026-12-16, PR #334 -> `9ccc2d56`):
+  record-only card for the four items `packaged-ui-2026-12-12.md` §6 and
+  `real-window-2026-12-14.md` §7 leave unverified — code signing,
+  SmartScreen, an elevated per-machine install and a fresh-machine install
+  — each restated as blocked with what unblocks it: the certificate path
+  and the password/secret path for signing; a signed installer downloaded
+  over a browser with reputation read after first run for SmartScreen; the
+  owner's explicit authorization for an elevated install, separable from
+  signing if the unsigned installer is measured anyway; a second Windows
+  machine or clean VM for the fresh-machine install. The certificate was
+  not supplied: the card handoff, the Desktop, the project's standing
+  secrets directory, the repository records and the side-session notes
+  were searched, none carried a certificate or a path to one, and asked
+  directly the owner answered that none is available. No certificate
+  material or secret was read, printed or copied. The unsigned state was
+  re-read from the 2026-11-25 drill (`NotSigned`, build chain unchanged),
+  and no Mark-of-the-Web on locally built installers means no SmartScreen
+  prompt has been observed on a downloaded installer. The external-path
+  ledger is refreshed to this date with no new path. The pull request
+  settled 26 successful checks and 1 skipped (read with `gh pr view` on
+  2026-12-16). What remains unverified: all four items — nothing was
+  signed, installed or measured against a certificate. The record is
+  `docs/acceptance/installer-signing-2026-12-16.md`.
+- **The handoff PR that recorded #328 and #329** (2026-12-16, PR #335 ->
+  `8384398f`): added the Skill version-history block below (#328 ->
+  `fde9dc29`) and the handoff PR that carried the previous block (#329 ->
+  `3a05ae73`), 46 insertions and 1 deletion in `docs/handoff/CURRENT.md`,
+  with dated pointers. It also made the address witness wait for the
+  scoped cards request before asserting it was recorded
+  (`web/src/app/workspaceAddress.test.tsx`; the leg had gone red on PR
+  #335 for that timing window, the property unchanged; 4 web tests passed,
+  typecheck, lint and format clean). The pull request settled 26
+  successful checks and 1 skipped (read with `gh pr view` on 2026-12-16).
+- **The handoff PR that recorded #330** (2026-12-16, PR #337 ->
+  `c94354dc`): added the open-workspace-as-address block below (#330 ->
+  merge `7380c5b4`, work commit `554c747b`), 38 insertions and 1 deletion
+  in `docs/handoff/CURRENT.md`, and a dated pointer on the 2026-12-15
+  workspace-binding bullet's two unanswered sentences without rewriting
+  them. The pull request settled 26 successful checks and 1 skipped (read
+  with `gh pr view` on 2026-12-16).
+- **Task selection from a project card carries the workspace it was read
+  from** (2026-12-16, PR #338 -> `e985a8d7`): entering a project from a
+  workspace names `card.workspace_id` in `POST /task/select` so the service
+  records the task on the row it was read from; a selection with no
+  workspace keeps the task-only body `{ task_id }` (`taskSelectBody` in
+  `web/src/api/paths.ts`), and the revision frame binding, scoped reads and
+  hash/query workspace parameter are unchanged. The fake resolves a named
+  workspace and refuses an unknown id `403 workspace_not_found` with no
+  binding moved and no row written. Frontend only — no backend code and no
+  generated contract changed. Measured locally 2026-12-16: `pnpm --dir web
+  test` 68 files, 742 passed; typecheck, lint (0 errors, the 12 standing
+  `react-refresh` warnings), format and build exit 0; `pytest` over
+  `test_status_consistency.py`, the Chinese pin files and
+  `test_no_reference_leakage.py` 1092 passed; no Han accounting pin moved;
+  four ui-spec anchors repaired in §7.9 (`Workbench.tsx:515` -> `:518` and
+  `:565` -> `:568`, `fakeApi.ts:2807` -> `:2836`, `paths.ts:602` ->
+  `:615`); four mutation checks redden their named witnesses. The pull
+  request settled 26 successful checks and 1 skipped (read with `gh pr
+  view` on 2026-12-16). What remains unverified: the witnesses run against
+  the fake at the network boundary — no browser, packaged window or live
+  service was driven — per-workspace binding by path or header and the
+  import screen's own binding are later design steps, and the full Python
+  suite was not run. The record is
+  `docs/acceptance/workspace-selection-carries-workspace-2026-12-16.md`.
+
 ## 2026-12-16 (the Skill version-history backend and the handoff PR) — the gap the block below named in passing is closed, and O5's dated sentence gains its pointer
 
 - **A Skill's version history is served** (2026-12-15, PR #328 ->
@@ -342,6 +452,10 @@
   `docs/acceptance/skills-retired-download-policy-2026-12-16.md`. The
   record is
   `docs/acceptance/skills-library-download-backend-2026-12-14.md`.
+  (2026-12-16: the policy is PR #336 -> `00c416b9`, a record only — no
+  product code, test or design document changed, and the witness
+  `test_a_download_of_an_archived_skill_is_still_served` still pins the old
+  behaviour until the implementation card lands.)
 - **The Phase 5 §5.4 Skill acceptance is read against the pilot data, and
   the answer is no** (2026-12-14, PR #299 -> `6d616ad2`): the pilot store
   `E:/labcairn-local/pilot-ws/labcairn.db` is at revision `0035`, and the
