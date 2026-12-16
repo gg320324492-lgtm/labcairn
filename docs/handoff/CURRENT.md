@@ -43,6 +43,40 @@
   settled 26 successful checks and 1 skipped (read with `gh pr checks` on
   2026-12-16).
 
+## 2026-12-16 (the open workspace as an address) — the workspace the reader chose survives a reload, a bookmark and the import handoff
+
+- **The open workspace is the address, and the import screen inherits it**
+  (2026-12-15, PR #330 -> merge `7380c5b4`, work commit `554c747b`,
+  branch merge `dee2ff36`): the home's address is `#/` or
+  `#/?workspace=<id>` and any screen takes the same query
+  (`#/import?workspace=<id>`). `screenFromHash` and
+  `learningViewFromHash` read the route before the `?`, `navigate(screen,
+  workspaceId?)` writes the suffix, `useWorkspace()` reads it on every hash
+  change, and the frame holds no copy of the selection. The new-project
+  button carries the open workspace into `#/import` except for the
+  multi-source learning workspace; a project with no round names the card's
+  own `workspace_id`, and the rail's project link carries the same `href`.
+  A stale id resolves against the answered list to the first listed
+  workspace (`resolveWorkspaceId` in `web/src/skills/api.ts`, used by
+  `HomeRail`, `HomeProjects` and `SkillsProvider`). Frontend only; no
+  backend route changed. Measured locally 2026-12-15: `pnpm --dir web test`
+  68 files, 739 tests passed; typecheck, lint (the standing
+  `react-refresh` warnings), format and build clean;
+  `test_no_reference_leakage.py`, `test_chinese_run_classes.py` and
+  `test_chinese_totals_pin.py` 128 passed; `test_status_consistency.py` 950
+  passed; four mutation checks redden
+  `web/src/app/workspaceAddress.test.tsx`; two ui-spec anchors moved with
+  `Workbench.tsx` (`:490` -> `:515`, `:540` -> `:565`) in
+  `docs/design/ui-spec-2026-12-05.md` §7.9; the Han registries were
+  re-pinned. The pull request settled 26 successful checks and 1 skipped
+  (read with `gh pr checks` on 2026-12-16). What remains unverified: the
+  shell's `importManuscript()` takes no workspace destination and copies
+  into the configured source root, the workbench still posts only the task
+  to `POST /task/select`, and deletion and sharing are untouched (design
+  D3, D4). The record is
+  `docs/acceptance/workspace-address-and-import-handoff-2026-12-15.md`.
+
+
 ## 2026-12-15 (the Skill history, the scoped reads, the home's binding, and the stale pointers) — four cards land, and the sentences they answered gain a dated note
 
 - **The gap this block closes** (2026-12-15): the block below brought the
@@ -112,7 +146,10 @@
   successful checks and 1 skipped. What remains unverified: no route
   serializes a workspace's `current_task_id` yet, the open workspace is
   frame state rather than an address, and the new-project entry does not
-  carry the open workspace into the import screen. The record is
+  carry the open workspace into the import screen. **Answered 2026-12-16:**
+  PR #330 (`7380c5b4`) puts the open workspace in the address and carries
+  it into the import screen (the 2026-12-16 block above), and PR #331
+  serves `current_task_id` (the bullet below). The record is
   `docs/acceptance/workspace-binding-frontend-2026-12-15.md`.
 - **Five stale sections gained dated pointers** (2026-12-15, PR #327 ->
   `e35cf8c7`): PHASE_5 §5, the home workbench §5, hosted alignment §5, the
