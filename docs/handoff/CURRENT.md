@@ -31,7 +31,8 @@
   `2c74b347` -> `fde9dc29`: 5,147 -> 5,150 test functions, 3 added,
   LOST none. What remains unverified: no browser was driven, and the
   frontend's fallback line in `SkillsProvider.tsx` is still there —
-  removing it is the frontend card's change. The record is
+  removing it is the frontend card's change. (2026-12-16: removed by PR
+  #333 -> `f327de2d`, which reads the live route.) The record is
   `docs/acceptance/skills-version-history-backend-2026-12-15.md`.
 - **The handoff PR that carried the block below** (2026-12-15, PR #329 ->
   `3a05ae73`): brought the handoff current through #327 (the block below,
@@ -802,7 +803,8 @@
   O1, O2 and O3 landed in PR #321 -> `a5a91421`; O4 and O6 in PR #320 ->
   `6c1eda24`; O5 remains open. (2026-12-15: O5's frontend landed as PR
   #324 -> `2f7af226` and its backend was served by PR #328 ->
-  `fde9dc29`.) The record is
+  `fde9dc29`; 2026-12-16: the live read and the fallback's removal
+  followed as PR #333 -> `f327de2d`.) The record is
   `docs/plans/skill-curation-runbook-2026-12-14.md`. **The same pull request
   repaired the anchor #295's squash merge broke**: `.github/ci-shards.json`
   had been anchored at PR #295's branch head, a revision the squash merge did
