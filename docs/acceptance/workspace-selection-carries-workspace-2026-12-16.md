@@ -47,7 +47,8 @@ set to the selected task.
 ## 2. What was measured
 
 All of this is a local measurement on the development machine on 2026-12-16,
-in the worktree `sad-tereshkova-6aeec9` over `f327de2d`.
+in the worktree `sad-tereshkova-6aeec9` over `f327de2d`, merged with
+`9ccc2d56` before the final re-measurement.
 
 | command | result |
 |---|---|
@@ -56,7 +57,7 @@ in the worktree `sad-tereshkova-6aeec9` over `f327de2d`.
 | `pnpm --dir web lint` | 0 errors (the standing 12 `react-refresh` warnings remain) |
 | `pnpm --dir web format:check` | clean |
 | `pnpm --dir web build` | built; `third-party-notices` in order |
-| `pytest tests/test_status_consistency.py tests/test_chinese_totals_pin.py tests/test_chinese_run_classes.py tests/test_no_reference_leakage.py -q` | 1088 passed |
+| `pytest tests/test_status_consistency.py tests/test_chinese_totals_pin.py tests/test_chinese_run_classes.py tests/test_no_reference_leakage.py -q` | 1090 passed |
 
 **No Han accounting pin moved.** No Chinese literal was added or changed
 under `web/src`; the three registries keep their values and the guards above
