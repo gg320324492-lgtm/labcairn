@@ -21,9 +21,25 @@ from labcairn.hosted.errors import HostedStoreError
 from labcairn.security.policy import PermissionPolicy
 
 
+def _policy_path(workspace_root: Path) -> Path:
+    """The organization's own policy file, beside its workspace directory.
+
+    **One directory up, not two.** ``workspace_root`` is
+    ``<hosted_root>/<organization>/workspace``, so ``parent`` is the
+    organization's directory and the policy belongs at
+    ``<hosted_root>/<organization>/.labcairn/policy.json``. The earlier
+    ``parent.parent`` resolved to ``<hosted_root>/.labcairn/policy.json`` —
+    **one file shared by every organization** — so an operator editing one
+    tenant's policy edited every tenant's, which is the opposite of what this
+    module's docstring promises and a tenancy boundary crossed by
+    configuration rather than by a request.
+    """
+    return workspace_root.parent / ".labcairn" / "policy.json"
+
+
 def hosted_policy(workspace_root: Path) -> PermissionPolicy:
     """The organization's policy, or the ordinary workspace defaults."""
-    path = workspace_root.parent.parent / ".labcairn" / "policy.json"
+    path = _policy_path(workspace_root)
     if not path.is_file():
         return PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)
     try:
@@ -39,7 +55,7 @@ def hosted_policy(workspace_root: Path) -> PermissionPolicy:
 
 def write_hosted_policy(workspace_root: Path) -> None:
     """Write the initial policy beside the organization's other hosted files."""
-    path = workspace_root.parent.parent / ".labcairn" / "policy.json"
+    path = _policy_path(workspace_root)
     if path.exists():
         return
     try:

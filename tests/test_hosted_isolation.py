@@ -284,3 +284,61 @@ def test_accounts_routes_remain_deployment_scoped(hosted: HostedHarness) -> None
     assert response.status_code == 200, response.text
     assert response.json()["organization"]["organization_id"] == hosted.first.organization_id
     assert hosted.first.organization_id != hosted.second.organization_id
+
+
+def test_each_organization_has_its_own_policy_file(tmp_path: Path) -> None:
+    """Two organizations' policies are two files, and one cannot reach the other.
+
+    **The defect this witnesses.** ``hosted_policy`` resolved
+    ``workspace_root.parent.parent/.labcairn/policy.json``, which for
+    ``<root>/<org>/workspace`` is ``<root>/.labcairn/policy.json`` — **one
+    file shared by every organization**. A tenant that widened its policy
+    widened every tenant's, and the module's own docstring says the opposite
+    ("an operator can edit the organization's policy without reaching another
+    tenant"). The path is ``workspace_root.parent`` now.
+
+    Red when: the path goes back to the shared directory (the second
+    organization then reads the first one's rules), or the writer puts the
+    file somewhere other than beside the organization's workspace.
+    """
+    from labcairn.cli.workspace import DEFAULT_POLICY_RULES
+    from labcairn.hosted.policy import hosted_policy, write_hosted_policy
+    from labcairn.hosted.stores import HostedStores
+    from labcairn.security.policy import PermissionPolicy
+
+    stores = HostedStores(tmp_path)
+    try:
+        first_root = stores.workspace_root("org_one")
+        second_root = stores.workspace_root("org_two")
+
+        write_hosted_policy(first_root)
+        write_hosted_policy(second_root)
+
+        first_path = first_root.parent / ".labcairn" / "policy.json"
+        second_path = second_root.parent / ".labcairn" / "policy.json"
+        assert first_path.is_file() and second_path.is_file()
+        assert first_path != second_path, "one policy file for two tenants is the defect"
+        assert not (tmp_path / ".labcairn" / "policy.json").exists(), (
+            "the hosted root must not hold a policy shared by every organization"
+        )
+
+        # Widen only the first organization's policy and read both back.
+        import json
+
+        first_path.write_text(
+            json.dumps(
+                {"rules": [{"effect": "allow", "pattern": "**", "capabilities": ["source.read"]}]}
+            ),
+            encoding="utf-8",
+        )
+        widened = hosted_policy(first_root)
+        untouched = hosted_policy(second_root)
+        assert widened.rules, "the widened policy is read"
+        assert untouched.rules != widened.rules, (
+            "the second organization must not read the first one's rules"
+        )
+        assert untouched.rules == PermissionPolicy.from_rules(DEFAULT_POLICY_RULES).rules, (
+            "an organization with no policy file keeps the defaults"
+        )
+    finally:
+        stores.close()

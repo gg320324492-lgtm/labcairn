@@ -133,7 +133,7 @@ def _provision(root: Path) -> None:
         # ``source.read``; a real deployment opts in when it accepts an
         # operator batch, and the witness below exercises the default
         # refusal separately.
-        policy_path = root / ".labcairn" / "policy.json"
+        policy_path = root / _ORGANIZATION / ".labcairn" / "policy.json"
         policy_path.parent.mkdir(parents=True, exist_ok=True)
         policy_path.write_text(
             json.dumps({"rules": [{"effect": "allow", "pattern": "**"}]}),
