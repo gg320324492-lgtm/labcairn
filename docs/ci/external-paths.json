@@ -336,6 +336,43 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/accounts-20261210",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-ui-design-2026-12-10.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/accounts-20261210/measure.json",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-ui-design-2026-12-10.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/accounts-20261210/tools/measure.mjs",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-ui-design-2026-12-10.md",
+        "docs/design/accounts-ui-2026-12-10.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/anchor-defect-20261119",
       "expectation": "present",
       "kind": "material",
@@ -1152,6 +1189,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/design-review-20261209/accounts",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/accounts-ui-design-2026-12-10.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/design-review-20261209/accounts-impl/shots",
       "expectation": "present",
       "kind": "material",
@@ -1196,7 +1245,9 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
-        "docs/acceptance/accounts-ui-redo-2026-12-10.md"
+        "docs/acceptance/accounts-ui-design-2026-12-10.md",
+        "docs/acceptance/accounts-ui-redo-2026-12-10.md",
+        "docs/design/accounts-ui-2026-12-10.md"
       ]
     },
     {
@@ -1221,6 +1272,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/interface-locality-copy-2026-12-10.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/design-review-20261209/design-brief.md",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/design/accounts-ui-2026-12-10.md"
       ]
     },
     {

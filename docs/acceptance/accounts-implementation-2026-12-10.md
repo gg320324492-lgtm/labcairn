@@ -7,8 +7,10 @@ that branch.
 **Status:** implementation and local measurement. Not pushed, no pull request,
 no merge. The whole suite was not run; the files this work touches were.
 **Design it implements:** `docs/design/accounts-ui-2026-12-10.md` and
-`docs/acceptance/accounts-ui-design-2026-12-10.md`, both on branch
-`claude/youthful-visvesvaraya-71666e`.
+`docs/acceptance/accounts-ui-design-2026-12-10.md`, both in this tree. They
+were carried on branch `claude/youthful-visvesvaraya-71666e` when this record
+was written and were archived into `main` on 2026-12-18, before that branch
+was deleted.
 
 ## 1. What landed
 
