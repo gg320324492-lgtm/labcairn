@@ -134,3 +134,15 @@ copied into a command or into this record. No service restart was performed.
 No provider request was sent and no money was spent. No application,
 configuration, test or other source file was changed; the external-path ledger
 records this document as a site on the two local paths it names.
+
+## 5. Closed the same day — dated pointer
+
+**This record's blocked state no longer stands.** On 2026-12-17 the owner
+supplied a DeepSeek key (pay-as-you-go, lightweight tier), authorised both the
+suggestion loop and claim extraction, and authorised normal spend plus one
+capability probe. The registry, the two authorisation records and the probe
+were written, the service was restarted, and the wiring was measured built.
+
+See [`hosted-deployment-g5-closed-2026-12-17.md`](hosted-deployment-g5-closed-2026-12-17.md).
+The measurements above are kept as the record of the state before that, not as
+the current state.
