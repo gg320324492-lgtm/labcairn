@@ -5795,6 +5795,16 @@
     ]
    ]
   },
+  "docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md": {
+   "reason": "the record quotes the product labels it changed",
+   "runs": [
+    [
+     "2b81dc69db797aee",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "docs/acceptance/p4-cap-7-3-7-4-2026-12-07.md": {
    "reason": "the interface's own Chinese strings, quoted while correcting the §7.3 verdict",
    "runs": [
@@ -13940,6 +13950,46 @@
     ]
    ]
   },
+  "web/src/app/HomeProjects.test.tsx": {
+   "reason": "the workspace-group witnesses' own workspace titles, in the interface's language",
+   "runs": [
+    [
+     "17ee191ea981ed20",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "39fe958fcd4483a6",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "17ee191ea981ed20",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "39fe958fcd4483a6",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "17ee191ea981ed20",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "343002faf93cc1d9",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "343002faf93cc1d9",
+     3,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "web/src/app/MotionPreference.test.tsx": {
    "reason": "the stage bar's own labels, held by the reduced-motion witness",
    "runs": [
@@ -21515,6 +21565,21 @@
     ]
    ]
   },
+  "web/src/app/workspaceAddress.test.tsx": {
+   "reason": "the address witnesses' own workspace titles, in the interface's language",
+   "runs": [
+    [
+     "17ee191ea981ed20",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "39fe958fcd4483a6",
+     4,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "web/src/styles/views/delivery.css": {
    "reason": "the apply screen's own title, named in the stylesheet's header comment",
    "runs": [
@@ -22250,61 +22315,6 @@
     ],
     [
      "1ffeef28714ce852",
-     4,
-     "product-vocabulary"
-    ]
-   ]
-  },
-  "web/src/app/HomeProjects.test.tsx": {
-   "reason": "the workspace-group witnesses' own workspace titles, in the interface's language",
-   "runs": [
-    [
-     "17ee191ea981ed20",
-     3,
-     "product-vocabulary"
-    ],
-    [
-     "39fe958fcd4483a6",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "17ee191ea981ed20",
-     3,
-     "product-vocabulary"
-    ],
-    [
-     "39fe958fcd4483a6",
-     4,
-     "product-vocabulary"
-    ],
-    [
-     "17ee191ea981ed20",
-     3,
-     "product-vocabulary"
-    ],
-    [
-     "343002faf93cc1d9",
-     3,
-     "product-vocabulary"
-    ],
-    [
-     "343002faf93cc1d9",
-     3,
-     "product-vocabulary"
-    ]
-   ]
-  },
-  "web/src/app/workspaceAddress.test.tsx": {
-   "reason": "the address witnesses' own workspace titles, in the interface's language",
-   "runs": [
-    [
-     "17ee191ea981ed20",
-     3,
-     "product-vocabulary"
-    ],
-    [
-     "39fe958fcd4483a6",
      4,
      "product-vocabulary"
     ]

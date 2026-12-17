@@ -92,3 +92,42 @@ def test_a_task_selection_read_failure_is_not_a_different_task(
     finally:
         store.session.close()
         stores.close()
+
+
+def test_a_workspace_binds_the_material_directory_as_a_source_root(tmp_path: Path) -> None:
+    """The organization's workspace holds ``materials/`` as a **source** root.
+
+    **The defect this witnesses.** ``HostedStores.workspace`` bound the
+    workspace with no ``source_dirs``, so ``materials/`` fell inside the
+    output root. ``source.inventory`` and ``source.read`` are restricted to
+    ``source`` roots, so every hosted material read answered with an empty
+    list while the rows sat in the store — a silent empty answer, not a
+    refusal. The batch ingestion already bound the directory; this is the
+    same binding for every other read.
+
+    Red when: the binding drops ``source_dirs`` (the directory then resolves
+    into the output root and no ``source`` root exists), or the directory is
+    not created so ``bind_root``'s strict resolve fails.
+    """
+    stores = HostedStores(tmp_path)
+    try:
+        store = stores.store("org_one")
+        task = Task(
+            title="material",
+            goal=TaskGoal(objective="bind the source root", success_criterion="source root exists"),
+        )
+        created = store.create_task(task)
+        store.session.close()
+
+        workspace = stores.workspace("org_one", created.task_id)
+
+        kinds = {root.root_id: root.kind for root in workspace.roots}
+        assert kinds.get("source:0") == "source", (
+            "the material directory must be bound as a source root; without it "
+            "every source.inventory read resolves into output and is refused"
+        )
+        material_root = next(root for root in workspace.roots if root.root_id == "source:0")
+        assert material_root.path == (stores.workspace_root("org_one") / "materials").resolve()
+        assert material_root.path.is_dir(), "bind_root resolves strictly, so the directory exists"
+    finally:
+        stores.close()

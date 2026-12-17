@@ -1624,6 +1624,8 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "docs/acceptance/home-own-frame-2026-12-14.md": 6,
     "web/src/app/homeFrame.test.tsx": 2,
     "web/src/styles/views/home.css": 2,
+    # Measured on 2026-12-17, after the G5 closure and G6 adoption records.
+    "docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md": 2,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These
