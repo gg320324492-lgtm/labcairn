@@ -91,7 +91,7 @@ if TYPE_CHECKING:
     )
     from labcairn.cli.workspace import WorkspaceConfig, WorkspaceLocation
     from labcairn.core.ids import TaskId
-    from labcairn.core.providers.protocol import ModelRequest, ModelResponse
+    from labcairn.core.providers.protocol import ModelRequest, ModelResponse, UsageReport
     from labcairn.guidance.models import GuidanceCheck, GuidanceRule
     from labcairn.networking import NetworkingConfiguration
     from labcairn.providers.adapter import ExchangeRecord
@@ -3456,15 +3456,15 @@ class _ProviderTransport:
 
     The seam asks for one attribute the adapter does not carry —
     ``model_id``, the name the run row and the approval derivation record —
-    and one method it does. The adapter's own five gates run exactly as
+    and three methods it does. The adapter's own five gates run exactly as
     every other real call runs them; nothing here changes a call.
 
-    **The two members the role loop reads are the adapter's own, offered
-    under the seam's names.** The probe record and the exchange records
-    live on the provider adapter; this class does not copy them, it
-    presents them. That is what lets the wiring read them without
-    reaching into a private attribute -- and what makes the wiring fail
-    loudly, rather than quietly deciding that a provider was never
+    **The three members the role loop reads are the adapter's own, offered
+    under the seam's names.** The probe record, the exchange records and
+    the usage capture live on the provider adapter; this class does not
+    copy them, it presents them. That is what lets the wiring read them
+    without reaching into a private attribute -- and what makes the wiring
+    fail loudly, rather than quietly deciding that a provider was never
     probed, when the transport it was handed cannot present them.
     """
 
@@ -3477,6 +3477,28 @@ class _ProviderTransport:
         """One request through the adapter's gates, one answer text out."""
         answer = cast("ModelResponse", self._adapter.send(request))
         return answer.text
+
+    def last_usage(self) -> UsageReport | None:
+        """The provider's own report for the call just made, or ``None``.
+
+        **The adapter read it off the wire; this hands it on.** The role
+        loop asks its transports through
+        :class:`~labcairn.application.model_suggestions.UsageReportingTransport`,
+        and a transport that does not present ``last_usage`` is recorded as
+        not reporting -- so the run's token ceiling would be checked
+        against a character count even though the provider reported the
+        real numbers, which is the mismatch the G5 end-to-end run
+        measured on 2026-12-17: the probe said ``usage_reporting: ok``
+        while the run row said ``token_origin: estimated``.
+
+        ``None`` is the honest answer when the capture has nothing: the
+        loop's fallback estimate stands in, as it does for a transport
+        with no seam at all.
+        """
+        report = getattr(self._adapter, "last_usage", None)
+        if report is None:
+            return None
+        return cast("UsageReport | None", report())
 
     @property
     def credential_fingerprint(self) -> str:

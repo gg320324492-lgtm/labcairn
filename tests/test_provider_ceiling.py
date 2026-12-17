@@ -349,3 +349,67 @@ def test_the_exchange_record_carries_the_whole_input() -> None:
     exchange = adapter.exchanges()[0]
     assert exchange.usage_input == Known(506)
     assert exchange.usage_output == Known(42)
+
+
+# --- the seam the suggestion loop reads the usage through ------------------
+
+
+def test_the_adapter_presents_the_providers_report_to_the_loop() -> None:
+    """``last_usage`` hands the capture's report to the caller that asks.
+
+    Red when: the adapter stops presenting the capture's reading -- the
+    suggestion loop's ``UsageReportingTransport`` check would then record
+    every real request as unreported, and the run's token ceiling would be
+    checked against a character count although the provider reported the
+    real numbers, which is what the G5 end-to-end run measured on
+    2026-12-17 (``token_origin: estimated`` under a probe that said
+    ``usage_reporting: ok``).
+    """
+    endpoint = FakeEndpoint(
+        replies=(Reply(name="ok", text="ok", usage_body={"input_tokens": 12, "output_tokens": 34}),)
+    )
+    adapter = _adapter(endpoint)
+    adapter.send(ModelRequest(prompt="hello"))
+
+    report = adapter.last_usage()
+    assert report is not None
+    assert report.input_tokens == Known(12)
+    assert report.output_tokens == Known(34)
+
+
+def test_a_call_with_no_reported_usage_reads_as_none() -> None:
+    """A body the provider left no ``usage`` block in is ``None``, not zeros.
+
+    Red when: ``last_usage`` returns a report of unknowns -- the loop's
+    ``spend_from_report`` would then have to decide whether "unknown" is a
+    measurement, and the estimate/fallback distinction the ledger keeps
+    would blur. ``None`` is the one answer the loop's fallback path is
+    built around.
+    """
+    endpoint = FakeEndpoint(replies=(Reply(name="ok", text="ok"),))
+    adapter = _adapter(endpoint)
+    adapter.send(ModelRequest(prompt="hello"))
+
+    assert adapter.last_usage() is None
+
+
+def test_the_clis_transport_presents_the_seam_the_loop_checks() -> None:
+    """The CLI's ``_ProviderTransport`` satisfies ``UsageReportingTransport``.
+
+    Red when: the transport class the CLI and the API route hand to the
+    suggestion loop stops carrying ``last_usage`` -- ``isinstance`` against
+    the protocol would then be ``False`` for every real transport, and
+    every real run would be recorded ``token_origin: estimated`` no matter
+    what the provider reported. This is the G5 finding's own witness: the
+    probe measured ``usage_reporting: ok`` and the run row contradicted it.
+    """
+    from labcairn.application.model_suggestions import UsageReportingTransport
+    from labcairn.cli.commands import _ProviderTransport
+
+    class _Adapter:
+        def last_usage(self) -> None:
+            return None
+
+    transport = _ProviderTransport(_Adapter(), model_id="m", credential_fingerprint="f")
+    assert isinstance(transport, UsageReportingTransport)
+    assert transport.last_usage() is None

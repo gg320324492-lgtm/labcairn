@@ -99,7 +99,7 @@ from labcairn.core.providers.protocol import (
     ModelResponse,
     UsageReport,
 )
-from labcairn.core.providers.usage import Known, UsageValue
+from labcairn.core.providers.usage import Known, Unknown, UsageValue
 from labcairn.providers.budget import BudgetGuard, RunBudget
 from labcairn.providers.cancel import CancellationToken
 from labcairn.providers.capabilities import Capability, ProviderCapabilities
@@ -439,6 +439,24 @@ class PydanticAiModelProvider:
 
     def exchanges(self) -> tuple[ExchangeRecord, ...]:
         return tuple(self._exchanges)
+
+    def last_usage(self) -> UsageReport | None:
+        """The provider's own report for the call just made, or ``None``.
+
+        **Read from the capture, not from the response.** The capture holds
+        the ``usage`` sub-object of the last raw response body -- read
+        before the reply is classified, so a truncated answer still
+        carries its spend (:meth:`_send_ungated` reads the same reading
+        into the response, and this presents it to a caller that asks
+        after the call). ``None`` means the capture has nothing to hand
+        over -- no call has been made through it, or the provider's body
+        carried no usable report -- and the caller falls back to its
+        estimate, honestly recorded as an estimate.
+        """
+        report = self._usage_capture.report()
+        if isinstance(report.input_tokens, Unknown) and isinstance(report.output_tokens, Unknown):
+            return None
+        return report
 
     def record_transport_attempt(self) -> None:
         """One HTTP attempt LabCairn did not ask for — a transport-level retry.

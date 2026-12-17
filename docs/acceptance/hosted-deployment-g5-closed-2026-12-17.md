@@ -118,3 +118,67 @@ at it.
   card.
 - The probe cost is not recorded; Phase 1 has no price table, and the probe
   reports usage reporting as `ok` rather than money.
+
+## 7. The end-to-end real-model run (2026-12-17, later the same day)
+
+The run this section records is the first real-model suggestion run through
+the deployed service: a driver script (kept outside the repository, at
+`E:/labcairn-local/tmp/g5_e2e.py`) against the live store, real mode, the
+DeepSeek registry entry, one approval per opinion minted and granted by the
+loop's own derivation.
+
+Two defects were found and cleared on the way; both are recorded here because
+the measurement is what the record exists for.
+
+### 7.1 `task_scope_mismatch` on every opinion
+
+The first run refused both opinions with `approval_missing`, then
+`approval_refused: task_scope_mismatch` once the ids were parsed. The cause
+was in the **driver**, not the service: it passed the task id to
+`Workspace.bind` as `TaskId("<uuid string>")`, and `TaskId` is a `NewType` --
+no runtime conversion -- so the context's task id was a `str` while the
+approval rows the store read back carry UUIDs. The production entrances
+(`cli/workspace.py:611`, `hosted/stores.py:149`) both use
+`parse_task_id`, which is exactly the failure `core/ids.py`'s docstring
+describes. No product change; the driver was fixed to `parse_task_id`.
+
+### 7.2 `token_origin: estimated` while the probe said `usage_reporting: ok`
+
+With the gate passing, the run answered: 2 requests made, 2 suggestions
+recorded, both approvals spent. But the account read `tokens_measured: 0`,
+`token_origin: estimated` -- contradicting the probe record, which reports
+usage reporting as `ok`. **The probe and the loop measured different seams.**
+The probe asks the adapter; the loop asks the transport, through
+`UsageReportingTransport`'s `last_usage`. `PydanticAiModelProvider` had no
+`last_usage` to present, and `_ProviderTransport` -- the class both the CLI
+and the API route hand to the loop -- did not implement the protocol either,
+so `isinstance` was false for every real transport and every real run was
+recorded as an estimate.
+
+Fixed in commit `19fda3d8`: `PydanticAiModelProvider.last_usage()` presents
+the capture's reading (`None` when the body carried no usable report), and
+`_ProviderTransport.last_usage()` hands it on. Three witnesses in
+`tests/test_provider_ceiling.py`; the adapter witness goes red under a
+`last_usage` that returns `None`, the transport witness under a transport
+that drops the method. Witness ledger `ed346264 -> 19fda3d8`: 3 added, LOST
+none.
+
+### 7.3 The account, as measured
+
+| reading | value |
+|---|---|
+| mode | `real` |
+| model | `deepseek-chat` |
+| requests_made | 2 |
+| suggestions_recorded | 2 |
+| opinions answered | `fb-01002413bb1ea678` (933 ms), `fb-35231271fa4a4bfa` (854 ms) |
+| approvals spent | 2 of 2 |
+| stopped_reason | `request_budget` (the driver's `max_requests=2`) |
+| duration_seconds | 3.237 |
+
+The run above was measured before the `19fda3d8` fix reached the server; its
+token account is an estimate by the defect §7.2 records. **A re-run after the
+next release carries the fix, and its token account is the one this record
+will quote as measured.** The two suggestions the run recorded are real
+model output against real (desensitised) material, on the authorisation
+records §3 wires.
