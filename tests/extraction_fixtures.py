@@ -123,7 +123,18 @@ class FixtureExtractionTransport:
     def credential_fingerprint(self) -> str:
         return self._credential_fingerprint
 
+    @property
     def capabilities(self) -> ProviderCapabilities | None:
+        """The probe record, read as an attribute.
+
+        **A property, matching the real adapter.** The production seam wraps
+        :class:`~labcairn.providers.adapter.PydanticAiModelProvider`, whose
+        ``capabilities`` is a property. When this fixture answered it as a
+        *method*, the seam's ``transport.capabilities()`` call looked correct
+        here and raised ``TypeError`` against the real adapter — so the fixture
+        hid a bug that broke every real extraction. The shape now matches the
+        thing it stands in for.
+        """
         return self._capabilities
 
     def exchanges(self) -> tuple[Any, ...]:
