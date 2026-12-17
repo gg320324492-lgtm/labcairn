@@ -155,7 +155,7 @@ def extraction_backend_for(context: ApplicationContext) -> ClaimExtractionBacken
     if transport is None:
         return None
     try:
-        capabilities = transport.capabilities()
+        capabilities = transport.capabilities
     finally:
         # The probe record is read on the service's session, and every
         # statement on this engine opens ``BEGIN IMMEDIATE`` -- a read
@@ -276,9 +276,18 @@ class _ExtractionTransport:
     def credential_fingerprint(self) -> str:
         return self._credential_fingerprint
 
+    @property
     def capabilities(self) -> ProviderCapabilities | None:
-        """The provider's probe record, or ``None`` when no probe has run."""
-        return cast("ProviderCapabilities | None", self._adapter.capabilities())
+        """The provider's probe record, or ``None`` when no probe has run.
+
+        **A property, because the adapter's own is one.** This seam mirrors
+        :class:`~labcairn.providers.adapter.PydanticAiModelProvider`, whose
+        ``capabilities`` is a property; calling it here raised ``TypeError``
+        on every real extraction, and the fixture transport the tests install
+        hid that because it never took this path. ``cli/commands.py`` reads the
+        same member by attribute for the same reason.
+        """
+        return cast("ProviderCapabilities | None", self._adapter.capabilities)
 
     def exchanges(self) -> tuple[ExchangeRecord, ...]:
         """Digests and counts, never text — the provider layer's own records."""

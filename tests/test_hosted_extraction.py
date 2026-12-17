@@ -409,3 +409,49 @@ def test_a_broken_providers_file_does_not_break_the_service(
     (context.workspace.selected_root / "providers.json").write_text("{not json", encoding="utf-8")
 
     assert extraction.extraction_backend_for(context) is None
+
+
+def test_the_real_seam_reads_capabilities_as_an_attribute(
+    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The production seam's ``capabilities`` is a property, and the wiring reads it as one.
+
+    **The defect this witnesses.** ``_ExtractionTransport.capabilities``
+    called ``self._adapter.capabilities()``, but the adapter it wraps
+    (``PydanticAiModelProvider``) answers ``capabilities`` as a **property**,
+    so the call raised ``TypeError`` against the real provider. The fixture
+    transport answered the member as a method, so every existing witness
+    passed while every real extraction failed. This test builds the seam over
+    an adapter whose member is a property — the shape production has — and
+    asserts the wiring reaches it without raising.
+
+    Red when: the seam calls the member, or the adapter's shape stops being a
+    property. A method call here raises ``TypeError``, which is the failure
+    this test exists to catch.
+    """
+    from labcairn.hosted.extraction import _ExtractionTransport
+    from labcairn.providers.capabilities import ProviderCapabilities
+
+    class _PropertyAdapter:
+        """The adapter's member shape: a property, not a callable."""
+
+        @property
+        def capabilities(self) -> ProviderCapabilities | None:
+            return None
+
+        def exchanges(self) -> tuple[Any, ...]:
+            return ()
+
+        def send(self, request: Any) -> str:
+            return "{}"
+
+    transport = _ExtractionTransport(
+        _PropertyAdapter(),
+        label="openai_compatible",
+        model="deepseek-chat",
+        credential_fingerprint="fp",
+    )
+
+    # A method call against this adapter raises ``TypeError``; an attribute
+    # read returns the record (here ``None``, the unprobed state).
+    assert transport.capabilities is None
