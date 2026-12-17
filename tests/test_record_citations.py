@@ -512,6 +512,46 @@ _ABSENT_REASON_19: Final[tuple[str, ...]] = (
 )
 
 
+#: A commit on a branch deleted when the tree was reduced to `main` alone.
+#:
+#: **The owner's decision of 2026-12-18: one long-lived branch.** The tree had
+#: accumulated local and remote branches whose work had already landed, and
+#: the records still cited the revisions they were measured on. Those
+#: revisions are rewritten away by the squash merges that landed the work, so
+#: deleting the branches leaves the ids in no branch's history -- the content
+#: is in `main`, the citation is not resolvable.
+#:
+#: A full bundle of every branch as it stood before the deletion is kept
+#: outside the repository at
+#: `E:/labcairn-local/backups/all-branches-2026-12-18.bundle`, so the history
+#: is recoverable; what this declaration says is that a reader of the
+#: published tree cannot resolve the id.
+COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY: Final[str] = (
+    "A commit on a branch deleted on 2026-12-18, when the tree was reduced to "
+    "main alone. Its content landed through a squash merge that rewrote the "
+    "id, so the id is in no branch's history; a full bundle of the branches as "
+    "they stood is kept outside the repository."
+)
+
+#: The ids this reason covers.
+_ABSENT_COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY: Final[tuple[str, ...]] = (
+    "012cae0bb470c76ba4885823d6d209c745637edd",
+    "0ecc316645a1de003620bd063e18c4a8b4275d27",
+    "268e3c8074b6b984483f01a4fa26138007b21d46",
+    "27bc17b7a1c9414afb5a2ea99ab0314eb5388ddd",
+    "2c712db07528faaa29166add642eb5f97ff26877",
+    "3fb7042cd0c9710cfdcc782c119f4bcdb5896074",
+    "55782cac28e70150cb2399da369802de79366374",
+    "62955cf200fa0536768c3fae9b6b690b4f99fe95",
+    "6d136b112483c1583172a5a5709eac99dcbf91a1",
+    "a777ca848ee9153b7b69d00f437d5016fa8a0245",
+    "bad6657d7ded18820a4c970001a927e3bf9a2dfc",
+    "bfa82d3f79cb790bcf26246f0719f344b63822e7",
+    "cbb8bb1e30d28be8077df497e0375fdb4eb5635b",
+    "f0272aa0356271f9ac4dd6f9e41cda2a5afe6e19",
+    "f478899650d1729a820fe15cebe9c58e9e1e3f9c",
+)
+
 #: A commit on a branch the squash-merge batch of 2026-12-15 deleted.
 #:
 #: **The same accident once more, and the records are what noticed it.**
@@ -630,6 +670,10 @@ ABSENCES: Final[tuple[Absence, ...]] = (
     *_absent(
         COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH_OF_DECEMBER_FIFTEEN,
         *_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH_OF_DECEMBER_FIFTEEN,
+    ),
+    *_absent(
+        COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY,
+        *_ABSENT_COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY,
     ),
 )
 
