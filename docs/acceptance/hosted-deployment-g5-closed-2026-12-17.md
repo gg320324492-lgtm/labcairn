@@ -177,8 +177,63 @@ none.
 | duration_seconds | 3.237 |
 
 The run above was measured before the `19fda3d8` fix reached the server; its
-token account is an estimate by the defect §7.2 records. **A re-run after the
-next release carries the fix, and its token account is the one this record
-will quote as measured.** The two suggestions the run recorded are real
-model output against real (desensitised) material, on the authorisation
-records §3 wires.
+token account is an estimate by the defect §7.2 records. **The re-run on the
+next release that carries the fix (§8) is the one this record quotes as
+measured.** The two suggestions the run recorded are real model output
+against real (desensitised) material, on the authorisation records §3 wires.
+
+## 8. The fix deployed, and the re-run with a measured token account (2026-12-18, CST)
+
+Release `16e00fd7` (squash of PR #344, which includes `19fda3d8`, this record
+and the three-propositions verification plan) installed beside `ed346264`.
+`pyproject.toml` and `uv.lock` were byte-identical between the two releases,
+so the slow rebuild was abandoned and the existing `.venv` was reused: copied
+from `releases/ed346264/.venv`, its editable pointer moved to
+`releases/16e00fd7/src` and the `bin/` shebangs rewritten. The release carried
+no built workbench, so `web/dist` was copied from `ed346264` (the front end is
+unchanged between the two). `current` was re-pointed and the service
+restarted.
+
+Readings after the switch:
+
+| reading | value |
+|---|---|
+| `systemctl is-active labcairn` | `active` |
+| startup log `workbench` | `/srv/labcairn/releases/16e00fd7/web/dist` |
+| `GET /health` (loopback) | `200` |
+| `GET /models` (loopback) | the `deepseek-chat` entry, `available: true` |
+
+The previous release `ed346264` remains on disk as the rollback target.
+
+### 8.1 The measured account
+
+The same driver (`E:/labcairn-local/tmp/g5_e2e.py`, already present on the
+server), run as the service user against the live store on the new release:
+
+| reading | value |
+|---|---|
+| mode | `real` |
+| model_id | `deepseek-chat` |
+| token_origin | `measured` |
+| tokens_measured | 433 |
+| tokens_estimated | 433 |
+| requests_made | 2 |
+| suggestions_recorded | 2 |
+| opinions | 4 (2 approvals minted) |
+| opinions_skipped | 1 |
+| stopped_reason | `request_budget` |
+| duration_seconds | 3.8 |
+
+| request | outcome | attempts | elapsed | approval_spent |
+|---|---|---|---|---|
+| `fb-01002413bb1ea678` | `answered` | 1 | 1.694 s | true |
+| `fb-35231271fa4a4bfa` | `answered` | 1 | 0.568 s | true |
+
+The capability line the driver printed still reads all four `ok`, and the
+transport was built. With `token_origin: measured`, the token account is no
+longer derived from a character estimate: defect §7.2 is closed on the
+deployed service. Both answered opinions spent their approval; one opinion
+was skipped before transmission.
+
+The run is in-process against the live store, as was the run in §7; it is
+not an HTTP request through the signed-in UI, which §6 still lists as open.
