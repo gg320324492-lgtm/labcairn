@@ -512,6 +512,35 @@ _ABSENT_REASON_19: Final[tuple[str, ...]] = (
 )
 
 
+#: A commit on a branch the squash-merge batch of 2026-12-15 deleted.
+#:
+#: **The same accident once more, and the records are what noticed it.**
+#: Four revisions were named by the acceptance records and the handoff of
+#: 2026-12-15 -- the curation runbook's comparison and batch-record checker
+#: and the two repairs of the anchor and citation guards -- and every one of
+#: them landed in `main` through a squash merge that rewrote the revision the
+#: record had named. The content is in the tree (`batch_record.py`,
+#: `compare.py` and the shard entries are all there); the ids are not in any
+#: branch's history. **A reader following a record's citation is sent to a
+#: revision that no longer exists**, which is what this declaration says out
+#: loud rather than leaving the reader to discover.
+COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH_OF_DECEMBER_FIFTEEN: Final[str] = (
+    "A commit on a branch the squash-merge batch of 2026-12-15 deleted. Its "
+    "content is in main under the squash commit, and the id itself is in no "
+    "branch's history because the squash rewrote it away; the record names it "
+    "to say what was measured where."
+)
+
+#: The ids this reason covers.
+_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH_OF_DECEMBER_FIFTEEN: Final[
+    tuple[str, ...]
+] = (
+    "16422e96c54553fe25073dc1f79d8cc503a1a103",
+    "2c7f91514519ffb9246d94370889b05d696b5784",
+    "33d0aaac60b81ba4a6d104737f46d8df7a994a29",
+    "5e52baa77b468e1986c7e680f1d50cbcdefbb108",
+)
+
 #: A commit on a branch the squash-merge batch deleted.
 #:
 #: **The same accident as COMMIT_ON_A_DELETED_BRANCH, one batch later.**
@@ -595,6 +624,10 @@ ABSENCES: Final[tuple[Absence, ...]] = (
     *_absent(
         COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH,
         *_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH,
+    ),
+    *_absent(
+        COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH_OF_DECEMBER_FIFTEEN,
+        *_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH_OF_DECEMBER_FIFTEEN,
     ),
 )
 
