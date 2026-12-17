@@ -31,6 +31,11 @@ _ORGANIZATION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 _RESERVED_ORGANIZATIONS = frozenset({"accounts", "accounts-workspace"})
 _EMPTY_TASK_ID = parse_task_id("00000000-0000-7000-8000-000000000000")
 
+#: The directory a hosted organization's material is copied into, and the
+#: source root every material read is bound through. The batch ingestion names
+#: the same directory; keeping the name here too lets every other read bind it.
+_MATERIAL_DIRECTORY = "materials"
+
 
 @dataclass(frozen=True, slots=True)
 class OrganizationIdentity:
@@ -71,7 +76,25 @@ class HostedStores:
         return path
 
     def workspace(self, organization_id: str, task_id: TaskId) -> Workspace:
-        return Workspace.bind(self.workspace_root(organization_id), task_id=task_id)
+        """The organization's workspace, with its material directory as a source root.
+
+        **The material directory is a source root, and binding it is what makes
+        the material readable.** ``source.inventory`` and ``source.read`` are
+        restricted to ``source`` roots (``security/capabilities.py``), and a
+        root the workspace does not hold is a path the policy refuses — so a
+        workspace bound without ``materials/`` answers every material read with
+        an empty list, silently. The hosted batch ingestion binds it
+        (``hosted/ingestion.py``); this is the same binding for every other
+        read, so the service sees the material the batch copied.
+
+        The directory is created on demand: a workspace with no material yet
+        has an empty ``materials/`` rather than a root that cannot resolve,
+        because ``bind_root`` is strict.
+        """
+        root = self.workspace_root(organization_id)
+        material_dir = root / _MATERIAL_DIRECTORY
+        material_dir.mkdir(parents=True, exist_ok=True)
+        return Workspace.bind(root, task_id=task_id, source_dirs=(material_dir,))
 
     def ensure_organization(self, identity: OrganizationIdentity, store: TaskStore) -> None:
         """Copy the authenticated identity into this organization's own file.

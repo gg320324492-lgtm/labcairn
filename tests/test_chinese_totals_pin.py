@@ -222,6 +222,8 @@ CJK_HAN_TOTALS: Final[dict[str, int]] = {
     "docs/acceptance/home-own-frame-2026-12-14.md": 24,
     "web/src/app/homeFrame.test.tsx": 2,
     "web/src/styles/views/home.css": 2,
+    # Measured on 2026-12-17, after the G5 closure and G6 adoption records.
+    "docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md": 2,
 }
 
 
