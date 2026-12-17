@@ -7,8 +7,9 @@ commits were rebased onto it as `940b8898`.
 **Status:** local measurement only. Not pushed, no pull request, no merge, no
 CI run.
 **Design it follows:** `docs/design/accounts-ui-2026-12-10.md` and
-`docs/acceptance/accounts-ui-design-2026-12-10.md`, on branch
-`claude/youthful-visvesvaraya-71666e`, in two commits that are not published.
+`docs/acceptance/accounts-ui-design-2026-12-10.md`, both in this tree. They
+were carried on branch `claude/youthful-visvesvaraya-71666e` when this record
+was written and were archived into `main` on 2026-12-18.
 Neither document is on this branch. The prototype is
 `E:/labcairn-local/design-review-20261209/accounts/index.html`.
 **Implementation it sits on:** branch `claude/competent-hertz-7ef9c7`, whose
@@ -248,8 +249,9 @@ files classified as `product-vocabulary`. The totals in
   older records that cite revisions no branch contains. This branch adds
   none; the two accounts records cite no unpublished revision but this
   branch's own.
-- **The design document and its record are not on this branch.** They are on
-  `claude/youthful-visvesvaraya-71666e`; whichever branch lands first should
-  carry the other.
+- **The design document and its record were not on this branch.** They were on
+  `claude/youthful-visvesvaraya-71666e`; they were archived into `main` on
+  2026-12-18 and that branch was deleted, so this note no longer describes the
+  tree.
 - **A leftover fixture server on port 8765** from the first pass was left
   running; the redo's harness uses 8766.
