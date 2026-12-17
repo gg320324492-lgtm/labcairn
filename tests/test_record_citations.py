@@ -536,9 +536,11 @@ _ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_SQUASH_BATCH_OF_DECEMBER_FIFTEEN: F
     tuple[str, ...]
 ] = (
     "16422e96c54553fe25073dc1f79d8cc503a1a103",
+    "19fda3d8794b836cc8b1c9fbfe0499abebb3c96b",
     "2c7f91514519ffb9246d94370889b05d696b5784",
     "33d0aaac60b81ba4a6d104737f46d8df7a994a29",
     "5e52baa77b468e1986c7e680f1d50cbcdefbb108",
+    "99b6ced3457637a7c35360d678d97be14c28321c",
 )
 
 #: A commit on a branch the squash-merge batch deleted.
