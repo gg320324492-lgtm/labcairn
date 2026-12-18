@@ -92,6 +92,11 @@ _ID_ATTRIBUTE: Final[re.Pattern[bytes]] = re.compile(rb'[A-Za-z0-9]+:id="(-?\d+)
 
 _PRESERVE: Final[str] = 'xml:space="preserve"'
 
+#: Word's rendered-page cache marker. It carries no text and Word rebuilds it
+#: on open, but it still sits inside the run as a child element. It is the
+#: only non-text child a plain run may carry besides its properties.
+_PAGE_BREAK_MARKER: Final[str] = "w:lastRenderedPageBreak"
+
 
 class DraftForm(StrEnum):
     """The two exports one approved edit produces."""
@@ -174,6 +179,11 @@ class PlanSegment:
     run_properties: bytes
     #: This run's text with the escapes resolved, for the deletion payload.
     old_text: str
+    #: The run's ``w:lastRenderedPageBreak`` bytes that preceded its ``w:t``,
+    #: verbatim, so the rewrite carries the marker instead of dropping it.
+    markers_before: bytes
+    #: The run's ``w:lastRenderedPageBreak`` bytes that followed its ``w:t``.
+    markers_after: bytes
 
 
 @dataclass(frozen=True)
@@ -268,16 +278,26 @@ def run_text(part: bytes, run: Span, spans: Spans) -> str:
 
 
 def run_is_plain(run: Span, spans: Spans) -> bool:
-    """Whether the run is its properties and exactly one text node, nothing else.
+    """Whether the run is its properties, one text node and page-break markers.
+
+    **What is allowed.** Word writes ``w:lastRenderedPageBreak`` inside a run
+    at every page boundary it has rendered. The marker carries no text, Word
+    rebuilds it on open, and a run carrying it is still ordinary text that the
+    splice can replace — provided the marker is carried through the rewrite
+    (see :func:`marked_payload` and :func:`clean_payload`). No other tag is
+    admitted.
 
     **What disqualifies a run.** A second text node means a break or a tab
-    sits between them, and a ``w:tab`` or ``w:br`` child says the same thing
-    in the file's own words. Either way the splice would drop it, and
-    dropping a tab is a change to a region the edit did not name.
+    sits between them, and a ``w:tab``, ``w:br`` or ``w:cr`` child says the
+    same thing in the file's own words. Any child other than ``w:rPr``,
+    ``w:t`` and ``w:lastRenderedPageBreak`` disqualifies the run, because the
+    splice would drop it, and dropping a tab or a break is a change to a
+    region the edit did not name.
     """
     if len(run_text_nodes(run, spans)) != 1:
         return False
-    return all(child.tag in {"w:rPr", "w:t"} for child in _children(run, spans))
+    allowed = {"w:rPr", "w:t", _PAGE_BREAK_MARKER}
+    return all(child.tag in allowed for child in _children(run, spans))
 
 
 def _accepted_plain_runs(part: bytes, paragraph: Span, spans: Spans) -> tuple[Span, ...]:
@@ -300,10 +320,12 @@ def _accepted_plain_runs(part: bytes, paragraph: Span, spans: Spans) -> tuple[Sp
     one through the inner insertion. Without this check the seam plans an edit
     into words no reading of the manuscript shows.
 
-    **"Plain" is still required.** A run with a tab, a break or a second text
-    node cannot be replaced without dropping a child the edit did not name.
-    Such a run also contributes no text to this sequence, so a passage that
-    crosses one refuses rather than approximating it.
+    **"Plain" is still required.** A run with a tab, a break, a second text
+    node or any other child the seam does not carry cannot be replaced
+    without dropping something the edit did not name. Such a run also
+    contributes no text to this sequence, so a passage that crosses one
+    refuses rather than approximating it. A ``w:lastRenderedPageBreak`` is
+    the one non-text child admitted, and the rewrite carries it verbatim.
     """
     return tuple(
         run
@@ -467,16 +489,21 @@ def plan_edit(data: bytes, edit: ApprovedEdit) -> Plan:
         run_end=matched[-1].end,
         old_text=edit.old_text,
         revision_ids=_free_ids(part, 2),
-        segments=tuple(
-            PlanSegment(
-                start=run.start,
-                end=run.end,
-                run_tag=run.tag,
-                run_properties=_properties(part, run, spans),
-                old_text=run_text(part, run, spans),
-            )
-            for run in matched
-        ),
+        segments=tuple(_segment(part, spans, run) for run in matched),
+    )
+
+
+def _segment(part: bytes, spans: Spans, run: Span) -> PlanSegment:
+    """One matched run, with its properties and page-break markers kept verbatim."""
+    before, after = _page_break_markers(part, run, spans)
+    return PlanSegment(
+        start=run.start,
+        end=run.end,
+        run_tag=run.tag,
+        run_properties=_properties(part, run, spans),
+        old_text=run_text(part, run, spans),
+        markers_before=before,
+        markers_after=after,
     )
 
 
@@ -486,6 +513,29 @@ def _properties(part: bytes, run: Span, spans: Spans) -> bytes:
         if child.tag == "w:rPr":
             return part[child.start : child.end]
     return b""
+
+
+def _page_break_markers(part: bytes, run: Span, spans: Spans) -> tuple[bytes, bytes]:
+    """The run's ``w:lastRenderedPageBreak`` bytes, split around its ``w:t``.
+
+    Each marker is kept as the exact bytes it occupies in the part, so the
+    rebuilt run does not re-spell Word's rendering cache marker. The split
+    keeps each marker on the side of the text where the file put it. Only
+    called for a run :func:`run_is_plain` accepted, which has one ``w:t``.
+    """
+    children = _children(run, spans)
+    text_index = next(index for index, child in enumerate(children) if child.tag == "w:t")
+    before = b"".join(
+        part[child.start : child.end]
+        for child in children[:text_index]
+        if child.tag == _PAGE_BREAK_MARKER
+    )
+    after = b"".join(
+        part[child.start : child.end]
+        for child in children[text_index + 1 :]
+        if child.tag == _PAGE_BREAK_MARKER
+    )
+    return before, after
 
 
 def _prefix(run_tag: str) -> str:
@@ -519,23 +569,36 @@ def marked_payload(plan: Plan, segment: PlanSegment, *, carries_new_text: bool) 
     **The run's own properties are copied into both branches.** A reviewer
     who bolded a phrase and then approved a wording change should not get
     the bold back only after they accept it.
+
+    **A ``w:lastRenderedPageBreak`` is carried once, not copied into both
+    branches.** One original run becomes a deleted run and an inserted run;
+    placing the marker in both would emit a single page-break cache position
+    twice. It is carried verbatim on the accepted run — the ``w:ins`` branch
+    when this segment carries the new text — keeping the accepted view's
+    rendering marker where the file had it. A later segment that only deletes
+    its own text has no inserted run, so its marker stays on its ``w:del``
+    run rather than disappearing.
     """
     prefix = _prefix(segment.run_tag)
     run = f"{prefix}r"
     props = segment.run_properties.decode("utf-8")
+    before = segment.markers_before.decode("utf-8")
+    after = segment.markers_after.decode("utf-8")
     delete_id, insert_id = plan.revision_ids
     stamp = _stamp(plan, prefix)
+    deleted_before, deleted_after = ("", "") if carries_new_text else (before, after)
     deleted = (
         f'<{prefix}del {stamp} {prefix}id="{delete_id}">'
-        f"<{run}>{props}<{prefix}delText {_PRESERVE}>{escape(segment.old_text)}"
-        f"</{prefix}delText></{run}></{prefix}del>"
+        f"<{run}>{props}{deleted_before}<{prefix}delText {_PRESERVE}>"
+        f"{escape(segment.old_text)}"
+        f"</{prefix}delText>{deleted_after}</{run}></{prefix}del>"
     )
     if not carries_new_text:
         return deleted.encode()
     inserted = (
         f'<{prefix}ins {stamp} {prefix}id="{insert_id}">'
-        f"<{run}>{props}<{prefix}t {_PRESERVE}>{escape(plan.edit.new_text)}</{prefix}t>"
-        f"</{run}></{prefix}ins>"
+        f"<{run}>{props}{before}<{prefix}t {_PRESERVE}>{escape(plan.edit.new_text)}"
+        f"</{prefix}t>{after}</{run}></{prefix}ins>"
     )
     return f"{deleted}{inserted}".encode()
 
@@ -546,14 +609,23 @@ def clean_payload(plan: Plan, segment: PlanSegment, *, carries_new_text: bool) -
     A segment that does not carry the new text becomes an empty run: its old
     words are gone, but its element stays where the file had it, so a wrapper
     around it is not left open or emptied.
+
+    **A ``w:lastRenderedPageBreak`` is carried verbatim in the rebuilt run**,
+    on the same side of the text where the file had it. The marker is a
+    rendering cache, not text, and dropping it would change a byte of the
+    run the edit did not name; carrying it keeps the paragraph's markup hole
+    for hole.
     """
     prefix = _prefix(segment.run_tag)
     run = f"{prefix}r"
     props = segment.run_properties.decode("utf-8")
+    before = segment.markers_before.decode("utf-8")
+    after = segment.markers_after.decode("utf-8")
     if not carries_new_text:
-        return f"<{run}>{props}</{run}>".encode()
+        return f"<{run}>{props}{before}{after}</{run}>".encode()
     return (
-        f"<{run}>{props}<{prefix}t {_PRESERVE}>{escape(plan.edit.new_text)}</{prefix}t></{run}>"
+        f"<{run}>{props}{before}<{prefix}t {_PRESERVE}>{escape(plan.edit.new_text)}"
+        f"</{prefix}t>{after}</{run}>"
     ).encode()
 
 
