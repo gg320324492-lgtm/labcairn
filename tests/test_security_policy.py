@@ -804,3 +804,55 @@ def test_the_default_output_rules_cannot_reach_a_source_root() -> None:
             f"{capability} on a source-root key is allowed by the default policy; "
             "the output rules' root_ids scope was dropped"
         )
+
+
+def test_the_default_policy_publishes_a_revision_under_its_own_capability() -> None:
+    """``artifact.write`` on the apply round's publication key is allowed.
+
+    Red when: the default policy has no rule for ``artifact.write``. The apply
+    round spends its second approval on the publication
+    (``revisions/<loop>/published.bin``) under that capability, and it is not a
+    file write -- a publication carries a receipt and a derivation. Without the
+    rule every publication on a default-policy workspace was refused
+    ``default_deny``, which the deployed P1 trial measured on 2026-12-18 while
+    the local suite stayed green because its fixtures run under ``allow_all``.
+    """
+    from labcairn.cli.workspace import DEFAULT_POLICY_RULES
+
+    policy = PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)
+    decision = policy.evaluate(
+        task_id=None,
+        capability="artifact.write",
+        resource=make_ref(
+            key="revisions/01a28583/published.bin",
+            root_kind=RootKind.OUTPUT,
+            root_id="output",
+        ),
+    )
+    assert decision.permission is Permission.ALLOW, (
+        f"artifact.write on the apply round's publication key is refused "
+        f"({decision.reason.value}); the default policy has no rule for the "
+        "capability a revision is published under"
+    )
+
+
+def test_the_default_artifact_rule_is_scoped_to_the_output_root() -> None:
+    """The publication rule names the output root and no other.
+
+    Red when: the rule's ``root_ids`` scope is dropped. ``artifact.write``
+    declares ``root_kinds={"output"}``, so the registry refuses a source root
+    anyway -- but the rule must still say which root it means, because a rule
+    without a scope is a rule that reads as though it could reach anything, and
+    the next capability that widens its ``root_kinds`` would inherit that.
+    """
+    from labcairn.cli.workspace import DEFAULT_POLICY_RULES
+
+    rules = [
+        rule for rule in DEFAULT_POLICY_RULES if rule.capabilities == frozenset({"artifact.write"})
+    ]
+    assert rules, "the default policy has no artifact.write rule"
+    for rule in rules:
+        assert rule.root_ids == frozenset({"output"}), (
+            f"the artifact.write rule is scoped to {rule.root_ids!r}; a publication is "
+            "addressed in the output root alone"
+        )

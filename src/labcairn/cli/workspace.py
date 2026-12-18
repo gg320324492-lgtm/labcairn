@@ -151,6 +151,18 @@ class WorkspaceConfig(Result):
 #: the CLI's own bookkeeping, and they are written to the file so the
 #: operator can tighten or change them.
 #:
+#: **A revision is published under its own capability, not under a file
+#: write.** ``artifact.write`` is what the apply round spends its second
+#: approval on (``revisions/<loop>/published.bin``), and it is a capability
+#: of its own because a publication carries a receipt and a derivation, not
+#: just bytes. The default had no rule for it, so the round refused
+#: ``default_deny`` at the publish step on every default-policy workspace --
+#: the same shape of dead letter as the two above, measured on the deployed
+#: service on 2026-12-18. Its scope is ``{"output"}`` alone rather than the
+#: two addressing roots, because a publication is always addressed in the
+#: output root; and the registry binds the capability to ``{"output"}``
+#: anyway, so the narrower scope costs nothing and says what is meant.
+#:
 #: The two rules ``default_policy`` already had are kept, for the same
 #: reasons: dotfiles are denied because that is where credentials live, and a
 #: network effect is asked about because nothing is transmitted without a
@@ -188,6 +200,19 @@ DEFAULT_POLICY_RULES: tuple[Rule, ...] = (
             "the recipe it reads is named inside the consented arguments, so the "
             "approval says which figure a run may draw, and an unregistered operator id "
             "is refused before anything runs."
+        ),
+    ),
+    Rule(
+        effect=Permission.ALLOW,
+        pattern="**",
+        capabilities=frozenset({"artifact.write"}),
+        root_ids=frozenset({"output"}),
+        note=(
+            "publishing an approved revision as an artefact in the task's own output "
+            "area. The apply round's publication is addressed in the output root "
+            "(revisions/<loop>/published.bin), so the scope is that root alone. The "
+            "registry binds the capability to output roots, so no pattern and no root "
+            "list can make this reach a source file."
         ),
     ),
     Rule(
