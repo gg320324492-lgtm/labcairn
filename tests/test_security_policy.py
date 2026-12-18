@@ -736,3 +736,71 @@ def test_a_deny_on_the_resolved_spelling_beats_an_allow_on_the_declared_one(
         "spelling — the case-fold did not run, so a changed-case spelling was never "
         "reconciled against the rule and the DENY came from the pre-resolved key"
     )
+
+
+# --- the default policy's output rules name the output area's real keys ----
+
+
+def test_the_default_output_rules_cover_a_real_output_key() -> None:
+    """``fs.write`` on a key the task actually writes is allowed by the default.
+
+    Red when: the default policy's output rules stop covering the keys the
+    task output area really holds. The rules' patterns are evaluated against
+    **resource keys, which are relative to their root** -- the output root is
+    ``output/<task-id>`` on disk, so the apply round's copy has the key
+    ``revisions/<loop>/copy.bin``, a key that never begins with ``output``.
+    A ``pattern="output"`` rule matched no file the task ever wrote
+    (``LC-P4-PILOT-runbook.md`` states the key semantics; the G5/P1 hosted
+    run measured the ``default_deny`` refusal it caused on a deployed service
+    on 2026-12-18). The rules now scope by ``root_ids`` instead, and this
+    witness is what turns red if the scope is dropped or the patterns regress
+    to a literal that matches nothing.
+    """
+    from labcairn.cli.workspace import DEFAULT_POLICY_RULES
+
+    policy = PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)
+    for capability in ("fs.write", "fs.read", "fs.list"):
+        decision = policy.evaluate(
+            task_id=None,
+            capability=capability,
+            resource=make_ref(
+                key="revisions/01a28583/copy.bin",
+                root_kind=RootKind.OUTPUT,
+                root_id="output",
+            ),
+        )
+        assert decision.permission is Permission.ALLOW, (
+            f"{capability} on the task output area's real key shape is refused "
+            f"({decision.reason.value}); the default rules' output scope does not "
+            "cover the keys the output area actually holds"
+        )
+
+
+def test_the_default_output_rules_cannot_reach_a_source_root() -> None:
+    """The widened patterns stay inside the output root.
+
+    Red when: the default policy's output rules lose their ``root_ids`` scope
+    and start allowing reads or writes outside the task output area. The
+    capability registry keeps ``fs.write``/``fs.read``/``fs.list`` to the
+    root kinds the rules name, and the rule's own ``root_ids`` scope is the
+    second wall; a rule without the scope relies on the registry alone, and
+    the registry is the wall this test does not have to re-derive. Both walls
+    are checked here because a fix that drops either should be seen.
+    """
+    from labcairn.cli.workspace import DEFAULT_POLICY_RULES
+
+    policy = PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)
+    for capability in ("fs.write", "fs.read", "fs.list"):
+        decision = policy.evaluate(
+            task_id=None,
+            capability=capability,
+            resource=make_ref(
+                key="materials/manuscript.docx",
+                root_kind=RootKind.SOURCE,
+                root_id="source:0",
+            ),
+        )
+        assert decision.permission is not Permission.ALLOW, (
+            f"{capability} on a source-root key is allowed by the default policy; "
+            "the output rules' root_ids scope was dropped"
+        )

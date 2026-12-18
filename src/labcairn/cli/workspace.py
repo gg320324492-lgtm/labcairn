@@ -126,6 +126,31 @@ class WorkspaceConfig(Result):
 #: narrowest set that lets the CLI do its own job, and they are written to the
 #: file so the operator can see them and change them.
 #:
+#: **A pattern is matched against a resource key, and a key is relative to its
+#: root.** The task output root is ``output/<task-id>`` on disk, so a file the
+#: apply round writes there has the key ``revisions/<loop>/…`` -- a key that
+#: never begins with ``output`` (`LC-P4-PILOT-runbook.md` states the key
+#: semantics). A ``pattern="output"`` rule therefore matched no file the task
+#: ever wrote: the two rules below were dead letters, and every real write on
+#: a default-policy workspace was refused ``default_deny`` -- which the local
+#: suite never saw, because its fixtures run under ``allow_all``.
+#:
+#: **The scope names the two addressing roots, and the registry holds the
+#: structural line.** The task area is *addressed* in the workspace root
+#: (``resource_in("workspace", "output")``, because the output root cannot
+#: name itself), while the apply round's writes and read-backs are addressed
+#: in the output root (``revisions/<loop>/…``). One rule per effect, scoped
+#: ``root_ids={"workspace", "output"}``, covers both addresses. A source
+#: root's id (``source:0``) is in neither scope, so a source file stays
+#: refused on the rule itself; the capability registry holds the second wall
+#: regardless -- ``fs.write`` declares ``root_kinds={"output"}``, so no
+#: pattern and no root list can make a source-root write legal. The runbook's
+#: four revision-round rules (``LC-P4-PILOT-runbook.md``) carry the narrower
+#: ``revisions/**`` pattern with ``root_ids=["output"]`` because they are
+#: operator additions scoped to exactly one round's directory; these two are
+#: the CLI's own bookkeeping, and they are written to the file so the
+#: operator can tighten or change them.
+#:
 #: The two rules ``default_policy`` already had are kept, for the same
 #: reasons: dotfiles are denied because that is where credentials live, and a
 #: network effect is asked about because nothing is transmitted without a
@@ -135,14 +160,16 @@ class WorkspaceConfig(Result):
 DEFAULT_POLICY_RULES: tuple[Rule, ...] = (
     Rule(
         effect=Permission.ALLOW,
-        pattern="output",
+        pattern="**",
         capabilities=frozenset({"fs.read", "fs.list"}),
+        root_ids=frozenset({"workspace", "output"}),
         note="reading this task's own record, and listing what it has produced",
     ),
     Rule(
         effect=Permission.ALLOW,
-        pattern="output",
+        pattern="**",
         capabilities=frozenset({"fs.write"}),
+        root_ids=frozenset({"workspace", "output"}),
         note="creating this task's own output area",
     ),
     Rule(
