@@ -804,3 +804,68 @@ def test_the_default_output_rules_cannot_reach_a_source_root() -> None:
             f"{capability} on a source-root key is allowed by the default policy; "
             "the output rules' root_ids scope was dropped"
         )
+
+
+# --- the default policy reads supplied material under its own capability ----
+
+
+def test_the_default_policy_reads_the_source_under_its_own_capability() -> None:
+    """``source.read`` on a real source key is allowed by the default policy.
+
+    Red when: the default policy has no rule for ``source.read``. ``open_loop``
+    in :mod:`labcairn.application.revision_loop` spends that capability as its
+    very first effect
+    (``material.read_permitted(source_key, root_id=..., capability="source.read")``),
+    so on a default-policy workspace the read was refused ``default_deny``
+    before the round began. The local suite stayed green because its fixtures
+    run under ``allow_all``; a probe against
+    ``PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)`` measured the refusal
+    on 2026-12-21. The source root's id is ``source:0`` and the key is the
+    round's real import key.
+    """
+    from labcairn.cli.workspace import DEFAULT_POLICY_RULES
+
+    policy = PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)
+    decision = policy.evaluate(
+        task_id=None,
+        capability="source.read",
+        resource=make_ref(
+            key="batch11-F033.docx",
+            root_kind=RootKind.SOURCE,
+            root_id="source:0",
+        ),
+    )
+    assert decision.permission is Permission.ALLOW, (
+        f"source.read on a source key is refused ({decision.reason.value}); "
+        "the default policy has no rule for the capability the round imports under"
+    )
+
+
+def test_the_default_source_rule_cannot_read_an_output_root() -> None:
+    """The ``source.read`` allowance stays inside source roots, by the registry.
+
+    Red when: the capability registry's ``root_kinds={"source"}`` wall for
+    ``source.read`` is removed or widened to output roots. The rule itself
+    leaves ``root_ids`` unset (a source root's id is bound after the policy
+    file is written, as with ``source.inventory``), so what keeps the rule to
+    source roots is the registry's structural check, which runs before policy.
+    Widening the rule to name the output root changes nothing here; widening
+    the registry does.
+    """
+    from labcairn.cli.workspace import DEFAULT_POLICY_RULES
+
+    policy = PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)
+    decision = policy.evaluate(
+        task_id=None,
+        capability="source.read",
+        resource=make_ref(
+            key="revisions/01a28583/copy.bin",
+            root_kind=RootKind.OUTPUT,
+            root_id="output",
+        ),
+    )
+    assert decision.permission is Permission.DENY
+    assert decision.reason is DecisionReason.ROOT_KIND_NOT_PERMITTED, (
+        f"source.read on an output-root key was refused for {decision.reason.value}, "
+        "not by the registry's root-kind wall"
+    )

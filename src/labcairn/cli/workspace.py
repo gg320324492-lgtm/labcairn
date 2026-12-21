@@ -151,6 +151,22 @@ class WorkspaceConfig(Result):
 #: the CLI's own bookkeeping, and they are written to the file so the
 #: operator can tighten or change them.
 #:
+#: **The round's import reads supplied material under ``source.read``, and the
+#: default had no rule for it.** ``open_loop`` in
+#: :mod:`labcairn.application.revision_loop` spends ``source.read`` as its
+#: first effect, so every import on a default-policy workspace was refused
+#: ``default_deny`` before the round began -- the same class of dead letter as
+#: the output rules above, measured by a probe against
+#: ``PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)`` on 2026-12-21 and
+#: unseen by the local suite because its fixtures run under ``allow_all``.
+#: The rule leaves ``root_ids`` unset for the same reason
+#: ``source.inventory`` does: a source root's id (``source:0``) is assigned
+#: when the workspace binds its source directories, after the policy file is
+#: written, so a literal root id in the rule would not match. What keeps the
+#: rule to source roots is the capability registry, not the rule: the registry
+#: declares ``source.read`` with ``root_kinds={"source"}`` and refuses an
+#: output-root read with ``root_kind_not_permitted`` regardless of any rule.
+#:
 #: The two rules ``default_policy`` already had are kept, for the same
 #: reasons: dotfiles are denied because that is where credentials live, and a
 #: network effect is asked about because nothing is transmitted without a
@@ -177,6 +193,17 @@ DEFAULT_POLICY_RULES: tuple[Rule, ...] = (
         pattern="**",
         capabilities=frozenset({"source.inventory"}),
         note="inventorying the supplied material; the registry keeps this to source roots",
+    ),
+    Rule(
+        effect=Permission.ALLOW,
+        pattern="**",
+        capabilities=frozenset({"source.read"}),
+        note=(
+            "reading the supplied material the round imports. root_ids is unset because "
+            "a source root's id (source:0) is bound after the policy is written; the "
+            "registry keeps this to source roots (root_kinds={'source'}), so an "
+            "output-root read stays refused"
+        ),
     ),
     Rule(
         effect=Permission.ALLOW,
