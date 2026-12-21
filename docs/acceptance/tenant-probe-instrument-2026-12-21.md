@@ -177,5 +177,7 @@ and any probe that came back `not_exercised` or `unexpected`.
   seeds one artifact receipt per organization so the probe is exercised.
 
 The new test file is registered in `.github/ci-shards.json` on both platforms
-with a 0.0 cost pending a runner measurement, and in
-`tests/evaluation/manifest.py` as `("integration", "api-auth")`.
+and in `tests/evaluation/manifest.py` as `("integration", "api-auth")`.
+It landed with a 0.0 placeholder cost; run 50851140333 re-measured it at
+7.96 s on Ubuntu and 94.77 s on Windows (anchored at
+`0c586e27a484e229ee19ec8fc18b67e646c40730`).
