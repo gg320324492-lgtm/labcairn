@@ -114,9 +114,11 @@ non-ok integrity result, dropping the table-count comparison, or snapshotting
 only part of a root each turns its corresponding witness red.
 
 Both files are registered in `.github/ci-shards.json` for both platforms in
-the shard that holds `tests/test_uptime_probe.py`, with a `0.0` placeholder
-cost pending the next runner measurement (a placeholder is not a measured
-cost), and in `tests/evaluation/manifest.py` as repository-gate witnesses.
+the shard that holds `tests/test_uptime_probe.py`, and in
+`tests/evaluation/manifest.py` as repository-gate witnesses. They landed with
+a `0.0` placeholder cost; run 50864705383 then measured them: `test_load_drill.py`
+at 2.64 s on Ubuntu and 8.0 s on Windows, `test_store_integrity.py` at 0.43 s
+and 1.28 s (anchored at `f3792e6517d3492ba84356cad30cda618338a0a2`).
 
 ## 3. Commands a later drill run would use
 
