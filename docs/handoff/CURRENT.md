@@ -1,6 +1,189 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-22 (the hosted deployment walked through G6, the accounts design archived, and the default policy's capabilities joined to the P1-P3 instruments) — the handoff is current through #350
+
+PR #351 (the shard-cost remeasurement after #350, on branch
+`remeasure-shards-350`) was open and not merged into `main` on 2026-12-22;
+it is not recorded here.
+
+- **The same-host backup is accepted and the offsite copy is blocked at G3**
+  (2026-12-17, PR #340 -> `c6937df0`): the owner clarified that the backup
+  destination for the initial small trial is the same lightweight/ECS server
+  — primary hosted root `/srv/labcairn/hosted` and daily local backups under
+  `/srv/labcairn/backups/daily/<date>`, pruned after 30 days — and asked
+  that its risk be recorded. `docs/acceptance/hosted-same-host-backup-decision-2026-12-17.md`
+  states that this is same-host redundancy, not an offsite copy, and that
+  G3's offsite leg remains deferred.
+  `docs/acceptance/hosted-deployment-g3-offsite-2026-12-17.md` records the
+  offsite half blocked: no target type, endpoint, bucket or path, credential
+  path, encryption or retention policy, tool choice or dated production
+  authorization was supplied; nothing was installed, no server was contacted
+  and no input was inferred. The drill record and the stage 0-6 record gain
+  dated pointers. No secret value appears in either record.
+- **The hosted extraction seam read `capabilities` as a method** (2026-12-17,
+  PR #341 -> `7a254a3e`): `_ExtractionTransport.capabilities()` in
+  `src/labcairn/hosted/extraction.py` called the adapter's `capabilities` as
+  a method, while `PydanticAiModelProvider` answers it as a property, so
+  every real hosted claim extraction would have failed with `TypeError`;
+  `tests/extraction_fixtures.py` answered it as a method too and hid the
+  mismatch. The seam is a property now, the fixture matches the adapter, and
+  a witness in `tests/test_hosted_extraction.py` goes red when the call
+  shape is restored (mutation measured). The fix was deployed as release
+  `7a254a3e`, where `extraction_backend_for` built and its capabilities read
+  all four `ok`. Record:
+  `docs/acceptance/hosted-extraction-capabilities-fix-2026-12-17.md`.
+- **The pilot workspace was adopted into its hosted organization, and the
+  walk found no source root in a hosted workspace** (2026-12-17, PR #342 ->
+  `c7b3f883`): `docs/acceptance/hosted-deployment-g6-adopted-2026-12-17.md`
+  records the adoption of `E:/labcairn-local/pilot-ws` (93 MB, revision
+  `0035`) into `org_33b81fc37be7034a0d3478b3`, migrated by the adopt step to
+  revision `0046` (2 tasks, 197 sources, 76,577 source_texts, 10
+  paper_projects). With the data in place `list_sources` answered zero
+  because `HostedStores.workspace` bound the workspace with no `source_dirs`
+  and the organization's `materials/` directory fell inside the output root;
+  `src/labcairn/hosted/stores.py` now binds that directory as a source root
+  (created on demand), with a witness and a measured mutation. What remains
+  unverified: the 197 material files themselves were not carried to the
+  server — only the store was. `docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md`
+  closes G5's configuration leg: DeepSeek official pay-as-you-go,
+  `deepseek-chat`, key at `/srv/labcairn/secrets/deepseek.key` (mode `0640`),
+  registry `/srv/labcairn/hosted/models.json`, and organization
+  authorisation records for `model_suggestions` and `claim_extraction`; one
+  minimal live request answered in 734 ms (11 prompt, 1 completion, 12 total
+  tokens). No credential value appears in the record.
+- **A hosted organization's policy was one file shared by every tenant**
+  (2026-12-17, PR #343 -> `ed346264`):
+  `src/labcairn/hosted/policy.py` resolved the policy as
+  `workspace_root.parent.parent / ".labcairn" / "policy.json"`, one file for
+  every organization, while its docstring says the policy lives inside the
+  organization's directory. It is `workspace_root.parent / ".labcairn" /
+  "policy.json"` now; `test_each_organization_has_its_own_policy_file` in
+  `tests/test_hosted_isolation.py` goes red when the old path is restored
+  (measured). Record:
+  `docs/acceptance/hosted-policy-per-organization-2026-12-17.md`.
+- **The provider's usage report reaches the suggestion loop, and the G5
+  end-to-end run is recorded** (2026-12-17, PR #344 -> `16e00fd7`): the
+  transport the CLI and the API route hand to the loop never implemented
+  `UsageReportingTransport.last_usage`, so every real run recorded
+  `token_origin: estimated` even though the probe said `usage_reporting:
+  ok`. `PydanticAiModelProvider.last_usage()` now presents the capture's
+  reading and `_ProviderTransport` hands it on, with three witnesses in
+  `tests/test_provider_ceiling.py`. `docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md`
+  §7 records the real-model run and two findings: a driver-only
+  `task_scope_mismatch` (a `TaskId` `NewType` passed as a plain string; fixed
+  with `parse_task_id`) and the estimated-token defect above (fixed in the
+  same change). The same PR adds
+  `docs/acceptance/three-propositions-verification-plan-2026-12-17.md`: a
+  plan only, turning three propositions into measurable checks and stating
+  that a dated record with a pre-fixed criterion and a witness is what counts
+  as verified.
+- **Two revisions the squash rewrote away are declared absent** (2026-12-17,
+  PR #345 -> `79e5219a`): the two revisions PR #344's squash made
+  unreachable are declared in `tests/test_record_citations.py` so citations
+  to them are read as historical rather than as fabricated.
+- **The G5 re-run carries a measured token account** (2026-12-18, PR #346 ->
+  `a58af229`): release `16e00fd7` was installed and the same in-process
+  driver ran against the live store; §8 of
+  `docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md` records
+  `token_origin: measured`, 433 tokens measured (and estimated 433),
+  2 requests, 2 suggestions recorded, 4 opinions with 2 approvals minted,
+  1 opinion skipped, `request_budget` stop, 3.8 s. Defect §7.2 is closed on
+  the deployed service. The run is still in-process against the store, not
+  an HTTP request through the signed-in UI, which §6 lists as open.
+- **The accounts interface design is archived into `main`** (2026-12-18,
+  PR #347 -> `9e959774`): the accounts screen is implemented and live, and
+  its two design documents — `docs/design/accounts-ui-2026-12-10.md` and
+  `docs/acceptance/accounts-ui-design-2026-12-10.md` — lived only on
+  `claude/youthful-visvesvaraya-71666e` while two records on `main` cite
+  them. The documents are taken into `main` as they stood, with three edits
+  that keep them honest once the branch is dropped: the branch line names
+  the archive date and reason, the revisions they cited are described rather
+  than cited because no branch holds them, and two links to documents on
+  another unpublished branch become plain names. The branch was deleted
+  after the archive.
+- **Fifteen revisions the branch cleanup left unreachable are declared**
+  (2026-12-18, PR #348 -> `077e9a3f`): after the owner's 2026-12-18 decision
+  to keep one long-lived branch, every local and remote branch was deleted
+  once a full bundle of them was written outside the repository at
+  `E:/labcairn-local/backups/all-branches-2026-12-18.bundle` (verified with
+  `git bundle verify`). Fifteen revisions that records cite were reachable
+  only from the deleted branches, and `tests/test_record_citations.py`
+  declares them absent under a reason that names the decision, the date and
+  the bundle; the external-path ledger gains the bundle path.
+- **The default policy's output rules cover the output area's real keys**
+  (2026-12-18, PR #349 -> `6a98990e`): the two output rules carried
+  `pattern="output"`, but a resource key is relative to its root and the
+  task output root is `output/<task-id>` on disk, so the apply round's key
+  `revisions/<loop>/copy.bin` never matched and every write on a
+  default-policy workspace was refused `default_deny`. Found on the hosted
+  deployment when the P1 trial's apply round was refused; the local suite ran
+  its fixtures under `allow_all`. The rules in `src/labcairn/cli/workspace.py`
+  now carry `pattern="**"` scoped `root_ids={"workspace", "output"}`, kept to
+  the right effect by the capability registry; two witnesses in
+  `tests/test_security_policy.py` go red under their own mutations. Three
+  pointer anchors the fix moved are re-anchored.
+- **The P1 revision-quality trial protocol is frozen** (2026-12-18, PR #350
+  -> `0c586e27`): `docs/acceptance/p1-revision-trial-protocol-2026-12-18.md`
+  freezes, before any product output exists, the trial paper by identifier
+  (`proj-batch11-p1` / `ver-batch11-p1-d03`), two arms, a five-dimension
+  rubric with comment coverage as the pre-registered primary dimension, a
+  three-part acceptance criterion (paired sign test favours the product arm,
+  coverage at or above the baseline's, zero new defects), a degraded-arm
+  witness, a per-opinion cost estimate that waits for the owner's spend
+  approval, the order of events and four ways a trial is voided. The
+  measurement runs only after the owner approves the protocol in a dialog.
+- **The page-break seam defect is fixed and re-measured** (2026-12-18,
+  PR #350 -> `0c586e27`): `docs/acceptance/p1-revision-trial-page-break-defect-2026-12-18.md`
+  records the P1 trial's product arm on `materials/batch11-F033.docx`
+  (package 4,443,105 bytes, `word/document.xml` 1,353,045 bytes). Word's
+  `w:lastRenderedPageBreak` marker made `run_is_plain` reject the run
+  carrying it, leaving paragraph 16 at 503 characters against the accepted
+  view's 508. `src/labcairn/editing/drafts.py` now admits the marker and
+  carries it through the rewrite; `element_spans` in
+  `src/labcairn/editing/survey.py` computes a self-closing element's end from
+  its own start tag so trailing `w:tab` and `w:br` children stay visible.
+  Witnesses are in `tests/test_docx_edit_fidelity.py`; re-measured against
+  the same pilot copy, paragraph 16 goes from 503 to 508 characters, the
+  paragraphs whose seam text differs from the view fall from 19 to 4, and
+  accepted runs rise from 3,920 to 3,935.
+- **The default policy gains `artifact.write` and `source.read`** (PR #350 ->
+  `0c586e27`): a revision is published under `artifact.write`, which
+  `DEFAULT_POLICY_RULES` had no rule for, and `open_loop` spends
+  `source.read`, which it also lacked; each now has a rule (publication
+  scoped to the output root; `source.read` left unscoped and kept to source
+  roots by the capability registry, which declares its `root_kinds`). Both
+  have witnesses and measured mutations in `tests/test_security_policy.py`;
+  the runbook gains the revision-round operator rules and the CLI witness is
+  rewritten as the positive property.
+- **Card P3c's uptime probe instrument and Card P3a's tenant probes are
+  built, and Card P2's rule-reach question is answered** (PR #350 ->
+  `0c586e27`, records dated 2026-12-21):
+  `docs/acceptance/uptime-probe-instrument-2026-12-21.md` —
+  `scripts/probes/uptime_probe.py` samples `GET /health` into JSONL and
+  prints availability, p50/p95 latency and failure intervals; an all-failed
+  run exits non-zero; no window has been run and no availability figure is
+  stated. `docs/acceptance/tenant-probe-instrument-2026-12-21.md` —
+  `scripts/probes/tenant_probe.py` and `scripts/probes/provision_tenant.py`
+  carry the cross-tenant probes and second-org provisioning; the in-process
+  witness refuses all 14 exercised probes as designed, a mutation reports 12
+  crossings and exits non-zero; nothing has run against the live deployment
+  and no crossing count is stated.
+  `docs/acceptance/rule-reuse-ablation-mechanism-2026-12-21.md` — Card P2
+  holds case (c): the role loop does send a rule's statement to a model's
+  prompt when a request names a rule id, while the suggestion loop does not;
+  the store was read read-only at 25 distinct rule ids (27 rows, 67 source
+  rows covering all 25). The three-propositions plan gains dated pointers
+  naming which of its 2026-12-17 claims measurement has overtaken.
+- **A successful role run records the rule id it used** (2026-12-22, PR #350
+  -> `0c586e27`): `docs/acceptance/role-run-rule-provenance-2026-12-22.md`
+  records the gap — a rule statement reached the prompt but a successful run
+  left no rule identity in the store — and the fix: a new
+  `role_run_recorded` event carries `rule_id` (never the statement), the
+  event vocabulary grows from 34 to 35, and revision `0047` rebuilds the
+  `events` CHECK constraints. Witnesses and mutations are tabulated in the
+  record; the two tests that pinned the old event count are re-measured.
+
 ## 2026-12-16 (the staged plan, the live history read, the signing answer and the workspace carry) — the handoff is current through #338
 
 The retired-download policy decision (PR #336 -> `00c416b9`) is a dated
