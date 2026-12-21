@@ -77,7 +77,7 @@ from labcairn.providers.capabilities import (
 from labcairn.roles.guidance import CardClaim
 from labcairn.roles.refusals import RoleRefusal
 from labcairn.roles.spec import FORBIDDEN_ACTIONS, AgentRoleSpec, define_role_spec
-from labcairn.runtime.event import EventType
+from labcairn.runtime.event import Event, EventType, RoleRunRecordedPayload
 from labcairn.security.capabilities import CapabilityId
 from labcairn.security.permissions import Grant
 
@@ -1220,3 +1220,110 @@ def test_the_approval_binds_the_excerpts_that_are_sent(loop: Loop) -> None:
     assert tuple(ticket.use.arguments["excerpts"]) == ticket.excerpts
     assert ticket.use.capability.value == "model.request"
     assert ticket.question.material.workspace_path == MATERIAL_PATH
+
+
+# --------------------------------------------------------------------------- #
+# a successful run leaves the rule id it used in the store
+# --------------------------------------------------------------------------- #
+
+
+def _run_trajectory_successfully(loop: Loop, *, rule_id: str | None) -> None:
+    """Run one supplied-judgement trajectory role and let it finish."""
+    ticket = request_role_run(
+        loop.context,
+        _request(
+            loop,
+            roles=("trajectory",),
+            rule_id=rule_id,
+            trajectory=_trajectory_judgement(),
+        ),
+        plan=_plan(),
+        expires_at=EXPIRES,
+        now=MOMENT,
+    )
+    assert ticket.approval_id is None
+    run_role_run(loop.context, ticket, grants=_grants(), at=MOMENT)
+
+
+def _recorded_role_runs(loop: Loop) -> list[Event]:
+    """The successful run events in the task's log."""
+    return [
+        event
+        for event in read_events(loop.context).events
+        if event.type is EventType.ROLE_RUN_RECORDED
+    ]
+
+
+def test_a_successful_run_records_the_rule_id_it_used(loop: Loop) -> None:
+    """A with-rule success names the rule id in the task's event log.
+
+    **The rule's identity is provenance a later reader needs.** The prompt
+    carries the statement and the card's in-memory fields carry the citation,
+    but only the store survives the process; without this row a reader cannot
+    tell a with-rule run from a without-rule run.
+    """
+    _run_trajectory_successfully(loop, rule_id=loop.rule_id)
+
+    events = _recorded_role_runs(loop)
+    assert len(events) == 1, "a successful run leaves one role_run_recorded event"
+    event = events[0]
+    payload = dict(event.payload)
+    assert payload["rule_id"] == loop.rule_id
+    assert payload["project_id"] == loop.chain.project_id
+    assert payload["roles"] == ["trajectory"]
+    assert event.run_id is None
+    assert event.operation_id is None
+    assert event.transition is None
+
+
+def test_a_successful_run_without_a_rule_records_the_absence(loop: Loop) -> None:
+    """A without-rule success records ``None``, and a blank string is refused."""
+    from pydantic import ValidationError
+
+    _run_trajectory_successfully(loop, rule_id=None)
+
+    events = _recorded_role_runs(loop)
+    assert len(events) == 1, "a successful run leaves one role_run_recorded event"
+    payload = dict(events[0].payload)
+    assert "rule_id" in payload, "the absence is recorded explicitly, not omitted"
+    assert payload["rule_id"] is None, "absence is None, not an empty string"
+    with pytest.raises(ValidationError):
+        RoleRunRecordedPayload(project_id="p", roles=("trajectory",), rule_id="")
+
+
+def test_the_recorded_rule_is_the_id_and_not_the_statement(loop: Loop) -> None:
+    """What lands in the store is the rule id; the statement's words do not."""
+    import json
+
+    _run_trajectory_successfully(loop, rule_id=loop.rule_id)
+
+    events = _recorded_role_runs(loop)
+    assert len(events) == 1
+    payload = dict(events[0].payload)
+    assert set(payload) == {"project_id", "roles", "rule_id"}
+    assert payload["rule_id"] == loop.rule_id
+    written = json.dumps(payload, ensure_ascii=False)
+    assert RULE not in written, "the rule's statement must not enter a row"
+    assert COUNTEREXAMPLE not in written, "nor its counterexample text"
+
+
+def test_a_refused_run_still_records_the_rule_in_its_refusal(loop: Loop) -> None:
+    """Refusal keeps naming the request's rule, and a refusal is not a success."""
+    refused = _capture(
+        lambda: request_role_run(
+            loop.context,
+            _request(loop, roles=("critique",), rule_id=loop.rule_id),
+            plan=_plan(),
+            expires_at=EXPIRES,
+            now=MOMENT,
+        )
+    )
+    assert refused.reason is ApplicationRefusal.ROLE_RUN_CRITIQUE_WITHOUT_GUIDANCE
+
+    events = read_events(loop.context).events
+    refusals = [event for event in events if event.type is EventType.REFUSAL_RECORDED]
+    assert len(refusals) == 1
+    asked_for = refusals[0].payload["asked_for"]
+    assert isinstance(asked_for, Mapping)
+    assert asked_for["rule"] == loop.rule_id
+    assert not [event for event in events if event.type is EventType.ROLE_RUN_RECORDED]

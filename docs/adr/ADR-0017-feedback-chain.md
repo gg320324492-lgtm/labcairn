@@ -323,7 +323,7 @@ followup_assessed
 ```
 
 They are **annotations**, so they carry **no transition** and **no
-`run_id`** — the event model refuses both (`runtime/event.py:244-290`),
+`run_id`** — the event model refuses both (`runtime/event.py:256-302`),
 and a feedback is not an attempt. Each carries a **registered payload
 schema** naming the row it is about, because the anti-bag rule refuses a
 payload for an unregistered type, and a chain whose events name nothing

@@ -614,13 +614,14 @@ def test_the_operation_may_be_run_twice(tmp_path: Path) -> None:
 def test_the_migrated_store_carries_the_vocabulary_the_records_cite(tmp_path: Path) -> None:
     """**The migrated store declares the vocabulary the records cite.**
 
-    The records cite two facts about the vocabulary: that the type is in it,
-    and that the store declares **34 types**. The second is a claim a reader
-    can check against their own store only once the store is migrated, so
-    this watches the count as well as the membership.
+    The 2026-11-27 records cite two facts about the vocabulary: that the type
+    is in it, and that the store at **0035** declares **34 types**. Revision
+    0047 then added ``role_run_recorded``, so the current head declares
+    **35 types**. The membership stays the record's claim; the count is the
+    current head's, and the older record's 34 is true of 0035.
 
-    **Red by:** the vocabulary not carrying the type, or carrying a
-    different number of types than the records say.
+    **Red by:** the vocabulary not carrying the type, or the head carrying a
+    different number of types than the migrations added.
     """
     db = _store_at(PREVIOUS_REVISION, tmp_path / "labcairn.db")
     before = _vocabulary(db)
@@ -630,8 +631,8 @@ def test_the_migrated_store_carries_the_vocabulary_the_records_cite(tmp_path: Pa
 
     after = _vocabulary(db)
     assert ABSTENTION_TYPE in after, "the migrated store does not carry the type"
-    assert len(after) == 34, f"the migrated store declares {len(after)} types, not 34"
-    assert len(after) == len(before) + 1, "the migration changed more than one type"
+    assert len(after) == 35, f"the migrated store declares {len(after)} types, not 35"
+    assert len(after) == len(before) + 2, "the migrations 0035 and 0047 changed more than two types"
 
 
 def test_the_migrated_store_holds_the_abstention_as_an_annotation(tmp_path: Path) -> None:
@@ -703,7 +704,10 @@ def test_every_record_citing_the_abstention_is_satisfied_by_the_migrated_store(
     # nothing; the reproducible claims need the vocabulary.
     vocabulary = _vocabulary(db)
     assert ABSTENTION_TYPE in vocabulary, "the store cannot carry the abstention"
-    assert len(vocabulary) == 34, "the store does not declare the 34 types the record cites"
+    assert len(vocabulary) == 35, (
+        "the store does not declare the 35 types the current head carries "
+        "(the 2026-11-27 record's 34 were true at 0035)"
+    )
 
 
 #: The records that cite the abstention, and where each of them lives.
