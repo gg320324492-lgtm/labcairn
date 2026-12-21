@@ -873,6 +873,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # watching that a healthy window reports 1.0, a gap is named with its
     # start and end below 1.0, and an all-failed window exits non-zero.
     "test_uptime_probe.py": (REPOSITORY_CLASS, "repository-gate"),
+    # Card P3b's instruments: the concurrent load driver and the SQLite
+    # store-integrity snapshot/compare helper, each driven against local
+    # fixtures (a controlled HTTP server and temporary SQLite files).
+    "test_load_drill.py": (REPOSITORY_CLASS, "repository-gate"),
+    "test_store_integrity.py": (REPOSITORY_CLASS, "repository-gate"),
     # The refs a clone cannot reach but this machine holds: the storage
     # surface the published witness does not measure, watched so that a ref
     # that grows there is reported rather than discovered later.
