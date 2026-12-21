@@ -1,11 +1,7 @@
 # LabCairn — Current handoff
 
 
-## 2026-12-22 (the hosted deployment walked through G6, the accounts design archived, and the default policy's capabilities joined to the P1-P3 instruments) — the handoff is current through #350
-
-PR #351 (the shard-cost remeasurement after #350, on branch
-`remeasure-shards-350`) was open and not merged into `main` on 2026-12-22;
-it is not recorded here.
+## 2026-12-22 (the hosted deployment walked through G6, the accounts design archived, the default policy's capabilities joined to the P1-P3 instruments, and the shard costs re-measured) — the handoff is current through #351
 
 - **The same-host backup is accepted and the offsite copy is blocked at G3**
   (2026-12-17, PR #340 -> `c6937df0`): the owner clarified that the backup
@@ -183,6 +179,19 @@ it is not recorded here.
   event vocabulary grows from 34 to 35, and revision `0047` rebuilds the
   `events` CHECK constraints. Witnesses and mutations are tabulated in the
   record; the two tests that pinned the old event count are re-measured.
+- **The shard costs are re-measured after #350's merge** (2026-12-22, PR #351
+  -> `383be6d1`): `python .github/remeasure_shards.py` was run against run
+  50851140333, read the per-file seconds from the run that tested #350's
+  branch head and rebuilt both platforms' partitions, measured at `0c586e27`.
+  The three placeholder costs are measured now: `test_uptime_probe.py` at
+  2.72 s / 5.37 s and `test_tenant_probe.py` at 7.96 s / 94.77 s (Ubuntu /
+  Windows). The totals moved against the previous round, and the movement is
+  not the tree's alone (median ratio 1.109 over 158 common files on Ubuntu,
+  0.944 over 200 on Windows), which the plan carries beside the table. The
+  figures are carried into `.github/CI.md` (1747.7 s, about 29.1 minutes),
+  the workflow's narration and evaluation comment, the evaluation plan's cost
+  table and wall clock, and the two acceptance records' placeholder-cost
+  lines.
 
 ## 2026-12-16 (the staged plan, the live history read, the signing answer and the workspace carry) — the handoff is current through #338
 
