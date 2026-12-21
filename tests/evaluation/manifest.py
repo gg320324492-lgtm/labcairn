@@ -191,6 +191,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # local-to-hosted copy are integration; network configuration is a unit.
     "test_hosted_stores.py": ("integration", "migrations"),
     "test_hosted_isolation.py": ("integration", "api-auth"),
+    # Card P3a's instruments: the cross-tenant probe set and the
+    # second-organization provision script, driven against the in-process
+    # hosted harness with two organizations. Integration and api-auth, like
+    # the isolation witnesses they extend.
+    "test_tenant_probe.py": ("integration", "api-auth"),
     "test_hosted_migration.py": ("integration", "migrations"),
     # The operator's curation batch (the runbook's O1): a manifest outside
     # the repository, generated manuscripts, and the product's own writers

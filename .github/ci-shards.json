@@ -280,6 +280,7 @@
       [
         "tests/test_pilot_round_witness.py",
         "tests/test_hosted_isolation.py",
+        "tests/test_tenant_probe.py",
         "tests/test_store_migrations.py",
         "tests/test_role_run_entry.py",
         "tests/test_history_exposure.py",
@@ -318,6 +319,7 @@
     "windows-latest": [
       [
         "tests/test_hosted_isolation.py",
+        "tests/test_tenant_probe.py",
         "tests/test_hosted_migration.py",
         "tests/test_developer_launch.py",
         "tests/test_history_exposure.py",
@@ -909,6 +911,7 @@
       "test_store_queries.py": 0.11,
       "test_surface_status_reach.py": 1.84,
       "test_task_stage_closure.py": 0.22,
+      "test_tenant_probe.py": 0.0,
       "test_threat_model.py": 5.4,
       "test_trajectory_api.py": 4.57,
       "test_trajectory_index.py": 0.63,
@@ -1207,6 +1210,7 @@
       "test_store_queries.py": 0.65,
       "test_surface_status_reach.py": 2.69,
       "test_task_stage_closure.py": 2.08,
+      "test_tenant_probe.py": 0.0,
       "test_threat_model.py": 11.25,
       "test_trajectory_api.py": 6.85,
       "test_trajectory_index.py": 3.1,
