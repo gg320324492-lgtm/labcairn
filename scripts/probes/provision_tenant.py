@@ -225,7 +225,28 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         action="store_true",
         help="required: creating an organization writes to a live deployment",
     )
-    return parser.parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    return parser.parse_args(_joined_service_token(arguments))
+
+
+def _joined_service_token(argv: Sequence[str]) -> list[str]:
+    """Rewrite ``--service-token VALUE`` as ``--service-token=VALUE``.
+
+    A session token minted by ``secrets.token_urlsafe`` may begin with ``-``,
+    which argparse reads as an option when it stands alone; the joined form
+    keeps the text a value.
+    """
+    joined: list[str] = []
+    index = 0
+    while index < len(argv):
+        item = argv[index]
+        if item == "--service-token" and index + 1 < len(argv):
+            joined.append(f"{item}={argv[index + 1]}")
+            index += 2
+            continue
+        joined.append(item)
+        index += 1
+    return joined
 
 
 def _print_outcome(outcome: ProvisionOutcome) -> None:

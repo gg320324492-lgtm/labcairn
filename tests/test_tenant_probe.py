@@ -332,6 +332,41 @@ def test_probe_refuses_to_run_without_credentials(
     assert "missing credentials" in capsys.readouterr().err
 
 
+def test_a_token_beginning_with_a_dash_is_read_as_a_value() -> None:
+    """A session token may begin with ``-``; argparse must read it as a value.
+
+    ``secrets.token_urlsafe`` draws from the base64url alphabet, which
+    includes ``-``. Passed as ``--token-a -dash-token`` argparse would treat
+    the text as an option and refuse the flag with "expected one argument";
+    the credential flags join the value with ``=`` so the text stays a value.
+    """
+    args = PROBE._parse_args(
+        [
+            "--token-a",
+            "-begins-with-dash",
+            "--token-b",
+            "-also-dash",
+            "--service-token",
+            "-svc",
+        ]
+    )
+    assert args.token_a == "-begins-with-dash"
+    assert args.token_b == "-also-dash"
+    assert args.service_token == "-svc"
+
+    provision = PROVISION._parse_args(
+        [
+            "--organization-name",
+            "Second Organization",
+            "--email",
+            "second@example.com",
+            "--service-token",
+            "-svc",
+        ]
+    )
+    assert provision.service_token == "-svc"
+
+
 # --------------------------------------------------------------------------- #
 # the deliberately weakened tenant binding
 # --------------------------------------------------------------------------- #

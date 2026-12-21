@@ -678,6 +678,30 @@ def _service_token(
     return _scalar(reply.body, "token")
 
 
+#: Options whose value is an opaque credential. A session token minted by
+#: ``secrets.token_urlsafe`` may begin with ``-``; argparse reads a separate
+#: argument that begins with a dash as an option and refuses the flag with
+#: "expected one argument". Joining the flag and its value with ``=`` keeps
+#: the text a value whatever it begins with.
+_CREDENTIAL_OPTIONS = ("--token-a", "--token-b", "--service-token")
+
+
+def _joined_credentials(argv: Sequence[str]) -> list[str]:
+    """Rewrite ``--token-a VALUE`` as ``--token-a=VALUE`` for the credential flags."""
+    joined: list[str] = []
+    items = list(argv)
+    index = 0
+    while index < len(items):
+        item = items[index]
+        if item in _CREDENTIAL_OPTIONS and index + 1 < len(items):
+            joined.append(f"{item}={items[index + 1]}")
+            index += 2
+            continue
+        joined.append(item)
+        index += 1
+    return joined
+
+
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base-url", default=os.environ.get(BASE_URL_ENV))
@@ -692,7 +716,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         parser.add_argument(f"--conversation-id-{side}", default=None)
         parser.add_argument(f"--task-id-{side}", default=None)
         parser.add_argument(f"--artifact-id-{side}", default=None)
-    return parser.parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    return parser.parse_args(_joined_credentials(arguments))
 
 
 def _overrides(args: argparse.Namespace, side: str) -> TenantIds:
