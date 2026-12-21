@@ -549,14 +549,32 @@ def element_spans(part: bytes) -> Spans:
     paragraphs: list[Span] = []
     runs: list[Span] = []
     stack: list[Span] = []
+    empty: list[bool] = []
     ordinals = {"count": 0}
 
+    def tag_end(start: int) -> int:
+        """Offset just past the start tag at ``start``, quotes respected."""
+        index = start
+        quote = 0
+        while index < len(part):
+            byte = part[index]
+            if quote:
+                if byte == quote:
+                    quote = 0
+            elif byte in (ord('"'), ord("'")):
+                quote = byte
+            elif byte == ord(">"):
+                return index + 1
+            index += 1
+        return index
+
     def on_start(tag: str, attrs: dict[str, str]) -> None:
+        start = parser.CurrentByteIndex
         span = Span(
             tag=tag,
             attrs=dict(attrs),
-            start=parser.CurrentByteIndex,
-            end=parser.CurrentByteIndex,
+            start=start,
+            end=start,
             ancestors=tuple(opened.tag for opened in stack),
             depth=len(stack),
         )
@@ -565,14 +583,22 @@ def element_spans(part: bytes) -> Spans:
             span.paragraph_ordinal = ordinals["count"]
         opened.append(span)
         stack.append(span)
+        # **A self-closing tag's end handler reports the next token.** Expat
+        # puts CurrentByteIndex at the tag that follows, which may be the
+        # parent's closing tag; the closing-tag check below would then read
+        # it as this element's own end and overrun its parent. The start
+        # tag's own bytes say whether the element is empty, so its end is the
+        # offset just past ``/>``.
+        end_of_start_tag = tag_end(start)
+        empty.append(part[end_of_start_tag - 2 : end_of_start_tag] == b"/>")
 
     def on_end(tag: str) -> None:
         span = stack.pop()
-        index = parser.CurrentByteIndex
-        if part[index : index + 2] == b"</":
-            span.end = index + len(f"</{tag}>".encode())
+        was_empty = empty.pop()
+        if was_empty:
+            span.end = tag_end(span.start)
         else:
-            span.end = index
+            span.end = parser.CurrentByteIndex + len(f"</{tag}>".encode())
         every.append(span)
         if tag == TAG_PARAGRAPH:
             paragraphs.append(span)

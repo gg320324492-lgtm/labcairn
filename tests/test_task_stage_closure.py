@@ -462,10 +462,14 @@ def test_an_answered_request_completes_the_stage_and_finishes_the_run(chain: Cha
         EventType.APPROVAL_REQUESTED,
         EventType.STAGE_BLOCKED,
     ], "the ask's own chain is not the one the pilot recorded"
-    assert types[-3:] == [
+    # The closure is the end of the transition chain; the role run's own
+    # provenance annotation (role_run_recorded) follows it, because a run is
+    # only known to have succeeded once the role work has returned.
+    assert types[-4:] == [
         EventType.OPERATION_CONFIRMED,
         EventType.STAGE_COMPLETED,
         EventType.RUN_FINISHED,
+        EventType.ROLE_RUN_RECORDED,
     ], "the closure is missing from the end of the log, or is out of order"
     assert (
         types.index(EventType.APPROVAL_CONSUMED)

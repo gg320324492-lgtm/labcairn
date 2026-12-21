@@ -518,7 +518,7 @@ round recorded it:
 
 **The first round's `role_comment_not_in_the_chain` is not gone — it is
 reached later.** Both refusals are live in the tree
-(`application/roles_run.py:1044` and `:1128`), and the tree now asks the
+(`application/roles_run.py:1056` and `:1140`), and the tree now asks the
 **material declaration** first, so a request that declares no material is
 refused for the declaration before the chain is consulted. **With the
 material declared correctly, the run reaches the chain and finds the other

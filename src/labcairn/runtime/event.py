@@ -113,6 +113,14 @@ class EventType(StrEnum):
     #: no approval was spent, and there is no attempt for it to belong to.
     ROLE_ABSTENTION_RECORDED = "role_abstention_recorded"
 
+    #: A role run finished successfully, recorded with the rule it used.
+    #: **The run's provenance is an annotation, not an attempt**: a run with
+    #: judgements supplied reaches no wire and writes no operation, and its
+    #: rule id is still the independent variable a reader needs to tell a
+    #: with-rule run from a without-rule run. It carries no transition and no
+    #: run, stage or operation id.
+    ROLE_RUN_RECORDED = "role_run_recorded"
+
 
 #: Event types that carry neither run_id nor the operation context.
 TASK_LEVEL_EVENTS: frozenset[EventType] = frozenset(
@@ -163,6 +171,10 @@ ANNOTATION_EVENTS: frozenset[EventType] = frozenset(
         # was spent, and a reader must be able to see that the run abstained
         # rather than judged.
         EventType.ROLE_ABSTENTION_RECORDED,
+        # The role run's provenance record. A run that finished is a fact
+        # about the task's work whatever attempt surrounded it, and the rule
+        # it used is the independent variable an ablation reads back.
+        EventType.ROLE_RUN_RECORDED,
     }
 )
 
@@ -417,6 +429,28 @@ class RoleAbstentionPayload(LabCairnModel):
 
 
 register_payload_schema(EventType.ROLE_ABSTENTION_RECORDED, RoleAbstentionPayload)
+
+
+class RoleRunRecordedPayload(LabCairnModel):
+    """What a ``role_run_recorded`` event says.
+
+    **The rule's identity, never its statement.** A successful run names the
+    rule id it used, or ``None`` when the request named no rule, so the log
+    says which arm of a with-rule / without-rule comparison ran without
+    copying a person's words into a row. ``None`` is the recorded absence:
+    the handler refuses an empty string, so a blank field cannot stand in for
+    "no rule was named".
+    """
+
+    #: The project whose chain was read.
+    project_id: str = Field(min_length=1)
+    #: The roles the request named, in the order the loop ran them.
+    roles: tuple[str, ...] = Field(min_length=1)
+    #: The rule id the run used, or ``None`` when it used none.
+    rule_id: Annotated[str, Field(min_length=1)] | None = None
+
+
+register_payload_schema(EventType.ROLE_RUN_RECORDED, RoleRunRecordedPayload)
 
 
 class Event(LabCairnModel):

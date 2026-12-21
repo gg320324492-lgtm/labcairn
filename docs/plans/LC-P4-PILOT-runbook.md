@@ -181,6 +181,18 @@ the gap, and they are written into the workspace's own policy file —
 `<workspace>/.labcairn/policy.json` — because granting access is an
 explicit, recorded act, not a default.
 
+**Update, 2026-12-21 — a workspace `init` creates now permits the round.**
+`DEFAULT_POLICY_RULES` gained `source.read` (the registry keeps it to
+source roots) and `artifact.write` (scoped to the output root), and the
+output rules were re-scoped so `fs.read`, `fs.list` and `fs.write` cover
+the real keys the round writes (`revisions/<loop>/…` in the output root).
+A workspace created by `init` after that date therefore needs no Step 0
+edit: the CLI creates the round, reads its comments and runs the apply
+out of the box. A workspace created before it keeps the policy file `init`
+wrote then — `init` refuses to overwrite an existing workspace — and the
+four rules below remain how that workspace is prepared. The paragraphs
+above are kept as written for that case.
+
 **The patterns are resource keys, and a key is relative to its root.** The
 task output root is `output/<task-id>`, so a file the apply writes at
 `output/<task-id>/revisions/<loop>/…` has the key `revisions/<loop>/…`. The

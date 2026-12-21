@@ -542,6 +542,34 @@ def complete_consumed_approval(
     return confirmed, completed
 
 
+def record_role_run(
+    context: ApplicationContext,
+    *,
+    project_id: str,
+    roles: Sequence[str],
+    rule_id: str | None,
+    now: datetime,
+) -> None:
+    """Record that a role run finished, and the rule id it used.
+
+    **The identity is the rule id, never the statement.** The repository
+    stores ids, digests and counts; the rule's words belong to the memory and
+    the prompt, not to a row in the event log. A run without a rule records
+    ``None`` rather than an empty string, so a reader can tell "no rule was
+    named" from "a rule id was left blank".
+    """
+    with context.store.unit(context.task_id) as work:
+        work.emit(
+            EventType.ROLE_RUN_RECORDED,
+            payload={
+                "project_id": project_id,
+                "roles": list(roles),
+                "rule_id": rule_id,
+            },
+            occurred_at=now,
+        )
+
+
 def record_role_abstention(
     context: ApplicationContext,
     *,

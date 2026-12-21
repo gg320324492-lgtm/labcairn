@@ -191,6 +191,11 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # local-to-hosted copy are integration; network configuration is a unit.
     "test_hosted_stores.py": ("integration", "migrations"),
     "test_hosted_isolation.py": ("integration", "api-auth"),
+    # Card P3a's instruments: the cross-tenant probe set and the
+    # second-organization provision script, driven against the in-process
+    # hosted harness with two organizations. Integration and api-auth, like
+    # the isolation witnesses they extend.
+    "test_tenant_probe.py": ("integration", "api-auth"),
     "test_hosted_migration.py": ("integration", "migrations"),
     # The operator's curation batch (the runbook's O1): a manifest outside
     # the repository, generated manuscripts, and the product's own writers
@@ -864,6 +869,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the exposure, with the tree's own rule; the revisions the records cite,
     # and whether they exist in the tree the publish leaves behind.
     "test_verify_publish.py": (REPOSITORY_CLASS, "repository-gate"),
+    # Card P3c's instrument: the uptime probe driven against a local server,
+    # watching that a healthy window reports 1.0, a gap is named with its
+    # start and end below 1.0, and an all-failed window exits non-zero.
+    "test_uptime_probe.py": (REPOSITORY_CLASS, "repository-gate"),
     # The refs a clone cannot reach but this machine holds: the storage
     # surface the published witness does not measure, watched so that a ref
     # that grows there is reported rather than discovered later.

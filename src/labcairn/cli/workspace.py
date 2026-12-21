@@ -151,6 +151,34 @@ class WorkspaceConfig(Result):
 #: the CLI's own bookkeeping, and they are written to the file so the
 #: operator can tighten or change them.
 #:
+#: **The round's import reads supplied material under ``source.read``, and the
+#: default had no rule for it.** ``open_loop`` in
+#: :mod:`labcairn.application.revision_loop` spends ``source.read`` as its
+#: first effect, so every import on a default-policy workspace was refused
+#: ``default_deny`` before the round began -- the same class of dead letter as
+#: the output rules above, measured by a probe against
+#: ``PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)`` on 2026-12-21 and
+#: unseen by the local suite because its fixtures run under ``allow_all``.
+#: The rule leaves ``root_ids`` unset for the same reason
+#: ``source.inventory`` does: a source root's id (``source:0``) is assigned
+#: when the workspace binds its source directories, after the policy file is
+#: written, so a literal root id in the rule would not match. What keeps the
+#: rule to source roots is the capability registry, not the rule: the registry
+#: declares ``source.read`` with ``root_kinds={"source"}`` and refuses an
+#: output-root read with ``root_kind_not_permitted`` regardless of any rule.
+#:
+#: **A revision is published under its own capability, not under a file
+#: write.** ``artifact.write`` is what the apply round spends its second
+#: approval on (``revisions/<loop>/published.bin``), and it is a capability
+#: of its own because a publication carries a receipt and a derivation, not
+#: just bytes. The default had no rule for it, so the round refused
+#: ``default_deny`` at the publish step on every default-policy workspace --
+#: the same shape of dead letter as the two above, measured on the deployed
+#: service on 2026-12-18. Its scope is ``{"output"}`` alone rather than the
+#: two addressing roots, because a publication is always addressed in the
+#: output root; and the registry binds the capability to ``{"output"}``
+#: anyway, so the narrower scope costs nothing and says what is meant.
+#:
 #: The two rules ``default_policy`` already had are kept, for the same
 #: reasons: dotfiles are denied because that is where credentials live, and a
 #: network effect is asked about because nothing is transmitted without a
@@ -181,6 +209,17 @@ DEFAULT_POLICY_RULES: tuple[Rule, ...] = (
     Rule(
         effect=Permission.ALLOW,
         pattern="**",
+        capabilities=frozenset({"source.read"}),
+        note=(
+            "reading the supplied material the round imports. root_ids is unset because "
+            "a source root's id (source:0) is bound after the policy is written; the "
+            "registry keeps this to source roots (root_kinds={'source'}), so an "
+            "output-root read stays refused"
+        ),
+    ),
+    Rule(
+        effect=Permission.ALLOW,
+        pattern="**",
         capabilities=frozenset({"analysis.run"}),
         note=(
             "running a vetted, registered operator over supplied material and drawing "
@@ -188,6 +227,19 @@ DEFAULT_POLICY_RULES: tuple[Rule, ...] = (
             "the recipe it reads is named inside the consented arguments, so the "
             "approval says which figure a run may draw, and an unregistered operator id "
             "is refused before anything runs."
+        ),
+    ),
+    Rule(
+        effect=Permission.ALLOW,
+        pattern="**",
+        capabilities=frozenset({"artifact.write"}),
+        root_ids=frozenset({"output"}),
+        note=(
+            "publishing an approved revision as an artefact in the task's own output "
+            "area. The apply round's publication is addressed in the output root "
+            "(revisions/<loop>/published.bin), so the scope is that root alone. The "
+            "registry binds the capability to output roots, so no pattern and no root "
+            "list can make this reach a source file."
         ),
     ),
     Rule(

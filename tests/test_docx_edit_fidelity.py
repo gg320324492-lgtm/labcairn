@@ -42,6 +42,8 @@ from labcairn.editing.drafts import (
     ApprovedEdit,
     DraftForm,
     EditRefusedError,
+    clean_payload,
+    marked_payload,
     plan_edit,
     read_part,
     splice,
@@ -617,6 +619,40 @@ _SPLIT_SENTENCE = (
 _SPLIT_OLD = "The method estimates the parameter from one observation."
 _SPLIT_NEW = "The method estimates two parameters from two observations."
 
+#: The same sentence after Word has paginated the file: every run carries the
+#: rendering-cache marker Word writes at a page boundary. The marker carries no
+#: text, and a seam that refused the run dropped the run's words from the
+#: editable sequence.
+_PAGE_BREAK_MARKER = b"<w:lastRenderedPageBreak />"
+_PAGE_BREAK_SENTENCE = (
+    "<w:p><w:r><w:rPr><w:b /></w:rPr><w:lastRenderedPageBreak />"
+    '<w:t xml:space="preserve">The method </w:t></w:r>'
+    "<w:r><w:lastRenderedPageBreak />"
+    '<w:t xml:space="preserve">estimates the parameter </w:t></w:r>'
+    "<w:r><w:rPr><w:i /></w:rPr><w:lastRenderedPageBreak />"
+    '<w:t xml:space="preserve">from one observation.</w:t></w:r>'
+    "</w:p>"
+)
+
+#: Runs that stay non-plain: a tab, a break, or a second text node, with the
+#: text the accepted view reads. Each child is one the splice would drop or
+#: merge, so the paragraph must stay refused even though the edit's text
+#: covers the whole run.
+_NON_PLAIN_RUNS = {
+    "tab": (
+        ('<w:p><w:r><w:t xml:space="preserve">Half a sentence </w:t><w:tab /></w:r></w:p>'),
+        "Half a sentence ",
+    ),
+    "break": (
+        ('<w:p><w:r><w:t xml:space="preserve">Half a sentence </w:t><w:br /></w:r></w:p>'),
+        "Half a sentence ",
+    ),
+    "two-text-nodes": (
+        ('<w:p><w:r><w:t xml:space="preserve">Half a </w:t><w:t>sentence.</w:t></w:r></w:p>'),
+        "Half a sentence.",
+    ),
+}
+
 #: A paragraph carrying another reviewer's insertion. The seam has to replace
 #: the sentence around it without deleting the reviewer's mark.
 _INSERTED_SENTENCE = (
@@ -694,6 +730,119 @@ def test_a_sentence_split_across_runs_is_located_as_one_passage() -> None:
     part = read_part(marked, DOCUMENT_PART)
     assert b"<w:b />" in part
     assert b"<w:i />" in part
+
+
+def test_a_run_carrying_a_rendered_page_break_marker_is_plain() -> None:
+    """Word's rendering-cache marker must not take the run's text out of reach.
+
+    **What this witness forbids.** Requiring a run's children to be only
+    ``w:rPr`` and ``w:t`` refused every paginated run, so a paragraph made of
+    such runs could not be edited at all — the pilot defect in miniature.
+    Under the strict child-tag rule ``plan_edit`` raises before the edit lands.
+    """
+    sample = _passage_sample("page-break-runs", _PAGE_BREAK_SENTENCE, _SPLIT_OLD, _SPLIT_NEW)
+    data = sample_bytes(sample)
+    before = read_document(data)
+
+    plan = plan_edit(data, sample.edit)
+    assert [segment.old_text for segment in plan.segments] == [
+        "The method ",
+        "estimates the parameter ",
+        "from one observation.",
+    ]
+
+    marked = read_document(surgical_bytes(data, sample.edit, DraftForm.MARKED))
+    assert marked.paragraphs[0] == _SPLIT_NEW
+    assert marked.baseline_paragraphs[0] == before.baseline_paragraphs[0]
+    assert {problem.code for problem in marked.problems} == set()
+
+    clean = read_document(surgical_bytes(data, sample.edit, DraftForm.CLEAN))
+    assert clean.paragraphs[0] == _SPLIT_NEW
+
+
+@pytest.mark.parametrize(("name", "body_and_old"), sorted(_NON_PLAIN_RUNS.items()))
+def test_a_tab_a_break_and_a_second_text_node_are_still_refused(
+    name: str, body_and_old: tuple[str, str]
+) -> None:
+    """Only the rendering-cache marker is admitted; every other child still refuses.
+
+    **Why each case is isolated.** The tab and break bodies carry exactly one
+    ``w:t``, so widening the child allow-list to include that tag would make
+    the run plain and the edit land. The two-text-node body isolates the
+    single-text-node rule instead. All three must raise the same refusal the
+    seam raised before the fix.
+    """
+    body, old = body_and_old
+    sample = _passage_sample(f"non-plain-{name}", body, old, "Rewritten.")
+    data = sample_bytes(sample)
+    with pytest.raises(EditRefusedError) as refused:
+        plan_edit(data, sample.edit)
+    assert refused.value.refusal.reason == "paragraph_holds_no_plain_run"
+
+
+def test_the_rendered_page_break_marker_survives_the_rewrite() -> None:
+    """The marker is carried verbatim, once per original run, in both forms.
+
+    **What this witness forbids.** Rebuilding a run from its properties and new
+    text alone drops the marker, changing bytes the edit did not name. The
+    marked form also must not duplicate it into both the deleted and inserted
+    branches: one original marker becomes one marker in the payload.
+    """
+    sample = _passage_sample(
+        "page-break-runs-keep-marker", _PAGE_BREAK_SENTENCE, _SPLIT_OLD, _SPLIT_NEW
+    )
+    data = sample_bytes(sample)
+    plan = plan_edit(data, sample.edit)
+    assert all(segment.markers_before == _PAGE_BREAK_MARKER for segment in plan.segments)
+    assert all(segment.markers_after == b"" for segment in plan.segments)
+
+    clean_part = read_part(surgical_bytes(data, sample.edit, DraftForm.CLEAN), DOCUMENT_PART)
+    assert clean_part.count(_PAGE_BREAK_MARKER) == 3
+    assert (
+        b"<w:rPr><w:b /></w:rPr>"
+        + _PAGE_BREAK_MARKER
+        + b'<w:t xml:space="preserve">'
+        + _SPLIT_NEW.encode()
+        + b"</w:t>"
+    ) in clean_part
+
+    marked_part = read_part(surgical_bytes(data, sample.edit, DraftForm.MARKED), DOCUMENT_PART)
+    assert marked_part.count(_PAGE_BREAK_MARKER) == 3
+    assert _PAGE_BREAK_MARKER + b'<w:t xml:space="preserve">' + _SPLIT_NEW.encode() in marked_part
+
+
+def test_the_page_break_rewrite_moves_nothing_outside_the_located_runs() -> None:
+    """Byte-level: the splice touches the matched runs and no other byte.
+
+    The accepted view reads the old text with the matched sequence replaced by
+    the new text; the part before the envelope, after the envelope and between
+    them is identical to the original bytes.
+    """
+    sample = _passage_sample("page-break-runs-bytes", _PAGE_BREAK_SENTENCE, _SPLIT_OLD, _SPLIT_NEW)
+    data = sample_bytes(sample)
+    before = read_part(data, DOCUMENT_PART)
+    plan = plan_edit(data, sample.edit)
+    prefix = before[: plan.run_start]
+    suffix = before[plan.run_end :]
+
+    for form in DraftForm:
+        produced = surgical_bytes(data, sample.edit, form)
+        after = read_part(produced, DOCUMENT_PART)
+        assert after[: plan.run_start] == prefix
+        assert after[len(after) - len(suffix) :] == suffix
+        expected_payload = b"".join(
+            (
+                marked_payload(plan, segment, carries_new_text=index == 0)
+                if form is DraftForm.MARKED
+                else clean_payload(plan, segment, carries_new_text=index == 0)
+            )
+            for index, segment in enumerate(plan.segments)
+        )
+        assert after[plan.run_start : len(after) - len(suffix)] == expected_payload
+        document = read_document(produced)
+        # The paragraph's accepted text is the old text with the matched
+        # sequence replaced by the new text; here they cover the paragraph.
+        assert document.paragraphs[0] == _SPLIT_NEW
 
 
 def test_a_passage_across_another_reviewers_insertion_keeps_that_insertion() -> None:
