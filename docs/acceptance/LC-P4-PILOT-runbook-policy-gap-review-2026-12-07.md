@@ -190,3 +190,30 @@ were read from the tree at `62955cf2`. The document witnesses named in
 the task (no-Chinese, external-path ledger, runbook agreement) were run
 against this tree after the record was written; their result is in the
 session report.
+
+## 8. Dated pointer — 2026-12-21: the defaults were widened
+
+This record is kept as written; the paragraphs below say what has since
+changed, because this review's own recommendation was that the rules
+stay the operator's.
+
+The default `init` policy now permits the round without Step 0. On
+2026-12-21 the delivery branch carried: the output rules re-scoped so
+`fs.read`, `fs.list` and `fs.write` cover the real output keys the round
+writes (`revisions/<loop>/…`); an `artifact.write` rule scoped to the
+output root; and a `source.read` rule whose reach the registry keeps to
+source roots. A probe against `PermissionPolicy.from_rules(DEFAULT_POLICY_RULES)`
+in the merged tree allows all four capabilities the round spends.
+
+Two things this record says still hold. The deeper `default_policy()`
+still grants nothing — the "grants nothing" docstring is untouched — and
+what keeps `source.read` to source roots is the capability registry, not
+the rule's scope. What changed is the stance on the CLI's own defaults:
+where §4 recommended documentation-only and §6 said nobody decides the
+default posture, the owner decided on 2026-12-21 that the default `init`
+policy should carry the round's four rules, and the CLI witness that
+asserted the default refused `source.read` was rewritten to assert it now
+allows the read (`tests/test_cli.py::test_feedback_record_reads_the_comments_under_the_default_policy`).
+A workspace `init` wrote before that date keeps its policy file and its
+refusals; the runbook's Step 0 remains the way such a workspace is
+prepared.

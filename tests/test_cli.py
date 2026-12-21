@@ -710,28 +710,6 @@ def _write_commented_manuscript(directory: Path) -> Path:
     return write_fixture(fixture, directory)
 
 
-def _allow_source_read(workspace: Path) -> None:
-    """Add the one rule ``papers feedback-record`` asks for.
-
-    **This is the trial's documented preparation, made explicit.** A fresh
-    ``init`` policy allows ``source.inventory`` but not ``source.read``, so a
-    workspace can name a round and cannot read its comments until the operator
-    adds this rule. The test adds it here rather than pretending the default
-    already allows the read.
-    """
-    path = workspace / ".labcairn" / "policy.json"
-    document = json.loads(path.read_text(encoding="utf-8"))
-    document["rules"].append(
-        {
-            "effect": "allow",
-            "pattern": "**",
-            "capabilities": ["source.read"],
-            "note": "the round's comments are read out of the material",
-        }
-    )
-    path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
 def _ingest(workspace: Path) -> str:
     """Ingest the workspace's material and return the one source id."""
     result = run_cli("--workspace", str(workspace), "sources", "ingest", "--json")
@@ -819,7 +797,6 @@ def test_the_papers_commands_create_the_round_the_desk_reads(workspace: Path, ta
     assert [row["project_id"] for row in rounds] == [_PROJECT_ID]
     assert [row["version_id"] for row in rounds] == [_VERSION_ID]
 
-    _allow_source_read(workspace)
     human = run_cli(
         "--workspace",
         str(workspace),
@@ -1039,20 +1016,22 @@ def test_project_add_refuses_a_second_write_of_one_id(workspace: Path, task_id: 
     assert second.json()["reason"] == "paper_already_recorded"
 
 
-def test_feedback_record_refuses_the_default_policy_without_source_read(
+def test_feedback_record_reads_the_comments_under_the_default_policy(
     workspace: Path, task_id: str
 ) -> None:
-    """The default ``init`` policy can open the round and cannot read its comments.
+    """The default ``init`` policy can open the round and read its comments.
 
-    **This is the trial's second blocker, measured beside the first.** A fresh
-    workspace allows ``source.inventory`` and not ``source.read``, so the three
-    round commands write the round and the comment read refuses with the
-    consent layer's own ``permission_denied``. The remedy is the operator's
-    policy rule, not a product workaround.
+    **This closes the trial's second blocker.** On 2026-12-21 ``source.read``
+    became a rule ``init`` writes, so a fresh workspace allows
+    ``source.inventory`` and ``source.read`` and the three round commands
+    write the round and read its comments with no operator rule. Before that
+    the read refused ``permission_denied`` on the default policy; the registry
+    keeps ``source.read`` to source roots, so the rule cannot reach an output
+    root.
     """
     _write_commented_manuscript(workspace / "materials")
     _add_round(workspace)
-    refused = run_cli(
+    recorded = run_cli(
         "--workspace",
         str(workspace),
         "papers",
@@ -1063,5 +1042,7 @@ def test_feedback_record_refuses_the_default_policy_without_source_read(
         _VERSION_ID,
         "--json",
     )
-    assert refused.returncode == EXIT_REFUSED, refused.stderr
-    assert refused.json()["reason"] == "permission_denied"
+    assert recorded.returncode == 0, recorded.stderr
+    payload = recorded.json()
+    assert payload["comment_count"] == 1
+    assert len(payload["feedback_ids"]) == 1
