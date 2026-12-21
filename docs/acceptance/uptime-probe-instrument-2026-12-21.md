@@ -100,4 +100,6 @@ Each assertion was mutation-checked: making the probe count a failure as a
 success turned the gap and all-failed witnesses red, dropping the
 failure-interval computation turned the gap witness red, and letting an
 all-failed run exit zero turned the all-failed witness red. The probe's shard
-cost entry is recorded as 0.0 until a CI runner measures it.
+cost entry was recorded as 0.0 until a CI runner measured it: run 50851140333
+re-measured it at 2.72 s on Ubuntu and 5.37 s on Windows (anchored at
+`0c586e27a484e229ee19ec8fc18b67e646c40730`).
