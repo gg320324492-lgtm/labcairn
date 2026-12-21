@@ -672,7 +672,7 @@ def run_role_run(
         role refused its own judgement.
     """
     try:
-        return _run_role_run(
+        result = _run_role_run(
             context,
             ticket,
             grants=grants,
@@ -691,6 +691,18 @@ def run_role_run(
             now=at,
         )
         raise
+    # **A successful run leaves the rule id it used in the task's log.** A
+    # refusal already names the request's rule in its own record; this is the
+    # success half of the same provenance, so a reader can separate a
+    # with-rule run from a without-rule run from the rows alone.
+    records.record_role_run(
+        context,
+        project_id=ticket.request.project_id,
+        roles=tuple(contract.role_id for contract in ticket.contracts),
+        rule_id=ticket.request.rule_id,
+        now=at,
+    )
+    return result
 
 
 def _run_role_run(
