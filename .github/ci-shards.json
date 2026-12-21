@@ -114,7 +114,9 @@
         "tests/test_hosted_migration.py",
         "tests/test_pilot_workspace_migration_rehearsal.py",
         "tests/test_skill_manifest_compare.py",
-        "tests/test_uptime_probe.py"
+        "tests/test_uptime_probe.py",
+        "tests/test_load_drill.py",
+        "tests/test_store_integrity.py"
       ],
       [
         "tests/test_cli.py",
@@ -583,7 +585,9 @@
         "tests/test_evidence_outside_writer.py",
         "tests/test_local_ref_exposure.py",
         "tests/test_quickstart_commands.py",
-        "tests/test_no_reference_leakage.py"
+        "tests/test_no_reference_leakage.py",
+        "tests/test_load_drill.py",
+        "tests/test_store_integrity.py"
       ],
       [
         "tests/test_pilot_round_witness.py",
@@ -930,7 +934,9 @@
       "test_workbench_serve_helper.py": 9.43,
       "test_workspace_boundaries.py": 0.01,
       "test_workspace_path_length.py": 0.63,
-      "test_workspaces.py": 25.64
+      "test_workspaces.py": 25.64,
+      "test_load_drill.py": 0.0,
+      "test_store_integrity.py": 0.0
     },
     "windows-latest": {
       "test_access_grant_schema.py": 8.47,
@@ -1229,7 +1235,9 @@
       "test_workbench_serve_helper.py": 25.2,
       "test_workspace_boundaries.py": 1.19,
       "test_workspace_path_length.py": 1.07,
-      "test_workspaces.py": 143.1
+      "test_workspaces.py": 143.1,
+      "test_load_drill.py": 0.0,
+      "test_store_integrity.py": 0.0
     }
   },
   "previous": {
