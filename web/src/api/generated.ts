@@ -436,6 +436,7 @@ export type EventType =
   | 'model_exchanged'
   | 'refusal_recorded'
   | 'role_abstention_recorded'
+  | 'role_run_recorded'
 
 export type EvidenceCreator = 'rule' | 'user' | 'model_proposal'
 
