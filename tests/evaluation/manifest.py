@@ -864,6 +864,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the exposure, with the tree's own rule; the revisions the records cite,
     # and whether they exist in the tree the publish leaves behind.
     "test_verify_publish.py": (REPOSITORY_CLASS, "repository-gate"),
+    # Card P3c's instrument: the uptime probe driven against a local server,
+    # watching that a healthy window reports 1.0, a gap is named with its
+    # start and end below 1.0, and an all-failed window exits non-zero.
+    "test_uptime_probe.py": (REPOSITORY_CLASS, "repository-gate"),
     # The refs a clone cannot reach but this machine holds: the storage
     # surface the published witness does not measure, watched so that a ref
     # that grows there is reported rather than discovered later.

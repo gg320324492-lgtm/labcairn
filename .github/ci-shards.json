@@ -39,7 +39,8 @@
         "tests/test_loop_source_id_alignment.py",
         "tests/test_docx_edit_refusal.py",
         "tests/test_dangling_source_read_faces.py",
-        "tests/test_refusal_witnesses.py"
+        "tests/test_refusal_witnesses.py",
+        "tests/test_uptime_probe.py"
       ],
       [
         "tests/test_cli.py",
@@ -349,7 +350,8 @@
         "tests/test_consent_two_gates.py",
         "tests/test_local_ref_exposure.py",
         "tests/test_provider_adapter.py",
-        "tests/test_security_listing_canonical.py"
+        "tests/test_security_listing_canonical.py",
+        "tests/test_uptime_probe.py"
       ],
       [
         "tests/test_store_migrations.py",
@@ -913,6 +915,7 @@
       "test_tree_carries_no_identity_shapes.py": 8.65,
       "test_tree_carries_no_oversized_or_undeclared_binaries.py": 0.17,
       "test_type_check_scope.py": 0.16,
+      "test_uptime_probe.py": 0.0,
       "test_verify_publish.py": 12.59,
       "test_version_alignment.py": 0.88,
       "test_version_confirmation.py": 0.62,
@@ -1210,6 +1213,7 @@
       "test_tree_carries_no_identity_shapes.py": 11.56,
       "test_tree_carries_no_oversized_or_undeclared_binaries.py": 0.57,
       "test_type_check_scope.py": 47.51,
+      "test_uptime_probe.py": 0.0,
       "test_verify_publish.py": 73.14,
       "test_version_alignment.py": 1.76,
       "test_version_confirmation.py": 1.26,
