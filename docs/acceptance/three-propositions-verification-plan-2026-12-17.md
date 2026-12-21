@@ -287,3 +287,66 @@ with a reading. It can begin before P3b and run through it.
 
 No proposition is verified by this record. Each row's card produces the
 measurement; the measurement's dated record is what closes the proposition.
+
+## Dated pointer — 2026-12-21
+
+The table above is the reading of 2026-12-17 and is kept as written. Four of its
+claims have since been overtaken by measurement, and this section says which
+moved. Nothing here closes a proposition.
+
+**Row 1, "no rubric, no criterion" — overtaken.** The P1 protocol was written and
+frozen before any product output exists: `p1-revision-trial-protocol-2026-12-18.md`
+names the five rubric dimensions with comment coverage as the pre-registered
+primary, the three-part acceptance criterion, the degraded-arm witness and the
+four void conditions. What row 1 still correctly calls missing is the reviewer
+rating and the arm run.
+
+**Row 1, the trial's first product run — measured, and it found a seam defect.**
+The run on 2026-12-18 handed off both accepted suggestions rather than applying
+them, and `p1-revision-trial-page-break-defect-2026-12-18.md` records the cause:
+`run_is_plain` rejected any run carrying Word's `w:lastRenderedPageBreak`, so a
+paginated real manuscript was largely uneditable. Re-measured after the fix on the
+same bytes, paragraph 16 assembles 508 characters against the accepted view's 508,
+and the count of paragraphs whose seam text differs from the accepted view falls
+from 19 to 4 — the remaining four hold `w:tab`, which the seam does not emit.
+The fix is not yet on the server, so the arm has not been re-run.
+
+**Row 2, "25 provenance rows" — a count this record compressed wrongly.** Measured
+read-only on 2026-12-21 against `E:/labcairn-local/pilot-ws/labcairn.db`: the
+`guidance_rules` table holds **27** rows across **25** distinct rule ids (25 rules
+confirmed at their latest version, 2 older rows disputed), and
+`guidance_rule_sources` holds **67** rows covering all 25 ids. The 2026-12-07
+provenance record said "25 of 25 rules have a source row", which is a count of
+*rules covered*; this document re-wrote that as "25 provenance rows", which is a
+count of *rows* and is wrong by 42. The rule holds; the number in the table did not.
+
+**Row 2, whether an ablation is possible at all — settled, and narrower than
+assumed.** `rule-reuse-ablation-mechanism-2026-12-21.md` finds that a rule's
+statement does reach a model's prompt, through the role loop's `rule_id`, so the
+ablation needs no mechanism built first. But that record's open question — whether
+the *record* names the rule — was measured closed the same day and the answer is
+no: on a successful role run no store row carries the rule id. `_asked_for_request`
+does put it in its mapping, but its only caller is the refusal recorder, and the
+approval row stores a 64-character digest of the arguments rather than the
+arguments. So this plan's fourth requirement for proposition 2, that the effect be
+"read from the store rather than inferred from the text", is **not met today**, and
+proposition 2 needs a persistence card before its ablation can report what it
+requires.
+
+**Row 3, "pending fixes undeployed" — partly overtaken.** The deployment was read
+on 2026-12-21: the service runs release `6a98990e` and answers 200 on `/health`.
+That release carries the source-root binding, the per-organization policy file and
+the usage-reporting fix, so those three are no longer pending. What remains
+undeployed is the seam fix above and the two default-policy capabilities
+(`source.read` for the import, `artifact.write` for the publication), neither of
+which has been merged.
+
+Keep the two halves of that separate, because they are different facts. The
+pilot organization's own `policy.json` was read on 2026-12-21 and already carries
+`source.read` and a `revisions/**` allowance for `artifact.write` and `fs.read` —
+those were written into that one organization's file by hand. So the round works on
+the deployed service while the product's default still refuses it: the gap is not
+a live outage, it is that a *second* workspace created from the default would
+still hit it, which is precisely what proposition 3's second-organization probe is
+meant to exercise. Row 3's other gaps stand unchanged: no second organization, no
+concurrency, no restart under load, no uptime series.
