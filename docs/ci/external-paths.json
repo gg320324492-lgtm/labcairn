@@ -6062,6 +6062,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/ui-walk-20261222",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/ui-authenticated-walk-2026-12-22.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/v010-install-drill-20261125",
       "expectation": "present",
       "kind": "material",

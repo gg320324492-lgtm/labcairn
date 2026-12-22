@@ -65,7 +65,7 @@ stated here.
 The probe is scheduled for a fixed number of ticks and exits on its own when
 they are taken (about `2026-12-29T01:33:26Z`). The window is longer than this
 card's lifetime, so this card does not wait for it. **Closing the window is a
-follow-up measurement card** ("测量与记录 · P3c 可用性窗口闭合"), to be opened
+follow-up measurement card** ("Measurement & record: P3c availability window close"), to be opened
 when the window ends.
 
 At closing, the readings to take from the server, all read-only:
