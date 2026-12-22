@@ -41,7 +41,11 @@
   `src/labcairn/hosted/stores.py` now binds that directory as a source root
   (created on demand), with a witness and a measured mutation. What remains
   unverified: the 197 material files themselves were not carried to the
-  server — only the store was. `docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md`
+  server — only the store was. **Update, 2026-12-22 — measured: they are on
+  the server.** All 197 `materials/` files are present in the organization's
+  workspace (1,701,826,478 bytes, copied 2026-12-17 15:49 +0800) and every
+  `sources` row's `size_bytes` and `content_sha256` equals the file's; the G6
+  record carries the same dated pointer. `docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md`
   closes G5's configuration leg: DeepSeek official pay-as-you-go,
   `deepseek-chat`, key at `/srv/labcairn/secrets/deepseek.key` (mode `0640`),
   registry `/srv/labcairn/hosted/models.json`, and organization
