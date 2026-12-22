@@ -319,6 +319,20 @@ make the browser claim.**
 *Evidence:* [threat model §6.1](THREAT-MODEL.md) ·
 `web/src/test/fakeApi.ts` · `examples/g4_exit_demo.py:1216-1221`.
 
+> **Dated snapshot — true when written, superseded since 2026-12-11.** The
+> heading above is the v0.1.0 baseline. A running service has since been
+> exercised through the real page: the Skills library over HTTP against
+> `labcairn serve`, driven by a headless browser
+> ([`skills-ui-real-service-2026-12-11.md`](acceptance/skills-ui-real-service-2026-12-11.md)),
+> the model registry likewise
+> ([`model-registry-real-service-2026-12-12.md`](acceptance/model-registry-real-service-2026-12-12.md)),
+> and the packaged Electron app's signed-in window ran a local apply round
+> ([`real-window-2026-12-14.md`](acceptance/real-window-2026-12-14.md)).
+> What still holds: the web tests themselves stop at the `fetch` boundary,
+> and on the hosted deployment the signed-in UI on the live domain was still
+> the remaining end-to-end check in
+> [`hosted-deployment-g5-closed-2026-12-17.md`](acceptance/hosted-deployment-g5-closed-2026-12-17.md).
+
 ### 2.5 The workbench does not consume the API's event stream — closed 2026-11-02
 
 ~~By decision: `web/src/api/paths.ts:14-21` names the omission explicitly —
