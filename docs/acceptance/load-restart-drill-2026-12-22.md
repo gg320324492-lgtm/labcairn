@@ -136,7 +136,8 @@ stopped process's closed upstream connections, while the pre-bind check
 cannot bind until the roughly 60-second `TIME_WAIT` period expires (63.6 s
 passed between the stop and the successful start). The socket table was not
 captured during the outage, so that cause is an inference from the journal
-sequence, not a direct measurement. No fix is made by this card.
+sequence, not a direct measurement. No fix was made during the drill; a fix
+followed the same day (section 8).
 
 ## 4. Store integrity before and after
 
@@ -222,3 +223,18 @@ digests are:
 | `journal-restart.txt` | `a54dab67d8ac65f2ec4a2221cd4f12b5a99fb330d7a71d67a046a61137f6430d` |
 | `compare-before-after.json` | `948033a3f2bc24f7cd100e2cb149217c6676f0248096f504749e6c776aefa7ed` |
 | `compare-before-restored.json` | `cc374a7e7a7b977a690be62182a19c9c8b317203bca6908ecf62c93b90459496` |
+
+## 8. Dated pointer: the restart bind fix (2026-12-22)
+
+After the drill, `_check_port_free` in `src/labcairn/cli/commands.py` was
+changed to set `SO_REUSEADDR` on its probe socket on POSIX (the option is not
+set on Windows, where it lets a second socket share a port that is in use),
+matching the option the server's own bind sets. The witness is
+`test_the_command_accepts_a_port_a_previous_process_left_in_time_wait` in
+`tests/test_service_launch.py`: it leaves a connection in `TIME_WAIT` on a
+port the way the stopped service does and asserts that the `serve` command
+accepts the port. The existing taken-address refusal witness is unchanged and
+still passes. With the option removed, the new witness fails on Linux with the
+same `could not bind ... Address already in use` refusal while the
+taken-address witness still passes; with the fix both pass on Linux and
+Windows.
