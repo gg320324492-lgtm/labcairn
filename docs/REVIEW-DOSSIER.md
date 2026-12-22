@@ -671,7 +671,7 @@ Stated plainly, because a dossier that lists only its strengths is a brochure.
    (`docs/acceptance/P4-G1-G4-system-capability-record.json:22` — `A synthetic workspace, made to exercise the collector. It holds a task and nothing else: no paper, no closed binding, no rule.`).
    **A reader who wants to know what Phase 4 does not establish must read the
    release notes `docs/RELEASE-NOTES.md` §3**
-   (`docs/RELEASE-NOTES.md:776` — `What the evidence does`) **and the exit
+   (`docs/RELEASE-NOTES.md:790` — `What the evidence does`) **and the exit
    skeleton**; **this dossier vouches for neither.**
 
 ---
