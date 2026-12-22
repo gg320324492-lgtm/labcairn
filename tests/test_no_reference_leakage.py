@@ -1481,6 +1481,7 @@ def test_gitleaks_guard_still_accepts_the_repository_config(repo_root: Path) -> 
 #: added it re-measuring it here. What each run *is* is pinned separately, by
 #: class, in ``tests/test_chinese_run_classes.py`` and the registry it holds.
 CJK_RUN_CEILINGS: Final[dict[str, int]] = {
+    "docs/acceptance/ui-authenticated-walk-2026-12-22.md": 14,
     "src/labcairn/accounts/service.py": 9,
     "web/src/accounts/AccountsRoot.test.tsx": 5,
     "web/src/accounts/AuthSheets.tsx": 2,
