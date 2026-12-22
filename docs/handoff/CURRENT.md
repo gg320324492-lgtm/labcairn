@@ -1,6 +1,57 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-22 (the P3b load-drill and store-integrity instruments landed, the shard costs were re-measured on PR #352's tree, and the P1 apply round re-ran on the hosted service) — the handoff is current through #353
+
+- **The P3b load and restart drill instruments are in the tree**
+  (2026-12-22, PR #352 -> `f3792e65`): `scripts/probes/load_drill.py` is a
+  read-only concurrent GET driver over `/health` and both organizations'
+  own `/accounts/me`, `/projects` and `/review/rounds` sessions; it appends
+  per-request JSONL records, writes a summary with success rate, error
+  breakdown, p50/p95 latency and contiguous failure intervals, and exits
+  non-zero when every request failed. `scripts/probes/store_integrity.py`
+  snapshots `PRAGMA integrity_check` and per-table row counts read-only
+  (single file or hosted root) and compares two snapshots, reporting changed
+  table counts and a non-ok integrity result with a non-zero exit. Their
+  witnesses in `tests/test_load_drill.py` and `tests/test_store_integrity.py`
+  are mutation-checked, and both files are registered in the CI shards and
+  the evaluation manifest. `docs/acceptance/load-restart-drill-instruments-2026-12-22.md`
+  records the instruments without stating any drill result: neither has been
+  run against the deployed service, and no service restart, backup restore
+  or load window was performed for the card. The same PR carried the handoff
+  through PR #351.
+- **The shard costs were re-measured after PR #352** (2026-12-22, PR #353
+  -> `70d1a47a`): `python .github/remeasure_shards.py 50864705383
+  --measured-at f3792e65` read per-file seconds from the python workflow of
+  PR #352's branch head (whose tree the squash merge reproduces), wrote the
+  costs and rebuilt both partitions in `.github/ci-shards.json`. The two new
+  witness files are measured now: `test_load_drill.py` 2.64 s on Ubuntu and
+  8.0 s on Windows, `test_store_integrity.py` 0.43 s and 1.28 s. The table in
+  `docs/plans/LC-P1-13-evaluation-ci.md` reads 1785.8 s (about 29.8 min) on
+  ubuntu-latest and 4257.0 s (about 71.0 min) on windows-latest; the movement
+  against the previous round is +2.2% Ubuntu and +4.1% Windows, below the
+  drift check's threshold, and the tree accounts for about 0% of either.
+  The same figures are carried into `.github/CI.md`, the workflow's narration
+  and evaluation comment, and the cost lines of the three instrument records
+  (`load-restart-drill-instruments-2026-12-22.md`,
+  `tenant-probe-instrument-2026-12-21.md`, `uptime-probe-instrument-2026-12-21.md`).
+- **The P1 revision trial's apply round re-ran on the hosted service**
+  (2026-12-22, against release `70d1a47a`; the kit-preparation record is
+  `docs/acceptance/p1-revision-trial-kits-2026-12-22.md` §1): the round closed
+  at output version `pv-01a29b52-b725-7e` from `ver-batch11-p1-d03`, and its
+  binding dossier artifact `01a29b52-b740-7adc-924c-5f39e8c9ebb4` (file sha256
+  `bdf3c9ec2a5dd82dc9c71f802b1f6847a9ae3d651831edfd42d05f6a54ba8b7a`)
+  records: `fb-35231271fa4a4bfa` accepted and applied (response state
+  `addressed`, edit action `ea-2a11578df66741c9`, suggestion on paragraph 16);
+  `fb-01002413bb1ea678` accepted and handed over with reason
+  `paragraph_holds_no_plain_run` (paragraph 121); `fb-f7d83a7b4622a89d`
+  unresolved with `uncertain_location` (anchor status `position`, paragraph
+  115). The manifest's `opinion_coverage` check reports `passed` false with
+  one fact — `fb-abef8e73af5145bf`, one of the four frozen opinions, carries
+  no suggestion, no reviewer decision and no unresolved task — so the round's
+  quality report does not pass (its `passed` property requires every check).
+
+
 ## 2026-12-22 (the hosted deployment walked through G6, the accounts design archived, the default policy's capabilities joined to the P1-P3 instruments, and the shard costs re-measured) — the handoff is current through #351
 
 - **The same-host backup is accepted and the offsite copy is blocked at G3**
@@ -41,7 +92,11 @@
   `src/labcairn/hosted/stores.py` now binds that directory as a source root
   (created on demand), with a witness and a measured mutation. What remains
   unverified: the 197 material files themselves were not carried to the
-  server — only the store was. `docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md`
+  server — only the store was. **Update, 2026-12-22 — measured: they are on
+  the server.** All 197 `materials/` files are present in the organization's
+  workspace (1,701,826,478 bytes, copied 2026-12-17 15:49 +0800) and every
+  `sources` row's `size_bytes` and `content_sha256` equals the file's; the G6
+  record carries the same dated pointer. `docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md`
   closes G5's configuration leg: DeepSeek official pay-as-you-go,
   `deepseek-chat`, key at `/srv/labcairn/secrets/deepseek.key` (mode `0640`),
   registry `/srv/labcairn/hosted/models.json`, and organization

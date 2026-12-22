@@ -13,7 +13,9 @@ are:
 * a window in which every request failed exits non-zero and says so;
 * a request that never got a response records the transport error's class
   name and counts as a failure;
-* ``--duration`` runs until the window ends and reports the window length.
+* ``--duration`` runs until the window ends and reports the window length;
+  the window opens once the workers are ready, so a slow start does not eat
+  it.
 
 The driver is run as a subprocess against a local HTTP server this file
 controls, so the outcome is decided by the statuses the server returns rather
@@ -284,6 +286,65 @@ def test_duration_mode_runs_until_the_window_ends(tmp_path: Path) -> None:
     assert summary["duration_s"] == 0.3
     assert summary["requests_requested"] is None
     assert summary["elapsed_s"] >= 0.25
+    assert summary["attempts"] >= 2
+    assert summary["successes"] == summary["attempts"]
+    assert summary["success_rate"] == 1.0
+
+
+def test_a_slow_worker_start_does_not_eat_the_window(tmp_path: Path) -> None:
+    """Setup time is not load: the window opens once the workers are ready.
+
+    Witness for the windows-latest shard 3 failure of 2026-12-22: the clock
+    was started before the workers had built their opener, so a slow start
+    could spend a whole ``--duration 0.3`` window and the run exited 1 with
+    "no request was attempted". The wrapper below makes the opener take
+    0.5 s — longer than the window — before the probe runs; the run must
+    still attempt requests inside the window.
+    """
+    out = tmp_path / "slow-start.jsonl"
+    wrapper = tmp_path / "slow_load_drill.py"
+    wrapper.write_text(
+        "import sys, time\n"
+        f"sys.path.insert(0, {str(PROBE.parent)!r})\n"
+        "import load_drill\n"
+        "_real = load_drill._open_no_proxy\n"
+        "def _slow():\n"
+        "    time.sleep(0.5)\n"
+        "    return _real()\n"
+        "load_drill._open_no_proxy = _slow\n"
+        "raise SystemExit(load_drill.main())\n",
+        encoding="utf-8",
+    )
+    with _serve([200]) as (url, _server):
+        finished = subprocess.run(
+            [
+                sys.executable,
+                str(wrapper),
+                "--base-url",
+                url,
+                f"--token-a={TOKEN_A}",
+                f"--token-b={TOKEN_B}",
+                "--timeout",
+                "2",
+                "--out",
+                str(out),
+                "--concurrency",
+                "2",
+                "--duration",
+                "0.3",
+                "--interval",
+                "0.05",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
+
+    assert finished.returncode == 0, finished.stderr
+    summary = _summary(out)
     assert summary["attempts"] >= 2
     assert summary["successes"] == summary["attempts"]
     assert summary["success_rate"] == 1.0

@@ -105,6 +105,14 @@ root's kind and path, and goes red when the binding is removed (measured).
   manuscript, re-extracting, exporting the input) would need the files copied
   into the organization's `materials/` directory, which is a separate
   decision about 1.6 GB of real material.
+  **Update, 2026-12-22 — the material files are on the server.** A reading of
+  the organization's workspace on 2026-12-22 found all 197 `materials/` files
+  present (1,701,826,478 bytes; 158 `docx`, 39 `other`), copied
+  2026-12-17 15:49:10 +0800 — a minute after the workspace binding of PR #342
+  landed. Every `sources` row (199: the 197 `materials/` rows and 2
+  `output/.../published.bin` revisions) resolves to a file whose size and
+  sha256 equal its recorded `size_bytes` and `content_sha256`. The statement
+  above was true when written; the originals arrived after it.
 - The fix is not yet deployed; the server runs the release from before it.
 - No authenticated UI walk was made against the adopted organization.
 

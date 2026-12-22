@@ -350,9 +350,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     lock = threading.Lock()
     records: list[dict[str, Any]] = []
     next_job = 0
-    deadline = time.monotonic() + duration_s if duration_s is not None else None
-
-    started_at = _utc_now()
+    ready_count = 0
+    ready = threading.Condition()
+    start_gate = threading.Event()
+    #: The window clock starts once every worker has built its opener and is
+    #: waiting at the gate. Building the opener and starting the threads can
+    #: take long enough on a loaded runner to spend a short ``--duration``
+    #: window before the first request is claimed; the window is the load,
+    #: not the setup.
+    deadline: float | None = None
+    started_at = ""
 
     with out.open("a", encoding="utf-8") as log:
 
@@ -361,14 +368,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             with lock:
                 if requests_requested is not None and next_job >= requests_requested:
                     return None
-                if deadline is not None and time.monotonic() >= deadline:
+                # The first job is always granted: a duration window that has
+                # opened must attempt at least one request however late the
+                # scheduler runs the worker.
+                if deadline is not None and next_job > 0 and time.monotonic() >= deadline:
                     return None
                 job = next_job
                 next_job += 1
                 return job
 
+        def signal_ready() -> None:
+            nonlocal ready_count
+            with ready:
+                ready_count += 1
+                if ready_count == concurrency:
+                    ready.notify_all()
+
         def worker() -> None:
-            opener = _open_no_proxy()
+            try:
+                opener = _open_no_proxy()
+            finally:
+                signal_ready()
+            start_gate.wait()
             while True:
                 job = claim_job()
                 if job is None:
@@ -393,6 +414,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         ]
         for thread in threads:
             thread.start()
+        with ready:
+            while ready_count < concurrency:
+                ready.wait()
+        deadline = time.monotonic() + duration_s if duration_s is not None else None
+        started_at = _utc_now()
+        start_gate.set()
         for thread in threads:
             thread.join()
 

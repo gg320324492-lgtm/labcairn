@@ -29,6 +29,34 @@ strategic targets.
 3. proof that the UI works on live service data and then in the packaged executable;
 4. only after that, the trial gates and the multi-source learning line.
 
+## Status pointer since 2026-12-05 (2026-12-22)
+
+**The 2026-12-05 correction above is kept as written; this dated pointer
+records what moved after it.** The desktop shell now carries a product menu
+(the app menu, View and Window)
+([`real-window-2026-12-14.md`](acceptance/real-window-2026-12-14.md)), and
+the hosted service was deployed on the shared ECS
+([`hosted-deployment-stage-0-to-6-2026-12-16.md`](acceptance/hosted-deployment-stage-0-to-6-2026-12-16.md)):
+G5 closed with the extraction backend built and its wiring measured
+([`hosted-deployment-g5-closed-2026-12-17.md`](acceptance/hosted-deployment-g5-closed-2026-12-17.md)),
+the pilot workspace was adopted at G6
+([`hosted-deployment-g6-adopted-2026-12-17.md`](acceptance/hosted-deployment-g6-adopted-2026-12-17.md)),
+and G3's offsite backup leg remains blocked
+([`hosted-deployment-g3-offsite-2026-12-17.md`](acceptance/hosted-deployment-g3-offsite-2026-12-17.md)).
+The three-propositions verification plan
+([`three-propositions-verification-plan-2026-12-17.md`](acceptance/three-propositions-verification-plan-2026-12-17.md))
+issued the P1-P3 cards: the P1 protocol is frozen
+([`p1-revision-trial-protocol-2026-12-18.md`](acceptance/p1-revision-trial-protocol-2026-12-18.md)),
+the P3a and P3c instruments are recorded
+([`tenant-probe-instrument-2026-12-21.md`](acceptance/tenant-probe-instrument-2026-12-21.md),
+[`uptime-probe-instrument-2026-12-21.md`](acceptance/uptime-probe-instrument-2026-12-21.md)),
+the P3b instruments are recorded
+([`load-restart-drill-instruments-2026-12-22.md`](acceptance/load-restart-drill-instruments-2026-12-22.md)),
+and P2's rule-reuse ablation mechanism is recorded
+([`rule-reuse-ablation-mechanism-2026-12-21.md`](acceptance/rule-reuse-ablation-mechanism-2026-12-21.md)).
+For the phase position and the latest changes, read
+[`handoff/CURRENT.md`](handoff/CURRENT.md).
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.

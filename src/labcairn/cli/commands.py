@@ -3686,13 +3686,26 @@ def _check_port_free(host: str, port: int, *, as_json: bool) -> None:
     claim that the service is running when the address was already taken.
     The socket is bound and let go without ever listening, and the service
     binds the address again a moment later.
+
+    **The probe asks the question the service's own bind will ask.** The
+    server binds with ``SO_REUSEADDR`` set (uvicorn sets it), so a port whose
+    previous process left connections in ``TIME_WAIT`` still binds. A plain
+    probe bind without the option is refused with ``Address already in use``
+    for the lifetime of that ``TIME_WAIT`` entry — a restart under load then
+    refuses to start for about a minute even though the service itself would
+    bind. On Windows ``SO_REUSEADDR`` lets a second socket share a port that
+    is in use, so the option is set only on POSIX.
     """
+    import os
+
     from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
 
     version = ipaddress.ip_address(host).version
     family = socket.AF_INET6 if version == 6 else socket.AF_INET
     try:
         with socket.socket(family, socket.SOCK_STREAM) as probe:
+            if os.name != "nt":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind((host, port))
     except OSError as error:
         _refuse(
