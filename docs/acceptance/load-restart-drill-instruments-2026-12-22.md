@@ -99,6 +99,18 @@ status breakdown; an all-failed window exits non-zero; a request with no
 response records its transport error class and exits non-zero; and
 `--duration` runs until the window ends and reports its length.
 
+**Update, 2026-12-22 — the window clock opens once the workers are ready.**
+CI's `python-quality (windows-latest, shard 3)` leg failed
+`test_duration_mode_runs_until_the_window_ends` with "load_drill: no request
+was attempted": the duration deadline was taken before the worker threads had
+built their opener, so on a loaded runner the setup could spend a 0.3 s
+window before the first claim. `load_drill.py` now starts the clock after all
+workers signal ready and release them through a gate, and the first job of a
+duration window is always granted. The witness
+`test_a_slow_worker_start_does_not_eat_the_window` makes the opener sleep
+0.5 s (longer than the window) and fails on the previous ordering with the
+same message (mutation measured locally).
+
 `tests/test_store_integrity.py` runs the helper as a subprocess against
 temporary SQLite files and asserts: identical stores compare clean and the
 snapshot contains no row contents; one added row is reported with its table
