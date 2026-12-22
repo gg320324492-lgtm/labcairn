@@ -290,6 +290,55 @@ def test_the_command_refuses_an_address_that_is_already_taken(
     assert "could not bind" in payload["message"]
 
 
+def _port_left_in_time_wait() -> int:
+    """A loopback port nothing listens on, with its old side in TIME_WAIT.
+
+    The listener sets ``SO_REUSEADDR`` the way the service's own listener
+    does (uvicorn sets it before binding), and the accepted socket inherits
+    the option. The accepted connection is closed first, so the server side
+    initiates the close and its socket enters TIME_WAIT on the port; the
+    listening socket is closed afterwards. On POSIX a plain bind without
+    ``SO_REUSEADDR`` is then refused with ``Address already in use`` until
+    the TIME_WAIT entry expires, and a bind with the option succeeds, which
+    is the state a stopped service leaves its closed upstream connections
+    in.
+    """
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    address = int(listener.getsockname()[1])
+    client = socket.create_connection(("127.0.0.1", address), timeout=5)
+    connection, _ = listener.accept()
+    connection.close()
+    client.settimeout(5)
+    assert client.recv(1) == b""
+    client.close()
+    listener.close()
+    return address
+
+
+def test_the_command_accepts_a_port_a_previous_process_left_in_time_wait(
+    workspace: Path,
+    task_id: str,
+    served: list[tuple[str, int]],
+) -> None:
+    """A restart right after a stop can bind the port the stopped service used.
+
+    The stopped service's closed connections stay in TIME_WAIT on its port
+    for about a minute. The service's own bind sets ``SO_REUSEADDR`` and
+    binds such a port; the command's pre-bind probe must ask the same
+    question, or a restart under load is refused here while the service
+    itself would start. Measured in the 2026-12-22 restart drill: nine
+    refusals of ``127.0.0.1:8100`` with ``Address already in use`` for
+    63.6 seconds after the stop.
+    """
+    address = _port_left_in_time_wait()
+    result = _invoke("--workspace", str(workspace), "serve", "--port", str(address))
+    assert result.exit_code == 0, result.output
+    assert served == [("127.0.0.1", address)]
+
+
 # --------------------------------------------------------------------------- #
 # the wiring
 # --------------------------------------------------------------------------- #
