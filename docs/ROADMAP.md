@@ -57,6 +57,26 @@ and P2's rule-reuse ablation mechanism is recorded
 For the phase position and the latest changes, read
 [`handoff/CURRENT.md`](handoff/CURRENT.md).
 
+**Update, 2026-12-23 (through PR #356, `e2426184`).** The P2 rule-reuse
+ablation ran and ended **void** — the W2 witness settled `no` against its
+by-construction `yes`, so C1-C4 were not assessed and no claim is made
+([`p2-rule-reuse-ablation-run-2026-12-23.md`](acceptance/p2-rule-reuse-ablation-run-2026-12-23.md)).
+Walk defect **D1** (the hosted workbench's reads arrived without the session
+cookie and fell back to sample data) was fixed in `web/src/api/client.ts`
+with a witness
+([`hosted-workbench-reads-carry-session-2026-12-22.md`](acceptance/hosted-workbench-reads-carry-session-2026-12-22.md)),
+and the authenticated re-walk on release `7f214d2d` holds the D1 witness —
+the desk renders the organization's own round with zero `401` responses after
+sign-in — while recording two new observations, N1 (the event stream answers
+`200` and delivers no events) and N2 (one `GET /sources` answered `500`)
+([`ui-authenticated-rewalk-2026-12-23.md`](acceptance/ui-authenticated-rewalk-2026-12-23.md)).
+Both trace to one mechanism — a hosted request held SQLite's write lock until
+its response ended — and PR #356 ends the context's transaction before
+yielding, witnessed in `tests/test_hosted_isolation.py`
+([`sqlite-lock-event-stream-2026-12-23.md`](acceptance/sqlite-lock-event-stream-2026-12-23.md)).
+The hosted service is deployed at `e2426184`; the journal reading that
+record's §6 asks for is not measured here.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.

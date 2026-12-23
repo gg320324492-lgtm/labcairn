@@ -332,6 +332,25 @@ make the browser claim.**
 > and on the hosted deployment the signed-in UI on the live domain was still
 > the remaining end-to-end check in
 > [`hosted-deployment-g5-closed-2026-12-17.md`](acceptance/hosted-deployment-g5-closed-2026-12-17.md).
+>
+> **Update, 2026-12-23 (through PR #356, `e2426184`).** The hosted signed-in
+> UI has since been walked twice on the live domain: the 2026-12-22 walk
+> ([`ui-authenticated-walk-2026-12-22.md`](acceptance/ui-authenticated-walk-2026-12-22.md))
+> found defect D1 — the workbench's reads arrived without the session cookie
+> and fell back to sample data — and PR #355 fixed it in
+> `web/src/api/client.ts` with a witness
+> ([`hosted-workbench-reads-carry-session-2026-12-22.md`](acceptance/hosted-workbench-reads-carry-session-2026-12-22.md)).
+> The 2026-12-23 re-walk on release `7f214d2d`
+> ([`ui-authenticated-rewalk-2026-12-23.md`](acceptance/ui-authenticated-rewalk-2026-12-23.md))
+> holds the witness: the review desk renders the organization's own round
+> with zero `401` responses after sign-in and no sample-data banner. What
+> still holds after it: two new observations, N1 (the event stream answers
+> `200` and delivers no events) and N2 (one `GET /sources` answered `500`),
+> both since traced to the hosted request's held write lock and fixed in
+> PR #356
+> ([`sqlite-lock-event-stream-2026-12-23.md`](acceptance/sqlite-lock-event-stream-2026-12-23.md)) —
+> fixed in the tree, and the live journal reading is left to a
+> re-measurement after deployment.
 
 ### 2.5 The workbench does not consume the API's event stream — closed 2026-11-02
 
