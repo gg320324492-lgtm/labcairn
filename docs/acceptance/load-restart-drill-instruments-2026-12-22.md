@@ -130,7 +130,7 @@ the shard that holds `tests/test_uptime_probe.py`, and in
 `tests/evaluation/manifest.py` as repository-gate witnesses. They landed with
 a `0.0` placeholder cost; run 50864705383 then measured them: `test_load_drill.py`
 at 4.01 s on Ubuntu and 9.99 s on Windows, `test_store_integrity.py` at 0.51 s
-and 1.13 s (anchored at `876178f5416b844fd95cf36e7a4c41758d12bbd7`).
+and 1.13 s (anchored at `e24261842ea94a478eae0b617cbf5f29ef751b2d`).
 
 ## 3. Commands a later drill run would use
 

@@ -181,4 +181,4 @@ and in `tests/evaluation/manifest.py` as `("integration", "api-auth")`.
 It landed with a 0.0 placeholder cost; run 50851140333 re-measured it at
 7.96 s on Ubuntu and 94.77 s on Windows (anchored at
 `0c586e27a484e229ee19ec8fc18b67e646c40730`), and run 50864705383 again at
-9.08 s and 56.72 s (anchored at `876178f5416b844fd95cf36e7a4c41758d12bbd7`).
+9.08 s and 56.72 s (anchored at `e24261842ea94a478eae0b617cbf5f29ef751b2d`).
