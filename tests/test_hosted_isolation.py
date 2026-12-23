@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -342,3 +344,203 @@ def test_each_organization_has_its_own_policy_file(tmp_path: Path) -> None:
         )
     finally:
         stores.close()
+
+
+# --------------------------------------------------------------------------- #
+# The event stream and the store's write lock.
+#
+# The service opens **every** transaction with ``BEGIN IMMEDIATE`` (ADR-0003
+# C3), and a hosted request's context used to leave that transaction open on
+# its own session until the response ended. For a short response that is a few
+# milliseconds; for a server-sent stream it is the life of the client's
+# connection. The stream's own poller is a second connection on the same
+# organization file, so it waited on the write lock its own request was
+# holding, gave up after the busy timeout, and the ``200`` that was already
+# sent was followed by no frame at all (measured on the 2026-12-23 release:
+# ``database is locked`` at ``routes.py``'s ``frames``). A concurrent request's
+# ``ensure_organization`` failed the same way, which is the one ``500`` on
+# ``GET /sources`` in the same journal.
+#
+# The stream is observed through a real socket, because the in-process test
+# client buffers the whole response before its caller sees anything — and the
+# defect is exactly what the *open* stream holds. So these tests serve the same
+# hosted app with uvicorn on a loopback port the kernel chose, read the stream
+# on a thread, and ask the questions while it is open.
+# --------------------------------------------------------------------------- #
+
+
+@contextlib.contextmanager
+def _served(hosted: HostedHarness) -> Iterator[int]:
+    """The hosted app on a real loopback port, for as long as the block runs."""
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.bind(("127.0.0.1", 0))
+    port = int(probe.getsockname()[1])
+    probe.close()
+    server = uvicorn.Server(
+        uvicorn.Config(hosted.client.app, host="127.0.0.1", port=port, log_level="warning")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10.0
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.started, "the uvicorn server did not start"
+    try:
+        yield port
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10.0)
+
+
+class _OpenStream:
+    """``GET /events/stream?follow=true`` on a thread, and its first frame."""
+
+    def __init__(self, port: int, session: str) -> None:
+        import threading
+
+        self.port = port
+        self.session = session
+        self.lines: list[str] = []
+        self.failure: list[BaseException] = []
+        self.first_frame = threading.Event()
+        self.head = threading.Event()
+        self._thread = threading.Thread(target=self._read, daemon=True)
+
+    def _read(self) -> None:
+        import urllib.request
+
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/events/stream?after_seq=0&follow=true&poll_seconds=0.05",
+            headers={
+                "Authorization": f"Bearer {self._service_token}",
+                "X-Labcairn-Session": self.session,
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=10.0) as response:
+                assert response.status == 200
+                self.head.set()
+                for raw in response:
+                    line = raw.decode("utf-8").strip()
+                    if line:
+                        self.lines.append(line)
+                        self.first_frame.set()
+                        break
+        except BaseException as error:
+            self.failure.append(error)
+
+    def start(self, service_token: str) -> None:
+        self._service_token = service_token
+        self._thread.start()
+
+    def finish(self) -> None:
+        self._thread.join(timeout=5.0)
+        if self.failure:
+            raise self.failure[0]
+
+
+def test_the_event_stream_holds_no_store_transaction_while_it_is_open(
+    hosted: HostedHarness,
+) -> None:
+    """A separate connection can take the write lock while the stream is open.
+
+    The probe is the one the defect was: a connection on the same organization
+    file asks for the write lock with a short busy timeout. A request context
+    that is still inside ``BEGIN IMMEDIATE`` refuses it; one that ended its
+    transaction lets it through. The stream must also deliver its first frame.
+    """
+    import sqlite3
+    import time
+
+    with _served(hosted) as port:
+        stream = _OpenStream(port, hosted.first.session)
+        stream.start(hosted.service_token)
+        try:
+            assert stream.head.wait(timeout=5.0), (
+                "the stream's response head did not arrive; the query cannot "
+                "be asked of a request that never started"
+            )
+            probe = sqlite3.connect(
+                hosted.stores.store_path(hosted.first.organization_id), timeout=1.0
+            )
+            try:
+                started = time.monotonic()
+                try:
+                    probe.execute("BEGIN IMMEDIATE")
+                    probe.rollback()
+                except sqlite3.OperationalError as error:
+                    raise AssertionError(
+                        "the open stream's request context left a BEGIN IMMEDIATE "
+                        f"on the organization store: {error}"
+                    ) from error
+                assert time.monotonic() - started < 1.0, (
+                    "the write lock was only available after the busy timeout"
+                )
+            finally:
+                probe.close()
+            assert stream.first_frame.wait(timeout=5.0), (
+                "the stream sent no frame within five seconds; an open stream "
+                "that is silent is the defect this test exists for"
+            )
+        finally:
+            stream.finish()
+
+
+def test_a_read_and_a_write_answer_while_the_event_stream_is_open(
+    hosted: HostedHarness,
+) -> None:
+    """The service answers a read and a write while the stream is open.
+
+    ``GET /sources`` is the path that answered ``500`` once on the release
+    (``ensure_organization`` at ``request_context.py``'s context), and
+    ``POST /conversations`` is a write. Both must answer, and the stream must
+    have delivered a frame.
+    """
+    import json
+    import urllib.error
+    import urllib.request
+
+    headers = {
+        "Authorization": f"Bearer {hosted.service_token}",
+        "X-Labcairn-Session": hosted.first.session,
+    }
+
+    def ask(method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
+        sent = dict(headers)
+        if body is not None:
+            sent["Content-Type"] = "application/json"
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}{path}", method=method, headers=sent, data=body
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=10.0) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as refused:
+            return refused.code, refused.read()
+
+    with _served(hosted) as port:
+        stream = _OpenStream(port, hosted.first.session)
+        stream.start(hosted.service_token)
+        try:
+            assert stream.first_frame.wait(timeout=5.0), (
+                "the stream sent no frame within five seconds; an open stream "
+                "that is silent is the defect this test exists for"
+            )
+            status, payload = ask("GET", "/sources")
+            assert status == 200, payload[:300]
+            status, payload = ask(
+                "POST",
+                "/conversations",
+                json.dumps(
+                    {"project_id": hosted.first.project_id, "title": "while the stream is open"}
+                ).encode("utf-8"),
+            )
+            assert status == 201, payload[:300]
+        finally:
+            stream.finish()
