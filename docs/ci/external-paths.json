@@ -2672,6 +2672,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/p2-rule-reuse-ablation-2026-12-24",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/p2-rule-reuse-ablation-rerun-2026-12-24.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/p3-closeout-pack",
       "expectation": "present",
       "kind": "material",
