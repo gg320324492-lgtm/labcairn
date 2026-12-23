@@ -103,4 +103,4 @@ all-failed run exit zero turned the all-failed witness red. The probe's shard
 cost entry was recorded as 0.0 until a CI runner measured it: run 50851140333
 re-measured it at 2.72 s on Ubuntu and 5.37 s on Windows (anchored at
 `0c586e27a484e229ee19ec8fc18b67e646c40730`), and run 50864705383 again at
-2.76 s and 5.23 s (anchored at `876178f5`).
+2.76 s and 5.23 s (anchored at `876178f5416b844fd95cf36e7a4c41758d12bbd7`).
