@@ -67,16 +67,17 @@ describe('changes', () => {
     expect(sessionToken()).toBe(FAKE_TOKEN)
   })
 
-  it('asks the browser for no cookie, so that none can be sent', async () => {
+  it('asks the browser for the same-origin session cookie and no other origin', async () => {
     await client.post(`/approvals/${APPROVAL_ID}/grant`)
 
     const request = fake.requests.find((entry) => entry.method === 'POST')
     expect(request).toBeDefined()
     // The setting, not the effect. The page and the API share an origin in
-    // production, so a request that said `include` would carry whatever
-    // cookie the origin happened to hold — and a request that carries no
-    // cookie header today would still not show that.
-    expect(request?.credentials).toBe('omit')
+    // production, so `same-origin` sends the account session cookie the
+    // service set as `HttpOnly`; `include` would also send this origin's
+    // cookie to a host named in a path. A stubbed `fetch` cannot see a real
+    // cookie, which is why the setting is the thing observed here.
+    expect(request?.credentials).toBe('same-origin')
     expect(request?.headers['cookie']).toBeUndefined()
   })
 
@@ -85,6 +86,55 @@ describe('changes', () => {
 
     const request = fake.requests.find((entry) => entry.method === 'POST')
     expect(request?.referrerPolicy).toBe('no-referrer')
+  })
+})
+
+describe('hosted authentication', () => {
+  /**
+   * A stub for the hosted service's account requirement, as far as a stubbed
+   * `fetch` can see it: a request that did not ask for same-origin
+   * credentials arrives without the `HttpOnly` session cookie and is
+   * answered 401 `session_missing`, the way `request_context` answers when
+   * no account session was presented. `/session` is the service's own token
+   * and is left open.
+   */
+  function hostedFetch(api: FakeApi): typeof fetch {
+    return async (input, init) => {
+      if (urlOf(input) !== '/session' && init?.credentials !== 'same-origin') {
+        return new Response(
+          JSON.stringify({ reason: 'session_missing', detail: 'no account session was presented' }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return api.fetch(input, init)
+    }
+  }
+
+  it('reads /tasks in a signed-in session instead of being refused as session_missing', async () => {
+    vi.stubGlobal('fetch', hostedFetch(fake))
+
+    const tasks = await client.get<unknown[]>('/tasks')
+
+    expect(Array.isArray(tasks)).toBe(true)
+    const read = fake.requests.find((entry) => entry.url === '/tasks')
+    expect(read?.credentials).toBe('same-origin')
+    // The person's session is the cookie; the service token stays off reads.
+    expect(read?.headers['authorization']).toBeUndefined()
+  })
+
+  it('carries the same-origin setting on the event stream and on changes', async () => {
+    vi.stubGlobal('fetch', hostedFetch(fake))
+
+    const stream = await client.stream('/events/stream')
+    expect(stream.status).toBe(200)
+    await stream.body?.cancel()
+    await client.post(`/approvals/${APPROVAL_ID}/grant`)
+
+    for (const request of fake.requests) {
+      expect(request.credentials).toBe('same-origin')
+    }
+    const change = fake.requests.find((entry) => entry.method === 'POST')
+    expect(change?.headers['authorization']).toBe(`Bearer ${FAKE_TOKEN}`)
   })
 })
 
