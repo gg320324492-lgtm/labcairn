@@ -590,6 +590,42 @@ def test_asking_writes_the_question_down_and_spends_nothing(loop: Loop) -> None:
     )
 
 
+def test_the_prompt_asks_for_one_json_object_with_the_guidance_value_rules(loop: Loop) -> None:
+    """The decoder reads one JSON object, and the prompt now says so.
+
+    Witness for the P2 run's amendment (2026-12-22): a live model answered
+    the guidance prompt in Markdown/YAML because the prompt never asked for
+    JSON, and the answer was refused ``model_answer_empty``. The prompt asks
+    for one JSON object and names the guidance value rules; a request
+    without the guidance role carries no guidance value rules.
+    """
+    ticket = request_role_run(
+        loop.context,
+        _request(loop, roles=("trajectory", "guidance"), rule_id=loop.rule_id),
+        plan=_plan(),
+        expires_at=EXPIRES,
+        now=MOMENT,
+    )
+    assert "single JSON object and nothing else" in ticket.prompt
+    assert "no code fence" in ticket.prompt
+    assert "Value rules for guidance:" in ticket.prompt
+    assert "issue_type: one of" in ticket.prompt
+    assert "severity: one of minor, moderate, major" in ticket.prompt
+    assert "uncertainty_kind: one of low, moderate, high, abstention" in ticket.prompt
+    assert "claims: a JSON array of objects" in ticket.prompt
+    assert "style_notes: a JSON array of strings" in ticket.prompt
+
+    trajectory_only = request_role_run(
+        loop.context,
+        _request(loop, roles=("trajectory",)),
+        plan=_plan(),
+        expires_at=EXPIRES,
+        now=MOMENT,
+    )
+    assert "single JSON object and nothing else" in trajectory_only.prompt
+    assert "Value rules for guidance:" not in trajectory_only.prompt
+
+
 def test_the_run_spends_the_consent_once_and_records_the_call(loop: Loop) -> None:
     """The run spends the approval, records the exchange, and cannot spend it twice."""
     ticket = request_role_run(
