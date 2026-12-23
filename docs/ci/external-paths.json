@@ -2559,6 +2559,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/p1-blind-ratings-2026-12-24.md",
         "docs/acceptance/p1-revision-trial-kits-2026-12-22.md"
       ]
     },
