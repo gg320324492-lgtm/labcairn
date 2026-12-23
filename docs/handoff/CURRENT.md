@@ -1,6 +1,116 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-23 (the P2 ablation run ended void, D1 was fixed and witnessed, the authenticated re-walk found N1/N2 and the SQLite lock-contention fix landed, and the shard costs were re-measured on PR #356's tree) — the handoff is current through #356
+
+- **The P2 rule-reuse ablation ran and ended void**
+  (2026-12-22 run and ratings, closeout 2026-12-23, PR #355 -> `7f214d2d`;
+  record `docs/acceptance/p2-rule-reuse-ablation-run-2026-12-23.md`): the frozen
+  protocol's run went through every pre-registered stage and voided at the
+  witness check of section 6 — both raters labelled the planted W2 witness
+  item `rule_application` = `no` where its by-construction label is `yes`, and
+  under section 6 a witness settling opposite its label voids the trial. C1-C4
+  were not assessed and no claim is made. The record states what was frozen
+  (source store digest `1dc74a7e…`, revision `0035` -> `0047`), the two
+  owner-approved deviations, the 68 role runs, the blind kit and the ratings.
+- **The role loop's prompt now asks for a single JSON object, with a witness**
+  (PR #355 -> `7f214d2d`): the guidance prompt listed the fields to answer with
+  but never asked for JSON while the CLI decodes only a JSON object, so a live
+  run through the Magpie gateway answered in Markdown/YAML and was refused
+  `model_answer_empty`. The prompt now asks for one JSON object and states the
+  guidance value rules; `tests/test_roles_run.py` carries the witness that fails
+  under the old prompt (the amendment `9d515cd0` had changed the prompt with no
+  test of its own).
+- **D1 was fixed and witnessed: the hosted workbench sends the same-origin
+  cookie** (PR #355 -> `7f214d2d`; record
+  `docs/acceptance/hosted-workbench-reads-carry-session-2026-12-22.md`): the
+  workbench client sent `credentials: 'omit'`, so revision-frame reads arrived
+  without the `HttpOnly` session cookie and fell back to sample fixture data
+  (the defect D1 of the 2026-12-22 walk). `web/src/api/client.ts` now sends
+  same-origin credentials as the account client does, and
+  `web/src/api/client.test.ts` carries a hosted-authentication witness that
+  fails under the old setting.
+- **The authenticated UI re-walk holds the D1 witness and records N1 and N2**
+  (2026-12-23, PR #356 -> `e2426184`; record
+  `docs/acceptance/ui-authenticated-rewalk-2026-12-23.md`, read against
+  release `7f214d2d` on `labcairn.mnb-lab.cn`): signed in as the
+  organization's owner and entering the `yangci` project, the revision frame
+  rendered the organization's own round `proj-pilot-2 / ver-pilot2-yangci`
+  (25 opinions, 130 manuscript paragraphs) with **zero `401` responses after
+  sign-in**, no sample-data banner, and the desk's live-data note naming that
+  round; every read of the §6 list answered `200` (`/tasks` 2, `/sources` 196
+  bound sources, `/review/rounds` 106, the round's opinions 25 all pending,
+  the manuscript 130 paragraphs with its `sha256`). The re-walk found two new
+  observations: **N1** the events panel's stream answers `200
+  text/event-stream` and delivers no events (the journal records
+  `database is locked` at `routes.py:1166` in `frames`, 23 times on 12-23 and
+  twice on 12-22, although `GET /events` answers the events), and **N2** one
+  `GET /sources` answered `500` once (`database is locked` at
+  `request_context.py:95` in `context` / `ensure_organization`).
+- **The SQLite lock-contention fix landed: a hosted request ends its read
+  transaction before its response** (PR #356 -> `e2426184`; record
+  `docs/acceptance/sqlite-lock-event-stream-2026-12-23.md`): a hosted
+  request's context opened the organization store, called
+  `ensure_organization` and `current_task`, and yielded with that transaction
+  still live; every transaction on the hosted engine begins `BEGIN IMMEDIATE`
+  (ADR-0003 C3), so the request held SQLite's write lock until its response
+  ended — for `GET /events/stream` the response ends at the client
+  disconnect, so the stream's own poller waited on its own request's lock,
+  hit the 10 s busy timeout, and left the `200` it had already sent followed
+  by no frame; a concurrent `GET /sources` failed the same way. `src/labcairn/api/request_context.py`
+  now ends the context's transaction before yielding; the two new tests in
+  `tests/test_hosted_isolation.py` (202 lines, with the real-socket setup)
+  witness it — one asserts the open stream's request context leaves no
+  `BEGIN IMMEDIATE` on the store. **Nothing here was verified against the live
+  service after the fix** — §6 of the record leaves that to a re-measurement
+  after deployment.
+- **The shard costs were re-measured after PR #356**
+  (2026-12-23, PR #356 -> `e2426184`): `python .github/remeasure_shards.py
+  51329094398` read per-file seconds from the python workflow of PR #356's
+  branch head (run 51329094398, whose tree the squash merge reproduces) and
+  wrote the costs with `measured_at = 876178f5416b844fd95cf36e7a4c41758d12bbd7`.
+  Over the five offline classes the totals read 1790.1 s (about 29.8 min) on
+  ubuntu-latest and 3869.0 s (about 64.5 min) on windows-latest; the movement
+  against the previous round is +0.2% Ubuntu and -9.1% Windows, below the
+  drift check's threshold, and the tree accounts for about 0% of either. The
+  current pull-request wall clock is set by the slowest shard: about 483.7 s
+  on Windows (8.1 min) and 223.8 s on Ubuntu, over eight shards per platform.
+  The same figures are carried into `.github/CI.md`, the workflow's narration
+  and evaluation comment, and the cost lines of the instrument records
+  (`load-restart-drill-instruments-2026-12-22.md`,
+  `tenant-probe-instrument-2026-12-21.md`, `uptime-probe-instrument-2026-12-21.md`).
+- **What the 2026-12-22 batch carried, for the record's completeness**
+  (PR #354 -> `e11d61a2`, landed before this entry's window): the P1 blind
+  rating kits and degraded-arm witness sheet were built outside the tree from
+  the 2026-12-22 apply round (`p1-revision-trial-kits-2026-12-22.md`, no rating
+  collected); the P2 ablation protocol was frozen before any run
+  (`p2-rule-reuse-ablation-protocol-2026-12-22.md`); the P3a live
+  cross-tenant probe ran against release `70d1a47a` — of 16 planned probes 14
+  were exercised and all 14 were refused as designed, 0 crossed, 0
+  unexpected, 2 not exercised (`tenant-probe-live-run-2026-12-22.md`); the P3b
+  load and restart drill ran once — a 300-second two-organization read-only
+  window with one `systemctl restart` mid-window, success rate 0.7636,
+  p50/p95 67.253 ms / 253.833 ms over 3,098 samples, and one observation
+  below the design expectation: the restart produced 66.28 s of unavailability
+  because the restarted service refused to bind the port nine times
+  (`Address already in use`), which the port TIME_WAIT fix in
+  `src/labcairn/cli/commands.py` and its `tests/test_service_launch.py`
+  witness answer (`load-restart-drill-2026-12-22.md`); the P3c uptime
+  observation window opened on 2026-12-22 (`uptime-window-start-2026-12-22.md`,
+  7 days, no availability figure claimed yet); the first authenticated UI
+  walk found defect D1 (`ui-authenticated-walk-2026-12-22.md`); and the G6
+  record gained its dated pointer — the organization's workspace holds all
+  197 `materials/` files (1,701,826,478 bytes), and every `sources` row's
+  recorded size and sha256 equals the file's
+  (`hosted-deployment-g6-adopted-2026-12-17.md`).
+- **Deployment.** The hosted service was deployed at `e2426184` after
+  `7f214d2d`. This card did not read the server, so the journal reading the
+  SQLite-lock record's §6 asks for (`journalctl -u labcairn --since <deploy
+  time> | grep -c "database is locked"` should be `0`) is **not measured
+  here**; the actual readings live on the ECS and belong to the record that
+  carries them.
+
+
 ## 2026-12-22 (the P3b load-drill and store-integrity instruments landed, the shard costs were re-measured on PR #352's tree, and the P1 apply round re-ran on the hosted service) — the handoff is current through #353
 
 - **The P3b load and restart drill instruments are in the tree**
