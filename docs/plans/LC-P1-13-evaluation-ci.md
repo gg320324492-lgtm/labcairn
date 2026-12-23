@@ -123,32 +123,32 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `f3792e6517d3492ba84356cad30cda618338a0a2` (run 50864705383, the
-branch head of PR #352, whose tree the squash merge reproduces).
+anchored at `876178f5` (run 51329094398, the
+branch head of PR #356, whose tree the squash merge reproduces).
 Summed over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 145.4 s | 469.0 s | 131.1 s | 724.3 s | 316.0 s | **1785.8 s ≈ 29.8 min** |
-| windows-latest | 211.0 s | 1822.6 s | 302.3 s | 1289.3 s | 631.8 s | **4257.0 s ≈ 71.0 min** |
-**This table was re-measured on 2026-12-22 from run 50864705383**, the
-python workflow of PR #352's branch head (whose tree the squash merge
-`f3792e65` reproduces — the commit this table sits on): the costs belong to the tree
+| ubuntu-latest | 137.3 s | 519.1 s | 117.2 s | 704.3 s | 312.3 s | **1790.1 s ≈ 29.8 min** |
+| windows-latest | 193.6 s | 1725.6 s | 171.8 s | 1163.8 s | 614.3 s | **3869.0 s ≈ 64.5 min** |
+**This table was re-measured on 2026-12-23 from run 51329094398**, the
+python workflow of PR #356's branch head (whose tree the squash merge
+reproduces — the commit this table sits on): the costs belong to the tree
 that carries them, and the evaluation's figures are read from that run's own
 `--durations=0` sections. Every figure above comes from that run's own
 `--durations=0` sections.
 
 **The movement against the previous round is below the drift check's
-threshold.** Totals moved +38.1 s (+2.2%) on Ubuntu (median ratio 1.020 over
-155 common files) and +169.0 s (+4.1%) on Windows (median 1.078 over 204);
+threshold.** Totals moved +4.3 s (+0.2%) on Ubuntu (median ratio 0.984 over
+299 common files) and -388.0 s (-9.1%) on Windows (median 0.975 over 299);
 the tree accounts for about 0% of either, and the drift check said nothing
 because neither the total nor the breadth crossed its limit. What movement
 there is sits on files the tree never touched and moves together — the
 runner's shape rather than the tree's. These costs are the runner's reading
 of this tree, not a figure that will reproduce on a different host.
 
-The current pull-request wall clock is set by the slowest shard: about 532.1 s
-on Windows (8.9 min) and 223.2 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 483.7 s
+on Windows (8.1 min) and 223.8 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
@@ -156,7 +156,7 @@ the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
 bottleneck at about 29.8 minutes — roughly a twenty-six-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 71.0 minutes, which is not a
+shard jobs. On Windows it would be about 64.5 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable
