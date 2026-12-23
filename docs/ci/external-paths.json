@@ -4231,6 +4231,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/sqlite-lock-repro",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/sqlite-lock-event-stream-2026-12-23.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/stash-inventory-2026-11-16.md",
       "expectation": "present",
       "kind": "material",
