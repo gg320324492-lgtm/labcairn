@@ -1215,9 +1215,34 @@ def _the_prompt(
         if rule.counterexamples:
             lines.append("the cases against that rule:")
             lines.extend(f"  - {item}" for item in rule.counterexamples)
-    lines.extend(["", "Answer with one part per role, and only those parts:"])
+    lines.extend(
+        [
+            "",
+            "Answer with a single JSON object and nothing else: no prose before or"
+            " after it, no code fence. Its top-level keys are exactly the role ids"
+            " named above, each mapping to an object carrying that role's fields:",
+        ]
+    )
     for contract in contracts:
         lines.append(f"- {contract.role_id}: {_the_part(contract.role_id)}")
+    if any(contract.role_id == "guidance" for contract in contracts):
+        from labcairn.papers.labels import ISSUE_LABELS
+
+        lines.extend(
+            [
+                "",
+                "Value rules for guidance:",
+                f"- issue_type: one of {', '.join(sorted(ISSUE_LABELS))}",
+                "- severity: one of minor, moderate, major",
+                "- uncertainty_kind: one of low, moderate, high, abstention",
+                "- claims: a JSON array of objects, each with text and kind (one of"
+                " scientific, advisor, reference); a scientific or reference claim"
+                " needs evidence_ref equal to 'chain:<issue key>'; an advisor claim"
+                " needs issue_key (the issue key above) and advisor_quote copied"
+                " verbatim from the advisor's comment; use [] when there are none",
+                "- style_notes: a JSON array of strings; use [] when there are none",
+            ]
+        )
     return "\n".join(lines)
 
 

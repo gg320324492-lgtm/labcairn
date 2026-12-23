@@ -9,13 +9,12 @@
  * nonexistent id gets — because the service's read is scoped to the session.
  *
  * **Why these requests do not go through the workbench's own client.** The
- * workbench client presents the service token and *no cookie*, on purpose:
- * the workbench's reads are the local workspace's own. The Skills routes are
- * the first ones that act for a signed-in person, so they carry the person's
- * session — an `HttpOnly` cookie the page cannot read and therefore cannot
- * put in a header — and a change presents the service token as well. The
- * account client already sends exactly those two credentials, so this module
- * hands it the request and reads the answer itself: the API's refusals are
+ * Skills routes act for a signed-in person wherever they are called, so they
+ * carry the person's session — an `HttpOnly` cookie the page cannot read and
+ * therefore cannot put in a header — and a change presents the service token
+ * as well. The account client already sends exactly those two credentials, so
+ * this module hands it the request and reads the answer itself: the API's
+ * refusals are
  * `{reason, message}` and the account service's are `{reason, detail}`, and
  * a caller here branches on the reason and quotes the sentence whichever
  * field it arrived in.

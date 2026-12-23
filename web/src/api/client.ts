@@ -16,6 +16,17 @@
  * because the service asks for the token only on a change. The token never
  * reaches a URL, and it never leaves this module except as that header.
  *
+ * **The person's session is the browser's same-origin cookie.** In a hosted
+ * deployment every route that reads an organization's workspace — reads and
+ * changes alike — requires the signed-in account's session, which the service
+ * sets as an `HttpOnly`, `SameSite=Strict` cookie. The page cannot read it
+ * and does not need to: every request asks the browser to send the cookies
+ * of this origin (`credentials: 'same-origin'`), exactly as the account
+ * client does, so both credentials travel together. A local service sets no
+ * such cookie, and `same-origin` sends none there. It is never `include`:
+ * a request to another origin, which the relative-path guard refuses before
+ * it is sent, must not carry this origin's cookie.
+ *
  * **The session response never reaches a caller.** ``GET /session`` is the
  * one response that carries the token, so reading it is not a public method:
  * :meth:`LabCairnClient.sessionPath` asks for it, keeps the token in the
@@ -268,10 +279,12 @@ export class LabCairnClient {
     const init: RequestInit = {
       method,
       headers,
-      // No cookies. The service's session is the header token, and a cookie
-      // the browser happened to carry would be a credential this page did
-      // not mean to present.
-      credentials: 'omit',
+      // The service token travels in the header above; the person's session
+      // is an HttpOnly cookie the page cannot read, so the browser is asked
+      // to send the same-origin cookies with every request. In a hosted
+      // deployment a read without it is answered 401 session_missing. The
+      // path guard above has already refused any other origin.
+      credentials: 'same-origin',
       // The page's own address is not something to leak either.
       referrerPolicy: 'no-referrer',
     }
