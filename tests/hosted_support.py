@@ -16,6 +16,7 @@ from labcairn.accounts.mail import CapturingMailer
 from labcairn.accounts.service import ACCOUNT_SESSION_HEADER
 from labcairn.api.app import create_app
 from labcairn.application.context import ApplicationContext
+from labcairn.application.events import StoreEventSource
 from labcairn.application.home import start_conversation
 from labcairn.application.papers import ProjectRequest, record_project
 from labcairn.application.tasks import create_task
@@ -192,6 +193,7 @@ def hosted(tmp_path: Path, env: StoreEnv) -> Iterator[HostedHarness]:
         accounts_clock=lambda: datetime(2026, 12, 12, 9, 0, tzinfo=UTC),
         networking=configuration,
         hosted_stores=stores,
+        event_source=StoreEventSource(),
     )
     with TestClient(app) as client:
         harness = HostedHarness(client, env, stores, mailer)

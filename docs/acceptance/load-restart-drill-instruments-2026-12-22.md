@@ -129,8 +129,8 @@ Both files are registered in `.github/ci-shards.json` for both platforms in
 the shard that holds `tests/test_uptime_probe.py`, and in
 `tests/evaluation/manifest.py` as repository-gate witnesses. They landed with
 a `0.0` placeholder cost; run 50864705383 then measured them: `test_load_drill.py`
-at 2.64 s on Ubuntu and 8.0 s on Windows, `test_store_integrity.py` at 0.43 s
-and 1.28 s (anchored at `f3792e6517d3492ba84356cad30cda618338a0a2`).
+at 4.01 s on Ubuntu and 9.99 s on Windows, `test_store_integrity.py` at 0.51 s
+and 1.13 s (anchored at `876178f5416b844fd95cf36e7a4c41758d12bbd7`).
 
 ## 3. Commands a later drill run would use
 

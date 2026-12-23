@@ -96,6 +96,21 @@ def context(request: Request) -> Iterator[ApplicationContext]:
             workspace_root = stores.workspace_root(identity.organization_id)
             write_hosted_policy(workspace_root)
             task_id = stores.current_task(identity.organization_id, forked)
+            # **The context's own read is finished before the response is
+            # handed over.** Every transaction on this engine opens with
+            # ``BEGIN IMMEDIATE`` (ADR-0003 C3), so a session left inside one
+            # holds SQLite's *write* lock. This dependency lives until the
+            # response ends — and for ``GET /events/stream`` that is the life
+            # of the client's connection, not a few milliseconds. The stream's
+            # own poller is a second connection on the same organization file
+            # and would then wait on the write lock its own request holds, give
+            # up after the busy timeout, and leave the 200 it already sent
+            # followed by no frame at all; a concurrent request's
+            # ``ensure_organization`` would fail the same way. ``ensure_organization``
+            # commits when it inserts, and ``current_task`` only reads, so
+            # ending the transaction here keeps the write and only releases
+            # the lock.
+            forked.session.rollback()
             resolved = replace(
                 base,
                 store=forked,
