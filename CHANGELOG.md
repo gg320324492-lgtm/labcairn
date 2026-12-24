@@ -3,9 +3,11 @@
 **Format:** [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ·
 **Versioning:** the package declares `0.1.0` in `pyproject.toml`.
 
-**No tag has been cut and no release has been published.** Everything below
-is **unreleased**. LabCairn original code is granted under MIT by the root
-[`LICENSE`](LICENSE) file; third-party terms are in `NOTICE`. See the
+**Version `v0.2.0` was released on 2026-12-24 at `1cd3daef`** (structured
+record [`docs/releases/v0.2.0.json`](docs/releases/v0.2.0.json)); the earlier
+entries below are the history leading up to it. LabCairn original code is
+granted under MIT by the root [`LICENSE`](LICENSE) file; third-party terms are
+in `NOTICE`. See the
 [licence status](docs/RELEASE-NOTES.md#4-licence-and-security-status).
 
 The changelog is organised by **gate**, because the gates are how this

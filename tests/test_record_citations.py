@@ -533,6 +533,27 @@ COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY: Final[str] = (
     "they stood is kept outside the repository."
 )
 
+#: A commit on a batch or card branch deleted after a squash merge in
+#: December 2026. Its content is in main under the squash commit, but the
+#: squash rewrote the id and the branch's deletion left it in no branch's
+#: history. The acceptance records name these ids to say what was measured
+#: where; this declaration says they are no longer resolvable in the tree,
+#: while the objects themselves remain in the repository's object store.
+COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_DECEMBER_SQUASH_BATCHES: Final[str] = (
+    "A commit on a branch deleted after a December 2026 squash merge. Its "
+    "content is in main under the squash commit, and the id itself is in no "
+    "branch's history because the squash rewrote it away; the record names it "
+    "to say what was measured where."
+)
+
+#: The ids this reason covers.
+_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_DECEMBER_SQUASH_BATCHES: Final[tuple[str, ...]] = (
+    "2f5493318fe0c3ee2577be08060fb69ca0ce3837",
+    "5ca0c861849b1cdf3916985e3044b397d999422c",
+    "86694c375eb94bf85e440af895c7efab48422c90",
+    "9d515cd0e797cf1e36e3ed4d2ebcffae10302c8b",
+)
+
 #: The ids this reason covers.
 _ABSENT_COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY: Final[tuple[str, ...]] = (
     "012cae0bb470c76ba4885823d6d209c745637edd",
@@ -674,6 +695,10 @@ ABSENCES: Final[tuple[Absence, ...]] = (
     *_absent(
         COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY,
         *_ABSENT_COMMIT_ON_A_BRANCH_DELETED_WHEN_THE_TREE_BECAME_MAIN_ONLY,
+    ),
+    *_absent(
+        COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_DECEMBER_SQUASH_BATCHES,
+        *_ABSENT_COMMIT_ON_A_DELETED_BRANCH_AFTER_THE_DECEMBER_SQUASH_BATCHES,
     ),
 )
 
