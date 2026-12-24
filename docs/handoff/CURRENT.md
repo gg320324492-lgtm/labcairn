@@ -1,6 +1,82 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-24 (N1 was re-checked on the live release and the P1 blind trial closed negative, the P3c uptime window was read mid-window, the P2 v2 rerun settled negative, the G3 offsite endpoint is still missing, and the dedicated backup partition was measured on the ECS) — the handoff is current through #360
+
+**Current `main` is `57c83a19` (#360).**
+
+- **The event stream was re-checked on the deployed release: N1's witness holds**
+  (2026-12-24 00:16–00:38 CST, PR #357 -> `02d759d5`; record
+  `docs/acceptance/event-stream-live-recheck-2026-12-23.md`): signed in against
+  `https://labcairn.mnb-lab.cn` on release `e2426184`, the followed stream
+  `GET /events/stream?after_seq=0&follow=true` answered `200 text/event-stream`
+  and delivered **21 frames carrying 10,232 events** over a **12.0 s** window
+  (4,241,290 bytes; first frame at 624 ms; cursor `500, 1000, … 10232`), 18
+  concurrent read-only peer requests all answered `200`, and the journal
+  carried zero `database is locked` lines since the restart. The events tab
+  read the live branch at `#10232`. The record lists what it did **not**
+  verify: a stream that receives a fresh event while open, two simultaneous
+  readers, a mid-frame disconnect, and a limit above the default.
+- **The P1 blind-rating trial closed: proposition 1 is not accepted**
+  (PR #357 -> `02d759d5`; records
+  `docs/acceptance/p1-blind-ratings-2026-12-24.md` and
+  `docs/acceptance/p1-blind-ratings-closeout-2026-12-24.md`): the three rater
+  cards returned all five sheets of kit `p1-kit-2026-12-22` on 2026-12-24, all
+  validated (digest changed, no arm key, every rating present, domain check),
+  and the degraded-arm witness held. Paired sign tests on the four ordinal
+  dimensions came back **2-0 toward product** but are not significant at
+  `MIN_PAIRS=10`, so criterion 1 fails; criteria 2 (coverage floor, zero new
+  defects) and 3 hold. This is a negative result reported with its numbers,
+  not a voided trial.
+- **The shard costs were re-anchored to PR #356's squash commit**
+  (PR #357 -> `02d759d5`): the per-file costs measured on the PR branch head
+  are unchanged, but the anchor has to be a commit `main` grew out of, so the
+  documented anchors now name `e2426184`; `.github/CI.md` and
+  `.github/ci-shards.json` were updated.
+- **The P3c uptime window was read mid-window; the window is still open**
+  (PR #358 -> `e6e76f3e`; record `docs/acceptance/uptime-window-2026-12-29.md`):
+  the window opened `2026-12-22T01:33:26Z` and ends `2026-12-29T01:33:26Z`
+  (10,080 ticks at 60 s). At the read of `2026-12-23T17:14:26Z`, **2,382 of
+  10,080 ticks** had been attempted and **2,381 succeeded** (99.958% of the
+  observed span, not of the window); the single failed tick was a `502` at
+  `2026-12-22T04:53:26Z` inside the P3b restart drill's 66.28 s outage.
+  Deployments `70d1a47a -> 7f214d2d -> e2426184` each restarted
+  `labcairn.service` with no failed tick recorded at either. **This is not the
+  closing record** — the closing record is due after `2026-12-29T01:33:26Z`
+  from the summary file and the complete log.
+- **The P2 rule-reuse ablation v2 rerun settled negative**
+  (2026-12-24, PR #359 -> `a29fcc38`; records
+  `docs/acceptance/p2-rule-reuse-ablation-protocol-v2-2026-12-24.md` and
+  `docs/acceptance/p2-rule-reuse-ablation-rerun-2026-12-24.md`): the existing
+  56 cards were re-scored under the v2 protocol and all three witnesses hold
+  (W2 settled `rule_application` = `yes`, matching its by-construction label),
+  so the trial is **settled, not void**. **C1 and C4 fail, C2 and C3 hold**:
+  all 28 pairs tied on the primary dimension, so C1 is not significant, and
+  the with-rule arm applied the rule to **13 of 14** out-of-condition paired
+  cases against a ceiling of 1. The proposition's reuse claim is not accepted
+  for this trial.
+- **The G3 offsite consultation was held; the endpoint is still not supplied**
+  (PR #359 -> `a29fcc38`; record
+  `docs/acceptance/hosted-deployment-g3-offsite-consultation-2026-12-24.md`):
+  the owner supplied the tool (`rsync` over SSH) and dated full-drill
+  production authorization for ECS `MNBS`, but the target endpoint, encryption
+  specifics and retention values were not supplied. With no endpoint there is
+  no target to configure, so the offsite leg of G3 remains blocked awaiting
+  owner-supplied inputs; nothing was installed and no SSH session was opened.
+- **A dedicated backup partition was created on the same ECS instance**
+  (PR #360 -> `57c83a19`; record
+  `docs/acceptance/hosted-backup-dedicated-partition-2026-12-24.md`): the
+  disk's 10.0 GiB unallocated tail (`/dev/vda`) was made `/dev/vda4`, formatted
+  ext4 (label `labcairn-backups`) and mounted at `/srv/labcairn/backups`;
+  `labcairn.service`, `labcairn-backup.timer` and the uptime unit stayed
+  active. The 13 GB of nine daily backups did not fit, so the six oldest
+  (`2026-12-16` through `2026-12-21`) were removed and the three most recent
+  plus all one-off backups were kept; `/` holds 21G used of 40G (55%) and the
+  new mount 2.0G used of 9.8G (21%). **This is partition isolation on the same
+  host and the same disk, not an offsite copy**; effective retention is
+  capacity-bound at about five days rather than the script's 30-day rule, and
+  the offsite leg of G3 remains blocked.
+
 ## 2026-12-23 (the P2 ablation run ended void, D1 was fixed and witnessed, the authenticated re-walk found N1/N2 and the SQLite lock-contention fix landed, and the shard costs were re-measured on PR #356's tree) — the handoff is current through #356
 
 - **The P2 rule-reuse ablation ran and ended void**
