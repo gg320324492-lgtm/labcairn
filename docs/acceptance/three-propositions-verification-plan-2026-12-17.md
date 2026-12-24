@@ -350,3 +350,38 @@ a live outage, it is that a *second* workspace created from the default would
 still hit it, which is precisely what proposition 3's second-organization probe is
 meant to exercise. Row 3's other gaps stand unchanged: no second organization, no
 concurrency, no restart under load, no uptime series.
+
+## Dated pointer - 2026-12-24
+
+The table above and the 2026-12-21 pointer are kept as written. All three
+cards have now run; each outcome is a dated record, and proposition 1 and
+proposition 2 were **not accepted**. Nothing here rewrites the earlier table.
+
+- **Proposition 1 - not accepted.** `p1-blind-ratings-closeout-2026-12-24.md`
+  reports the five blind sheets of kit `p1-kit-2026-12-22`: the degraded-arm
+  witness held, criteria 2 and 3 held, but criterion 1 failed (four ordinal
+  dimensions 2-0 toward product, not significant at `MIN_PAIRS=10`).
+- **Proposition 2 - not accepted.** `p2-rule-reuse-ablation-rerun-2026-12-24.md`
+  reports the settled v2 rerun of 56 cards (v1 was void at its W2 witness,
+  recorded in `p2-rule-reuse-ablation-run-2026-12-23.md`): all three witnesses
+  passed, C1 failed (28/28 ties), C2 held (0 vs 0), C3 held (9/9), C4 failed
+  (13/14 out-of-condition misapplications). The rule block makes cards follow
+  the rule but does not gate it on condition.
+- **Proposition 3 - measured, with the uptime window closed early.** The
+  cross-tenant probe (`tenant-probe-live-run-2026-12-22.md`) ran 14 of 16
+  planned probes with 14 refusals, 0 crossings and 0 unexpected outcomes; the
+  load and restart drill (`load-restart-drill-2026-12-22.md`) measured
+  0.7636 success over 300 s, p50 67.253 ms, p95 253.833 ms and a 66.28 s
+  restart outage traced to a `TIME_WAIT` bind refusal, fixed and witnessed in
+  `src/labcairn/cli/commands.py`. The event stream's SQLite write-lock
+  failure found in the authenticated re-walk was fixed and re-checked on the
+  deployed release (`event-stream-live-recheck-2026-12-23.md` and
+  `event-stream-edge-items-2026-12-24.md`). At the owner's decision on
+  2026-12-24, the seven-day uptime window was stopped early at
+  `2026-12-24T08:26:35Z` after 3294 of 10080 ticks; the log-derived closeout
+  (`uptime-window-closeout-2026-12-24.md`) reports 3293/3294 successful ticks
+  (99.970%), p50 26.231 ms, p95 40.339 ms and one failed tick (the 502 inside
+  the P3b restart drill). **No seven-day availability is claimed.** The backup
+  arrangement is a dedicated same-host partition, not offsite
+  (`hosted-backup-dedicated-partition-2026-12-24.md`), so host loss remains
+  uncovered.

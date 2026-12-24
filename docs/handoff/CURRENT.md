@@ -1,6 +1,42 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-24 (P3c was closed early by the owner's decision, the hosted service was declared version v0.2.0, and tag v0.2.0 was cut at 1cd3daef) — the handoff is current through #361 and v0.2.0
+
+**Current `main` is `1cd3daef` (#361); tag `v0.2.0` points at `1cd3daef`.**
+
+- **P3c's uptime window was closed early** (2026-12-24, record
+  `docs/acceptance/uptime-window-closeout-2026-12-24.md`; predecessor
+  `docs/acceptance/uptime-window-2026-12-29.md`): the owner chose to stop the
+  seven-day probe at `2026-12-24T08:26:35Z` so the hosted service could be
+  declared a formal version for personal use. The unit stopped cleanly
+  (`Result=success`, `ExecMainStatus=0`) after **3294 of 10080 scheduled ticks
+  (32.7%)**; it never wrote a summary on exit, so the summary was computed
+  from the complete JSONL log with the probe's own `summarize` function and
+  written to `/srv/labcairn/uptime/uptime-2026-12-22.summary.json`.
+  **Log-derived readings over the observed span:** 3293/3294 successful ticks
+  (**99.970%**), p50 **26.231 ms**, p95 **40.339 ms**, one failed tick (a 502
+  at `2026-12-22T04:53:26Z` inside the P3b restart drill's 66.28 s outage).
+  No seven-day availability is claimed; the 6786 unobserved ticks are not
+  extrapolated. `docs/acceptance/three-propositions-verification-plan-2026-12-17.md`
+  gained a 2026-12-24 dated pointer recording the outcomes of all three
+  propositions (1 and 2 not accepted; 3 measured with early window closeout).
+- **Version v0.2.0 was released** (owner decision via dialog on 2026-12-24):
+  `docs/releases/v0.2.0.json` carries the seven elements measured at `1cd3daef`
+  with an explicit `null` installer digest and its reason (no installer built
+  for this release; the hosted service is the artifact). `docs/RELEASE-NOTES.md`
+  and `CHANGELOG.md` mark the release status while preserving the earlier
+  dated text under supersession markers. The known limits are stated in the
+  record: P1 and P2 not accepted, same-host-only backup, packaged Electron
+  shell and end-to-end native import not verified, and P4-G4's real-trial gate
+  still open.
+- **Four squashed-away commit ids were declared absent**
+  (`tests/test_record_citations.py`): `2f549331`, `5ca0c861`, `86694c37` and
+  `9d515cd0` were named in acceptance records and handoff entries but became
+  unreachable after squash merges and branch deletion. They remain in the
+  object store; the declaration records why a reader of the published tree
+  cannot resolve them, matching the December squash-batch precedents.
+
 ## 2026-12-24 (N1 was re-checked on the live release and the P1 blind trial closed negative, the P3c uptime window was read mid-window, the P2 v2 rerun settled negative, the G3 offsite endpoint is still missing, and the dedicated backup partition was measured on the ECS) — the handoff is current through #360
 
 **Current `main` is `57c83a19` (#360).**

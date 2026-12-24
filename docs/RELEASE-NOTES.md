@@ -1,8 +1,8 @@
 # LabCairn — Release notes
 **Anchors:** 17 — every converted pointer below carries the words it cites.  
-**Version:** 0.1.0 (`pyproject.toml`) · **Status:** unreleased — no tag has
-been cut · **The tree this describes:** the commit `129bb2b` on `main`,
-2026-11-25
+**Version:** 0.2.0 (`docs/releases/v0.2.0.json`) · **Status:** released — tag
+`v0.2.0` at `1cd3daef` on `main`, 2026-12-24 · **The tree this describes:**
+`1cd3daef` on `main`, 2026-12-24; the earlier `129bb2b` snapshot is below.
 
 **Items below dated 2026-11-03 are measured on the branch that has not
 landed** (`docs/debt-closures` at `9097fd7`, pull request #146 open). Their
@@ -23,8 +23,8 @@ not claims about `main` until the merge.
 those documents names its own commit.** A number belongs to the commit it
 was measured at.
 
-**This is an unreleased private preview.** No tag has been cut. LabCairn
-original code is granted under MIT by the root `LICENSE`; see §4 for the
+> **The clause above is a dated snapshot from 2026-11-25, kept as written, and
+> its release status is no longer true.** Tag `v0.2.0` at `1cd3daef` (2026-12-24).
 third-party notices and the remaining owner-side credential. If you are here
 to decide whether LabCairn is worth using, **read §2 first**: it is the
 larger half of this document.
