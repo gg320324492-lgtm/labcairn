@@ -77,6 +77,40 @@ yielding, witnessed in `tests/test_hosted_isolation.py`
 The hosted service is deployed at `e2426184`; the journal reading that
 record's §6 asks for is not measured here.
 
+**Update, 2026-12-25 (through PR #363, `b8076ba9`).** The event stream was
+re-checked on the live release — the followed stream delivered 21 frames
+carrying 10,232 events over 12.0 s with 18 concurrent peer requests all
+answering `200` — and the four edge cases left open were measured read-only
+(two concurrent streams verified; a new event during an open stream not
+verified without writes; client-side mid-frame recovery verified; a
+non-default `limit` caught up contiguously), while the three UI edge items
+closed with the packaged Electron shell and the end-to-end file import not
+verified
+([`event-stream-live-recheck-2026-12-23.md`](acceptance/event-stream-live-recheck-2026-12-23.md),
+[`event-stream-edge-items-2026-12-24.md`](acceptance/event-stream-edge-items-2026-12-24.md),
+[`ui-rewalk-edge-items-2026-12-24.md`](acceptance/ui-rewalk-edge-items-2026-12-24.md)).
+The P1 blind-rating trial closed with **proposition 1 not accepted** — paired
+sign tests came back 2-0 toward product but not significant at `MIN_PAIRS=10`,
+so criterion 1 fails while criteria 2 and 3 hold
+([`p1-blind-ratings-closeout-2026-12-24.md`](acceptance/p1-blind-ratings-closeout-2026-12-24.md)).
+The P2 rule-reuse ablation settled on a v2 rerun with **proposition 2 not
+accepted**: all 28 pairs tied on the primary dimension (C1 fails) and the
+with-rule arm applied the rule to 13 of 14 out-of-condition cases (C4 fails)
+([`p2-rule-reuse-ablation-rerun-2026-12-24.md`](acceptance/p2-rule-reuse-ablation-rerun-2026-12-24.md)).
+The G3 offsite consultation left the offsite endpoint unsupplied and the
+offsite leg blocked, while a dedicated 10 GiB partition on the same ECS
+instance now holds the backups at `/srv/labcairn/backups` — partition
+isolation, not an offsite copy
+([`hosted-deployment-g3-offsite-consultation-2026-12-24.md`](acceptance/hosted-deployment-g3-offsite-consultation-2026-12-24.md),
+[`hosted-backup-dedicated-partition-2026-12-24.md`](acceptance/hosted-backup-dedicated-partition-2026-12-24.md)).
+The P3c uptime window was closed early at the owner's decision after **3294 of
+10080 ticks (32.7%)**, with **3293/3294 successful ticks (99.970%)**, p50
+26.231 ms and p95 40.339 ms and no seven-day figure claimed; the hosted
+service was declared version **v0.2.0**, tagged at `1cd3daef`, and deployed at
+`b8076ba9`
+([`uptime-window-closeout-2026-12-24.md`](acceptance/uptime-window-closeout-2026-12-24.md),
+[`v0.2.0.json`](releases/v0.2.0.json)).
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.

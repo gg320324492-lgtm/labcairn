@@ -1,6 +1,31 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-25 (the P3c partial record points at the early closeout, the history-exposure census reads annotated tag objects, and the hosted service is deployed at b8076ba9) — the handoff is current through #363 and v0.2.0
+
+**Current `main` is `b8076ba9` (#363); tag `v0.2.0` points at `1cd3daef`.**
+
+- **P3c was closed early and version v0.2.0 was released** (PR #362 ->
+  `c111a716`; the 2026-12-24 entry below carries the full reading): the owner
+  stopped the seven-day probe at `2026-12-24T08:26:35Z` after **3294 of 10080
+  ticks (32.7%)**, with **3293/3294 successful ticks (99.970%)**, p50
+  **26.231 ms** and p95 **40.339 ms**; no seven-day availability is claimed.
+  The closeout record is `docs/acceptance/uptime-window-closeout-2026-12-24.md`
+  and the release record is `docs/releases/v0.2.0.json` (measured at
+  `1cd3daef`, with an explicit `null` installer digest and its reason).
+- **PR #363 (`b8076ba9`) added two follow-ups.** The P3c partial observation
+  record `docs/acceptance/uptime-window-2026-12-29.md` gained a dated pointer
+  to the early closeout, so a reader does not look for a 2026-12-29 closing
+  that will not happen. `tests/test_history_exposure.py` now records
+  annotated tag objects in the history-exposure census: the annotated tag
+  `v0.2.0` put a tag object into the published refs, `rev-list` named it, and
+  the census's kind list (blob, commit and tree only) had no place for it, so
+  the derivation check failed; tag objects now carry their message and
+  `tagger` line on the message and identity surfaces.
+- **The hosted service is deployed at `b8076ba9`.** On the ECS instance
+  `/srv/labcairn/current` points to `releases/b8076ba9`, and `GET /health`
+  answered `200`.
+
 ## 2026-12-24 (P3c was closed early by the owner's decision, the hosted service was declared version v0.2.0, and tag v0.2.0 was cut at 1cd3daef) — the handoff is current through #361 and v0.2.0
 
 **Current `main` is `1cd3daef` (#361); tag `v0.2.0` points at `1cd3daef`.**
