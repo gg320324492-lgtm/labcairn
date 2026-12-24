@@ -5,7 +5,7 @@
 of [`ui-authenticated-rewalk-2026-12-23.md`](ui-authenticated-rewalk-2026-12-23.md)
 §6 that the hosted walk left open: the packaged Electron shell, the file
 import path, and the authenticity of deliverable bytes.
-**Site:** `https://labcairn.mnb-lab.cn`, release `7f214d2d`, ECS `MNBS`.
+**Site:** `https://labcairn.mnb-lab.cn`, release `e2426184`, ECS `MNBS`.
 **Organization:** `org_33b81fc37be7034a0d3478b3`.
 **Tree:** worktree `E:/labcairn-local/wt-edge-verification-20261224`, branch
 `scratch/edge-verification-20261224`, commit `57c83a19` (equal to local `main`
@@ -23,8 +23,8 @@ packaged build, no file upload, no review apply and no external model request.
 
 - **Packaged Electron shell: not verified.** The worktree carries no
   electron-builder output under `shell/`. A packaged installer exists outside
-  the repository from 2026-12-14, but it predates the current release and was
-  not exercised.
+  the repository from 2026-12-14, before the current hosted release
+  `e2426184`, and was not exercised.
 - **File import: bridge logic verified at module level; the end-to-end UI
   import is not verified.** The shell's import module passed its 20 witnesses
   when driven with synthetic files in real temporary directories. Opening the
@@ -52,11 +52,20 @@ that binary is the development runtime, not a packaged shell; it is not
 counted as evidence here. The package declares `electron-builder --win` as
 its `dist` script; that build was not run by this read-only card.
 
+The hosted revision was read on 2026-12-24 at `2026-12-24T07:33:41Z`
+(`2026-12-24T15:33:41` UTC+8). `GET /health` answered `200` with
+`status`, `host`, `port`, `origins` and `task_id`, and carries no revision
+field. The hosted web `index.html` answered `200` with `Last-Modified:
+Wed, 23 Dec 2026 14:21:23 GMT` (`2026-12-23T22:21:23` UTC+8), and the
+release `e2426184` landed in the tree at `2026-12-23 21:04:58 +0800`, so
+the web index served after that commit is the 2026-12-23 evening release
+and not the earlier `7f214d2d`.
+
 Outside the repository, `E:/labcairn-local/dist/packaged-ui-20261214/` holds
 `LabCairn Setup 0.1.0.exe` (233,910,107 B, built 2026-12-14 10:26) and its
-unpacked directory. That artifact is older than the hosted release
-`7f214d2d` of 2026-12-23 and was not launched; it is not offered as a
-verification of the current revision. Earlier packaged directories under
+unpacked directory. That artifact (2026-12-14) is older than the hosted
+release `e2426184` (2026-12-23) and was not launched; it is not offered as
+a verification of the current revision. Earlier packaged directories under
 `E:/labcairn-local/dist/` are older still.
 
 **Result:** the packaged Electron shell is **not verified**. The constraint
