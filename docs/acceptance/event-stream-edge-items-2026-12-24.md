@@ -15,9 +15,11 @@ measures the remaining parameters read-only on the same deployment.
 `{"status":"ok","host":"127.0.0.1","port":8100,...}` and carries no revision
 field. The `/` index answered `Last-Modified: Wed, 23 Dec 2026 14:21:23 GMT`,
 the same header value the 2026-12-23 record anchored to release `e2426184`.
-**Tree:** worktree `E:/labcairn-local/wt-event-stream-edge-20261224`, branch
-`scratch/event-stream-edge-20261224`, started at `5ca0c861` and fast-forwarded
-to `86694c37` (local `main`) before the local witness run.
+**Tree:** worktree `E:/labcairn-local/wt-event-stream-edge-20261224` — **that
+directory is not on disk as of 2026-12-24; the worktree was removed when its
+work landed** — branch `scratch/event-stream-edge-20261224`, started at
+`5ca0c861` and fast-forwarded to `86694c37` (local `main`) before the local
+witness run.
 **Method:** headless Edge over CDP, `1200 x 800`, direct connection with
 `--no-proxy-server`. Signing in went through the page's own form so the
 browser held the `HttpOnly` session cookie; every fetch ran in the page
