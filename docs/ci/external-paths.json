@@ -1795,6 +1795,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/event-stream-edge-20261224",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/event-stream-edge-items-2026-12-24.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/event-stream-recheck-20261223",
       "expectation": "present",
       "kind": "material",
@@ -4067,6 +4079,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/event-stream-edge-items-2026-12-24.md",
         "docs/acceptance/ui-rewalk-edge-items-2026-12-24.md"
       ]
     },
@@ -4677,6 +4690,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/ui-rewalk-edge-items-2026-12-24.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/esw-run-20261224-1547",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/event-stream-edge-items-2026-12-24.md"
       ]
     },
     {
@@ -6283,6 +6308,18 @@
       ],
       "sites": [
         "docs/acceptance/ui-rewalk-edge-items-2026-12-24.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/wt-event-stream-edge-20261224",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/event-stream-edge-items-2026-12-24.md"
       ]
     }
   ]
