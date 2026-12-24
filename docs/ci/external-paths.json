@@ -6273,12 +6273,14 @@
     },
     {
       "path": "E:/labcairn-local/wt-edge-verification-20261224",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record and not on disk; the record has to say so",
+      "announcements": [
+        "not on disk"
+      ],
       "sites": [
         "docs/acceptance/ui-rewalk-edge-items-2026-12-24.md"
       ]

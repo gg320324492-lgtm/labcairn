@@ -7,9 +7,11 @@ of [`ui-authenticated-rewalk-2026-12-23.md`](ui-authenticated-rewalk-2026-12-23.
 import path, and the authenticity of deliverable bytes.
 **Site:** `https://labcairn.mnb-lab.cn`, release `e2426184`, ECS `MNBS`.
 **Organization:** `org_33b81fc37be7034a0d3478b3`.
-**Tree:** worktree `E:/labcairn-local/wt-edge-verification-20261224`, branch
-`scratch/edge-verification-20261224`, commit `57c83a19` (equal to local `main`
-and `origin/main` at the start of the card).
+**Tree:** worktree `E:/labcairn-local/wt-edge-verification-20261224` — **that
+directory is not on disk as of 2026-12-24; the worktree was removed when its
+work landed** — branch `scratch/edge-verification-20261224`, commit
+`57c83a19` (equal to local `main` and `origin/main` at the start of the
+card).
 **Method:** read-only inspection of the tree, one shell-test run, one
 authenticated read-only HTTP probe of the hosted origin, and one read-only
 SQLite query of the local pilot store. Credentials were read from
