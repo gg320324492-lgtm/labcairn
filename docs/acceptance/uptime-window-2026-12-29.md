@@ -13,6 +13,15 @@ JSONL log taken mid-window; **no full-window availability, percentile or
 failure-interval count is claimed**, and the closing record must be produced
 after `2026-12-29T01:33:26Z` from the summary and the complete log.
 
+> **Dated pointer — 2026-12-24.** At the owner's decision the window was
+> closed early at `2026-12-24T08:26:35Z`, after 3294 of the 10080 planned
+> ticks. The closing record is
+> `docs/acceptance/uptime-window-closeout-2026-12-24.md`, computed from the
+> complete 3294-line JSONL log with the probe's own `summarize` function. The
+> planned `2026-12-29T01:33:26Z` closing procedure above was not run because
+> the window did not reach its planned end; the figures in this record remain
+> readings of 23.6% of the planned window and are not carried forward.
+
 ## 1. The window, and how much of it has elapsed
 
 | item | reading |

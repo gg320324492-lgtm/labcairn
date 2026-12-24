@@ -29,7 +29,10 @@ the name.
 **Four surfaces, because the rule is a shape and a shape can hide.** A blob's
 bytes, a commit's message, a commit's author and committer identity line,
 and the tree objects are four different places the same characters can sit.
-All four are measured, and each is pinned separately.
+All four are measured, and each is pinned separately. An annotated tag's
+object is a published object too: its message and its `tagger` line are
+measured on the message and identity surfaces, so a name cannot sit in a
+tag unnoticed.
 
 **What this prints.** Counts, paths and object ids. **Never a run's
 characters** -- not in the output, not in a failure message, not in the
@@ -450,6 +453,22 @@ def _census(rule: Any, repo: Path, refs: tuple[str, ...]) -> tuple[Census, Readi
                 0,
                 0,
             )
+        elif kind == "tag":
+            header_text, _, tag_message = text.partition("\n\n")
+            tag_identity = "\n".join(
+                line for line in header_text.splitlines() if line.startswith("tagger ")
+            )
+            records[oid] = (
+                kind,
+                0,
+                0,
+                len(rule.strict_runs(tag_message)),
+                len(rule.wide_runs(tag_message)),
+                len(rule.strict_runs(tag_identity)),
+                len(rule.wide_runs(tag_identity)),
+                0,
+                0,
+            )
         elif kind == "tree":
             records[oid] = (
                 kind,
@@ -531,6 +550,11 @@ def _census_on(
                 blobs[oid] = (reading.paths.get(oid, "?"), sb, wb)
         elif kind == "commit":
             commits_read += 1
+            strict_messages += sm
+            wide_messages += wm
+            strict_identities += si
+            wide_identities += wi
+        elif kind == "tag":
             strict_messages += sm
             wide_messages += wm
             strict_identities += si
