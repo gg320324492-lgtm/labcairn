@@ -281,6 +281,17 @@ class AgentPrompt(Result):
 # --------------------------------------------------------------------------- #
 
 
+def _locator_number(value: int | None) -> int:
+    """A locator's numeric position; an absent one sorts before a numbered row.
+
+    The locator columns are nullable by schema, so a row may carry no page or
+    line number. That is a missing position, not a measured zero; the explicit
+    ``None`` test keeps the reading order total without folding an unknown
+    measurement into a number.
+    """
+    return 0 if value is None else value
+
+
 def _reading_order(row: SourceTextRow, index: int) -> tuple[int, ...]:
     """Where one extracted text row stands in its material's reading order.
 
@@ -300,15 +311,15 @@ def _reading_order(row: SourceTextRow, index: int) -> tuple[int, ...]:
             index,
         )
     if row.locator_kind == "pdf":
-        return (1, row.page or 0, index)
+        return (1, _locator_number(row.page), index)
     if row.locator_kind == "text":
-        return (2, row.line_start or 0, index)
+        return (2, _locator_number(row.line_start), index)
     if row.locator_kind == "pptx":
-        return (3, row.pptx_slide or 0, row.pptx_position or 0, index)
+        return (3, _locator_number(row.pptx_slide), _locator_number(row.pptx_position), index)
     if row.locator_kind in {"csv", "xlsx"}:
-        return (4, row.row_number or 0, index)
+        return (4, _locator_number(row.row_number), index)
     if row.locator_kind == "meeting":
-        return (5, row.meeting_record_index or 0, index)
+        return (5, _locator_number(row.meeting_record_index), index)
     return (9, index)
 
 

@@ -6306,6 +6306,18 @@
       ]
     },
     {
+      "path": "E:/labcairn-local/tmp/wt-020d48-rig",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/trial-feedback-fixes-2026-12-25.md"
+      ]
+    },
+    {
       "path": "E:/labcairn-local/tmp/wt-fix",
       "expectation": "absent",
       "kind": "material",
