@@ -170,6 +170,21 @@
   overflow-wrap: anywhere;
 }
 
+.record__more {
+  flex-basis: 100%;
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
+}
+
+.record__more summary {
+  cursor: pointer;
+}
+
+.record__more > .record__detail {
+  display: block;
+  margin-top: var(--labcairn-space-1);
+}
+
 .record__notice {
   margin: var(--labcairn-space-2) 0 0;
   font-size: var(--labcairn-text-sm);

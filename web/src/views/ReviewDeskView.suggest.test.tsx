@@ -27,8 +27,17 @@ import { ReviewDeskView } from './ReviewDeskView'
 
 let fake: FakeApi
 
+/** Render the desk and wait for the service's round to land. */
+async function openDesk(
+  props: Omit<React.ComponentProps<typeof ReviewDeskView>, 'round'> = {},
+): Promise<void> {
+  render(<Desk {...props} />)
+  await screen.findByRole('navigation', { name: TEXT.review.opinionList })
+}
+
 beforeEach(() => {
   fake = new FakeApi()
+  fake.reviewReadsAnswer = true
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()
   // The source is held for the life of the page, so each test starts from
@@ -128,7 +137,7 @@ describe('the review desk suggestion loop', () => {
   })
 
   it('says no model when no registry answers the desk', async () => {
-    render(<Desk />)
+    await openDesk()
 
     fireEvent.click(runButton())
 
@@ -139,7 +148,7 @@ describe('the review desk suggestion loop', () => {
   })
 
   it('defaults to placeholder mode, and the run the desk starts says so', async () => {
-    render(<Desk />)
+    await openDesk()
 
     const placeholder = screen.getByRole('radio', {
       name: new RegExp(TEXT.review.loopModePlaceholder),
@@ -160,8 +169,8 @@ describe('the review desk suggestion loop', () => {
     expect(body.version_id).toBe('ver-baseline-04')
   })
 
-  it('disables the real mode and says why when no authorisation reaches it', () => {
-    render(<Desk />)
+  it('disables the real mode and says why when no authorisation reaches it', async () => {
+    await openDesk()
 
     expect(
       screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }),
@@ -169,8 +178,8 @@ describe('the review desk suggestion loop', () => {
     expect(screen.getByText(TEXT.review.loopNoProvider)).toBeInTheDocument()
   })
 
-  it('offers the real mode when the service reports an authorisation', () => {
-    render(<Desk authorisation={AUTHORISATION} />)
+  it('offers the real mode when the service reports an authorisation', async () => {
+    await openDesk({ authorisation: AUTHORISATION })
 
     expect(
       screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }),
@@ -179,7 +188,7 @@ describe('the review desk suggestion loop', () => {
   })
 
   it('draws the run record as counts and reasons, not request text', async () => {
-    render(<Desk />)
+    await openDesk()
     const readsBefore = opinionReads()
 
     fireEvent.click(runButton())
@@ -208,7 +217,7 @@ describe('the review desk suggestion loop', () => {
       suggestions_recorded: 3,
       opinions_skipped: 1,
     }
-    render(<Desk />)
+    await openDesk()
 
     fireEvent.click(runButton())
 
@@ -219,7 +228,7 @@ describe('the review desk suggestion loop', () => {
   })
 
   it('asks for one approval per opinion before a real run, and presents the ids it got', async () => {
-    render(<Desk authorisation={AUTHORISATION} />)
+    await openDesk({ authorisation: AUTHORISATION })
 
     fireEvent.click(screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }))
     fireEvent.click(runButton())
@@ -275,7 +284,7 @@ describe('the review desk suggestion loop', () => {
   })
 
   it('asks for nothing on a placeholder run, which spends nothing', async () => {
-    render(<Desk authorisation={AUTHORISATION} />)
+    await openDesk({ authorisation: AUTHORISATION })
 
     fireEvent.click(runButton())
 
@@ -289,7 +298,7 @@ describe('the review desk suggestion loop', () => {
 
   it('stops the run and draws the refusal when the ask is refused', async () => {
     fake.refuseApprovalAsks = true
-    render(<Desk authorisation={AUTHORISATION} />)
+    await openDesk({ authorisation: AUTHORISATION })
 
     fireEvent.click(screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }))
     fireEvent.click(runButton())
@@ -307,7 +316,7 @@ describe('the review desk suggestion loop', () => {
 
   it('shows the no-provider refusal with its reason, and offers the placeholder', async () => {
     fake.suggestionOutcome = 'no_provider'
-    render(<Desk authorisation={AUTHORISATION} />)
+    await openDesk({ authorisation: AUTHORISATION })
 
     fireEvent.click(screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }))
     fireEvent.click(runButton())
@@ -337,7 +346,7 @@ describe('the review desk suggestion loop', () => {
 
   it('shows a failed run with its reason, and offers retry and placeholder', async () => {
     fake.suggestionOutcome = 'failure'
-    render(<Desk />)
+    await openDesk()
 
     fireEvent.click(runButton())
 
@@ -359,7 +368,7 @@ describe('the review desk suggestion loop', () => {
   })
 
   it('stands the run button down while a run is in flight', async () => {
-    render(<Desk />)
+    await openDesk()
 
     fireEvent.click(runButton())
     expect(runButton()).toBeDisabled()
@@ -369,8 +378,8 @@ describe('the review desk suggestion loop', () => {
     expect(runButton()).toBeEnabled()
   })
 
-  it('cannot ask the external model for anything without an authorisation record', () => {
-    render(<Desk />)
+  it('cannot ask the external model for anything without an authorisation record', async () => {
+    await openDesk()
 
     expect(
       screen.getByRole('radio', { name: new RegExp(TEXT.review.loopModeExternal) }),

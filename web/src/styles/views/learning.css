@@ -118,6 +118,19 @@
   border: var(--labcairn-border);
   border-radius: var(--labcairn-radius-sm);
   background: var(--labcairn-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.learning__overview-item:hover {
+  border-color: var(--labcairn-accent);
+}
+
+.learning__overview-item:focus-visible {
+  outline: none;
+  box-shadow: var(--labcairn-focus-ring);
 }
 
 .learning__overview-item--active {
@@ -274,4 +287,19 @@
   border-color: var(--labcairn-accent);
   outline: none;
   box-shadow: var(--labcairn-focus-ring);
+}
+
+.proposal__text {
+  flex-basis: 100%;
+  margin: var(--labcairn-space-1) 0 0;
+  color: var(--labcairn-ink);
+  font-size: var(--labcairn-text-body);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.proposal__privacy {
+  margin: 0 0 var(--labcairn-space-2);
+  font-size: var(--labcairn-text-sm);
+  color: var(--labcairn-muted);
 }

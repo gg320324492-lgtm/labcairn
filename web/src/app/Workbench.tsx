@@ -412,20 +412,25 @@ export function Workbench(): JSX.Element {
         />
       </aside>
       <div className="home__main">
-        <h1 className="home__greeting">{TEXT.home.greeting}</h1>
-        <HomeComposer
-          opened={openedConversation}
-          onConversation={onConversation}
-          question={{ text: question, onChange: setQuestion }}
-        />
-        <HomeProjects
-          onPrompt={setQuestion}
-          onEnter={onEnterProject}
-          onImport={() => {
-            onOpenScreen('import')
-          }}
-          openWorkspaceId={openWorkspace}
-        />
+        {/* The scroll container spans the whole work area so the scrollbar
+            sits at the window's right edge; the column inside keeps the
+            readable 1180px measure. */}
+        <div className="home__column">
+          <h1 className="home__greeting">{TEXT.home.greeting}</h1>
+          <HomeComposer
+            opened={openedConversation}
+            onConversation={onConversation}
+            question={{ text: question, onChange: setQuestion }}
+          />
+          <HomeProjects
+            onPrompt={setQuestion}
+            onEnter={onEnterProject}
+            onImport={() => {
+              onOpenScreen('import')
+            }}
+            openWorkspaceId={openWorkspace}
+          />
+        </div>
       </div>
     </div>
   )

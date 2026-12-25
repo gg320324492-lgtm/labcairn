@@ -54,8 +54,8 @@ describe('the model and the person', () => {
     // And distinguishable: the labels are not the same, and neither are the
     // creators the contract records.
     expect(model.textContent).not.toBe(person.textContent)
-    expect(drawn(model.closest('li') as HTMLElement)).toContain('model_proposal')
-    expect(drawn(person.closest('li') as HTMLElement)).toContain('user')
+    expect(drawn(model.closest('li') as HTMLElement)).toContain('proposed by the model')
+    expect(drawn(person.closest('li') as HTMLElement)).toContain('written by the person')
   })
 
   it('says which one a report may cite', async () => {
@@ -77,8 +77,12 @@ describe('the model and the person', () => {
     const model = await screen.findByText('the model\u2019s answer')
     const person = await screen.findByText('the person\u2019s verdict')
     // The pair is the proposal's own link, not a pairing by text or order.
-    expect(drawn(model.closest('li') as HTMLElement)).toContain('superseded by rec-person')
-    expect(drawn(person.closest('li') as HTMLElement)).toContain('record rec-person')
+    expect(
+      within(model.closest('li') as HTMLElement).getByText('superseded by rec-person'),
+    ).toBeInTheDocument()
+    expect(
+      within(person.closest('li') as HTMLElement).getByText('record rec-person'),
+    ).toBeInTheDocument()
   })
 
   it('says so when nothing supersedes the proposal', async () => {
@@ -121,20 +125,28 @@ describe('what it draws of each record', () => {
     render(<ProposalsView cycle={0} />)
 
     const model = await screen.findByText('the model\u2019s answer')
+    // What a reader sees first: the claim, whose words they are, and
+    // whether a report may cite it. The ledger's raw fields are present
+    // under the disclosure, not laid out on the surface.
     expect(drawn(model.closest('li') as HTMLElement)).toEqual([
       'the model\u2019s answer',
-      'model_proposal',
+      'proposed by the model',
+      'extracted from material, awaiting your decision',
+      'a report may not cite this one: the words are a model\u2019s',
+    ])
+    const row = within(model.closest('li') as HTMLElement)
+    for (const raw of [
       'written by model-1',
-      'status extracted',
       'kind claim',
       'record rec-model',
-      'text The core records 4.2 mm of silt.',
       'anchors anchor-core-1',
       'span 4.2 mm of silt',
       'created at 2026-10-25T09:00:00+00:00',
       'superseded by rec-person',
-      'a report may not cite this one: the words are a model\u2019s',
-    ])
+    ]) {
+      expect(row.getByText(raw)).toBeInTheDocument()
+    }
+    expect(row.getByText('The core records 4.2 mm of silt.')).toBeInTheDocument()
   })
 
   it('draws the person own record with the settlement on it', async () => {
@@ -143,17 +155,13 @@ describe('what it draws of each record', () => {
     const person = await screen.findByText('the person\u2019s verdict')
     expect(drawn(person.closest('li') as HTMLElement)).toEqual([
       'the person\u2019s verdict',
-      'user',
-      'written by alice',
-      'status user_attested',
-      'kind claim',
-      'record rec-person',
-      'text The core records 4.2 mm of silt.',
-      'anchors anchor-core-1',
-      'span 4.2 mm of silt',
-      'created at 2026-10-25T09:30:00+00:00',
+      'written by the person',
+      'user_attested',
       'a report may cite this one: the words are a person\u2019s',
     ])
+    expect(
+      within(person.closest('li') as HTMLElement).getByText('The core records 4.2 mm of silt.'),
+    ).toBeInTheDocument()
   })
 
   it('draws the verification log the ledger recorded', async () => {
@@ -192,8 +200,8 @@ function anUnsettledProposal(): void {
 }
 
 /** The block the panel drew for one proposal. */
-async function proposalBlock(evidenceId: string): Promise<HTMLElement> {
-  const heading = await screen.findByText(`Proposal ${evidenceId}`)
+async function proposalBlock(ordinal: number): Promise<HTMLElement> {
+  const heading = await screen.findByText(`Proposal ${ordinal}`)
   return heading.closest('div') as HTMLElement
 }
 
@@ -205,13 +213,13 @@ describe('settling a proposal', () => {
     fireEvent.change(await screen.findByLabelText('Your name'), {
       target: { value: 'alice' },
     })
-    const block = await proposalBlock('rec-model')
+    const block = await proposalBlock(1)
     fireEvent.click(within(block).getByRole('button', { name: 'Confirm as-is' }))
 
     // The service's answer is the record, and the panel draws the ledger
     // again: the person's record appears beside the proposal.
     const person = await screen.findByText('the person\u2019s verdict')
-    expect(drawn(person.closest('li') as HTMLElement)).toContain('user')
+    expect(drawn(person.closest('li') as HTMLElement)).toContain('written by the person')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     const accepted = fake.requests.filter(
@@ -243,7 +251,7 @@ describe('settling a proposal', () => {
     fireEvent.change(await screen.findByLabelText('Your name'), {
       target: { value: 'alice' },
     })
-    const block = await proposalBlock('rec-model')
+    const block = await proposalBlock(1)
     // The store settled it after the panel drew the button.
     fake.state.records = fake.state.records.map((record) =>
       record.evidence_id === 'rec-model' ? { ...record, superseded_by: 'rec-person-2' } : record,
@@ -267,7 +275,7 @@ describe('settling a proposal', () => {
     fireEvent.change(await screen.findByLabelText('Your name'), {
       target: { value: 'alice' },
     })
-    const block = await proposalBlock('rec-model')
+    const block = await proposalBlock(1)
     fireEvent.click(within(block).getByRole('button', { name: 'Dispute' }))
 
     // The panel's own refusal: nothing was sent, and it says which field is

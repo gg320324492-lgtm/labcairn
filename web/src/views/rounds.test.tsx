@@ -78,8 +78,7 @@ beforeEach(() => {
           })
         }
         if (!roundsAnswer) {
-          // An empty list is the workspace saying it holds no round; the
-          // labelled sample stands in its place.
+          // An empty list is the workspace saying it holds no round.
           return jsonResponse(200, [])
         }
         return jsonResponse(200, [
@@ -173,23 +172,42 @@ describe('the round the workbench addresses', () => {
   })
 })
 
-describe('the round the service does not name', () => {
+describe('the round while it is still being read', () => {
+  it('draws a reading state and never the sample round', async () => {
+    // Red when the screen starts on the fixture round: content a reader was
+    // looking at flashes back to the sample before the read lands.
+    render(<Desk />)
+    expect(screen.getByText(TEXT.review.readPending.body)).toBeInTheDocument()
+    expect(screen.queryByText(/取自样例轮次/)).toBeNull()
+    expect(document.body).not.toHaveTextContent(fixtureOpinions.project_id)
+    // Let the read land so the test ends with the desk settled.
+    await screen.findByRole('navigation', { name: TEXT.review.opinionList })
+  })
+})
+
+describe('the workspace holds no round', () => {
   beforeEach(() => {
     roundsAnswer = false
   })
 
-  it('falls back to the sample round, and says which round that is', async () => {
+  it('draws an empty state on the desk, and no sample round', async () => {
+    // Red when an empty workspace is dressed in the fixture round: the
+    // reader would see sample opinions and a sample project name.
     render(<Desk />)
-    const note = await screen.findByText(/样例数据/)
-    expect(note.textContent).toContain(fixtureOpinions.project_id)
-    expect(note.textContent).toContain(fixtureOpinions.version_id)
+    expect(
+      await screen.findByRole('heading', { name: TEXT.review.readEmpty.title }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/取自样例轮次/)).toBeNull()
+    expect(document.body).not.toHaveTextContent(fixtureOpinions.project_id)
   })
 
-  it('falls back to the sample round at the delivery centre too', async () => {
+  it('draws the same empty state at the delivery centre, and no sample round', async () => {
     render(<Centre />)
-    const note = await screen.findByRole('note', { name: TEXT.apply.label })
-    expect(note.textContent).toContain(fixtureOpinions.project_id)
-    expect(note.textContent).not.toContain(SERVICE_PROJECT_ID)
+    expect(
+      await screen.findByRole('heading', { name: TEXT.review.readEmpty.title }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/取自样例轮次/)).toBeNull()
+    expect(document.body).not.toHaveTextContent(fixtureOpinions.project_id)
   })
 })
 

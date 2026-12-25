@@ -7,12 +7,14 @@
  * underneath stays usable. It is 344px wide, the width the design gives it
  * (`--labcairn-popover-width`).
  *
- * **What it holds is the design's four settings and the glossary**
+ * **What it holds is the design's four settings**
  * (ui-spec §3.3): 主题 (跟随系统 / 浅色 / 深色), 动态效果 (跟随系统 / 降低),
  * 英文对照 (关 / 开) and 建议来源 (本机占位 / 外部模型). The review removed
  * three things from this popover as first written — a paragraph explaining
  * the English switch, the application's name and a connection chip — and
- * none of them is here.
+ * none of them is here. The glossary was removed on 2026-12-25: a settings
+ * popover is not a help page, and the screens themselves now say what a
+ * record means in the reader's own words.
  *
  * **Each setting is one row, and a row says one thing.** A label on the
  * left, the choice on the right, and under the row only what the row
@@ -31,7 +33,7 @@
  * two answers to the same question.
  */
 
-import { Fragment, useId } from 'react'
+import { useId } from 'react'
 import type { JSX } from 'react'
 
 import { useModels } from '../models/ModelsContext'
@@ -39,7 +41,7 @@ import { useEnglishChoice } from './englishState'
 import { MotionPreference } from './MotionPreference'
 import type { MotionWords } from './motionState'
 import { runnableSuggestionSource, useSuggestionSource } from './suggestionSource'
-import { GLOSSARY, TEXT } from './strings'
+import { TEXT } from './strings'
 import { useThemeState } from './themeState'
 import type { ThemeChoice } from './themeState'
 import { useEscape } from './useEscape'
@@ -268,18 +270,6 @@ export function SettingsPopover({
       )}
 
       <ModelRow />
-
-      <details className="popover__glossary">
-        <summary className="popover__glossary-title">{TEXT.settings.glossary}</summary>
-        <dl className="popover__glossary-list">
-          {GLOSSARY.map(([zh, en]) => (
-            <Fragment key={zh}>
-              <dt>{zh}</dt>
-              <dd>{en}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      </details>
     </div>
   )
 }

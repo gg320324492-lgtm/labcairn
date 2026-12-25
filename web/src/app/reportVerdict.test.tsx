@@ -177,7 +177,7 @@ describe("the ledger's view of one record", () => {
     const record = (await screen.findByText('record rec-rule')).closest('li')
     expect(record).not.toBeNull()
     const body = within(record as HTMLElement)
-    expect(body.getByText('status verified_by_rule')).toBeInTheDocument()
+    expect(body.getByText('verified_by_rule')).toBeInTheDocument()
     expect(body.getByText('c2')).toBeInTheDocument()
     expect(body.getByText('pass')).toBeInTheDocument()
   })

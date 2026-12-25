@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ENGLISH_ATTRIBUTE, ENGLISH_STORAGE_KEY } from './englishState'
 import { MOTION_ATTRIBUTE, MOTION_STORAGE_KEY } from './motionState'
 import { SettingsPopover } from './SettingsPopover'
-import { GLOSSARY, TEXT } from './strings'
+import { TEXT } from './strings'
 import { resetSuggestionSource, useSuggestionSource } from './suggestionSource'
 import {
   DARK_SCHEME_QUERY,
@@ -16,7 +16,7 @@ import {
 } from './themeState'
 
 /**
- * The settings popover: the four settings and the glossary, drawn and
+ * The settings popover: the four settings, drawn and
  * holding.
  *
  * **What is checked here is that each control does what its row says.**
@@ -94,14 +94,16 @@ function choose(label: string, value: string): void {
 }
 
 describe('the settings popover', () => {
-  it('draws the four settings the design names, and the glossary', () => {
+  it('draws the four settings the design names, and no glossary', () => {
     renderPopover()
 
     expect(screen.getByLabelText(TEXT.settings.theme.label)).toHaveValue('system')
     expect(screen.getByLabelText(TEXT.settings.motion.label)).toHaveValue('system')
     expect(screen.getByLabelText(TEXT.settings.english.label)).toHaveValue('off')
     expect(screen.getByLabelText(TEXT.settings.source.label)).toHaveValue('substitute')
-    expect(screen.getByText(TEXT.settings.glossary)).toBeInTheDocument()
+    // The glossary was removed: a settings popover is not a help page.
+    expect(screen.queryByText('词汇表')).toBeNull()
+    expect(screen.queryByRole('definition')).toBeNull()
   })
 
   it('offers each setting the pair or trio the design gives it', () => {
@@ -300,19 +302,5 @@ describe('建议来源', () => {
       }),
     ).toBeEnabled()
     expect(screen.queryByText(TEXT.settings.source.unavailable)).toBeNull()
-  })
-})
-
-describe('the glossary', () => {
-  it('lists every word of the vocabulary with what the record’s panels call it', () => {
-    renderPopover()
-    fireEvent.click(screen.getByText(TEXT.settings.glossary))
-
-    // Each definition is read with the term beside it, so a word that lost
-    // its pair is a failing row rather than two texts that happen to be here.
-    const rows = screen
-      .getAllByRole('definition')
-      .map((definition) => [definition.previousElementSibling?.textContent, definition.textContent])
-    expect(rows).toEqual(GLOSSARY.map(([zh, en]) => [zh, en]))
   })
 })

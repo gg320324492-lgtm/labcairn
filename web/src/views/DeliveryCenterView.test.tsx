@@ -124,7 +124,14 @@ beforeEach(() => {
   deliverablesAnswer = fixtureDeliverablesExport
   qualityAnswer = QUALITY_REPORT_FIXTURE
   previewStatus = 200
-  roundsAnswer = null
+  roundsAnswer = [
+    {
+      project_id: 'proj-lc-p4-cap',
+      version_id: 'ver-baseline-04',
+      created_at: '',
+      skill_id: null,
+    },
+  ]
   roundsFail = false
   applyStatus = 200
   qualityStatus = 200
@@ -306,12 +313,11 @@ describe('the delivery centre', () => {
   it('stands the apply button down until the preview has landed', async () => {
     render(<Centre />)
 
-    // While the measure is in flight, the button is disabled — a round is
-    // never committed before its preview.
-    const apply = applyButton()
-    expect(apply).toBeDisabled()
+    // Before the round and its preview have landed, there is no enabled
+    // apply button — a round is never committed before its preview.
+    expect(screen.queryByRole('button', { name: TEXT.apply.apply })).toBeNull()
     await measured()
-    expect(apply).toBeEnabled()
+    expect(applyButton()).toBeEnabled()
   })
 
   it('commits the round with the service and names the binding it got back', async () => {
@@ -707,10 +713,13 @@ describe('the delivery centre', () => {
   })
 
   it('says when the data is a fixture, and says what that costs', async () => {
+    // The round is the service's, but the preview did not answer, so the
+    // fixture's numbers stand beside the real round — and are labelled.
+    previewStatus = 503
+    previewAnswer = { reason: 'service_unavailable', message: 'the preview did not answer' }
     render(<Centre />)
 
-    expect(await screen.findByText(/样例数据/)).toBeInTheDocument()
-    expect(screen.getByText(/样例的字节/)).toBeInTheDocument()
+    expect(await screen.findByText(/取自样例轮次/)).toBeInTheDocument()
   })
 })
 

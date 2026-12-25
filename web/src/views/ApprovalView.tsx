@@ -52,11 +52,8 @@ export function ApprovalView({ state, onGrant, granting }: ApprovalViewProps): J
               <RecordList>
                 {pending.map((approval) => (
                   <li className="record" key={approval.approval_id ?? approval.args_digest}>
-                    <span className="record__name">{approval.capability}</span>
-                    <span className="record__detail">{approval.resource_key}</span>
-                    <span className="record__detail">
-                      {words.argumentsDigest(approval.args_digest)}
-                    </span>
+                    <span className="record__name">{words.capability(approval.capability)}</span>
+                    <span className="record__detail">{words.explain(approval.capability)}</span>
                     <span className="record__detail">{words.expires(approval.expires_at)}</span>
                     {approval.approval_id !== undefined ? (
                       <button
@@ -70,6 +67,22 @@ export function ApprovalView({ state, onGrant, granting }: ApprovalViewProps): J
                         {words.grant}
                       </button>
                     ) : null}
+                    <details className="record__more">
+                      <summary>{words.details}</summary>
+                      <span className="record__detail">{words.state(approval.state ?? '')}</span>
+                      <span className="record__detail">{approval.capability}</span>
+                      <span className="record__detail">
+                        {words.resource(approval.resource_key)}
+                      </span>
+                      <span className="record__detail">
+                        {words.argumentsDigest(approval.args_digest)}
+                      </span>
+                      {approval.approval_id !== undefined ? (
+                        <span className="record__detail">
+                          {words.approvalId(approval.approval_id)}
+                        </span>
+                      ) : null}
+                    </details>
                   </li>
                 ))}
               </RecordList>
@@ -80,11 +93,23 @@ export function ApprovalView({ state, onGrant, granting }: ApprovalViewProps): J
                 <RecordList>
                   {settled.map((approval) => (
                     <li className="record" key={approval.approval_id ?? approval.args_digest}>
-                      <span className="record__name">{approval.capability}</span>
+                      <span className="record__name">{words.capability(approval.capability)}</span>
                       <span className={`record__flag record__flag--${approval.state ?? 'unknown'}`}>
-                        {approval.state ?? 'unknown'}
+                        {words.state(approval.state ?? '')}
                       </span>
-                      <span className="record__detail">{approval.resource_key}</span>
+                      <details className="record__more">
+                        <summary>{words.details}</summary>
+                        <span className="record__detail">{approval.capability}</span>
+                        <span className="record__detail">{words.state(approval.state ?? '')}</span>
+                        <span className="record__detail">
+                          {words.resource(approval.resource_key)}
+                        </span>
+                        {approval.approval_id !== undefined ? (
+                          <span className="record__detail">
+                            {words.approvalId(approval.approval_id)}
+                          </span>
+                        ) : null}
+                      </details>
                     </li>
                   ))}
                 </RecordList>

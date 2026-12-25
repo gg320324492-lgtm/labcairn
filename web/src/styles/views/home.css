@@ -37,11 +37,18 @@
 
 .home__main {
   width: 100%;
-  max-width: 1180px;
   min-width: 0;
   min-height: 0;
-  margin: 0 auto;
   overflow-y: auto;
+}
+
+/* The readable column is inside the scroll container, not the container
+ * itself: a max-width on the scroller put the scrollbar at the column's edge
+ * instead of the window's right edge (2026-12-25 feedback). */
+.home__column {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
   padding: var(--accounts-space-28) var(--labcairn-space-9) var(--labcairn-space-7);
   color: var(--accounts-ink);
   line-height: 1.55;

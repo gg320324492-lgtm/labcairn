@@ -85,7 +85,7 @@ function openOutline(drawn: HTMLElement): void {
 
 /** The opinion list the left column holds. */
 function opinionList(): HTMLElement {
-  return screen.getByRole('navigation', { name: TEXT.review.opinions })
+  return screen.getByRole('navigation', { name: TEXT.review.opinionList })
 }
 
 /** An opinion by its position, asserted present — the fixture is fixed. */

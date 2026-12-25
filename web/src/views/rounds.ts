@@ -26,7 +26,6 @@
 import { api, describeError } from '../api/client'
 import type { ReviewRoundCurrent, ReviewRoundListed } from '../api/generated'
 import { API_PATHS } from '../api/paths'
-import { fixtureOpinions } from './reviewFixture'
 
 /** `GET /review/rounds` — the rounds this workspace holds. */
 export const REVIEW_ROUNDS_PATH = API_PATHS.reviewRounds
@@ -77,8 +76,14 @@ export interface WorkbenchRound {
 
 /** What the service named, and which side named it. */
 export interface RoundData {
-  /** The round the workbench addresses. */
-  readonly round: WorkbenchRound
+  /**
+   * The round the workbench addresses, or `null` when there is none.
+   *
+   * **No sample round stands in for a real one.** An empty answer or a
+   * failed read leaves this `null`, and the screen says so; drawing the
+   * sample under a real workspace is the defect this field prevents.
+   */
+  readonly round: WorkbenchRound | null
   /** Whether the service named it, rather than the sample fixture. */
   readonly fromService: boolean
   /**
@@ -107,20 +112,6 @@ export interface RoundData {
 }
 
 /**
- * The sample round, used when the service does not answer.
- *
- * **It is the review fixture's own round**, so the fixture's opinions and
- * the fixture's manuscript belong to it — a fallback that named a
- * different round would put the fixture's material under the wrong
- * address.
- */
-export const FIXTURE_ROUND: WorkbenchRound = {
-  projectId: fixtureOpinions.project_id,
-  versionId: fixtureOpinions.version_id,
-  createdAt: '',
-}
-
-/**
  * Read the round the workbench addresses, falling back to the sample.
  *
  * **The service's answer wins, and an empty answer is not an answer.** A
@@ -138,7 +129,7 @@ export async function readWorkbenchRound(): Promise<RoundData> {
     const newest = rounds[0]
     if (newest === undefined) {
       return {
-        round: FIXTURE_ROUND,
+        round: null,
         fromService: false,
         roundsAnswered: true,
         failed: false,
@@ -158,7 +149,7 @@ export async function readWorkbenchRound(): Promise<RoundData> {
     }
   } catch (error) {
     return {
-      round: FIXTURE_ROUND,
+      round: null,
       fromService: false,
       roundsAnswered: false,
       failed: true,
