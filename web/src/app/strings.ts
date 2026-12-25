@@ -263,7 +263,15 @@ export const TEXT = {
         `样例数据：服务给出了轮次 ${project} / ${version}，但它的 /review 路由没有应答，` +
         `本页取自样例轮次 ${sampleProject} / ${sampleVersion}。`,
       sample: (project: string, version: string): string =>
-        `样例数据：服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。`,
+        `样例数据：服务没有返回轮次，本页取自样例轮次 ${project} / ${version}。`,
+    },
+    // **A failed read is drawn as a failure, not as the sample.** The
+    // sentence says what happened and what the reader can do; the sample's
+    // banner stays for a workspace that answered with no round at all.
+    readFailed: {
+      title: '这一轮没有读到',
+      body: '服务的 /review 路由这次没有应答，本页没有回退到样例数据。',
+      retry: '重试',
     },
     count: (total: number): string => `${total} 条`,
     filter: '意见筛选',
@@ -459,7 +467,7 @@ export const TEXT = {
         `样例数据：服务给出了轮次 ${project} / ${version}，服务尚未应答的面板取自样例轮次 ` +
         `${sampleProject} / ${sampleVersion}；导出按本轮的页面地址请求。`,
       sample: (project: string, version: string): string =>
-        `样例数据：服务的 /review 路由没有应答，本页取自样例轮次 ${project} / ${version}。` +
+        `样例数据：服务没有返回轮次，本页取自样例轮次 ${project} / ${version}。` +
         `在这里点击导出的文件是样例的字节。`,
     },
   },
@@ -888,12 +896,18 @@ export interface PanelWords {
     note: string
     /** The control on the manuscript list that opens the workspace. */
     enter: string
-    /** The control that goes back to the revision workspace. */
+    /** The control that goes back to the home workbench. */
     leave: string
     /** The name of the navigation between the five views. */
     viewsLabel: string
     /** Each view's name in that navigation, by the view the router names. */
     views: Record<LearningView, string>
+    /** The name of the overview that introduces the five views. */
+    overviewLabel: string
+    /** What each view is for, said beside its name in the overview. */
+    describe: Record<LearningView, string>
+    /** Where the current view stands in the five, said above the view. */
+    step: (index: number, total: number) => string
   }
   preview: {
     of: (path: string) => string
@@ -1329,7 +1343,7 @@ export const PANELS: PanelWords = {
     title: '多源学习',
     note: '从多个来源读材料：导师轨迹、多来源搜索、指导规则、问题记录与提案。这是修订工作区之外独立的工作区。',
     enter: '进入多源学习',
-    leave: '回到修订工作区',
+    leave: '返回首页',
     viewsLabel: '多源学习的视图',
     views: {
       trajectory: '轨迹',
@@ -1338,6 +1352,15 @@ export const PANELS: PanelWords = {
       issues: '问题',
       proposals: '提案',
     },
+    overviewLabel: '五个视图概览',
+    describe: {
+      trajectory: '导师如何回应每条意见：意见、改文与回应状态连成一条轨迹。',
+      search: '跨多个来源检索材料：轨迹、演示文稿与会议记录里的命中。',
+      guidance: '从案例里提炼的指导规则，以及确认或质疑每条规则的入口。',
+      issues: '试用中发现的问题记录，以及在四种状态之间推进。',
+      proposals: '由证据提出的候选提案；未被接受的边与提案分开呈现。',
+    },
+    step: (index, total) => `视图 ${index} / ${total}`,
   },
   preview: {
     of: (path) => `预览：${path}`,
@@ -1785,7 +1808,7 @@ export const PANELS_EN: PanelWords = {
     title: 'Multi-source learning',
     note: 'Reading across sources: the advisor’s trajectory, multi-source search, guidance rules, issue records and proposals. This is a workspace of its own, beside the revision workspace.',
     enter: 'Open multi-source learning',
-    leave: 'Back to the revision workspace',
+    leave: 'Back to home',
     viewsLabel: 'Multi-source learning views',
     views: {
       trajectory: 'Trajectory',
@@ -1794,6 +1817,18 @@ export const PANELS_EN: PanelWords = {
       issues: 'Issues',
       proposals: 'Proposals',
     },
+    overviewLabel: 'Overview of the five views',
+    describe: {
+      trajectory:
+        'How the advisor answered each comment: comments, edits and response states in one chain.',
+      search: 'Search across sources: hits from the trajectory, decks and meeting notes.',
+      guidance:
+        'Guidance rules distilled from cases, with the door that confirms or disputes each one.',
+      issues: 'The trial’s issue record and the four states one issue walks.',
+      proposals:
+        'Candidate proposals backed by evidence; unaccepted edges are kept apart from proposals.',
+    },
+    step: (index, total) => `View ${index} of ${total}`,
   },
   preview: {
     of: (path) => `Preview of ${path}`,

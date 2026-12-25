@@ -58,6 +58,7 @@ import {
 import type { ApplyRound } from './deliveryCenterClient'
 import { fixturePreview } from './deliveryFixture'
 import { FIXTURE_APPLY_ROUND } from './deliveryRound'
+import { RoundReadFailure } from './RoundReadFailure'
 import type { ReviewOpinion } from './reviewContract'
 import { rewriteDiff, standingVerdict, suggestionSource } from './reviewDeskModel'
 import type { DeskAction } from './reviewDeskModel'
@@ -599,7 +600,7 @@ export function DeliveryCenterView({
     // that stands in until it does is the sample's; a preview asked for
     // against the sample's address would be a request about a round this
     // workspace may not hold.
-    if (!reviewRound.landed) {
+    if (!reviewRound.landed || reviewRound.failed) {
       return
     }
     // The read itself is async: the states it sets land in the promise's
@@ -608,7 +609,7 @@ export function DeliveryCenterView({
     void Promise.resolve().then(() => {
       readRound(null)
     })
-  }, [readRound, reviewRound.landed])
+  }, [readRound, reviewRound.landed, reviewRound.failed])
 
   /** Commit the round, and take the service's binding back as the answer. */
   const onApply = useCallback((): void => {
@@ -722,6 +723,16 @@ export function DeliveryCenterView({
               left || TEXT.apply.noChanges
             : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
   const folded = applied && !changesOpen
+
+  if (reviewRound.failed) {
+    return (
+      <RoundReadFailure
+        label={TEXT.apply.label}
+        message={reviewRound.error}
+        onRetry={reviewRound.readAgain}
+      />
+    )
+  }
 
   return (
     <section className="apply-screen" aria-label={TEXT.apply.label}>

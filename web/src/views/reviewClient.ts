@@ -9,13 +9,13 @@
  * (`ReviewDecisionBody`, from the generated types) rather than re-spelled
  * here.
  *
- * **The fixture stays, and it is a fallback.** When the service does not
- * answer, the desk draws the fixtures and says so; the caller decides that,
- * because a fallback that hid itself would be a fixture that lied about
- * being the service.
+ * **A failed read says so instead of drawing the fixture.** The fixtures
+ * still travel with a failed answer so the caller has their shape, but
+ * `failed` is set and the desk draws an error with a retry rather than
+ * swapping a project's real round for sample data.
  */
 
-import { api } from '../api/client'
+import { api, describeError } from '../api/client'
 import { API_PATHS, reviewManuscriptPath, reviewOpinionsPath } from '../api/paths'
 import type { ModelChoice } from '../models/contract'
 import type {
@@ -37,6 +37,10 @@ export interface ReviewData<T> {
   readonly data: T
   /** Whether the service answered, rather than the fixture. */
   readonly fromService: boolean
+  /** Whether the read failed outright rather than answering the fixture. */
+  readonly failed?: boolean
+  /** The failure's message when `failed`, or `null`. */
+  readonly error?: string | null
 }
 
 /** The workbench operator whose handle travels with every decision. */
@@ -54,10 +58,15 @@ export async function readOpinions(
 ): Promise<ReviewData<ReviewOpinions>> {
   try {
     const data = await api.get<ReviewOpinions>(reviewOpinionsPath(projectId, versionId))
-    return { data, fromService: true }
-  } catch {
+    return { data, fromService: true, failed: false, error: null }
+  } catch (error) {
     const { fixtureOpinions } = await import('./reviewFixture')
-    return { data: fixtureOpinions, fromService: false }
+    return {
+      data: fixtureOpinions,
+      fromService: false,
+      failed: true,
+      error: describeError(error).message,
+    }
   }
 }
 
@@ -73,10 +82,15 @@ export async function readManuscript(
 ): Promise<ReviewData<ReviewManuscript>> {
   try {
     const data = await api.get<ReviewManuscript>(reviewManuscriptPath(projectId, versionId))
-    return { data, fromService: true }
-  } catch {
+    return { data, fromService: true, failed: false, error: null }
+  } catch (error) {
     const { fixtureManuscript } = await import('./reviewFixture')
-    return { data: fixtureManuscript, fromService: false }
+    return {
+      data: fixtureManuscript,
+      fromService: false,
+      failed: true,
+      error: describeError(error).message,
+    }
   }
 }
 

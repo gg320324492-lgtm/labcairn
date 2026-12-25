@@ -7,7 +7,7 @@ import { useReviewRound } from '../app/useReviewRound'
 import { QUALITY_REPORT_FIXTURE } from '../test/fakeApi'
 import { DeliveryCenterView } from './DeliveryCenterView'
 import { fixtureDeliverablesExport, fixturePreview } from './deliveryFixture'
-import { fixtureOpinions } from './reviewFixture'
+import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
 
 /**
  * The delivery centre, driven through the network boundary.
@@ -29,6 +29,8 @@ let qualityAnswer: unknown = QUALITY_REPORT_FIXTURE
 let previewStatus = 200
 /** The workbench round list; null keeps the frame on the sample round. */
 let roundsAnswer: unknown = null
+/** Whether the round list read fails outright (503). */
+let roundsFail = false
 let applyStatus = 200
 let qualityStatus = 200
 let cancelStatus = 200
@@ -123,6 +125,7 @@ beforeEach(() => {
   qualityAnswer = QUALITY_REPORT_FIXTURE
   previewStatus = 200
   roundsAnswer = null
+  roundsFail = false
   applyStatus = 200
   qualityStatus = 200
   cancelStatus = 200
@@ -154,11 +157,21 @@ beforeEach(() => {
       if (url === '/review/round' || url.startsWith('/review/round?')) {
         return jsonResponse(200, currentAnswer)
       }
-      if (url === '/review/rounds' && roundsAnswer !== null) {
-        return jsonResponse(200, roundsAnswer)
+      if (url === '/review/rounds') {
+        if (roundsFail) {
+          return jsonResponse(503, {
+            reason: 'service_unavailable',
+            message: 'the round list did not answer',
+          })
+        }
+        // A null answer is the empty round list: the labelled sample stands.
+        return jsonResponse(200, roundsAnswer ?? [])
       }
-      if (url.startsWith('/review/opinions') && opinionsAnswer !== null) {
-        return jsonResponse(200, opinionsAnswer)
+      if (url.startsWith('/review/opinions')) {
+        return jsonResponse(200, opinionsAnswer ?? fixtureOpinions)
+      }
+      if (url.startsWith('/review/manuscript')) {
+        return jsonResponse(200, fixtureManuscript)
       }
       if (url.startsWith('/review/preview')) {
         postedBodies.push(JSON.parse(bodyText(init?.body)) as Record<string, unknown>)
@@ -434,7 +447,7 @@ describe('the delivery centre', () => {
     // The note does not claim the fixture either: the service refused, so the
     // centre is drawing neither live data nor a sample measurement.
     expect(screen.queryByText(/实时数据/)).toBeNull()
-    expect(screen.queryByText(/样例数据/)).toBeNull()
+    expect(screen.queryByText(/^样例数据：/)).toBeNull()
     expect(screen.getByText(/服务拒绝了本轮/)).toBeInTheDocument()
   })
 
@@ -871,5 +884,21 @@ describe('the quality report', () => {
     expect(screen.getByRole('region', { name: TEXT.apply.deliverables })).toBeInTheDocument()
     const panel = await screen.findByRole('region', { name: TEXT.apply.quality })
     expect(within(panel).getByRole('alert')).toHaveTextContent(/artifact_not_found/)
+  })
+})
+
+describe('a round whose read failed', () => {
+  it('draws the failure with a retry and never the sample', async () => {
+    // Red when a failed round read is drawn as the sample round at the
+    // delivery centre: the reader would see sample counts under a real
+    // workspace and have no retry.
+    roundsFail = true
+    render(<Centre />)
+
+    expect(
+      await screen.findByRole('heading', { name: TEXT.review.readFailed.title }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.review.readFailed.retry })).toBeInTheDocument()
+    expect(screen.queryByText(/^样例数据：/)).toBeNull()
   })
 })

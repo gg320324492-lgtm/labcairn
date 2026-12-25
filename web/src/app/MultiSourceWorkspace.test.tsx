@@ -187,18 +187,23 @@ describe('the multi-source workspace', () => {
     ).toHaveAttribute('aria-current', 'page')
   })
 
-  it('goes back to the revision workspace, which is as it was', async () => {
-    // The way back is the manuscript list, which is where the way in was
-    // when the workspace was placed (ui-spec §7.6), and it draws the home
-    // body under the revision frame's top bar. Red when the way back
-    // leaves the workspace mounted, or when the frame is not drawn again:
-    // the reader would be in the workspace with no way out, or out of it
-    // with no frame.
+  it('goes back to the home workbench, which is as it was', async () => {
+    // The way back is the home workbench (`#/`), and it draws the home
+    // frame with no top bar and no phase rail. Red when the way back leaves
+    // the workspace mounted (the reader would be in the workspace with no
+    // way out), when it lands on a frame with the revision chrome over the
+    // home body, or when the home's own controls are gone.
     render(<App />)
     await enterFromTheFirstScreen()
     await screen.findByRole('heading', { name: PANELS_EN.workspace.title })
 
-    fireEvent.click(screen.getByRole('button', { name: PANELS_EN.workspace.leave }))
+    const leave = screen.getByRole('button', { name: PANELS_EN.workspace.leave })
+    // The way home is on the left beside the workspace's name with the
+    // house icon, matching the revision bar's way home — not a lone word on
+    // the right.
+    expect(leave.closest('.learning__identity')).not.toBeNull()
+    expect(leave.querySelector('svg')).not.toBeNull()
+    fireEvent.click(leave)
 
     expect(
       await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
@@ -206,9 +211,29 @@ describe('the multi-source workspace', () => {
     await waitFor(() => {
       expect(theWayIn()).toBeInTheDocument()
     })
-    expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TEXT.topBar.record })).toBeNull()
+    expect(screen.queryByRole('button', { name: TEXT.topBar.home })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: TEXT.rail.label })).toBeNull()
     expect(screen.queryByRole('heading', { name: PANELS_EN.workspace.title })).toBeNull()
-    expect(window.location.hash).toBe('#/manuscripts')
+    expect(window.location.hash).toBe('#/')
+  })
+
+  it('introduces the five views and names the one on screen', async () => {
+    // Red when the workspace shrinks back to one line and a tab strip: the
+    // overview lists each view with what it is for, the tab for the address
+    // says which one is open, and the view opens with its step and purpose.
+    window.location.hash = LEARNING_HASHES.guidance
+    render(<App />)
+    await screen.findByRole('heading', { name: PANELS_EN.workspace.title })
+
+    const overview = await screen.findByRole('list', {
+      name: PANELS_EN.workspace.overviewLabel,
+    })
+    for (const view of LEARNING_VIEWS) {
+      expect(within(overview).getByText(PANELS_EN.workspace.views[view])).toBeInTheDocument()
+      expect(within(overview).getByText(PANELS_EN.workspace.describe[view])).toBeInTheDocument()
+    }
+    expect(screen.getByText(PANELS_EN.workspace.step(3, LEARNING_VIEWS.length))).toBeInTheDocument()
   })
 
   it('shows the English second layer in its own words', async () => {

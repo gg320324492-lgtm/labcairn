@@ -34,10 +34,16 @@ function RoundProbe(): JSX.Element {
   return (
     <div>
       <output data-testid="round">
-        {round.round.projectId} / {round.round.versionId}
+        {round.failed ? 'none' : `${round.round.projectId} / ${round.round.versionId}`}
       </output>
       <output data-testid="source">
-        {round.landed ? (round.fromService === true ? 'service' : 'fixture') : 'unread'}
+        {round.failed
+          ? 'failed'
+          : round.landed
+            ? round.fromService === true
+              ? 'service'
+              : 'fixture'
+            : 'unread'}
       </output>
       <output data-testid="opinions">{round.opinions.opinions.length}</output>
       <output data-testid="paragraphs">{round.manuscript.paragraphs.length}</output>
@@ -78,12 +84,32 @@ describe('the round the frame reads', () => {
     expect(screen.getByTestId('paragraphs')).toHaveTextContent('10')
   })
 
-  it('stands on the sample round, and says so, when the service does not answer', async () => {
+  it('stands on the sample round, and says so, when the workspace holds no round', async () => {
     render(<RoundProbe />)
 
     expect(await screen.findByText('proj-lc-p4-cap / ver-baseline-04')).toBeInTheDocument()
     expect(screen.getByTestId('source')).toHaveTextContent('fixture')
     expect(screen.getByTestId('opinions')).toHaveTextContent('5')
+  })
+
+  it('reports a failed read as a failure, not the sample, and reads again on retry', async () => {
+    // Red when a failed read is drawn as the sample round: the whole page
+    // would look like real content while the service never answered. The
+    // retry asks again and shows the service's answer once it lands.
+    fake.reviewReadsFail = true
+    render(<RoundProbe />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('source')).toHaveTextContent('failed')
+    })
+    expect(screen.getByTestId('round')).toHaveTextContent('none')
+
+    fake.reviewReadsFail = false
+    fake.reviewReadsAnswer = true
+    screen.getByRole('button', { name: 'read again' }).click()
+
+    expect(await screen.findByText('proj-lc-p4-cap / ver-baseline-04')).toBeInTheDocument()
+    expect(screen.getByTestId('source')).toHaveTextContent('service')
   })
 
   it('shows what the service says when the service changes its mind', async () => {

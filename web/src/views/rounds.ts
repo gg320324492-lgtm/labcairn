@@ -14,15 +14,16 @@
  * material behind them: the words are reached through the service's own
  * review routes, which apply the policy.
  *
- * **The fixture stays, and it is a fallback.** When the service does not
- * answer, the sample round stands and the caller says so — a fallback that
- * hid itself would be a fixture that lied about being the service. And a
- * reader is told *which* round they are looking at either way, because a
- * desk that draws a sample round without saying so is a desk that cannot
- * be believed about the pilot paper.
+ * **The fixture stands only for an empty answer.** A workspace with no
+ * round draws the sample round and says so — a fallback that hid itself
+ * would be a fixture that lied about being the service, and a reader is
+ * told *which* round they are looking at either way. A read that **failed**
+ * is not an empty answer: the caller gets `failed: true` and draws an error
+ * with a retry, because replacing a project's round with sample data on a
+ * transient failure is the one thing a desk cannot get wrong.
  */
 
-import { api } from '../api/client'
+import { api, describeError } from '../api/client'
 import type { ReviewRoundCurrent, ReviewRoundListed } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 import { fixtureOpinions } from './reviewFixture'
@@ -92,6 +93,17 @@ export interface RoundData {
    * that did not answer.
    */
   readonly roundsAnswered: boolean
+  /**
+   * Whether the read itself failed — the service did not answer.
+   *
+   * A failed read is distinct from an empty one: an empty list is the
+   * workspace saying it holds no round (the labelled sample stands), while a
+   * failure must be shown as an error with a retry rather than drawn as the
+   * sample.
+   */
+  readonly failed: boolean
+  /** The failure's message when `failed`, or `null`. */
+  readonly error: string | null
 }
 
 /**
@@ -125,7 +137,13 @@ export async function readWorkbenchRound(): Promise<RoundData> {
     const rounds = await api.get<ReviewRoundListed[]>(REVIEW_ROUNDS_PATH)
     const newest = rounds[0]
     if (newest === undefined) {
-      return { round: FIXTURE_ROUND, fromService: false, roundsAnswered: true }
+      return {
+        round: FIXTURE_ROUND,
+        fromService: false,
+        roundsAnswered: true,
+        failed: false,
+        error: null,
+      }
     }
     return {
       round: {
@@ -135,9 +153,17 @@ export async function readWorkbenchRound(): Promise<RoundData> {
       },
       fromService: true,
       roundsAnswered: true,
+      failed: false,
+      error: null,
     }
-  } catch {
-    return { round: FIXTURE_ROUND, fromService: false, roundsAnswered: false }
+  } catch (error) {
+    return {
+      round: FIXTURE_ROUND,
+      fromService: false,
+      roundsAnswered: false,
+      failed: true,
+      error: describeError(error).message,
+    }
   }
 }
 

@@ -181,6 +181,14 @@ export interface SettingsPopoverProps {
    * motion (`useExit.ts`); the popover draws the same thing either way.
    */
   readonly leaving?: boolean
+  /**
+   * Which corner the popover hangs from.
+   *
+   * The revision frame's top bar opens it beside the top-right controls, so
+   * the default hangs from there. The home frame opens it from the sidebar's
+   * foot (bottom-left), and `bottom-left` puts it beside that button.
+   */
+  readonly anchor?: 'top-right' | 'bottom-left'
 }
 
 /** The settings popover, drawn under the top bar. */
@@ -188,6 +196,7 @@ export function SettingsPopover({
   onClose,
   externalModelAvailable = false,
   leaving = false,
+  anchor = 'top-right',
 }: SettingsPopoverProps): JSX.Element {
   useEscape(true, onClose)
   const theme = useThemeState()
@@ -199,7 +208,7 @@ export function SettingsPopover({
 
   return (
     <div
-      className="popover"
+      className={anchor === 'bottom-left' ? 'popover popover--bottom-left' : 'popover'}
       role="dialog"
       aria-label={TEXT.settings.title}
       data-leaving={leaving || undefined}
