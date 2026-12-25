@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
+import { blockForAnchor, blockNumber, visibleNumberForAnchor } from './reviewContract'
 
 /**
  * The fixtures are the contract, and they are checked as the contract.
@@ -43,8 +44,13 @@ describe('the review fixtures', () => {
   })
 
   it('keep the anchors 1-based and inside the manuscript they name', () => {
-    const indexes = fixtureManuscript.paragraphs.map((paragraph) => paragraph.index)
+    const paragraphs = fixtureManuscript.blocks.flatMap((block) =>
+      block.block_kind === 'paragraph' ? [block.paragraph] : [],
+    )
+    const indexes = paragraphs.map((paragraph) => paragraph.index)
+    const numbers = paragraphs.map((paragraph) => paragraph.number)
     expect(indexes).toEqual(indexes.map((_, position) => position + 1))
+    expect(numbers).toEqual(numbers.map((_, position) => position + 1))
 
     for (const opinion of fixtureOpinions.opinions) {
       if (opinion.anchor_paragraph !== null) {
@@ -57,6 +63,19 @@ describe('the review fixtures', () => {
           true,
         )
       }
+    }
+  })
+
+  it('map every anchor to a visible block and its continuous number', () => {
+    for (const opinion of fixtureOpinions.opinions) {
+      if (opinion.anchor_paragraph === null) {
+        continue
+      }
+      const block = blockForAnchor(fixtureManuscript.blocks, opinion.anchor_paragraph)
+      expect(block).not.toBeNull()
+      expect(visibleNumberForAnchor(fixtureManuscript.blocks, opinion.anchor_paragraph)).toBe(
+        block === null ? null : blockNumber(block),
+      )
     }
   })
 

@@ -38,7 +38,7 @@ const NO_MANUSCRIPT: ReviewManuscript = {
   project_id: '',
   version_id: '',
   sha256: '',
-  paragraphs: [],
+  blocks: [],
 }
 import type { DeskAction } from '../views/reviewDeskModel'
 

@@ -49,10 +49,10 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Annotated, Final, Literal
 
 import sqlalchemy as sa
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from labcairn.application import consent, records
@@ -76,6 +76,7 @@ from labcairn.papers.feedback import MAX_MANUSCRIPT_BYTES, list_feedback_events
 from labcairn.security.capabilities import CapabilityId
 
 if TYPE_CHECKING:
+    from labcairn.material.ooxml import RevisionDocument
     from labcairn.papers.binding import BindingOpened, CancelCheck
 
 #: The largest artefact one export may read back.
@@ -101,18 +102,25 @@ __all__ = [
     "ExportDeliverablesRequest",
     "PreviewEditSummary",
     "ReviewApplyResult",
+    "ReviewBlock",
     "ReviewDecisionData",
     "ReviewHandover",
     "ReviewManuscript",
     "ReviewOpinion",
     "ReviewOpinions",
     "ReviewParagraph",
+    "ReviewParagraphBlock",
     "ReviewPreview",
     "ReviewSuggestionData",
+    "ReviewTable",
+    "ReviewTableBlock",
+    "ReviewTableCell",
+    "ReviewTableRow",
     "ReviewUnresolved",
     "apply_review",
     "export_deliverables",
     "preview_review_apply",
+    "read_manuscript_paragraphs",
     "read_review_manuscript",
     "read_review_opinions",
     "record_review_decision",
@@ -211,31 +219,94 @@ class ReviewOpinions(Result):
 
 
 class ReviewParagraph(Result):
-    """One paragraph of the manuscript, 1-based, in document order.
+    """One visible paragraph of the manuscript, in document order.
 
-    ``index`` is the number the feedback anchors and the suggestions'
-    ``paragraph`` field name — the same numbering, so the workbench's
-    scroll-sync is an equality test rather than a lookup.
+    ``index`` is the reader's canonical 1-based paragraph number — the
+    coordinate an opinion's ``anchor_paragraph`` and a suggestion's
+    ``paragraph`` name. It is the same numbering the chain stores (offset
+    by one), so an anchor still names the paragraph it was written against
+    even when blank paragraphs and table cells are not drawn as paragraphs.
+
+    ``number`` is the visible number the desk draws in the manuscript's
+    gutter and the left column's ``¶N``. Visible blocks are numbered
+    continuously from one, so a blank paragraph does not leave a gap and a
+    table is one numbered block rather than one number per cell.
 
     ``heading_level`` is the Word heading level the paragraph's own
     properties give it — ``1`` to ``9`` — and ``None`` for body text. It is
     what the reader measured in the file, never a guess from the text, and
     it is ``None`` rather than absent: a paragraph the file does not make a
     heading is stated to be body text, not left unsaid.
+
+    ``caption`` says the paragraph is a table or figure caption, read from
+    its style or a conservative label pattern. It is a presentation hint
+    and never changes an anchor.
     """
 
     index: int
+    number: int
     text: str
     heading_level: int | None
+    caption: bool
+
+
+class ReviewTableCell(Result):
+    """One table cell's text and the canonical paragraphs it holds."""
+
+    text: str
+    paragraphs: tuple[int, ...]
+
+
+class ReviewTableRow(Result):
+    """One table row, as the cells the file writes in it."""
+
+    cells: tuple[ReviewTableCell, ...]
+
+
+class ReviewTable(Result):
+    """One table in the manuscript, drawn as a table rather than as lines.
+
+    ``index`` is the block's key: the canonical 1-based paragraph index of
+    the table's first paragraph. ``number`` is the visible continuous block
+    number. ``paragraphs`` lists every canonical paragraph index inside the
+    table, so an opinion anchored to a cell paragraph still finds the table
+    block it belongs to.
+    """
+
+    index: int
+    number: int
+    rows: tuple[ReviewTableRow, ...]
+    paragraphs: tuple[int, ...]
+
+
+class ReviewParagraphBlock(Result):
+    """A paragraph block in the manuscript's document order."""
+
+    block_kind: Literal["paragraph"]
+    paragraph: ReviewParagraph
+
+
+class ReviewTableBlock(Result):
+    """A table block in the manuscript's document order."""
+
+    block_kind: Literal["table"]
+    table: ReviewTable
+
+
+#: One visible block of the manuscript, discriminated on ``block_kind``.
+ReviewBlock = Annotated[
+    ReviewParagraphBlock | ReviewTableBlock,
+    Field(discriminator="block_kind"),
+]
 
 
 class ReviewManuscript(Result):
-    """The manuscript's paragraphs, as the middle column renders them."""
+    """The manuscript's visible blocks, as the middle column renders them."""
 
     project_id: str
     version_id: str
     sha256: str
-    paragraphs: tuple[ReviewParagraph, ...]
+    blocks: tuple[ReviewBlock, ...]
 
 
 class ReviewHandover(Result):
@@ -563,35 +634,19 @@ def read_review_opinions(
     return ReviewOpinions(project_id=project_id, version_id=version_id, opinions=tuple(opinions))
 
 
-def read_review_manuscript(
+def _read_review_document(
     context: ApplicationContext,
     *,
     project_id: str,
     version_id: str,
-) -> ReviewManuscript:
-    """The manuscript's paragraphs, in document order, in the accepted view.
+) -> tuple[RevisionDocument, str]:
+    """The version's document, read through the feedback path's own door.
 
-    **The accepted view is the workbench's view.** The middle column shows
-    the text as if every tracked change were accepted — the same view the
-    feedback reader anchors into, so an anchor's offsets name the text this
-    read returns.
-
-    **Each paragraph carries the heading level the file gave it**, so a
-    reader can draw the manuscript's structure without reading the bytes
-    again. The reader's two tuples are zipped strictly: a document whose
-    paragraphs and heading levels did not come back the same length is a
-    reader that lost one of them, and that is an error rather than a
-    manuscript in which every paragraph is quietly body text.
-
-    :raises ApplicationRefusedError: the project or the version is not
-        there, the policy denied reading the material, or the bytes have
-        drifted from the version's hash.
+    ``_material_of`` admits the version's material and ``_read_material``
+    measures, reads and hash-checks it against the version — the same door
+    ``record_feedback`` walks, so a drift refusal here is the same refusal
+    the chain's writer would raise.
     """
-    # **The feedback path's own readers, reused rather than re-spelled.**
-    # ``_material_of`` admits the version's material and ``_read_material``
-    # measures, reads and hash-checks it against the version — the same
-    # door ``record_feedback`` walks, so a drift refusal here is the same
-    # refusal the chain's writer would raise.
     from labcairn.material.ooxml import read_document
     from labcairn.papers.feedback import _material_of, _read_material
 
@@ -605,18 +660,112 @@ def read_review_manuscript(
         resource=resource,
     )
     data = _read_material(context, version_id)
+    return read_document(data), version.source_content_sha256 or ""
 
-    document = read_document(data)
+
+def read_manuscript_paragraphs(
+    context: ApplicationContext,
+    *,
+    project_id: str,
+    version_id: str,
+) -> tuple[str, ...]:
+    """The version's accepted paragraphs in the reader's canonical order.
+
+    **The canonical order, not the desk's visible blocks.** A suggestion
+    source indexes this tuple by ``FeedbackEvent.anchor_paragraph``, which
+    is the reader's 0-based index into every ``w:p`` in the document —
+    table cells and blank paragraphs included. The desk's manuscript read
+    groups and numbers blocks for display; this read stays in the
+    coordinate the stored anchors use.
+    """
+    document, _ = _read_review_document(context, project_id=project_id, version_id=version_id)
+    return document.paragraphs
+
+
+def read_review_manuscript(
+    context: ApplicationContext,
+    *,
+    project_id: str,
+    version_id: str,
+) -> ReviewManuscript:
+    """The manuscript's visible blocks, in document order, in the accepted view.
+
+    **The accepted view is the workbench's view.** The middle column shows
+    the text as if every tracked change were accepted — the same view the
+    feedback reader anchors into, so an anchor's offsets name the text this
+    read returns.
+
+    **The blocks are the document's real structure.** A table is one block
+    with its rows and cells, not one paragraph per cell; a blank paragraph
+    is not drawn and does not take a visible number; a caption carries the
+    reader's caption flag. Each visible block carries both its canonical
+    ``index`` (the anchor coordinate) and its continuous visible ``number``
+    (what the desk draws), so the two cannot be confused.
+
+    :raises ApplicationRefusedError: the project or the version is not
+        there, the policy denied reading the material, or the bytes have
+        drifted from the version's hash.
+    """
+    document, sha256 = _read_review_document(context, project_id=project_id, version_id=version_id)
+    blocks: list[ReviewBlock] = []
+    number = 0
+    for block in document.blocks:
+        if block.kind == "paragraph":
+            raw = block.paragraph
+            if raw is None:
+                continue
+            text = document.paragraphs[raw]
+            if text.strip() == "":
+                continue
+            number += 1
+            blocks.append(
+                ReviewParagraphBlock(
+                    block_kind="paragraph",
+                    paragraph=ReviewParagraph(
+                        index=raw + 1,
+                        number=number,
+                        text=text,
+                        heading_level=document.heading_levels[raw],
+                        caption=document.caption_flags[raw],
+                    ),
+                )
+            )
+            continue
+        table = block.table
+        if table is None:
+            continue
+        rows = tuple(
+            ReviewTableRow(
+                cells=tuple(
+                    ReviewTableCell(
+                        text=cell.text,
+                        paragraphs=tuple(index + 1 for index in cell.paragraphs),
+                    )
+                    for cell in row.cells
+                )
+            )
+            for row in table.rows
+        )
+        if not any(cell.text.strip() for row in rows for cell in row.cells):
+            continue
+        number += 1
+        first = table.paragraphs[0] + 1 if table.paragraphs else 0
+        blocks.append(
+            ReviewTableBlock(
+                block_kind="table",
+                table=ReviewTable(
+                    index=first,
+                    number=number,
+                    rows=rows,
+                    paragraphs=tuple(index + 1 for index in table.paragraphs),
+                ),
+            )
+        )
     return ReviewManuscript(
         project_id=project_id,
         version_id=version_id,
-        sha256=version.source_content_sha256 or "",
-        paragraphs=tuple(
-            ReviewParagraph(index=index, text=text, heading_level=level)
-            for index, (text, level) in enumerate(
-                zip(document.paragraphs, document.heading_levels, strict=True), start=1
-            )
-        ),
+        sha256=sha256,
+        blocks=tuple(blocks),
     )
 
 

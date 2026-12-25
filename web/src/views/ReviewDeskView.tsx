@@ -59,13 +59,15 @@ import { useModels } from '../models/ModelsContext'
 import type { ReviewRound } from '../app/useReviewRound'
 import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
-import type { OutlineEntry, ReviewOpinion, ReviewVerdict } from './reviewContract'
+import type { OutlineEntry, ReviewOpinion, ReviewTable, ReviewVerdict } from './reviewContract'
 import {
   REVIEW_VERDICTS,
-  opinionAnchoredAt,
+  blockForAnchor,
+  blockKey,
   opinionParagraphInView,
   opinionSummary,
   outlineEntries,
+  visibleNumberForAnchor,
 } from './reviewContract'
 import {
   anchorRange,
@@ -636,6 +638,7 @@ function InlineVerdict({
 function OpinionRow({
   opinion,
   ordinal,
+  place,
   active,
   standing,
   open,
@@ -646,6 +649,8 @@ function OpinionRow({
 }: {
   readonly opinion: ReviewOpinion
   readonly ordinal: number
+  /** The visible place the opinion is drawn at, or the unplaced label. */
+  readonly place: string
   readonly active: boolean
   readonly standing: StandingVerdict | null
   /** Whether this row's inline menu is the open one. */
@@ -674,11 +679,7 @@ function OpinionRow({
             <span className="review-desk__opinion-summary">{opinionSummary(opinion)}</span>
             <span className="review-desk__opinion-meta">
               <VerdictChip standing={standing} />
-              <span className="review-desk__opinion-place">
-                {opinion.anchor_paragraph === null
-                  ? TEXT.review.unplaced
-                  : `¶${opinion.anchor_paragraph}`}
-              </span>
+              <span className="review-desk__opinion-place">{place}</span>
             </span>
           </span>
         </button>
@@ -781,14 +782,18 @@ function OutlineBlock({
  */
 function ParagraphRow({
   index,
+  number,
   text,
+  caption,
   active,
   located,
   range,
   measured,
 }: {
   readonly index: number
+  readonly number: number
   readonly text: string
+  readonly caption: boolean
   readonly active: boolean
   readonly located: boolean
   readonly range: { readonly start: number; readonly end: number } | null
@@ -798,13 +803,15 @@ function ParagraphRow({
     <p
       ref={measured}
       data-paragraph-index={index}
+      data-paragraph-number={number}
       className={cx(
         'review-desk__paragraph',
         active && 'review-desk__paragraph--active',
         located && 'review-desk__paragraph--located',
+        caption && 'review-desk__paragraph--caption',
       )}
     >
-      <span className="review-desk__paragraph-number">{index}</span>
+      <span className="review-desk__paragraph-number">{number}</span>
       {active && range !== null ? (
         <>
           {text.slice(0, range.start)}
@@ -815,6 +822,74 @@ function ParagraphRow({
         text
       )}
     </p>
+  )
+}
+
+/**
+ * One manuscript table, drawn as a table rather than one numbered line per
+ * cell.
+ *
+ * **The block carries one visible number.** Its cells are not paragraphs
+ * the desk numbers; an opinion anchored inside a cell marks that cell's
+ * anchored text and the table block as active, so the join stays with the
+ * canonical paragraph index the anchor names.
+ */
+function TableBlock({
+  table,
+  active,
+  located,
+  opinion,
+  measured,
+}: {
+  readonly table: ReviewTable
+  readonly active: boolean
+  readonly located: boolean
+  readonly opinion: ReviewOpinion | null
+  readonly measured: (element: HTMLDivElement | null) => void
+}): JSX.Element {
+  const anchor = opinion?.anchor_paragraph ?? null
+  return (
+    <div
+      ref={measured}
+      data-paragraph-index={table.index}
+      data-paragraph-number={table.number}
+      className={cx(
+        'review-desk__table-block',
+        active && 'review-desk__table-block--active',
+        located && 'review-desk__table-block--located',
+      )}
+    >
+      <span className="review-desk__paragraph-number">{table.number}</span>
+      <table className="review-desk__table">
+        <tbody>
+          {table.rows.map((row, rowAt) => (
+            <tr key={rowAt}>
+              {row.cells.map((cell, cellAt) => {
+                const range =
+                  opinion !== null && anchor !== null && cell.paragraphs.includes(anchor)
+                    ? anchorRange(opinion, cell.text)
+                    : null
+                return (
+                  <td key={cellAt}>
+                    {range !== null ? (
+                      <>
+                        {cell.text.slice(0, range.start)}
+                        <mark className="review-desk__anchor">
+                          {cell.text.slice(range.start, range.end)}
+                        </mark>
+                        {cell.text.slice(range.end)}
+                      </>
+                    ) : (
+                      cell.text
+                    )}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -904,7 +979,13 @@ function RewriteBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
  * there is nothing to cite, and a stand-in's placeholder cites nothing
  * (ui-spec §7.8).
  */
-function GroundsBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Element {
+function GroundsBlock({
+  opinion,
+  anchorNumber,
+}: {
+  readonly opinion: ReviewOpinion
+  readonly anchorNumber: number | null
+}): JSX.Element {
   const suggestion = opinion.suggestion
   const source = suggestion === null ? null : suggestionSource(suggestion.author)
   const anchor =
@@ -912,7 +993,7 @@ function GroundsBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
       ? TEXT.review.anchorUnplaced
       : opinion.location_state === 'uncertain_location'
         ? TEXT.review.anchorUncertain
-        : TEXT.review.anchorLocated(opinion.anchor_paragraph)
+        : TEXT.review.anchorLocated(anchorNumber ?? opinion.anchor_paragraph)
   return (
     <section className="review-desk__block">
       <h3 className="review-desk__block-title">{TEXT.review.grounds}</h3>
@@ -1050,6 +1131,12 @@ export function ReviewDeskView({
 }: ReviewDeskViewProps): JSX.Element {
   const { opinions, manuscript, actions, setActions } = round
   const [activeId, setActiveId] = useState<string | null>(null)
+  // The manuscript whose reading position carries no opinion at all. The
+  // desk then shows no opinion rather than leaving the previous one selected
+  // above the fold; a different manuscript has not been scrolled yet, so the
+  // flag stops applying without a reset effect.
+  const [clearedFor, setClearedFor] = useState<string | null>(null)
+  const noOpinionHere = clearedFor === manuscript.sha256
   // Where the outline last went, and the manuscript it went into: null when
   // the reader has not used it, or chose an opinion since. An index names a
   // different paragraph in another manuscript, so a jump into a manuscript
@@ -1084,51 +1171,82 @@ export function ReviewDeskView({
   const paneRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const listRef = useRef<HTMLOListElement | null>(null)
-  const rowsRef = useRef<Map<number, HTMLParagraphElement>>(new Map())
-  const programmaticScroll = useRef(false)
+  const rowsRef = useRef<Map<number, HTMLElement>>(new Map())
+  // The scrollTop a desk-driven scroll is heading for, or null when the
+  // reader's own scroll is the one being read. A scroll event that lands on
+  // the target is the desk's own move and must not re-derive the active
+  // opinion; a scroll that moves away from it is the reader's.
+  const programmaticScroll = useRef<number | null>(null)
   const undoTimer = useRef<number | null>(null)
 
   const visible = useMemo(
     () => visibleOpinions(opinions.opinions, actions, filter),
     [opinions, actions, filter],
   )
-  const active = visible.find((opinion) => opinion.feedback_id === activeId) ?? visible[0] ?? null
+  const active = noOpinionHere
+    ? null
+    : (visible.find((opinion) => opinion.feedback_id === activeId) ?? visible[0] ?? null)
   const activeStanding = active === null ? null : standingVerdict(active, actions)
   const openCount = useMemo(
     () => visibleOpinions(opinions.opinions, actions, 'open').length,
     [opinions, actions],
   )
   const allDecided = opinions.opinions.length > 0 && openCount === 0
-  const outline = useMemo(() => outlineEntries(manuscript.paragraphs), [manuscript.paragraphs])
+  const outline = useMemo(() => outlineEntries(manuscript.blocks), [manuscript.blocks])
+  // The opinion each visible block carries, keyed by the block's canonical
+  // key. A table block is keyed once even when several of its cell
+  // paragraphs carry opinions; the first opinion in the round's order wins,
+  // as the paragraph equality did before.
+  const anchoredByBlock = useMemo(() => {
+    const map = new Map<number, ReviewOpinion>()
+    for (const opinion of opinions.opinions) {
+      const block = blockForAnchor(manuscript.blocks, opinion.anchor_paragraph)
+      if (block !== null) {
+        const key = blockKey(block)
+        if (!map.has(key)) {
+          map.set(key, opinion)
+        }
+      }
+    }
+    return map
+  }, [manuscript.blocks, opinions.opinions])
 
-  /** Put the paragraph at the top of the pane. */
+  /** Put the block in the middle of the pane, with context above and below. */
   const scrollToParagraph = useCallback((index: number): void => {
     const pane = paneRef.current
     const row = rowsRef.current.get(index)
     if (pane === null || row === undefined) {
       return
     }
+    const paneRect = pane.getBoundingClientRect()
+    const rowRect = row.getBoundingClientRect()
+    const paneHeight = pane.clientHeight > 0 ? pane.clientHeight : paneRect.height
+    const rowTop = rowRect.top - paneRect.top - pane.clientTop + pane.scrollTop
+    const target = paneHeight > 0 ? rowTop - (paneHeight - rowRect.height) / 2 : rowTop
+    const max = Math.max(0, pane.scrollHeight - paneHeight)
+    const next = Math.min(Math.max(0, target), max)
     // This scroll is the desk's own move, not the reader's eye; the scroll
     // handler lets it pass without re-deriving the active opinion from it.
-    programmaticScroll.current = true
-    pane.scrollTop = row.offsetTop - pane.offsetTop
-    programmaticScroll.current = false
+    programmaticScroll.current = next
+    pane.scrollTop = next
   }, [])
 
-  /** Put the opinion's paragraph at the top of the pane. */
+  /** Put the opinion's block in the middle of the pane. */
   const scrollToOpinion = useCallback(
     (opinion: ReviewOpinion): void => {
-      if (opinion.anchor_paragraph === null) {
+      const block = blockForAnchor(manuscript.blocks, opinion.anchor_paragraph)
+      if (block === null) {
         return
       }
-      scrollToParagraph(opinion.anchor_paragraph)
+      scrollToParagraph(blockKey(block))
     },
-    [scrollToParagraph],
+    [manuscript.blocks, scrollToParagraph],
   )
 
-  /** Make an opinion the current one, and bring its paragraph into view. */
+  /** Make an opinion the current one, and bring its block into view. */
   const select = useCallback(
     (opinion: ReviewOpinion): void => {
+      setClearedFor(null)
       setActiveId(opinion.feedback_id)
       setJump(null)
       scrollToOpinion(opinion)
@@ -1154,41 +1272,62 @@ export function ReviewDeskView({
     }
   }, [active?.feedback_id])
 
-  /** The eye's opinion: the first paragraph from the top of the pane on that carries one. */
+  /**
+   * The eye's opinion: the nearest visible block to the pane's centre that
+   * carries one.
+   *
+   * **The centre, not the top edge.** A paragraph that only peeks over the
+   * top edge is not what the reader is looking at; the block at the middle
+   * of the pane is. The walk stays inside the visible pane, so an opinion
+   * below the fold is not selected merely because it is next in document
+   * order. When no visible block carries an opinion, the desk clears the
+   * current one rather than leaving the previous opinion selected above the
+   * fold; an opinion the filter hides still stops the walk and leaves the
+   * current one alone, as before.
+   */
   const onScroll = useCallback((): void => {
-    if (programmaticScroll.current) {
-      return
-    }
     const pane = paneRef.current
     if (pane === null) {
       return
     }
-    const paneTop = pane.getBoundingClientRect().top
+    const target = programmaticScroll.current
+    if (target !== null) {
+      if (Math.abs(pane.scrollTop - target) <= 1) {
+        return
+      }
+      programmaticScroll.current = null
+    }
+    const paneRect = pane.getBoundingClientRect()
+    const paneHeight = pane.clientHeight > 0 ? pane.clientHeight : paneRect.height
     const boxes: Array<{ index: number; top: number; bottom: number }> = []
     for (const row of rowsRef.current.values()) {
       const index = Number(row.dataset.paragraphIndex)
       const box = row.getBoundingClientRect()
-      boxes.push({ index, top: box.top - paneTop, bottom: box.bottom - paneTop })
+      boxes.push({ index, top: box.top - paneRect.top, bottom: box.bottom - paneRect.top })
     }
     boxes.sort((left, right) => left.top - right.top)
-    const seen = opinionParagraphInView(boxes, opinions.opinions)
+    const seen = opinionParagraphInView(boxes, anchoredByBlock, paneHeight / 2, paneHeight)
     if (seen === null) {
+      setClearedFor(manuscript.sha256)
       return
     }
-    const anchored = opinionAnchoredAt(opinions.opinions, seen)
+    const anchored = anchoredByBlock.get(seen) ?? null
+    if (anchored === null) {
+      return
+    }
     // An opinion the filtered list does not show leaves the current one
     // alone, as a manuscript that carries no opinion from the eye to its
     // end already does.
-    if (
-      anchored !== null &&
-      anchored.feedback_id !== active?.feedback_id &&
-      visible.some((opinion) => opinion.feedback_id === anchored.feedback_id)
-    ) {
+    if (!visible.some((opinion) => opinion.feedback_id === anchored.feedback_id)) {
+      return
+    }
+    setClearedFor(null)
+    if (anchored.feedback_id !== active?.feedback_id) {
       setActiveId(anchored.feedback_id)
     }
-  }, [opinions, active?.feedback_id, visible])
+  }, [anchoredByBlock, active?.feedback_id, manuscript.sha256, visible])
 
-  const measure = useCallback((index: number, element: HTMLParagraphElement | null): void => {
+  const measure = useCallback((index: number, element: HTMLElement | null): void => {
     if (element === null) {
       rowsRef.current.delete(index)
     } else {
@@ -1500,8 +1639,9 @@ export function ReviewDeskView({
   const sentence = traySentence(activeStanding, canAccept)
   const heldHere = active !== null && activeStanding !== null && active.decision === null
   const activeOrdinal = active === null ? 0 : opinions.opinions.indexOf(active) + 1
-  const activeParagraph =
-    active === null || active.anchor_paragraph === null ? null : active.anchor_paragraph
+  const activeBlock =
+    active === null ? null : blockForAnchor(manuscript.blocks, active.anchor_paragraph)
+  const activeBlockKey = activeBlock === null ? null : blockKey(activeBlock)
 
   if (round.failed) {
     return (
@@ -1597,6 +1737,14 @@ export function ReviewDeskView({
                   key={opinion.feedback_id}
                   opinion={opinion}
                   ordinal={opinions.opinions.indexOf(opinion) + 1}
+                  place={
+                    opinion.anchor_paragraph === null
+                      ? TEXT.review.unplaced
+                      : `¶${
+                          visibleNumberForAnchor(manuscript.blocks, opinion.anchor_paragraph) ??
+                          opinion.anchor_paragraph
+                        }`
+                  }
                   active={opinion.feedback_id === active?.feedback_id}
                   standing={standingVerdict(opinion, actions)}
                   open={opinion.feedback_id === inlineId}
@@ -1625,23 +1773,40 @@ export function ReviewDeskView({
           <code className="review-desk__version">{round.round?.versionId ?? ''}</code>
         </header>
         <div className="review-desk__pane" ref={paneRef} onScroll={onScroll}>
-          {manuscript.paragraphs.map((paragraph) => (
-            <ParagraphRow
-              key={paragraph.index}
-              index={paragraph.index}
-              text={paragraph.text}
-              active={paragraph.index === activeParagraph}
-              located={paragraph.index === located}
-              range={
-                paragraph.index === activeParagraph && active !== null
-                  ? anchorRange(active, paragraph.text)
-                  : null
-              }
-              measured={(element) => {
-                measure(paragraph.index, element)
-              }}
-            />
-          ))}
+          {manuscript.blocks.map((block) => {
+            if (block.block_kind === 'table') {
+              const isActive = activeBlockKey === block.table.index
+              return (
+                <TableBlock
+                  key={`table-${block.table.index}`}
+                  table={block.table}
+                  active={isActive}
+                  located={located === block.table.index}
+                  opinion={isActive ? active : null}
+                  measured={(element) => {
+                    measure(block.table.index, element)
+                  }}
+                />
+              )
+            }
+            const paragraph = block.paragraph
+            const isActive = activeBlockKey === paragraph.index
+            return (
+              <ParagraphRow
+                key={`paragraph-${paragraph.index}`}
+                index={paragraph.index}
+                number={paragraph.number}
+                text={paragraph.text}
+                caption={paragraph.caption}
+                active={isActive}
+                located={located === paragraph.index}
+                range={isActive && active !== null ? anchorRange(active, paragraph.text) : null}
+                measured={(element) => {
+                  measure(paragraph.index, element)
+                }}
+              />
+            )
+          })}
         </div>
       </article>
 
@@ -1696,7 +1861,10 @@ export function ReviewDeskView({
                 <blockquote className="review-desk__comment">{active.comment_text}</blockquote>
               </section>
               <RewriteBlock opinion={active} />
-              <GroundsBlock opinion={active} />
+              <GroundsBlock
+                opinion={active}
+                anchorNumber={visibleNumberForAnchor(manuscript.blocks, active.anchor_paragraph)}
+              />
             </>
           )}
         </div>

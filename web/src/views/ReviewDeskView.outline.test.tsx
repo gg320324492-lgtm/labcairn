@@ -24,11 +24,12 @@ import type { ReviewManuscript } from '../api/generated'
 import { TEXT } from '../app/strings'
 import { useReviewRound } from '../app/useReviewRound'
 import { FakeApi } from '../test/fakeApi'
+import { layoutManuscript } from '../test/reviewLayout'
 import { ReviewDeskView } from './ReviewDeskView'
 import type { ReviewDeskViewProps } from './ReviewDeskView'
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
 import { opinionSummary, outlineEntries } from './reviewContract'
-import type { ReviewOpinion } from './reviewContract'
+import type { ReviewBlock, ReviewOpinion } from './reviewContract'
 
 let fake: FakeApi
 
@@ -55,16 +56,49 @@ const HEADINGS: Readonly<Record<number, { readonly text: string; readonly level:
   6: { text: 'Results', level: 1 },
 }
 
+/** The contract's blocks, copied into the wire's mutable shape. */
+function wireBlocks(blocks: readonly ReviewBlock[]): ReviewManuscript['blocks'] {
+  return blocks.map((block) =>
+    block.block_kind === 'paragraph'
+      ? { block_kind: 'paragraph', paragraph: { ...block.paragraph } }
+      : {
+          block_kind: 'table',
+          table: {
+            ...block.table,
+            rows: block.table.rows.map((row) => ({
+              cells: row.cells.map((cell) => ({
+                text: cell.text,
+                paragraphs: [...cell.paragraphs],
+              })),
+            })),
+            paragraphs: [...block.table.paragraphs],
+          },
+        },
+  )
+}
+
 /** The sample manuscript with four of its paragraphs styled as headings. */
 function headedManuscript(): ReviewManuscript {
   return {
     ...fixtureManuscript,
-    paragraphs: fixtureManuscript.paragraphs.map((paragraph) => {
-      const heading = HEADINGS[paragraph.index]
-      return heading === undefined
-        ? { ...paragraph, heading_level: null }
-        : { index: paragraph.index, text: heading.text, heading_level: heading.level }
-    }),
+    blocks: wireBlocks(
+      fixtureManuscript.blocks.map((block) => {
+        if (block.block_kind !== 'paragraph') {
+          return block
+        }
+        const paragraph = block.paragraph
+        const heading = HEADINGS[paragraph.index]
+        return heading === undefined
+          ? {
+              block_kind: 'paragraph' as const,
+              paragraph: { ...paragraph, heading_level: null },
+            }
+          : {
+              block_kind: 'paragraph' as const,
+              paragraph: { ...paragraph, text: heading.text, heading_level: heading.level },
+            }
+      }),
+    ),
   }
 }
 
@@ -113,27 +147,6 @@ function manuscriptColumn(): HTMLElement {
   return screen.getByRole('article', { name: TEXT.review.manuscript })
 }
 
-/**
- * Give the paragraphs the offsets jsdom does not lay out — a paragraph's
- * offset from the top of the document is its index times 100 — and say how
- * to put the prototype back.
- */
-function withOffsets(): () => void {
-  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')
-  Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
-    configurable: true,
-    get(this: HTMLElement): number {
-      const index = this.dataset.paragraphIndex
-      return index === undefined ? 0 : Number(index) * 100
-    },
-  })
-  return () => {
-    if (original !== undefined) {
-      Object.defineProperty(HTMLElement.prototype, 'offsetTop', original)
-    }
-  }
-}
-
 describe('the outline entries', () => {
   it('are the headings in document order, at the levels the file gave them', () => {
     /**
@@ -142,7 +155,7 @@ describe('the outline entries', () => {
      * level read from the text, or the order coming from anywhere but the
      * document's.
      */
-    expect(outlineEntries(headedManuscript().paragraphs)).toEqual([
+    expect(outlineEntries(headedManuscript().blocks)).toEqual([
       { index: 1, level: 1, text: 'Introduction' },
       { index: 3, level: 1, text: 'Methods' },
       { index: 4, level: 2, text: 'Sediment chronology' },
@@ -158,9 +171,11 @@ describe('the outline entries', () => {
      * numbers the design refused.
      */
     expect(
-      fixtureManuscript.paragraphs.every((paragraph) => paragraph.heading_level === null),
+      fixtureManuscript.blocks.every(
+        (block) => block.block_kind !== 'paragraph' || block.paragraph.heading_level === null,
+      ),
     ).toBe(true)
-    expect(outlineEntries(fixtureManuscript.paragraphs)).toEqual([])
+    expect(outlineEntries(fixtureManuscript.blocks)).toEqual([])
   })
 
   it('leave out a heading whose text is empty', () => {
@@ -171,9 +186,24 @@ describe('the outline entries', () => {
      */
     expect(
       outlineEntries([
-        { index: 1, text: 'Introduction', heading_level: 1 },
-        { index: 2, text: '   ', heading_level: 2 },
-        { index: 3, text: 'Methods', heading_level: 2 },
+        {
+          block_kind: 'paragraph',
+          paragraph: {
+            index: 1,
+            number: 1,
+            text: 'Introduction',
+            heading_level: 1,
+            caption: false,
+          },
+        },
+        {
+          block_kind: 'paragraph',
+          paragraph: { index: 2, number: 2, text: '   ', heading_level: 2, caption: false },
+        },
+        {
+          block_kind: 'paragraph',
+          paragraph: { index: 3, number: 3, text: 'Methods', heading_level: 2, caption: false },
+        },
       ]),
     ).toEqual([
       { index: 1, level: 1, text: 'Introduction' },
@@ -229,10 +259,16 @@ describe('the review desk’s outline', () => {
     fake.reviewReadsAnswer = true
     fake.reviewManuscript = {
       ...fixtureManuscript,
-      paragraphs: fixtureManuscript.paragraphs.map((paragraph) => ({
-        ...paragraph,
-        heading_level: null,
-      })),
+      blocks: wireBlocks(
+        fixtureManuscript.blocks.map((block) =>
+          block.block_kind === 'paragraph'
+            ? {
+                block_kind: 'paragraph' as const,
+                paragraph: { ...block.paragraph, heading_level: null },
+              }
+            : block,
+        ),
+      ),
     }
     render(<Desk />)
     await roundLanded()
@@ -244,16 +280,18 @@ describe('the review desk’s outline', () => {
     expect(within(opinionList()).getAllByRole('button').length).toBeGreaterThan(0)
   })
 
-  it('puts the chosen heading’s paragraph at the top of the pane, and marks it', async () => {
+  it('puts the chosen heading’s paragraph in the middle of the pane, and marks it', async () => {
     /**
      * **What makes it red:** a click that does not scroll the manuscript to
      * the heading's own paragraph (a scroll to the wrong paragraph, or none at
-     * all), an entry or a paragraph that is not marked as the one chosen, or a
-     * click that moves the opinion on the desk — a heading is not an opinion.
+     * all), a scroll that leaves the paragraph at the top edge instead of
+     * centring it, an entry or a paragraph that is not marked as the one
+     * chosen, or a click that moves the opinion on the desk — a heading is not
+     * an opinion.
      */
     fake.reviewReadsAnswer = true
     fake.reviewManuscript = headedManuscript()
-    const restore = withOffsets()
+    const layout = layoutManuscript()
     try {
       render(<Desk />)
       await roundLanded()
@@ -263,7 +301,9 @@ describe('the review desk’s outline', () => {
       const pane = manuscriptColumn().querySelector('.review-desk__pane')
       fireEvent.click(within(drawn).getByRole('button', { name: 'Sediment chronology' }))
 
-      expect(pane?.scrollTop).toBe(400)
+      // The heading is the fourth block (top 300 in a 600-tall pane), so
+      // centring it leaves 50px of scroll above it.
+      expect(pane?.scrollTop).toBe(50)
       expect(within(drawn).getByRole('button', { name: 'Sediment chronology' })).toHaveAttribute(
         'aria-current',
         'true',
@@ -280,7 +320,7 @@ describe('the review desk’s outline', () => {
         '2',
       )
     } finally {
-      restore()
+      layout.restore()
     }
   })
 

@@ -967,7 +967,7 @@ export type ReviewManuscript = {
   project_id: string
   version_id: string
   sha256: string
-  paragraphs: ReviewParagraph[]
+  blocks: (ReviewParagraphBlock | ReviewTableBlock)[]
 }
 
 export type ReviewOpinion = {
@@ -997,8 +997,15 @@ export type ReviewOpinions = {
 
 export type ReviewParagraph = {
   index: number
+  number: number
   text: string
   heading_level: number | null
+  caption: boolean
+}
+
+export type ReviewParagraphBlock = {
+  block_kind: 'paragraph'
+  paragraph: ReviewParagraph
 }
 
 export type ReviewPreview = {
@@ -1100,6 +1107,27 @@ export type ReviewSuggestionData = {
   proposed_at: string
   evidence_refs?: string[]
   grounds?: string | null
+}
+
+export type ReviewTable = {
+  index: number
+  number: number
+  rows: ReviewTableRow[]
+  paragraphs: number[]
+}
+
+export type ReviewTableBlock = {
+  block_kind: 'table'
+  table: ReviewTable
+}
+
+export type ReviewTableCell = {
+  text: string
+  paragraphs: number[]
+}
+
+export type ReviewTableRow = {
+  cells: ReviewTableCell[]
 }
 
 export type ReviewUnresolved = {

@@ -3,14 +3,20 @@ import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
-import type { ReviewSuggestRun, SuggestionRequestEntry } from '../api/generated'
+import type {
+  ReviewManuscript as WireManuscript,
+  ReviewOpinion as WireOpinion,
+  ReviewSuggestRun,
+  SuggestionRequestEntry,
+} from '../api/generated'
 import { TEXT } from '../app/strings'
 import { useReviewRound } from '../app/useReviewRound'
 import { FakeApi } from '../test/fakeApi'
+import { layoutManuscript } from '../test/reviewLayout'
 import { ReviewDeskView, SuggestionLoopPanel } from './ReviewDeskView'
 import type { ReviewDeskViewProps } from './ReviewDeskView'
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
-import type { ReviewOpinion } from './reviewContract'
+import type { ReviewBlock, ReviewOpinion, ReviewParagraphBlock } from './reviewContract'
 import {
   opinionAnchoredAt,
   opinionParagraphInView,
@@ -92,6 +98,15 @@ function rowAt(position: number): HTMLElement {
   return button
 }
 
+/** The row whose summary is the given text. */
+function rowWithSummary(summary: string): HTMLElement {
+  const button = within(opinionList()).getByText(summary).closest('button')
+  if (button === null) {
+    throw new Error(`the list draws no row for the summary ${summary}`)
+  }
+  return button
+}
+
 /** The paragraph the desk marks, by its index attribute. */
 function markedParagraph(): HTMLElement | null {
   return manuscriptColumn().querySelector('.review-desk__paragraph--active')
@@ -158,58 +173,102 @@ function decisionBodies(): Array<Record<string, unknown>> {
 }
 
 /**
- * Lay the manuscript out for a test, and say how to put it back.
+ * Lay the manuscript out for tests, for a reader who scrolls more than once.
  *
- * jsdom lays nothing out, so a paragraph's box is given here: every
- * paragraph is 100 tall, and the reader has scrolled to the paragraph
- * `topIndex` — the paragraphs before it are above the pane's top edge.
+ * jsdom lays nothing out, so the pane's height, the blocks' boxes and the
+ * scroll offset are given by `layoutManuscript`: every block is 100 tall,
+ * the pane is 600 tall, and `to` moves the pane's top edge to a block
+ * without redrawing anything, so a test can scroll, read the current
+ * opinion, and scroll again.
  */
-function scrolledTo(topIndex: number): () => void {
-  const reader = readerScroll()
-  reader.to(topIndex)
-  return reader.restore
-}
-
-/**
- * The same layout, for a reader who scrolls more than once.
- *
- * `to` moves the pane's top edge to a paragraph without redrawing anything,
- * so a test can scroll, read the current opinion, and scroll again.
- */
-function readerScroll(): {
+function readerScroll(options?: { readonly paneHeight?: number }): {
   readonly to: (topIndex: number) => void
+  readonly toOffset: (offset: number) => void
   readonly restore: () => void
 } {
-  const original = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect')
-  let topIndex = 1
-  Object.defineProperty(Element.prototype, 'getBoundingClientRect', {
-    configurable: true,
-    value: function (this: Element): DOMRect {
-      const index = this instanceof HTMLElement ? this.dataset.paragraphIndex : undefined
-      const top = index === undefined ? 0 : (Number(index) - topIndex) * 100
-      return {
-        top,
-        bottom: top + 100,
-        left: 0,
-        right: 0,
-        width: 0,
-        height: 100,
-        x: 0,
-        y: top,
-        toJSON: () => ({}),
-      }
-    },
-  })
+  const layout = layoutManuscript(options)
   return {
-    to: (next: number): void => {
-      topIndex = next
+    to: (topIndex: number): void => {
+      layout.scrollTo(topIndex)
     },
-    restore: (): void => {
-      if (original !== undefined) {
-        Object.defineProperty(Element.prototype, 'getBoundingClientRect', original)
-      }
+    toOffset: (offset: number): void => {
+      layout.scrollToOffset(offset)
+    },
+    restore: layout.restore,
+  }
+}
+
+/** One paragraph block with the fields a test cares about. */
+function paragraphBlock(
+  index: number,
+  number: number,
+  text: string,
+  extra?: { readonly heading_level?: number | null; readonly caption?: boolean },
+): ReviewParagraphBlock {
+  return {
+    block_kind: 'paragraph',
+    paragraph: {
+      index,
+      number,
+      text,
+      heading_level: extra?.heading_level ?? null,
+      caption: extra?.caption ?? false,
     },
   }
+}
+
+/** A manuscript made of the given blocks, in the wire's mutable shape. */
+function manuscriptOf(blocks: ReviewBlock[]): WireManuscript {
+  return {
+    project_id: fixtureManuscript.project_id,
+    version_id: fixtureManuscript.version_id,
+    sha256: fixtureManuscript.sha256,
+    blocks: blocks.map((block) =>
+      block.block_kind === 'paragraph'
+        ? { block_kind: 'paragraph', paragraph: { ...block.paragraph } }
+        : {
+            block_kind: 'table',
+            table: {
+              ...block.table,
+              rows: block.table.rows.map((row) => ({
+                cells: row.cells.map((cell) => ({
+                  text: cell.text,
+                  paragraphs: [...cell.paragraphs],
+                })),
+              })),
+              paragraphs: [...block.table.paragraphs],
+            },
+          },
+    ),
+  }
+}
+
+/** An opinion anchored to a canonical paragraph, with no suggestion. */
+function opinionAtParagraph(anchor: number, position: number): WireOpinion {
+  const base = opinionAt(0)
+  return {
+    feedback_id: `fb-test-${String(position)}`,
+    issue_key: base.issue_key,
+    version_id: base.version_id,
+    comment_text: `opinion ${String(position)}`,
+    author: base.author,
+    anchor_status: 'resolved',
+    anchor_reason: null,
+    anchor_paragraph: anchor,
+    anchor_start: 0,
+    anchor_end: 0,
+    anchor_text: null,
+    comment_locator: null,
+    location_state: 'located',
+    suggestion: null,
+    decision: null,
+    response_states: [],
+  }
+}
+
+/** The active row's summary, or null when the list has no current row. */
+function activeSummary(): string | null {
+  return opinionList().querySelector('[aria-current="true"]')?.textContent ?? null
 }
 
 /** An opinion by its position, asserted present — the fixture is fixed. */
@@ -277,10 +336,16 @@ describe('the review desk', () => {
   it('draws the manuscript in document order, 1-based', async () => {
     await openDesk()
 
-    for (const paragraph of fixtureManuscript.paragraphs) {
-      const row = manuscriptColumn().querySelector(`[data-paragraph-index="${paragraph.index}"]`)
+    for (const block of fixtureManuscript.blocks) {
+      if (block.block_kind !== 'paragraph') {
+        continue
+      }
+      const row = manuscriptColumn().querySelector(
+        `[data-paragraph-index="${String(block.paragraph.index)}"]`,
+      )
       expect(row).not.toBeNull()
-      expect(row).toHaveTextContent(paragraph.text)
+      expect(row).toHaveTextContent(block.paragraph.text)
+      expect(row).toHaveAttribute('data-paragraph-number', String(block.paragraph.number))
     }
   })
 
@@ -308,74 +373,66 @@ describe('the review desk', () => {
     expect(markedAnchors()[0]).toHaveTextContent(opinionAt(2).anchor_text ?? '')
   })
 
-  it('puts the chosen opinion’s paragraph at the top of the pane', async () => {
-    // jsdom lays nothing out, so the paragraphs' offsets are given here: a
-    // paragraph's offset from the top of the document is its index times 100.
-    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')
-    Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
-      configurable: true,
-      get(this: HTMLElement): number {
-        const index = this.dataset.paragraphIndex
-        return index === undefined ? 0 : Number(index) * 100
-      },
-    })
+  it('puts the chosen opinion’s paragraph in the middle of the pane', async () => {
+    const layout = layoutManuscript()
     try {
       await openDesk()
-      const pane = manuscriptColumn().querySelector('.review-desk__pane')
+      const pane = layout.pane()
 
       fireEvent.click(rowAt(2))
 
-      expect(pane?.scrollTop).toBe(700)
+      // Paragraph 7 is the seventh block (top 600 in a 600-tall pane), so
+      // centring it leaves 350px of scroll above it: its box is 250..350,
+      // whose centre is the pane's centre at 300.
+      expect(pane.scrollTop).toBe(350)
+      const row = manuscriptColumn().querySelector('[data-paragraph-index="7"]') as HTMLElement
+      const box = row.getBoundingClientRect()
+      expect((box.top + box.bottom) / 2).toBe(300)
+      expect(activeSummary()).toContain(opinionSummary(opinionAt(2)))
     } finally {
-      if (original !== undefined) {
-        Object.defineProperty(HTMLElement.prototype, 'offsetTop', original)
-      }
+      layout.restore()
     }
   })
 
-  it('follows the reader’s eye: scrolling to a paragraph makes its opinion the current one', async () => {
-    // The reader has scrolled to paragraph 4: paragraphs 1 to 3 are above
-    // the pane's top edge and paragraph 4 is the first one on screen.
-    const restore = scrolledTo(4)
+  it('follows the reader’s eye at the middle of the pane', async () => {
+    // The reader is at the top of the manuscript: the pane's middle is
+    // paragraph 4 (top 300 in a 600-tall pane), and its opinion is current.
+    const reader = readerScroll()
     try {
       await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
+      reader.to(1)
       fireEvent.scroll(pane)
 
-      const active = opinionList().querySelector('[aria-current="true"]')
-      expect(active).toHaveTextContent(opinionSummary(opinionAt(1)))
+      expect(activeSummary()).toContain(opinionSummary(opinionAt(1)))
     } finally {
-      restore()
+      reader.restore()
     }
   })
 
   it('walks forward when the paragraph under the eye carries no opinion', async () => {
-    // Paragraph 5 has no opinion anchored to it, and the hand goes to the
-    // opinion at paragraph 7 — the next paragraph that carries one. The
-    // shipped rule left the current opinion where it was; ui-spec §7.3
-    // replaces it with the walk, so this is red on the shipped rule.
-    const restore = scrolledTo(5)
+    // The pane's middle is paragraph 6, which carries no opinion; the walk
+    // goes forward to paragraph 7, the next visible paragraph that carries
+    // one.
+    const reader = readerScroll()
     try {
       await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
+      reader.to(3)
       fireEvent.scroll(pane)
 
-      const active = opinionList().querySelector('[aria-current="true"]')
-      expect(active).toHaveTextContent(opinionSummary(opinionAt(2)))
+      expect(activeSummary()).toContain(opinionSummary(opinionAt(2)))
     } finally {
-      restore()
+      reader.restore()
     }
   })
 
-  it('walks forward from the end of the manuscript back to its top', async () => {
-    // The measured defect of ui-spec §7.3. The reader has scrolled to the
-    // end, so the opinion at paragraph 9 is the current one, and then
-    // scrolls back to the top, where paragraph 1 carries no opinion. This is
-    // red on the shipped rule because `onScroll` handed the top-of-pane
-    // paragraph alone to `opinionAnchoredAt` and returned when that
-    // paragraph carried none, so the current opinion stayed on the last one.
+  it('follows the reading position from the end of the manuscript back to its top', async () => {
+    // At the end the pane's middle is paragraph 8, and the walk reaches the
+    // opinion at paragraph 9; back at the top the middle is paragraph 4,
+    // whose opinion becomes current.
     const reader = readerScroll()
     try {
       await openDesk()
@@ -383,59 +440,58 @@ describe('the review desk', () => {
 
       reader.to(9)
       fireEvent.scroll(pane)
-      expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
-        opinionSummary(opinionAt(4)),
-      )
+      expect(activeSummary()).toContain(opinionSummary(opinionAt(4)))
 
       reader.to(1)
       fireEvent.scroll(pane)
 
-      expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
-        opinionSummary(opinionAt(0)),
-      )
+      expect(activeSummary()).toContain(opinionSummary(opinionAt(1)))
     } finally {
       reader.restore()
     }
   })
 
-  it('leaves the current opinion alone when no paragraph from the eye to the end carries one', async () => {
-    // Paragraph 10 is the last one, and nothing anchored to it or after it
-    // can be found: the hand stays where it was, as it does for a pane that
-    // shows no paragraph at all.
-    const restore = scrolledTo(10)
+  it('clears the current opinion when no visible paragraph carries one', async () => {
+    // A one-paragraph-tall pane at the last paragraph: paragraph 10 carries
+    // no opinion, and nothing visible above or below it does either. The
+    // desk shows no opinion rather than leaving the previous one selected.
+    const reader = readerScroll({ paneHeight: 100 })
     try {
       await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
+      reader.to(10)
       fireEvent.scroll(pane)
 
-      const active = opinionList().querySelector('[aria-current="true"]')
-      expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
+      expect(activeSummary()).toBeNull()
+      expect(
+        within(verdictColumn()).getByRole('heading', { name: TEXT.review.opinionDetailEmpty }),
+      ).toBeInTheDocument()
     } finally {
-      restore()
+      reader.restore()
     }
   })
 
-  it('leaves the current opinion alone when the pane shows no paragraph', async () => {
+  it('clears the current opinion when the pane shows no paragraph', async () => {
     // The reader has scrolled past the end: every paragraph's bottom edge is
-    // above the pane's top edge, and an empty pane is not an answer.
-    const restore = scrolledTo(11)
+    // above the pane's reading line, and there is no opinion to follow.
+    const reader = readerScroll()
     try {
       await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
+      pane.scrollTop = 2000
       fireEvent.scroll(pane)
 
-      const active = opinionList().querySelector('[aria-current="true"]')
-      expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
+      expect(activeSummary()).toBeNull()
     } finally {
-      restore()
+      reader.restore()
     }
   })
 
   it('leaves the current opinion alone when the opinion the walk reaches is filtered out', async () => {
-    // The open filter hides the opinion at paragraph 4, and shows the one at
-    // paragraph 7. The walk stops at the first paragraph that carries an
+    // The open filter hides the opinion at paragraph 4, which is at the
+    // pane's middle. The walk stops at the first paragraph that carries an
     // opinion, and an opinion the filtered list does not show leaves the
     // current one alone — it does not reach past it to the one at
     // paragraph 7.
@@ -443,20 +499,186 @@ describe('the review desk', () => {
     fake.reviewOpinions.opinions = fake.reviewOpinions.opinions.map((opinion, position) =>
       position === 2 ? { ...opinion, decision: null } : opinion,
     )
-    const restore = scrolledTo(3)
+    const reader = readerScroll()
     try {
       await openDesk()
       await screen.findByText(/实时数据/)
       fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(3) }))
 
+      reader.to(1)
       fireEvent.scroll(manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement)
 
       const active = opinionList().querySelector('[aria-current="true"]')
       expect(active).toHaveTextContent(opinionSummary(opinionAt(0)))
       expect(active).not.toHaveTextContent(opinionSummary(opinionAt(2)))
     } finally {
-      restore()
+      reader.restore()
     }
+  })
+
+  it('follows the reading position, not a paragraph peeking over the top edge', async () => {
+    // The reader has scrolled 150px: paragraph 2 peeks over the top edge
+    // (its bottom is at 50), while the pane's middle is paragraph 5 and the
+    // nearest visible opinion below it is paragraph 7. The old top-edge rule
+    // selected the peeking paragraph's opinion; the desk must follow the
+    // reading position instead.
+    fake.reviewReadsAnswer = true
+    fake.reviewManuscript = manuscriptOf(
+      Array.from({ length: 12 }, (_, at) =>
+        paragraphBlock(at + 1, at + 1, `Paragraph ${String(at + 1)}`),
+      ),
+    )
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      opinions: [opinionAtParagraph(2, 0), opinionAtParagraph(7, 1)],
+    }
+    const reader = readerScroll()
+    try {
+      await openDesk()
+      await screen.findByText(/实时数据/)
+      const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
+
+      reader.toOffset(150)
+      fireEvent.scroll(pane)
+
+      expect(activeSummary()).toContain('opinion 1')
+      expect(activeSummary()).not.toContain('opinion 0')
+    } finally {
+      reader.restore()
+    }
+  })
+
+  it('keeps an explicitly chosen opinion after the scroll it caused lands', async () => {
+    // Clicking the opinion at paragraph 8 centres it and pins it. The DOM
+    // scroll event that follows is the desk's own move, not the reader's
+    // eye, so it must not re-derive the active opinion from the viewport and
+    // overwrite the choice with the opinion near the top.
+    fake.reviewReadsAnswer = true
+    fake.reviewManuscript = manuscriptOf(
+      Array.from({ length: 12 }, (_, at) =>
+        paragraphBlock(at + 1, at + 1, `Paragraph ${String(at + 1)}`),
+      ),
+    )
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      opinions: [opinionAtParagraph(3, 0), opinionAtParagraph(8, 1)],
+    }
+    const layout = layoutManuscript()
+    try {
+      await openDesk()
+      await screen.findByText(/实时数据/)
+      const pane = layout.pane()
+
+      fireEvent.click(rowWithSummary('opinion 1'))
+      expect(activeSummary()).toContain('opinion 1')
+      expect(pane.scrollTop).toBe(450)
+
+      fireEvent.scroll(pane)
+
+      expect(activeSummary()).toContain('opinion 1')
+      expect(activeSummary()).not.toContain('opinion 0')
+      expect(manuscriptColumn().querySelector('.review-desk__paragraph--active')).toHaveAttribute(
+        'data-paragraph-index',
+        '8',
+      )
+    } finally {
+      layout.restore()
+    }
+  })
+
+  it('draws a table as a table, marks its caption, and numbers the visible blocks continuously', async () => {
+    // Canonical paragraphs: 1 (heading), 2 (caption), 3..6 (table cells),
+    // 7 (blank, omitted), 8 (body). Visible blocks are numbered 1..4: the
+    // table is one block, the blank paragraph takes no number, and an
+    // opinion anchored inside the table or after the blank shows the visible
+    // number of the block it belongs to.
+    fake.reviewReadsAnswer = true
+    fake.reviewManuscript = manuscriptOf([
+      paragraphBlock(1, 1, 'Introduction', { heading_level: 1 }),
+      paragraphBlock(2, 2, '表1 餐厨沼渣的初始理化性质', { caption: true }),
+      {
+        block_kind: 'table',
+        table: {
+          index: 3,
+          number: 3,
+          paragraphs: [3, 4, 5, 6],
+          rows: [
+            {
+              cells: [
+                { text: '指标', paragraphs: [3] },
+                { text: '检测值', paragraphs: [4] },
+              ],
+            },
+            {
+              cells: [
+                { text: '全氮 (TN)', paragraphs: [5] },
+                { text: '4.87%', paragraphs: [6] },
+              ],
+            },
+          ],
+        },
+      },
+      paragraphBlock(8, 4, 'After the table.'),
+    ])
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      opinions: [
+        {
+          ...opinionAtParagraph(5, 0),
+          anchor_text: '全氮',
+          anchor_start: 0,
+          anchor_end: 2,
+          comment_text: '表格里的全氮',
+        },
+        {
+          ...opinionAtParagraph(8, 1),
+          anchor_text: 'After',
+          anchor_start: 0,
+          anchor_end: 5,
+          comment_text: '表格之后的正文',
+        },
+      ],
+    }
+    await openDesk()
+    await screen.findByText(/实时数据/)
+
+    const column = manuscriptColumn()
+    const table = column.querySelector('table.review-desk__table')
+    expect(table).not.toBeNull()
+    expect(table?.querySelectorAll('tr')).toHaveLength(2)
+    expect(table?.querySelectorAll('td')).toHaveLength(4)
+    expect([...(table?.querySelectorAll('td') ?? [])].map((cell) => cell.textContent)).toEqual([
+      '指标',
+      '检测值',
+      '全氮 (TN)',
+      '4.87%',
+    ])
+    // The cells are not numbered paragraphs of their own.
+    expect(column.querySelectorAll('[data-paragraph-index="4"]')).toHaveLength(0)
+    expect(column.querySelectorAll('[data-paragraph-index="5"]')).toHaveLength(0)
+    const tableBlock = column.querySelector('.review-desk__table-block')
+    expect(tableBlock).toHaveAttribute('data-paragraph-index', '3')
+    expect(tableBlock).toHaveAttribute('data-paragraph-number', '3')
+    // The caption is drawn as a caption, and the paragraph after the blank
+    // paragraph carries the continuous number 4.
+    expect(column.querySelector('[data-paragraph-index="2"]')).toHaveClass(
+      'review-desk__paragraph--caption',
+    )
+    expect(column.querySelector('[data-paragraph-index="8"]')).toHaveAttribute(
+      'data-paragraph-number',
+      '4',
+    )
+    // The first opinion is anchored inside the table: its place is the
+    // table block's number, the table block is active, and the anchored
+    // text in the cell is marked.
+    const list = within(opinionList())
+    expect(list.getByText('¶3')).toBeInTheDocument()
+    expect(tableBlock).toHaveClass('review-desk__table-block--active')
+    expect(tableBlock?.querySelector('mark.review-desk__anchor')?.textContent).toBe('全氮')
+    expect(within(verdictColumn()).getByText(TEXT.review.anchorLocated(3))).toBeInTheDocument()
+    // The second opinion is anchored after the omitted blank paragraph: its
+    // place is the visible number 4, not the canonical index 8.
+    expect(list.getByText('¶4')).toBeInTheDocument()
   })
 
   it('shows the rewrite as what it removes and what it adds, and says who wrote it', async () => {

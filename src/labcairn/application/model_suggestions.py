@@ -1334,22 +1334,24 @@ class SuggestionLoop:
     def _read_paragraphs(self) -> tuple[str, ...]:
         """The manuscript's paragraphs, in document order, in the accepted view.
 
-        The read is the workbench's own — the same function the middle
-        column calls — so the paragraphs a source rewrites are the
-        paragraphs a reviewer sees, numbered the same way. A read the
-        policy refuses leaves the sources with no paragraphs, and every
-        edit they propose then carries the anchor's own text, which the
-        apply step can still locate.
+        **The reader's canonical order, not the desk's visible blocks.** A
+        source indexes this tuple by ``FeedbackEvent.anchor_paragraph``,
+        which is the 0-based index into every ``w:p`` in the document —
+        table cells and blank paragraphs included. The workbench groups
+        and renumbers blocks for display; this read stays in the coordinate
+        the stored anchors and the seam's 1-based paragraph numbers use. A
+        read the policy refuses leaves the sources with no paragraphs, and
+        every edit they propose then carries the anchor's own text, which
+        the apply step can still locate.
         """
-        from labcairn.application.review import read_review_manuscript
+        from labcairn.application.review import read_manuscript_paragraphs
 
         try:
-            manuscript = read_review_manuscript(
+            return read_manuscript_paragraphs(
                 self._context, project_id=self._project_id, version_id=self._version_id
             )
         except ApplicationRefusedError:
             return ()
-        return tuple(paragraph.text for paragraph in manuscript.paragraphs)
 
     # --- one opinion ------------------------------------------------------
 

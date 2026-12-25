@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
+import { anchorTarget } from './reviewContract'
 import type { ReviewOpinion } from './reviewContract'
 import {
   anchorRange,
@@ -255,13 +256,11 @@ describe('what a rewrite changes', () => {
 describe('where an opinion is anchored', () => {
   it('is the service’s own range in the paragraph it names', () => {
     const opinion = opinionAt(0)
-    const paragraph = fixtureManuscript.paragraphs.find(
-      (entry) => entry.index === opinion.anchor_paragraph,
-    )
-    const range = anchorRange(opinion, paragraph?.text ?? '')
+    const target = anchorTarget(fixtureManuscript.blocks, opinion)
+    const range = anchorRange(opinion, target?.text ?? '')
 
     expect(range).not.toBeNull()
-    expect((paragraph?.text ?? '').slice(range?.start, range?.end)).toBe(opinion.anchor_text)
+    expect((target?.text ?? '').slice(range?.start, range?.end)).toBe(opinion.anchor_text)
   })
 
   it('is looked for by its text when the offsets do not name it', () => {

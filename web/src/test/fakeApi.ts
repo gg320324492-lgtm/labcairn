@@ -140,11 +140,23 @@ function wireManuscript(): ReviewManuscript {
     project_id: fixtureManuscript.project_id,
     version_id: fixtureManuscript.version_id,
     sha256: fixtureManuscript.sha256,
-    paragraphs: fixtureManuscript.paragraphs.map((paragraph) => ({
-      index: paragraph.index,
-      text: paragraph.text,
-      heading_level: paragraph.heading_level,
-    })),
+    blocks: fixtureManuscript.blocks.map((block) =>
+      block.block_kind === 'paragraph'
+        ? { block_kind: 'paragraph', paragraph: { ...block.paragraph } }
+        : {
+            block_kind: 'table',
+            table: {
+              ...block.table,
+              rows: block.table.rows.map((row) => ({
+                cells: row.cells.map((cell) => ({
+                  text: cell.text,
+                  paragraphs: [...cell.paragraphs],
+                })),
+              })),
+              paragraphs: [...block.table.paragraphs],
+            },
+          },
+    ),
   }
 }
 
