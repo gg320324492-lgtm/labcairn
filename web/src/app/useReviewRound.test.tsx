@@ -34,15 +34,17 @@ function RoundProbe(): JSX.Element {
   return (
     <div>
       <output data-testid="round">
-        {round.failed ? 'none' : `${round.round.projectId} / ${round.round.versionId}`}
+        {round.failed || round.round === null
+          ? 'none'
+          : `${round.round.projectId} / ${round.round.versionId}`}
       </output>
       <output data-testid="source">
         {round.failed
           ? 'failed'
           : round.landed
-            ? round.fromService === true
-              ? 'service'
-              : 'fixture'
+            ? round.round === null
+              ? 'empty'
+              : 'service'
             : 'unread'}
       </output>
       <output data-testid="opinions">{round.opinions.opinions.length}</output>
@@ -84,12 +86,17 @@ describe('the round the frame reads', () => {
     expect(screen.getByTestId('paragraphs')).toHaveTextContent('10')
   })
 
-  it('stands on the sample round, and says so, when the workspace holds no round', async () => {
+  it('names no round and holds no sample when the workspace holds no round', async () => {
+    // Red when the fixture round stands in for an empty answer: a real
+    // workspace would be shown sample opinions and a sample project.
     render(<RoundProbe />)
 
-    expect(await screen.findByText('proj-lc-p4-cap / ver-baseline-04')).toBeInTheDocument()
-    expect(screen.getByTestId('source')).toHaveTextContent('fixture')
-    expect(screen.getByTestId('opinions')).toHaveTextContent('5')
+    await waitFor(() => {
+      expect(screen.getByTestId('source')).toHaveTextContent('empty')
+    })
+    expect(screen.getByTestId('round')).toHaveTextContent('none')
+    expect(screen.getByTestId('opinions')).toHaveTextContent('0')
+    expect(screen.getByTestId('paragraphs')).toHaveTextContent('0')
   })
 
   it('reports a failed read as a failure, not the sample, and reads again on retry', async () => {

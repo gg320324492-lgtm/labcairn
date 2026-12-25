@@ -40,6 +40,7 @@ let fake: FakeApi
 
 beforeEach(() => {
   fake = new FakeApi()
+  fake.reviewReadsAnswer = true
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()
 })
@@ -53,9 +54,21 @@ function Desk(props: Omit<ReviewDeskViewProps, 'round'> = {}): JSX.Element {
   return <ReviewDeskView round={useReviewRound()} {...props} />
 }
 
+/** Render the desk and wait for the service's round to land. */
+async function openDesk(props: Omit<ReviewDeskViewProps, 'round'> = {}): Promise<void> {
+  render(<Desk {...props} />)
+  // Flush the queued reads without waiting on a clock, so a test that turns
+  // fake timers on can still land the round.
+  for (let turn = 0; turn < 8; turn += 1) {
+    await act(async () => {
+      await Promise.resolve()
+    })
+  }
+}
+
 /** The opinion list, as the left column shows it. */
 function opinionList(): HTMLElement {
-  return screen.getByRole('navigation', { name: TEXT.review.opinions })
+  return screen.getByRole('navigation', { name: TEXT.review.opinionList })
 }
 
 /** The manuscript column. */
@@ -212,17 +225,39 @@ function opinionAt(position: number): ReviewOpinion {
 const IDS = fixtureOpinions.opinions.map((opinion) => opinion.feedback_id)
 
 describe('the review desk', () => {
-  it('draws the three columns, and says the data is a fixture', async () => {
-    render(<Desk />)
+  it('draws the three columns, and names the service round it draws', async () => {
+    await openDesk()
 
     expect(opinionList()).toBeInTheDocument()
     expect(manuscriptColumn()).toBeInTheDocument()
     expect(verdictColumn()).toBeInTheDocument()
-    expect(await screen.findByText(/样例数据/)).toBeInTheDocument()
+    expect(await screen.findByText(/实时数据/)).toBeInTheDocument()
   })
 
-  it('draws every opinion with its number, its summary, its verdict and its place', () => {
-    render(<Desk />)
+  it('gives the list and the decision column distinct titles', async () => {
+    // Red when both columns are called "意见": on a narrow window the reader
+    // sees the same heading twice and cannot tell the list from the panel.
+    await openDesk()
+    expect(
+      within(opinionList()).getByRole('heading', { name: new RegExp(TEXT.review.opinionList) }),
+    ).toBeInTheDocument()
+    const column = within(verdictColumn())
+    expect(column.queryByRole('heading', { name: new RegExp(TEXT.review.opinionList) })).toBeNull()
+    expect(
+      column.getByRole('heading', { name: new RegExp(TEXT.review.opinionAt(1, 5)) }),
+    ).toBeInTheDocument()
+  })
+
+  it('says to pick an opinion, not “意见”, when the decision column is empty', async () => {
+    fake.reviewOpinions = { ...fake.reviewOpinions, opinions: [] }
+    await openDesk()
+    expect(
+      within(verdictColumn()).getByRole('heading', { name: TEXT.review.opinionDetailEmpty }),
+    ).toBeInTheDocument()
+  })
+
+  it('draws every opinion with its number, its summary, its verdict and its place', async () => {
+    await openDesk()
 
     const list = within(opinionList())
     fixtureOpinions.opinions.forEach((opinion, position) => {
@@ -239,8 +274,8 @@ describe('the review desk', () => {
     expect(list.getByText(TEXT.review.chips.rejected)).toBeInTheDocument()
   })
 
-  it('draws the manuscript in document order, 1-based', () => {
-    render(<Desk />)
+  it('draws the manuscript in document order, 1-based', async () => {
+    await openDesk()
 
     for (const paragraph of fixtureManuscript.paragraphs) {
       const row = manuscriptColumn().querySelector(`[data-paragraph-index="${paragraph.index}"]`)
@@ -249,8 +284,8 @@ describe('the review desk', () => {
     }
   })
 
-  it('starts with the first opinion on the desk, and marks only its paragraph and its anchored text', () => {
-    render(<Desk />)
+  it('starts with the first opinion on the desk, and marks only its paragraph and its anchored text', async () => {
+    await openDesk()
 
     const active = opinionList().querySelector('[aria-current="true"]')
     expect(active).not.toBeNull()
@@ -261,8 +296,8 @@ describe('the review desk', () => {
     expect(markedAnchors()[0]).toHaveTextContent(opinionAt(0).anchor_text ?? '')
   })
 
-  it('moves the mark to the opinion that is chosen, and takes it off every other', () => {
-    render(<Desk />)
+  it('moves the mark to the opinion that is chosen, and takes it off every other', async () => {
+    await openDesk()
 
     fireEvent.click(rowAt(2))
 
@@ -273,7 +308,7 @@ describe('the review desk', () => {
     expect(markedAnchors()[0]).toHaveTextContent(opinionAt(2).anchor_text ?? '')
   })
 
-  it('puts the chosen opinion’s paragraph at the top of the pane', () => {
+  it('puts the chosen opinion’s paragraph at the top of the pane', async () => {
     // jsdom lays nothing out, so the paragraphs' offsets are given here: a
     // paragraph's offset from the top of the document is its index times 100.
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')
@@ -285,7 +320,7 @@ describe('the review desk', () => {
       },
     })
     try {
-      render(<Desk />)
+      await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane')
 
       fireEvent.click(rowAt(2))
@@ -298,12 +333,12 @@ describe('the review desk', () => {
     }
   })
 
-  it('follows the reader’s eye: scrolling to a paragraph makes its opinion the current one', () => {
+  it('follows the reader’s eye: scrolling to a paragraph makes its opinion the current one', async () => {
     // The reader has scrolled to paragraph 4: paragraphs 1 to 3 are above
     // the pane's top edge and paragraph 4 is the first one on screen.
     const restore = scrolledTo(4)
     try {
-      render(<Desk />)
+      await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
       fireEvent.scroll(pane)
@@ -315,14 +350,14 @@ describe('the review desk', () => {
     }
   })
 
-  it('walks forward when the paragraph under the eye carries no opinion', () => {
+  it('walks forward when the paragraph under the eye carries no opinion', async () => {
     // Paragraph 5 has no opinion anchored to it, and the hand goes to the
     // opinion at paragraph 7 — the next paragraph that carries one. The
     // shipped rule left the current opinion where it was; ui-spec §7.3
     // replaces it with the walk, so this is red on the shipped rule.
     const restore = scrolledTo(5)
     try {
-      render(<Desk />)
+      await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
       fireEvent.scroll(pane)
@@ -334,7 +369,7 @@ describe('the review desk', () => {
     }
   })
 
-  it('walks forward from the end of the manuscript back to its top', () => {
+  it('walks forward from the end of the manuscript back to its top', async () => {
     // The measured defect of ui-spec §7.3. The reader has scrolled to the
     // end, so the opinion at paragraph 9 is the current one, and then
     // scrolls back to the top, where paragraph 1 carries no opinion. This is
@@ -343,7 +378,7 @@ describe('the review desk', () => {
     // paragraph carried none, so the current opinion stayed on the last one.
     const reader = readerScroll()
     try {
-      render(<Desk />)
+      await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
       reader.to(9)
@@ -363,13 +398,13 @@ describe('the review desk', () => {
     }
   })
 
-  it('leaves the current opinion alone when no paragraph from the eye to the end carries one', () => {
+  it('leaves the current opinion alone when no paragraph from the eye to the end carries one', async () => {
     // Paragraph 10 is the last one, and nothing anchored to it or after it
     // can be found: the hand stays where it was, as it does for a pane that
     // shows no paragraph at all.
     const restore = scrolledTo(10)
     try {
-      render(<Desk />)
+      await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
       fireEvent.scroll(pane)
@@ -381,12 +416,12 @@ describe('the review desk', () => {
     }
   })
 
-  it('leaves the current opinion alone when the pane shows no paragraph', () => {
+  it('leaves the current opinion alone when the pane shows no paragraph', async () => {
     // The reader has scrolled past the end: every paragraph's bottom edge is
     // above the pane's top edge, and an empty pane is not an answer.
     const restore = scrolledTo(11)
     try {
-      render(<Desk />)
+      await openDesk()
       const pane = manuscriptColumn().querySelector('.review-desk__pane') as HTMLElement
 
       fireEvent.scroll(pane)
@@ -410,7 +445,7 @@ describe('the review desk', () => {
     )
     const restore = scrolledTo(3)
     try {
-      render(<Desk />)
+      await openDesk()
       await screen.findByText(/实时数据/)
       fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(3) }))
 
@@ -424,8 +459,8 @@ describe('the review desk', () => {
     }
   })
 
-  it('shows the rewrite as what it removes and what it adds, and says who wrote it', () => {
-    render(<Desk />)
+  it('shows the rewrite as what it removes and what it adds, and says who wrote it', async () => {
+    await openDesk()
 
     const column = within(verdictColumn())
     const removed = column.getAllByText((_content, element) => element?.tagName === 'DEL')
@@ -449,13 +484,13 @@ describe('the review desk', () => {
     }
     // The sample predates the grounds field: an absent reason is not an
     // empty claim, and the desk draws no line at all.
-    render(<Desk />)
+    await openDesk()
     expect(within(verdictColumn()).queryByText(TEXT.review.suggestionGrounds)).toBeNull()
     cleanup()
 
     // A model-given reason is drawn under the rewrite it belongs to.
     first.suggestion.grounds = '补上了引文出处，回应审稿意见的要求。'
-    render(<Desk />)
+    await openDesk()
     const column = within(verdictColumn())
     expect(await column.findByText(TEXT.review.suggestionGrounds)).toBeInTheDocument()
     expect(column.getByText('补上了引文出处，回应审稿意见的要求。')).toBeInTheDocument()
@@ -468,26 +503,26 @@ describe('the review desk', () => {
       throw new Error('the sample round’s first opinion carries a suggestion')
     }
     first.suggestion.author = 'substitute-model'
-    render(<Desk />)
+    await openDesk()
 
     const column = within(verdictColumn())
-    expect(await column.findByText(TEXT.review.sourcePlaceholder)).toBeInTheDocument()
+    expect((await column.findAllByText(TEXT.review.sourcePlaceholder)).length).toBeGreaterThan(0)
     expect(column.queryByText(TEXT.review.sourceExternal)).toBeNull()
     // A stand-in cites nothing, and the block says so rather than leaving a
     // blank where a citation would have been.
     expect(column.getByText(TEXT.review.citesPlaceholder)).toBeInTheDocument()
   })
 
-  it('says when an opinion carries no suggested rewrite', () => {
-    render(<Desk />)
+  it('says when an opinion carries no suggested rewrite', async () => {
+    await openDesk()
 
     fireEvent.click(rowAt(3))
 
     expect(within(verdictColumn()).getByText(TEXT.review.rewriteUnplaced)).toBeInTheDocument()
   })
 
-  it('shows where an opinion is anchored, and the material a suggestion cites', () => {
-    render(<Desk />)
+  it('shows where an opinion is anchored, and the material a suggestion cites', async () => {
+    await openDesk()
 
     const column = within(verdictColumn())
     expect(column.getByText(TEXT.review.anchorLocated(2))).toBeInTheDocument()
@@ -495,8 +530,8 @@ describe('the review desk', () => {
     expect(column.getByText('ev-dossier-04')).toBeInTheDocument()
   })
 
-  it('says a model’s suggestion cites nothing when it cites nothing', () => {
-    render(<Desk />)
+  it('says a model’s suggestion cites nothing when it cites nothing', async () => {
+    await openDesk()
 
     fireEvent.click(rowAt(1))
 
@@ -505,8 +540,8 @@ describe('the review desk', () => {
 })
 
 describe('the filter', () => {
-  it('answers what is left without scrolling', () => {
-    render(<Desk />)
+  it('answers what is left without scrolling', async () => {
+    await openDesk()
 
     const filters = within(opinionList()).getByRole('group', { name: TEXT.review.filter })
     expect(within(filters).getByRole('button', { name: TEXT.review.all })).toHaveAttribute(
@@ -526,7 +561,7 @@ describe('the filter', () => {
 
   it('drops an opinion as soon as it is decided', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
     fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
 
@@ -542,7 +577,7 @@ describe('the filter', () => {
 
   it('says so when nothing is left, and offers no live verdict buttons', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
@@ -580,8 +615,8 @@ describe('the filter', () => {
 })
 
 describe('the keyboard', () => {
-  it('walks the rows the list shows, and only those', () => {
-    render(<Desk />)
+  it('walks the rows the list shows, and only those', async () => {
+    await openDesk()
     fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
     const rows = within(opinionList()).getAllByRole('listitem')
 
@@ -606,8 +641,8 @@ describe('the keyboard', () => {
 })
 
 describe('the quiet inline control', () => {
-  it('gives every row one trigger, and the four verdicts only while its menu is open', () => {
-    render(<Desk />)
+  it('gives every row one trigger, and the four verdicts only while its menu is open', async () => {
+    await openDesk()
 
     // At rest the list carries one small control per row and no verdict
     // buttons at all. This goes red if the control becomes a second row of
@@ -657,8 +692,8 @@ describe('the quiet inline control', () => {
     expect(within(opinionList()).queryAllByRole('menu')).toHaveLength(0)
   })
 
-  it('closes on a press outside, and on Tab', () => {
-    render(<Desk />)
+  it('closes on a press outside, and on Tab', async () => {
+    await openDesk()
 
     fireEvent.click(inlineTrigger(1))
     fireEvent.mouseDown(manuscriptColumn())
@@ -671,7 +706,7 @@ describe('the quiet inline control', () => {
 
   it('records a verdict through the desk’s own decide, and the row’s chip says so', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
 
     fireEvent.click(inlineTrigger(0))
@@ -702,7 +737,7 @@ describe('the quiet inline control', () => {
 
   it('lets a row that already carries a verdict change it', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
     expect(within(rowAt(2)).getByText(TEXT.review.chips.accepted)).toBeInTheDocument()
 
@@ -728,8 +763,8 @@ describe('the quiet inline control', () => {
     })
   })
 
-  it('offers no accept where the right column offers none', () => {
-    render(<Desk />)
+  it('offers no accept where the right column offers none', async () => {
+    await openDesk()
 
     fireEvent.click(inlineTrigger(3))
 
@@ -744,7 +779,7 @@ describe('the quiet inline control', () => {
 
   it('can be taken back from the U key, as the right column’s can', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
 
     fireEvent.click(inlineTrigger(0))
@@ -770,7 +805,7 @@ describe('the quiet inline control', () => {
 
   it('is reached and operated by keyboard alone', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
 
     // What a Tab press does is the browser's; what is checked here is that
@@ -825,8 +860,8 @@ describe('the quiet inline control', () => {
     expect(decisionBodies()[0]).toMatchObject({ feedback_id: IDS[1], verdict: 'rejected' })
   })
 
-  it('leaves the row’s own selection, focus and aria-current alone', () => {
-    render(<Desk />)
+  it('leaves the row’s own selection, focus and aria-current alone', async () => {
+    await openDesk()
 
     fireEvent.click(rowAt(3))
     expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(3))
@@ -858,8 +893,8 @@ describe('the quiet inline control', () => {
     expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(2))
   })
 
-  it('keeps the reader’s place when the open filter drops the decided row', () => {
-    render(<Desk />)
+  it('keeps the reader’s place when the open filter drops the decided row', async () => {
+    await openDesk()
     fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
 
     fireEvent.click(inlineTrigger(0))
@@ -875,7 +910,7 @@ describe('the quiet inline control', () => {
 
   it('holds the keyboard while its menu is open', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
@@ -906,7 +941,7 @@ describe('the quiet inline control', () => {
 
   it('leaves the right column’s four buttons exactly where they were', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
 
     const column = within(verdictColumn())
@@ -948,7 +983,7 @@ describe('the quiet inline control', () => {
 describe('the four verdicts', () => {
   it('are posted with the body the service’s own shape names', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
 
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
@@ -972,7 +1007,7 @@ describe('the four verdicts', () => {
 
   it('mark an opinion as waiting on evidence with the contract’s pending verdict', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
 
     fireEvent.click(
@@ -988,8 +1023,8 @@ describe('the four verdicts', () => {
     })
   })
 
-  it('do not offer to accept a rewrite nobody made', () => {
-    render(<Desk />)
+  it('do not offer to accept a rewrite nobody made', async () => {
+    await openDesk()
 
     fireEvent.click(rowAt(3))
 
@@ -1000,8 +1035,8 @@ describe('the four verdicts', () => {
     expect(column.getByText(TEXT.review.meanNoSuggestion)).toBeInTheDocument()
   })
 
-  it('hand the position to the next opinion still waiting', () => {
-    render(<Desk />)
+  it('hand the position to the next opinion still waiting', async () => {
+    await openDesk()
 
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
 
@@ -1011,7 +1046,8 @@ describe('the four verdicts', () => {
   })
 
   it('are kept per opinion while the service holds none, and say where they live', async () => {
-    render(<Desk />)
+    fake.reviewDecisionRefuse = true
+    await openDesk()
 
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await settled()
@@ -1029,7 +1065,7 @@ describe('the four verdicts', () => {
 
   it('are withdrawn when the service refuses the verdict, and the refusal is shown', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
     // The store no longer holds the opinion the row names.
     fake.reviewOpinions.opinions = fake.reviewOpinions.opinions.filter(
@@ -1050,7 +1086,7 @@ describe('the four verdicts', () => {
 describe('taking a decision back', () => {
   it('is offered under the buttons, and writes the previous verdict again', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
 
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
@@ -1080,21 +1116,23 @@ describe('taking a decision back', () => {
   })
 
   it('puts the opinion the decision was on back on the desk', async () => {
-    render(<Desk />)
+    await openDesk()
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
     await settled()
 
     fireEvent.click(within(undoStrip()).getByRole('button', { name: TEXT.review.undo }))
 
-    expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
-      opinionSummary(opinionAt(0)),
-    )
-    expect(within(rowAt(0)).getByText(TEXT.review.chips.open)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(opinionList().querySelector('[aria-current="true"]')).toHaveTextContent(
+        opinionSummary(opinionAt(0)),
+      )
+      expect(within(rowAt(0)).getByText(TEXT.review.chips.open)).toBeInTheDocument()
+    })
   })
 
   it('answers the U key as well as the strip', async () => {
     fake.reviewReadsAnswer = true
-    render(<Desk />)
+    await openDesk()
     await screen.findByText(/实时数据/)
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.accept }))
     await waitFor(() => {
@@ -1109,10 +1147,10 @@ describe('taking a decision back', () => {
     expect(undoStrip()).toHaveTextContent('')
   })
 
-  it('are not offered once the seconds have passed', () => {
+  it('are not offered once the seconds have passed', async () => {
     vi.useFakeTimers()
     try {
-      render(<Desk />)
+      await openDesk()
       fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
       expect(undoStrip()).toHaveTextContent(TEXT.review.undoStrip(TEXT.review.chips.rejected, 1))
 
@@ -1126,18 +1164,18 @@ describe('taking a decision back', () => {
     }
   })
 
-  it('is not on offer while the verdict is still on its way to the service', () => {
+  it('is not on offer while the verdict is still on its way to the service', async () => {
     // The strip is there, and its button stands down with the others until
     // the request has landed: a second write while the first is in flight
     // would be a second verdict.
-    render(<Desk />)
+    await openDesk()
     fireEvent.click(within(verdictColumn()).getByRole('button', { name: TEXT.review.reject }))
 
     expect(within(undoStrip()).getByRole('button', { name: TEXT.review.undo })).toBeDisabled()
   })
 
-  it('does not move the buttons: the strip keeps its place when there is nothing to take back', () => {
-    render(<Desk />)
+  it('does not move the buttons: the strip keeps its place when there is nothing to take back', async () => {
+    await openDesk()
 
     const accept = within(verdictColumn()).getByRole('button', { name: TEXT.review.accept })
     const before = accept.getBoundingClientRect()
@@ -1152,8 +1190,8 @@ describe('taking a decision back', () => {
 })
 
 describe('the list keeps its place', () => {
-  it('when a decision redraws it', () => {
-    render(<Desk />)
+  it('when a decision redraws it', async () => {
+    await openDesk()
     const list = opinionList().querySelector('.review-desk__opinions') as HTMLElement
     list.scrollTop = 40
 

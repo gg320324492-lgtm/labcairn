@@ -97,7 +97,14 @@ function VerificationRow({ entry }: { readonly entry: VerificationRecord }): JSX
   )
 }
 
-/** One record, with the fields the contract carries for it. */
+/**
+ * One record: what it says first, and the ledger's own fields on demand.
+ *
+ * **The reader sees the claim, not the ledger.** The raw ids, anchors,
+ * kinds, status words and verification rows stay verifiable under the
+ * disclosure, so nothing is hidden — it is just not shouted at a reader who
+ * came to read what the record claims.
+ */
 function RecordBody({
   record,
   label,
@@ -112,44 +119,45 @@ function RecordBody({
   return (
     <li className="record record--artefact">
       <span className="record__name">{label}</span>
-      <span className="record__flag">{record.created_by}</span>
-      <span className="record__detail">{words.writtenBy(record.created_by_id)}</span>
-      <span className="record__detail">{words.status(record.status)}</span>
-      <span className="record__detail">{words.kind(record.kind)}</span>
-      <span className="record__detail">{words.record(record.evidence_id)}</span>
-      {record.text !== null ? (
-        <span className="record__detail">{words.text(record.text)}</span>
-      ) : null}
+      <span className="record__flag">{words.whoseWord(record.created_by)}</span>
+      {record.text !== null ? <p className="proposal__text">{record.text}</p> : null}
       {record.value !== undefined && record.value !== null ? (
-        <span className="record__detail">{words.value(record.value)}</span>
+        <p className="proposal__text">
+          {record.value}
+          {record.unit !== undefined && record.unit !== null ? ` ${record.unit}` : ''}
+          {record.tolerance !== undefined && record.tolerance !== null
+            ? `（${words.tolerance(record.tolerance)}）`
+            : ''}
+        </p>
       ) : null}
-      {record.unit !== undefined && record.unit !== null ? (
-        <span className="record__detail">{words.unit(record.unit)}</span>
-      ) : null}
-      {record.tolerance !== undefined && record.tolerance !== null ? (
-        <span className="record__detail">{words.tolerance(record.tolerance)}</span>
-      ) : null}
-      <span className="record__detail">
-        {words.anchors(anchors.length === 0 ? words.none : anchors.join(', '))}
-      </span>
-      {record.extracted_span !== undefined && record.extracted_span !== null ? (
-        <span className="record__detail">{words.span(record.extracted_span)}</span>
-      ) : null}
-      <span className="record__detail">{words.createdAt(record.created_at)}</span>
-      {record.superseded_by !== undefined && record.superseded_by !== null ? (
-        <span className="record__detail">{words.supersededBy(record.superseded_by)}</span>
-      ) : null}
+      <span className="record__detail">{words.statusLabel(record.status)}</span>
       {citability(record, words)}
-      {log.length === 0 ? null : (
-        <RecordList>
-          {log.map((entry) => (
-            <VerificationRow
-              entry={entry}
-              key={`${entry.check}|${entry.checked_at}|${entry.checker_id}|${entry.outcome}`}
-            />
-          ))}
-        </RecordList>
-      )}
+      <details className="record__more">
+        <summary>{words.details}</summary>
+        <span className="record__detail">{words.writtenBy(record.created_by_id)}</span>
+        <span className="record__detail">{words.kind(record.kind)}</span>
+        <span className="record__detail">{words.record(record.evidence_id)}</span>
+        <span className="record__detail">
+          {words.anchors(anchors.length === 0 ? words.none : anchors.join(', '))}
+        </span>
+        {record.extracted_span !== undefined && record.extracted_span !== null ? (
+          <span className="record__detail">{words.span(record.extracted_span)}</span>
+        ) : null}
+        <span className="record__detail">{words.createdAt(record.created_at)}</span>
+        {record.superseded_by !== undefined && record.superseded_by !== null ? (
+          <span className="record__detail">{words.supersededBy(record.superseded_by)}</span>
+        ) : null}
+        {log.length === 0 ? null : (
+          <RecordList>
+            {log.map((entry) => (
+              <VerificationRow
+                entry={entry}
+                key={`${entry.check}|${entry.checked_at}|${entry.checker_id}|${entry.outcome}`}
+              />
+            ))}
+          </RecordList>
+        )}
+      </details>
     </li>
   )
 }
@@ -261,7 +269,8 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
         const byId = new Map(data.map((record) => [record.evidence_id, record]))
         return (
           <>
-            <p className="panel__note">{words.note}</p>
+            <p className="panel__note">{words.howTo}</p>
+            <p className="proposal__privacy">{words.selfReported}</p>
             <div className="proposal__act">
               <label htmlFor={personId}>{words.yourName}</label>
               <input
@@ -269,7 +278,6 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
                 onChange={(event) => setPerson(event.target.value)}
                 value={person}
               />
-              <span className="record__detail">{words.selfReported}</span>
               <label htmlFor={noteId}>{words.noteLabel}</label>
               <input id={noteId} onChange={(event) => setNote(event.target.value)} value={note} />
             </div>
@@ -279,12 +287,12 @@ export function ProposalsView({ cycle, onChanged }: ProposalsViewProps): JSX.Ele
               </p>
             )}
             {proposals.length === 0 ? <p className="panel__status">{words.noProposals}</p> : null}
-            {proposals.map((proposal) => {
+            {proposals.map((proposal, index) => {
               const superseded = proposal.superseded_by ?? null
               const verdict = superseded === null ? null : (byId.get(superseded) ?? null)
               return (
                 <div key={proposal.evidence_id}>
-                  <h3 className="panel__subtitle">{words.proposal(proposal.evidence_id)}</h3>
+                  <h3 className="panel__subtitle">{words.proposal(index + 1)}</h3>
                   <ul className="records proposals__pair">
                     <RecordBody
                       label={words.answer(whoseWords(proposal, words))}

@@ -114,47 +114,30 @@ export function MultiSourceWorkspace({
               {words.overviewLabel}
             </p>
             <p className="learning__note">{words.note}</p>
-            <ul className="learning__overview" aria-label={words.overviewLabel}>
+            <nav className="learning__overview" aria-label={words.viewsLabel}>
               {LEARNING_VIEWS.map((name, index) => (
-                <li
+                <button
                   key={name}
+                  type="button"
                   className={cx(
                     'learning__overview-item',
                     name === view && 'learning__overview-item--active',
                   )}
+                  aria-label={words.views[name]}
+                  aria-current={name === view ? 'page' : undefined}
+                  onClick={() => {
+                    navigateLearning(name)
+                  }}
                 >
                   <span className="learning__overview-index" aria-hidden="true">
                     {stepNumber(index)}
                   </span>
                   <span className="learning__overview-name">{words.views[name]}</span>
                   <span className="learning__overview-body">{words.describe[name]}</span>
-                </li>
+                </button>
               ))}
-            </ul>
+            </nav>
           </section>
-
-          <nav className="learning__views" aria-label={words.viewsLabel}>
-            {LEARNING_VIEWS.map((name, index) => (
-              <button
-                key={name}
-                type="button"
-                className="learning__view"
-                aria-label={words.views[name]}
-                // The view on screen is the one the address names; saying so
-                // here is what tells a reader — and a screen reader — which of
-                // the five is drawn, without the address having to be read.
-                aria-current={name === view ? 'page' : undefined}
-                onClick={() => {
-                  navigateLearning(name)
-                }}
-              >
-                <span className="learning__view-index" aria-hidden="true">
-                  {stepNumber(index)}
-                </span>
-                {words.views[name]}
-              </button>
-            ))}
-          </nav>
 
           <div className="learning__area">
             <header className="learning__stage-head">
@@ -162,7 +145,6 @@ export function MultiSourceWorkspace({
                 {words.step(viewIndex + 1, LEARNING_VIEWS.length)}
               </p>
               <p className="learning__stage-title">{words.views[view]}</p>
-              <p className="learning__stage-lead">{words.describe[view]}</p>
             </header>
             {view === 'trajectory' ? <TrajectoryView cycle={cycle} /> : null}
             {view === 'search' ? (

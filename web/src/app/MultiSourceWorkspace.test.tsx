@@ -218,21 +218,26 @@ describe('the multi-source workspace', () => {
     expect(window.location.hash).toBe('#/')
   })
 
-  it('introduces the five views and names the one on screen', async () => {
-    // Red when the workspace shrinks back to one line and a tab strip: the
-    // overview lists each view with what it is for, the tab for the address
-    // says which one is open, and the view opens with its step and purpose.
+  it('introduces the five views in one clickable navigation, and names the one on screen', async () => {
+    // Red when the overview and the tab strip are drawn twice: the five
+    // views live in one navigation whose cards are the controls, and the
+    // current view does not repeat its own description below them.
     window.location.hash = LEARNING_HASHES.guidance
     render(<App />)
     await screen.findByRole('heading', { name: PANELS_EN.workspace.title })
 
-    const overview = await screen.findByRole('list', {
-      name: PANELS_EN.workspace.overviewLabel,
-    })
+    const navigation = theViewNavigation()
     for (const view of LEARNING_VIEWS) {
-      expect(within(overview).getByText(PANELS_EN.workspace.views[view])).toBeInTheDocument()
-      expect(within(overview).getByText(PANELS_EN.workspace.describe[view])).toBeInTheDocument()
+      const card = within(navigation).getByRole('button', { name: PANELS_EN.workspace.views[view] })
+      expect(card).toHaveTextContent(PANELS_EN.workspace.describe[view])
     }
+    expect(
+      within(navigation).getByRole('button', { name: PANELS_EN.workspace.views.guidance }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(
+      screen.getAllByRole('navigation', { name: PANELS_EN.workspace.viewsLabel }),
+    ).toHaveLength(1)
+    expect(screen.getAllByText(PANELS_EN.workspace.describe.guidance)).toHaveLength(1)
     expect(screen.getByText(PANELS_EN.workspace.step(3, LEARNING_VIEWS.length))).toBeInTheDocument()
   })
 

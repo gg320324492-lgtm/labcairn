@@ -245,3 +245,18 @@ describe('the home rail fills its frame', () => {
     expect(rule?.[1]).toMatch(/min-height:\s*0/)
   })
 })
+
+describe('the home scroller', () => {
+  it('keeps the scrollbar at the window edge: the scroller has no max-width, the column inside does', () => {
+    // Red when the max-width and centring return to the scroll container:
+    // the scrollbar then hangs beside the centred column instead of at the
+    // window's right edge.
+    const css = readFileSync(resolve(packageRoot, 'src', 'styles', 'views', 'home.css'), 'utf8')
+    const main = /\.home__main\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(main).not.toMatch(/max-width/)
+    expect(main).toMatch(/overflow-y:\s*auto/)
+    const column = /\.home__column\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(column).toMatch(/max-width:\s*1180px/)
+    expect(column).toMatch(/margin:\s*0 auto/)
+  })
+})

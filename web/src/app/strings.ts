@@ -131,7 +131,6 @@ export const TEXT = {
       // interface has to take back when the model is reached another way.
       unavailable: '外部模型暂不可用。',
     },
-    glossary: '词汇表',
   },
   models: {
     // The model registry's pickers. A model is named by the display name the
@@ -244,6 +243,8 @@ export const TEXT = {
   review: {
     label: '审阅台',
     opinions: '意见',
+    opinionList: '意见列表',
+    opinionDetailEmpty: '选择一条意见',
     outline: '大纲',
     // **Where the screen's data came from.** The note is a sentence a reader
     // acts on — it says whether the numbers and the quoted remarks are the
@@ -272,6 +273,17 @@ export const TEXT = {
       title: '这一轮没有读到',
       body: '服务的 /review 路由这次没有应答，本页没有回退到样例数据。',
       retry: '重试',
+    },
+    // **Before the answer lands, and when there is no round to draw.** The
+    // screen never fills either state with a sample round: a reader's own
+    // project is never replaced by the fixture while the service is thinking
+    // or when the workspace holds nothing yet.
+    readPending: {
+      body: '正在读取这一轮的文稿与意见…',
+    },
+    readEmpty: {
+      title: '工作区还没有可审阅的轮次',
+      body: '这里只显示你的工作区里的项目版本，不会用样例数据代替。请先在“导入”里建立项目版本，再回到审阅台。',
     },
     count: (total: number): string => `${total} 条`,
     filter: '意见筛选',
@@ -814,41 +826,6 @@ export const TEXT = {
 } as const
 
 /**
- * The interface's vocabulary: each word the reader meets, and what the
- * record's English panels call it.
- *
- * **Why the glossary is here and always in English.** The panels reused
- * behind 记录 answer in English when the second layer is on (§3.3), and the
- * service's own words stay English in both modes. The glossary is the
- * bridge: the Chinese word on the left, the English one the reader meets on
- * the right. It is the design's own list, verbatim
- * (`docs/design/ui-spec-2026-12-05.md` §8).
- */
-export const GLOSSARY: readonly (readonly [zh: string, en: string])[] = [
-  ['文稿', 'Manuscript'],
-  ['任务', 'Task'],
-  ['轮次', 'Round'],
-  ['意见', 'Opinion'],
-  ['定位', 'Locate'],
-  ['未定位', 'Unplaced'],
-  ['建议改文', 'Suggested rewrite'],
-  ['依据', 'Evidence'],
-  ['处理', 'Verdict'],
-  ['接受', 'Accepted'],
-  ['部分接受', 'Partly accepted'],
-  ['拒绝', 'Rejected'],
-  ['待补证据', 'Needs evidence'],
-  ['应用', 'Apply'],
-  ['预览', 'Preview'],
-  ['交付物', 'Deliverable'],
-  ['阶段', 'Phase'],
-  ['本机占位', 'Local placeholder'],
-  ['外部模型', 'External model'],
-  ['批准', 'Approval'],
-  ['工作区', 'Workspace'],
-]
-
-/**
  * The words the reused panels draw: one shape, two tables.
  *
  * **How the two tables are keyed.** `PANELS` (Chinese) and `PANELS_EN`
@@ -918,7 +895,11 @@ export interface PanelWords {
     note: string
     connecting: string
     liveNone: string
-    live: (last: number) => string
+    live: (first: number, last: number, count: number) => string
+    describe: (type: string) => string
+    details: string
+    transition: (from: string, to: string) => string
+    when: (at: string) => string
     interrupted: (attempt: number, message: string) => string
     resumingFromStart: string
     resumingAfter: (last: number) => string
@@ -931,6 +912,12 @@ export interface PanelWords {
   approval: {
     title: string
     nothingWaiting: string
+    capability: (id: string) => string
+    explain: (id: string) => string
+    state: (state: string) => string
+    details: string
+    resource: (key: string) => string
+    approvalId: (id: string) => string
     argumentsDigest: (digest: string) => string
     expires: (at: string) => string
     grant: string
@@ -1187,6 +1174,10 @@ export interface PanelWords {
     theModel: string
     thePerson: string
     theRule: string
+    howTo: string
+    details: string
+    statusLabel: (status: string) => string
+    whoseWord: (creator: string) => string
     citable: string
     notCitable: string
     checkedBy: (id: string, at: string) => string
@@ -1211,7 +1202,7 @@ export interface PanelWords {
     selfReported: string
     noteLabel: string
     noProposals: string
-    proposal: (id: string) => string
+    proposal: (index: number) => string
     answer: (who: string) => string
     verdict: (who: string) => string
     whoseRecord: (who: string) => string
@@ -1334,6 +1325,198 @@ export interface PanelWords {
 }
 
 /** The reused panels' words, in Chinese: what a reader sees by default. */
+
+/** What each service event means, in the reader's words. */
+const EVENT_PHRASES_ZH: Record<string, string> = {
+  task_created: '任务已建立',
+  task_revised: '任务已修改',
+  run_started: '运行已开始',
+  run_paused: '运行已暂停',
+  run_resumed: '运行已继续',
+  run_finished: '运行已结束',
+  stage_entered: '进入下一阶段',
+  stage_completed: '阶段已完成',
+  stage_blocked: '阶段被卡住，等待处理',
+  operation_intent: '准备执行一项操作',
+  operation_awaiting_approval: '操作在等你批准',
+  operation_denied: '操作未获批准，没有执行',
+  operation_attempted: '开始执行操作',
+  operation_confirmed: '操作已确认完成',
+  operation_failed: '操作失败',
+  operation_uncertain: '操作结果尚不确定',
+  operation_reconciled: '已核对操作结果',
+  approval_requested: '服务请求你的批准',
+  approval_granted: '你已批准这项请求',
+  approval_denied: '这项请求被拒绝',
+  approval_expired: '这项请求已过期',
+  approval_consumed: '已批准的请求被使用',
+  checkpoint_created: '保存了一个检查点',
+  artifact_recorded: '记录了一份产物',
+  source_changed: '材料来源已更新',
+  source_removed: '材料来源已移除',
+  outbound_consent_requested: '请求你同意把内容发给外部服务',
+  feedback_recorded: '记录了一条意见',
+  edit_action_recorded: '记录了一条修改建议',
+  response_recorded: '记录了一条回应',
+  followup_assessed: '评估了后续处理',
+  model_exchanged: '与模型进行了一次交换',
+  refusal_recorded: '记录了一次拒绝',
+  role_abstention_recorded: '记录了一次不参与决定',
+  role_run_recorded: '记录了一次角色运行',
+}
+
+const EVENT_PHRASES_EN: Record<string, string> = {
+  task_created: 'Task created',
+  task_revised: 'Task revised',
+  run_started: 'Run started',
+  run_paused: 'Run paused',
+  run_resumed: 'Run resumed',
+  run_finished: 'Run finished',
+  stage_entered: 'Entered the next stage',
+  stage_completed: 'Stage completed',
+  stage_blocked: 'Stage blocked, waiting for action',
+  operation_intent: 'Preparing an operation',
+  operation_awaiting_approval: 'An operation is waiting for your approval',
+  operation_denied: 'Operation denied and not run',
+  operation_attempted: 'Operation attempted',
+  operation_confirmed: 'Operation confirmed',
+  operation_failed: 'Operation failed',
+  operation_uncertain: 'Operation outcome is uncertain',
+  operation_reconciled: 'Operation reconciled',
+  approval_requested: 'The service asks for your approval',
+  approval_granted: 'You granted the request',
+  approval_denied: 'Request denied',
+  approval_expired: 'Request expired',
+  approval_consumed: 'The approved request was used',
+  checkpoint_created: 'A checkpoint was saved',
+  artifact_recorded: 'An artefact was recorded',
+  source_changed: 'Material source changed',
+  source_removed: 'Material source removed',
+  outbound_consent_requested: 'Consent requested to send content out',
+  feedback_recorded: 'Feedback recorded',
+  edit_action_recorded: 'Suggested edit recorded',
+  response_recorded: 'Response recorded',
+  followup_assessed: 'Follow-up assessed',
+  model_exchanged: 'A model exchange was recorded',
+  refusal_recorded: 'A refusal was recorded',
+  role_abstention_recorded: 'A role abstained',
+  role_run_recorded: 'A role run was recorded',
+}
+
+function describeEventZh(type: string): string {
+  return EVENT_PHRASES_ZH[type] ?? '服务记录了一次状态更新'
+}
+
+function describeEventEn(type: string): string {
+  return EVENT_PHRASES_EN[type] ?? 'Service state update'
+}
+
+const CAPABILITY_PHRASES_ZH: Record<string, string> = {
+  'fs.read': '读取文件',
+  'fs.list': '查看目录',
+  'fs.write': '写入文件',
+  'fs.delete': '删除文件',
+  'source.read': '读取材料',
+  'source.inventory': '清点材料',
+  'retrieval.query': '检索材料',
+  'analysis.run': '运行分析',
+  'artifact.write': '写入产物',
+  'report.render': '生成报告',
+  'model.request': '请模型处理一次请求',
+}
+
+const CAPABILITY_PHRASES_EN: Record<string, string> = {
+  'fs.read': 'Read a file',
+  'fs.list': 'List a folder',
+  'fs.write': 'Write a file',
+  'fs.delete': 'Delete a file',
+  'source.read': 'Read material',
+  'source.inventory': 'Take stock of material',
+  'retrieval.query': 'Search material',
+  'analysis.run': 'Run an analysis',
+  'artifact.write': 'Write an artefact',
+  'report.render': 'Render a report',
+  'model.request': 'Ask a model to handle one request',
+}
+
+const CAPABILITY_EXPLAIN_ZH: Record<string, string> = {
+  'model.request': '批准后，服务会把这一轮的内容交给已授权的外部模型处理。',
+  'source.read': '批准后，服务会读取这份材料的内容。',
+  'source.inventory': '批准后，服务会清点这份材料里有哪些文件。',
+  'retrieval.query': '批准后，服务会在材料里检索相关内容。',
+  'analysis.run': '批准后，服务会对材料运行一次分析。',
+  'artifact.write': '批准后，服务会写入一份产物。',
+  'report.render': '批准后，服务会生成一份报告。',
+  'fs.read': '批准后，服务会读取这个文件。',
+  'fs.list': '批准后，服务会查看这个目录。',
+  'fs.write': '批准后，服务会写入这个文件。',
+  'fs.delete': '批准后，服务会删除这个文件。',
+}
+
+const CAPABILITY_EXPLAIN_EN: Record<string, string> = {
+  'model.request': 'When granted, the service sends this round to the authorised model.',
+  'source.read': 'When granted, the service reads the contents of this material.',
+  'source.inventory': 'When granted, the service lists the files in this material.',
+  'retrieval.query': 'When granted, the service searches the material.',
+  'analysis.run': 'When granted, the service runs an analysis over the material.',
+  'artifact.write': 'When granted, the service writes an artefact.',
+  'report.render': 'When granted, the service renders a report.',
+  'fs.read': 'When granted, the service reads this file.',
+  'fs.list': 'When granted, the service lists this folder.',
+  'fs.write': 'When granted, the service writes this file.',
+  'fs.delete': 'When granted, the service deletes this file.',
+}
+
+function capabilityNameZh(id: string): string {
+  return CAPABILITY_PHRASES_ZH[id] ?? '一项需要你确认的操作'
+}
+
+function capabilityNameEn(id: string): string {
+  return CAPABILITY_PHRASES_EN[id] ?? 'An operation needing your confirmation'
+}
+
+function capabilityExplainZh(id: string): string {
+  return CAPABILITY_EXPLAIN_ZH[id] ?? '批准后，服务会执行这项操作。'
+}
+
+function capabilityExplainEn(id: string): string {
+  return CAPABILITY_EXPLAIN_EN[id] ?? 'When granted, the service performs this operation.'
+}
+
+function approvalStateZh(state: string): string {
+  switch (state) {
+    case 'pending':
+      return '等待你批准'
+    case 'granted':
+      return '已批准'
+    case 'consumed':
+      return '已使用'
+    case 'denied':
+      return '已拒绝'
+    case 'expired':
+      return '已过期'
+    default:
+      return '状态未知'
+  }
+}
+
+function approvalStateEn(state: string): string {
+  switch (state) {
+    case 'pending':
+      return 'waiting for your approval'
+    case 'granted':
+      return 'granted'
+    case 'consumed':
+      return 'used'
+    case 'denied':
+      return 'denied'
+    case 'expired':
+      return 'expired'
+    default:
+      return 'unknown state'
+  }
+}
+
 export const PANELS: PanelWords = {
   frame: {
     didNotAnswer: '服务未应答这一项：',
@@ -1341,7 +1524,7 @@ export const PANELS: PanelWords = {
   },
   workspace: {
     title: '多源学习',
-    note: '从多个来源读材料：导师轨迹、多来源搜索、指导规则、问题记录与提案。这是修订工作区之外独立的工作区。',
+    note: '这里是多源学习：把导师轨迹、多来源搜索、指导规则、问题记录和提案放在一起。先从下面的卡片选一个视图开始——每张卡片都写明了它能帮你做什么。',
     enter: '进入多源学习',
     leave: '返回首页',
     viewsLabel: '多源学习的视图',
@@ -1371,7 +1554,12 @@ export const PANELS: PanelWords = {
     note: '服务对本次任务经过的自主记述，从它的事件流读出。事件流只携带事件，从不携带命令，所以重新连接只会请求漏掉的内容，不能要求做任何事。',
     connecting: '正在连接事件流…',
     liveNone: '事件流已连接；服务尚未为本任务发送任何事件。',
-    live: (last) => `事件流已连接；读到的最后一条事件是 #${last}。`,
+    live: (first, last, count) =>
+      `事件流已连接；本页显示最近 ${count} 条事件（#${first} 至 #${last}）。`,
+    describe: (type) => describeEventZh(type),
+    details: '查看原始记录',
+    transition: (from, to) => `状态迁移：${from} → ${to}`,
+    when: (at) => `时间 ${at}`,
     interrupted: (attempt, message) => `事件流中断（第 ${attempt} 次尝试）：${message} `,
     resumingFromStart: '从头开始续读日志。',
     resumingAfter: (last) => `从事件 #${last} 之后续读。`,
@@ -1384,6 +1572,12 @@ export const PANELS: PanelWords = {
   approval: {
     title: '审批',
     nothingWaiting: '没有待答复的请求。',
+    capability: (id) => capabilityNameZh(id),
+    explain: (id) => capabilityExplainZh(id),
+    state: (state) => approvalStateZh(state),
+    details: '查看原始记录',
+    resource: (key) => `材料地址 ${key}`,
+    approvalId: (id) => `请求编号 ${id}`,
     argumentsDigest: (digest) => `参数摘要 ${digest}`,
     expires: (at) => `到期 ${at}`,
     grant: '批准',
@@ -1639,6 +1833,35 @@ export const PANELS: PanelWords = {
     theModel: '模型',
     thePerson: '本人',
     theRule: '规则',
+    howTo:
+      '模型会从证据里提出候选提案。请在这里逐条确认（原样接受）或提出争议：确认后它才被当作结论；每一步的原始记录都收在“查看原始信息”里。',
+    details: '查看原始信息',
+    statusLabel: (status) => {
+      switch (status) {
+        case 'extracted':
+          return '从材料中摘出，待确认'
+        case 'confirmed':
+          return '已确认'
+        case 'disputed':
+          return '有争议'
+        case 'pending':
+          return '待确认'
+        default:
+          return status
+      }
+    },
+    whoseWord: (creator) => {
+      switch (creator) {
+        case 'model_proposal':
+          return '模型的提议'
+        case 'user':
+          return '本人写下'
+        case 'rule':
+          return '规则整理'
+        default:
+          return creator
+      }
+    },
     citable: '报告可以引用这一条：这些话是一个人的',
     notCitable: '报告不能引用这一条：这些话是模型的',
     checkedBy: (id, at) => `由 ${id} 核对于 ${at}`,
@@ -1660,10 +1883,10 @@ export const PANELS: PanelWords = {
     title: '提案',
     note: '账本里的记录，每条都标明是谁的话。报告可以引用本人的记录，不能引用模型的提案：服务把提案作为「曾如此主张」的记录保留，本人自己的记录并列在旁。提案只裁定一次，不会被提升；接受就是原样接受。',
     yourName: '你的名字',
-    selfReported: '自报：本产品不保存账户，也不核验身份',
+    selfReported: '署名会随记录一起保存。本产品不保存账户。',
     noteLabel: '备注（提出争议时必填）',
     noProposals: '账本里没有模型的提案。',
-    proposal: (id) => `提案 ${id}`,
+    proposal: (index) => `提案 ${index}`,
     answer: (who) => `${who}的答复`,
     verdict: (who) => `${who}的裁定`,
     whoseRecord: (who) => `${who}的记录`,
@@ -1806,7 +2029,7 @@ export const PANELS_EN: PanelWords = {
   },
   workspace: {
     title: 'Multi-source learning',
-    note: 'Reading across sources: the advisor’s trajectory, multi-source search, guidance rules, issue records and proposals. This is a workspace of its own, beside the revision workspace.',
+    note: 'This is multi-source learning: mentor trajectory, multi-source search, guidance, issues and proposals in one place. Start by picking a view below — each card says what it helps you do.',
     enter: 'Open multi-source learning',
     leave: 'Back to home',
     viewsLabel: 'Multi-source learning views',
@@ -1839,7 +2062,12 @@ export const PANELS_EN: PanelWords = {
     note: 'The service’s own account of what happened to this task, read from its event stream. The stream carries events and never commands, so a reconnect asks for what it missed and cannot ask for anything to be done.',
     connecting: 'Connecting to the event stream…',
     liveNone: 'The event stream is live; the service has sent no event for this task yet.',
-    live: (last) => `The event stream is live; the last event read is #${last}.`,
+    live: (first, last, count) =>
+      `The event stream is live; this page shows the latest ${count} events (#${first} to #${last}).`,
+    describe: (type) => describeEventEn(type),
+    details: 'Show the raw record',
+    transition: (from, to) => `State change: ${from} → ${to}`,
+    when: (at) => `at ${at}`,
     interrupted: (attempt, message) =>
       `The event stream was interrupted (attempt ${attempt}): ${message} `,
     resumingFromStart: 'Resuming from the beginning of the log.',
@@ -1855,6 +2083,12 @@ export const PANELS_EN: PanelWords = {
   approval: {
     title: 'Approval',
     nothingWaiting: 'Nothing is waiting on an answer.',
+    capability: (id) => capabilityNameEn(id),
+    explain: (id) => capabilityExplainEn(id),
+    state: (state) => approvalStateEn(state),
+    details: 'Show the raw record',
+    resource: (key) => `resource address ${key}`,
+    approvalId: (id) => `request id ${id}`,
     argumentsDigest: (digest) => `arguments digest ${digest}`,
     expires: (at) => `expires ${at}`,
     grant: 'Grant',
@@ -2115,6 +2349,35 @@ export const PANELS_EN: PanelWords = {
     theModel: 'the model',
     thePerson: 'the person',
     theRule: 'the rule',
+    howTo:
+      'The model proposes candidates from the evidence. Confirm each one as it stands, or dispute it: only a confirmed record is treated as a conclusion. The raw record of every step stays under “Show the raw record”.',
+    details: 'Show the raw record',
+    statusLabel: (status) => {
+      switch (status) {
+        case 'extracted':
+          return 'extracted from material, awaiting your decision'
+        case 'confirmed':
+          return 'confirmed'
+        case 'disputed':
+          return 'disputed'
+        case 'pending':
+          return 'awaiting your decision'
+        default:
+          return status
+      }
+    },
+    whoseWord: (creator) => {
+      switch (creator) {
+        case 'model_proposal':
+          return 'proposed by the model'
+        case 'user':
+          return 'written by the person'
+        case 'rule':
+          return 'recorded by a rule'
+        default:
+          return creator
+      }
+    },
     citable: 'a report may cite this one: the words are a person’s',
     notCitable: 'a report may not cite this one: the words are a model’s',
     checkedBy: (id, at) => `by ${id} at ${at}`,
@@ -2137,10 +2400,10 @@ export const PANELS_EN: PanelWords = {
     title: 'Proposals',
     note: 'The ledger’s records, each labelled with whose words it is. A report may cite a person’s record and not a model’s proposal: the service keeps the proposal as the record of what was claimed, and the person’s own record stands beside it. A proposal is settled once and is not promoted; acceptance is as-is.',
     yourName: 'Your name',
-    selfReported: 'self-reported: the product keeps no accounts and checks no identity',
+    selfReported: 'Your name is saved with the record. The product keeps no accounts.',
     noteLabel: 'Note (required to dispute)',
     noProposals: 'The ledger holds no model’s proposal.',
-    proposal: (id) => `Proposal ${id}`,
+    proposal: (index) => `Proposal ${index}`,
     answer: (who) => `${who}’s answer`,
     verdict: (who) => `${who}’s verdict`,
     whoseRecord: (who) => `${who}’s record`,

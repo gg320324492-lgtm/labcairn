@@ -124,6 +124,12 @@
 /* A review round whose read failed. It stands in the work area in place of
  * the desk or the delivery centre, so a transient failure reads as a
  * failure with a retry rather than as a sample round. */
+.round-failure--pending,
+.round-failure--empty {
+  align-items: center;
+  text-align: center;
+}
+
 .round-failure {
   max-width: 40rem;
   margin: var(--labcairn-space-9) auto;

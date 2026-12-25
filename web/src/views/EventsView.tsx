@@ -52,11 +52,14 @@ function statusLine(
   words: PanelWords['events'],
 ): string {
   const last = events.length === 0 ? null : (events[events.length - 1]?.seq ?? null)
+  const first = events.length === 0 ? null : (events[0]?.seq ?? null)
   switch (state.kind) {
     case 'connecting':
       return words.connecting
     case 'live':
-      return last === null ? words.liveNone : words.live(last)
+      return last === null || first === null
+        ? words.liveNone
+        : words.live(first, last, events.length)
     case 'reconnecting':
       return (
         words.interrupted(state.attempt, state.error.message) +
@@ -101,15 +104,19 @@ export function EventsView({ retryMs, maxAttempts }: EventsViewProps): JSX.Eleme
           {events.map((event) => (
             <li className="record" key={event.seq}>
               <span className="record__key">#{event.seq}</span>
-              <span className="record__name">{event.type}</span>
-              {event.transition !== undefined && event.transition !== null ? (
-                <span className="record__detail">
-                  {event.transition.from_state} &rarr; {event.transition.to_state}
-                </span>
-              ) : null}
+              <span className="record__name">{words.describe(event.type)}</span>
               {event.occurred_at !== undefined ? (
-                <span className="record__detail">{event.occurred_at}</span>
+                <span className="record__detail">{words.when(event.occurred_at)}</span>
               ) : null}
+              <details className="record__more">
+                <summary>{words.details}</summary>
+                <span className="record__detail">{event.type}</span>
+                {event.transition !== undefined && event.transition !== null ? (
+                  <span className="record__detail">
+                    {words.transition(event.transition.from_state, event.transition.to_state)}
+                  </span>
+                ) : null}
+              </details>
             </li>
           ))}
         </RecordList>

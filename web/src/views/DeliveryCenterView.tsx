@@ -58,7 +58,7 @@ import {
 import type { ApplyRound } from './deliveryCenterClient'
 import { fixturePreview } from './deliveryFixture'
 import { FIXTURE_APPLY_ROUND } from './deliveryRound'
-import { RoundReadFailure } from './RoundReadFailure'
+import { RoundReadEmpty, RoundReadFailure, RoundReadPending } from './RoundReadFailure'
 import type { ReviewOpinion } from './reviewContract'
 import { rewriteDiff, standingVerdict, suggestionSource } from './reviewDeskModel'
 import type { DeskAction } from './reviewDeskModel'
@@ -512,8 +512,9 @@ export function DeliveryCenterView({
   // `sources` root under a real round was refused by a root the workspace
   // never bound (the G1-4 finding); the fallback is now labelled like every
   // other fixture.
-  const projectId = reviewRound.round.projectId
-  const inputVersionId = reviewRound.round.versionId
+  const namedRound = reviewRound.round
+  const projectId = namedRound?.projectId ?? ''
+  const inputVersionId = namedRound?.versionId ?? ''
   const current = reviewRound.current
   const round = useMemo<ApplyRound>(
     () => ({
@@ -732,6 +733,12 @@ export function DeliveryCenterView({
         onRetry={reviewRound.readAgain}
       />
     )
+  }
+  if (!reviewRound.landed) {
+    return <RoundReadPending label={TEXT.apply.label} />
+  }
+  if (reviewRound.round === null) {
+    return <RoundReadEmpty label={TEXT.apply.label} />
   }
 
   return (

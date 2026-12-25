@@ -437,7 +437,7 @@ describe('the changes the workbench makes', () => {
     fireEvent.click(button)
 
     await waitFor(() => {
-      expect(screen.getByText('granted')).toBeInTheDocument()
+      expect(screen.getAllByText('granted').length).toBeGreaterThan(0)
     })
     // The grant is the one change this page was asked for; the delivery
     // centre's preview is a read the mount makes on its own, and it is not
@@ -474,7 +474,7 @@ describe('the changes the workbench makes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Grant' }))
 
     await waitFor(() => {
-      expect(screen.getByText('granted')).toBeInTheDocument()
+      expect(screen.getAllByText('granted').length).toBeGreaterThan(0)
     })
     // The grant — not the delivery centre's own preview read — is the write
     // this test counts, and it happened exactly once.
@@ -647,12 +647,12 @@ describe('the figure the workbench draws', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask for consent' }))
     const pending = await screen.findByText(/is pending\. Grant it in the Approval panel/)
     expect(pending).toBeInTheDocument()
-    const capability = await screen.findByText('analysis.run')
+    const capability = await screen.findByText('Run an analysis')
     const row = capability.closest('li')
     expect(row).not.toBeNull()
     fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Grant' }))
     await waitFor(() => {
-      expect(screen.getByText('granted')).toBeInTheDocument()
+      expect(screen.getAllByText('granted').length).toBeGreaterThan(0)
     })
   }
 

@@ -1675,6 +1675,9 @@ export class FakeApi {
   /** Make every `/review/` read answer 503, for the failure state's witness. */
   reviewReadsFail = false
 
+  /** Refuse the decision write, for the local-record witness. */
+  reviewDecisionRefuse = false
+
   /** Make only `GET /review/rounds` answer 503, for the refresh witness. */
   reviewRoundsFail = false
 
@@ -2718,6 +2721,12 @@ export class FakeApi {
       }
 
       if (method === 'POST' && path === '/review/decision') {
+        if (this.reviewDecisionRefuse) {
+          return jsonResponse(503, {
+            reason: 'service_unavailable',
+            message: 'the decision write did not answer',
+          })
+        }
         this.reviewDecisions += 1
         const body = JSON.parse(init?.body as string) as ReviewDecisionBody
         // **The service's own four refusals, enforced here rather than

@@ -28,16 +28,30 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
 import { readManuscript, readOpinions } from '../views/reviewClient'
-import { fixtureManuscript, fixtureOpinions } from '../views/reviewFixture'
-import { FIXTURE_ROUND, readCurrentRound, readWorkbenchRound } from '../views/rounds'
+import { readCurrentRound, readWorkbenchRound } from '../views/rounds'
 import type { RoundCurrentData, WorkbenchRound } from '../views/rounds'
 import type { ReviewManuscript, ReviewOpinions } from '../views/reviewContract'
+
+/** The empty answers held before a read lands: no round has been named yet. */
+const NO_OPINIONS: ReviewOpinions = { project_id: '', version_id: '', opinions: [] }
+const NO_MANUSCRIPT: ReviewManuscript = {
+  project_id: '',
+  version_id: '',
+  sha256: '',
+  paragraphs: [],
+}
 import type { DeskAction } from '../views/reviewDeskModel'
 
 /** What one read of the round answered with. */
 interface RoundAnswer {
-  /** The round the workbench addresses. */
-  readonly round: WorkbenchRound
+  /**
+   * The round the workbench addresses, or `null` when none is known.
+   *
+   * **Never a sample.** Before a read lands, when the workspace holds no
+   * round, and when the read fails this is `null` and the screens draw a
+   * loading, empty or failed state — not the sample round.
+   */
+  readonly round: WorkbenchRound | null
   /** Whether the service named the round, rather than the sample. */
   readonly roundFromService: boolean | null
   /**
@@ -107,14 +121,14 @@ export interface ReviewRound extends RoundAnswer {
   readonly setActions: Dispatch<SetStateAction<readonly DeskAction[]>>
 }
 
-/** What the hook holds before any read has landed: the sample, unmarked. */
+/** What the hook holds before any read has landed: nothing, and it says so. */
 const UNREAD: RoundAnswer = {
-  round: FIXTURE_ROUND,
+  round: null,
   roundFromService: null,
   roundsAnswered: null,
-  opinions: fixtureOpinions,
+  opinions: NO_OPINIONS,
   opinionsFromService: null,
-  manuscript: fixtureManuscript,
+  manuscript: NO_MANUSCRIPT,
   current: null,
   fromService: null,
   landed: false,
@@ -172,8 +186,7 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
       }
       if (roundRead.failed) {
         // **A failed read is drawn as an error, never as the sample.** The
-        // fixture's address stays in the placeholder fields so the caller
-        // has their shape, but `failed` keeps the desk from drawing them.
+        // No sample round is held; the desk draws the failure.
         setAnswer({
           ...UNREAD,
           roundFromService: false,
@@ -184,29 +197,20 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
         })
         return
       }
-      if (!roundRead.fromService) {
-        // **An empty answer is still an answer.** The workspace holds no
-        // round to read, so the labelled sample stands in its place; the
-        // reads still go to the sample address so a test (or a workspace
-        // that does hold that round) can answer them, and a failed sample
-        // read is still the labelled sample rather than an error.
-        const [opinionsRead, manuscriptRead, current] = await Promise.all([
-          readOpinions(roundRead.round.projectId, roundRead.round.versionId),
-          readManuscript(roundRead.round.projectId, roundRead.round.versionId),
-          readCurrentRound(roundRead.round.projectId, roundRead.round.versionId),
-        ])
-        if (!live) {
-          return
-        }
+      const named = roundRead.round
+      if (named === null) {
+        // **No round is named, and no sample stands in for one.** An empty
+        // answer leaves the screen to say the workspace holds no round; a
+        // sample round here is what swapped a real project for the fixture.
         setAnswer({
-          round: roundRead.round,
+          round: null,
           roundFromService: false,
-          roundsAnswered: true,
-          opinions: opinionsRead.data,
-          opinionsFromService: opinionsRead.fromService,
-          manuscript: manuscriptRead.data,
-          current,
-          fromService: opinionsRead.fromService && manuscriptRead.fromService,
+          roundsAnswered: roundRead.roundsAnswered,
+          opinions: NO_OPINIONS,
+          opinionsFromService: false,
+          manuscript: NO_MANUSCRIPT,
+          current: null,
+          fromService: false,
           landed: true,
           failed: false,
           error: null,
@@ -214,16 +218,16 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
         return
       }
       const [opinionsRead, manuscriptRead, current] = await Promise.all([
-        readOpinions(roundRead.round.projectId, roundRead.round.versionId),
-        readManuscript(roundRead.round.projectId, roundRead.round.versionId),
-        readCurrentRound(roundRead.round.projectId, roundRead.round.versionId),
+        readOpinions(named.projectId, named.versionId),
+        readManuscript(named.projectId, named.versionId),
+        readCurrentRound(named.projectId, named.versionId),
       ])
       if (!live) {
         return
       }
       const failed = opinionsRead.failed === true || manuscriptRead.failed === true
       setAnswer({
-        round: roundRead.round,
+        round: named,
         roundFromService: roundRead.fromService,
         roundsAnswered: roundRead.roundsAnswered,
         opinions: opinionsRead.data,

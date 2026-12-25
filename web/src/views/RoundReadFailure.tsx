@@ -36,3 +36,26 @@ export function RoundReadFailure({ label, message, onRetry }: RoundReadFailurePr
     </section>
   )
 }
+
+/** The round is being read: no sample content is drawn while waiting. */
+export function RoundReadPending({ label }: { readonly label: string }): JSX.Element {
+  return (
+    <section className="round-failure round-failure--pending" aria-label={label}>
+      <p className="round-failure__body" role="status">
+        {TEXT.review.readPending.body}
+      </p>
+    </section>
+  )
+}
+
+/** The workspace holds no round: an honest empty state, never a sample. */
+export function RoundReadEmpty({ label }: { readonly label: string }): JSX.Element {
+  return (
+    <section className="round-failure round-failure--empty" aria-label={label}>
+      <h2 className="round-failure__title">{TEXT.review.readEmpty.title}</h2>
+      <p className="round-failure__body" role="status">
+        {TEXT.review.readEmpty.body}
+      </p>
+    </section>
+  )
+}

@@ -76,8 +76,7 @@ import {
   visibleOpinions,
 } from './reviewDeskModel'
 import type { DeskAction, OpinionFilter, StandingVerdict } from './reviewDeskModel'
-import { RoundReadFailure } from './RoundReadFailure'
-import { FIXTURE_ROUND } from './rounds'
+import { RoundReadEmpty, RoundReadFailure, RoundReadPending } from './RoundReadFailure'
 import type { WorkbenchRound } from './rounds'
 
 /** The labels the four verdicts carry on their buttons. */
@@ -946,25 +945,10 @@ function GroundsBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
 }
 
 /** The desk's note about where the data it draws came from. */
-function DataSourceNote({
-  round,
-  roundFromService,
-  fromService,
-}: {
-  readonly round: WorkbenchRound
-  readonly roundFromService: boolean
-  readonly fromService: boolean
-}): JSX.Element {
-  const sentence = fromService
-    ? TEXT.review.dataSource.live(round.projectId, round.versionId)
-    : roundFromService
-      ? TEXT.review.dataSource.namedButSample(
-          round.projectId,
-          round.versionId,
-          FIXTURE_ROUND.projectId,
-          FIXTURE_ROUND.versionId,
-        )
-      : TEXT.review.dataSource.sample(round.projectId, round.versionId)
+function DataSourceNote({ round }: { readonly round: WorkbenchRound }): JSX.Element {
+  // **Only the live sentence remains.** The sample round is never drawn, so
+  // the note names the service's round and the route it was read from.
+  const sentence = TEXT.review.dataSource.live(round.projectId, round.versionId)
   return (
     <p className="review-desk__source" role="note">
       <Icon name="database" />
@@ -1270,7 +1254,7 @@ export function ReviewDeskView({
       if (following !== null) {
         select(following)
       }
-      void recordDecision(round.round.projectId, {
+      void recordDecision(round.round?.projectId ?? '', {
         feedback_id: entry.feedbackId,
         verdict: entry.verdict,
         operator: REVIEW_OPERATOR,
@@ -1352,7 +1336,7 @@ export function ReviewDeskView({
     // goes back to waiting.
     const restored = entry.previous ?? { verdict: 'pending' as const, needsEvidence: false }
     setPosting(true)
-    void recordDecision(round.round.projectId, {
+    void recordDecision(round.round?.projectId ?? '', {
       feedback_id: entry.feedbackId,
       verdict: restored.verdict,
       operator: REVIEW_OPERATOR,
@@ -1421,16 +1405,16 @@ export function ReviewDeskView({
         mode === 'real'
           ? askApprovals().then((approvalIds) =>
               runSuggestionLoop({
-                project_id: round.round.projectId,
-                version_id: round.round.versionId,
+                project_id: round.round?.projectId ?? '',
+                version_id: round.round?.versionId ?? '',
                 mode,
                 approval_ids: approvalIds,
                 model_id: chosenModelId,
               }),
             )
           : runSuggestionLoop({
-              project_id: round.round.projectId,
-              version_id: round.round.versionId,
+              project_id: round.round?.projectId ?? '',
+              version_id: round.round?.versionId ?? '',
               mode,
               model_id: chosenModelId,
             })
@@ -1524,6 +1508,17 @@ export function ReviewDeskView({
       <RoundReadFailure label={TEXT.review.label} message={round.error} onRetry={round.readAgain} />
     )
   }
+  // **No sample round is drawn while reading, or when there is none.** The
+  // screen used to start on the fixture's round and swap to the reader's own
+  // when the read landed, so content the reader was looking at disappeared
+  // back into sample data. A pending read and an empty workspace each get
+  // their own state.
+  if (!round.landed) {
+    return <RoundReadPending label={TEXT.review.label} />
+  }
+  if (round.round === null) {
+    return <RoundReadEmpty label={TEXT.review.label} />
+  }
 
   return (
     <section className="review-desk" aria-label={TEXT.review.label} onKeyDown={onDeskKeyDown}>
@@ -1531,10 +1526,10 @@ export function ReviewDeskView({
         {outline.length > 0 ? (
           <OutlineBlock entries={outline} current={located} onGo={goTo} />
         ) : null}
-        <nav className="review-desk__list" aria-label={TEXT.review.opinions}>
+        <nav className="review-desk__list" aria-label={TEXT.review.opinionList}>
           <header className="review-desk__list-head">
             <h2 className="review-desk__title">
-              {TEXT.review.opinions}
+              {TEXT.review.opinionList}
               <span className="review-desk__count">
                 {TEXT.review.count(opinions.opinions.length)}
               </span>
@@ -1623,15 +1618,11 @@ export function ReviewDeskView({
       </div>
 
       <article className="review-desk__manuscript" aria-label={TEXT.review.manuscript}>
-        <DataSourceNote
-          round={round.round}
-          roundFromService={round.roundFromService === true}
-          fromService={round.fromService === true}
-        />
+        <DataSourceNote round={round.round} />
         <header className="review-desk__manuscript-head">
           <h2 className="review-desk__title">{TEXT.review.manuscript}</h2>
           <span className="review-desk__readonly">{TEXT.review.readOnly}</span>
-          <code className="review-desk__version">{round.round.versionId}</code>
+          <code className="review-desk__version">{round.round?.versionId ?? ''}</code>
         </header>
         <div className="review-desk__pane" ref={paneRef} onScroll={onScroll}>
           {manuscript.paragraphs.map((paragraph) => (
@@ -1658,7 +1649,7 @@ export function ReviewDeskView({
         <header className="review-desk__decision-head">
           <h2 className="review-desk__title">
             {active === null
-              ? TEXT.review.opinions
+              ? TEXT.review.opinionDetailEmpty
               : TEXT.review.opinionAt(activeOrdinal, opinions.opinions.length)}
           </h2>
         </header>

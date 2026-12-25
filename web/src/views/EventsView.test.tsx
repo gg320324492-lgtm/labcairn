@@ -57,11 +57,13 @@ describe('the events panel', () => {
 
     expect(await screen.findByText('#1')).toBeInTheDocument()
     expect(screen.getByText('#2')).toBeInTheDocument()
+    expect(screen.getByText('Task revised')).toBeInTheDocument()
+    // The raw event type and state change stay verifiable in the details.
     expect(screen.getByText('task_revised')).toBeInTheDocument()
     expect(screen.getByText(/entered.*completed/)).toBeInTheDocument()
     expect(
-      await screen.findByText(/The event stream is live; the last event read is #2/),
-    ).toBeInTheDocument()
+      (await screen.findAllByText(/this page shows the latest 2 events \(#1 to #2\)/)).length,
+    ).toBeGreaterThan(0)
     expect(streamUrls()).toHaveLength(1)
     expect(streamUrls()[0] ?? '').toContain('after_seq=0')
   })
@@ -82,8 +84,22 @@ describe('the events panel', () => {
     expect(streamUrls()[1] ?? '').toContain('after_seq=1')
     expect(screen.getAllByText('#1')).toHaveLength(1)
     expect(
-      screen.getByText(/The event stream is live; the last event read is #2/),
+      screen.getAllByText(/this page shows the latest 2 events \(#1 to #2\)/).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('names the range the list holds when older events have been dropped', async () => {
+    // The list keeps the latest 200. The status line must name that range
+    // instead of a single cursor, or a reader sees #502 over a list that
+    // starts at #303 and cannot tell what they are looking at.
+    fake.events = Array.from({ length: 205 }, (_, index) => event(index + 1))
+    render(<EventsView />)
+
+    expect(await screen.findByText('#205')).toBeInTheDocument()
+    expect(
+      screen.getByText(/this page shows the latest 200 events \(#6 to #205\)/),
     ).toBeInTheDocument()
+    expect(screen.queryByText('#1')).toBeNull()
   })
 
   it('says it is disconnected rather than showing a stopped clock, and can reconnect', async () => {

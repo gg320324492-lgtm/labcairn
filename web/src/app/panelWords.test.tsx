@@ -254,8 +254,8 @@ const drawn: readonly Drawn[] = [
     panel: <ProposalsView cycle={0} />,
     zh: ['提案'],
     en: ['Proposals'],
-    zhNote: PANELS.proposals.note,
-    enNote: PANELS_EN.proposals.note,
+    zhNote: PANELS.proposals.howTo,
+    enNote: PANELS_EN.proposals.howTo,
   },
   {
     name: 'the issue record panel',
