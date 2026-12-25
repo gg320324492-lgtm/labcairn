@@ -277,9 +277,11 @@ def _paragraph_blocks(manuscript: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _block_for_anchor(manuscript: dict[str, Any], anchor: int) -> dict[str, Any] | None:
     """The visible block an opinion's canonical anchor names, if any."""
-    for block in manuscript["blocks"]:
+    blocks: list[dict[str, Any]] = manuscript["blocks"]
+    for block in blocks:
         if block["block_kind"] == "paragraph":
-            if block["paragraph"]["index"] == anchor:
+            paragraph: dict[str, Any] = block["paragraph"]
+            if paragraph["index"] == anchor:
                 return block
         elif anchor in block["table"]["paragraphs"]:
             return block
