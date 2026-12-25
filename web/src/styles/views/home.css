@@ -36,8 +36,11 @@
 }
 
 .home__main {
+  width: 100%;
+  max-width: 1180px;
   min-width: 0;
   min-height: 0;
+  margin: 0 auto;
   overflow-y: auto;
   padding: var(--accounts-space-28) var(--labcairn-space-9) var(--labcairn-space-7);
   color: var(--accounts-ink);
@@ -274,6 +277,14 @@
   border-radius: var(--accounts-radius-panel);
   background: var(--accounts-surface);
   box-shadow: var(--accounts-shadow-card);
+  transition:
+    border-color var(--labcairn-duration-1) var(--labcairn-ease),
+    box-shadow var(--labcairn-duration-1) var(--labcairn-ease);
+}
+
+.home-project:hover {
+  border-color: var(--accounts-line-2);
+  box-shadow: var(--labcairn-shadow);
 }
 
 .home-project__top {
@@ -301,6 +312,8 @@
 
 .home-project__facts {
   margin: 0;
+  padding-top: var(--labcairn-space-3);
+  border-top: var(--labcairn-border);
   color: var(--accounts-ink-2);
   font-size: var(--labcairn-text-caption);
 }
