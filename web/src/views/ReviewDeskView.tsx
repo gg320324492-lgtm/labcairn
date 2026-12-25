@@ -76,6 +76,7 @@ import {
   visibleOpinions,
 } from './reviewDeskModel'
 import type { DeskAction, OpinionFilter, StandingVerdict } from './reviewDeskModel'
+import { RoundReadFailure } from './RoundReadFailure'
 import { FIXTURE_ROUND } from './rounds'
 import type { WorkbenchRound } from './rounds'
 
@@ -1517,6 +1518,12 @@ export function ReviewDeskView({
   const activeOrdinal = active === null ? 0 : opinions.opinions.indexOf(active) + 1
   const activeParagraph =
     active === null || active.anchor_paragraph === null ? null : active.anchor_paragraph
+
+  if (round.failed) {
+    return (
+      <RoundReadFailure label={TEXT.review.label} message={round.error} onRetry={round.readAgain} />
+    )
+  }
 
   return (
     <section className="review-desk" aria-label={TEXT.review.label} onKeyDown={onDeskKeyDown}>

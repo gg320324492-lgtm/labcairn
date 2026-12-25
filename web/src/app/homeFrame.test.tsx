@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
 import { forgetSessionToken } from '../api/session'
-import { FakeApi } from '../test/fakeApi'
+import { FakeApi, SECOND_PROJECT_ID } from '../test/fakeApi'
 import { packageRoot } from '../test/sourceFiles'
 import { TEXT } from './strings'
 
@@ -38,7 +38,16 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
 })
+
+/** The project card whose heading is the given title. */
+async function cardNamed(title: string): Promise<HTMLElement> {
+  const heading = await screen.findByRole('heading', { name: title })
+  const card = heading.closest('article')
+  if (card === null) throw new Error(`the heading ${title} is in no card`)
+  return card
+}
 
 /** The home's heading, which is drawn only by the home body. */
 function homeHeading(): HTMLElement {
@@ -84,7 +93,9 @@ describe('the home frame', () => {
     window.history.replaceState(null, '', '#/review')
     render(<App />)
 
-    expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    })
     expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: TEXT.rail.label })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: TEXT.home.projectsTitle })).toBeNull()
@@ -95,6 +106,16 @@ describe('the home frame', () => {
     // from the address: entering a project would keep the home's frame over
     // the review desk, or the way back would keep the revision bar over the
     // home.
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+    }
+    fake.reviewManuscript = {
+      ...fake.reviewManuscript,
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+    }
     render(<App />)
     await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
 
@@ -105,7 +126,9 @@ describe('the home frame', () => {
     if (card === null) throw new Error('no project card to enter')
 
     fireEvent.click(within(card).getByRole('button', { name: TEXT.home.enterProject }))
-    expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    })
     expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeInTheDocument()
 
     window.history.replaceState(null, '', '#/')
@@ -141,6 +164,65 @@ describe('the home frame', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.home }))
     await waitFor(() => expect(window.location.hash).toBe('#/?workspace=ws-1'))
+  })
+
+  it('draws no six-phase rail on the manuscript list', async () => {
+    // Red when `#/manuscripts` draws the revision rail over the home body:
+    // the list is not in a round, and the 2026-12-25 trial saw the six
+    // phases lingering over a page that looked like the home.
+    window.history.replaceState(null, '', '#/manuscripts')
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.topBar.home })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: TEXT.rail.label })).toBeNull()
+  })
+
+  it('opens the settings beside the sidebar foot, not at the top right', async () => {
+    // Red when the home's settings popover hangs from the top bar's corner:
+    // its trigger is the sidebar's foot at the bottom-left.
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.home.settings }))
+    const dialog = await screen.findByRole('dialog', { name: TEXT.settings.title })
+    expect(dialog).toHaveClass('popover--bottom-left')
+  })
+
+  it('keeps the entered round across a refresh, and never falls back to the sample', async () => {
+    // Red when a refresh forgets the round the reader entered: the frame
+    // would ask for the newest round, and a failed answer would swap the
+    // project for the sample. The entered round is remembered, so the
+    // refresh addresses it directly even while the round list fails.
+    fake.reviewReadsAnswer = true
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+    }
+    fake.reviewManuscript = {
+      ...fake.reviewManuscript,
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+    }
+    const first = render(<App />)
+    const card = await cardNamed('A second paper the mentor marked up')
+    fireEvent.click(within(card).getByRole('button', { name: TEXT.home.enterProject }))
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    })
+
+    first.unmount()
+    fake.reviewRoundsFail = true
+    window.history.replaceState(null, '', '#/review')
+    render(<App />)
+
+    const note = await screen.findByText(/实时数据/)
+    expect(note.textContent).toContain(SECOND_PROJECT_ID)
+    expect(note.textContent).toContain('ver-second-02')
+    expect(screen.queryByText(/样例数据/)).toBeNull()
   })
 })
 

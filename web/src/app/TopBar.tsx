@@ -136,6 +136,15 @@ export interface TopBarProps {
   readonly plan: TaskPlan | null
   /** The task's runtime stages. */
   readonly state: TaskState | null
+  /**
+   * Whether the six-phase rail belongs on this screen.
+   *
+   * **The rail belongs to a round.** The manuscript list (`#/manuscripts`)
+   * draws the home's project body under this bar, and a reader who asked
+   * for the list has no round in front of them — a six-phase rail over a
+   * project list reads as the workbench failing to let go of the round.
+   */
+  readonly showRail: boolean
   /** The round's opinions and the verdicts that stand for them. */
   readonly round: RoundStanding | null
   /** Whether a binding request is on its way to the service. */
@@ -276,6 +285,7 @@ export function TopBar({
   openFact,
   plan,
   state,
+  showRail,
   round,
   selecting,
   onSelectTask,
@@ -312,7 +322,11 @@ export function TopBar({
           onOpenScreen={onOpenScreen}
         />
       </div>
-      <StageFeedbackBar plan={plan} state={state} round={round} onOpenPhase={onOpenPhase} />
+      {showRail ? (
+        <StageFeedbackBar plan={plan} state={state} round={round} onOpenPhase={onOpenPhase} />
+      ) : (
+        <div className="top-bar__spacer" aria-hidden="true" />
+      )}
       <div className="top-bar__right">
         {deskStyle}
         <Chip onOpen={onOpenAccountMenu} />

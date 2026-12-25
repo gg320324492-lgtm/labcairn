@@ -10,6 +10,14 @@
  * it is open — the six phases are the revision round's, and a reader in this
  * workspace is not in one.
  *
+ * **The workspace looks like one.** The bar carries the same way-home
+ * control the revision frame's bar carries — the house icon and its label on
+ * the left, not a lone "leave" on the right. Below the bar, the five views
+ * are introduced as an overview, a tab strip says which one is drawn, and
+ * the current view opens with its own name and one-line purpose before the
+ * panel. The column fills the window on a wide screen instead of sitting in
+ * a narrow strip with empty margins.
+ *
  * **What it holds.** Nothing. The view on screen is the one the page's hash
  * names (`useLearningView`), so a reload, a bookmark and the back button
  * land on the view the reader was on; the panels below read the service for
@@ -26,6 +34,7 @@
 
 import type { JSX } from 'react'
 
+import { cx } from './classNames'
 import { usePanelWords } from './englishState'
 import { LEARNING_VIEWS, navigateLearning, useLearningView } from './router'
 import { GuidanceView } from '../views/GuidanceView'
@@ -46,58 +55,124 @@ export interface MultiSourceWorkspaceProps {
   readonly cycle: number
   /** Ask the workbench to read again, for a view whose own write changed what it shows. */
   readonly onChanged: () => void
-  /** Go back to the revision workspace. */
-  readonly onOpenRevision: () => void
+  /** Go back to the home workbench. */
+  readonly onOpenHome: () => void
+}
+
+/** The house: the way back to the home workbench, as the revision bar draws it. */
+function HomeIcon(): JSX.Element {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3.2 9.2 10 3.6l6.8 5.6" />
+      <path d="M5 8.4v7.4h10V8.4" />
+      <path d="M8.4 15.8v-4.2h3.2v4.2" />
+    </svg>
+  )
+}
+
+/** The two-digit position a view holds in the five. */
+function stepNumber(index: number): string {
+  return String(index + 1).padStart(2, '0')
 }
 
 /** The multi-source workspace, drawn. */
 export function MultiSourceWorkspace({
   cycle,
   onChanged,
-  onOpenRevision,
+  onOpenHome,
 }: MultiSourceWorkspaceProps): JSX.Element {
   const view = useLearningView()
   const words = usePanelWords().workspace
+  const viewIndex = LEARNING_VIEWS.indexOf(view)
 
   return (
     <div className="learning">
       <header className="learning__bar">
         <div className="learning__identity">
           <span className="learning__mark" aria-hidden="true" />
+          <button type="button" className="top-bar__button top-bar__home" onClick={onOpenHome}>
+            <HomeIcon />
+            {words.leave}
+          </button>
           <h1 className="learning__title">{words.title}</h1>
         </div>
-        <button type="button" className="learning__leave" onClick={onOpenRevision}>
-          {words.leave}
-        </button>
       </header>
 
-      <p className="learning__note">{words.note}</p>
+      <div className="learning__scroll">
+        <div className="learning__column">
+          <section className="learning__hero" aria-labelledby="learning-note-heading">
+            <p className="learning__eyebrow" id="learning-note-heading">
+              {words.overviewLabel}
+            </p>
+            <p className="learning__note">{words.note}</p>
+            <ul className="learning__overview" aria-label={words.overviewLabel}>
+              {LEARNING_VIEWS.map((name, index) => (
+                <li
+                  key={name}
+                  className={cx(
+                    'learning__overview-item',
+                    name === view && 'learning__overview-item--active',
+                  )}
+                >
+                  <span className="learning__overview-index" aria-hidden="true">
+                    {stepNumber(index)}
+                  </span>
+                  <span className="learning__overview-name">{words.views[name]}</span>
+                  <span className="learning__overview-body">{words.describe[name]}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      <nav className="learning__views" aria-label={words.viewsLabel}>
-        {LEARNING_VIEWS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className="learning__view"
-            // The view on screen is the one the address names; saying so
-            // here is what tells a reader — and a screen reader — which of
-            // the five is drawn, without the address having to be read.
-            aria-current={name === view ? 'page' : undefined}
-            onClick={() => {
-              navigateLearning(name)
-            }}
-          >
-            {words.views[name]}
-          </button>
-        ))}
-      </nav>
+          <nav className="learning__views" aria-label={words.viewsLabel}>
+            {LEARNING_VIEWS.map((name, index) => (
+              <button
+                key={name}
+                type="button"
+                className="learning__view"
+                aria-label={words.views[name]}
+                // The view on screen is the one the address names; saying so
+                // here is what tells a reader — and a screen reader — which of
+                // the five is drawn, without the address having to be read.
+                aria-current={name === view ? 'page' : undefined}
+                onClick={() => {
+                  navigateLearning(name)
+                }}
+              >
+                <span className="learning__view-index" aria-hidden="true">
+                  {stepNumber(index)}
+                </span>
+                {words.views[name]}
+              </button>
+            ))}
+          </nav>
 
-      <div className="learning__area">
-        {view === 'trajectory' ? <TrajectoryView cycle={cycle} /> : null}
-        {view === 'search' ? <MultiSourceSearchView cycle={cycle} onChanged={onChanged} /> : null}
-        {view === 'guidance' ? <GuidanceView cycle={cycle} onChanged={onChanged} /> : null}
-        {view === 'issues' ? <IssuesView cycle={cycle} onChanged={onChanged} /> : null}
-        {view === 'proposals' ? <ProposalsView cycle={cycle} onChanged={onChanged} /> : null}
+          <div className="learning__area">
+            <header className="learning__stage-head">
+              <p className="learning__stage-step">
+                {words.step(viewIndex + 1, LEARNING_VIEWS.length)}
+              </p>
+              <p className="learning__stage-title">{words.views[view]}</p>
+              <p className="learning__stage-lead">{words.describe[view]}</p>
+            </header>
+            {view === 'trajectory' ? <TrajectoryView cycle={cycle} /> : null}
+            {view === 'search' ? (
+              <MultiSourceSearchView cycle={cycle} onChanged={onChanged} />
+            ) : null}
+            {view === 'guidance' ? <GuidanceView cycle={cycle} onChanged={onChanged} /> : null}
+            {view === 'issues' ? <IssuesView cycle={cycle} onChanged={onChanged} /> : null}
+            {view === 'proposals' ? <ProposalsView cycle={cycle} onChanged={onChanged} /> : null}
+          </div>
+        </div>
       </div>
     </div>
   )

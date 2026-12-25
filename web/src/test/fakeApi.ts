@@ -1662,14 +1662,21 @@ export class FakeApi {
   /**
    * Whether the fake answers the round's reads and its verdict.
    *
-   * **`/review/rounds`, `/review/opinions`, `/review/manuscript` and
-   * `/review/decision` are off until a test asks for them**, and the reason
-   * is the machine this product runs on: those four routes do not answer
-   * there yet, which is what every surface's fixture fallback is witnessed
-   * against. A test that exercises the service's own answers turns them on;
-   * a test that exercises the fallback leaves them off.
+   * **`/review/opinions`, `/review/manuscript` and `/review/decision` are
+   * off until a test asks for them.** When they are off, `/review/rounds`
+   * answers an empty list — the workspace holds no round — so the labelled
+   * sample stands, which is what every surface's fixture fallback is
+   * witnessed against. A test that exercises the service's own answers
+   * turns them on. **A failed read is its own switch** (`reviewReadsFail`):
+   * the desk must draw an error with a retry rather than the sample.
    */
   reviewReadsAnswer = false
+
+  /** Make every `/review/` read answer 503, for the failure state's witness. */
+  reviewReadsFail = false
+
+  /** Make only `GET /review/rounds` answer 503, for the refresh witness. */
+  reviewRoundsFail = false
 
   /**
    * How long the review reads are held open, in milliseconds.
@@ -2625,10 +2632,26 @@ export class FakeApi {
       })
     }
 
-    // The review round's own reads and its verdict. They answer only when a
-    // test has asked for them (`reviewReadsAnswer`); until then a request
-    // falls through to the route table and is answered 404, which is what
-    // the machine's service does with them today.
+    // The review round's own reads and its verdict. A test that wants the
+    // failure state turns `reviewReadsFail` on; a test that leaves
+    // `reviewReadsAnswer` off gets the empty-round answer, so the labelled
+    // sample stands. The remaining routes answer only when a test has asked
+    // for them.
+    if (this.reviewReadsFail && path.startsWith('/review/')) {
+      return jsonResponse(503, {
+        reason: 'service_unavailable',
+        message: 'the review routes did not answer',
+      })
+    }
+    if (this.reviewRoundsFail && method === 'GET' && path === '/review/rounds') {
+      return jsonResponse(503, {
+        reason: 'service_unavailable',
+        message: 'the round list did not answer',
+      })
+    }
+    if (!this.reviewReadsAnswer && method === 'GET' && path === '/review/rounds') {
+      return jsonResponse(200, [])
+    }
     if (this.reviewReadsAnswer) {
       if (method === 'GET' && path === '/review/rounds') {
         return jsonResponse(200, this.reviewRounds)

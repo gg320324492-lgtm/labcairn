@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -44,6 +44,9 @@ let posted: { readonly path: string; readonly body: unknown }[] = []
 /** Whether the fake service answers the rounds route at all. */
 let roundsAnswer = true
 
+/** Whether the rounds route fails outright (503) rather than answering. */
+let roundsFail = false
+
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -55,6 +58,7 @@ beforeEach(() => {
   asked = []
   posted = []
   roundsAnswer = true
+  roundsFail = false
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -67,8 +71,16 @@ beforeEach(() => {
         posted.push({ path: url, body: JSON.parse(init.body) })
       }
       if (url === '/review/rounds') {
+        if (roundsFail) {
+          return jsonResponse(503, {
+            reason: 'service_unavailable',
+            message: 'the round list did not answer',
+          })
+        }
         if (!roundsAnswer) {
-          return jsonResponse(404, { reason: 'not_found', message: 'no such route' })
+          // An empty list is the workspace saying it holds no round; the
+          // labelled sample stands in its place.
+          return jsonResponse(200, [])
         }
         return jsonResponse(200, [
           {
@@ -178,5 +190,44 @@ describe('the round the service does not name', () => {
     const note = await screen.findByRole('note', { name: TEXT.apply.label })
     expect(note.textContent).toContain(fixtureOpinions.project_id)
     expect(note.textContent).not.toContain(SERVICE_PROJECT_ID)
+  })
+})
+
+describe('the round the service failed to answer for', () => {
+  beforeEach(() => {
+    roundsFail = true
+  })
+
+  it('draws a failure with a retry on the review desk, not the sample', async () => {
+    // Red when a failed read is drawn as the sample round: the reader would
+    // see the sample opinions under a real workspace, and the retry would
+    // be absent.
+    render(<Desk />)
+    expect(
+      await screen.findByRole('heading', { name: TEXT.review.readFailed.title }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.review.readFailed.retry })).toBeInTheDocument()
+    expect(screen.queryByText(/^样例数据：/)).toBeNull()
+  })
+
+  it('draws a failure with a retry at the delivery centre, not the sample', async () => {
+    render(<Centre />)
+    expect(
+      await screen.findByRole('heading', { name: TEXT.review.readFailed.title }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.review.readFailed.retry })).toBeInTheDocument()
+    expect(screen.queryByText(/^样例数据：/)).toBeNull()
+  })
+
+  it('reads the round again when the retry is pressed, and draws the service’s answer', async () => {
+    // Red when the retry button is drawn but does nothing: the reader would
+    // be stuck on the failure after the service came back.
+    render(<Desk />)
+    await screen.findByRole('heading', { name: TEXT.review.readFailed.title })
+    roundsFail = false
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.readFailed.retry }))
+
+    expect(await screen.findByText(/实时数据/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: TEXT.review.readFailed.title })).toBeNull()
   })
 })

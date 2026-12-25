@@ -105,10 +105,59 @@ interface ActionState {
 
 const IDLE: ActionState = { granting: false, rendering: false, selecting: false, refusal: null }
 
+/**
+ * The project and version a reader entered, remembered across a refresh.
+ *
+ * **A reload of `#/review` used to forget the round the reader entered.**
+ * The frame then asked `GET /review/rounds` for the newest round, and a
+ * transient failure of that read fell back to the sample. Storing the
+ * entered round means a refresh addresses the same round directly and never
+ * reaches that fallback; a storage that refuses is still served by memory.
+ */
+const ENTERED_ROUND_KEY = 'labcairn.entered-round'
+
+/** The remembered round, or `null` when none (or unreadable) is stored. */
+function rememberedRound(): WorkbenchRound | null {
+  try {
+    const raw = window.localStorage.getItem(ENTERED_ROUND_KEY)
+    if (raw === null) {
+      return null
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) {
+      return null
+    }
+    const record = parsed as Record<string, unknown>
+    if (typeof record.projectId !== 'string' || typeof record.versionId !== 'string') {
+      return null
+    }
+    return {
+      projectId: record.projectId,
+      versionId: record.versionId,
+      createdAt: typeof record.createdAt === 'string' ? record.createdAt : '',
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Store the entered round, or clear it when given `null`. */
+function rememberRound(round: WorkbenchRound | null): void {
+  try {
+    if (round === null) {
+      window.localStorage.removeItem(ENTERED_ROUND_KEY)
+    } else {
+      window.localStorage.setItem(ENTERED_ROUND_KEY, JSON.stringify(round))
+    }
+  } catch {
+    // A browser that refuses storage still has the in-memory round.
+  }
+}
+
 export function Workbench(): JSX.Element {
   const { reads, readAgain, readCycle } = useWorkbench(api)
   /** The project the reader entered from its card; null is the newest round. */
-  const [entered, setEntered] = useState<WorkbenchRound | null>(null)
+  const [entered, setEntered] = useState<WorkbenchRound | null>(rememberedRound)
   const round = useReviewRound(entered)
   /** The question in the composer, held here so the prompt chips can fill it. */
   const [question, setQuestion] = useState('')
@@ -151,9 +200,12 @@ export function Workbench(): JSX.Element {
     recordButton.current?.focus()
   }, [])
 
-  const onOpenPhase = useCallback((phase: WorkbenchPhase): void => {
-    navigate(phaseScreen(phase))
-  }, [])
+  const onOpenPhase = useCallback(
+    (phase: WorkbenchPhase): void => {
+      navigate(phaseScreen(phase), openWorkspace)
+    },
+    [openWorkspace],
+  )
 
   /**
    * Go to a screen, carrying the open workspace across the import handoff.
@@ -196,10 +248,6 @@ export function Workbench(): JSX.Element {
   const onConversation = useCallback((conversationId: string): void => {
     setOpenedConversation(conversationId)
     setConversationCycle((current) => current + 1)
-  }, [])
-
-  const onOpenManuscripts = useCallback((): void => {
-    navigate('manuscripts')
   }, [])
 
   const onGrant = useCallback(
@@ -307,11 +355,13 @@ export function Workbench(): JSX.Element {
       // overlays and the conversation that belonged to the last one go.
       closeSkills.current?.()
       setOpenedConversation(null)
-      setEntered({
+      const next = {
         projectId: card.project_id,
         versionId: latest.version_id,
         createdAt: latest.created_at,
-      })
+      }
+      setEntered(next)
+      rememberRound(next)
       if (currentTask !== null && currentTask !== boundTaskId) {
         onSelectTask(currentTask, card.workspace_id)
       }
@@ -319,7 +369,9 @@ export function Workbench(): JSX.Element {
     },
     [boundTaskId, onSelectTask],
   )
-  const openFact = standingFact(round.opinions.opinions, round.actions)
+  // A failed read holds the fixture's placeholders and must not count them
+  // as the project's opinions.
+  const openFact = round.failed ? null : standingFact(round.opinions.opinions, round.actions)
   // The rail's own reading of the round: the same opinions and the same
   // verdicts the switcher's fact is counted from, held as one object so the
   // rail's two opinion phases and the fact cannot drift apart.
@@ -331,11 +383,11 @@ export function Workbench(): JSX.Element {
   const applied = round.current?.applied ?? null
   const standing = useMemo(
     () => ({
-      opinions: round.opinions.opinions,
+      opinions: round.failed ? [] : round.opinions.opinions,
       actions: round.actions,
       applied,
     }),
-    [round.opinions.opinions, round.actions, applied],
+    [round.failed, round.opinions.opinions, round.actions, applied],
   )
 
   // The home's body, drawn in its own frame: the sidebar and the work
@@ -391,7 +443,9 @@ export function Workbench(): JSX.Element {
         <MultiSourceWorkspace
           cycle={readCycle}
           onChanged={readAgain}
-          onOpenRevision={onOpenManuscripts}
+          onOpenHome={() => {
+            navigate('home')
+          }}
         />
       </main>
     )
@@ -430,6 +484,7 @@ export function Workbench(): JSX.Element {
                 }}
                 leaving={settingsPresence.leaving}
                 externalModelAvailable={suggestionAuthorisation(reads.authorisation.data) !== null}
+                anchor="bottom-left"
               />
             ) : null}
           </main>
@@ -465,6 +520,7 @@ export function Workbench(): JSX.Element {
             onSelectTask={onSelectTask}
             onOpenPhase={onOpenPhase}
             onOpenScreen={onOpenScreen}
+            showRail={screen !== 'manuscripts'}
             sheetOpen={sheetOpen}
             onToggleSheet={() => {
               // **One overlay at a time.** The sheet and the popover both hang

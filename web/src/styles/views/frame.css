@@ -427,3 +427,22 @@
   margin: 0;
   color: var(--labcairn-muted);
 }
+
+/* The top bar's middle cell when the six-phase rail is not drawn: the
+ * manuscript list keeps the bar's three-column grid without a rail over a
+ * project list. */
+.top-bar__spacer {
+  min-width: 0;
+}
+
+/* The settings popover hangs from the sidebar's foot on the home frame.
+ * There the trigger is at the bottom-left, so the popover opens beside it
+ * rather than in the top-right corner where the revision bar's controls
+ * sit. */
+.popover--bottom-left {
+  top: auto;
+  right: auto;
+  bottom: calc(var(--labcairn-space-6) + 4.5rem);
+  left: var(--labcairn-space-5);
+  transform-origin: bottom left;
+}

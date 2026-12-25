@@ -120,3 +120,37 @@
 .workbench__footer p {
   margin: 0 0 var(--labcairn-space-3);
 }
+
+/* A review round whose read failed. It stands in the work area in place of
+ * the desk or the delivery centre, so a transient failure reads as a
+ * failure with a retry rather than as a sample round. */
+.round-failure {
+  max-width: 40rem;
+  margin: var(--labcairn-space-9) auto;
+  padding: var(--labcairn-space-7);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-panel);
+  box-shadow: var(--labcairn-shadow-card);
+}
+
+.round-failure__title {
+  margin: 0 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-title);
+}
+
+.round-failure__body {
+  margin: 0 0 var(--labcairn-space-3);
+  color: var(--labcairn-fg);
+}
+
+.round-failure__detail {
+  margin: 0 0 var(--labcairn-space-5);
+  color: var(--labcairn-muted);
+  font-size: var(--labcairn-text-sm);
+}
+
+.round-failure__retry {
+  /* The shared button's own padding and border; nothing extra. */
+  cursor: pointer;
+}
