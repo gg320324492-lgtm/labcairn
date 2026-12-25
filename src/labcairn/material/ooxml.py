@@ -79,6 +79,10 @@ from labcairn.sources.source import SourceKind
 
 __all__ = [
     "CommentEvent",
+    "DocumentBlock",
+    "DocumentCell",
+    "DocumentRow",
+    "DocumentTable",
     "DocxAdapter",
     "RevisionDocument",
     "RevisionEvent",
@@ -110,6 +114,13 @@ _TAG: Final[dict[str, str]] = {
     "style": f"{{{W}}}style",
     "style_name": f"{{{W}}}name",
     "based_on": f"{{{W}}}basedOn",
+    "body": f"{{{W}}}body",
+    "table": f"{{{W}}}tbl",
+    "row": f"{{{W}}}tr",
+    "cell": f"{{{W}}}tc",
+    "sdt": f"{{{W}}}sdt",
+    "sdt_content": f"{{{W}}}sdtContent",
+    "custom_xml": f"{{{W}}}customXml",
 }
 
 #: The two views ADR-0014 D4 names. A Word document reads two ways, and an
@@ -265,6 +276,49 @@ class CommentEvent:
 
 
 @dataclass(frozen=True)
+class DocumentCell:
+    """One table cell's text and the paragraphs it holds.
+
+    ``paragraphs`` are the reader's canonical 0-based indices into
+    :attr:`RevisionDocument.paragraphs`, so an anchor stored against a cell
+    paragraph still names the cell it was written in.
+    """
+
+    text: str
+    paragraphs: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class DocumentRow:
+    """One table row, as the cells the file writes in it."""
+
+    cells: tuple[DocumentCell, ...]
+
+
+@dataclass(frozen=True)
+class DocumentTable:
+    """One table in the document body, with its rows and paragraph indices."""
+
+    rows: tuple[DocumentRow, ...]
+    paragraphs: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class DocumentBlock:
+    """One top-level block of the document body: a paragraph or a table.
+
+    ``paragraph`` is the canonical 0-based index for a paragraph block and
+    ``None`` for a table block; ``table`` is the table for a table block and
+    ``None`` for a paragraph block. The two are mutually exclusive, and the
+    ``kind`` says which one is present.
+    """
+
+    kind: Literal["paragraph", "table"]
+    paragraph: int | None = None
+    table: DocumentTable | None = None
+
+
+@dataclass(frozen=True)
 class RevisionDocument:
     """Everything the reader found in one document.
 
@@ -287,6 +341,18 @@ class RevisionDocument:
     #: ``9`` where the paragraph's own properties make it a heading, and
     #: ``None`` where they do not. Parallel to :attr:`paragraphs`.
     heading_levels: tuple[int | None, ...] = ()
+    #: Whether each paragraph is a caption, in document order. Parallel to
+    #: :attr:`paragraphs`. A caption is read from the paragraph's own style
+    #: (Word's Caption style and its localised names), with a conservative
+    #: label-pattern fallback for documents that type captions in body
+    #: style; it is a presentation hint and never changes an anchor.
+    caption_flags: tuple[bool, ...] = ()
+    #: The document body's top-level blocks, in document order: paragraphs
+    #: and tables. A table's cell paragraphs are not separate blocks, so a
+    #: reader can draw the table as a table rather than as one line per
+    #: cell. The paragraph indices inside the blocks are the canonical
+    #: 0-based indices into :attr:`paragraphs`.
+    blocks: tuple[DocumentBlock, ...] = ()
     problems: tuple[ExtractionProblem, ...] = ()
 
 
@@ -788,6 +854,171 @@ def _heading_level(
     return _style_level(style.get(f"{{{W}}}val", ""), styles)
 
 
+#: Words that name a caption style in Word's own vocabulary. Word's built-in
+#: style is ``Caption``; a localised Word may name it ``题注``.
+_CAPTION_WORDS: Final[tuple[str, ...]] = ("caption", "题注")
+
+#: A caption typed in body style usually opens with its label. The patterns
+#: are deliberately narrow: a Chinese label followed by a CJK title, or an
+#: English label followed by a capitalised or CJK title. A sentence such as
+#: "Table 1 shows ..." starts lowercase and is not taken for a caption.
+_CJK_CAPTION: Final[re.Pattern[str]] = re.compile(
+    r"^(?:表|图|续表)\s*[0-9\uff10-\uff19]+(?:[.\-\uff0d—][0-9\uff10-\uff19]+)*[\s:\uff1a.、\-—]*[\u4e00-\u9fff]"
+)
+_LATIN_CAPTION: Final[re.Pattern[str]] = re.compile(
+    r"^(?:Table|Tab\.|Figure|Fig\.)\s*[0-9]+(?:[.\-][0-9]+)*[\s:\uff1a.、\-—]+[A-Z\u4e00-\u9fff]"
+)
+
+#: A caption is a label and a title, not a paragraph of prose.
+_CAPTION_MAX_CHARS: Final[int] = 200
+
+
+def _is_caption_word(word: str) -> bool:
+    """Whether ``word`` names a caption style."""
+    lowered = word.strip().lower()
+    return any(marker in lowered for marker in _CAPTION_WORDS)
+
+
+def _style_is_caption(style_id: str, styles: Mapping[str, _ParagraphStyle]) -> bool:
+    """Whether the style named ``style_id`` is a caption style.
+
+    The style's own name and identifier are read first, then the chain of
+    ``w:basedOn`` styles, with the same cycle guard as :func:`_style_level`.
+    """
+    seen: set[str] = set()
+    current = style_id
+    while current and current not in seen:
+        seen.add(current)
+        style = styles.get(current)
+        if style is None:
+            return _is_caption_word(current)
+        if _is_caption_word(style.name) or _is_caption_word(current):
+            return True
+        current = style.based_on
+    return False
+
+
+def _looks_like_caption(text: str) -> bool:
+    """Whether ``text`` opens like a table or figure caption.
+
+    This is a presentation hint for documents that type captions in body
+    style, not a fact about the document's structure: it never changes an
+    anchor or the text, only whether the desk draws the paragraph as a
+    caption.
+    """
+    stripped = text.strip()
+    if not stripped or len(stripped) > _CAPTION_MAX_CHARS:
+        return False
+    return _CJK_CAPTION.match(stripped) is not None or _LATIN_CAPTION.match(stripped) is not None
+
+
+def _caption_flag(
+    paragraph: ElementTree.Element,
+    styles: Mapping[str, _ParagraphStyle],
+    text: str,
+) -> bool:
+    """Whether ``paragraph`` is a caption, from its style or its label."""
+    properties = paragraph.find(_TAG["paragraph_properties"])
+    if properties is not None:
+        style = properties.find(_TAG["paragraph_style"])
+        if style is not None and _style_is_caption(style.get(f"{{{W}}}val", ""), styles):
+            return True
+    return _looks_like_caption(text)
+
+
+#: Containers the body may wrap paragraphs and tables in. The reader looks
+#: through them so a content control does not hide a block from the desk.
+_BLOCK_CONTAINERS: Final[frozenset[str]] = frozenset(
+    {_TAG["sdt"], _TAG["sdt_content"], _TAG["custom_xml"]}
+)
+
+
+def _table_rows(table: ElementTree.Element) -> list[ElementTree.Element]:
+    """The table's rows, looking through content-control wrappers."""
+    rows: list[ElementTree.Element] = []
+    for child in table:
+        if child.tag == _TAG["row"]:
+            rows.append(child)
+        elif child.tag in _BLOCK_CONTAINERS:
+            rows.extend(_table_rows(child))
+    return rows
+
+
+def _row_cells(row: ElementTree.Element) -> list[ElementTree.Element]:
+    """The row's cells, looking through content-control wrappers."""
+    cells: list[ElementTree.Element] = []
+    for child in row:
+        if child.tag == _TAG["cell"]:
+            cells.append(child)
+        elif child.tag in _BLOCK_CONTAINERS:
+            cells.extend(_row_cells(child))
+    return cells
+
+
+def _document_table(
+    table: ElementTree.Element,
+    raw_index: Mapping[int, int],
+) -> DocumentTable:
+    """One table's rows and cells, with the canonical paragraph indices.
+
+    A cell's text joins its non-empty paragraphs with a newline; its
+    ``paragraphs`` carries every paragraph inside the cell, including the
+    empty ones, so an anchor stored against any of them still names the
+    table.
+    """
+    rows: list[DocumentRow] = []
+    all_paragraphs: list[int] = []
+    for row in _table_rows(table):
+        cells: list[DocumentCell] = []
+        for cell in _row_cells(row):
+            cell_paragraphs = list(cell.iter(_TAG["paragraph"]))
+            indices = tuple(
+                raw_index[id(paragraph)]
+                for paragraph in cell_paragraphs
+                if id(paragraph) in raw_index
+            )
+            all_paragraphs.extend(indices)
+            text = "\n".join(
+                accepted
+                for accepted in (_text_in(paragraph, "accepted") for paragraph in cell_paragraphs)
+                if accepted.strip() != ""
+            )
+            cells.append(DocumentCell(text=text, paragraphs=indices))
+        rows.append(DocumentRow(cells=tuple(cells)))
+    return DocumentTable(rows=tuple(rows), paragraphs=tuple(all_paragraphs))
+
+
+def _document_blocks(
+    document_root: ElementTree.Element,
+    paragraphs: list[ElementTree.Element],
+) -> tuple[DocumentBlock, ...]:
+    """The body's top-level paragraphs and tables, in document order.
+
+    The paragraph indices are looked up by element identity against the
+    same ``w:p`` list :attr:`RevisionDocument.paragraphs` is built from, so
+    a block's index and the canonical paragraph index cannot drift apart.
+    """
+    body = document_root.find(_TAG["body"])
+    if body is None:
+        return ()
+    raw_index = {id(paragraph): index for index, paragraph in enumerate(paragraphs)}
+    blocks: list[DocumentBlock] = []
+
+    def visit(container: ElementTree.Element) -> None:
+        for child in container:
+            if child.tag == _TAG["paragraph"]:
+                index = raw_index.get(id(child))
+                if index is not None:
+                    blocks.append(DocumentBlock(kind="paragraph", paragraph=index))
+            elif child.tag == _TAG["table"]:
+                blocks.append(DocumentBlock(kind="table", table=_document_table(child, raw_index)))
+            elif child.tag in _BLOCK_CONTAINERS:
+                visit(child)
+
+    visit(body)
+    return tuple(blocks)
+
+
 def read_document(data: bytes) -> RevisionDocument:
     """Read a Word document's revisions and comments.
 
@@ -864,6 +1095,7 @@ def read_document(data: bytes) -> RevisionDocument:
     accepted_paragraphs: list[str] = []
     baseline_paragraphs: list[str] = []
     heading_levels: list[int | None] = []
+    caption_flags: list[bool] = []
     markers_by_comment: dict[str, list[tuple[str, int, int, str]]] = {}
     styles = _style_table(styles_root)
 
@@ -874,6 +1106,7 @@ def read_document(data: bytes) -> RevisionDocument:
         accepted_paragraphs.append(accepted)
         baseline_paragraphs.append(baseline)
         heading_levels.append(_heading_level(paragraph, styles))
+        caption_flags.append(_caption_flag(paragraph, styles, accepted))
 
         found_revisions, found_markers = _scan_paragraph(paragraph)
         for kind, comment_id, path, offset in found_markers:
@@ -969,6 +1202,8 @@ def read_document(data: bytes) -> RevisionDocument:
         paragraphs=tuple(accepted_paragraphs),
         baseline_paragraphs=tuple(baseline_paragraphs),
         heading_levels=tuple(heading_levels),
+        caption_flags=tuple(caption_flags),
+        blocks=_document_blocks(document_root, paragraphs),
         problems=tuple(problems),
     )
 

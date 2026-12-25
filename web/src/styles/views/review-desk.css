@@ -519,6 +519,51 @@
   background: var(--accounts-accent-wash);
 }
 
+/* A caption labels a table or figure rather than carrying body prose:
+ * centred and quieter, with the same number and active mark as any block. */
+.review-desk__paragraph--caption {
+  color: var(--accounts-ink-2);
+  font-style: italic;
+  text-align: center;
+}
+
+/* A table is one numbered block, drawn as a table rather than one line per
+ * cell. It shares the paragraph's measure, gutter number and active mark. */
+.review-desk__table-block {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto var(--labcairn-space-5);
+  padding: var(--labcairn-space-2) var(--labcairn-space-8);
+  border-left: 3px solid transparent;
+  border-radius: var(--labcairn-radius-sm);
+  overflow-x: auto;
+}
+
+.review-desk__table-block--active {
+  border-left-color: var(--accounts-accent);
+  background: var(--accounts-accent-wash);
+}
+
+.review-desk__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--labcairn-text-body);
+  line-height: 1.6;
+}
+
+.review-desk__table td {
+  padding: var(--labcairn-space-2) var(--labcairn-space-3);
+  border: 1px solid var(--accounts-line);
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+
+.review-desk__table-block:hover .review-desk__paragraph-number,
+.review-desk__table-block--active .review-desk__paragraph-number,
+.review-desk__table-block--located .review-desk__paragraph-number {
+  opacity: 1;
+}
+
 /* A paragraph number is the manuscript's own reference: shown for the
  * paragraph the current opinion is anchored to, for the one the outline
  * went to, and for the others on hover. */

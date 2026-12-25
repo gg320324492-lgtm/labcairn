@@ -48,7 +48,7 @@ function RoundProbe(): JSX.Element {
             : 'unread'}
       </output>
       <output data-testid="opinions">{round.opinions.opinions.length}</output>
-      <output data-testid="paragraphs">{round.manuscript.paragraphs.length}</output>
+      <output data-testid="paragraphs">{round.manuscript.blocks.length}</output>
       <button
         type="button"
         onClick={() => {

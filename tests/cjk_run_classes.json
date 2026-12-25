@@ -12795,6 +12795,36 @@
     ]
    ]
   },
+  "src/labcairn/material/ooxml.py": {
+   "reason": "Chinese caption words and the caption label patterns the reader must recognise",
+   "runs": [
+    [
+     "d91813c6b2d388bd",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "d91813c6b2d388bd",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "c35f80840b4b75f1",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "8013578e5e8731a6",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "984d301eb52facc1",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
   "src/labcairn/papers/alignment.py": {
    "reason": "the design's alignment rules and the generic file-name examples they are about",
    "runs": [
@@ -13316,6 +13346,31 @@
     [
      "04e8b2fd925d05d9",
      2,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "tests/test_ooxml_revisions.py": {
+   "reason": "synthetic Chinese caption fixtures for the caption witness",
+   "runs": [
+    [
+     "c35f80840b4b75f1",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "0595d8be2b900377",
+     11,
+     "product-vocabulary"
+    ],
+    [
+     "8013578e5e8731a6",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "1792627fa1cbefc5",
+     8,
      "product-vocabulary"
     ]
    ]
@@ -13880,6 +13935,51 @@
    "runs": [
     [
      "77e1ea5c5688eea4",
+     2,
+     "product-vocabulary"
+    ]
+   ]
+  },
+  "tests/test_review_api.py": {
+   "reason": "synthetic Chinese table fixtures for the manuscript grouping witness",
+   "runs": [
+    [
+     "c35f80840b4b75f1",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "0595d8be2b900377",
+     11,
+     "product-vocabulary"
+    ],
+    [
+     "b87e67c7dae03991",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "59d1ed944d5f00fc",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "61440358db9175f1",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "b87e67c7dae03991",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "59d1ed944d5f00fc",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "61440358db9175f1",
      2,
      "product-vocabulary"
     ]
@@ -22821,6 +22921,81 @@
     [
      "8aeaa0398dc91606",
      4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "c35f80840b4b75f1",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "0595d8be2b900377",
+     11,
+     "product-vocabulary"
+    ],
+    [
+     "b87e67c7dae03991",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "59d1ed944d5f00fc",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "61440358db9175f1",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "61440358db9175f1",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "f5fc91f380361ce7",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "1fa8b9cf4a3d7b1d",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "8aeaa0398dc91606",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "b87e67c7dae03991",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "59d1ed944d5f00fc",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "61440358db9175f1",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "61440358db9175f1",
+     2,
      "product-vocabulary"
     ],
     [

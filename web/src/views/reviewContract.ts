@@ -95,7 +95,15 @@ export interface ReviewOpinion {
   readonly anchor_status: AnchorStatus
   /** Why the anchor is unknown, when it is. */
   readonly anchor_reason: string | null
-  /** The 1-based paragraph the opinion anchors to; null when unplaced. */
+  /**
+   * The canonical 1-based paragraph the opinion anchors to; null when unplaced.
+   *
+   * It is the reader's own coordinate — every ``w:p`` in the document,
+   * table cells and blank paragraphs included — so a stored anchor keeps
+   * naming the paragraph it was written against. The desk maps it to the
+   * visible block it belongs to with `blockForAnchor` before drawing a
+   * number or scrolling.
+   */
   readonly anchor_paragraph: number | null
   /** Half-open span into the anchored text. */
   readonly anchor_start: number
@@ -118,9 +126,18 @@ export interface ReviewOpinions {
   readonly opinions: readonly ReviewOpinion[]
 }
 
-/** One paragraph of the manuscript, 1-based, in document order. */
+/** One visible paragraph of the manuscript, in document order. */
 export interface ReviewParagraph {
+  /**
+   * The canonical 1-based paragraph index — the anchor coordinate.
+   *
+   * It counts every ``w:p`` in the document, including table cells and
+   * blank paragraphs, so an opinion's `anchor_paragraph` still names the
+   * paragraph it was written against.
+   */
   readonly index: number
+  /** The visible continuous 1-based block number the desk draws. */
+  readonly number: number
   readonly text: string
   /**
    * The Word heading level the file gave the paragraph, 1 to 9, or null for
@@ -131,15 +148,136 @@ export interface ReviewParagraph {
    * null and stays out of the outline.
    */
   readonly heading_level: number | null
+  /** Whether the paragraph is a table or figure caption. */
+  readonly caption: boolean
 }
 
-/** `GET /review/manuscript` — the middle column's text. */
+/** One table cell's text and the canonical paragraphs it holds. */
+export interface ReviewTableCell {
+  readonly text: string
+  readonly paragraphs: readonly number[]
+}
+
+/** One table row, as the cells the file writes in it. */
+export interface ReviewTableRow {
+  readonly cells: readonly ReviewTableCell[]
+}
+
+/** One table in the manuscript, drawn as a table rather than as lines. */
+export interface ReviewTable {
+  /** The block's key: the canonical 1-based index of its first paragraph. */
+  readonly index: number
+  /** The visible continuous 1-based block number. */
+  readonly number: number
+  readonly rows: readonly ReviewTableRow[]
+  /** Every canonical paragraph index inside the table. */
+  readonly paragraphs: readonly number[]
+}
+
+/** A paragraph block in the manuscript's document order. */
+export interface ReviewParagraphBlock {
+  readonly block_kind: 'paragraph'
+  readonly paragraph: ReviewParagraph
+}
+
+/** A table block in the manuscript's document order. */
+export interface ReviewTableBlock {
+  readonly block_kind: 'table'
+  readonly table: ReviewTable
+}
+
+/** One visible block of the manuscript, discriminated on `block_kind`. */
+export type ReviewBlock = ReviewParagraphBlock | ReviewTableBlock
+
+/** `GET /review/manuscript` — the middle column's blocks. */
 export interface ReviewManuscript {
   readonly project_id: string
   readonly version_id: string
   /** The version's content hash. */
   readonly sha256: string
-  readonly paragraphs: readonly ReviewParagraph[]
+  readonly blocks: readonly ReviewBlock[]
+}
+
+/** The key a block is measured and scrolled by: its canonical first index. */
+export function blockKey(block: ReviewBlock): number {
+  return block.block_kind === 'paragraph' ? block.paragraph.index : block.table.index
+}
+
+/** The visible continuous number the desk draws for a block. */
+export function blockNumber(block: ReviewBlock): number {
+  return block.block_kind === 'paragraph' ? block.paragraph.number : block.table.number
+}
+
+/** Every canonical paragraph index a block holds. */
+export function blockParagraphs(block: ReviewBlock): readonly number[] {
+  return block.block_kind === 'paragraph' ? [block.paragraph.index] : block.table.paragraphs
+}
+
+/**
+ * The visible block an opinion's canonical anchor names.
+ *
+ * **The anchor is canonical; the block is what the desk draws.** A
+ * paragraph block matches by equality, a table block by membership in its
+ * `paragraphs`. An anchor on a blank paragraph — which the desk does not
+ * draw — belongs to the next visible block, or the previous one when the
+ * blank sits after the last block, so an old anchor is placed at the
+ * nearest visible structure rather than silently dropped.
+ */
+export function blockForAnchor(
+  blocks: readonly ReviewBlock[],
+  anchor: number | null,
+): ReviewBlock | null {
+  if (anchor === null) {
+    return null
+  }
+  for (const block of blocks) {
+    if (blockParagraphs(block).includes(anchor)) {
+      return block
+    }
+  }
+  let previous: ReviewBlock | null = null
+  for (const block of blocks) {
+    const first = blockParagraphs(block)[0] ?? blockKey(block)
+    if (first > anchor) {
+      return block
+    }
+    previous = block
+  }
+  return previous
+}
+
+/** The visible number an opinion's canonical anchor is drawn with. */
+export function visibleNumberForAnchor(
+  blocks: readonly ReviewBlock[],
+  anchor: number | null,
+): number | null {
+  const block = blockForAnchor(blocks, anchor)
+  return block === null ? null : blockNumber(block)
+}
+
+/** The block and text an opinion's anchor sits in, for marking its range. */
+export function anchorTarget(
+  blocks: readonly ReviewBlock[],
+  opinion: ReviewOpinion,
+): { readonly block: ReviewBlock; readonly text: string } | null {
+  const block = blockForAnchor(blocks, opinion.anchor_paragraph)
+  if (block === null) {
+    return null
+  }
+  if (block.block_kind === 'paragraph') {
+    return { block, text: block.paragraph.text }
+  }
+  const anchor = opinion.anchor_paragraph
+  if (anchor !== null) {
+    for (const row of block.table.rows) {
+      for (const cell of row.cells) {
+        if (cell.paragraphs.includes(anchor)) {
+          return { block, text: cell.text }
+        }
+      }
+    }
+  }
+  return { block, text: '' }
 }
 
 /** One heading the outline holds: the paragraph it names and the level it sits at. */
@@ -165,9 +303,13 @@ export interface OutlineEntry {
  * goes from level 1 to level 3 is drawn as it is, because the outline is a
  * reading of the manuscript and not an editor of it.
  */
-export function outlineEntries(paragraphs: readonly ReviewParagraph[]): readonly OutlineEntry[] {
+export function outlineEntries(blocks: readonly ReviewBlock[]): readonly OutlineEntry[] {
   const entries: OutlineEntry[] = []
-  for (const paragraph of paragraphs) {
+  for (const block of blocks) {
+    if (block.block_kind !== 'paragraph') {
+      continue
+    }
+    const paragraph = block.paragraph
     if (paragraph.heading_level === null || paragraph.text.trim() === '') {
       continue
     }
@@ -208,37 +350,52 @@ export function opinionAnchoredAt(
 /**
  * The paragraph under the reader's eye, from the paragraphs' own boxes.
  *
- * The boxes are the paragraphs' bounding boxes relative to the manuscript
- * pane — the pane's own top edge is zero — in document order. The paragraph
- * under the eye is the first one whose bottom edge is still below the top of
- * the pane: the first one on screen at the top. When none is, the caller
- * keeps the opinion it already shows, because an empty pane is not an
- * answer.
+ * The boxes are the blocks' bounding boxes relative to the manuscript pane —
+ * the pane's own top edge is zero — in document order. The paragraph under
+ * the eye is the first one whose bottom edge is still below the reading
+ * line: the top edge by default, or the pane's vertical centre when the desk
+ * passes it. A paragraph that only peeks over the top edge is therefore not
+ * the eye when the reader has scrolled past it.
+ *
+ * When none is, the answer is `null`: the pane shows no paragraph at or
+ * below the reading line, and the caller decides what that means.
  */
 export function paragraphInView(
   boxes: ReadonlyArray<{ readonly index: number; readonly top: number; readonly bottom: number }>,
+  readingLine = 0,
 ): number | null {
   for (const box of boxes) {
-    if (box.bottom > 0) {
+    if (box.bottom > readingLine) {
       return box.index
     }
   }
   return null
 }
 
+/** How `opinionParagraphInView` finds the opinion a block carries. */
+export type OpinionLookup = ReadonlyMap<number, ReviewOpinion> | readonly ReviewOpinion[]
+
+function carriesOpinion(opinions: OpinionLookup, index: number): boolean {
+  if (!Array.isArray(opinions)) {
+    return (opinions as ReadonlyMap<number, ReviewOpinion>).has(index)
+  }
+  return opinionAnchoredAt(opinions, index) !== null
+}
+
 /**
- * The first paragraph at or after the one under the reader's eye that
- * carries an opinion.
+ * The nearest visible paragraph to the reader's eye that carries an opinion.
  *
- * The paragraph under the eye is `paragraphInView`'s, unchanged: the first
- * one whose bottom edge is still below the top of the pane. When that
- * paragraph carries no opinion the walk goes forward through the boxes that
- * follow it — the ones below the pane's fold included, because the reader is
- * scrolling towards them — and answers the first paragraph an opinion is
- * anchored to. `null` is the answer only when no paragraph from the eye to
- * the end of the manuscript carries one, and when the pane shows no
- * paragraph at all: an empty pane is not an answer, and the caller keeps the
- * opinion it already shows.
+ * The eye is `paragraphInView`'s, at the reading line the desk passes (the
+ * pane's vertical centre). When the eye's paragraph carries no opinion the
+ * walk goes forward through the visible boxes first — the ones below the
+ * eye and still inside the pane — and then backward through the visible
+ * boxes above it. A paragraph below the pane's fold is not the reader's
+ * eye, and an opinion anchored there is not selected merely because it is
+ * the next one in document order.
+ *
+ * `null` is the answer when the pane shows no paragraph at or below the
+ * reading line, or when no visible paragraph carries an opinion. The caller
+ * decides whether that clears the current opinion or leaves it alone.
  *
  * The walk stops at the first paragraph that carries an opinion, whether or
  * not the caller will show it: an opinion the list holds but a filter hides
@@ -247,17 +404,34 @@ export function paragraphInView(
  */
 export function opinionParagraphInView(
   boxes: ReadonlyArray<{ readonly index: number; readonly top: number; readonly bottom: number }>,
-  opinions: readonly ReviewOpinion[],
+  opinions: OpinionLookup,
+  readingLine = 0,
+  paneHeight = Number.POSITIVE_INFINITY,
 ): number | null {
-  const seen = paragraphInView(boxes)
+  const seen = paragraphInView(boxes, readingLine)
   if (seen === null) {
     return null
   }
   const start = boxes.findIndex((box) => box.index === seen)
+  if (start < 0) {
+    return null
+  }
   for (let at = start; at < boxes.length; at += 1) {
-    const index = boxes[at]?.index
-    if (index !== undefined && opinionAnchoredAt(opinions, index) !== null) {
-      return index
+    const box = boxes[at]
+    if (box === undefined || box.top >= paneHeight) {
+      break
+    }
+    if (carriesOpinion(opinions, box.index)) {
+      return box.index
+    }
+  }
+  for (let at = start - 1; at >= 0; at -= 1) {
+    const box = boxes[at]
+    if (box === undefined || box.bottom <= 0) {
+      break
+    }
+    if (carriesOpinion(opinions, box.index)) {
+      return box.index
     }
   }
   return null

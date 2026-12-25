@@ -1948,6 +1948,74 @@ def test_a_heading_level_is_read_from_the_paragraphs_own_properties() -> None:
     assert document.heading_levels == (1, None, 2, None, None)
 
 
+def test_a_table_is_one_block_and_a_caption_is_flagged() -> None:
+    """A table's cells are not separate blocks, and a caption is marked.
+
+    **What breaks it:** walking every ``w:p`` as a block — the table's
+    cells become separate paragraphs the desk would number one by one — or
+    dropping the caption flag, which leaves a table or figure caption drawn
+    as body text. The canonical paragraph list still counts every ``w:p``,
+    so an anchor stored against a cell paragraph keeps its coordinate.
+    """
+    data = _docx_bytes(
+        _document(
+            _styled("Introduction", '<w:pStyle w:val="Heading1"/>')
+            + "<w:p><w:r><w:t>Body text.</w:t></w:r></w:p>"
+            + "<w:p/>"
+            + _styled("Table 1. Initial properties", '<w:pStyle w:val="Caption"/>')
+            + "<w:tbl><w:tr>"
+            + "<w:tc><w:p><w:r><w:t>Cell A</w:t></w:r></w:p></w:tc>"
+            + "<w:tc><w:p><w:r><w:t>Cell B</w:t></w:r></w:p></w:tc>"
+            + "</w:tr></w:tbl>"
+            + "<w:p><w:r><w:t>After.</w:t></w:r></w:p>"
+        ),
+        extra_parts={"word/styles.xml": _styles_part(_style("Caption", name="caption"))},
+    )
+    document = read_document(data)
+    assert document.problems == ()
+    assert document.paragraphs == (
+        "Introduction",
+        "Body text.",
+        "",
+        "Table 1. Initial properties",
+        "Cell A",
+        "Cell B",
+        "After.",
+    )
+    assert document.caption_flags == (False, False, False, True, False, False, False)
+    assert [block.kind for block in document.blocks] == [
+        "paragraph",
+        "paragraph",
+        "paragraph",
+        "paragraph",
+        "table",
+        "paragraph",
+    ]
+    table = document.blocks[4].table
+    assert table is not None
+    assert table.paragraphs == (4, 5)
+    assert [[cell.text for cell in row.cells] for row in table.rows] == [["Cell A", "Cell B"]]
+
+
+def test_a_caption_typed_in_body_style_is_flagged_by_its_label() -> None:
+    """A caption typed in body style is still marked, and a sentence is not.
+
+    **What breaks it:** reading only the style, which misses a caption a
+    person typed in Normal style, or matching every paragraph that starts
+    with a table label, which would draw "Table 1 shows ..." as a caption.
+    """
+    data = _docx_bytes(
+        _document(
+            "<w:p><w:r><w:t>表1 餐厨沼渣的初始理化性质</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Tab. 1 Initial physicochemical properties</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Table 1 shows the measured values.</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>图 2 不同温度下的变化</w:t></w:r></w:p>"
+        )
+    )
+    document = read_document(data)
+    assert document.caption_flags == (True, True, False, True)
+
+
 def test_a_style_whose_outline_level_says_so_is_a_heading() -> None:
     """A style's own ``w:outlineLvl``, its built-in name and ``w:basedOn`` are read.
 

@@ -268,18 +268,39 @@ def test_the_opinion_read_names_the_chain_states(
 # --------------------------------------------------------------------------- #
 
 
+def _paragraph_blocks(manuscript: dict[str, Any]) -> list[dict[str, Any]]:
+    """The manuscript's paragraph blocks, in document order."""
+    return [
+        block["paragraph"] for block in manuscript["blocks"] if block["block_kind"] == "paragraph"
+    ]
+
+
+def _block_for_anchor(manuscript: dict[str, Any], anchor: int) -> dict[str, Any] | None:
+    """The visible block an opinion's canonical anchor names, if any."""
+    blocks: list[dict[str, Any]] = manuscript["blocks"]
+    for block in blocks:
+        if block["block_kind"] == "paragraph":
+            paragraph: dict[str, Any] = block["paragraph"]
+            if paragraph["index"] == anchor:
+                return block
+        elif anchor in block["table"]["paragraphs"]:
+            return block
+    return None
+
+
 def test_the_manuscript_is_read_in_the_anchor_numbering(
     client: tuple[TestClient, str], fixture: BindingFixture
 ) -> None:
     """The paragraphs are 1-based, in document order, and the anchor matches.
 
-    The workbench's scroll-sync is an equality test between an opinion's
-    ``anchor_paragraph`` and a paragraph's ``index`` — so the two must be
-    the same numbering. The chain stores the reader's 0-based index, so the
-    read converts it at the boundary; this witness holds the conversion by
-    naming, for each located opinion, the paragraph its anchor's text was
-    cut from. **What makes it red:** serving the stored number verbatim —
-    the first comment's anchor is 0, and no paragraph of the read is.
+    The workbench joins an opinion's ``anchor_paragraph`` to a manuscript
+    block's canonical ``index`` (or a table's ``paragraphs``) — so the two
+    must be the same numbering. The chain stores the reader's 0-based
+    index, so the read converts it at the boundary; this witness holds the
+    conversion by naming, for each located opinion, the block its anchor's
+    text was cut from. **What makes it red:** serving the stored number
+    verbatim — the first comment's anchor is 0, and no paragraph of the
+    read is.
     """
     _record_comments(fixture)
     wired, token = client
@@ -287,23 +308,28 @@ def test_the_manuscript_is_read_in_the_anchor_numbering(
     assert manuscript["project_id"] == fixture.project_id
     assert manuscript["version_id"] == fixture.version_id
     assert manuscript["sha256"]
-    paragraphs = manuscript["paragraphs"]
+    paragraphs = _paragraph_blocks(manuscript)
     assert [p["index"] for p in paragraphs] == [1, 2, 3]
+    assert [p["number"] for p in paragraphs] == [1, 2, 3]
     assert paragraphs[0]["text"] == PARAGRAPH_TEXT
 
     opinions = _opinions(wired, token, fixture)
     located = [o for o in opinions if o["location_state"] == "located"]
     assert located, "the sample carries a located opinion"
-    indexes = {p["index"] for p in paragraphs}
     for opinion in located:
         anchor = opinion["anchor_paragraph"]
-        assert anchor in indexes, (
+        block = _block_for_anchor(manuscript, anchor)
+        assert block is not None, (
             "the served anchor is the workbench's 1-based index; the chain's own "
             "row is 0-based, and serving it raw would put a paragraph the "
             "manuscript read does not name in front of the desk"
         )
-        paragraph = next(p for p in paragraphs if p["index"] == anchor)
-        assert opinion["anchor_text"] in paragraph["text"], (
+        text = (
+            block["paragraph"]["text"]
+            if block["block_kind"] == "paragraph"
+            else "\n".join(cell["text"] for row in block["table"]["rows"] for cell in row["cells"])
+        )
+        assert opinion["anchor_text"] in text, (
             "the anchor's number names the paragraph its text was cut from"
         )
 
@@ -343,16 +369,15 @@ def _headed_docx() -> bytes:
     return buffer.getvalue()
 
 
-def _add_headed_version(fixture: BindingFixture) -> str:
-    """A second version of the fixture's project, whose bytes carry headings.
+def _add_docx_version(fixture: BindingFixture, *, key: str, data: bytes, version_id: str) -> str:
+    """A second version of the fixture's project, from the given bytes.
 
     The source row and the version row are written through the writers the
     fixture itself uses, against the same project, so the route reads this
     version the way it reads the sample.
     """
-    key = "headed.docx"
     path = fixture.source_dir / key
-    path.write_bytes(_headed_docx())
+    path.write_bytes(data)
     session = fixture.context.store.session
     ingested = ingest_bytes(
         path.read_bytes(),
@@ -363,7 +388,6 @@ def _add_headed_version(fixture: BindingFixture) -> str:
     )
     put_source(session, ingested.source)
     session.commit()
-    version_id = "ver-headed"
     session.add(
         PaperVersionRow(
             version_id=version_id,
@@ -378,6 +402,57 @@ def _add_headed_version(fixture: BindingFixture) -> str:
     )
     session.commit()
     return version_id
+
+
+def _add_headed_version(fixture: BindingFixture) -> str:
+    """A second version of the fixture's project, whose bytes carry headings."""
+    return _add_docx_version(
+        fixture, key="headed.docx", data=_headed_docx(), version_id="ver-headed"
+    )
+
+
+def _structured_docx() -> bytes:
+    """A ``.docx`` with a heading, a blank paragraph, captions and a table.
+
+    The table's cells are ``w:p`` elements in the file, so the canonical
+    paragraph list counts them; the manuscript read groups them into one
+    table block and skips the blank paragraph, numbering the visible blocks
+    continuously.
+    """
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+        "<w:r><w:t>Introduction</w:t></w:r></w:p>"
+        f"<w:p><w:r><w:t>{PARAGRAPH_TEXT}</w:t></w:r></w:p>"
+        "<w:p/>"
+        "<w:p><w:r><w:t>表1 餐厨沼渣的初始理化性质</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>Tab. 1 Initial physicochemical properties</w:t></w:r></w:p>"
+        "<w:tbl>"
+        "<w:tr>"
+        "<w:tc><w:p><w:r><w:t>指标</w:t></w:r></w:p></w:tc>"
+        "<w:tc><w:p><w:r><w:t>检测值</w:t></w:r></w:p></w:tc>"
+        "</w:tr>"
+        "<w:tr>"
+        "<w:tc><w:p><w:r><w:t>全氮 (TN)</w:t></w:r></w:p></w:tc>"
+        "<w:tc><w:p><w:r><w:t>4.87%</w:t></w:r></w:p></w:tc>"
+        "</w:tr>"
+        "</w:tbl>"
+        f"<w:p><w:r><w:t>{SECOND_PARAGRAPH_TEXT}</w:t></w:r></w:p>"
+        "<w:p/>"
+        "<w:p><w:r><w:t>References</w:t></w:r></w:p>"
+    )
+    document = f'<w:document xmlns:w="{_W}"><w:body>{body}</w:body></w:document>'
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Override PartName="/word/document.xml" ContentType="'
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+        '"/></Types>'
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", content_types)
+        archive.writestr("word/document.xml", document)
+    return buffer.getvalue()
 
 
 def test_the_manuscript_route_carries_the_heading_level(
@@ -398,12 +473,12 @@ def test_the_manuscript_route_carries_the_heading_level(
         headers=_headers(token),
     )
     assert response.status_code == 200, response.text
-    paragraphs = response.json()["paragraphs"]
-    assert [(p["index"], p["heading_level"]) for p in paragraphs] == [
-        (1, 1),
-        (2, None),
-        (3, 2),
-        (4, None),
+    paragraphs = _paragraph_blocks(response.json())
+    assert [(p["index"], p["number"], p["heading_level"]) for p in paragraphs] == [
+        (1, 1, 1),
+        (2, 2, None),
+        (3, 3, 2),
+        (4, 4, None),
     ]
     assert paragraphs[1]["text"] == PARAGRAPH_TEXT
 
@@ -423,7 +498,63 @@ def test_a_manuscript_with_no_headings_carries_no_level(
     fixture.context.store.session.commit()
     wired, token = client
     manuscript = _manuscript(wired, token, fixture)
-    assert [p["heading_level"] for p in manuscript["paragraphs"]] == [None, None, None]
+    assert [p["heading_level"] for p in _paragraph_blocks(manuscript)] == [None, None, None]
+
+
+def test_the_manuscript_groups_tables_and_skips_blank_paragraphs(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """A table is one block, a blank paragraph is not drawn, and numbers are continuous.
+
+    **What breaks it:** flattening every ``w:p`` into a paragraph — the
+    table's cells become separate numbered lines and the blank paragraph
+    leaves a gap in the numbering. The canonical ``index`` still counts
+    every ``w:p`` so stored anchors keep naming the paragraph they were
+    written against; the visible ``number`` is continuous over the blocks
+    the desk draws.
+    """
+    version_id = _add_docx_version(
+        fixture,
+        key="structured.docx",
+        data=_structured_docx(),
+        version_id="ver-structured",
+    )
+    wired, token = client
+    response = wired.get(
+        "/review/manuscript",
+        params={"project_id": fixture.project_id, "version_id": version_id},
+        headers=_headers(token),
+    )
+    assert response.status_code == 200, response.text
+    blocks = response.json()["blocks"]
+    assert [block["block_kind"] for block in blocks] == [
+        "paragraph",
+        "paragraph",
+        "paragraph",
+        "paragraph",
+        "table",
+        "paragraph",
+        "paragraph",
+    ]
+    numbers = [
+        block["paragraph"]["number"]
+        if block["block_kind"] == "paragraph"
+        else block["table"]["number"]
+        for block in blocks
+    ]
+    assert numbers == [1, 2, 3, 4, 5, 6, 7]
+    paragraphs = _paragraph_blocks(response.json())
+    assert [p["index"] for p in paragraphs] == [1, 2, 4, 5, 10, 12]
+    assert all(p["text"].strip() for p in paragraphs)
+    assert [p["caption"] for p in paragraphs] == [False, False, True, True, False, False]
+    table = next(block["table"] for block in blocks if block["block_kind"] == "table")
+    assert table["index"] == 6
+    assert table["number"] == 5
+    assert table["paragraphs"] == [6, 7, 8, 9]
+    assert [[cell["text"] for cell in row["cells"]] for row in table["rows"]] == [
+        ["指标", "检测值"],
+        ["全氮 (TN)", "4.87%"],
+    ]
 
 
 # --------------------------------------------------------------------------- #
