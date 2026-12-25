@@ -14,7 +14,15 @@
   height: 16px;
 }
 
+/* The bar sits above the work area and opens its own stacking context.
+ * `backdrop-filter` already made one, but one with `z-index: auto`: the
+ * account menu inside it was then painted in the bar's own auto-level order
+ * and the work area's composer (z-index 5/10) covered it. A z-index here
+ * lifts every bar overlay -- the switcher list, the account menu, the
+ * settings popover -- above the work area at once, while the auth gate and
+ * the session banners keep their own higher levels. */
 .top-bar {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -24,6 +32,7 @@
   border-bottom: 1px solid var(--labcairn-line);
   background: var(--labcairn-glass);
   backdrop-filter: blur(12px);
+  z-index: 30;
 }
 
 .top-bar__left {
@@ -77,6 +86,16 @@
   justify-content: center;
   width: 32px;
   padding: 0;
+}
+
+/* The way home sits beside the open manuscript: a quiet control with a
+ * hairline after it, so the two do not read as one button. */
+.top-bar__home {
+  margin-right: var(--labcairn-space-2);
+  padding-right: var(--labcairn-space-4);
+  border-right: 1px solid var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-sm) 0 0 var(--labcairn-radius-sm);
+  color: var(--labcairn-muted);
 }
 
 /* --- The manuscript switcher ------------------------------------------------ */

@@ -38,7 +38,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from feedback_chain_fixtures import MOMENT, ChainEnv, a_comment, build_chain
+from feedback_chain_fixtures import MOMENT, PARAGRAPH, ChainEnv, a_comment, build_chain
 from sqlalchemy import select
 from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
@@ -128,9 +128,10 @@ def test_project_cards_carry_title_round_and_counts(
     assert card["project_id"] == chain.project_id
     # The newest version was recorded second, so it is the project's round.
     assert card["latest_round"]["version_id"] == chain.second_version_id
-    # The version label is the author's file name, and it is the title.
-    assert card["title"] == "manuscript-2.docx"
-    assert card["title_source"] == "version_label"
+    # The title is the manuscript's own first paragraph, not the author's
+    # file name (the newest version's label is "manuscript-2.docx").
+    assert card["title"] == PARAGRAPH
+    assert card["title_source"] == "content_first_paragraph"
     # One comment was recorded against the newest version, and nobody has
     # decided it.
     assert card["opinion_count"] == 1

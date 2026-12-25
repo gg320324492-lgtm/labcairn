@@ -46,6 +46,26 @@ function ChevronIcon(): JSX.Element {
   )
 }
 
+/** The house: the way back to the home workbench. */
+function HomeIcon(): JSX.Element {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3.2 9.2 10 3.6l6.8 5.6" />
+      <path d="M5 8.4v7.4h10V8.4" />
+      <path d="M8.4 15.8v-4.2h3.2v4.2" />
+    </svg>
+  )
+}
+
 /** The clock the record is drawn with. */
 function ClockIcon(): JSX.Element {
   return (
@@ -272,6 +292,16 @@ export function TopBar({
     <header className="top-bar">
       <div className="top-bar__left">
         <span className="top-bar__mark" aria-hidden="true" />
+        <button
+          type="button"
+          className="top-bar__button top-bar__home"
+          onClick={() => {
+            onOpenScreen('home')
+          }}
+        >
+          <HomeIcon />
+          {TEXT.topBar.home}
+        </button>
         <ManuscriptSwitcher
           tasks={tasks}
           boundTaskId={boundTaskId}

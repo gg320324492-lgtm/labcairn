@@ -56,24 +56,32 @@
  */
 
 .panel {
-  margin-bottom: var(--labcairn-space-7);
-  padding: var(--labcairn-space-6) var(--labcairn-space-5);
+  margin-bottom: var(--labcairn-space-6);
+  padding: var(--labcairn-space-6);
   border: var(--labcairn-border);
   border-radius: var(--labcairn-radius-md);
   background: var(--labcairn-panel);
+  box-shadow: var(--labcairn-shadow-card);
 }
 
+/* A panel opens with its name and a hairline: the header is what a long
+ * view reads first, so it is set as a title rather than a paragraph with a
+ * larger size, and the rule is what separates it from what it governs. */
 .panel__title {
   margin: 0 0 var(--labcairn-space-4);
+  padding-bottom: var(--labcairn-space-3);
+  border-bottom: var(--labcairn-border);
   font-size: var(--labcairn-text-lg);
+  font-weight: var(--labcairn-weight-bold);
   letter-spacing: var(--labcairn-track-normal);
+  line-height: 1.35;
 }
 
 .panel__subtitle {
-  margin: var(--labcairn-space-4) 0 var(--labcairn-space-3);
-  font-size: var(--labcairn-text-sm);
+  margin: var(--labcairn-space-5) 0 var(--labcairn-space-3);
+  font-size: var(--labcairn-text-md);
   font-weight: var(--labcairn-weight-bold);
-  color: var(--labcairn-muted);
+  color: var(--labcairn-ink-2);
 }
 
 .panel__note,
@@ -81,7 +89,19 @@
 .panel__pending {
   margin: 0 0 var(--labcairn-space-4);
   color: var(--labcairn-muted);
-  font-size: var(--labcairn-text-sm);
+  font-size: var(--labcairn-text-md);
+  line-height: var(--labcairn-line);
+}
+
+/* An empty state is a place on the page, not a sentence dropped under a
+ * heading: the dashed well says there is nothing here and that the space is
+ * held open for when there is. */
+.panel__status {
+  padding: var(--labcairn-space-5) var(--labcairn-space-4);
+  border: 1px dashed var(--labcairn-line-2);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-fill);
+  text-align: center;
 }
 
 .panel__error {
@@ -121,12 +141,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--labcairn-space-3) var(--labcairn-space-4);
+  gap: var(--labcairn-space-2) var(--labcairn-space-4);
   padding: var(--labcairn-space-4) 0;
   border-top: var(--labcairn-border);
 }
 
 .record:first-child {
+  padding-top: 0;
   border-top: none;
 }
 
@@ -136,7 +157,10 @@
 }
 
 .record__name {
+  color: var(--labcairn-ink);
+  font-size: var(--labcairn-text-body);
   font-weight: var(--labcairn-weight-bold);
+  line-height: 1.45;
 }
 
 .record__key,

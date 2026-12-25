@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
 import { forgetSessionToken } from '../api/session'
 import { FakeApi } from '../test/fakeApi'
+import { packageRoot } from '../test/sourceFiles'
 import { TEXT } from './strings'
 
 /**
@@ -112,5 +116,21 @@ describe('the top bar is a product bar', () => {
     await waitFor(() => expect(header()).toBeInTheDocument())
     expect(Object.keys(stub).sort()).toEqual(['dev', 'guard', 'status'])
     expect(visibleText()).not.toMatch(/127\.0\.0\.1/)
+  })
+})
+
+describe('the top bar stacks above the work area', () => {
+  it('gives the bar a stacking level above the composer layers inside it', () => {
+    // Red when the bar is left at `z-index: auto`: its backdrop-filter
+    // still made a stacking context, and the account menu inside it painted
+    // under the work area's composer (z-index 5/10), which covered it.
+    const frame = readFileSync(resolve(packageRoot, 'src/styles/views/frame.css'), 'utf8')
+    const start = frame.indexOf('.top-bar {')
+    expect(start).toBeGreaterThanOrEqual(0)
+    const block = frame.slice(start, frame.indexOf('}', start))
+    expect(block).toMatch(/position:\s*(relative|absolute|fixed|sticky)/)
+    const level = /z-index:\s*(\d+)/.exec(block)
+    expect(level).not.toBeNull()
+    expect(Number(level?.[1])).toBeGreaterThan(10)
   })
 })

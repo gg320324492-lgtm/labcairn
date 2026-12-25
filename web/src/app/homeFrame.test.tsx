@@ -114,6 +114,34 @@ describe('the home frame', () => {
     })
     expect(screen.queryByRole('button', { name: TEXT.topBar.record })).toBeNull()
   })
+
+  it.each(['#/review', '#/apply', '#/import', '#/manuscripts'])(
+    'offers a way home from %s in one step',
+    async (hash) => {
+      // Red when the revision frame has no way back to the home: a reader
+      // who entered #/review from a project card was stuck there.
+      window.history.replaceState(null, '', hash)
+      render(<App />)
+
+      const home = await screen.findByRole('button', { name: TEXT.topBar.home })
+      fireEvent.click(home)
+
+      await waitFor(() => expect(window.location.hash).toBe('#/'))
+      expect(
+        await screen.findByRole('heading', { name: TEXT.home.projectsTitle }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('keeps the open workspace when the way home is taken', async () => {
+    // Red when the home link drops the workspace the revision screen was
+    // bound to: the home would reopen on the organization's first one.
+    window.history.replaceState(null, '', '#/review?workspace=ws-1')
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.topBar.home }))
+    await waitFor(() => expect(window.location.hash).toBe('#/?workspace=ws-1'))
+  })
 })
 
 describe('the home rail fills its frame', () => {

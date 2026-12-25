@@ -109,6 +109,18 @@ policy, and the home is a chooser, not a reader. If the owner prefers the
 first paragraph, it is a different read with a different cost, and this
 record's title decision would change with it.
 
+**Superseded on 2026-12-25.** The owner's pilot feedback settled that
+preference: cards showed the author's file names (`v09-en-study`,
+`entry-22`, …) instead of what each manuscript is about, so the title rule
+now takes the material's own first paragraph first. The read is
+`current_texts` over the round's `source_texts` — an indexed store read, not
+a file read — and `list_review_rounds` has already asked the policy per
+version before a card names a round, so no permission the round did not
+already carry is crossed. The version label and then the ingested file's
+name remain as fallbacks when the material has no extracted text yet.
+`title_source` is now the closed vocabulary `content_first_paragraph`,
+`version_label`, `source_display_name`, `none`.
+
 ## 3. The conversation security model, and what is deferred
 
 **Read-only and propose-only, by construction.** Nothing in the conversation

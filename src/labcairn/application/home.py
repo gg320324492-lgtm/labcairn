@@ -12,14 +12,17 @@ still undecided -- and the conversation's own record.
 **The project title is derived, not stored.** The store holds no project
 title, and this round did not add one: a title written down at ingest would be
 a second place to keep a manuscript's name in step with the file it came from.
-The card uses the newest permitted version's own label (``version_label_raw``,
-the name the author's file carried) and falls back to the ingested file's
-``display_name`` when that label is empty. The design's own wording -- *"the
-title is the manuscript's own first paragraph"* -- is deliberately **not**
-used here: a listing that read each manuscript's first paragraph would be a
-material read under the policy for every card, and the home is a chooser, not
-a reader. `title_source` says which of the three answers produced the title,
-and ``None`` says the project has no version yet.
+The card prefers the manuscript's own first paragraph -- the design's wording,
+*"the title is the manuscript's own first paragraph"* -- read from the current
+extraction of the newest permitted round's material (``source_texts``). A
+round reaches this listing only after the policy permits its material
+(``list_review_rounds`` asks per version), so this is an indexed store read,
+not a file read, and it crosses no permission the round did not already
+carry. When the material has no extracted text yet, the title falls back to
+the version's own label (``version_label_raw``, the name the author's file
+carried), then to the ingested file's ``display_name``. `title_source` says
+which of the four answers produced the title, and ``None`` says the project
+has no version yet.
 
 **The conversation stores speech and serves addresses.** A conversation row
 names its project and its times; its turns live one row each. The *list* read
@@ -46,6 +49,8 @@ approval ledger.
 from __future__ import annotations
 
 import os
+import re
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Final
 
@@ -62,6 +67,7 @@ from labcairn.application.trajectory import (
     list_review_rounds,
 )
 from labcairn.core.ids import new_id
+from labcairn.db.materials import current_texts
 from labcairn.db.models import (
     ConversationMessageRow,
     ConversationModelRegistrationRow,
@@ -69,6 +75,7 @@ from labcairn.db.models import (
     PaperProjectRow,
     PaperVersionRow,
     SourceRow,
+    SourceTextRow,
 )
 from labcairn.papers.chain import ChainRefusal
 from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
@@ -78,9 +85,15 @@ from labcairn.providers.credentials import (
 )
 
 #: The closed vocabulary for :attr:`ProjectCard.title_source`.
+TITLE_FROM_CONTENT: Final[str] = "content_first_paragraph"
 TITLE_FROM_VERSION_LABEL: Final[str] = "version_label"
 TITLE_FROM_SOURCE_NAME: Final[str] = "source_display_name"
 TITLE_ABSENT: Final[str] = "none"
+
+#: The cap on a paragraph-derived title, in characters. A paragraph is not a
+#: title; the card shows the opening of one, with an ellipsis when it was cut,
+#: so a long opening does not become a wall of text on the card.
+_TITLE_MAX_CHARS: Final[int] = 120
 
 #: The one kind of project the home lists today. The card carries a slot for a
 #: second kind rather than deciding that "project" means "paper" for ever.
@@ -268,12 +281,80 @@ class AgentPrompt(Result):
 # --------------------------------------------------------------------------- #
 
 
+def _reading_order(row: SourceTextRow, index: int) -> tuple[int, ...]:
+    """Where one extracted text row stands in its material's reading order.
+
+    The locator kinds are different shapes, so each gets its own key. For a
+    DOCX the accepted view comes before the rejected one, a whole paragraph
+    before a span inside it, and the element path's indices give the
+    document order; the numeric indices are compared as numbers, because
+    ``w:p[10]`` sorts before ``w:p[2]`` as text.
+    """
+    if row.locator_kind == "docx":
+        path = tuple(int(part) for part in re.findall(r"\[(\d+)\]", row.docx_element_path or ""))
+        return (
+            0,
+            0 if row.docx_view == "accepted" else 1,
+            0 if row.docx_char_start is None else 1,
+            *path,
+            index,
+        )
+    if row.locator_kind == "pdf":
+        return (1, row.page or 0, index)
+    if row.locator_kind == "text":
+        return (2, row.line_start or 0, index)
+    if row.locator_kind == "pptx":
+        return (3, row.pptx_slide or 0, row.pptx_position or 0, index)
+    if row.locator_kind in {"csv", "xlsx"}:
+        return (4, row.row_number or 0, index)
+    if row.locator_kind == "meeting":
+        return (5, row.meeting_record_index or 0, index)
+    return (9, index)
+
+
+def _first_paragraph(rows: Sequence[SourceTextRow]) -> str | None:
+    """The first non-empty extracted paragraph, in reading order."""
+    candidates = [(index, row) for index, row in enumerate(rows) if (row.text or "").strip()]
+    if not candidates:
+        return None
+    _, first = min(candidates, key=lambda item: _reading_order(item[1], item[0]))
+    return first.text
+
+
+def _title_excerpt(text: str) -> str:
+    """One line of the opening text, capped so it reads as a title."""
+    collapsed = re.sub(r"\s+", " ", text).strip()
+    if len(collapsed) <= _TITLE_MAX_CHARS:
+        return collapsed
+    return collapsed[: _TITLE_MAX_CHARS - 1].rstrip() + "…"
+
+
+def _content_title(context: ApplicationContext, version_id: str) -> str | None:
+    """The opening paragraph of the version's extracted material, if any."""
+    session = context.store.session
+    version = session.get(PaperVersionRow, version_id)
+    if version is None:
+        return None
+    source = session.scalar(select(SourceRow).where(SourceRow.source_id == version.source_id))
+    if source is None:
+        return None
+    rows = current_texts(session, source_content_sha256=source.content_sha256)
+    first = _first_paragraph(rows)
+    if first is None or not first.strip():
+        return None
+    return _title_excerpt(first)
+
+
 def _title_for_version(context: ApplicationContext, version_id: str) -> tuple[str | None, str]:
-    """The newest version's label, then its file's name, then nothing."""
+    """The material's first paragraph, then the version's label, then its
+    file's name, then nothing."""
     session = context.store.session
     version = session.get(PaperVersionRow, version_id)
     if version is None:
         return None, TITLE_ABSENT
+    content = _content_title(context, version_id)
+    if content:
+        return content, TITLE_FROM_CONTENT
     label = (version.version_label_raw or "").strip()
     if label:
         return label, TITLE_FROM_VERSION_LABEL

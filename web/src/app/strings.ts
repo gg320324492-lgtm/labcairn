@@ -73,6 +73,7 @@ export const TEXT = {
       '事件面板读取服务的事件流，并说明连接状态；本页其余内容显示服务所答的任务现状，并在发生变化时重新读取。',
   },
   topBar: {
+    home: '返回首页',
     switcher: '切换文稿',
     allManuscripts: '查看全部文稿',
     record: '记录',

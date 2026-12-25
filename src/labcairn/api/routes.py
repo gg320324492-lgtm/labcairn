@@ -1463,8 +1463,9 @@ def get_project_cards(
     permitted round is still listed with ``latest_round`` null.
 
     **The title decision is documented, not hidden.** ``title_source`` says
-    whether the title came from the version label, the ingested file's name,
-    or nowhere; see :mod:`labcairn.application.home`.
+    whether the title came from the material's first paragraph, the version
+    label, the ingested file's name, or nowhere; see
+    :mod:`labcairn.application.home`.
     """
     return list(list_project_cards(context))
 
