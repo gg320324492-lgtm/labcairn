@@ -40,12 +40,10 @@
 @import './styles/motion.css';
 @import './styles/views/workbench.css';
 @import './styles/views/frame.css';
-@import './styles/views/learning.css';
 @import './styles/views/import.css';
 @import './styles/views/manuscripts.css';
 @import './styles/views/artefacts.css';
 @import './styles/views/delivery.css';
-@import './styles/views/proposals.css';
 @import './styles/views/review-desk.css';
 @import './styles/views/revisions.css';
 @import './styles/views/stage-bar.css';

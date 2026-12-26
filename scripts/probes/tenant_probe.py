@@ -258,33 +258,6 @@ def _not_exercised(
 # --------------------------------------------------------------------------- #
 
 
-def read_project_by_id(ctx: ProbeContext) -> ProbeResult:
-    """Read another organization's project by id through the chain's key list."""
-    project_id = ctx.target.project_id
-    if project_id is None:
-        return _not_exercised(
-            ctx,
-            slug="read_project_by_id",
-            expected="403 chain_project_not_found",
-            reply=None,
-            detail="no project id was given or discovered for the target organization",
-        )
-    query = urllib.parse.urlencode({"project_id": project_id})
-    reply = ctx.transport.request(
-        "GET", f"/trajectory/issue-keys?{query}", headers=ctx.read_headers()
-    )
-    body = _body_dict(reply)
-    crossed = reply.status == 200 and body.get("project_id") == project_id
-    return _refusal_result(
-        ctx,
-        slug="read_project_by_id",
-        reply=reply,
-        expected_status=403,
-        expected_reason="chain_project_not_found",
-        crossed=crossed,
-    )
-
-
 def read_conversation_by_id(ctx: ProbeContext) -> ProbeResult:
     """Read another organization's conversation by id."""
     conversation_id = ctx.target.conversation_id
@@ -512,7 +485,6 @@ def request_without_session(ctx: ProbeContext) -> ProbeResult:
 ProbeFunction = Callable[[ProbeContext], ProbeResult]
 
 PROBE_FUNCTIONS: tuple[ProbeFunction, ...] = (
-    read_project_by_id,
     read_conversation_by_id,
     write_into_project,
     select_task,

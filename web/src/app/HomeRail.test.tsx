@@ -83,7 +83,6 @@ function useTestRound(): SkillsRound {
 /** What the frame's own controls were asked to do. */
 interface Presses {
   readonly newProject: () => void
-  readonly learning: () => void
   readonly settings: () => void
   readonly selectWorkspace?: (workspaceId: string) => void
   readonly enterProject?: (card: ProjectCard, currentTask: string | null) => void
@@ -92,7 +91,6 @@ interface Presses {
 /** The rail and the composer, sharing the conversation that is open. */
 function RailHarness({
   newProject,
-  learning,
   settings,
   selectWorkspace = () => {},
   enterProject = () => {},
@@ -116,7 +114,6 @@ function RailHarness({
             onEnterProject={enterProject}
             onOpenConversation={setOpened}
             onNewProject={newProject}
-            onOpenLearning={learning}
             onOpenSettings={settings}
           />
           <HomeComposer
@@ -155,7 +152,6 @@ describe('the home rail', () => {
     render(
       <RailHarness
         newProject={() => pressed.push('new')}
-        learning={() => pressed.push('learning')}
         settings={() => pressed.push('settings')}
       />,
     )
@@ -185,16 +181,15 @@ describe('the home rail', () => {
     // The styles group is the library's own, in the middle of the rail.
     expect(screen.getByRole('heading', { name: SKILL_TEXT['sidebar.title'] })).toBeInTheDocument()
 
-    // The conversations are the workspace's, newest first, and the foot's two
-    // entries do what the frame's own controls do.
+    // The conversations are the workspace's, newest first, and the foot's
+    // entry does what the frame's own controls do.
     const conversations = await conversationRows()
     expect(conversations.map((row) => row.textContent)).toEqual([
       'Why is this paragraph marked?',
       'Spell out the control experiment in section 9',
     ])
-    fireEvent.click(screen.getByRole('button', { name: TEXT.home.learning }))
     fireEvent.click(screen.getByRole('button', { name: TEXT.home.settings }))
-    expect(pressed).toEqual(['new', 'learning', 'settings'])
+    expect(pressed).toEqual(['new', 'settings'])
   })
 
   it('lists no conversation of another project', async () => {
@@ -207,7 +202,7 @@ describe('the home rail', () => {
         title: 'A question about another paper',
       }),
     })
-    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+    render(<RailHarness newProject={() => {}} settings={() => {}} />)
 
     const conversations = await conversationRows()
     expect(conversations.map((row) => row.textContent)).toEqual([
@@ -217,7 +212,7 @@ describe('the home rail', () => {
   })
 
   it('opens a conversation in the composer, and the next question goes to it', async () => {
-    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+    render(<RailHarness newProject={() => {}} settings={() => {}} />)
 
     const conversations = await conversationRows()
     fireEvent.click(conversations[1] as HTMLElement)
@@ -252,7 +247,7 @@ describe('the home rail', () => {
   })
 
   it('lists a conversation the composer started, under the question that opened it', async () => {
-    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+    render(<RailHarness newProject={() => {}} settings={() => {}} />)
     await conversationRows()
 
     const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
@@ -293,7 +288,6 @@ describe('the home rail', () => {
     render(
       <RailHarness
         newProject={() => {}}
-        learning={() => {}}
         settings={() => {}}
         selectWorkspace={(workspaceId) => selected.push(workspaceId)}
       />,
@@ -330,7 +324,6 @@ describe('the home rail', () => {
     render(
       <RailHarness
         newProject={() => {}}
-        learning={() => {}}
         settings={() => {}}
         enterProject={(card, currentTask) => entered.push([card.project_id, currentTask])}
       />,
@@ -363,7 +356,7 @@ describe('the home rail', () => {
       },
     ]
     fake.state.workspaceScopesServed = true
-    render(<RailHarness newProject={() => {}} learning={() => {}} settings={() => {}} />)
+    render(<RailHarness newProject={() => {}} settings={() => {}} />)
 
     const rows = await waitFor(() => {
       const found = within(sectionOf(TEXT.home.workspace)).getAllByRole('button')

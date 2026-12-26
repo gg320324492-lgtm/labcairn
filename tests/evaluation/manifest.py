@@ -267,40 +267,6 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # deliverables bind. Integration, because the checks read the binding's
     # own dossier manifest over real bytes.
     "test_quality_checks.py": ("integration", "api-auth"),
-    # Phase 4 (P4-MS). The multi-source index's first slice: the paper's
-    # revision trajectory searchable with its provenance, a rule candidate
-    # drafted from an entry and confirmed by a mentor, and the usable
-    # listing serving confirmed rules only — a candidate is never a code of
-    # conduct, and a withdrawn rule stops being served (§8.5). Integration,
-    # because the witnesses are the chain's real rows read through the
-    # index, the memory and the retrieval.
-    "test_trajectory_index.py": ("integration", "api-auth"),
-    # Phase 4 (P4-MS). The trajectory index's two surfaces: the API route
-    # that indexes one paper project's revision trajectory and answers a
-    # search over it, and the CLI's ``sources ingest``, which indexes every
-    # paper project the ingested material carries and reports, per project,
-    # what indexed and what was refused. Integration, because the witnesses
-    # are a real chain read through the index over both surfaces.
-    "test_trajectory_api.py": ("integration", "api-auth"),
-    # Phase 4 (P4-MS). The multi-source index's second slice: a deck's
-    # titles, body text, speaker notes, tables and images searchable with
-    # their provenance -- slide, object position, kind and fingerprint --
-    # so a hit points at the correct slide or object (§8.3, §8.5). A chart
-    # is a recorded limitation, never invented content; a denied deck is
-    # refused and writes nothing. Integration, because the witnesses are a
-    # hand-built but real .pptx read through the reader, the ingest, the
-    # retrieval and the API.
-    "test_ppt_deck.py": ("integration", "api-auth"),
-    "test_meeting_text.py": ("integration", "api-auth"),
-    # P4-MS third source (§8.4): the meeting-text index. Integration-level
-    # because it drives the workspace, the store and the API; api-auth
-    # because the two /meeting routes are part of the served surface.
-    # Phase 4 (P4-PILOT §9.4). The trial's in-system issue record: an
-    # issue recorded against a trial round, listed by severity and status,
-    # and its status advanced along the four states with the fix fields.
-    # Integration, because the witnesses are the service's own routes over
-    # the binding's real sample.
-    "test_issues.py": ("integration", "api-auth"),
     "test_application_approvals.py": ("integration", "approvals"),
     # LC-P2-02. The two facts the approval row now carries, and the spend
     # that reads them there rather than trusting an argument. Integration,
@@ -523,13 +489,6 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # conditions. Its clause is the dataset locators, because the property
     # is that a returned rule addresses the material it names.
     "test_guidance_retrieval.py": ("integration", "dataset-locators"),
-    # Phase 4 §8.5 / P4-G3: the group sharing of a confirmed rule. The
-    # publication and its retraction, the second reader who may not be the
-    # proposer, the project that sees its rules and the group's, and the
-    # serve-time permission that the sharing never widens. Its clause is
-    # the state transitions, because the sharing is a scope a door moves
-    # and the state machine it travels beside is closed.
-    "test_rule_sharing.py": ("integration", "state-transitions"),
     # The memory's own demonstration: the rule with its source and its
     # counterexample, the conflict beside it, the source withdrawn from
     # under a rule, and the candidate nobody has confirmed. Its clause is
@@ -946,14 +905,6 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
         REPOSITORY_CLASS,
         "repository-gate",
     ),
-    # Phase 4 (P4-PILOT §9.4). The completed feedback form's walk into the
-    # system's issue record: the dry run previews what would be written,
-    # the form's two closed vocabularies map onto the record's, and
-    # re-ingesting a file does not duplicate rows. Its clause is the
-    # repository gates, because the walk itself is the repository's tool
-    # and its witnesses run against a temporary database, not the
-    # repository's own.
-    "test_pilot_feedback_ingest.py": (REPOSITORY_CLASS, "repository-gate"),
     # Phase 4 (P4-PILOT §9.1, part D). The registration record for the
     # pilot's desensitised copy: the tool measures the digests, the record
     # holds every part the checklist lists, it holds no content of the

@@ -190,11 +190,9 @@ Operation  The permission that governs it
 ``run_round_quality_checks``          ``fs.read`` — the round's own records
 ====================================  ========================================
 
-**The trajectory index answers to the material too, from its own module.**
-:func:`labcairn.application.trajectory.ingest_paper_trajectory` asks
-``source.inventory`` on each version's material it indexes, and
+**The paper-project listing lives in its own module.**
 :func:`labcairn.application.trajectory.list_paper_projects` reads only the
-material a caller has already named. They are not aggregated into this
+paper projects a caller has already named. It is not aggregated into this
 package's namespace because that import would close a cycle (see the note
 above); the capability is no different for being reached from the submodule.
 

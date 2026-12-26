@@ -67,8 +67,8 @@ describe('the home frame', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: TEXT.topBar.record })).toBeNull()
     expect(screen.queryByRole('navigation', { name: TEXT.rail.label })).toBeNull()
-    // The home's own way in is still drawn: the frame changed, not the screen.
-    expect(screen.getByRole('button', { name: TEXT.home.learning })).toBeInTheDocument()
+    // The home's own settings entry is still drawn: the frame changed, not the screen.
+    expect(screen.getByRole('button', { name: TEXT.home.settings })).toBeInTheDocument()
   })
 
   it('opens the settings from its own sidebar, since it has no top bar', async () => {

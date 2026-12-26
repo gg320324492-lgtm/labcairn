@@ -588,28 +588,26 @@ def test_the_guidance_door_refuses_a_confirmation_it_has_already_given(
 def test_the_guidance_door_serves_the_layers_own_rule(
     workspace: Path, task_id: str, rule_id: str
 ) -> None:
-    """The console's ``--json`` is the memory's rule, in the API's bytes.
+    """The console's ``--json`` is the memory's rule, in pydantic's own bytes.
 
-    **One serialization, two surfaces.** The console's machine-readable form
-    is compared with the bytes the local API serves for the same rule, read
-    from the same store — so a command that spelled the rule a second time
-    would show here, and so would a service that spelled it differently.
+    **One serialization, two surfaces.** The guidance rule API route was
+    removed with the multi-source learning page on 2026-12-26, while the
+    CLI door and the application layer's rule memory remain. The console's
+    machine-readable form is compared with ``TypeAdapter(GuidanceRule)``
+    over the rule the layer reads from the same store — so a command that
+    spelled the rule a second time would show here, and so would a layer
+    that returned a different object.
     """
-    from fastapi.testclient import TestClient
+    from pydantic import TypeAdapter
 
-    from labcairn.api import create_app
-    from labcairn.api.events import UnwiredEventSource
+    from labcairn.guidance.models import GuidanceRule
 
     settled = _settle(workspace, rule_id, verdict="confirmed", user="the-advisor")
     assert settled.returncode == 0, settled.stderr
 
     with _context(workspace, task_id) as context:
-        app = create_app(context, event_source=UnwiredEventSource())
-        with TestClient(app) as served:
-            response = served.get(f"/guidance/rules/{rule_id}")
-    assert response.status_code == 200, response.text
-
-    assert settled.stdout.strip() == response.content.decode("utf-8")
+        stored = read_guidance_rule(context, rule_id=rule_id)
+    assert settled.stdout.strip() == TypeAdapter(GuidanceRule).dump_json(stored).decode("utf-8")
 
 
 def test_the_guidance_door_says_what_its_json_says(
@@ -629,20 +627,8 @@ def test_the_guidance_door_says_what_its_json_says(
     assert "rule-1" in settled.stdout
 
 
-def test_the_cli_and_the_route_accept_the_same_verdicts() -> None:
-    """The door's vocabulary is one, and the two surfaces say the same words.
-
-    **The console's closed vocabulary and the contract's closed type are
-    compared**, because a door whose two faces disagree about what a person
-    may say is a door with two vocabularies — and the console would be
-    refusing a word the service accepts.
-    """
-    from typing import get_args
-
-    from labcairn.api.contracts import GuidanceRuleVerdictBody
-
-    annotation = GuidanceRuleVerdictBody.model_fields["verdict"].annotation
-    assert tuple(get_args(annotation)) == RULE_VERDICTS
+def test_the_cli_verdict_vocabulary_is_the_closed_pair() -> None:
+    """The console's closed vocabulary is the memory's two verdicts."""
     assert RULE_VERDICTS == ("confirmed", "disputed")
 
 

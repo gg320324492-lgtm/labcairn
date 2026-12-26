@@ -733,8 +733,8 @@ def _srt() -> bytes:
 
 
 def _deck() -> bytes:
-    """A one-slide deck built the way ``test_ppt_deck`` builds one."""
-    from test_ppt_deck import build_deck_bytes
+    """A minimal real deck built the way the material fixture builds one."""
+    from pptx_deck_fixture import build_deck_bytes
 
     return build_deck_bytes()
 

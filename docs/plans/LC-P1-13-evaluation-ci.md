@@ -129,8 +129,8 @@ Summed over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 137.3 s | 519.1 s | 117.2 s | 704.3 s | 312.3 s | **1987.2 s ≈ 33.1 min** |
-| windows-latest | 193.6 s | 1725.6 s | 171.8 s | 1163.8 s | 614.3 s | **3776.0 s ≈ 62.9 min** |
+| ubuntu-latest | 156.0 s | 509.3 s | 148.9 s | 798.0 s | 343.7 s | **1955.8 s ≈ 32.6 min** |
+| windows-latest | 243.6 s | 1564.0 s | 163.7 s | 1198.4 s | 550.9 s | **3720.7 s ≈ 62.0 min** |
 **This table was re-measured on 2026-12-23 from run 51800471392**, the
 python workflow of PR #356's branch head (whose tree the squash merge
 reproduces — the commit this table sits on): the costs belong to the tree
@@ -147,14 +147,14 @@ there is sits on files the tree never touched and moves together — the
 runner's shape rather than the tree's. These costs are the runner's reading
 of this tree, not a figure that will reproduce on a different host.
 
-The current pull-request wall clock is set by the slowest shard: about 472.0 s
-on Windows (8.1 min) and 248.4 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 465.1 s
+on Windows (7.8 min) and 244.5 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 33.1 minutes — roughly a twenty-six-minute increase on
+bottleneck at about 32.6 minutes — roughly a twenty-six-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
 shard jobs. On Windows it would be about 64.5 minutes, which is not a
 candidate.

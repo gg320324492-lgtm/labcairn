@@ -53,23 +53,15 @@ from labcairn.api.contracts import (
     ApprovalUseBody,
     ClaimBody,
     ClaimExtractionBody,
-    CommentResponses,
     ConversationApprovalUseBody,
     ConversationMessageBody,
     ConversationStartBody,
     DeliverableFileWire,
     DeliverablesExportWire,
-    GuidanceRulePublishBody,
-    GuidanceRuleVerdictBody,
     Health,
     InterruptedReplayBody,
     InterruptedResolutionWire,
     InterruptedResolveBody,
-    IssueKeys,
-    IssueRecordBody,
-    IssueStatusBody,
-    MeetingIngestBody,
-    PptIngestBody,
     ProposalAcceptanceBody,
     RecordVerificationBody,
     RegistryModelWire,
@@ -85,8 +77,6 @@ from labcairn.api.contracts import (
     SessionInfo,
     StageBody,
     TaskSelectBody,
-    Trajectory,
-    TrajectoryIngestBody,
 )
 from labcairn.api.events import EventSource, UnwiredEventSource, sse_frame, unwired_refusal
 from labcairn.api.guards import OriginPolicy
@@ -107,7 +97,6 @@ from labcairn.application import (
     ExtractClaimRequest,
     FigureRequest,
     FigureRun,
-    ProjectGraph,
     ProposalSettled,
     ReportRendered,
     ReportRequest,
@@ -128,13 +117,7 @@ from labcairn.application import (
     list_task_records,
     list_tasks,
     read_artifact,
-    read_comments,
-    read_edits,
-    read_guidance_rule,
-    read_guidance_rules,
     read_plan,
-    read_project_graph,
-    read_response_states,
     read_round_skill,
     read_steps,
     read_task_state,
@@ -147,7 +130,6 @@ from labcairn.application import (
     verify_claim,
 )
 from labcairn.application.approvals import ApprovalRequest, ApprovalUse
-from labcairn.application.chain import read_issue_keys
 from labcairn.application.conversation_reply import (
     ConversationReplyBackend,
     conversation_reply_use,
@@ -169,19 +151,6 @@ from labcairn.application.home import (
     send_conversation_message,
     start_conversation,
 )
-from labcairn.application.issues import (
-    IssueData,
-    IssueStatusUpdate,
-    list_issues,
-    record_issue,
-    update_issue_status,
-)
-from labcairn.application.meeting_text import (
-    MeetingHit,
-    MeetingTextIngested,
-    ingest_meeting_text,
-    search_meeting_text,
-)
 from labcairn.application.model_suggestions import (
     MODEL_SUGGESTION_MODE_REAL,
     ModelSuggestionBackend,
@@ -196,7 +165,6 @@ from labcairn.application.model_suggestions import (
     suggest_for_version,
     suggestion_material_address,
 )
-from labcairn.application.ppt_deck import PptDeckIngested, PptHit, ingest_ppt_deck, search_ppt_deck
 from labcairn.application.quality_checks import RoundQualityReport, run_round_quality_checks
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.application.review import (
@@ -242,16 +210,10 @@ from labcairn.application.trajectory import (
     PaperProjectListed,
     ReviewRoundCurrent,
     ReviewRoundListed,
-    TrajectoryHit,
-    TrajectoryIngested,
-    UsableRule,
     current_review_round,
-    ingest_paper_trajectory,
     list_paper_projects,
     list_review_rounds,
     review_round_address,
-    search_trajectory,
-    usable_guidance,
 )
 from labcairn.application.workspace_reads import (
     list_workspace_conversations,
@@ -266,13 +228,6 @@ from labcairn.application.workspaces import (
 )
 from labcairn.core.ids import ApprovalId, TaskId, is_uuid7, new_id
 from labcairn.evidence.record import EvidenceRecord
-from labcairn.guidance.models import GuidanceRule
-from labcairn.guidance.rules import (
-    confirm_rule,
-    dispute_rule,
-    publish_rule_to_group,
-    retract_rule_from_group,
-)
 from labcairn.hosted.backends import HostedBackendFactories
 from labcairn.networking import NetworkingConfiguration
 from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
@@ -1185,226 +1140,6 @@ def get_event_stream(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
-
-
-# --------------------------------------------------------------------------- #
-# the mentor line
-# --------------------------------------------------------------------------- #
-
-
-@router.get("/trajectory", response_model=Trajectory, tags=["mentor"])
-def get_trajectory(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    issue_key: Annotated[list[str], Query(default_factory=list)],
-) -> Trajectory:
-    """The advisor's comments, the edits that answer them, and the responses.
-
-    **The chain's own facts, read through the layer.** The comments are
-    ``application.chain``'s, the edits are its, and the states of the
-    judgements are its too — so the route spells none of them a second
-    time, and a workbench that draws this panel draws the chain.
-
-    **A state is attached to the comment it is about.** The layer answers
-    with the states themselves, so the route asks once per comment: a
-    reader that had to guess which state belonged to which comment would
-    be guessing.
-
-    **And no capability is asked of the task's area.** The chain's rows
-    belong to a paper project and name no path of their own, so the
-    permission that governs what a reader may be shown is the permission on
-    the material, and it is asked where the material is named (ADR-0003 C5).
-    """
-    comments = read_comments(context, issue_keys=tuple(issue_key))
-    edits = read_edits(context, feedback_ids=tuple(comment.feedback_id for comment in comments))
-    responses = tuple(
-        CommentResponses(
-            feedback_id=comment.feedback_id,
-            states=read_response_states(context, feedback_ids=(comment.feedback_id,)),
-        )
-        for comment in comments
-    )
-    return Trajectory(comments=tuple(comments), edits=edits, responses=responses)
-
-
-@router.get("/trajectory/issue-keys", response_model=IssueKeys, tags=["mentor"])
-def get_trajectory_issue_keys(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    project_id: Annotated[str, Query(min_length=1)],
-    version_id: Annotated[list[str], Query(default_factory=list)],
-) -> IssueKeys:
-    """The issue keys the chain holds for a project.
-
-    **The outlet the trajectory panel needed and did not have.** The
-    chain holds its comments under keys a person gave, and until this route
-    the contract could ask for the comments under a key the caller already
-    knew — **so a panel could draw one issue and could not say what there
-    was to look at.** This route is that list.
-
-    **The list is names, and the names are all it carries.** A key says
-    *which problem*, not *what the advisor wrote*: the comments' words, the
-    anchored text, the author and the date are **not** in this body. A
-    panel that draws this draws names, and a reader who wants the words
-    asks for the trajectory under the key.
-
-    **The order is the service's, and the service's is stable.** The
-    chain's rows carry no time and no sequence, so the layer sorts the keys
-    rather than inventing a chronology, and the panel draws them in the
-    order the service answered.
-
-    **And the project is named, and the versions may narrow it.** A
-    project the chain does not hold is refused by name — **an empty list
-    would say the project has no issues, which is a different fact from
-    "there is no such project"** — and a version that does not belong to
-    the project is refused rather than ignored, because it would answer
-    about a chain that is not this one. Naming no version means the
-    project's whole chain.
-    """
-    return IssueKeys(
-        project_id=project_id,
-        issue_keys=read_issue_keys(
-            context,
-            project_id=project_id,
-            version_ids=tuple(version_id),
-        ),
-    )
-
-
-@router.get("/trajectory/graph", response_model=ProjectGraph, tags=["mentor"])
-def get_trajectory_graph(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    project_id: Annotated[str, Query(min_length=1)],
-    version_id: Annotated[list[str], Query(default_factory=list)],
-) -> ProjectGraph:
-    """The project's versions, and the accepted edges between them.
-
-    **Only accepted edges are here.** An edge nobody accepted is a
-    proposal, and a proposal may not decide an order — so the graph a
-    reader draws is the one the chain's accepted edges describe. And a
-    version the project does not hold is **absent** rather than present: a
-    missing round is not a round.
-
-    **The versions are a set, not an order.** The layer answers with the
-    versions the project holds among the ones named, and the order is the
-    edges' business — a reader that wants the order walks the accepted
-    edges, which is the only thing that may decide one.
-    """
-    return read_project_graph(context, project_id=project_id, version_ids=tuple(version_id))
-
-
-@router.get("/guidance/rules", response_model=list[GuidanceRule], tags=["mentor"])
-def get_guidance_rules(
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> list[GuidanceRule]:
-    """Every rule the memory holds, each at its highest version.
-
-    **The cases come with the rule.** A counterexample is part of the
-    answer and not a footnote beside it, and the layer's read returns both
-    in one go — so a workbench that shows a rule shows what it does not
-    hold too, and it cannot show the rule without them.
-    """
-    return list(read_guidance_rules(context))
-
-
-@router.get("/guidance/rules/{rule_id}", response_model=GuidanceRule, tags=["mentor"])
-def get_guidance_rule(
-    rule_id: str, context: Annotated[ApplicationContext, Depends(_context)]
-) -> GuidanceRule:
-    """One rule, with its scope, its source bindings and its counterexamples.
-
-    **A rule that is not there is refused, by name.** The layer refuses it
-    and the service renders that refusal the way it renders every other
-    one — so a caller that asked for a rule which does not exist learns
-    that, and not an empty rule that looks like a rule.
-    """
-    return read_guidance_rule(context, rule_id=rule_id)
-
-
-@router.post("/guidance/rules/{rule_id}/confirm", response_model=GuidanceRule, tags=["mentor"])
-def post_guidance_rule_confirmation(
-    rule_id: str,
-    body: GuidanceRuleVerdictBody,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> GuidanceRule:
-    """A person confirms or disputes a rule, and the rule says so afterwards.
-
-    **The second-reader rule is the memory's, and this route asks it rather
-    than restating it.** Whoever proposed a rule cannot be the one who
-    confirms it — one person reading twice is one person reading once with
-    extra steps — so a proposer who tries is refused by name, with the
-    memory's own reason, and the refusal says who was missing.
-
-    **The answer is the rule itself.** The layer's own
-    :class:`~labcairn.guidance.models.GuidanceRule`, carrying the state the
-    person's word moved it to and the person who moved it — so a workbench
-    that draws the answer draws the rule, and not a second spelling of it.
-
-    **And a dispute carries its reason.** A dispute without a reason is a
-    shrug, and the memory refuses one by name rather than storing it. **A
-    reason belongs to a dispute**, too: a confirmed rule carries none — the
-    schema says so — so a reason given with a confirmation is refused
-    rather than quietly dropped.
-
-    **Nothing is written when the door is refused.** The write happens
-    inside the store's own unit of work, so a refusal rolls the transaction
-    back and the rule keeps the state it had.
-    """
-    if not body.user_id.strip():
-        raise ApplicationRefusedError(
-            ApplicationRefusal.ARGUMENTS_INVALID,
-            "a confirmation nobody signs is not a confirmation. Name the person whose word it is.",
-        )
-    if body.verdict == "confirmed" and body.reason.strip():
-        raise ApplicationRefusedError(
-            ApplicationRefusal.ARGUMENTS_INVALID,
-            "a reason belongs to a dispute, and a confirmed rule carries none: the "
-            "memory holds no reason on a rule that stands. Dispute the rule with "
-            "the reason instead.",
-        )
-    return _settle_the_rule(context, rule_id=rule_id, body=body)
-
-
-def _settle_the_rule(
-    context: ApplicationContext,
-    *,
-    rule_id: str,
-    body: GuidanceRuleVerdictBody,
-) -> GuidanceRule:
-    """The rule, settled by the person's verdict, in one transaction.
-
-    **The transaction is opened here, and not by the handler, because the
-    request's session is closed without a commit.** Every write this service
-    makes commits inside a unit of work, and the rule memory's own write
-    flushes rather than commits — so a rule confirmed through this route
-    would be gone the moment the request ended. The unit is the store's own
-    boundary: it commits on a clean exit and rolls back on a refusal, so a
-    door that says no writes nothing.
-
-    **And the verdict chooses the operation; the operations are the memory's.**
-    ``confirmed`` asks the memory to confirm the rule and ``disputed`` asks
-    it to dispute the rule — and the second-reader rule, the reason a
-    dispute must carry and the closed state machine are all the memory's,
-    so a rule the service would have allowed is refused here too.
-
-    **The moment is the wall clock's, the way the ledger's own door takes
-    it.** A person's act happens now, and the route says so the same way
-    the console does.
-    """
-    moment = datetime.now(UTC)
-    with context.store.unit(context.task_id):
-        if body.verdict == "confirmed":
-            return confirm_rule(
-                context,
-                rule_id=rule_id,
-                confirmed_by=body.user_id,
-                now=moment,
-            )
-        return dispute_rule(
-            context,
-            rule_id=rule_id,
-            reason=body.reason,
-            disputed_by=body.user_id,
-            now=moment,
-        )
 
 
 __all__ = ["router"]
@@ -2344,291 +2079,6 @@ def get_review_deliverables(
 
 
 # --------------------------------------------------------------------------- #
-# the pilot's in-system issue record (P4-PILOT §9.4)
-# --------------------------------------------------------------------------- #
-
-
-@router.post("/issues", response_model=IssueData, status_code=201, tags=["review"])
-def post_issue(
-    body: IssueRecordBody,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> IssueData:
-    """Record one problem the trial met, in the system's own record.
-
-    **The record is about something, and it is recorded as seen.** The
-    step, the error text and the severity are the trial's own words; the
-    two vocabularies -- severity and type -- are closed, and a word
-    outside either is refused (422 at the wire, from the body's own
-    ``Literal``; by name from the layer, for a caller that reached past
-    it). A recorded issue is ``open``; the states after that are
-    ``PATCH /issues/{issue_id}/status``'s to walk.
-    """
-    return record_issue(
-        context,
-        issue_id=body.issue_id,
-        project_id=body.project_id,
-        task_id=body.task_id,
-        version_id=body.version_id,
-        feedback_id=body.feedback_id,
-        step=body.step,
-        error_text=body.error_text,
-        duration_seconds=body.duration_seconds,
-        retry_count=body.retry_count,
-        severity=body.severity,
-        category=body.category,
-        reported_by=body.reported_by,
-    )
-
-
-@router.get("/issues", response_model=list[IssueData], tags=["review"])
-def get_issues(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    project_id: Annotated[str, Query(min_length=1)],
-    status: Annotated[str | None, Query()] = None,
-    severity: Annotated[str | None, Query()] = None,
-) -> list[IssueData]:
-    """The project's issues, newest first, narrowed by what is asked for.
-
-    **A filter narrows; it does not refuse.** An empty answer is a fact
-    about the trial -- "no blocker has been recorded" -- and not an error.
-    A filter that names a word outside the closed vocabulary is refused by
-    name from the layer, because a question the record cannot understand
-    is not the same as an answer of "none recorded".
-    """
-    return list(list_issues(context, project_id=project_id, status=status, severity=severity))
-
-
-@router.patch("/issues/{issue_id}/status", response_model=IssueStatusUpdate, tags=["review"])
-def patch_issue_status(
-    issue_id: str,
-    body: IssueStatusBody,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> IssueStatusUpdate:
-    """Move an issue along the four states, refusing a move that skips one.
-
-    **The states are walked, not set.** ``open`` is confirmed;
-    ``confirmed`` is fixed -- naming the version that fixed it -- or
-    wontfix. A closed issue moves nowhere: reopening it is a new record,
-    not an edit of the first. The layer carries the walk, so a caller that
-    reached past the wire meets the same refusal by name.
-    """
-    return update_issue_status(
-        context,
-        project_id=body.project_id,
-        issue_id=issue_id,
-        status=body.status,
-        fix_version=body.fix_version,
-        regression_note=body.regression_note,
-    )
-
-
-# --------------------------------------------------------------------------- #
-# multi-source learning: the trajectory index and the usable rules (P4-MS)
-# --------------------------------------------------------------------------- #
-
-
-@router.get("/guidance/usable", response_model=list[UsableRule], tags=["mentor"])
-def get_usable_guidance(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    scope: Annotated[str | None, Query()] = None,
-    project_id: Annotated[str | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 20,
-) -> list[UsableRule]:
-    """The rules a card may cite: mentor-confirmed, still standing, in scope.
-
-    **A candidate is never here.** The listing serves confirmed rules only —
-    a proposal reaching a card would be a proposal dressed as a record, and
-    the plan's §8.5 makes that a hard line: *unreviewed experience is a
-    candidate, not a code of conduct*. A withdrawn rule is not here either;
-    the retrieval resolves each rule's sources against the chain at query
-    time, so what comes back is what stands for this reader, now.
-
-    **A project narrows the answer without widening it.** With
-    ``project_id``, the listing serves the rules learned from that
-    project's chain material plus the rules a mentor has published to the
-    group (Phase 4 §8.5 / P4-G3); a private rule learned in another
-    project is not served. A shared rule's sources still go through the
-    permission layer, so a source this reader may not reach is dropped,
-    never widened.
-    """
-    return list(usable_guidance(context, scope=scope, project_id=project_id, limit=limit))
-
-
-@router.get("/trajectory/search", response_model=list[TrajectoryHit], tags=["review"])
-def search_trajectory_route(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    q: Annotated[str, Query(min_length=1)],
-    project_id: Annotated[str | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 20,
-) -> list[TrajectoryHit]:
-    """Search a paper's revision trajectory, and answer with its provenance.
-
-    **A hit says what was said or changed, and where it came from**: the
-    source version, the locator within it, and the content hash. That is
-    §8.5's acceptance — a trajectory entry is findable *and* points at the
-    opinion and revision position it came from — served from the index the
-    ingest wrote.
-    """
-    return list(search_trajectory(context, query=q, project_id=project_id, limit=limit))
-
-
-# --------------------------------------------------------------------------- #
-# multi-source learning: the deck index (P4-MS, §8.3)
-# --------------------------------------------------------------------------- #
-
-
-@router.get("/ppt/search", response_model=list[PptHit], tags=["review"])
-def search_ppt_deck_route(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    q: Annotated[str, Query(min_length=1)],
-    project_id: Annotated[str | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 20,
-) -> list[PptHit]:
-    """Search a deck's indexed objects, and answer with their provenance.
-
-    **A hit says what the deck says, and which slide and object say it**:
-    the text, the 1-based slide number, the object's position and kind, the
-    structured locator, and the source fingerprint that ties the hit to the
-    file it was read from. That is §8.5's acceptance — a deck's words,
-    notes, tables and images are findable *and* point at the correct slide
-    or object — served from the index the ingest wrote.
-    """
-    return list(search_ppt_deck(context, query=q, project_id=project_id, limit=limit))
-
-
-@router.post("/ppt/ingest", response_model=PptDeckIngested, status_code=201, tags=["review"])
-def post_ppt_ingest(
-    body: PptIngestBody,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> PptDeckIngested:
-    """Index one deck's objects, and report the count and the limitations.
-
-    **The body names where to read; the bytes come from the workspace.**
-    The deck is read through the ``source.read`` gate the same way every
-    other reader of supplied material reads, and the ingest reports both
-    what it indexed and what it honestly could not: ``limitations_recorded``
-    counts the extraction problems — a chart this reader does not parse, a
-    slide whose part is missing — because §8.3's rule is that an
-    unparseable object is a recorded limitation, never an invented
-    conclusion.
-    """
-    return ingest_ppt_deck(
-        context,
-        project_id=body.project_id,
-        root_id=body.root_id,
-        resource_key=body.resource_key,
-    )
-
-
-# --------------------------------------------------------------------------- #
-# multi-source learning: the meeting-text index (P4-MS, §8.4)
-# --------------------------------------------------------------------------- #
-
-
-@router.get("/meeting/search", response_model=list[MeetingHit], tags=["review"])
-def search_meeting_text_route(
-    context: Annotated[ApplicationContext, Depends(_context)],
-    q: Annotated[str, Query(min_length=1)],
-    project_id: Annotated[str | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 20,
-) -> list[MeetingHit]:
-    """Search indexed meeting text, and answer with its provenance.
-
-    **A hit says what the meeting text says, and which entry or paragraph
-    says it**: the text, the record's shape and index, the container's
-    timestamp when it has one, the structured locator, and the source
-    fingerprint that ties the hit to the file it was read from. That is
-    §8.5's acceptance — meeting text is findable *and* points at the
-    correct entry or paragraph — served from the index the ingest wrote.
-    """
-    return list(search_meeting_text(context, query=q, project_id=project_id, limit=limit))
-
-
-@router.post(
-    "/meeting/ingest", response_model=MeetingTextIngested, status_code=201, tags=["review"]
-)
-def post_meeting_ingest(
-    body: MeetingIngestBody,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> MeetingTextIngested:
-    """Index one meeting-text file's records, and report the counts.
-
-    **The body names where to read; the bytes come from the workspace.**
-    The file is read through the ``source.read`` gate the same way every
-    other reader of supplied material reads, and the ingest reports both
-    what it indexed and what it honestly could not:
-    ``limitations_recorded`` counts the extraction problems — a cue with
-    no timing line, a block that is empty — because §8.3's rule is that
-    unreadable input is recorded, never fabricated.
-    """
-    return ingest_meeting_text(
-        context,
-        project_id=body.project_id,
-        root_id=body.root_id,
-        resource_key=body.resource_key,
-    )
-
-
-# --------------------------------------------------------------------------- #
-# the group sharing of a confirmed rule (Phase 4 §8.5 / P4-G3)
-# --------------------------------------------------------------------------- #
-
-
-@router.post("/guidance/rules/{rule_id}/publish", response_model=GuidanceRule, tags=["mentor"])
-def post_guidance_rule_publication(
-    rule_id: str,
-    body: GuidanceRulePublishBody,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> GuidanceRule:
-    """A mentor publishes a confirmed rule to the whole group.
-
-    **Only a rule that stands is shared.** A candidate is unreviewed
-    experience and a disputed or withdrawn rule is not standing — the
-    layer refuses each by name, because a rule the group may cite is a
-    rule a second reader has stood behind (Phase 4 §8.5 / P4-G3).
-
-    **And the publisher is a second reader.** Whoever proposed the rule
-    cannot be the one who publishes it — the same rule the confirmation
-    carries, asked here rather than restated.
-
-    **Nothing is written when the door is refused.** The write happens
-    inside the store's own unit of work, so a refusal rolls the
-    transaction back and the rule keeps the scope it had.
-    """
-    if not body.user_id.strip():
-        raise ApplicationRefusedError(
-            ApplicationRefusal.ARGUMENTS_INVALID,
-            "a publication nobody signs is not a publication. Name the mentor whose word it is.",
-        )
-    moment = datetime.now(UTC)
-    with context.store.unit(context.task_id):
-        return publish_rule_to_group(
-            context, rule_id=rule_id, published_by=body.user_id, now=moment
-        )
-
-
-@router.post("/guidance/rules/{rule_id}/retract", response_model=GuidanceRule, tags=["mentor"])
-def post_guidance_rule_retraction(
-    rule_id: str,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> GuidanceRule:
-    """Retract a rule from the group's reach, leaving the rule itself standing.
-
-    **A retraction of the sharing is not a withdrawal of the rule.** The
-    rule's own state is untouched: the group stops seeing a rule its own
-    project may still cite. The state machine's ``withdrawn`` keeps its
-    meaning — *this stopped being true* — and this door says only *this
-    stopped being shared*.
-
-    **Nothing is written when the door is refused.** The write happens
-    inside the store's own unit of work, so a refusal rolls the
-    transaction back and the rule keeps the scope it had.
-    """
-    with context.store.unit(context.task_id):
-        return retract_rule_from_group(context, rule_id=rule_id)
-
-
-# --------------------------------------------------------------------------- #
 # restart recovery and round quality, at the surface (Phase 4, window G)
 # --------------------------------------------------------------------------- #
 
@@ -2793,30 +2243,6 @@ def get_review_quality(
         context,
         project_id=project_id,
         dossier_artifact_id=dossier_artifact_id,
-    )
-
-
-@router.post(
-    "/trajectory/ingest", response_model=TrajectoryIngested, status_code=201, tags=["review"]
-)
-def post_trajectory_ingest(
-    body: TrajectoryIngestBody,
-    context: Annotated[ApplicationContext, Depends(_context)],
-) -> TrajectoryIngested:
-    """Index one paper project's revision trajectory, and report the count.
-
-    **The body names the project; the facts come from the chain.** The
-    comments and tracked changes are read through the ``source.inventory``
-    gate the same way every other bulk reader of supplied material reads
-    (ADR-0003 C5), and the ingest reports both what it indexed and what it
-    honestly skipped: ``skipped_versions`` counts the versions whose
-    material the policy denied, because a bulk write that refused whole
-    would disclose that the version exists.
-    """
-    return ingest_paper_trajectory(
-        context,
-        project_id=body.project_id,
-        ingested_at=body.ingested_at,
     )
 
 
