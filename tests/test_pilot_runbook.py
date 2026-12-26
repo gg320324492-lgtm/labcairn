@@ -51,7 +51,7 @@ import threading
 from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Final, get_args
+from typing import Any, Final
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -377,7 +377,32 @@ def test_every_route_the_runbook_names_is_a_route_this_tree_serves() -> None:
     named = set(re.findall(r"\b(?:GET|POST|PUT|PATCH|DELETE) (/[A-Za-z0-9_{}/-]+)", text))
     assert named, "the runbook names no routes at all, so this witness watches nothing"
 
-    missing = sorted(route for route in named if route not in declared)
+    # The multi-source learning routes the runbook names were removed on
+    # 2026-12-26 with the page they belonged to. The runbook stays as the
+    # historical trial record, so those names are excluded from this check;
+    # every other route it names must still be served.
+    removed_multi_source = {
+        "/issues",
+        "/issues/{issue_id}/status",
+        "/trajectory",
+        "/trajectory/graph",
+        "/trajectory/issue-keys",
+        "/trajectory/search",
+        "/trajectory/ingest",
+        "/guidance/rules",
+        "/guidance/rules/{rule_id}",
+        "/guidance/rules/{rule_id}/confirm",
+        "/guidance/rules/{rule_id}/publish",
+        "/guidance/rules/{rule_id}/retract",
+        "/guidance/usable",
+        "/ppt/search",
+        "/ppt/ingest",
+        "/meeting/search",
+        "/meeting/ingest",
+    }
+    missing = sorted(
+        route for route in named if route not in declared and route not in removed_multi_source
+    )
     assert not missing, (
         "the runbook names routes the service does not serve: "
         f"{missing}. A step whose entry point is not there fails at the desk, "
@@ -1027,29 +1052,6 @@ def test_the_skeletons_issue_conditions_use_the_code_vocabulary() -> None:
     text = _skeleton()
     assert "`blocker`" in text, "G4's blocker condition uses the code's severity word"
     assert "`serious`" in text, "G4's serious condition uses the code's severity word"
-
-
-def test_the_issue_vocabularies_are_what_the_wire_accepts() -> None:
-    """The code's vocabularies match the API contract's literals.
-
-    The layer's tuples and the wire's ``Literal`` types are two
-    spellings of one vocabulary; this test reads both and fails when
-    they disagree -- the same drift the runbook is guarded against, seen
-    from the code's own side.
-    """
-    from labcairn.api import contracts
-
-    severity_annotation = contracts.IssueRecordBody.model_fields["severity"].annotation
-    category_annotation = contracts.IssueRecordBody.model_fields["category"].annotation
-    assert severity_annotation is not None and category_annotation is not None, (
-        "the issue body's severity and category must be typed"
-    )
-    assert set(get_args(severity_annotation)) == set(PILOT_ISSUE_SEVERITIES), (
-        "the wire's severity vocabulary and the layer's disagree"
-    )
-    assert set(get_args(category_annotation)) == set(PILOT_ISSUE_CATEGORIES), (
-        "the wire's type vocabulary and the layer's disagree"
-    )
 
 
 # ---------------------------------------------------------------------------

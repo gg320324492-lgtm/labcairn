@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import type { JSX } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { RenderResult } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,8 +9,6 @@ import { forgetSessionToken } from '../api/session'
 import { REPORT_FIRST_PASS_NOTICE } from '../report/firstPassNotice'
 import { englishLayerOn } from '../test/englishLayer'
 import { ARTEFACT_CONTENT_MARKER, FakeApi, FAKE_TOKEN, reportReceipt } from '../test/fakeApi'
-import { GuidanceView } from '../views/GuidanceView'
-import { ProposalsView } from '../views/ProposalsView'
 import { navigate } from './router'
 import { TEXT } from './strings'
 
@@ -27,11 +23,7 @@ import { TEXT } from './strings'
  *
  * **Where the panels are.** The frame draws one screen at a time, and the
  * panels the task's record is read from are mounted in the record sheet;
- * a test about one of those opens the sheet first. The five views of the
- * multi-source learning line are not mounted by the revision frame at all
- * — they are a workspace of their own (ui-spec §7.6), and
- * `MultiSourceWorkspace.test.tsx` is where their placement is checked — so
- * a test here about one of those draws the view itself.
+ * a test about one of those opens the sheet first.
  */
 
 let fake: FakeApi
@@ -131,28 +123,6 @@ describe('the frame', () => {
         } else {
           expect(found).toHaveLength(0)
         }
-      }
-    }
-  })
-
-  it('does not draw the multi-source views in the record sheet', async () => {
-    await renderWithRecord()
-
-    // Asked of every tab: the five views belong to the multi-source
-    // workspace (ui-spec §7.6), so none of them is mounted in the revision
-    // frame's record sheet. They are reached from the manuscript list, and
-    // the workspace's own test is what watches that.
-    for (const tab of Object.values(TEXT.sheet.tabs)) {
-      openTab(tab)
-      for (const heading of [
-        'Trajectory',
-        'Multi-source search',
-        'Guidance',
-        'Issue record',
-        'Record an issue',
-        'Proposals',
-      ]) {
-        expect(screen.queryByRole('heading', { name: heading })).toBeNull()
       }
     }
   })
@@ -483,53 +453,6 @@ describe('the changes the workbench makes', () => {
         (request) => request.method === 'POST' && request.url.endsWith('/grant'),
       ),
     ).toHaveLength(1)
-  })
-})
-
-describe('the panels that read for themselves', () => {
-  /**
-   * The two panels beside the workbench: each takes the cycle it is handed,
-   * and either may ask for it to turn.
-   */
-  function PanelsWithCycle(): JSX.Element {
-    const [cycle, setCycle] = useState(0)
-    const onChanged = (): void => {
-      setCycle((current) => current + 1)
-    }
-    return (
-      <>
-        <GuidanceView cycle={cycle} onChanged={onChanged} />
-        <ProposalsView cycle={cycle} onChanged={onChanged} />
-      </>
-    )
-  }
-
-  it('read again when the workbench reads again', async () => {
-    // Neither panel is mounted by the revision frame: they belong to the
-    // multi-source workspace (ui-spec §7.6). The property is the panels'
-    // own: each takes the cycle the workbench hands every panel that reads
-    // for itself, and each reads again when that cycle turns.
-    render(<PanelsWithCycle />)
-    // The panel's first read has landed when a rule it read is on the screen.
-    await screen.findByText('Name the method before its result.')
-    const readsBefore = fake.requestsTo('/records').length
-
-    // A rule confirmed is a write the task's own state does not carry, so
-    // the workbench's answer does not change: the cycle turns because the
-    // workbench was asked to read again, and not because the answer moved.
-    // The panel that holds its own answer must read again all the same.
-    fireEvent.change(await screen.findByLabelText('Whose word is it'), {
-      target: { value: 'carol' },
-    })
-    const guidance = (await screen.findByRole('heading', { name: 'Guidance' })).closest('section')
-    const rule = within(guidance as HTMLElement).getByText('Name the method before its result.')
-    fireEvent.click(
-      within(rule.closest('li') as HTMLElement).getByRole('button', { name: 'Confirm' }),
-    )
-
-    await waitFor(() => {
-      expect(fake.requestsTo('/records').length).toBeGreaterThan(readsBefore)
-    })
   })
 })
 

@@ -23,11 +23,8 @@
  *
  * **One screen at a time, and one workspace at a time.** The work area
  * draws the screen the page's hash names, and the record sheet holds the
- * panels the task's record is read from. The multi-source learning line is
- * a workspace of its own (ui-spec §7.6): when the hash names it, the page
- * draws that workspace instead of the top bar, the phase rail and the two
- * overlays, and the manuscript list is where the way in sits. **The home
- * workbench is a workspace of its own in the same way** (ui-spec §4.5):
+ * panels the task's record is read from. **The home
+ * workbench is a workspace of its own** (ui-spec §4.5):
  * `#/` is the first launch's screen, and it draws its own sidebar and work
  * area without the revision frame's top bar, rail and record sheet, because
  * those belong to a round and a project chooser is not in one.
@@ -63,7 +60,6 @@ import { EvidenceView } from '../views/EvidenceView'
 import type { GateVerdict } from '../views/EvidenceView'
 import { FigureView } from '../views/FigureView'
 import { ImportView } from '../views/ImportView'
-import { MultiSourceWorkspace } from './MultiSourceWorkspace'
 import { PlanView } from '../views/PlanView'
 import { ReviewDeskView } from '../views/ReviewDeskView'
 import { ReviewView } from '../views/ReviewView'
@@ -213,11 +209,11 @@ export function Workbench(): JSX.Element {
    * **The new-project button opens the import screen in the workspace the
    * reader chose.** The import screen is where material is brought in, and
    * a reader who leaves it should land back on the workspace they started
-   * from; the learning workspace is its own, so it carries nothing.
+   * from.
    */
   const onOpenScreen = useCallback(
     (next: Screen): void => {
-      navigate(next, next === 'learning' ? null : openWorkspace)
+      navigate(next, openWorkspace)
     },
     [openWorkspace],
   )
@@ -232,10 +228,6 @@ export function Workbench(): JSX.Element {
 
   const onOpenReview = useCallback((): void => {
     navigate('review')
-  }, [])
-
-  const onOpenLearning = useCallback((): void => {
-    navigate('learning')
   }, [])
 
   const onOpenSettings = useCallback((): void => {
@@ -407,7 +399,6 @@ export function Workbench(): JSX.Element {
           onNewProject={() => {
             onOpenScreen('import')
           }}
-          onOpenLearning={onOpenLearning}
           onOpenSettings={onOpenSettings}
         />
       </aside>
@@ -434,27 +425,6 @@ export function Workbench(): JSX.Element {
       </div>
     </div>
   )
-
-  // The multi-source workspace is a workspace of its own: its own frame,
-  // its own way between its five views. The revision frame's top bar, phase
-  // rail, record sheet and settings popover belong to a revision round, and
-  // a reader who is not in one is not shown them. The reads above keep
-  // running, so the cycle the workspace's views take keeps turning with the
-  // page's and going back to the revision workspace is a change of address
-  // rather than a reload.
-  if (screen === 'learning') {
-    return (
-      <main className="workbench">
-        <MultiSourceWorkspace
-          cycle={readCycle}
-          onChanged={readAgain}
-          onOpenHome={() => {
-            navigate('home')
-          }}
-        />
-      </main>
-    )
-  }
 
   // **The home is a workspace of its own too** (ui-spec §4.5). `#/` is the
   // page's first launch, and the top bar, the six-phase rail and the record

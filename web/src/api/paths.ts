@@ -21,7 +21,7 @@
  * how it got there.
  */
 
-import type { ApplyReviewBody, MeetingIngestBody, PptIngestBody, TaskSelectBody } from './generated'
+import type { ApplyReviewBody, TaskSelectBody } from './generated'
 
 /** The paths the workbench reads, keyed by what they are for. */
 export const API_PATHS = {
@@ -49,14 +49,6 @@ export const API_PATHS = {
   taskSelect: '/task/select',
   /** The ledger's records for this task, each saying whose words it is. */
   records: '/records',
-  /** The guidance rules the memory holds, each with its counterexamples. */
-  guidanceRules: '/guidance/rules',
-  /** One issue's advisor trajectory: the comments, the edits and the states. */
-  trajectory: '/trajectory',
-  /** A paper project's versions and the accepted edges between them. */
-  trajectoryGraph: '/trajectory/graph',
-  /** The issue keys a paper project's chain holds: what there is to look at. */
-  issueKeys: '/trajectory/issue-keys',
   /** One review round's opinions, with their suggestions and verdicts. */
   reviewOpinions: '/review/opinions',
   /** The revision rounds this workspace holds, newest first. */
@@ -79,30 +71,10 @@ export const API_PATHS = {
   reviewPreview: '/review/preview',
   /** The four deliverables of one closed binding, in one export. */
   reviewDeliverables: '/review/deliverables',
-  /** The advisor trajectory's full-text search, answered with its provenance. */
-  trajectorySearch: '/trajectory/search',
-  /** The slide deck index's full-text search, answered with its provenance. */
-  pptSearch: '/ppt/search',
-  /** Index one deck's objects, read through the same gate every reader uses. */
-  pptIngest: '/ppt/ingest',
-  /** The meeting-text index's full-text search, answered with its provenance. */
-  meetingSearch: '/meeting/search',
-  /** Index one meeting container's records, read through the same gate. */
-  meetingIngest: '/meeting/ingest',
   /** The six quality checks over one closed round's dossier manifest. */
   reviewQuality: '/review/quality',
   /** Ask the running apply round to stop at its next publication checkpoint. */
   reviewApplyCancel: '/review/apply/cancel',
-  /** The rules a card may cite: mentor-confirmed, still standing, in scope. */
-  guidanceUsable: '/guidance/usable',
-  /** The pilot's issue record: what the trial met, as it was seen. */
-  issues: '/issues',
-  /** The four states one issue walks, from its record to its close. */
-  issueStatus: '/issues/{issue_id}/status',
-  /** One mentor's publication of a confirmed rule to the group. */
-  guidanceRulePublish: '/guidance/rules/{rule_id}/publish',
-  /** The retraction of one rule's sharing, leaving the rule standing. */
-  guidanceRuleRetract: '/guidance/rules/{rule_id}/retract',
   /** The signed-in organization's Skills library. */
   skills: '/skills',
   /** One skill, by the id a round selects. */
@@ -256,15 +228,6 @@ export const ARTIFACT_CONTENT_PATH = '/artifacts/{artifact_id}/content'
 export const APPROVAL_GRANT_PATH = '/approvals/{approval_id}/grant'
 
 /**
- * The template of one proposal's acceptance.
- *
- * A change, so it needs the session token. The route settles the proposal by
- * the layer's own operation: the person's record is written, the proposal is
- * superseded and kept, and the service's answer is what the panel shows.
- */
-export const PROPOSAL_ACCEPT_PATH = '/records/{evidence_id}/accept'
-
-/**
  * The path of one artefact's bytes.
  *
  * The id is encoded, because a path segment that carries a slash would
@@ -278,11 +241,6 @@ export function artifactContentPath(receiptId: string): string {
 /** The path of one approval's grant. */
 export function approvalGrantPath(approvalId: string): string {
   return APPROVAL_GRANT_PATH.replace('{approval_id}', encodeURIComponent(approvalId))
-}
-
-/** The path of one proposal's acceptance. */
-export function proposalAcceptPath(evidenceId: string): string {
-  return PROPOSAL_ACCEPT_PATH.replace('{evidence_id}', encodeURIComponent(evidenceId))
 }
 
 /**
@@ -321,148 +279,6 @@ export function taskSelectBody(taskId: string, workspaceId?: string | null): Tas
 }
 
 /**
- * The template of one rule's verdict.
- *
- * A change, so it needs the session token — which is why it is a POST and
- * why the client sends the token for it. The id is encoded, for the same
- * reason the artefact's is: a path segment that carries a slash would
- * address a different rule.
- */
-export const GUIDANCE_RULE_CONFIRM_PATH = '/guidance/rules/{rule_id}/confirm'
-
-/** The path of one rule's verdict. */
-export function guidanceRuleConfirmPath(ruleId: string): string {
-  return GUIDANCE_RULE_CONFIRM_PATH.replace('{rule_id}', encodeURIComponent(ruleId))
-}
-
-/**
- * One issue's advisor trajectory.
- *
- * **The issue is a query parameter, and it is the caller's to name.** The
- * route takes the chain's own keys and the chain has no other outlet, so a
- * caller that has not named an issue has nothing to ask about. The key is
- * encoded, because a key that is not encoded is a key the service reads as
- * something else.
- */
-export function trajectoryPath(issueKey: string): string {
-  return `${API_PATHS.trajectory}?issue_key=${encodeURIComponent(issueKey)}`
-}
-
-/**
- * The project's versions, and the accepted edges between them.
- *
- * **The versions are named, and the naming is the caller's.** The route
- * answers with the versions the project holds *among the ones named*, so a
- * version nobody named is a version the answer does not carry — and the
- * panel that draws the graph says which versions it asked about.
- *
- * **The project is named too**, for the same reason: no route carries a
- * project id, so the caller supplies the one it means.
- */
-export function trajectoryGraphPath(projectId: string, versionIds: readonly string[]): string {
-  const query = [
-    `project_id=${encodeURIComponent(projectId)}`,
-    ...versionIds.map((versionId) => `version_id=${encodeURIComponent(versionId)}`),
-  ].join('&')
-  return `${API_PATHS.trajectoryGraph}?${query}`
-}
-
-/**
- * The chain's issue keys for a project: **what there is to look at**.
- *
- * **The project is named as a query parameter**, the way the graph's is —
- * the route answers about a project, and the project id is the caller's to
- * name. The keys are the chain's own, and they are names: the answer
- * carries no comment's words, so a panel that draws this draws names and
- * nothing else.
- */
-export function issueKeysPath(projectId: string): string {
-  return `${API_PATHS.issueKeys}?project_id=${encodeURIComponent(projectId)}`
-}
-
-/**
- * The query the three search routes share.
- *
- * **The question carries its own limit**, because a search over three
- * sources is three searches and the panel asks for a page's worth of each
- * rather than the whole index. The fields are the service's own query
- * parameters — `q`, `project_id`, `limit` — so the client's spelling and the
- * service's cannot drift without the route answering nothing.
- */
-export interface SearchQuery {
-  /** The words to look for. The route requires at least one character. */
-  readonly q: string
-  /** The paper project to search within, when the search is scoped. */
-  readonly projectId?: string | undefined
-  /** How many hits to ask for. The service caps this at 200. */
-  readonly limit?: number | undefined
-}
-
-/** One search route's question, as the query string it is served with. */
-function searchPath(path: string, query: SearchQuery): string {
-  const params = new URLSearchParams({ q: query.q })
-  if (query.projectId !== undefined && query.projectId !== '') {
-    params.set('project_id', query.projectId)
-  }
-  if (query.limit !== undefined) {
-    params.set('limit', String(query.limit))
-  }
-  return `${path}?${params.toString()}`
-}
-
-/** The advisor trajectory's search: what was said and changed, and where. */
-export function trajectorySearchPath(query: SearchQuery): string {
-  return searchPath(API_PATHS.trajectorySearch, query)
-}
-
-/** The slide deck index's search: what a slide or its notes say, and where. */
-export function pptSearchPath(query: SearchQuery): string {
-  return searchPath(API_PATHS.pptSearch, query)
-}
-
-/** The meeting-text index's search: what a record of a meeting says, and where. */
-export function meetingSearchPath(query: SearchQuery): string {
-  return searchPath(API_PATHS.meetingSearch, query)
-}
-
-/**
- * Where one ingest asks the service to read from.
- *
- * **The body names where to read; the bytes come from the workspace.** The
- * routes take no bytes — the deck or the meeting container is read through
- * the `source.read` gate from the root and resource key the caller names —
- * so the request is the three names and nothing more. The fields are the
- * service's own (`PptIngestBody` / `MeetingIngestBody`, from the generated
- * types), so a field renamed on one side fails the compile, not the ingest.
- */
-export interface IngestRequest {
-  /** The paper project the material is bound to. */
-  readonly projectId: string
-  /** The workspace root the material stands in. */
-  readonly rootId: string
-  /** The material's key inside its root. */
-  readonly resourceKey: string
-}
-
-/** The slide-deck ingest's body, in the service's own field names. */
-export function pptIngestBody(request: IngestRequest): PptIngestBody {
-  return {
-    project_id: request.projectId,
-    root_id: request.rootId,
-    resource_key: request.resourceKey,
-  }
-}
-
-/** The meeting-text ingest's body, in the service's own field names. */
-export function meetingIngestBody(request: IngestRequest): MeetingIngestBody {
-  return {
-    project_id: request.projectId,
-    root_id: request.rootId,
-    resource_key: request.resourceKey,
-  }
-}
-
-/**
  * One closed round's six quality checks, addressed by its dossier.
  *
  * **The round is named by the dossier the apply answered with**, the same
@@ -475,26 +291,6 @@ export function reviewQualityPath(projectId: string, dossierArtifactId: string):
     dossier_artifact_id: dossierArtifactId,
   })
   return `${API_PATHS.reviewQuality}?${query.toString()}`
-}
-
-/**
- * The rules a card may cite.
- *
- * **The route serves confirmed rules only** — a candidate reaching a card
- * would be a proposal dressed as a record — and the scope is the caller's to
- * name, because the card that asks knows the narrowest scope it can live
- * with. The limit is the page size, and the service caps it at 200.
- */
-export function guidanceUsablePath(scope?: string, limit?: number): string {
-  const params = new URLSearchParams()
-  if (scope !== undefined && scope !== '') {
-    params.set('scope', scope)
-  }
-  if (limit !== undefined) {
-    params.set('limit', String(limit))
-  }
-  const query = params.toString()
-  return query === '' ? API_PATHS.guidanceUsable : `${API_PATHS.guidanceUsable}?${query}`
 }
 
 /**
@@ -689,47 +485,6 @@ export function suggestionApprovalBody(inputs: {
     expires_at: inputs.expiresAt,
     stage_name: 'suggest',
   }
-}
-
-/**
- * The pilot's issues, narrowed by what is asked for.
- *
- * **The project is required, the service refuses a list without one** — an
- * issue is recorded about a project, so a listing without a project would be
- * a listing of nothing. The two filters are optional, and a filter narrows
- * rather than refuses: the service answers an empty list, not a 404.
- */
-export function issuesPath(projectId: string, status?: string, severity?: string): string {
-  const params = new URLSearchParams({ project_id: projectId })
-  if (status !== undefined && status !== '') {
-    params.set('status', status)
-  }
-  if (severity !== undefined && severity !== '') {
-    params.set('severity', severity)
-  }
-  return `${API_PATHS.issues}?${params.toString()}`
-}
-
-/**
- * One issue's walk along its four states.
- *
- * **The id is encoded, because a path is not a place for a raw id.** The body
- * is the service's (`IssueStatusBody`, from the generated types), and the
- * project travels in it — the route refuses an issue that belongs to another
- * project rather than answering the move.
- */
-export function issueStatusPath(issueId: string): string {
-  return API_PATHS.issueStatus.replace('{issue_id}', encodeURIComponent(issueId))
-}
-
-/** One rule's publication to the group, at the path the service declares. */
-export function guidanceRulePublishPath(ruleId: string): string {
-  return API_PATHS.guidanceRulePublish.replace('{rule_id}', encodeURIComponent(ruleId))
-}
-
-/** The retraction of one rule's sharing, leaving the rule itself standing. */
-export function guidanceRuleRetractPath(ruleId: string): string {
-  return API_PATHS.guidanceRuleRetract.replace('{rule_id}', encodeURIComponent(ruleId))
 }
 
 /**

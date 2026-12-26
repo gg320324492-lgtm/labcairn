@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,16 +11,11 @@ import { ArtifactPreview } from '../views/ArtifactPreview'
 import { EvidenceView } from '../views/EvidenceView'
 import { EventsView } from '../views/EventsView'
 import { FigureView } from '../views/FigureView'
-import { GuidanceView } from '../views/GuidanceView'
-import { IssuesView } from '../views/IssuesView'
-import { MultiSourceSearchView } from '../views/MultiSourceSearchView'
 import { PlanView } from '../views/PlanView'
-import { ProposalsView } from '../views/ProposalsView'
 import { ReviewView } from '../views/ReviewView'
 import { RevisionsView } from '../views/RevisionsView'
 import { SourcesView } from '../views/SourcesView'
 import { StepsView } from '../views/StepsView'
-import { TrajectoryView } from '../views/TrajectoryView'
 import { VersionSelect } from '../views/VersionSelect'
 import { applyEnglishChoice } from './englishState'
 import { PANELS, PANELS_EN } from './strings'
@@ -225,46 +220,6 @@ const drawn: readonly Drawn[] = [
     zhNote: PANELS.figure.note,
     enNote: PANELS_EN.figure.note,
   },
-  {
-    name: 'the trajectory panel',
-    panel: <TrajectoryView cycle={0} />,
-    zh: ['问题', '轨迹', '版本图'],
-    en: ['Issues', 'Trajectory', 'Version graph'],
-    zhNote: PANELS.trajectory.issuesNote,
-    enNote: PANELS_EN.trajectory.issuesNote,
-  },
-  {
-    name: 'the guidance panel',
-    panel: <GuidanceView cycle={0} onChanged={() => {}} />,
-    zh: ['指导'],
-    en: ['Guidance'],
-    zhNote: PANELS.guidance.note,
-    enNote: PANELS_EN.guidance.note,
-  },
-  {
-    name: 'the multi-source search panel',
-    panel: <MultiSourceSearchView cycle={0} />,
-    zh: ['多来源搜索'],
-    en: ['Multi-source search'],
-    zhNote: PANELS.multiSource.note,
-    enNote: PANELS_EN.multiSource.note,
-  },
-  {
-    name: 'the proposals panel',
-    panel: <ProposalsView cycle={0} />,
-    zh: ['提案'],
-    en: ['Proposals'],
-    zhNote: PANELS.proposals.howTo,
-    enNote: PANELS_EN.proposals.howTo,
-  },
-  {
-    name: 'the issue record panel',
-    panel: <IssuesView cycle={0} onChanged={() => {}} />,
-    zh: ['问题记录', '记录一个问题'],
-    en: ['Issue record', 'Record an issue'],
-    zhNote: PANELS.issues.recordNote,
-    enNote: PANELS_EN.issues.recordNote,
-  },
 ]
 
 describe.each(drawn)('$name', ({ panel, zh, en, zhNote, enNote }) => {
@@ -325,37 +280,5 @@ describe('the frame and the preview', () => {
     await switchLayer('on')
 
     expect(screen.getByAltText(`Preview of ${figure.receipt.relative_path}`)).toBeInTheDocument()
-  })
-})
-
-describe('the service’s own words', () => {
-  /** The fake's refusal, in the service's words: the proposer cannot confirm. */
-  const REASON = 'guidance_confirmer_is_proposer'
-  const MESSAGE =
-    'the person who proposed a rule cannot be the one who confirms it: one person ' +
-    'reading twice is one person reading once with extra steps.'
-
-  it('are drawn as they arrived in both modes, and only the label changes', async () => {
-    render(<GuidanceView cycle={0} onChanged={() => {}} />)
-    const field = await screen.findByLabelText(PANELS.guidance.whoseWord)
-    fireEvent.change(field, { target: { value: 'alice' } })
-    // The statement stands in the memory's list and in the retrieval's, and
-    // the verdict is offered in the memory's: the artefact row.
-    const statements = await screen.findAllByText('Name the method before its result.')
-    const block = statements
-      .map((found) => found.closest('li.record--artefact'))
-      .find((row): row is HTMLElement => row !== null)
-    expect(block).toBeDefined()
-    fireEvent.click(within(block as HTMLElement).getByRole('button', { name: '确认' }))
-
-    const quoted = `${REASON} — ${MESSAGE}`
-    expect(
-      await screen.findByText(`${PANELS.guidance.labels.service}${quoted}`),
-    ).toBeInTheDocument()
-
-    await switchLayer('on')
-
-    expect(screen.getByText(`${PANELS_EN.guidance.labels.service}${quoted}`)).toBeInTheDocument()
-    expect(screen.queryByText(`${PANELS.guidance.labels.service}${quoted}`)).toBeNull()
   })
 })

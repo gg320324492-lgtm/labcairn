@@ -247,25 +247,6 @@ def test_a_replay_of_a_receipt_the_store_never_heard_of_names_nothing_to_replay(
     assert "names nothing to resolve or replay" in response.json()["message"], response.json()
 
 
-def test_a_publication_nobody_signs_is_refused_in_the_words_the_door_writes(
-    client: TestClient, token: str
-) -> None:
-    """The publication door's sentence, not only its status code.
-
-    The confirmation door's witness quotes *nobody signs*; the
-    publication door's witness asserts the status and not the sentence,
-    so a message that named a different person would pass it — and the
-    person the record says published it is the record's fact.
-    """
-    response = client.post(
-        "/guidance/rules/00000000-0000-7000-8000-000000000000/publish",
-        json={"user_id": "   "},
-        headers=_headers(token),
-    )
-    assert response.status_code == 403, response.text
-    assert "Name the mentor whose word it is" in response.json()["message"], response.json()
-
-
 def test_a_service_with_no_way_to_select_says_so_in_the_words_it_writes(
     client: TestClient, token: str, context: ApplicationContext
 ) -> None:

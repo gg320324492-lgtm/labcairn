@@ -629,20 +629,8 @@ def test_the_guidance_door_says_what_its_json_says(
     assert "rule-1" in settled.stdout
 
 
-def test_the_cli_and_the_route_accept_the_same_verdicts() -> None:
-    """The door's vocabulary is one, and the two surfaces say the same words.
-
-    **The console's closed vocabulary and the contract's closed type are
-    compared**, because a door whose two faces disagree about what a person
-    may say is a door with two vocabularies — and the console would be
-    refusing a word the service accepts.
-    """
-    from typing import get_args
-
-    from labcairn.api.contracts import GuidanceRuleVerdictBody
-
-    annotation = GuidanceRuleVerdictBody.model_fields["verdict"].annotation
-    assert tuple(get_args(annotation)) == RULE_VERDICTS
+def test_the_cli_verdict_vocabulary_is_the_closed_pair() -> None:
+    """The console's closed vocabulary is the memory's two verdicts."""
     assert RULE_VERDICTS == ("confirmed", "disputed")
 
 

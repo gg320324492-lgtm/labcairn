@@ -29,10 +29,10 @@
  * current task (§4.4). A row whose project has no round opens the import
  * screen, exactly as the card's way in does.
  *
- * **What the two entries at the foot do is the frame's.** The new-project
+ * **What the entry at the foot does is the frame's.** The new-project
  * button goes to the import screen, where a manuscript becomes a project;
- * the learning entry opens the multi-source workspace and the settings entry
- * opens the frame's settings, exactly as the top bar's own controls do.
+ * the settings entry opens the frame's settings, exactly as the top bar's
+ * own controls do.
  */
 
 import { useEffect, useState } from 'react'
@@ -67,7 +67,6 @@ interface HomeRailProps {
   readonly onEnterProject: (card: ProjectCard, currentTask: string | null) => void
   readonly onOpenConversation: (conversationId: string) => void
   readonly onNewProject: () => void
-  readonly onOpenLearning: () => void
   readonly onOpenSettings: () => void
 }
 
@@ -79,7 +78,6 @@ export function HomeRail({
   onEnterProject,
   onOpenConversation,
   onNewProject,
-  onOpenLearning,
   onOpenSettings,
 }: HomeRailProps): JSX.Element {
   const { signedIn, papers, workspaces, round } = useSkills()
@@ -214,10 +212,6 @@ export function HomeRail({
       )}
 
       <div className="home-rail__foot">
-        <button type="button" className="home-rail__row" onClick={onOpenLearning}>
-          <Icon name="book" />
-          {TEXT.home.learning}
-        </button>
         <button type="button" className="home-rail__row" onClick={onOpenSettings}>
           <Icon name="cog" />
           {TEXT.home.settings}

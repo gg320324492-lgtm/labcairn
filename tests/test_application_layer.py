@@ -422,13 +422,9 @@ _ALLOWED_STORE_READERS = frozenset(
         # staleness guards. It is recorded here because a module that
         # reaches the store must be named.
         "labcairn.application.review",
-        # P4-MS's first slice: the trajectory index and the usable-rule
-        # listing. The ingest reads the chain's own facts through the
-        # layer's read operations and writes the index rows through the
-        # store's writers under the same consent the papers' operations
-        # ask; the usable-rules read resolves each rule's sources against
-        # the chain at query time. It is recorded here because a module
-        # that reaches the store must be named.
+        # The paper-project listing and the round reads. The review
+        # workbench and the home read through it; it is recorded here
+        # because a module that reaches the store must be named.
         "labcairn.application.trajectory",
         # Phase 4 (P4-CAP, real-model loop). The suggestion loop reads the
         # version's pending opinions and writes its own run row and the
@@ -436,23 +432,6 @@ _ALLOWED_STORE_READERS = frozenset(
         # request names. It is recorded here because a module that reaches
         # the store must be named.
         "labcairn.application.model_suggestions",
-        # P4-MS's second slice: the deck index. The ingest reads the deck's
-        # bytes through the material reader under the source gate and
-        # writes the index rows and the FTS index in one transaction; the
-        # search reads the FTS index. It is recorded here because a module
-        # that reaches the store must be named.
-        "labcairn.application.ppt_deck",
-        # P4-MS's third slice: the meeting-text index. The ingest reads the
-        # transcript or notes file through the material reader under the
-        # source gate and writes the index rows and the FTS index in one
-        # transaction; the search reads the FTS index. It is recorded here
-        # because a module that reaches the store must be named.
-        "labcairn.application.meeting_text",
-        # Phase 4 (P4-PILOT §9.4). The trial's issue record: the issues are
-        # written and read through their own table, and a status walk is a
-        # conditional UPDATE on the row. It is recorded here because a
-        # module that reaches the store must be named.
-        "labcairn.application.issues",
         # ADR-0002's probe record. The store-backed implementation of the
         # provider layer's ``ProbeCache``: one row per
         # ``(endpoint, model, protocol)``, holding what a probe observed of

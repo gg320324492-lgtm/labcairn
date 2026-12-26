@@ -8,11 +8,8 @@
  * workbench do with it?* — and it asks it by driving the workbench, not by
  * reading it.
  *
- * **Three answers, and they are not the same.**
+ * **Two answers, and they are not the same.**
  *
- * * The **ledger's** view of one record reaches the screen: the record's
- *   status (`verified_by_rule`) and the verification entries its own log
- *   holds (`c2`, `pass`). The Proposals panel draws both.
  * * The **gate's** view of a set of records reaches the screen as well. The
  *   one response that carries it — the body of the report render — is held by
  *   the page that asked, and the Evidence panel draws it: the verdict, the
@@ -26,9 +23,8 @@
  * client and was bound by nobody, so the verdict never became state and no
  * component could draw it. The screen also claimed, in as many words, that
  * the service exposed no evidence records, which was false: `GET /records`
- * serves them and the Proposals panel draws them. **A screen that says
- * something false is the defect**, so the panel now draws the verdict and no
- * longer claims what is not true.
+ * serves them. **A screen that says something false is the defect**, so the
+ * panel now draws the verdict and no longer claims what is not true.
  *
  * **And the double has to be able to lie.** A witness that says a verdict is
  * on the screen is worth nothing if the service never sent one, so the fake
@@ -56,7 +52,6 @@ import type { Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { englishLayerOn } from '../test/englishLayer'
 import { FakeApi } from '../test/fakeApi'
-import { ProposalsView } from '../views/ProposalsView'
 import { TEXT } from './strings'
 
 /** The ids the fake's gate judges, and the ids it does not. */
@@ -159,29 +154,6 @@ async function askForTheReport(): Promise<void> {
     expect(screen.getByRole('button', { name: TEXT.frame.renderReport })).toBeEnabled()
   })
 }
-
-describe("the ledger's view of one record", () => {
-  it('puts a rule-verified record on the screen with its status and its logged verdict', async () => {
-    // The ledger's panel is not part of this release's navigation, so the
-    // frame does not mount it; the property is the panel's own, and it is
-    // checked through the same network boundary.
-    render(
-      <ProposalsView
-        cycle={0}
-        onChanged={() => {
-          /* nothing else reads for itself in this test */
-        }}
-      />,
-    )
-
-    const record = (await screen.findByText('record rec-rule')).closest('li')
-    expect(record).not.toBeNull()
-    const body = within(record as HTMLElement)
-    expect(body.getByText('verified_by_rule')).toBeInTheDocument()
-    expect(body.getByText('c2')).toBeInTheDocument()
-    expect(body.getByText('pass')).toBeInTheDocument()
-  })
-})
 
 describe("the gate's view of a set of records", () => {
   it("puts the gate's verdict on the screen, over the records it judged and the ones it did not", async () => {
@@ -331,26 +303,10 @@ describe("the panel's own sentence", () => {
 
     // The sentence the panel used to carry — *"The service exposes no
     // evidence records"* — was false, and it was false in the way that
-    // matters: `GET /records` serves them, and the Proposals panel draws
-    // them on this same screen. A screen that says something false is the
-    // defect, so the sentence is watched rather than trusted.
+    // matters: `GET /records` serves them. A screen that says something
+    // false is the defect, so the sentence is watched rather than trusted.
     expect(screen.queryByText(/The service exposes no evidence records/)).toBeNull()
     expect(document.body.textContent).not.toContain('exposes no evidence records')
-
-    // And the records really are on the screen, so the claim would have been
-    // false rather than merely stale. The ledger's panel is not part of this
-    // release's navigation; it is drawn here beside the page, so that the
-    // claim the sentence makes — that the records are on this screen — is
-    // still the thing that is checked.
-    render(
-      <ProposalsView
-        cycle={0}
-        onChanged={() => {
-          /* nothing else reads for itself in this test */
-        }}
-      />,
-    )
-    expect(await screen.findByText('record rec-rule')).toBeInTheDocument()
   })
 })
 

@@ -156,30 +156,6 @@ export type CapabilityId =
   | 'report.render'
   | 'model.request'
 
-export type ChainComment = {
-  feedback_id: string
-  issue_key: string
-  version_id: string
-  comment_text: string
-  anchor_text: string | null
-  anchor_status: string
-  anchor_reason: string | null
-}
-
-export type ChainEdge = {
-  edge_id: string
-  parent_version_id: string
-  child_version_id: string
-}
-
-export type ChainEdit = {
-  edit_action_id: string
-  feedback_id: string | null
-  version_edge_id: string
-  actor_kind: string
-  grade: string
-}
-
 export type ChallengeResponse = {
   challenge_id: string
   destination: string
@@ -229,11 +205,6 @@ export type ClaimRelocated = {
 export type ClaimVerified = {
   record: EvidenceRecord
   check: CheckKind
-}
-
-export type CommentResponses = {
-  feedback_id: string
-  states: string[]
 }
 
 export type ComputationLocator = {
@@ -495,50 +466,6 @@ export type GateResult = {
   considered?: string[]
 }
 
-export type GuidanceCheck = {
-  check_id: string
-  question: string
-  pass_criterion: string
-  state: string
-  proposed_by: string
-  proposed_at: string
-  confirmed_by: string | null
-  confirmed_at: string | null
-  resolution_reason: string | null
-}
-
-export type GuidanceRule = {
-  rule_id: string
-  version: number
-  issue_type: string
-  statement: string
-  context: string
-  scope: string
-  example: string
-  state: string
-  proposed_by: string
-  proposed_at: string
-  confirmed_by: string | null
-  confirmed_at: string | null
-  resolution_reason: string | null
-  sources: string[]
-  counterexamples: RuleCounterexample[]
-  checks: GuidanceCheck[]
-  shared_scope?: string
-  published_by?: string | null
-  published_at?: string | null
-}
-
-export type GuidanceRulePublishBody = {
-  user_id: string
-}
-
-export type GuidanceRuleVerdictBody = {
-  verdict: 'confirmed' | 'disputed'
-  user_id: string
-  reason?: string
-}
-
 export type HTTPValidationError = {
   detail?: ValidationError[]
 }
@@ -608,90 +535,11 @@ export type InviteResponse = {
   revoked: boolean
 }
 
-export type IssueData = {
-  issue_id: string
-  project_id: string
-  task_id: string | null
-  version_id: string | null
-  feedback_id: string | null
-  step: string
-  error_text: string
-  duration_seconds: number | null
-  retry_count: number | null
-  severity: string
-  category: string
-  reported_by: string
-  reported_at: string
-  status: string
-  fix_version: string | null
-  regression_note: string | null
-}
-
-export type IssueKeys = {
-  project_id: string
-  issue_keys: string[]
-}
-
-export type IssueRecordBody = {
-  issue_id: string
-  project_id: string
-  task_id?: string | null
-  version_id?: string | null
-  feedback_id?: string | null
-  step: string
-  error_text: string
-  duration_seconds?: number | null
-  retry_count?: number | null
-  severity: 'blocker' | 'serious' | 'minor' | 'suggestion'
-  category: 'function' | 'interface' | 'performance' | 'model' | 'documentation'
-  reported_by: string
-}
-
-export type IssueStatusBody = {
-  project_id: string
-  status: 'confirmed' | 'fixed' | 'wontfix'
-  fix_version?: string | null
-  regression_note?: string | null
-}
-
-export type IssueStatusUpdate = {
-  issue: IssueData
-}
-
 export type JoinBody = {
   invite_code: string
 }
 
 export type JsonValue = unknown
-
-export type MeetingHit = {
-  record_id: string
-  project_id: string
-  source_sha256: string
-  record_format: string
-  record_index: number
-  timestamp_label: string | null
-  record_fingerprint: string
-  text: string
-  locator_json: string
-  ingested_at: string
-}
-
-export type MeetingIngestBody = {
-  project_id: string
-  root_id: string
-  resource_key: string
-}
-
-export type MeetingTextIngested = {
-  project_id: string
-  source_sha256: string
-  records_indexed: number
-  entry_records: number
-  paragraph_records: number
-  limitations_recorded: number
-  ingested_at: string
-}
 
 export type MissingPolicy = 'exclude' | 'refuse'
 
@@ -764,39 +612,6 @@ export type PolicyResponse = {
   absolute_lifetime_days: number
 }
 
-export type PptDeckIngested = {
-  project_id: string
-  source_sha256: string
-  objects_indexed: number
-  title_objects: number
-  body_objects: number
-  notes_objects: number
-  table_objects: number
-  image_objects: number
-  limitations_recorded: number
-  ingested_at: string
-}
-
-export type PptHit = {
-  object_id: string
-  project_id: string
-  source_sha256: string
-  slide_no: number
-  object_position: number
-  object_kind: string
-  object_fingerprint: string
-  text: string
-  media_target: string | null
-  locator_json: string
-  ingested_at: string
-}
-
-export type PptIngestBody = {
-  project_id: string
-  root_id: string
-  resource_key: string
-}
-
 export type PreviewEditSummary = {
   feedback_id: string
   part: string
@@ -818,11 +633,6 @@ export type ProjectCard = {
   latest_round: ReviewRoundListed | null
   opinion_count: number
   undecided_count: number
-}
-
-export type ProjectGraph = {
-  version_ids: string[]
-  edges: ChainEdge[]
 }
 
 export type ProposalAcceptanceBody = {
@@ -1339,13 +1149,6 @@ export type RowSet = {
   rows: number[]
 }
 
-export type RuleCounterexample = {
-  statement: string
-  issue_key: string | null
-  recorded_by: string
-  recorded_at: string
-}
-
 export type Run = {
   schema_version?: number
   run_id?: RawId
@@ -1621,60 +1424,6 @@ export type TaskState = {
 export type TaskStep = {
   stage: Stage
   attempt: number
-}
-
-export type Trajectory = {
-  comments: ChainComment[]
-  edits: ChainEdit[]
-  responses: CommentResponses[]
-}
-
-export type TrajectoryHit = {
-  trajectory_id: string
-  project_id: string
-  entry_kind: string
-  feedback_id: string | null
-  edit_action_id: string | null
-  revision_event_id: string | null
-  version_id: string
-  issue_key: string | null
-  comment_text: string | null
-  anchor_text: string | null
-  anchor_paragraph: number | null
-  verdict: string | null
-  change_kind: string | null
-  change_text: string | null
-  text_digest: string
-  source_version_id: string
-  source_locator: string
-  source_sha256: string
-  ingested_at: string
-}
-
-export type TrajectoryIngestBody = {
-  project_id: string
-  ingested_at?: string | null
-}
-
-export type TrajectoryIngested = {
-  project_id: string
-  entries_indexed: number
-  comment_entries: number
-  edit_entries: number
-  skipped_versions: number
-  ingested_at: string
-}
-
-export type UsableRule = {
-  rule_id: string
-  version: number
-  name: string
-  summary: string
-  scope: string
-  state: string
-  sources: string[]
-  confirmed_by: string | null
-  confirmed_at: string | null
 }
 
 export type ValidationError = {

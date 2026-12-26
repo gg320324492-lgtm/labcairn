@@ -20,10 +20,6 @@ So the only models here are the ones the API owns outright:
 * :class:`SessionInfo` and :class:`Health`, which describe **the service**
   — the token it minted and the address it listens on — and there is no
   layer operation that produces either;
-* :class:`Trajectory` and :class:`CommentResponses`, which **compose** the
-  layer's own objects into the one panel a workbench draws;
-* :class:`IssueKeys`, which **names the scope of a list of names** — the
-  chain's issue keys, and the project they are the project's.
 
 The composed shapes are not a second model
 ------------------------------------------
@@ -55,7 +51,6 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from labcairn.application import ChainComment, ChainEdit
 from labcairn.application.model_suggestions import SuggestionRequestEntry
 from labcairn.application.models import Result
 from labcairn.core.ids import ApprovalId, RunId
@@ -264,44 +259,6 @@ class ProposalAcceptanceBody(Result):
     note: str = ""
 
 
-class GuidanceRuleVerdictBody(Result):
-    """A person's verdict on a rule, as the API accepts it.
-
-    **The verdict is closed, and the contract says which words are in it.** A
-    rule is confirmed or disputed — a person either stands behind it or says
-    why it does not hold — and *"the person had a look"* is not a verdict a
-    rule can carry. **The vocabulary is in the type rather than in the
-    handler**, so the workbench's own types carry it as well: a view that
-    drew a button for a verdict the service does not accept would be
-    offering a door that is not there.
-
-    **The reason is the dispute's, and the memory refuses it if it is not
-    one.** A dispute without a reason is a shrug, so the body carries what
-    the person said and the rule memory decides whether it is a reason — the
-    refusal for a shrug is the memory's, and it is named.
-
-    **And the person is named**, because a confirmation nobody signs is not
-    a confirmation.
-    """
-
-    verdict: Literal["confirmed", "disputed"]
-    user_id: str = Field(min_length=1)
-    reason: str = ""
-
-
-class GuidanceRulePublishBody(Result):
-    """A mentor's publication of a rule to the group, as the API accepts it.
-
-    **Only a confirmed rule may be published, and only by a second
-    reader.** The body names the mentor whose word the publication is —
-    the proposer cannot be that person, which the application layer
-    refuses by the same second-reader rule the confirmation carries
-    (Phase 4 §8.5 / P4-G3).
-    """
-
-    user_id: str = Field(min_length=1)
-
-
 class SessionInfo(Result):
     """The session the caller is in, and the token that proves it.
 
@@ -336,61 +293,6 @@ class Health(Result):
     task_id: str
 
 
-class CommentResponses(Result):
-    """The judgements on one comment, and the states they hold.
-
-    **The states belong to the comment they are about.** The layer's read
-    answers with the states themselves, so a caller that wanted to know
-    which comment a state belonged to would have to ask again — and asking
-    again is how a reader ends up with two answers to one question.
-    """
-
-    feedback_id: str
-    states: tuple[str, ...]
-
-
-class Trajectory(Result):
-    """The advisor's comments, the edits that answer them, and the responses.
-
-    **Every member is the application layer's own object.** The comments are
-    :class:`~labcairn.application.chain.ChainComment`, the edits are
-    :class:`~labcairn.application.chain.ChainEdit`, and the states are the
-    layer's own — so a workbench that draws this panel draws the chain, and
-    not a second spelling of it.
-    """
-
-    comments: tuple[ChainComment, ...]
-    edits: tuple[ChainEdit, ...]
-    responses: tuple[CommentResponses, ...]
-
-
-class IssueKeys(Result):
-    """The issue keys the chain holds for one project.
-
-    **The keys are names, and the names are all this carries.** A key says
-    *which problem* the advisor raised, not *what the advisor wrote*: no
-    comment's words, no anchored text, no author, no date and no grade
-    travel with it. **A panel that draws this draws names**, and a reader
-    who wants the words asks for the comments under the key — which is a
-    different route and a different answer.
-
-    **The order is the service's, and the service says so.** The chain's
-    rows carry no time and no sequence, so the list is sorted rather than
-    chronological, and a panel draws it in the order the service answered
-    rather than inventing an order of its own. **The keys are the whole
-    body**, so a panel cannot show a fact about the chain that the contract
-    does not carry — there is nowhere else for one to come from.
-
-    **And the project is named, because a list of names says nothing about
-    whose names they are.** The layer refuses a project the chain does not
-    hold, so the project in this body is one the chain holds.
-    """
-
-    project_id: str
-    #: The keys, in the order the service answers them.
-    issue_keys: tuple[str, ...]
-
-
 class ReviewOpinionsQuery(Result):
     """Which review round to read, as the API accepts it.
 
@@ -401,82 +303,6 @@ class ReviewOpinionsQuery(Result):
 
     project_id: str = Field(min_length=1)
     version_id: str = Field(min_length=1)
-
-
-class TrajectorySearchQuery(Result):
-    """Which trajectory to search, as the API accepts it.
-
-    **A query, and optionally a project.** Without the project the search
-    answers over every indexed trajectory; with it, the hits narrow to the
-    one project's history. The response is the application layer's
-    :class:`~labcairn.application.trajectory.TrajectoryHit` records.
-    """
-
-    q: str = Field(min_length=1)
-    project_id: str | None = None
-    limit: int = Field(default=20, ge=1, le=200)
-
-
-class PptIngestBody(Result):
-    """Which deck to index, as the API accepts it.
-
-    **The body names where to read; it does not carry the deck.** The
-    project the deck belongs to, the root the file sits in, and the key it
-    has in that root -- the same spelling every other request body that
-    names a resource uses. The bytes come from the workspace, through the
-    ``source.read`` gate, never from the request.
-    """
-
-    project_id: str = Field(min_length=1)
-    root_id: str = Field(min_length=1)
-    resource_key: str = Field(min_length=1)
-
-
-class MeetingIngestBody(Result):
-    """Which meeting-text file to index, as the API accepts it.
-
-    **The body names where to read; it does not carry the text.** The
-    project the file belongs to, the root the file sits in, and the key it
-    has in that root -- the same spelling every other request body that
-    names a resource uses. The bytes come from the workspace, through the
-    ``source.read`` gate, never from the request.
-    """
-
-    project_id: str = Field(min_length=1)
-    root_id: str = Field(min_length=1)
-    resource_key: str = Field(min_length=1)
-
-
-class TrajectoryIngestBody(Result):
-    """Which paper project's revision trajectory to index, as the API accepts it.
-
-    **The body names the project and nothing else.** A trajectory is a
-    project's revision history, and the chain's own rows are where it is
-    read from -- the request carries no material and no version list. The
-    optional ``ingested_at`` stamps the entries; the ingest supplies the
-    current moment when it is absent, the way every other ingest does.
-    """
-
-    project_id: str = Field(min_length=1)
-    ingested_at: datetime | None = None
-
-
-class UsableGuidanceQuery(Result):
-    """Which rules a card may cite, as the API accepts it.
-
-    **A scope, and a project, optionally.** Without the scope the listing
-    serves every standing confirmed rule; with it, the rules whose scope
-    mentions the text. Without the project the listing serves every rule;
-    with it, the rules the project may be served — its own, plus the ones
-    a mentor has published to the group (Phase 4 §8.5 / P4-G3). The
-    response is the application layer's
-    :class:`~labcairn.application.trajectory.UsableRule` records — and a
-    candidate is never among them (§8.5).
-    """
-
-    scope: str | None = None
-    project_id: str | None = None
-    limit: int = Field(default=20, ge=1, le=200)
 
 
 class ReviewManuscriptQuery(Result):
@@ -519,9 +345,9 @@ class ReviewSuggestionBody(Result):
 class ReviewDecisionBody(Result):
     """The reviewer's verdict, as the API accepts it.
 
-    **The vocabulary is in the type rather than in the handler**, the way
-    :class:`GuidanceRuleVerdictBody` puts it: the four words are execution
-    plan §4's own statuses, and the application layer refuses a fifth. The
+    **The vocabulary is in the type rather than in the handler**: the four
+    words are execution plan §4's own statuses, and the application layer
+    refuses a fifth. The
     body carries no ``decided_by`` — every decision this route takes is a
     person's, and the chain's word for that is ``user`` — and the
     reviewer's own handle travels in ``operator``.
@@ -532,71 +358,6 @@ class ReviewDecisionBody(Result):
     verdict: Literal["accepted", "partly_accepted", "rejected", "pending"]
     operator: str = Field(min_length=1)
     needs_evidence: bool = False
-
-
-class IssueRecordBody(Result):
-    """One problem the trial met, as the API accepts it (P4-PILOT §9.4).
-
-    **The record is about something.** The project is required; the task,
-    the version and the opinion are named when the trial can name them.
-    The two vocabularies -- severity and type -- are closed here, in the
-    type rather than in the handler, the way
-    :class:`GuidanceRuleVerdictBody` puts it: a workbench that drew a tag
-    the service does not accept would be offering a door that is not
-    there, and a tag outside the closed list is refused at the wire with
-    the same 422 every other closed vocabulary answers with.
-
-    **The status is not in the body.** A recorded issue is ``open``; the
-    states after that are ``PATCH /issues/{issue_id}/status``'s to move
-    along, and a body that set ``fixed`` outright would be recording a
-    confirmation nobody made.
-    """
-
-    issue_id: str = Field(min_length=1)
-    project_id: str = Field(min_length=1)
-    task_id: str | None = None
-    version_id: str | None = None
-    feedback_id: str | None = None
-    step: str = Field(min_length=1)
-    error_text: str = Field(min_length=1)
-    duration_seconds: float | None = None
-    retry_count: int | None = Field(default=None, ge=0)
-    severity: Literal["blocker", "serious", "minor", "suggestion"]
-    category: Literal["function", "interface", "performance", "model", "documentation"]
-    reported_by: str = Field(min_length=1)
-
-
-class IssueListQuery(Result):
-    """Which issues to list, as the API accepts it.
-
-    **A filter narrows; it does not refuse.** Both filters are optional,
-    and an empty answer is a fact about the trial, not an error. A filter
-    that names a word outside the closed vocabulary is refused at the wire
-    -- the same 422 the record path answers with -- because it is a
-    question the record cannot understand, not an answer of "none".
-    """
-
-    project_id: str = Field(min_length=1)
-    status: Literal["open", "confirmed", "fixed", "wontfix"] | None = None
-    severity: Literal["blocker", "serious", "minor", "suggestion"] | None = None
-
-
-class IssueStatusBody(Result):
-    """The next state of one issue, as the API accepts it.
-
-    **The states are walked, not set**, and the walk lives in the
-    application layer; this body names the target. A ``fixed`` move names
-    the version that fixed it -- the field is required by the layer for
-    that one move, and a caller that marked a problem fixed without
-    naming the fix would be making a claim the next regression cannot
-    check. The ``regression_note`` travels with the fix: what to watch,
-    in the words the team agreed on.
-    """
-
-    project_id: str = Field(min_length=1)
-    status: Literal["confirmed", "fixed", "wontfix"]
-    fix_version: str | None = None
-    regression_note: str | None = None
 
 
 class ReviewSuggestBody(Result):
@@ -1025,24 +786,15 @@ __all__ = [
     "ApprovalBody",
     "ApprovalUseBody",
     "ClaimBody",
-    "CommentResponses",
     "ConversationApprovalUseBody",
     "ConversationMessageBody",
     "ConversationStartBody",
     "DeliverableFileWire",
     "DeliverablesExportWire",
-    "GuidanceRulePublishBody",
-    "GuidanceRuleVerdictBody",
     "Health",
     "InterruptedReplayBody",
     "InterruptedResolutionWire",
     "InterruptedResolveBody",
-    "IssueKeys",
-    "IssueListQuery",
-    "IssueRecordBody",
-    "IssueStatusBody",
-    "MeetingIngestBody",
-    "PptIngestBody",
     "RefusalBody",
     "RegistryModelWire",
     "ReportBody",
@@ -1062,7 +814,4 @@ __all__ = [
     "RoleTrajectoryJudgement",
     "SessionInfo",
     "StageBody",
-    "Trajectory",
-    "TrajectorySearchQuery",
-    "UsableGuidanceQuery",
 ]
