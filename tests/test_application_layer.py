@@ -421,6 +421,12 @@ _ALLOWED_STORE_READERS = frozenset(
         # effects run through the binding's own consent, duplicate and
         # staleness guards. It is recorded here because a module that
         # reaches the store must be named.
+        # The pilot's in-system issue record: its HTTP routes were removed
+        # with the multi-source learning page, but the module remains for
+        # the pilot runbook's closed vocabulary and still reaches the
+        # store's models. It is recorded here because a module that reaches
+        # the store must be named.
+        "labcairn.application.issues",
         "labcairn.application.review",
         # The paper-project listing and the round reads. The review
         # workbench and the home read through it; it is recorded here

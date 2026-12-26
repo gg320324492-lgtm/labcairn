@@ -182,3 +182,14 @@ It landed with a 0.0 placeholder cost; run 50851140333 re-measured it at
 7.96 s on Ubuntu and 94.77 s on Windows (anchored at
 `0c586e27a484e229ee19ec8fc18b67e646c40730`), and run 50864705383 again at
 9.08 s and 56.72 s (anchored at `e24261842ea94a478eae0b617cbf5f29ef751b2d`).
+
+## Dated pointer — 2026-12-26: `read_project_by_id` probe withdrawn
+
+The multi-source learning page and its dedicated routes were removed on
+2026-12-26, including `GET /trajectory/issue-keys` — the route the
+`read_project_by_id` probe read. The probe and its slug were withdrawn from
+`scripts/probes/tenant_probe.py` and `tests/test_tenant_probe.py` in the same
+change; the remaining seven probes are unchanged, so a two-direction run now
+plans 14 probes (12 attempted and refused on the healthy harness). This
+record's §1.1 table and the 2026-12-22 live-run record describe the
+eight-probe instrument as it stood on their dates.

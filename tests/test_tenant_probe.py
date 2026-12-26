@@ -75,7 +75,6 @@ PROVISION = _load_script("provision_tenant")
 
 _DIRECTIONS = ("a_to_b", "b_to_a")
 _PROBE_SLUGS = (
-    "read_project_by_id",
     "read_conversation_by_id",
     "write_into_project",
     "select_task",
@@ -230,9 +229,9 @@ def test_every_cross_tenant_probe_is_refused_as_designed(
     assert summary["crossed"] == 0
     assert summary["unexpected"] == 0
     assert summary["not_exercised"] == 2
-    assert summary["refused_as_designed"] == 14
-    assert summary["probes_attempted"] == 14
-    assert summary["probes_planned"] == 16
+    assert summary["refused_as_designed"] == 12
+    assert summary["probes_attempted"] == 12
+    assert summary["probes_planned"] == 14
     assert json.loads(printed.out) == summary
 
     rows = _rows(summary)
@@ -240,7 +239,6 @@ def test_every_cross_tenant_probe_is_refused_as_designed(
         f"{direction}:{slug}" for direction in _DIRECTIONS for slug in _PROBE_SLUGS
     }
     expected_refusals = {
-        "read_project_by_id": (403, "chain_project_not_found"),
         "read_conversation_by_id": (403, "chain_project_not_found"),
         "write_into_project": (403, "chain_project_not_found"),
         "select_task": (403, "task_not_found"),
@@ -311,7 +309,7 @@ def test_probe_with_explicit_ids_is_also_refused_as_designed(
     assert code == 0, text
     assert summary["crossed"] == 0
     assert summary["unexpected"] == 0
-    assert summary["refused_as_designed"] == 14
+    assert summary["refused_as_designed"] == 12
 
 
 def test_probe_refuses_to_run_without_credentials(
@@ -451,7 +449,6 @@ def test_the_probe_crosses_and_exits_non_zero_when_the_binding_is_weakened(
     assert code == 1, text
     rows = _rows(summary)
     crossed_slugs = (
-        "read_project_by_id",
         "read_conversation_by_id",
         "write_into_project",
         "select_task",
@@ -467,7 +464,7 @@ def test_the_probe_crosses_and_exits_non_zero_when_the_binding_is_weakened(
         assert rows[f"{direction}:read_policy_file_via_exposed_route"]["outcome"] == (
             "not_exercised"
         )
-    assert summary["crossed"] == 12
+    assert summary["crossed"] == 10
     assert summary["refused_as_designed"] == 2
 
 

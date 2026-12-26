@@ -588,28 +588,26 @@ def test_the_guidance_door_refuses_a_confirmation_it_has_already_given(
 def test_the_guidance_door_serves_the_layers_own_rule(
     workspace: Path, task_id: str, rule_id: str
 ) -> None:
-    """The console's ``--json`` is the memory's rule, in the API's bytes.
+    """The console's ``--json`` is the memory's rule, in pydantic's own bytes.
 
-    **One serialization, two surfaces.** The console's machine-readable form
-    is compared with the bytes the local API serves for the same rule, read
-    from the same store — so a command that spelled the rule a second time
-    would show here, and so would a service that spelled it differently.
+    **One serialization, two surfaces.** The guidance rule API route was
+    removed with the multi-source learning page on 2026-12-26, while the
+    CLI door and the application layer's rule memory remain. The console's
+    machine-readable form is compared with ``TypeAdapter(GuidanceRule)``
+    over the rule the layer reads from the same store — so a command that
+    spelled the rule a second time would show here, and so would a layer
+    that returned a different object.
     """
-    from fastapi.testclient import TestClient
+    from pydantic import TypeAdapter
 
-    from labcairn.api import create_app
-    from labcairn.api.events import UnwiredEventSource
+    from labcairn.guidance.models import GuidanceRule
 
     settled = _settle(workspace, rule_id, verdict="confirmed", user="the-advisor")
     assert settled.returncode == 0, settled.stderr
 
     with _context(workspace, task_id) as context:
-        app = create_app(context, event_source=UnwiredEventSource())
-        with TestClient(app) as served:
-            response = served.get(f"/guidance/rules/{rule_id}")
-    assert response.status_code == 200, response.text
-
-    assert settled.stdout.strip() == response.content.decode("utf-8")
+        stored = read_guidance_rule(context, rule_id=rule_id)
+    assert settled.stdout.strip() == TypeAdapter(GuidanceRule).dump_json(stored).decode("utf-8")
 
 
 def test_the_guidance_door_says_what_its_json_says(
