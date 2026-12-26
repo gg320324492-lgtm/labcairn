@@ -383,7 +383,7 @@ def test_the_origin_check_covers_every_route(client: TestClient) -> None:
         assert response.json()["reason"] == GuardRefusal.ORIGIN_REFUSED.value
 
 
-def test_an_unhandled_failure_answers_500_with_a_reason(client: TestClient) -> None:
+def test_an_unhandled_failure_answers_500_with_a_reason(context: ApplicationContext) -> None:
     """A 500 names what went wrong instead of leaving the workbench to say "named no reason".
 
     The workbench's banner used to read ``the service answered 500 and named
@@ -392,12 +392,14 @@ def test_an_unhandled_failure_answers_500_with_a_reason(client: TestClient) -> N
     body's two fields, with the exception's type and its first line, so the
     reader is told what failed.
     """
+    app = create_app(context, event_source=_StoreEventSource())
 
-    @client.app.get("/_test_boom")
+    @app.get("/_test_boom")
     def _boom() -> None:
         raise RuntimeError("the store could not be read")
 
-    response = client.get("/_test_boom")
+    with TestClient(app) as wired:
+        response = wired.get("/_test_boom")
 
     assert response.status_code == 500
     payload = response.json()
