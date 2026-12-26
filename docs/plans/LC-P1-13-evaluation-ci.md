@@ -123,44 +123,46 @@ on `main` is the measurement.
 ## 3. What a CI job costs
 
 The per-file costs in `.github/ci-shards.json` are runner measurements,
-anchored at `f1fe749ecec01f4682a00cdeb4fbfb187ac15348` (run 51800471392, the
-branch head of PR #356, whose tree the squash merge reproduces).
+anchored at `ef31f9252b51518577c7f71a68d0334f56857ce2` (run 51935553048, the
+python workflow of the `main` commit after PR #371, whose tree the squash merge
+reproduces).
 Summed over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 156.0 s | 509.3 s | 148.9 s | 798.0 s | 343.7 s | **1955.8 s ≈ 32.6 min** |
-| windows-latest | 243.6 s | 1564.0 s | 163.7 s | 1198.4 s | 550.9 s | **3720.7 s ≈ 62.0 min** |
-**This table was re-measured on 2026-12-23 from run 51800471392**, the
-python workflow of PR #356's branch head (whose tree the squash merge
-reproduces — the commit this table sits on): the costs belong to the tree
+| ubuntu-latest | 139.0 s | 481.2 s | 124.2 s | 704.5 s | 288.7 s | **1737.6 s ≈ 29.0 min** |
+| windows-latest | 191.4 s | 1408.0 s | 194.5 s | 1131.2 s | 513.4 s | **3438.5 s ≈ 57.3 min** |
+**This table was re-measured on 2026-12-26 from run 51935553048**, the
+python workflow of the `main` commit after PR #371 (whose tree the squash
+merge reproduces — the commit this table sits on): the costs belong to the tree
 that carries them, and the evaluation's figures are read from that run's own
 `--durations=0` sections. Every figure above comes from that run's own
 `--durations=0` sections.
 
 **The movement against the previous round is below the drift check's
-threshold.** Totals moved +4.3 s (+0.2%) on Ubuntu (median ratio 0.984 over
-299 common files) and -388.0 s (-9.1%) on Windows (median 0.975 over 299);
-the tree accounts for about 0% of either, and the drift check said nothing
-because neither the total nor the breadth crossed its limit. What movement
-there is sits on files the tree never touched and moves together — the
-runner's shape rather than the tree's. These costs are the runner's reading
-of this tree, not a figure that will reproduce on a different host.
+threshold on Windows and above it on Ubuntu.** Totals moved -218.2 s
+(-11.2%) on Ubuntu (median ratio 0.845 over 164 common files) — a broad
+movement the drift check names as the runner's shape, with about 10% of it
+attributable to the tree and the rest sitting on files the tree never
+touched and moving the same way together. Windows moved -282.2 s (-7.6%),
+under the limit, and the drift check said nothing there. These costs are the
+runner's reading of this tree, not a figure that will reproduce on a
+different host.
 
-The current pull-request wall clock is set by the slowest shard: about 465.1 s
-on Windows (7.8 min) and 244.5 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 429.8 s
+on Windows (7.2 min) and 217.2 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 32.6 minutes — roughly a twenty-six-minute increase on
+bottleneck at about 29.0 minutes — roughly a twenty-two-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 64.5 minutes, which is not a
+shard jobs. On Windows it would be about 57.3 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable
-as a report, but it is not worth adding thirty minutes to every pull
+as a report, but it is not worth adding twenty-nine minutes to every pull
 request while the shard jobs already run the same files.
 
 ## 4. The options
