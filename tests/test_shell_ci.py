@@ -156,14 +156,12 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
     "window-state.test.mjs": 14,
 }
 #: The commit the floors above were counted at, and the commit whose own tree
-#: is asked. It is the manuscript-import commit of 2026-12-05, which added
-#: `manuscript-import.test.mjs` and its twenty cases; every other floor in the
-#: table was re-counted at that tree and still holds, which is why the anchor
-#: moved rather than the table being re-stated. The previous anchor was the
-#: native-surface commit of the same day, which added five witness files
-#: (`menu`, `about`, `theme`, `window-state`, `window-options`), the theme case
-#: in `preload-mount`, and the correction of `drain-witness`'s floor.
-CASE_FLOORS_MEASURED_AT: Final[str] = "0bd96557f12634f604695cff814f28f7389d93e2"
+#: is asked. It is the round-5 desktop-client commit of 2026-12-26, which
+#: added `service-refusal.test.mjs` and its three cases; every other floor in
+#: the table was re-counted at that tree and still holds. The previous anchor
+#: was the manuscript-import commit of 2026-12-05, which added
+#: `manuscript-import.test.mjs` and its twenty cases.
+CASE_FLOORS_MEASURED_AT: Final[str] = "97813f31894ca5f4c5ecb710ab10ad55610d5a03"
 
 
 # --------------------------------------------------------------------------
