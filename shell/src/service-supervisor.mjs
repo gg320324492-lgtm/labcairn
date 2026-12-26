@@ -162,6 +162,35 @@ export function looksLikeServiceStarting(line) {
 }
 
 /**
+ * The refusal the child printed, if it printed one.
+ *
+ * `labcairn serve --json` writes a refusal as one JSON line on stdout:
+ * `{"reason": "...", "message": "..."}`. The supervisor's failure message used
+ * to carry only the child's exit and the tail of its output, so the shell's
+ * strip showed a wall of JSON instead of the service's own sentence. Reading
+ * the refusal out of the drained output lets the strip say what the service
+ * said, in the service's own words.
+ */
+export function refusalFromOutput(text) {
+  if (typeof text !== 'string') return null
+  const lines = text.split(/\r?\n/)
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const trimmed = lines[index].trim()
+    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) continue
+    let parsed
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      continue
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+    if (typeof parsed.reason !== 'string' || typeof parsed.message !== 'string') continue
+    return { reason: parsed.reason, message: parsed.message }
+  }
+  return null
+}
+
+/**
  * Spawn a child and attach both readers before it can write its first byte
  * (§3's requirement 2). This is the one spawn path — the production child and
  * the injected test child go through these same lines, so "drained" is a
@@ -308,8 +337,15 @@ export class ServiceSupervisor {
       (pipeErrors.length > 0 ? pipeErrors.join('; ') : null) ??
       (starting === null ? 'the child exited or stayed silent before it reported' : null)
     if (failure !== null) {
+      const output = this.sink.tail()
+      const refusal = starting === null ? refusalFromOutput(output) : null
       await this.stop()
-      throw new Error(`the service child did not start: ${failure}\n--- child output ---\n${this.sink.tail()}`)
+      if (refusal !== null) {
+        throw new Error(
+          `the service did not start: it refused (${refusal.reason}): ${refusal.message}`,
+        )
+      }
+      throw new Error(`the service child did not start: ${failure}\n--- child output ---\n${output}`)
     }
 
     if (starting.port !== chosen) {

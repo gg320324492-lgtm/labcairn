@@ -66,7 +66,7 @@ export function ProjectsView({
               const changed = lastChanged(task)
               return (
                 <li className="manuscripts__row" key={taskId}>
-                  <span className="manuscripts__row-name">{task.title}</span>
+                  <span className="manuscripts__row-name">{task.display_title ?? task.title}</span>
                   {changed !== null ? (
                     <span className="manuscripts__row-meta">
                       {TEXT.manuscripts.lastChanged(changed)}

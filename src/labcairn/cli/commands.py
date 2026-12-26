@@ -355,6 +355,47 @@ def _require_workspace(location: WorkspaceLocation, *, as_json: bool) -> Workspa
     return read_config(location)
 
 
+def _upgrade_workspace_store(
+    location: WorkspaceLocation,
+    config: WorkspaceConfig,
+    *,
+    as_json: bool,
+) -> None:
+    """Bring the workspace's store to the revision this build knows.
+
+    The desktop shell starts the service against a workspace the user already
+    has. A build that carries newer migrations than the store was stamped at
+    would otherwise open the store and answer every read with a 500 naming no
+    reason; the store is upgraded here, before the service opens it. A store
+    that cannot be upgraded is refused with the path, the revision it is at,
+    the revision this build expects and the failure's own words, so the
+    reader is told what happened instead of meeting a traceback.
+    """
+    from labcairn.cli.models import CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED
+    from labcairn.db.migrations import current_revision, head_revision, upgrade_to_head
+
+    database_path = location.root / config.database
+    head: str | None = None
+    current: str | None = None
+    try:
+        head = head_revision()
+        current = current_revision(database_path)
+        if current == head:
+            return
+        upgrade_to_head(database_path)
+    except Exception as error:
+        detail = " ".join(str(error).split())
+        if len(detail) > 400:
+            detail = detail[:400] + "…"
+        _refuse(
+            CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED,
+            f"the workspace's database at {database_path} could not be upgraded "
+            f"from revision {current or 'none'} to {head or 'the head revision'}: "
+            f"{type(error).__name__}: {detail}. The workspace's material was not changed.",
+            as_json=as_json,
+        )
+
+
 def _select_task(
     config: WorkspaceConfig,
     requested: str | None,
@@ -2950,6 +2991,7 @@ def serve(
                 skill_operators=operators.accounts,
             )
         else:
+            _upgrade_workspace_store(location, config, as_json=as_json)
             with application_context(location, config, task_id) as context:
                 app = service_app(
                     context,

@@ -16,7 +16,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { resolveRunConfig, DEV_PAGE_ORIGIN, SHELL_ENV_FILE } from '../src/config.mjs'
+import { resolveLoadTarget, resolveRunConfig, DEV_PAGE_ORIGIN, SHELL_ENV_FILE } from '../src/config.mjs'
 
 const BASE = {
   LABCAIRN_SHELL_CLI: 'E:\\LabCairn\\.venv\\Scripts\\labcairn.exe',
@@ -197,4 +197,140 @@ test('the shipped template shape resolves: the frozen backend and the profile wo
   } finally {
     fs.rmSync(resources, { recursive: true, force: true })
   }
+})
+
+
+// The hosted client: the desktop client loads the online service directly
+// (owner, 2026-12-26), so `serviceUrl` is the default the package names and
+// the local-service supply is optional beside it.
+
+test('a hosted service URL needs no local backend or workspace', () => {
+  const config = resolveRunConfig(
+    { LABCAIRN_SHELL_SERVICE_URL: 'https://labcairn.example.com/' },
+    { packaged: true },
+  )
+  assert.equal(config.serviceUrl, 'https://labcairn.example.com')
+  assert.equal(config.pageUrl, 'https://labcairn.example.com/')
+  assert.equal(config.cliPath, null)
+  assert.equal(config.workspace, null)
+  assert.equal(config.dev, false)
+})
+
+test('a packaged build reads serviceUrl from its own shell-env.json', () => {
+  const resources = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-shell-env-'))
+  try {
+    const resourcesDir = path.join(resources, 'resources')
+    fs.mkdirSync(resourcesDir)
+    fs.writeFileSync(
+      path.join(resourcesDir, SHELL_ENV_FILE),
+      JSON.stringify({ serviceUrl: 'https://labcairn.example.com' }),
+    )
+    const config = resolveRunConfig({}, { packaged: true, resourcesDir })
+    assert.equal(config.serviceUrl, 'https://labcairn.example.com')
+    assert.equal(config.pageUrl, 'https://labcairn.example.com/')
+    assert.equal(config.cliPath, null)
+    assert.equal(config.workspace, null)
+  } finally {
+    fs.rmSync(resources, { recursive: true, force: true })
+  }
+})
+
+test('the environment wins over the file for serviceUrl, and an empty value turns it off', () => {
+  const resources = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-shell-env-'))
+  try {
+    const resourcesDir = path.join(resources, 'resources')
+    fs.mkdirSync(resourcesDir)
+    fs.writeFileSync(
+      path.join(resourcesDir, SHELL_ENV_FILE),
+      JSON.stringify({
+        serviceUrl: 'https://from-file.example.com',
+        cliPath: 'C:\\backend\\labcairn.exe',
+        workspace: 'C:\\ws',
+      }),
+    )
+    const fromEnv = resolveRunConfig(
+      { LABCAIRN_SHELL_SERVICE_URL: 'https://from-env.example.com' },
+      { packaged: true, resourcesDir },
+    )
+    assert.equal(fromEnv.serviceUrl, 'https://from-env.example.com')
+
+    const local = resolveRunConfig(
+      { LABCAIRN_SHELL_SERVICE_URL: '' },
+      { packaged: true, resourcesDir },
+    )
+    assert.equal(local.serviceUrl, null)
+    assert.equal(local.pageUrl, null)
+    assert.equal(local.cliPath, 'C:\\backend\\labcairn.exe')
+    assert.equal(local.workspace, 'C:\\ws')
+  } finally {
+    fs.rmSync(resources, { recursive: true, force: true })
+  }
+})
+
+test('a serviceUrl that is not an origin, or combined with dev, is a refusal', () => {
+  assert.throws(
+    () => resolveRunConfig({ LABCAIRN_SHELL_SERVICE_URL: 'http://labcairn.example.com' }, { packaged: true }),
+    /must use https for a remote host/,
+  )
+  assert.throws(
+    () => resolveRunConfig({ LABCAIRN_SHELL_SERVICE_URL: 'https://labcairn.example.com/app' }, { packaged: true }),
+    /must name an origin, not a path/,
+  )
+  assert.throws(
+    () =>
+      resolveRunConfig(
+        { ...BASE, LABCAIRN_SHELL_DEV: '1', LABCAIRN_SHELL_SERVICE_URL: 'https://labcairn.example.com' },
+        { packaged: false },
+      ),
+    /cannot be combined with LABCAIRN_SHELL_DEV=1/,
+  )
+})
+
+test('the shipped template resolves the hosted service by default', () => {
+  const resources = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-shell-env-'))
+  try {
+    const resourcesDir = path.join(resources, 'resources')
+    fs.mkdirSync(resourcesDir)
+    fs.writeFileSync(
+      path.join(resourcesDir, SHELL_ENV_FILE),
+      fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shell-env.template.json'), 'utf8'),
+    )
+    const config = resolveRunConfig({ APPDATA: path.join(resources, 'appdata') }, { packaged: true, resourcesDir })
+    assert.equal(config.serviceUrl, 'https://labcairn.mnb-lab.cn')
+    assert.equal(config.pageUrl, 'https://labcairn.mnb-lab.cn/')
+  } finally {
+    fs.rmSync(resources, { recursive: true, force: true })
+  }
+})
+
+test('the load target is the hosted origin, or the service origin the local child reported', () => {
+  const hosted = resolveLoadTarget(
+    { dev: false, pageUrl: 'https://labcairn.example.com/', serviceUrl: 'https://labcairn.example.com' },
+    null,
+  )
+  assert.deepEqual(hosted, {
+    hosted: true,
+    origin: 'https://labcairn.example.com',
+    pageUrl: 'https://labcairn.example.com/',
+  })
+
+  const local = resolveLoadTarget(
+    { dev: false, pageUrl: null, serviceUrl: null },
+    { origin: 'http://127.0.0.1:52934' },
+  )
+  assert.deepEqual(local, {
+    hosted: false,
+    origin: 'http://127.0.0.1:52934',
+    pageUrl: 'http://127.0.0.1:52934/',
+  })
+
+  const dev = resolveLoadTarget(
+    { dev: true, pageUrl: DEV_PAGE_ORIGIN, serviceUrl: null },
+    { origin: 'http://127.0.0.1:52934' },
+  )
+  assert.deepEqual(dev, {
+    hosted: false,
+    origin: 'http://127.0.0.1:52934',
+    pageUrl: DEV_PAGE_ORIGIN,
+  })
 })

@@ -440,3 +440,16 @@ test('a licence text the include does not name is a gap the mutation shows', () 
   const gaps = repositoryTexts().filter((name) => !carried.has(name))
   assert.ok(gaps.length > 0, 'the mutation left the repository texts carried, so the check has no teeth')
 })
+
+test('the shipped shell-env template names the hosted service by default', () => {
+  // The owner's 2026-12-26 direction: the desktop client is an always-online
+  // client, and the hosted deployment is where accounts, organizations and
+  // projects live. The template the installer materializes names that origin;
+  // the local backend and workspace stay beside it as the fallback supply.
+  const template = JSON.parse(
+    fs.readFileSync(path.join(SHELL_ROOT, 'shell-env.template.json'), 'utf8'),
+  )
+  assert.equal(template.serviceUrl, 'https://labcairn.mnb-lab.cn')
+  assert.equal(template.cliPath, 'backend/labcairn/labcairn.exe')
+  assert.equal(template.workspace, '%APPDATA%\\@labcairn\\workspace')
+})

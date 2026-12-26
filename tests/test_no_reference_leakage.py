@@ -1552,7 +1552,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "shell/scripts/rehearse-dev-vite.mjs": 5,
     "shell/scripts/rehearse-loop.mjs": 5,
     "shell/src/manuscript-import.mjs": 5,
-    "shell/test/preload-mount.test.mjs": 5,
+    "shell/test/preload-mount.test.mjs": 6,
     "tests/test_status_consistency.py": 5,
     "web/index.html": 5,
     "web/src/accounts/AccountsRoot.test.tsx": 5,

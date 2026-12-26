@@ -206,6 +206,29 @@ def refusal_response(refusal: _Refusal, status_code: int) -> JSONResponse:
     return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
 
 
+def _internal_error_response(error: Exception) -> JSONResponse:
+    """A 500 that names what went wrong, in the refusal body's two fields.
+
+    An unhandled exception used to leave the service's own server-error page
+    with no reason, and the workbench could only say the service answered 500
+    and named no reason. The body is the same two fields every refusal uses,
+    so a caller reads one shape; the message carries the exception's type and
+    its first line, bounded, so the reader can act on it without a traceback.
+    """
+    detail = " ".join(str(error).split())
+    if len(detail) > 400:
+        detail = detail[:400] + "…"
+    return JSONResponse(
+        status_code=500,
+        content={
+            "reason": "internal_error",
+            "message": (
+                f"the service could not answer this request: {type(error).__name__}: {detail}"
+            ),
+        },
+    )
+
+
 def _enforce_guards(request: Request) -> None:
     """Apply the origin guard, the fetch-metadata rule, and then the session guard.
 
@@ -466,19 +489,30 @@ def _install_guards(app: FastAPI) -> None:
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         try:
-            _enforce_guards(request)
-        except GuardRefusedError as refusal:
-            logger.warning(
-                "request refused",
+            try:
+                _enforce_guards(request)
+            except GuardRefusedError as refusal:
+                logger.warning(
+                    "request refused",
+                    extra={
+                        "event": "request_refused",
+                        "reason": refusal.reason.value,
+                        "method": request.method,
+                        "path": request.url.path,
+                    },
+                )
+                return refusal_response(refusal, GUARD_STATUS_CODES[refusal.reason])
+            response = await call_next(request)
+        except Exception as error:
+            logger.exception(
+                "request failed",
                 extra={
-                    "event": "request_refused",
-                    "reason": refusal.reason.value,
+                    "event": "request_failed",
                     "method": request.method,
                     "path": request.url.path,
                 },
             )
-            return refusal_response(refusal, GUARD_STATUS_CODES[refusal.reason])
-        response = await call_next(request)
+            return _internal_error_response(error)
         # The path and the method only. The query string is left out on
         # purpose: it is the one place a client could put a secret, and a log
         # that records it would be a log holding a credential.

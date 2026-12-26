@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { APPROVAL_ID, FakeApi, FAKE_TOKEN, urlOf } from '../test/fakeApi'
-import { ApiFailure, ApiPathRefused, ApiRefusal, LabCairnClient } from './client'
+import { TEXT } from '../app/strings'
+import { ApiFailure, ApiPathRefused, ApiRefusal, LabCairnClient, describeError } from './client'
 import { forgetSessionToken, sessionToken } from './session'
 
 /**
@@ -193,6 +194,44 @@ describe('refusals', () => {
 
     expect(failure).toBeInstanceOf(ApiFailure)
     expect((failure as ApiFailure).status).toBe(500)
+  })
+
+  it('says a 500 with no reason in words a reader can act on', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response('not json', { status: 500, statusText: 'Server Error' })),
+      ),
+    )
+
+    const failure = await client.get('/task').catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(ApiFailure)
+    expect((failure as ApiFailure).message).toBe(TEXT.frame.serviceFailed(500))
+    expect(describeError(failure)).toEqual({
+      reason: null,
+      message: TEXT.frame.serviceFailed(500),
+    })
+  })
+
+  it('quotes the service’s own reason when a 500 names one', async () => {
+    const message = 'the service could not answer this request: OperationalError: no such column'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ reason: 'internal_error', message }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+      ),
+    )
+
+    const failure = await client.get('/task').catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(ApiRefusal)
+    expect(describeError(failure)).toEqual({ reason: 'internal_error', message })
   })
 })
 

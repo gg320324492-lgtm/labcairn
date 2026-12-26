@@ -22,6 +22,7 @@
 
 import { announceSessionExpired, SESSION_REASONS, signedInFetch } from '../accounts/client'
 import { ApiFailure, ApiRefusal } from '../api/client'
+import { TEXT } from '../app/strings'
 import type { ModelChoice } from '../models/contract'
 import type {
   AgentConfiguration,
@@ -175,7 +176,9 @@ async function answered(response: Response): Promise<Response> {
     }
     throw new ApiFailure(
       response.status,
-      `the service answered ${response.status} and named no reason`,
+      response.status === 500
+        ? TEXT.frame.serviceFailed(response.status)
+        : `the service answered ${response.status} and named no reason`,
       body,
     )
   }

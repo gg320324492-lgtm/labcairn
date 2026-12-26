@@ -383,6 +383,29 @@ def test_the_origin_check_covers_every_route(client: TestClient) -> None:
         assert response.json()["reason"] == GuardRefusal.ORIGIN_REFUSED.value
 
 
+def test_an_unhandled_failure_answers_500_with_a_reason(client: TestClient) -> None:
+    """A 500 names what went wrong instead of leaving the workbench to say "named no reason".
+
+    The workbench's banner used to read ``the service answered 500 and named
+    no reason`` because an unhandled exception left the server's own error
+    page with no JSON body. The guard middleware now answers in the refusal
+    body's two fields, with the exception's type and its first line, so the
+    reader is told what failed.
+    """
+
+    @client.app.get("/_test_boom")
+    def _boom() -> None:
+        raise RuntimeError("the store could not be read")
+
+    response = client.get("/_test_boom")
+
+    assert response.status_code == 500
+    payload = response.json()
+    assert payload["reason"] == "internal_error"
+    assert "RuntimeError" in payload["message"]
+    assert "the store could not be read" in payload["message"]
+
+
 def test_a_mutation_from_a_foreign_origin_is_refused_before_the_session_is_read(
     client: TestClient,
 ) -> None:

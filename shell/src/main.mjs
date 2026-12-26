@@ -37,7 +37,7 @@ import { app, Menu, dialog, ipcMain, nativeTheme, screen } from 'electron'
 
 import { aboutInfo, showAbout } from './about.mjs'
 import { classifyLaunchArguments, classifySecondInstanceArguments, refusalLine } from './command-line.mjs'
-import { resolveRunConfig } from './config.mjs'
+import { resolveLoadTarget, resolveRunConfig } from './config.mjs'
 import { createGuardIpc } from './live-guard.mjs'
 import {
   IMPORT_MANUSCRIPT_CHANNEL,
@@ -61,6 +61,7 @@ const state = {
   detail: '',
   refusals: [],
   dev: false,
+  serviceUrl: null,
   guard: 'not-run',
   theme: 'light',
   detachTheme: null,
@@ -221,17 +222,23 @@ async function boot() {
   })
   state.dev = config.dev
   state.workspace = config.workspace
+  state.serviceUrl = config.serviceUrl
   installGuardIpc()
   installImportIpc()
   installThemeIpc()
   installMenu()
 
-  const supervisor = new ServiceSupervisor({
-    command: config.cliPath,
-    cwd: path.dirname(config.workspace),
-    logPath: defaultLogPath(process.env),
-  })
-  state.supervisor = supervisor
+  // The hosted client loads the online service directly and starts no local
+  // child; the local-service mode keeps the supervisor it always had.
+  let supervisor = null
+  if (config.serviceUrl === null) {
+    supervisor = new ServiceSupervisor({
+      command: config.cliPath,
+      cwd: path.dirname(config.workspace),
+      logPath: defaultLogPath(process.env),
+    })
+    state.supervisor = supervisor
+  }
 
   const windowStatePath = path.join(app.getPath('userData'), WINDOW_STATE_FILE)
   const remembered = readWindowState(windowStatePath, { workAreas: workAreas() })
@@ -263,8 +270,11 @@ async function boot() {
     // The nudge is not a permission: the page asks, and this process decides
     // by the sender's origin — which is how the diagnostic page on about:blank
     // ends up as a *refused* sender rather than a page that can talk to the
-    // service. The token is never read here.
-    win.webContents.send('shell:run-guard')
+    // service. The token is never read here. The hosted client has no local
+    // service to probe, so the nudge is the local-service mode's.
+    if (state.serviceUrl === null) {
+      win.webContents.send('shell:run-guard')
+    }
     if (state.window !== null && !state.window.isDestroyed() && state.guard !== 'not-run') {
       state.window.webContents.send('shell:guard-verdict', { guard: state.guard })
     }
@@ -279,6 +289,24 @@ async function boot() {
     win.show()
   }
 
+  if (config.serviceUrl !== null) {
+    // The hosted client: the window loads the online service's own origin,
+    // where the accounts, organizations, projects and material live. No
+    // local child is started and no local workspace is named.
+    const target = resolveLoadTarget(config)
+    state.allowedOrigins = new Set([target.origin])
+    sendStatus('connected', '')
+    process.stdout.write(`service origin=${target.origin}\n`)
+    await win.loadURL(target.pageUrl)
+    win.show()
+    process.stdout.write(`loaded ${target.pageUrl}\n`)
+    return
+  }
+
+  if (supervisor === null) {
+    showDiagnostic('the local service supervisor was not created')
+    return
+  }
   let started
   try {
     started = await supervisor.start({
@@ -297,12 +325,13 @@ async function boot() {
   // dev switch makes (§4.2). Nothing here widens the service's own list:
   // this set is the shell's navigation guard, and the service's guard is
   // the service's.
-  state.allowedOrigins = new Set([starting.origin])
+  const target = resolveLoadTarget(config, starting)
+  state.allowedOrigins = new Set([target.origin])
   if (config.dev) {
     state.allowedOrigins.add(new URL(config.pageUrl).origin)
   }
 
-  const pageUrl = config.dev ? config.pageUrl : `${starting.origin}/`
+  const pageUrl = target.pageUrl
 
   // The child dying — after readiness or at any point — is a visible
   // disconnected state, never a silent respawn (§4.3's crash-after-ready row:

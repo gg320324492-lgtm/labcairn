@@ -486,7 +486,7 @@ export function Workbench(): JSX.Element {
           <TopBar
             tasks={reads.tasks}
             boundTaskId={boundTaskId}
-            openTitle={task?.title ?? null}
+            openTitle={task?.display_title ?? task?.title ?? null}
             openFact={openFact}
             plan={reads.plan.data}
             state={reads.state.data}

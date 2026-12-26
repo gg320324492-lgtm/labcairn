@@ -316,6 +316,11 @@
   color: inherit;
 }
 
+.figure-form select {
+  background: var(--labcairn-surface);
+  color: var(--labcairn-fg);
+}
+
 .figure-form textarea {
   min-height: 4.5rem;
   font-family: var(--labcairn-font-mono);

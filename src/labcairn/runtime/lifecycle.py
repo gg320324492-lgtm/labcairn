@@ -93,6 +93,14 @@ class Task(LabCairnModel):
     revision: StrictPosInt = 1
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    #: The name the task switcher shows, derived from the newest manuscript
+    #: version bound to this task; ``None`` when the task binds no version,
+    #: and the stored ``title`` is then the only name. It is a read-time
+    #: derivation, not a stored column: the manuscript's own content names
+    #: the task, and a stored copy would be a second place to keep in step.
+    display_title: str | None = None
+    #: Which title source produced :attr:`display_title`, or ``None``.
+    display_title_source: str | None = None
 
     def next_revision(self) -> int:
         """The revision number a revision *of this state* would carry."""

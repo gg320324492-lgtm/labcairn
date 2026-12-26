@@ -1,4 +1,5 @@
 {
+  "serviceUrl": "https://labcairn.mnb-lab.cn",
   "cliPath": "backend/labcairn/labcairn.exe",
   "workspace": "%APPDATA%\\@labcairn\\workspace"
 }

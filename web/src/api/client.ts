@@ -35,6 +35,7 @@
  * a React state, and React state is readable from the outside.
  */
 
+import { TEXT } from '../app/strings'
 import { API_BASE, apiUrl } from './base'
 import type { RefusalBody, SessionInfo } from './generated'
 import { API_PATHS } from './paths'
@@ -309,7 +310,9 @@ export class LabCairnClient {
     }
     throw new ApiFailure(
       response.status,
-      `the service answered ${response.status} ${response.statusText} for this request.`,
+      response.status === 500
+        ? TEXT.frame.serviceFailed(response.status)
+        : `the service answered ${response.status} ${response.statusText} for this request.`,
       payload,
     )
   }
