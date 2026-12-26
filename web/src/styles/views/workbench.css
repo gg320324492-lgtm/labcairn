@@ -94,8 +94,8 @@
   padding: var(--labcairn-space-2) var(--labcairn-space-3);
   border: var(--labcairn-border);
   border-radius: var(--labcairn-radius-sm);
-  background: transparent;
-  color: inherit;
+  background: var(--labcairn-surface);
+  color: var(--labcairn-fg);
 }
 
 /* The sentence that says which motion the page is running. */

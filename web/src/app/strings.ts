@@ -66,6 +66,7 @@ export const TEXT = {
     // (`docs/acceptance/interface-locality-copy-2026-12-10.md`).
     serviceUnanswered: '服务未应答：',
     serviceRefused: '服务拒绝了这次操作：',
+    serviceFailed: (status: number): string => `服务内部出错（HTTP ${status}），没有给出原因。`,
     renderReport: '渲染报告',
     renderingReport: '正在渲染…',
     readAgain:

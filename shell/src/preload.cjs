@@ -188,6 +188,12 @@ function renderStrip() {
   // with the guard grant. A product strip keeps the three elements in the
   // DOM (the state stays machine-readable) and never shows the address.
   //
+  // **A failed start is the exception.** The detail of a `failed` status is
+  // the shell's diagnostic — the service's own refusal, such as a migration
+  // that could not run or a port that was taken — and a product reader needs
+  // it to know why the service did not start. It is shown in the product
+  // strip; the address and the guard verdict stay the dev build's.
+  //
   // **A connected product shows no strip at all.** Once the service is up,
   // the workbench's own top bar says the state, and a second bar over the
   // window is the scaffold the owner asked to be removed. The strip is shown
@@ -207,12 +213,18 @@ function renderStrip() {
   const detail = strip.querySelector('[data-shell-detail]')
   const guard = strip.querySelector('[data-shell-guard]')
   label.textContent = words[currentStatus] ?? words.starting
-  detail.textContent = currentDev ? currentDetail : ''
+  // A failed start is the one product state whose detail the reader needs:
+  // the shell's diagnostic carries the service's own refusal (a migration
+  // that could not run, a port that was taken), and hiding it behind the dev
+  // switch left the reader with a bare "服务未能启动". The address and the
+  // guard verdict stay the dev build's.
+  const showDetail = currentDev || currentStatus === 'failed'
+  detail.textContent = showDetail ? currentDetail : ''
   guard.textContent = `会话守卫：${guardWords(currentGuard)}`
   guard.setAttribute('data-shell-guard', currentGuard)
   strip.setAttribute('data-shell-status', currentStatus)
   strip.setAttribute('data-shell-dev', currentDev ? 'true' : 'false')
-  detail.hidden = !currentDev
+  detail.hidden = !showDetail
   guard.hidden = !currentDev
   const quiet = currentStatus === 'connected'
   const hidden = !currentDev && quiet

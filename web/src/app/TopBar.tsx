@@ -237,7 +237,7 @@ function ManuscriptSwitcher({
               const taskId = task.task_id
               const isOpen = taskId !== undefined && taskId === boundTaskId
               return (
-                <li key={taskId ?? task.title}>
+                <li key={taskId ?? task.display_title ?? task.title}>
                   <button
                     type="button"
                     className="switcher__item"
@@ -250,7 +250,7 @@ function ManuscriptSwitcher({
                       }
                     }}
                   >
-                    <span className="switcher__item-name">{task.title}</span>
+                    <span className="switcher__item-name">{task.display_title ?? task.title}</span>
                     {isOpen && openFact !== null ? (
                       <span className="switcher__item-fact">{openFact}</span>
                     ) : null}

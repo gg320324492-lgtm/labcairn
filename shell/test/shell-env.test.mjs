@@ -11,9 +11,17 @@
  */
 
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 
-import { parseShellEnv, resolveShellEnvCliPath, resolveShellEnvWorkspace } from '../src/shell-env.mjs'
+import {
+  normalizeServiceUrl,
+  parseShellEnv,
+  resolveShellEnvCliPath,
+  resolveShellEnvWorkspace,
+} from '../src/shell-env.mjs'
 
 test('the template form parses: the frozen exe and workspace, both installation-relative', () => {
   // The template carried only the workspace while the backend's arrangement
@@ -240,4 +248,64 @@ test('a bare or malformed %APPDATA% value is not silently accepted as profile-re
     () => resolveShellEnvWorkspace('workspaces\\%APPDATA%', null, { APPDATA: appData }),
     /no resources directory is known/,
   )
+})
+
+// The hosted service: the desktop client's default is the online service
+// (owner, 2026-12-26), and `serviceUrl` names its origin. The parser accepts
+// an origin and refuses anything that is not one.
+
+test('a serviceUrl parses and normalizes to its origin', () => {
+  assert.deepEqual(
+    parseShellEnv(JSON.stringify({ serviceUrl: 'https://labcairn.mnb-lab.cn' })),
+    { serviceUrl: 'https://labcairn.mnb-lab.cn' },
+  )
+  assert.deepEqual(
+    parseShellEnv(JSON.stringify({ serviceUrl: 'https://labcairn.mnb-lab.cn/' })),
+    { serviceUrl: 'https://labcairn.mnb-lab.cn/' },
+  )
+  assert.equal(
+    normalizeServiceUrl('https://labcairn.mnb-lab.cn/'),
+    'https://labcairn.mnb-lab.cn',
+  )
+  // Loopback HTTP is the local synthetic hosted service a witness starts.
+  assert.equal(normalizeServiceUrl('http://127.0.0.1:8123'), 'http://127.0.0.1:8123')
+  assert.equal(normalizeServiceUrl('http://localhost:8123/'), 'http://localhost:8123')
+})
+
+test('a serviceUrl that is not an origin is a refusal', () => {
+  assert.throws(
+    () => parseShellEnv('{"serviceUrl":"http://labcairn.example.com"}'),
+    /must use https for a remote host/,
+  )
+  assert.throws(
+    () => parseShellEnv('{"serviceUrl":"https://labcairn.example.com/app"}'),
+    /must name an origin, not a path/,
+  )
+  assert.throws(
+    () => parseShellEnv('{"serviceUrl":"https://labcairn.example.com/?x=1"}'),
+    /must name an origin, not a query or fragment/,
+  )
+  assert.throws(
+    () => parseShellEnv('{"serviceUrl":"https://user:pass@labcairn.example.com"}'),
+    /must not carry credentials/,
+  )
+  assert.throws(
+    () => parseShellEnv('{"serviceUrl":"file:///C:/labcairn"}'),
+    /must be an http\(s\) URL/,
+  )
+  assert.throws(
+    () => parseShellEnv('{"serviceUrl":42}'),
+    /"serviceUrl" must be a URL string/,
+  )
+})
+
+test('the shipped template names the hosted service and still parses', () => {
+  const template = JSON.parse(
+    fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shell-env.template.json'), 'utf8'),
+  )
+  assert.equal(template.serviceUrl, 'https://labcairn.mnb-lab.cn')
+  const parsed = parseShellEnv(JSON.stringify(template))
+  assert.equal(parsed.serviceUrl, 'https://labcairn.mnb-lab.cn')
+  assert.equal(parsed.cliPath, 'backend/labcairn/labcairn.exe')
+  assert.equal(parsed.workspace, '%APPDATA%\\@labcairn\\workspace')
 })

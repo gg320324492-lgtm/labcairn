@@ -34,6 +34,7 @@ from labcairn.application import consent
 from labcairn.application.context import ApplicationContext, store_refusals
 from labcairn.application.models import Result
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.application.titles import newest_bound_version_id, title_for_version
 from labcairn.core.ids import SourceId
 from labcairn.db.repository import (
     StoredApprovalLedger,
@@ -167,6 +168,7 @@ def read_task_state(context: ApplicationContext) -> TaskState:
         artifacts = list_artifacts(context.store.session, context.task_id)
         approvals = list_approvals(context.store.session, context.task_id)
         seq = last_seq(context.store.session, context.task_id)
+        task = _with_display_title(context, task)
     return TaskState(
         task=task,
         runs=runs,
@@ -195,7 +197,25 @@ def list_tasks(context: ApplicationContext) -> tuple[Task, ...]:
         resource=area,
     )
     with store_refusals():
-        return store_list_tasks(context.store.session)
+        tasks = store_list_tasks(context.store.session)
+        return tuple(_with_display_title(context, task) for task in tasks)
+
+
+def _with_display_title(context: ApplicationContext, task: Task) -> Task:
+    """The task with the title its newest bound manuscript gives it.
+
+    A task bound to no manuscript version keeps its stored ``title`` and
+    carries no derived title; a task bound to one is named by that
+    manuscript's first paragraph, its version label or its file's name, in
+    the same order the home's project cards use.
+    """
+    version_id = newest_bound_version_id(context.store.session, task.bound_source_ids)
+    if version_id is None:
+        return task
+    title, title_source = title_for_version(context, version_id)
+    if title is None:
+        return task
+    return task.model_copy(update={"display_title": title, "display_title_source": title_source})
 
 
 def _unused_ledger(store: TaskStore) -> StoredApprovalLedger:

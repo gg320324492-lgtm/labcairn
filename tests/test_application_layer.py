@@ -361,6 +361,11 @@ _ALLOWED_STORE_READERS = frozenset(
         # round facts the home lists, and its own conversations. It reads
         # and writes only those rows; no material read passes through it.
         "labcairn.application.home",
+        # The one title derivation the home's project cards and the task
+        # switcher share: it reads the version, source and extracted-text
+        # rows to name a manuscript by its own first paragraph. It writes
+        # nothing, and it is the same read the home already made.
+        "labcairn.application.titles",
         # The skills library's application module and its table definition:
         # the skill rows, the three style-count tables and the round's
         # selection. They read and write only those rows; distillation asks

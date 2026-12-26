@@ -13,7 +13,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { parseShellEnv, resolveShellEnvCliPath, resolveShellEnvWorkspace } from './shell-env.mjs'
+import {
+  normalizeServiceUrl,
+  parseShellEnv,
+  resolveShellEnvCliPath,
+  resolveShellEnvWorkspace,
+} from './shell-env.mjs'
 
 /** The Vite origin the dev page is loaded from (§4.2). */
 export const DEV_PAGE_ORIGIN = 'http://127.0.0.1:5173'
@@ -76,7 +81,7 @@ function packagedShellEnvPath(resourcesDir, packaged) {
  * missing-variable error far from the cause.
  *
  * @param {string | null} shellEnvPath where the file would be
- * @returns {{ cliPath?: string, workspace?: string, read: boolean }}
+ * @returns {{ cliPath?: string, serviceUrl?: string, workspace?: string, read: boolean }}
  */
 function readPackagedShellEnv(shellEnvPath) {
   if (shellEnvPath === null) return { read: false }
@@ -97,10 +102,14 @@ function readPackagedShellEnv(shellEnvPath) {
  * @param env  the environment (pass `process.env` in main; a test passes its own)
  * @param packaged  whether this is a packaged build (Electron's `app.isPackaged`)
  * @param resourcesDir Electron's resources directory in a packaged build
- * @returns {{ dev: boolean, pageUrl: string | null, cliPath: string, workspace: string,
- *            staticDir: string | null, port: number | null }}
- *   `pageUrl` is null in packaged mode — the page is the service's own origin,
- *   which is only known once `ServiceStarting` has been read.
+ * @returns {{ dev: boolean, pageUrl: string | null, cliPath: string | null,
+ *            workspace: string | null, staticDir: string | null, port: number | null,
+ *            serviceUrl: string | null }}
+ *   `serviceUrl` is the hosted service origin the client loads directly, or
+ *   null for the local-service mode. In hosted mode `cliPath` and `workspace`
+ *   are optional and `pageUrl` is the hosted origin; in local packaged mode
+ *   `pageUrl` is null — the page is the service's own origin, which is only
+ *   known once `ServiceStarting` has been read.
  */
 export function resolveRunConfig(env, { packaged, resourcesDir = null }) {
   if (packaged && env.LABCAIRN_SHELL_DEV_URL) {
@@ -128,12 +137,33 @@ export function resolveRunConfig(env, { packaged, resourcesDir = null }) {
   // be installation-relative; the environment only accepts absolute paths.
   const fromFile = readPackagedShellEnv(packagedShellEnvPath(resourcesDir, packaged))
 
+  // The hosted service is the client's default when the package names one
+  // (the owner's 2026-12-26 direction: the desktop client is an always-online
+  // client, and the hosted deployment holds accounts, organizations and
+  // projects). The environment wins over the file, and an empty environment
+  // value turns the hosted default off for a local-service run.
+  const serviceUrlRaw =
+    env.LABCAIRN_SHELL_SERVICE_URL !== undefined
+      ? env.LABCAIRN_SHELL_SERVICE_URL
+      : fromFile.serviceUrl
+  let serviceUrl = null
+  if (serviceUrlRaw !== undefined && serviceUrlRaw !== null && serviceUrlRaw !== '') {
+    if (dev) {
+      throw new Error(
+        'LABCAIRN_SHELL_SERVICE_URL cannot be combined with LABCAIRN_SHELL_DEV=1: ' +
+          'the dev build loads the Vite origin and starts the local service.',
+      )
+    }
+    serviceUrl = normalizeServiceUrl(serviceUrlRaw)
+  }
+  const hosted = serviceUrl !== null
+
   const cliPath =
     requireAbsolute('LABCAIRN_SHELL_CLI', env.LABCAIRN_SHELL_CLI) ??
     (fromFile.cliPath !== undefined
       ? resolveShellEnvCliPath(fromFile.cliPath, resourcesDir)
       : null)
-  if (cliPath === null) {
+  if (!hosted && cliPath === null) {
     throw new Error(
       'LABCAIRN_SHELL_CLI must name the labcairn entry point by absolute path ' +
         `(in a dev checkout, the virtualenv's console script; in a packaged ` +
@@ -148,7 +178,7 @@ export function resolveRunConfig(env, { packaged, resourcesDir = null }) {
     (fromFile.workspace !== undefined
       ? resolveShellEnvWorkspace(fromFile.workspace, resourcesDir, env)
       : null)
-  if (workspace === null) {
+  if (!hosted && workspace === null) {
     throw new Error(
       'LABCAIRN_SHELL_WORKSPACE must name the workspace by absolute path ' +
         `(the environment, or ${SHELL_ENV_FILE}'s "workspace").`,
@@ -170,10 +200,37 @@ export function resolveRunConfig(env, { packaged, resourcesDir = null }) {
 
   return {
     dev,
-    pageUrl: dev ? devUrl : null,
+    pageUrl: dev ? devUrl : hosted ? `${serviceUrl}/` : null,
     cliPath,
     workspace,
     staticDir,
     port,
+    serviceUrl,
+  }
+}
+
+/**
+ * What the window loads, and which origin the navigation guard allows.
+ *
+ * The hosted client loads the configured service origin directly and starts
+ * no local service; the local client loads the origin the service reported
+ * (or the Vite origin in dev). Kept pure so a witness can assert the hosted
+ * and local decisions without a display.
+ */
+export function resolveLoadTarget(config, starting = null) {
+  if (config.serviceUrl !== null) {
+    return {
+      hosted: true,
+      origin: new URL(config.serviceUrl).origin,
+      pageUrl: config.pageUrl ?? `${config.serviceUrl}/`,
+    }
+  }
+  if (starting === null) {
+    throw new Error('the local service reported no origin to load')
+  }
+  return {
+    hosted: false,
+    origin: starting.origin,
+    pageUrl: config.dev ? config.pageUrl : `${starting.origin}/`,
   }
 }

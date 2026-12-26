@@ -49,8 +49,6 @@ approval ledger.
 from __future__ import annotations
 
 import os
-import re
-from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Final
 
@@ -61,21 +59,18 @@ from labcairn.application.models import Result
 from labcairn.application.refusal import chain_refused
 from labcairn.application.review import _require_project, read_review_opinions
 from labcairn.application.skill_library import SkillDetail, read_round_skill
+from labcairn.application.titles import TITLE_ABSENT, title_for_version
 from labcairn.application.trajectory import (
     ReviewRoundListed,
     list_paper_projects,
     list_review_rounds,
 )
 from labcairn.core.ids import new_id
-from labcairn.db.materials import current_texts
 from labcairn.db.models import (
     ConversationMessageRow,
     ConversationModelRegistrationRow,
     ConversationRow,
     PaperProjectRow,
-    PaperVersionRow,
-    SourceRow,
-    SourceTextRow,
 )
 from labcairn.papers.chain import ChainRefusal
 from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
@@ -83,17 +78,6 @@ from labcairn.providers.credentials import (
     DEFAULT_BASE_URLS,
     load_providers_config,
 )
-
-#: The closed vocabulary for :attr:`ProjectCard.title_source`.
-TITLE_FROM_CONTENT: Final[str] = "content_first_paragraph"
-TITLE_FROM_VERSION_LABEL: Final[str] = "version_label"
-TITLE_FROM_SOURCE_NAME: Final[str] = "source_display_name"
-TITLE_ABSENT: Final[str] = "none"
-
-#: The cap on a paragraph-derived title, in characters. A paragraph is not a
-#: title; the card shows the opening of one, with an ellipsis when it was cut,
-#: so a long opening does not become a wall of text on the card.
-_TITLE_MAX_CHARS: Final[int] = 120
 
 #: The one kind of project the home lists today. The card carries a slot for a
 #: second kind rather than deciding that "project" means "paper" for ever.
@@ -281,102 +265,6 @@ class AgentPrompt(Result):
 # --------------------------------------------------------------------------- #
 
 
-def _locator_number(value: int | None) -> int:
-    """A locator's numeric position; an absent one sorts before a numbered row.
-
-    The locator columns are nullable by schema, so a row may carry no page or
-    line number. That is a missing position, not a measured zero; the explicit
-    ``None`` test keeps the reading order total without folding an unknown
-    measurement into a number.
-    """
-    return 0 if value is None else value
-
-
-def _reading_order(row: SourceTextRow, index: int) -> tuple[int, ...]:
-    """Where one extracted text row stands in its material's reading order.
-
-    The locator kinds are different shapes, so each gets its own key. For a
-    DOCX the accepted view comes before the rejected one, a whole paragraph
-    before a span inside it, and the element path's indices give the
-    document order; the numeric indices are compared as numbers, because
-    ``w:p[10]`` sorts before ``w:p[2]`` as text.
-    """
-    if row.locator_kind == "docx":
-        path = tuple(int(part) for part in re.findall(r"\[(\d+)\]", row.docx_element_path or ""))
-        return (
-            0,
-            0 if row.docx_view == "accepted" else 1,
-            0 if row.docx_char_start is None else 1,
-            *path,
-            index,
-        )
-    if row.locator_kind == "pdf":
-        return (1, _locator_number(row.page), index)
-    if row.locator_kind == "text":
-        return (2, _locator_number(row.line_start), index)
-    if row.locator_kind == "pptx":
-        return (3, _locator_number(row.pptx_slide), _locator_number(row.pptx_position), index)
-    if row.locator_kind in {"csv", "xlsx"}:
-        return (4, _locator_number(row.row_number), index)
-    if row.locator_kind == "meeting":
-        return (5, _locator_number(row.meeting_record_index), index)
-    return (9, index)
-
-
-def _first_paragraph(rows: Sequence[SourceTextRow]) -> str | None:
-    """The first non-empty extracted paragraph, in reading order."""
-    candidates = [(index, row) for index, row in enumerate(rows) if (row.text or "").strip()]
-    if not candidates:
-        return None
-    _, first = min(candidates, key=lambda item: _reading_order(item[1], item[0]))
-    return first.text
-
-
-def _title_excerpt(text: str) -> str:
-    """One line of the opening text, capped so it reads as a title."""
-    collapsed = re.sub(r"\s+", " ", text).strip()
-    if len(collapsed) <= _TITLE_MAX_CHARS:
-        return collapsed
-    return collapsed[: _TITLE_MAX_CHARS - 1].rstrip() + "…"
-
-
-def _content_title(context: ApplicationContext, version_id: str) -> str | None:
-    """The opening paragraph of the version's extracted material, if any."""
-    session = context.store.session
-    version = session.get(PaperVersionRow, version_id)
-    if version is None:
-        return None
-    source = session.scalar(select(SourceRow).where(SourceRow.source_id == version.source_id))
-    if source is None:
-        return None
-    rows = current_texts(session, source_content_sha256=source.content_sha256)
-    first = _first_paragraph(rows)
-    if first is None or not first.strip():
-        return None
-    return _title_excerpt(first)
-
-
-def _title_for_version(context: ApplicationContext, version_id: str) -> tuple[str | None, str]:
-    """The material's first paragraph, then the version's label, then its
-    file's name, then nothing."""
-    session = context.store.session
-    version = session.get(PaperVersionRow, version_id)
-    if version is None:
-        return None, TITLE_ABSENT
-    content = _content_title(context, version_id)
-    if content:
-        return content, TITLE_FROM_CONTENT
-    label = (version.version_label_raw or "").strip()
-    if label:
-        return label, TITLE_FROM_VERSION_LABEL
-    display_name = session.scalar(
-        select(SourceRow.display_name).where(SourceRow.source_id == version.source_id)
-    )
-    if display_name and display_name.strip():
-        return display_name.strip(), TITLE_FROM_SOURCE_NAME
-    return None, TITLE_ABSENT
-
-
 def list_project_cards(
     context: ApplicationContext,
     *,
@@ -417,7 +305,7 @@ def list_project_cards(
         opinion_count = 0
         undecided_count = 0
         if round_ is not None:
-            title, title_source = _title_for_version(context, round_.version_id)
+            title, title_source = title_for_version(context, round_.version_id)
             opinions = read_review_opinions(
                 context,
                 project_id=round_.project_id,

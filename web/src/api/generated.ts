@@ -1392,6 +1392,8 @@ export type Task = {
   revision?: StrictPosInt
   created_at?: string
   updated_at?: string
+  display_title?: string | null
+  display_title_source?: string | null
 }
 
 export type TaskGoal = {

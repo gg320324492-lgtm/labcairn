@@ -89,6 +89,26 @@ samp {
 }
 
 /*
+ * The native select list.
+ *
+ * A select's popup is drawn by the browser, not laid out by the page, so it
+ * does not inherit the page's surface the way the closed control does. On
+ * Windows the list keeps a white background while the option text inherits
+ * the dark theme's light ink, and the choices become unreadable. The root
+ * already carries the page's scheme; the rule below carries it onto the
+ * control and names the popup's own surface and ink so every select's list
+ * is readable in both themes.
+ */
+select {
+  color-scheme: inherit;
+}
+
+select option {
+  background: var(--labcairn-surface);
+  color: var(--labcairn-fg);
+}
+
+/*
  * The reduced-motion contract.
  *
  * **The two paths stand down the same motion.** The media query below is

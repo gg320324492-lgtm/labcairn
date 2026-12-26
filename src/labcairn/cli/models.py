@@ -68,6 +68,7 @@ CLI_REFUSAL_INVALID_ARGUMENTS = "invalid_arguments"
 CLI_REFUSAL_NO_PROVIDER = "no_provider"
 CLI_REFUSAL_NO_TASK_SELECTED = "task_not_selected"
 CLI_REFUSAL_WORKSPACE_EXISTS = "workspace_exists"
+CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED = "workspace_migration_failed"
 CLI_REFUSAL_WORKSPACE_NOT_INITIALISED = "workspace_not_initialised"
 CLI_REFUSAL_WORKSPACE_UNUSABLE = "workspace_unusable"
 #: The supplied material could not all be read.
@@ -144,6 +145,7 @@ __all__ = [
     "CLI_REFUSAL_NO_PROVIDER",
     "CLI_REFUSAL_NO_TASK_SELECTED",
     "CLI_REFUSAL_WORKSPACE_EXISTS",
+    "CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED",
     "CLI_REFUSAL_WORKSPACE_NOT_INITIALISED",
     "CLI_REFUSAL_WORKSPACE_UNUSABLE",
     "ApiSessionFinding",

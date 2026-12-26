@@ -63,7 +63,7 @@
  * edited there, so its values are machine paths by construction.
  *
  * **Unknown fields are a refusal, not a silent drop.** `parseShellEnv`
- * rejects any field outside the two-name allowlist, and the refusal is
+ * rejects any field outside the allowlist, and the refusal is
  * deliberate: a mistyped field name (`"cliPath"` spelled `"clipath"`, or a
  * human-note field like the template's former `_comment`) would otherwise
  * be silently ignored, and a packaged run would start with the operator's
@@ -73,11 +73,65 @@
  * 2026-11-14: `shell-env.template.json` carrying a `_comment` field, if
  * renamed and used as-is, fails startup with `unknown field "_comment"`;
  * the comment was removed from the template the same day.
+ *
+ * **The hosted service is the third field.** `serviceUrl` names the online
+ * service the desktop client loads directly (the owner's 2026-12-26
+ * direction: the client is an always-online client like a chat app, and the
+ * hosted deployment is where accounts, organizations, projects and material
+ * live). When it is present the shell loads that origin and starts no local
+ * service; `cliPath` and `workspace` are then optional. The value is an
+ * origin — HTTPS for a remote host, HTTP only for loopback — and a path,
+ * query, fragment or credential in it is refused rather than guessed at.
  */
 
 import path from 'node:path'
 
-const ALLOWED_FIELDS = ['cliPath', 'workspace']
+const ALLOWED_FIELDS = ['cliPath', 'serviceUrl', 'workspace']
+
+/**
+ * Normalize a service URL to the origin the shell loads.
+ *
+ * **An origin, not a page.** The shell's navigation guard allows the origin
+ * it loaded, and the hosted web app routes itself; a URL with a path would
+ * make the allow-list depend on where the page happened to start. A remote
+ * host must be HTTPS; plain HTTP is accepted only for loopback, which is the
+ * local synthetic hosted service a witness starts.
+ */
+export function normalizeServiceUrl(value) {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error('serviceUrl must be a non-empty URL string')
+  }
+  let parsed
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new Error(`serviceUrl is not a URL: ${JSON.stringify(value)}`)
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`serviceUrl must be an http(s) URL; got ${parsed.protocol}`)
+  }
+  if (
+    parsed.protocol === 'http:' &&
+    parsed.hostname !== '127.0.0.1' &&
+    parsed.hostname !== 'localhost'
+  ) {
+    throw new Error(
+      'serviceUrl must use https for a remote host; http is allowed only for loopback',
+    )
+  }
+  if (parsed.username !== '' || parsed.password !== '') {
+    throw new Error('serviceUrl must not carry credentials')
+  }
+  if (parsed.pathname !== '/' && parsed.pathname !== '') {
+    throw new Error(`serviceUrl must name an origin, not a path: ${JSON.stringify(value)}`)
+  }
+  if (parsed.search !== '' || parsed.hash !== '') {
+    throw new Error(
+      `serviceUrl must name an origin, not a query or fragment: ${JSON.stringify(value)}`,
+    )
+  }
+  return parsed.origin
+}
 
 /** The expansion prefix the file's workspace form may name the profile directory by. */
 export const APPDATA_PREFIX = '%APPDATA%'
@@ -123,10 +177,11 @@ function isInstallationRelative(value) {
  * Parse and validate the contents of a `shell-env.json`.
  *
  * @param text  the file's text
- * @returns {{ cliPath?: string, workspace?: string }}
+ * @returns {{ cliPath?: string, serviceUrl?: string, workspace?: string }}
  *   only the fields present; `cliPath` is absolute or installation-relative
  *   (resolved by `resolveShellEnvCliPath`), `workspace` may be
- *   installation-relative (resolved by `resolveShellEnvWorkspace`).
+ *   installation-relative (resolved by `resolveShellEnvWorkspace`), and
+ *   `serviceUrl` is an origin (normalized by `normalizeServiceUrl`).
  */
 export function parseShellEnv(text) {
   let parsed
@@ -147,9 +202,19 @@ export function parseShellEnv(text) {
     }
     if (parsed[field] !== null && typeof parsed[field] !== 'string') {
       throw new Error(
-        `shell-env.json's "${field}" must be a path string or null; ` +
-          `got ${JSON.stringify(parsed[field])}.`,
+        field === 'serviceUrl'
+          ? `shell-env.json's "serviceUrl" must be a URL string or null; ` +
+              `got ${JSON.stringify(parsed[field])}.`
+          : `shell-env.json's "${field}" must be a path string or null; ` +
+              `got ${JSON.stringify(parsed[field])}.`,
       )
+    }
+    if (field === 'serviceUrl' && typeof parsed[field] === 'string' && parsed[field].length > 0) {
+      try {
+        normalizeServiceUrl(parsed[field])
+      } catch (error) {
+        throw new Error(`shell-env.json's "serviceUrl" is not usable: ${error.message}`)
+      }
     }
     if (field === 'cliPath' && typeof parsed[field] === 'string'
       && !isAbsolutePath(parsed[field]) && !isInstallationRelative(parsed[field])) {

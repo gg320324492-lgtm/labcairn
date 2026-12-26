@@ -717,6 +717,21 @@ test('a service that has stopped says so, in one quiet bar', () => {
   assert.equal(partOf(found, 'detail').textContent, '', 'the stop state printed the shell detail')
 })
 
+test('a failed start shows the service’s own reason in a product build', () => {
+  const document = makeDocument({ bodyExists: true, readyState: 'complete' })
+  const preload = runPreload(document)
+  const reason =
+    'the service did not start: it refused (workspace_migration_failed): ' +
+    'the workspace database could not be upgraded from revision 0042'
+  preload.emit('shell:status', { status: 'failed', detail: reason })
+  const found = stripIn(document)
+  assert.equal(found.strip.hidden, false, 'a failed start hid the strip')
+  assert.equal(partOf(found, 'label').textContent, '服务未能启动')
+  assert.equal(partOf(found, 'detail').textContent, reason)
+  assert.equal(partOf(found, 'detail').hidden, false, 'a failed product start hid the reason')
+  assert.equal(partOf(found, 'guard').hidden, true, 'a product build showed the guard verdict')
+})
+
 test('a development build keeps the address and the guard, and says so', () => {
   const document = makeDocument({ bodyExists: true, readyState: 'complete' })
   const preload = runPreload(document)

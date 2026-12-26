@@ -746,4 +746,41 @@ describe('the selected project', () => {
       screen.getByRole('button', { name: 'What the sediment record says about the winter' }),
     ).toBeInTheDocument()
   })
+
+  it('shows the derived display title instead of the stored placeholder', async () => {
+    const switching = new FakeApi()
+    const first: Task = {
+      ...switching.state.task.task,
+      title: 'pilot',
+      display_title: 'The first manuscript’s opening paragraph',
+      display_title_source: 'content_first_paragraph',
+    }
+    const other: Task = {
+      ...first,
+      task_id: OTHER_TASK_ID,
+      title: 'Pilot revision round 2 (desensitised copy pilot-paper-002)',
+      display_title: 'The second manuscript’s opening paragraph',
+    }
+    switching.state.task = { ...switching.state.task, task: first }
+    switching.state.tasks = [first, other]
+    switching.taskStates.set(OTHER_TASK_ID, { ...switching.state.task, task: other })
+    fake = switching
+    vi.stubGlobal('fetch', fake.fetch)
+    render(<App />)
+
+    const open = await screen.findByRole('button', {
+      name: 'The first manuscript’s opening paragraph',
+    })
+    expect(screen.queryByText('pilot')).toBeNull()
+    fireEvent.click(open)
+    const second = screen.getByRole('button', {
+      name: 'The second manuscript’s opening paragraph',
+    })
+    expect(screen.queryByText(/Pilot revision round 2/)).toBeNull()
+    fireEvent.click(second)
+
+    expect(
+      await screen.findByRole('button', { name: 'The second manuscript’s opening paragraph' }),
+    ).toBeInTheDocument()
+  })
 })

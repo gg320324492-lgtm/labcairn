@@ -426,6 +426,61 @@ def test_the_command_reports_the_service_it_started(
     assert token not in result.stdout
 
 
+def test_serve_upgrades_an_old_workspace_store_before_opening_it(
+    workspace: Path, task_id: str, port: int, served: list[tuple[str, int]]
+) -> None:
+    """A store stamped at an older revision is brought to head before the service opens it.
+
+    The desktop shell starts the service against a workspace the user already
+    has. A build that carries newer migrations than the store was stamped at
+    used to open the store and answer every read with a 500 naming no reason;
+    the command now upgrades the store first, and the service it builds sees
+    the schema this build expects.
+    """
+    from alembic import command as alembic_command
+
+    from labcairn.db.migrations import alembic_config, current_revision, head_revision
+
+    database_path = workspace / "labcairn.db"
+    alembic_command.downgrade(alembic_config(database_path), "0042")
+    assert current_revision(database_path) == "0042"
+
+    result = _invoke("--workspace", str(workspace), "serve", "--port", str(port), "--json")
+
+    assert result.exit_code == 0, result.output
+    assert current_revision(database_path) == head_revision()
+    assert served == [("127.0.0.1", port)]
+
+
+def test_serve_refuses_a_store_it_cannot_upgrade_and_says_why(
+    workspace: Path, task_id: str, port: int, served: list[tuple[str, int]]
+) -> None:
+    """A store that cannot be upgraded is refused with the path, the revisions and the fault.
+
+    The refusal is the CLI's own shape, not a traceback: the reader is told
+    which database could not be upgraded, from which revision to which, what
+    the failure was, and that the workspace's material was not changed.
+    """
+    from labcairn.db.migrations import head_revision
+
+    database_path = workspace / "labcairn.db"
+    for suffix in ("-wal", "-shm"):
+        sidecar = database_path.with_name(database_path.name + suffix)
+        if sidecar.exists():
+            sidecar.unlink()
+    database_path.write_bytes(b"this is not a database")
+
+    result = _invoke("--workspace", str(workspace), "serve", "--port", str(port), "--json")
+
+    assert result.exit_code == EXIT_REFUSED
+    payload = json.loads(result.stdout)
+    assert payload["reason"] == "workspace_migration_failed"
+    assert f"{database_path} could not be upgraded" in payload["message"]
+    assert f"to {head_revision()}" in payload["message"]
+    assert "The workspace's material was not changed." in payload["message"]
+    assert served == []
+
+
 def test_hosted_serve_uses_the_environment_without_a_local_workspace(
     tmp_path: Path,
     port: int,

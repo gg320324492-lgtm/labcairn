@@ -208,6 +208,10 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     # the named round, the agent configuration and the conversation
     # surface, all through the service and the session token.
     "test_home_api.py": ("integration", "api-auth"),
+    # The task switcher's display title, derived from the bound manuscript
+    # through the same reads the home's project cards use, and served on
+    # GET /tasks and GET /state as the task's own display_title.
+    "test_task_display_title.py": ("integration", "api-auth"),
     # The multi-project home's workspace read and write, and the project's
     # key into it. Hosted harness for the organization boundary, so it is
     # the API class like the home's own read.

@@ -323,7 +323,8 @@ scratch account, at a 1200 × 800 viewport scaled to fit the preview pane:
 - **What was captured.** Three screenshots: the home/workbench in dark,
   the same screen in light (after writing `data-theme` on the document
   root; dark was the app's default), and the settings overlay in light.
-- **Where they are.** `E:/labcairn-local/tmp/polish-shots/home-dark.jpg`,
+- **Where they are.** `E:/labcairn-local/tmp/polish-shots/home-dark.jpg` —
+  **that copy is not on disk** as of the 2026-12-26 external-path audit —
   `home-light.jpg` and `settings-light.jpg` — three 640 × 426 JPEGs outside
   the repository.
 - **What they show.** The token palette in both themes (surfaces, ink, the
