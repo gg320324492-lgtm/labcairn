@@ -147,6 +147,7 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
     "notice-scope.test.mjs": 8,
     "packaging-config.test.mjs": 19,
     "preload-mount.test.mjs": 13,
+    "service-refusal.test.mjs": 3,
     "shell-tree-terms.test.mjs": 7,
     "theme.test.mjs": 6,
     "web-tree-terms.test.mjs": 7,
@@ -162,7 +163,7 @@ SHELL_CASE_FLOORS: Final[dict[str, int]] = {
 #: native-surface commit of the same day, which added five witness files
 #: (`menu`, `about`, `theme`, `window-state`, `window-options`), the theme case
 #: in `preload-mount`, and the correction of `drain-witness`'s floor.
-CASE_FLOORS_MEASURED_AT: Final[str] = "76a8f8f89069bc6bc14c193da3d091a151a90ae0"
+CASE_FLOORS_MEASURED_AT: Final[str] = "0bd96557f12634f604695cff814f28f7389d93e2"
 
 
 # --------------------------------------------------------------------------
