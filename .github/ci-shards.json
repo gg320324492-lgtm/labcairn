@@ -1,5 +1,5 @@
 {
-  "measured_at": "0bd96557f12634f604695cff814f28f7389d93e2",
+  "measured_at": "478de6fb50742181e94b515147824fb5d0a83c9c",
   "shards": {
     "ubuntu-latest": [
       [
@@ -1217,7 +1217,7 @@
     }
   },
   "previous": {
-    "measured_at": "0bd96557",
+    "measured_at": "0bd96557f12634f604695cff814f28f7389d93e2",
     "costs": {
       "ubuntu-latest": {
         "test_access_grant_schema.py": 0.59,
