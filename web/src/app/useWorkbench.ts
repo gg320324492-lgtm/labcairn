@@ -2,15 +2,19 @@
  * Reading the task, and drawing it.
  *
  * **The workbench holds no state of its own.** Every fact it shows is the
- * API's answer, and the answer is read again on every render rather than
- * being the page's own copy. That is what makes the web refresh rule true
- * rather than asserted: after a reload the screen shows the database's
- * state, because there was no cached copy to show instead.
+ * API's answer, held verbatim between reads rather than being the page's own
+ * copy. That is what makes the web refresh rule true rather than asserted:
+ * after a reload the screen shows the database's state, because there was no
+ * cached copy to show instead.
  *
- * The read is therefore scheduled by the render and not by a dependency
- * list. A hook that fetched once and kept the result would be a cached copy,
- * and a cached copy is a second source of truth about the task — the one that
- * a change to the API would not reach.
+ * **The read is scheduled by the cycle, not by the render.** A render or a
+ * keystroke does not read; the event stream and the explicit actions ask the
+ * workbench to read again by turning `readCycle`. A hook that fetched once
+ * and kept the result would be a cached copy, and a cached copy is a second
+ * source of truth about the task — the one that a change to the API would
+ * not reach. The cycle is what invalidates the held answer, so the screen
+ * still shows the service's state after a write or an event, without a read
+ * on every render.
  *
  * **What is held between renders is the API's own answer.** React has to
  * hold it somewhere for the screen to show it, and it is held verbatim:
@@ -30,9 +34,9 @@
  * panels hold their own answers, because their questions carry parameters
  * this batch does not — an issue key, a project, a rule to settle. They take
  * the **cycle**: a number that turns when the workbench is asked to read
- * again and when its answer changes. So a record written elsewhere appears
- * when the workbench reads again, rather than the panel holding a memory of
- * the service that the service has already moved past.
+ * again. So a record written elsewhere appears when the workbench reads
+ * again, rather than the panel holding a memory of the service that the
+ * service has already moved past.
  */
 
 import { useCallback, useEffect, useState } from 'react'
@@ -100,21 +104,22 @@ export interface Workbench {
   /**
    * Read the task again.
    *
-   * Called after something has changed. The read happens on the next render,
-   * so what the screen shows afterwards is the database's state and not the
+   * Called after something has changed — an explicit action or a new event
+   * on the stream. The cycle turns, the read effect runs once for it, and
+   * what the screen shows afterwards is the database's state and not the
    * page's guess at it.
    */
   readonly readAgain: () => void
   /**
-   * A number that turns when the workbench reads again.
+   * A number that turns when the workbench is asked to read again.
    *
    * **The panels that read for themselves join the cycle through this.** A
    * panel that holds its own answer — the mentor's panels do, because their
    * questions carry parameters the batch does not — would otherwise draw a
    * memory of the service that a write elsewhere had already moved on from.
-   * The number turns when the workbench is asked to read again, and when its
-   * answer changes, so a panel that takes it reads again with the workbench
-   * and never holds an answer the service has already moved past.
+   * The number turns when the workbench is asked to read again, so a panel
+   * that takes it reads again with the workbench and never holds an answer
+   * the service has already moved past.
    */
   readonly readCycle: number
 }
@@ -233,21 +238,17 @@ export function useWorkbench(client: LabCairnClient): Workbench {
       if (!live) {
         return
       }
-      // Only a change is a render. Without this the read would be its own
-      // reason to render, and the page would read the task for ever. The
-      // cycle turns with the answer, so the panels that read for themselves
-      // turn with it too.
+      // Only a change is a render. The cycle is not turned by the answer:
+      // it is turned by whoever asked for the read, so one request to read
+      // again is one batch and a render or keystroke is none.
       setState((previous) =>
-        sameReads(previous.reads, next) ? previous : { reads: next, cycle: previous.cycle + 1 },
+        sameReads(previous.reads, next) ? previous : { reads: next, cycle: previous.cycle },
       )
     })
     return () => {
       live = false
     }
-    // No dependency list on purpose: the read is scheduled by the render,
-    // not by a change in the inputs. A list here would make the last answer
-    // a cached copy, and a cached copy is a second source of truth.
-  })
+  }, [client, state.cycle])
 
   return { reads: state.reads, readAgain, readCycle: state.cycle }
 }

@@ -270,14 +270,22 @@ def _material_of(context: ApplicationContext, version_id: str) -> CanonicalPath:
     return context.resource_for(relative_path)
 
 
-def _read_material(context: ApplicationContext, version_id: str) -> bytes:
+def _read_material(
+    context: ApplicationContext,
+    version_id: str,
+    *,
+    resource: CanonicalPath | None = None,
+) -> bytes:
     """The bytes of the manuscript a version was made from.
 
     **And the bytes are checked against the version's own hash.** The
     version names a manuscript, and a manuscript whose bytes have changed
-    under the name is not the one the coordinates would name.
+    under the name is not the one the coordinates would name. A caller that
+    already resolved the resource passes it so the same path is not
+    canonicalised twice.
     """
-    resource = _material_of(context, version_id)
+    if resource is None:
+        resource = _material_of(context, version_id)
     try:
         size = resource.real_path.stat().st_size
     except OSError as error:

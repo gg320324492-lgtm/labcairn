@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
@@ -124,18 +124,28 @@ describe('the version-selection surface', () => {
   })
 
   it('shows the newest revision the service lists, after the service adds one', async () => {
-    const { rerender } = render(<App />)
+    render(<App />)
     const panel = await theVersionPanel()
     expect(within(panel).getByTitle('Revision 1: reports/report.html')).toBeInTheDocument()
 
-    // A second render lands while this page is open: the reads happen again
-    // on the next render, so the panel shows the revision the service now
-    // lists rather than a choice this page remembered.
+    // An explicit action asks the workbench to read again; a render alone no
+    // longer does. The panel then shows the revision the service now lists
+    // rather than a choice this page remembered.
     fake.state.artifacts.push(secondRevision())
-    rerender(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.sheet.tabs.approvals }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Grant' }))
+    await waitFor(() => {
+      expect(
+        fake.requests.filter(
+          (request) => request.method === 'POST' && request.url.endsWith('/grant'),
+        ),
+      ).toHaveLength(1)
+    })
 
     const again = await theVersionPanel()
-    expect(within(again).getByTitle('Revision 2: reports/v2/report.html')).toBeInTheDocument()
+    expect(
+      await within(again).findByTitle('Revision 2: reports/v2/report.html'),
+    ).toBeInTheDocument()
   })
 
   it('says so plainly when the task has produced no report', async () => {

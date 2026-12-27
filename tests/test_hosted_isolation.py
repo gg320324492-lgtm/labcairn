@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import sqlite3
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -30,6 +33,39 @@ def test_each_organization_reads_only_its_own_projects(hosted: HostedHarness) ->
     assert _ids(hosted.get("/projects", hosted.second.session), "project_id") == {
         hosted.second.project_id
     }
+
+
+def test_a_hosted_read_does_not_wait_for_a_writer(hosted: HostedHarness) -> None:
+    """A hosted GET reads the tenant file on the read-only engine, not the write lock."""
+    path = hosted.stores.store_path(hosted.first.organization_id)
+    locked = threading.Event()
+    release = threading.Event()
+
+    def hold() -> None:
+        holder = sqlite3.connect(str(path), timeout=5.0, isolation_level=None)
+        try:
+            holder.execute("BEGIN IMMEDIATE")
+            locked.set()
+            release.wait(5.0)
+            holder.rollback()
+        finally:
+            holder.close()
+
+    thread = threading.Thread(target=hold)
+    thread.start()
+    try:
+        assert locked.wait(5.0), "the holder did not take the tenant write lock"
+        started = time.perf_counter()
+        response = hosted.get("/projects", hosted.first.session)
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        assert response.status_code == 200, response.text
+        assert elapsed_ms < 100.0, (
+            f"the hosted GET waited {elapsed_ms:.1f} ms behind a tenant writer; "
+            "a read must not wait for SQLite's write lock"
+        )
+    finally:
+        release.set()
+        thread.join(timeout=5.0)
 
 
 def test_each_organization_reads_only_its_own_conversations(hosted: HostedHarness) -> None:
@@ -242,9 +278,15 @@ def test_a_tenant_setup_failure_closes_the_request_session(
 
     opened: list[TaskStore] = []
     original = hosted.stores.store
+    original_read = hosted.stores.read_store
 
     def recorded(organization_id: str) -> TaskStore:
         store = original(organization_id)
+        opened.append(store)
+        return store
+
+    def recorded_read(organization_id: str) -> TaskStore:
+        store = original_read(organization_id)
         opened.append(store)
         return store
 
@@ -253,6 +295,7 @@ def test_a_tenant_setup_failure_closes_the_request_session(
         raise HostedStoreError("hosted_policy_invalid", "invalid policy")
 
     monkeypatch.setattr(hosted.stores, "store", recorded)
+    monkeypatch.setattr(hosted.stores, "read_store", recorded_read)
     monkeypatch.setattr("labcairn.api.request_context.hosted_policy", invalid_policy)
     response = hosted.get("/projects", hosted.first.session)
     assert response.status_code == 403

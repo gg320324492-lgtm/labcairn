@@ -22,6 +22,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 
+import { forgetSessionToken } from '../api/session'
 import { AccountError, accounts, onSessionExpired } from './client'
 import { AccountScreen, tabFromHash } from './AccountScreen'
 import { JoinRefusedSheet, RecoverySheet, SignInSheet, SignUpSheet } from './AuthSheets'
@@ -374,6 +375,9 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
   }, [booting, account, view, accountRoute])
 
   const signedIn = useCallback((next: Account) => {
+    // A new account may be a different organization; the service token and
+    // the session path are read again for it rather than reused.
+    forgetSessionToken()
     accountRef.current = next
     setAccount(next)
     setExpired('no')
@@ -396,6 +400,7 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
     } catch {
       // The session may already be gone; forgetting it here is still right.
     }
+    forgetSessionToken()
     accountRef.current = null
     setAccount(null)
     setExpired('no')

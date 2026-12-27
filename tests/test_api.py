@@ -1087,6 +1087,75 @@ def test_the_service_serves_the_workbench_from_the_same_origin(
         assert wired.get("/task", headers={"Origin": FOREIGN_ORIGIN}).status_code == 403
 
 
+def test_hashed_assets_are_immutable_and_compressed_and_html_revalidates(
+    tmp_path: Path, context: ApplicationContext
+) -> None:
+    """Hashed assets are immutable and gzipped; index.html revalidates."""
+    dist = tmp_path / "dist"
+    assets = dist / "assets"
+    assets.mkdir(parents=True)
+    script = "console.log('" + "x" * 2000 + "');\n"
+    (assets / "index-abc12345.js").write_bytes(script.encode("utf-8"))
+    index_html = "<!doctype html><title>workbench</title><!-- " + "x" * 300 + " -->"
+    (dist / "index.html").write_bytes(index_html.encode("utf-8"))
+    with TestClient(create_app(context, static_dir=dist)) as wired:
+        identity = wired.get("/assets/index-abc12345.js", headers={"Accept-Encoding": "identity"})
+        assert identity.status_code == 200
+        assert identity.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert identity.headers.get("content-encoding") is None
+        assert identity.headers["vary"] == "Accept-Encoding"
+        assert identity.content == script.encode("utf-8")
+
+        compressed = wired.get("/assets/index-abc12345.js", headers={"Accept-Encoding": "gzip"})
+        assert compressed.status_code == 200
+        assert compressed.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert compressed.headers["content-encoding"] == "gzip"
+        assert compressed.headers["vary"] == "Accept-Encoding"
+        assert compressed.headers["etag"].endswith('-gzip"')
+        assert compressed.headers["etag"] != identity.headers["etag"]
+        assert compressed.content == script.encode("utf-8")
+        assert int(compressed.headers["content-length"]) < len(identity.content)
+
+        conditional = wired.get(
+            "/assets/index-abc12345.js",
+            headers={"Accept-Encoding": "gzip", "If-None-Match": compressed.headers["etag"]},
+        )
+        assert conditional.status_code == 304
+        assert conditional.content == b""
+        assert conditional.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert conditional.headers["vary"] == "Accept-Encoding"
+        assert conditional.headers["etag"] == compressed.headers["etag"]
+
+        conditional_identity = wired.get(
+            "/assets/index-abc12345.js",
+            headers={"Accept-Encoding": "identity", "If-None-Match": identity.headers["etag"]},
+        )
+        assert conditional_identity.status_code == 304
+
+        index_identity = wired.get("/", headers={"Accept-Encoding": "identity"})
+        assert index_identity.status_code == 200
+        assert index_identity.headers["cache-control"] == "no-cache"
+        assert index_identity.headers.get("content-encoding") is None
+        index_gzip = wired.get("/", headers={"Accept-Encoding": "gzip"})
+        assert index_gzip.status_code == 200
+        assert index_gzip.headers["cache-control"] == "no-cache"
+        assert index_gzip.headers["content-encoding"] == "gzip"
+        assert index_gzip.content == index_identity.content
+        index_conditional = wired.get(
+            "/", headers={"Accept-Encoding": "gzip", "If-None-Match": index_gzip.headers["etag"]}
+        )
+        assert index_conditional.status_code == 304
+        assert index_conditional.headers["cache-control"] == "no-cache"
+
+        ranged = wired.get(
+            "/assets/index-abc12345.js",
+            headers={"Accept-Encoding": "gzip", "Range": "bytes=0-9"},
+        )
+        assert ranged.status_code == 206
+        assert ranged.headers.get("content-encoding") is None
+        assert ranged.content == script.encode("utf-8")[:10]
+
+
 def test_the_task_response_is_the_layer_s_own_value(
     client: TestClient, context: ApplicationContext, token: str
 ) -> None:

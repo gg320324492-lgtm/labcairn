@@ -36,6 +36,9 @@ import dataclasses
 import hashlib
 import json
 import re
+import sqlite3
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -357,6 +360,57 @@ def _run_real(
 # --------------------------------------------------------------------------- #
 # end to end: opinion → request → suggestion → read back
 # --------------------------------------------------------------------------- #
+
+
+def test_a_slow_suggestion_transport_does_not_hold_the_write_lock(
+    commented: BindingFixture, client: tuple[TestClient, str], env: StoreEnv
+) -> None:
+    """A suggestion run releases the write lock before its transport blocks."""
+    wired, _token = client
+    warm = wired.get("/task")
+    assert warm.status_code == 200, warm.text
+
+    entered = threading.Event()
+    release = threading.Event()
+
+    class SlowTransport(CapturingTransport):
+        def send(self, request: ModelRequest) -> str:
+            entered.set()
+            release.wait(10.0)
+            return super().send(request)
+
+    transport = SlowTransport()
+    outcome: dict[str, object] = {}
+
+    def run() -> None:
+        try:
+            outcome["run"] = _run_real(commented, transport, run_id="run-slow-lock")
+        except BaseException as error:
+            outcome["error"] = f"{type(error).__name__}: {error}"
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    try:
+        assert entered.wait(10.0), "the suggestion transport was not reached"
+        probe = sqlite3.connect(str(env.db_path), timeout=0.25, isolation_level=None)
+        try:
+            probe.execute("BEGIN IMMEDIATE")
+            probe.rollback()
+        finally:
+            probe.close()
+        started = time.perf_counter()
+        response = wired.get("/task")
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        assert response.status_code == 200, response.text
+        assert elapsed_ms < 100.0, (
+            f"GET /task waited {elapsed_ms:.1f} ms while a suggestion transport was "
+            "blocked; the write lock must be released before the transport is called"
+        )
+    finally:
+        release.set()
+        thread.join(timeout=15.0)
+    assert "error" not in outcome, outcome.get("error")
+    assert outcome.get("run") is not None
 
 
 def test_a_substitute_run_records_suggestions_the_workbench_reads(

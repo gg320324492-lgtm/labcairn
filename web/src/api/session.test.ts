@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetSessionToken, holdSessionToken, sessionToken } from './session'
+import {
+  forgetSessionToken,
+  holdSessionPath,
+  holdSessionToken,
+  sessionPathValue,
+  sessionToken,
+} from './session'
 
 /**
  * The token holder.
@@ -23,6 +29,18 @@ describe('the session token', () => {
 
     forgetSessionToken()
     expect(sessionToken()).toBeNull()
+  })
+
+  it('holds the session path with the token and forgets both', () => {
+    expect(sessionPathValue()).toBeNull()
+
+    holdSessionToken('a-token')
+    holdSessionPath('/tmp/session-token')
+    expect(sessionPathValue()).toBe('/tmp/session-token')
+
+    forgetSessionToken()
+    expect(sessionToken()).toBeNull()
+    expect(sessionPathValue()).toBeNull()
   })
 
   it("is not in the browser's storage", () => {

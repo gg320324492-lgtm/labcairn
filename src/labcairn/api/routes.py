@@ -1102,19 +1102,17 @@ def get_event_stream(
 
         **The stream opens a session when it starts and closes it when it
         ends**, and it holds a transaction only while it is reading. The
-        store's engine opens every transaction with ``BEGIN IMMEDIATE``, so a
-        session that is still in a transaction holds SQLite's *write* lock —
-        and a stream that held it between its polls would refuse every other
-        request in the service, for as long as the client stayed connected.
-        So each poll ends its transaction before the next one begins, and the
-        lock is let go between them.
+        session is on the read-only engine, so its deferred transaction takes
+        a snapshot and never claims SQLite's write lock; each poll still ends
+        its transaction before the next one begins, so the snapshot is
+        released and the next poll sees commits made since.
 
         The session is the stream's own and not the request's: the request's
         session belongs to the request, and the stream's session to the
         stream. Each is closed by whoever opened it, at the moment that
         thing ended.
         """
-        session = context.store.fork().session
+        session = context.store.fork_readonly().session
         try:
             cursor = after_seq
             while True:
@@ -1122,8 +1120,8 @@ def get_event_stream(
                     session,
                     EventStreamRequest(task_id=context.task_id, after_seq=cursor, limit=limit),
                 )
-                # The read is over; let the write lock go before the next poll
-                # and before the frame is sent.
+                # The read is over; end the snapshot before the next poll and
+                # before the frame is sent.
                 session.rollback()
                 if page.events:
                     cursor = page.next_after_seq

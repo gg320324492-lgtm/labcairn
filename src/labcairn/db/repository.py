@@ -34,6 +34,7 @@ than a convention someone might follow loosely.
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -67,7 +68,7 @@ from labcairn.db.models import (
     VersionEdgeRejectionRow,
     VersionEdgeRow,
 )
-from labcairn.db.session import create_session_factory
+from labcairn.db.session import create_db_engine, create_session_factory
 from labcairn.papers.versions import (
     PaperProject,
     PaperRefusal,
@@ -307,12 +308,22 @@ class TaskStore:
     object, owns the transaction; :meth:`unit` scopes exactly one.
     """
 
-    def __init__(self, session: Session, *, clock: Clock = utc_now) -> None:
+    def __init__(self, session: Session, *, clock: Clock = utc_now, readonly: bool = False) -> None:
         self._session = session
         self._clock = clock
+        #: Whether this store's session is bound to a read-only engine. A fork
+        #: of a read-only store stays on that engine rather than building a
+        #: second read-only engine the owner would not dispose.
+        self._readonly = readonly
         #: The factory :meth:`fork` opens its own sessions from. Built on
         #: demand, because a store that is never forked never needs one.
         self._sessions: sessionmaker[Session] | None = None
+        #: The read-only engine :meth:`fork_readonly` opens its sessions from,
+        #: and the lock that builds it once. The engine is shared by the forks;
+        #: the sessions are not.
+        self._readonly_lock = threading.Lock()
+        self._readonly_engine: Engine | None = None
+        self._readonly_sessions: sessionmaker[Session] | None = None
 
     @property
     def session(self) -> Session:
@@ -367,7 +378,69 @@ class TaskStore:
             )
         if self._sessions is None:
             self._sessions = create_session_factory(bind)
-        return TaskStore(self._sessions(), clock=self._clock)
+        return TaskStore(self._sessions(), clock=self._clock, readonly=self._readonly)
+
+    def fork_readonly(self) -> TaskStore:
+        """A store on a session of its own on a read-only engine over the same database.
+
+        **A read must not take SQLite's write lock.** The write engine opens
+        every transaction with ``BEGIN IMMEDIATE`` (ADR-0003 C3), reads
+        included, so a read queued behind any open writer and failed with
+        ``database is locked`` once the busy timeout ran out. The read-only
+        engine built here begins deferred and carries ``PRAGMA query_only=ON``
+        on every connection, so a read takes a snapshot instead of the write
+        lock and a write on this store is refused by SQLite rather than
+        silently becoming a writer.
+
+        The engine is built once per store and shared by its forks; the
+        sessions are not shared, for the reason :meth:`fork` gives.
+        :meth:`dispose_readonly` closes the pooled connections when the surface
+        that owns the store ends.
+
+        :raises StoreError: this store's session is bound to a connection
+            rather than to an engine, or the database is in-memory and so
+            cannot be opened by a second engine as the same database.
+        """
+        if self._readonly:
+            return self.fork()
+        bind = self._session.get_bind()
+        if not isinstance(bind, Engine):
+            raise StoreError(
+                "this store's session is bound to a connection rather than to an "
+                "engine, so it cannot open a read-only session of its own: a "
+                "connection belongs to one session, and two sessions sharing one "
+                "are one session wearing two hats."
+            )
+        if bind.url.get_backend_name() == "sqlite" and bind.url.database in (
+            None,
+            "",
+            ":memory:",
+        ):
+            raise StoreError(
+                "a read-only fork needs a file-backed SQLite store: an in-memory "
+                "database is one connection, and a second engine would open a "
+                "different database rather than the same one."
+            )
+        with self._readonly_lock:
+            if self._readonly_sessions is None:
+                self._readonly_engine = create_db_engine(str(bind.url), readonly=True)
+                self._readonly_sessions = create_session_factory(self._readonly_engine)
+            factory = self._readonly_sessions
+        return TaskStore(factory(), clock=self._clock, readonly=True)
+
+    def dispose_readonly(self) -> None:
+        """Close the read-only engine's pooled connections, if one was built.
+
+        The engine is not permanently disabled: a later :meth:`fork_readonly`
+        builds a new one. Disposing on a surface's shutdown is what keeps a
+        test's temporary database file from staying open on Windows.
+        """
+        with self._readonly_lock:
+            engine = self._readonly_engine
+            self._readonly_engine = None
+            self._readonly_sessions = None
+        if engine is not None:
+            engine.dispose()
 
     @contextmanager
     def unit(self, task_id: TaskId) -> Iterator[UnitOfWork]:

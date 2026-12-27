@@ -160,8 +160,29 @@ __all__ = [
     "TASK_AREA_KEY",
     "TASK_AREA_ROOT",
     "ApplicationContext",
+    "end_transaction",
     "store_refusals",
 ]
+
+
+def end_transaction(context: ApplicationContext) -> None:
+    """End the context's open transaction, if it has one, without writing.
+
+    A read on the write engine opens a transaction with ``BEGIN IMMEDIATE``
+    and holds SQLite's write lock until it ends. An operation that is about
+    to wait on something outside the database — a model call, a transport, a
+    retry sleep — calls this first so the lock is not held across the wait.
+    ``commit()`` on a read-only transaction releases the lock without
+    writing; when there is no transaction it is a no-op. The accounts store
+    is ended too when it is a different session, because a hosted request
+    reads author names through it.
+    """
+    stores = [context.store]
+    if context.accounts is not None and context.accounts is not context.store:
+        stores.append(context.accounts)
+    for store in stores:
+        if store.session.in_transaction():
+            store.session.commit()
 
 
 @contextmanager

@@ -58,12 +58,27 @@ def account_context(request: Request) -> Iterator[ApplicationContext]:
         resolved.store.session.close()
 
 
+#: GET routes that record a stage as part of their action. They are mutations
+#: wearing GET's method — ``GET /review/deliverables`` records the export stage
+#: row the plan reads — so they keep the write engine; every other GET/HEAD is
+#: read-only.
+_WRITING_GET_PATHS = frozenset({"/review/deliverables"})
+
+
 def context(request: Request) -> Iterator[ApplicationContext]:
-    """The context this request is about, on a session the request owns."""
+    """The context this request is about, on a session the request owns.
+
+    A read (``GET`` or ``HEAD``) gets a read-only store: its engine begins
+    deferred transactions and carries ``PRAGMA query_only=ON``, so the read
+    takes a snapshot instead of SQLite's write lock and a write on the read
+    path is refused by SQLite rather than silently becoming a writer. A
+    mutating request keeps the write engine and its ``BEGIN IMMEDIATE``.
+    """
     base = cast(ApplicationContext, request.app.state.context)
     configuration = cast(NetworkingConfiguration, getattr(request.app.state, "networking", None))
+    readonly = request.method in ("GET", "HEAD") and request.url.path not in _WRITING_GET_PATHS
     if configuration is None or not configuration.hosted:
-        yield from _forked(base)
+        yield from _forked(base, readonly=readonly)
         return
 
     # The tenant store is a different file from the accounts authority, and
@@ -71,8 +86,10 @@ def context(request: Request) -> Iterator[ApplicationContext]:
     # context carries a read session on the accounts store beside its own.
     # Authentication gets a session of its own, closed before the tenant
     # store opens; both are closed in the ``finally`` below, a refused
-    # request included.
-    accounts = base.store.fork()
+    # request included. Authentication records the session's last-seen time,
+    # so it keeps the write engine even on a read request; the accounts
+    # session the layer reads through is read-only on a read request.
+    accounts = base.store.fork_readonly() if readonly else base.store.fork()
     account_store = base.store.fork()
     try:
         try:
@@ -90,14 +107,17 @@ def context(request: Request) -> Iterator[ApplicationContext]:
         request.state.tenant_organization_id = identity.organization_id
 
         stores = cast(HostedStores, request.app.state.hosted_stores)
-        forked = stores.store(identity.organization_id)
-        try:
+        if readonly and stores.has_organization(identity.organization_id):
+            forked = stores.read_store(identity.organization_id)
+        else:
+            forked = stores.store(identity.organization_id)
             stores.ensure_organization(identity, forked)
+        try:
             workspace_root = stores.workspace_root(identity.organization_id)
             write_hosted_policy(workspace_root)
             task_id = stores.current_task(identity.organization_id, forked)
             # **The context's own read is finished before the response is
-            # handed over.** Every transaction on this engine opens with
+            # handed over.** A write transaction on this engine opens with
             # ``BEGIN IMMEDIATE`` (ADR-0003 C3), so a session left inside one
             # holds SQLite's *write* lock. This dependency lives until the
             # response ends — and for ``GET /events/stream`` that is the life
@@ -109,7 +129,8 @@ def context(request: Request) -> Iterator[ApplicationContext]:
             # ``ensure_organization`` would fail the same way. ``ensure_organization``
             # commits when it inserts, and ``current_task`` only reads, so
             # ending the transaction here keeps the write and only releases
-            # the lock.
+            # the lock. A read-only store's deferred transaction is ended the
+            # same way, releasing its snapshot.
             forked.session.rollback()
             resolved = replace(
                 base,
@@ -126,12 +147,13 @@ def context(request: Request) -> Iterator[ApplicationContext]:
         accounts.session.close()
 
 
-def _forked(base: ApplicationContext) -> Iterator[ApplicationContext]:
+def _forked(base: ApplicationContext, *, readonly: bool = False) -> Iterator[ApplicationContext]:
     # Local-first mode keeps accounts and tenant rows in one file, so the
-    # accounts store is the tenant store: **the same session**, because every
-    # transaction on this engine is BEGIN IMMEDIATE (reads included) and a
-    # second connection would wait on the first one's lock.
-    forked = base.store.fork()
+    # accounts store is the tenant store: **the same session**, because a
+    # second connection on the write engine would wait on the first one's
+    # lock. A read request gets the read-only engine instead, whose deferred
+    # transaction takes a snapshot and does not wait on a writer.
+    forked = base.store.fork_readonly() if readonly else base.store.fork()
     resolved = replace(base, store=forked, ledger=approval_ledger_for(forked), accounts=forked)
     try:
         yield resolved

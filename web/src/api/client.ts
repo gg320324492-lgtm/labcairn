@@ -39,7 +39,13 @@ import { TEXT } from '../app/strings'
 import { API_BASE, apiUrl } from './base'
 import type { RefusalBody, SessionInfo } from './generated'
 import { API_PATHS } from './paths'
-import { forgetSessionToken, holdSessionToken, sessionToken } from './session'
+import {
+  forgetSessionToken,
+  holdSessionPath,
+  holdSessionToken,
+  sessionPathValue,
+  sessionToken,
+} from './session'
 
 /**
  * A refusal from the service: it understood the request and declined.
@@ -219,8 +225,13 @@ export class LabCairnClient {
    * module-level holder, where React cannot see it.
    */
   async sessionPath(): Promise<string> {
+    const held = sessionPathValue()
+    if (held !== null) {
+      return held
+    }
     const info = await this.fetchSession()
     holdSessionToken(info.token)
+    holdSessionPath(info.path)
     return info.path
   }
 
@@ -244,6 +255,7 @@ export class LabCairnClient {
     }
     const info = await this.fetchSession()
     holdSessionToken(info.token)
+    holdSessionPath(info.path)
     return info.token
   }
 
