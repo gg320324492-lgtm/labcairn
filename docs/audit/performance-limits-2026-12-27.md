@@ -191,7 +191,7 @@ slower.
 ### 1.6 Tests and CI
 
 - 293 files in `.github/ci-shards.json` (measured_at
-  `0bd96557f12634f604695cff814f28f7389d93e2`); 5,081 `def test_` in 345
+  `478de6fb50742181e94b515147824fb5d0a83c9c`); 5,081 `def test_` in 345
   Python files under `tests/`.
 - Totals: Ubuntu 1,712.4 s; Windows 3,236.8 s. Eight shards balanced at
   214.1 s Ubuntu / 404.6 s Windows each.
@@ -218,7 +218,7 @@ slower.
   (6.5 min) Ubuntu, prefix before pytest 38 s / 13 s, and estimated 8 shards at
   580 s (9.7 min) / 271 s (4.5 min). `CLAUDE.md` still quotes the 8-shard
   measurement at `2ec3e01c` (304.0 s Windows / 182.7 s Ubuntu per shard); the
-  current table at `0bd96557` is 404.6 / 214.1. The cost table is a model;
+  current table at `478de6fb` is 404.6 / 214.1. The cost table is a model;
   runner variance is large.
 
 ---

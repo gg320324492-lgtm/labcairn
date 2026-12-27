@@ -226,8 +226,59 @@ owner's approval.
 - Performance claims are measured on the same machine and condition, with the
   command recorded; hosted measurements use anonymous GET only.
 - Functional cards end with a synthetic end-to-end run using
-  `LabCair-synthetic-test.md` (a fictional document, never real material).
+  `LabCairn-synthetic-test.md` (a fictional document, never real material).
 - No GUI driving or real desktop window interaction during verification;
   use headless Edge / Playwright and HTTP.
 - After each merge: `python scripts/witness_ledger.py <before> <after>` must
   report `LOST -- none` unless a deletion is explicitly accounted for.
+
+---
+
+## 6. Addendum — findings from the 2026-12-27 AI-driven manual rounds
+
+Two additional manual rounds driven by a desktop agent (4 rounds / 90 commands
+and 8 rounds / 250 commands, `trae-cn/deepseek-v4.1-flash-1214`) were carried
+out on 2026-12-27. They do not replace the functional audit; they add
+requirements to Wave 2 and one UI item to Wave 3. Findings:
+
+- **P0 still blocks the import loop, at a different step.** The import page is
+  a three-step strip: 1 copy into the workspace (shown in red as not started),
+  2 parse comments (service), 3 locate opinions (service). The first step
+  fails; the text is "the application refused this import: no workspace was
+  found, the file could not be imported." The 2026-12-26 "500 no reason" text
+  did not reappear on 2026-12-27, but import always stopped at step 1. This
+  supports W2-C1: the desktop import depends on a backend workspace/service
+  that is unavailable in the hosted default; a local copy lands where the
+  hosted service never reads.
+- **The refusal is not actionable.** "No workspace found" gives no workspace
+  path, no explanation of how to initialise or rebuild it, and no diagnostic
+  id. W2-C1 and W2-C2 must show the workspace path, the remedy and a
+  copyable diagnostic id instead of only refusing.
+- **The file picker's path typing is unstable.** The agent tried typing a
+  path in the native picker across several rounds and succeeded only by
+  browsing; the supported input methods must be stated in the import screen's
+  help and witnessed.
+- **The new-project entry works and the header changed.** The new-project
+  entry can be triggered with Alt+N, and the top bar no longer shows the old
+  `install drill` title on a fresh visit (it previously did); P0 status must
+  be re-verified after the fixes. The home lists six projects in two pages of
+  three in the agent's viewport — the hosted workspace has ten — so the list
+  has pagination, and the page count must stay coherent with the workspace's
+  project count.
+- **An unrelated clickable region on the home caused a refusal.** A click at
+  the wrong place opened a chat/message dialog and triggered the
+  duplicate-send guardrail; the guardrail is correct, but clickable regions
+  outside the main flow must be visually and hierarchically separated from
+  the primary action (W3-C2).
+- **Occluded controls give no feedback.** The import-file button was covered
+  by another window; a click landed on the covering window. The desktop shell
+  should not silently swallow a click on an occluded control; this is a
+  low-priority shell item, not part of the web workbench.
+- **Test asset naming.** The desktop file is `LabCairn-synthetic-test.md`
+  (with the `n`); earlier notes wrote `LabCair-synthetic-test.md`, which is a
+  typo. Re-tests use the correct name.
+
+Still uncovered after both rounds: parsing and batch generation after import,
+review desk three-column synchronization, state switching, the blank area,
+and return/reopen persistence. The next manual round uses the corrected file
+name and the Wave 2 fixes.
