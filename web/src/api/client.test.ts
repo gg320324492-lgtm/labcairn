@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APPROVAL_ID, FakeApi, FAKE_TOKEN, urlOf } from '../test/fakeApi'
 import { TEXT } from '../app/strings'
 import { ApiFailure, ApiPathRefused, ApiRefusal, LabCairnClient, describeError } from './client'
-import { forgetSessionToken, sessionToken } from './session'
+import { forgetSessionToken, sessionPathValue, sessionToken } from './session'
 
 /**
  * The client is the boundary where the rules are kept, so the tests are
@@ -37,6 +37,31 @@ describe('reads', () => {
   it('never asks the session for the session response itself', async () => {
     await expect(client.get('/session')).rejects.toThrow(/sessionPath/)
     expect(fake.requests).toHaveLength(0)
+  })
+
+  it('asks for the session path once and then holds it', async () => {
+    const first = await client.sessionPath()
+    const second = await client.sessionPath()
+
+    expect(first).toBe(second)
+    expect(fake.requestsTo('/session')).toHaveLength(1)
+    expect(sessionPathValue()).toBe(first)
+  })
+
+  it('asks for the session path again after the token is forgotten', async () => {
+    await client.sessionPath()
+    forgetSessionToken()
+    await client.sessionPath()
+
+    expect(fake.requestsTo('/session')).toHaveLength(2)
+  })
+
+  it('holds the session path when the token is fetched for a change', async () => {
+    await client.post(`/approvals/${APPROVAL_ID}/grant`)
+    expect(sessionPathValue()).not.toBeNull()
+
+    await client.sessionPath()
+    expect(fake.requestsTo('/session')).toHaveLength(1)
   })
 })
 
@@ -273,6 +298,7 @@ describe('a refused token', () => {
     await expect(client.post(`/approvals/${APPROVAL_ID}/grant`)).resolves.toEqual({ ok: true })
     expect(posts).toBe(2)
     expect(sessionToken()).toBe('new-token')
+    expect(sessionPathValue()).toBe('p')
   })
 
   it('stops after one retry rather than hammering a service that has said no', async () => {

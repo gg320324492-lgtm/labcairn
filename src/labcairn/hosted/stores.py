@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import Engine, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from labcairn.accounts.models import OrganizationRow
@@ -54,6 +55,8 @@ class HostedStores:
         self._lock = threading.Lock()
         self._engines: dict[str, Engine] = {}
         self._sessions: dict[str, sessionmaker[Session]] = {}
+        self._readonly_engines: dict[str, Engine] = {}
+        self._readonly_sessions: dict[str, sessionmaker[Session]] = {}
 
     def store_path(self, organization_id: str) -> Path:
         """The only path a validated organization can address."""
@@ -191,13 +194,69 @@ class HostedStores:
                 self._sessions[organization_id] = factory
         return TaskStore(factory())
 
+    def read_store(self, organization_id: str) -> TaskStore:
+        """A store on a read-only session of its own, without migrating.
+
+        The organization's file must already exist and be migrated: a read
+        path never creates or upgrades a database. The engine begins deferred
+        transactions and carries ``PRAGMA query_only=ON``, so a read takes a
+        snapshot instead of SQLite's write lock and a write is refused by
+        SQLite rather than silently becoming a writer.
+        """
+        path = self.store_path(organization_id)
+        if not path.exists():
+            raise HostedStoreError(
+                "hosted_store_missing",
+                f"the organization store at {path} does not exist; a read path never creates one",
+            )
+        with self._lock:
+            engine = self._readonly_engines.get(organization_id)
+            if engine is None:
+                engine = create_db_engine(path, readonly=True)
+                self._readonly_engines[organization_id] = engine
+            factory = self._readonly_sessions.get(organization_id)
+            if factory is None:
+                factory = create_session_factory(engine)
+                self._readonly_sessions[organization_id] = factory
+        return TaskStore(factory(), readonly=True)
+
+    def has_organization(self, organization_id: str) -> bool:
+        """Whether this organization's file already holds its identity row.
+
+        A missing file, or one that has not been migrated yet, answers
+        ``False`` so the caller takes the write path that creates and migrates
+        it. The check itself reads on the read-only engine and takes no write
+        lock.
+        """
+        path = self.store_path(organization_id)
+        if not path.exists():
+            return False
+        store = self.read_store(organization_id)
+        try:
+            return (
+                store.session.scalar(
+                    select(OrganizationRow.organization_id).where(
+                        OrganizationRow.organization_id == organization_id
+                    )
+                )
+                is not None
+            )
+        except OperationalError:
+            return False
+        finally:
+            store.session.close()
+
     def close(self) -> None:
         """Release this deployment's tenant engines."""
         with self._lock:
             for engine in self._engines.values():
                 engine.dispose()
+            for engine in self._readonly_engines.values():
+                engine.dispose()
             self._engines.clear()
             self._sessions.clear()
+            self._readonly_engines.clear()
+            self._readonly_sessions.clear()
 
 
 __all__ = ["HostedStoreError", "HostedStores", "OrganizationIdentity"]

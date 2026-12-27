@@ -26,9 +26,15 @@
  * Every sentence here comes from the panels' table and follows 英文对照; the
  * error a failed connection carries is the service's own message and is
  * drawn as it arrived.
+ *
+ * **A new event asks the workbench to read again.** The stream is the
+ * service's account of what happened; when the newest `seq` grows, the
+ * workbench's held answer is stale, so the panel turns its cycle through
+ * `onReadAgain`. A reconnect that re-delivers events already seen does not
+ * turn it again.
  */
 
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { JSX } from 'react'
 
 import type { EventStreamState } from '../api/events'
@@ -43,6 +49,8 @@ interface EventsViewProps {
   readonly retryMs?: number
   /** Consecutive failures before the panel says it is disconnected. */
   readonly maxAttempts?: number
+  /** Ask the workbench to read again when the newest event is new. */
+  readonly onReadAgain?: () => void
 }
 
 /** What the connection line says, in the panel's words. */
@@ -73,13 +81,21 @@ function statusLine(
   }
 }
 
-export function EventsView({ retryMs, maxAttempts }: EventsViewProps): JSX.Element {
+export function EventsView({ retryMs, maxAttempts, onReadAgain }: EventsViewProps): JSX.Element {
   const headingId = useId()
   const words = usePanelWords().events
   const { events, state, retry } = useEventStream({
     ...(retryMs === undefined ? {} : { retryMs }),
     ...(maxAttempts === undefined ? {} : { maxAttempts }),
   })
+  const lastSeq = useRef(0)
+  useEffect(() => {
+    const newest = events.length === 0 ? 0 : (events[events.length - 1]?.seq ?? 0)
+    if (newest > lastSeq.current) {
+      lastSeq.current = newest
+      onReadAgain?.()
+    }
+  }, [events, onReadAgain])
   const disconnected = state.kind === 'disconnected'
   return (
     <section className="panel" aria-labelledby={headingId}>

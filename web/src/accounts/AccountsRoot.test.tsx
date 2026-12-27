@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { forgetSessionToken, holdSessionPath, sessionPathValue } from '../api/session'
 import { AccountsRoot } from './AccountsRoot'
 import { t } from './copy'
 
@@ -142,6 +143,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  forgetSessionToken()
 })
 
 describe('the account gate', () => {
@@ -172,6 +174,7 @@ describe('the account gate', () => {
 
   it('mounts the page after a successful sign-in', async () => {
     vi.stubGlobal('fetch', fakeFetch().fetch)
+    holdSessionPath('/tmp/old-session-token')
     renderRoot()
     fireEvent.change(await screen.findByLabelText(t('signin.field.account')), {
       target: { value: 'someone@example.com' },
@@ -181,6 +184,7 @@ describe('the account gate', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: t('signin.action.submit') }))
     await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+    expect(sessionPathValue()).toBeNull()
   })
 
   it('creates the account with its organization at the last step of sign-up', async () => {
@@ -256,6 +260,7 @@ describe('the account gate', () => {
 
   it('offers the account this tab remembers after a sign-out', async () => {
     vi.stubGlobal('fetch', fakeFetch({ me: [json(200, account())] }).fetch)
+    holdSessionPath('/tmp/old-session-token')
     window.location.hash = '#/account'
     renderRoot()
     // The way out is on the session tab; the tab is named in the address.
@@ -267,6 +272,7 @@ describe('the account gate', () => {
     expect(
       screen.getByRole('button', { name: t('signin.action.change_account') }),
     ).toBeInTheDocument()
+    expect(sessionPathValue()).toBeNull()
   })
 
   it('opens the gate over the page when the session has ended, and later leaves it read-only', async () => {

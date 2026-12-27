@@ -70,7 +70,7 @@ from sqlalchemy import select
 
 from labcairn.application import consent
 from labcairn.application.approvals import ApprovalUse
-from labcairn.application.context import ApplicationContext, store_refusals
+from labcairn.application.context import ApplicationContext, end_transaction, store_refusals
 from labcairn.application.model_transmit import transmit_request
 from labcairn.application.models import Result
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
@@ -1322,6 +1322,7 @@ class SuggestionLoop:
         self._primary.bind_paragraphs(paragraphs)
         if self._fallback is not None:
             self._fallback.bind_paragraphs(paragraphs)
+        end_transaction(self._context)
         for event in events:
             if not _locatable(event):
                 continue
@@ -1329,6 +1330,7 @@ class SuggestionLoop:
                 self._opinions_skipped += 1
                 continue
             self._run_one(event)
+            end_transaction(self._context)
         return self._finish()
 
     def _read_paragraphs(self) -> tuple[str, ...]:
@@ -1375,6 +1377,7 @@ class SuggestionLoop:
                 if status != _RETRY:
                     break
                 if attempt < attempts and self._config.backoff_base_s > 0:
+                    end_transaction(self._context)
                     time.sleep(self._config.backoff_base_s * attempt)
             if status == _ANSWERED:
                 return
@@ -1425,6 +1428,7 @@ class SuggestionLoop:
         """
         started = time.monotonic()
         spend_before = source.accounting.spend
+        end_transaction(self._context)
         try:
             edit = source(event)
         except Exception as error:

@@ -44,6 +44,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -60,14 +61,23 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import Engine, text
+from sqlalchemy import event as sa_event
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import QueuePool
 from store_support import StoreEnv
 from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
+from labcairn.application.approvals import (
+    ApprovalRequest,
+    ApprovalUse,
+    grant_approval,
+    request_approval,
+)
 from labcairn.application.context import ApplicationContext
+from labcairn.application.model_request import ModelInvocation, request_model
 from labcairn.application.tasks import create_task
 from labcairn.db import create_db_engine
 from labcairn.db.migrations import upgrade_to_head
@@ -76,6 +86,8 @@ from labcairn.db.session import create_session_factory
 from labcairn.runtime.event import EventStreamPage, EventStreamRequest, EventType
 from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.approval import ApprovalLedger
+from labcairn.security.capabilities import CapabilityId, ModelRequestArgs
+from labcairn.security.permissions import Grant
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
 
 pytestmark = pytest.mark.integration
@@ -291,6 +303,262 @@ def test_a_forked_store_is_another_connection_to_the_same_store(
     assert forked.session is not context.store.session
     assert forked.session.get_bind() is context.store.session.get_bind()
     assert forked.clock is context.store.clock
+
+
+def test_a_readonly_fork_is_another_connection_on_a_readonly_engine(
+    context: ApplicationContext,
+) -> None:
+    """Read-only forks share one read-only engine and keep their own sessions."""
+    first = context.store.fork_readonly()
+    second = context.store.fork_readonly()
+    try:
+        assert first is not context.store
+        assert first.session is not second.session
+        assert first.session.get_bind() is second.session.get_bind()
+        assert first.session.get_bind() is not context.store.session.get_bind()
+        assert first.clock is context.store.clock
+    finally:
+        first.session.close()
+        second.session.close()
+
+
+def test_a_readonly_fork_refuses_a_write(context: ApplicationContext) -> None:
+    """The read-only engine refuses a write at SQLite, not by convention."""
+    forked = context.store.fork_readonly()
+    try:
+        assert forked.session.execute(text("PRAGMA query_only")).scalar() == 1
+        with pytest.raises(OperationalError, match="readonly"):
+            forked.session.execute(text("UPDATE tasks SET title = 'changed'"))
+    finally:
+        forked.session.close()
+
+
+def _table_counts(db_path: Path) -> dict[str, int]:
+    """The row counts of the tables a read must not change."""
+    connection = sqlite3.connect(str(db_path), timeout=5.0)
+    try:
+        return {
+            table: int(connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+            for table in ("tasks", "events", "approvals", "runs", "stages", "artifacts")
+        }
+    finally:
+        connection.close()
+
+
+def test_a_read_path_issues_no_write_and_no_write_lock(
+    context: ApplicationContext, env: StoreEnv
+) -> None:
+    """GET /task reads on the read-only engine: deferred BEGIN, query_only, no writes."""
+    forked = context.store.fork_readonly()
+    readonly_engine = forked.session.get_bind()
+    assert isinstance(readonly_engine, Engine)
+    forked.session.close()
+
+    readonly_statements: list[str] = []
+    write_statements: list[str] = []
+
+    def record_read(
+        conn: Any,
+        cursor: Any,
+        statement: str,
+        parameters: Any,
+        execution_context: Any,
+        executemany: bool,
+    ) -> None:
+        readonly_statements.append(" ".join(statement.split()))
+
+    def record_write(
+        conn: Any,
+        cursor: Any,
+        statement: str,
+        parameters: Any,
+        execution_context: Any,
+        executemany: bool,
+    ) -> None:
+        write_statements.append(" ".join(statement.split()))
+
+    sa_event.listen(readonly_engine, "before_cursor_execute", record_read)
+    sa_event.listen(env.engine, "before_cursor_execute", record_write)
+    try:
+        before = _table_counts(env.db_path)
+        app = create_app(context, event_source=_RecordingSource())
+        with TestClient(app) as client:
+            response = client.get("/task", headers={"Origin": OWN_ORIGIN})
+        assert response.status_code == 200, response.text
+        after = _table_counts(env.db_path)
+    finally:
+        sa_event.remove(readonly_engine, "before_cursor_execute", record_read)
+        sa_event.remove(env.engine, "before_cursor_execute", record_write)
+
+    assert before == after, f"GET /task changed the store: {before} -> {after}"
+    assert write_statements == [], f"GET /task used the write engine: {write_statements[:5]}"
+    assert readonly_statements, "GET /task issued no SQL on the read-only engine"
+    upper = [statement.upper() for statement in readonly_statements]
+    assert "BEGIN" in upper, f"no deferred BEGIN on the read path: {readonly_statements[:10]}"
+    assert "BEGIN IMMEDIATE" not in upper, "the read path took the write lock"
+    writes = [
+        statement
+        for statement in upper
+        if statement.startswith(
+            ("INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "DROP", "ALTER")
+        )
+    ]
+    assert not writes, f"GET /task issued a write: {writes}"
+
+
+def test_a_read_does_not_wait_for_a_writer(client: TestClient, env: StoreEnv) -> None:
+    """GET /task answers while another connection holds SQLite's write lock."""
+    warm = client.get("/task", headers={"Origin": OWN_ORIGIN})
+    assert warm.status_code == 200, warm.text
+    locked = threading.Event()
+    release = threading.Event()
+
+    def hold() -> None:
+        holder = sqlite3.connect(str(env.db_path), timeout=5.0, isolation_level=None)
+        try:
+            holder.execute("BEGIN IMMEDIATE")
+            locked.set()
+            release.wait(5.0)
+            holder.rollback()
+        finally:
+            holder.close()
+
+    thread = threading.Thread(target=hold)
+    thread.start()
+    try:
+        assert locked.wait(5.0), "the holder did not take the write lock"
+        probe = sqlite3.connect(str(env.db_path), timeout=0.05, isolation_level=None)
+        try:
+            with pytest.raises(sqlite3.OperationalError):
+                probe.execute("BEGIN IMMEDIATE")
+        finally:
+            probe.close()
+        started = time.perf_counter()
+        response = client.get("/task", headers={"Origin": OWN_ORIGIN})
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        assert response.status_code == 200, response.text
+        assert elapsed_ms < 100.0, (
+            f"GET /task waited {elapsed_ms:.1f} ms behind a writer; a read must not "
+            "take or wait for SQLite's write lock"
+        )
+    finally:
+        release.set()
+        thread.join(timeout=5.0)
+
+
+_MOMENT = datetime(2026, 4, 1, 9, 0, tzinfo=UTC)
+_DESTINATION = "api.model-provider.example"
+_MATERIAL_REF = "proj-1/manuscript.txt"
+
+
+def _model_use() -> ApprovalUse:
+    return ApprovalUse(
+        capability=CapabilityId.MODEL_REQUEST,
+        arguments=ModelRequestArgs(
+            provider="fake",
+            model="scripted",
+            path=_MATERIAL_REF,
+            excerpts=(),
+            purpose="guidance_review",
+        ).model_dump(),
+        root_id="source:0",
+        resource_key=_MATERIAL_REF,
+    )
+
+
+def _model_grants() -> list[Grant]:
+    return [
+        Grant(
+            grant_id="g-model-1",
+            subject_ref="proj-1",
+            permission="external_transmit",
+            purpose="transmit",
+            scope="proj-1/**",
+            destination=_DESTINATION,
+            granted_by="Dr. Chen",
+            granted_at=_MOMENT,
+            expires_at=None,
+            state="active",
+            withdrawn_at=None,
+            withdrawn_by=None,
+            withdrawal_reason=None,
+        )
+    ]
+
+
+def _model_invocation() -> ModelInvocation:
+    return ModelInvocation(
+        answer="the model's answer",
+        provider="fake",
+        model="scripted",
+        exchanges=({"provider": "fake", "model": "scripted", "prompt_digest": "a" * 64},),
+        credential_fingerprint="fp-" + "c" * 16,
+        cost_micros=1200,
+    )
+
+
+def test_a_slow_model_send_does_not_hold_the_write_lock(
+    client: TestClient, context: ApplicationContext, env: StoreEnv
+) -> None:
+    """A model request releases the write lock before its transport blocks."""
+    warm = client.get("/task", headers={"Origin": OWN_ORIGIN})
+    assert warm.status_code == 200, warm.text
+    asked = request_approval(
+        context,
+        ApprovalRequest(use=_model_use(), expires_at=_MOMENT.replace(year=2027)),
+    )
+    grant_approval(context, asked.approval.approval_id, now=_MOMENT)
+    context.store.session.commit()
+
+    entered = threading.Event()
+    release = threading.Event()
+    outcome: dict[str, object] = {}
+
+    def send() -> ModelInvocation:
+        entered.set()
+        release.wait(10.0)
+        return _model_invocation()
+
+    def run_model() -> None:
+        try:
+            answer = request_model(
+                context,
+                asked.approval.approval_id,
+                _model_grants(),
+                use=_model_use(),
+                subject_ref="proj-1",
+                destination=_DESTINATION,
+                material_ref=_MATERIAL_REF,
+                at=_MOMENT,
+                send=send,
+            )
+            outcome["answer"] = answer.answer
+        except BaseException as error:
+            outcome["error"] = f"{type(error).__name__}: {error}"
+
+    thread = threading.Thread(target=run_model)
+    thread.start()
+    try:
+        assert entered.wait(5.0), "the model send was not reached"
+        probe = sqlite3.connect(str(env.db_path), timeout=0.25, isolation_level=None)
+        try:
+            probe.execute("BEGIN IMMEDIATE")
+            probe.rollback()
+        finally:
+            probe.close()
+        started = time.perf_counter()
+        response = client.get("/task", headers={"Origin": OWN_ORIGIN})
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        assert response.status_code == 200, response.text
+        assert elapsed_ms < 100.0, (
+            f"GET /task waited {elapsed_ms:.1f} ms while a model send was blocked; "
+            "the write lock must be released before the transport is called"
+        )
+    finally:
+        release.set()
+        thread.join(timeout=10.0)
+    assert "error" not in outcome, outcome.get("error")
+    assert outcome.get("answer") == "the model's answer"
 
 
 @contextmanager
@@ -608,6 +876,13 @@ def test_the_event_stream_owns_its_session_for_the_life_of_the_stream(
         f"the pool still has {pool.checkedout()} connection(s) checked out and had "
         f"{before} before the request: the stream did not let go of its session"
     )
+    readonly_bind = session.get_bind()
+    assert isinstance(readonly_bind, Engine)
+    assert isinstance(readonly_bind.pool, QueuePool)
+    assert readonly_bind.pool.checkedout() == 0, (
+        f"the read-only pool still has {readonly_bind.pool.checkedout()} connection(s) "
+        "checked out: the stream did not let go of its session"
+    )
 
 
 def _the_sessions_the_request_owns(
@@ -626,13 +901,20 @@ def _the_sessions_the_request_owns(
     """
     forked: list[Session] = []
     original = context.store.fork
+    original_readonly = context.store.fork_readonly
 
     def recording_fork() -> TaskStore:
         store = original()
         forked.append(store.session)
         return store
 
+    def recording_readonly() -> TaskStore:
+        store = original_readonly()
+        forked.append(store.session)
+        return store
+
     monkeypatch.setattr(context.store, "fork", recording_fork)
+    monkeypatch.setattr(context.store, "fork_readonly", recording_readonly)
     return forked
 
 

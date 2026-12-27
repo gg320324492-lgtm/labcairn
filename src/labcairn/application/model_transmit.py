@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from labcairn.application.approvals import ApprovalUse, consume_approval
-from labcairn.application.context import ApplicationContext
+from labcairn.application.context import ApplicationContext, end_transaction
 from labcairn.application.refusal import ApplicationRefusedError, consent_refusal_name
 from labcairn.core.ids import ApprovalId
 from labcairn.security.permissions import ConsentDecision, Grant, may_use
@@ -189,4 +189,5 @@ def transmit_request(
         assert reason is not None  # a refused check always carries a reason
         raise ApplicationRefusedError(consent_refusal_name(reason), check.detail)
     consume_approval(context, approval_id, use, now=at)
+    end_transaction(context)
     return check

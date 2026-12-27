@@ -116,15 +116,25 @@ holds its session for as long as it streams.
 
 from __future__ import annotations
 
+import gzip
 import logging
-from collections.abc import Awaitable, Callable, Collection, Sequence
+import os
+import threading
+from collections import OrderedDict
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
+from contextlib import asynccontextmanager
 from datetime import datetime
+from os import PathLike
 from pathlib import Path
-from typing import Protocol, cast
+from typing import Final, Protocol, cast
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
+from starlette.responses import FileResponse
+from starlette.staticfiles import NotModifiedResponse
+from starlette.types import Scope
 
 from labcairn.accounts.mail import Mailer, mailer_from_environment
 from labcairn.accounts.service import AccountRefusedError
@@ -361,10 +371,12 @@ def create_app(
     token = SessionToken(value=value, path=write_token_file(token_file, value))
 
     configuration = networking or NetworkingConfiguration(False, None, None, None, ())
+    owns_hosted_stores = False
     if configuration.hosted:
         if hosted_stores is None:
             assert configuration.hosted_root is not None
             hosted_stores = HostedStores(configuration.hosted_root)
+            owns_hosted_stores = True
         origins = OriginPolicy.for_service(own_origin(host, port), configuration.allowed_origins)
     app = _base_app()
     app.state.context = context
@@ -393,6 +405,7 @@ def create_app(
     app.state.skill_operators = SkillOperatorConfiguration.from_addresses(skill_operators).accounts
     app.state.networking = configuration
     app.state.hosted_stores = hosted_stores
+    app.state.owns_hosted_stores = owns_hosted_stores
     app.state.hosted_backends = hosted_backends
     app.state.model_registry_source = model_registry
     app.include_router(router)
@@ -439,6 +452,28 @@ def serve(app: FastAPI, *, host: str, port: int) -> None:
     uvicorn.run(app, host=host, port=port, log_level="warning", access_log=False)
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Release the read-only engines and tenant stores when the service stops.
+
+    The write engine's pool belongs to whoever built the context; the
+    read-only engine the service builds lazily for GET requests is the
+    service's own, and on Windows a temporary database file stays open until
+    it is disposed. Hosted tenant stores are closed here when this factory
+    built them; a caller that passed its own closes them itself.
+    """
+    try:
+        yield
+    finally:
+        context = cast(ApplicationContext | None, getattr(app.state, "context", None))
+        if context is not None:
+            context.store.dispose_readonly()
+        if cast(bool, getattr(app.state, "owns_hosted_stores", False)):
+            hosted = cast(HostedStores | None, getattr(app.state, "hosted_stores", None))
+            if hosted is not None:
+                hosted.close()
+
+
 def _base_app() -> FastAPI:
     """The app both factories share.
 
@@ -461,6 +496,7 @@ def _base_app() -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url="/openapi.json",
+        lifespan=_lifespan,
         responses={
             401: {
                 "model": RefusalBody,
@@ -569,6 +605,144 @@ def _install_refusal_handlers(app: FastAPI) -> None:
         )
 
 
+#: Suffixes worth compressing. Images, fonts and archives are already
+#: compressed; compressing them again spends CPU to make them larger.
+_COMPRESSIBLE_SUFFIXES: Final[frozenset[str]] = frozenset(
+    {".html", ".htm", ".js", ".mjs", ".css", ".json", ".svg", ".txt", ".xml", ".map"}
+)
+
+#: Below this size gzip's header costs more than it saves.
+_GZIP_MIN_BYTES: Final[int] = 256
+
+#: How many compressed files one process keeps in memory.
+_GZIP_CACHE_SIZE: Final[int] = 32
+
+_GZIP_CACHE_LOCK = threading.Lock()
+_GZIP_CACHE: OrderedDict[tuple[str, int, int], bytes] = OrderedDict()
+
+
+def _gzip_bytes(path: Path, stat_result: os.stat_result) -> bytes:
+    """The gzipped bytes of *path*, cached by path, mtime and size."""
+    key = (str(path), stat_result.st_mtime_ns, stat_result.st_size)
+    with _GZIP_CACHE_LOCK:
+        cached = _GZIP_CACHE.get(key)
+        if cached is not None:
+            _GZIP_CACHE.move_to_end(key)
+            return cached
+    compressed = gzip.compress(path.read_bytes(), compresslevel=6, mtime=0)
+    with _GZIP_CACHE_LOCK:
+        _GZIP_CACHE[key] = compressed
+        _GZIP_CACHE.move_to_end(key)
+        while len(_GZIP_CACHE) > _GZIP_CACHE_SIZE:
+            _GZIP_CACHE.popitem(last=False)
+    return compressed
+
+
+def _gzip_etag(etag: str) -> str:
+    """A validator for the gzip variant, distinct from the identity one."""
+    if etag.startswith('W/"') and etag.endswith('"'):
+        return f'W/"{etag[3:-1]}-gzip"'
+    if etag.startswith('"') and etag.endswith('"'):
+        return f'"{etag[1:-1]}-gzip"'
+    return f'"{etag}-gzip"'
+
+
+def _accepts_gzip(header: str | None) -> bool:
+    """Whether an ``Accept-Encoding`` header admits gzip."""
+    if not header:
+        return False
+    gzip_q: float | None = None
+    wildcard_q: float | None = None
+    for part in header.split(","):
+        token, _, params = part.strip().partition(";")
+        name = token.strip().lower()
+        if name not in ("gzip", "*"):
+            continue
+        q = 1.0
+        for param in params.split(";"):
+            key, _, raw = param.strip().partition("=")
+            if key.strip().lower() == "q":
+                try:
+                    q = float(raw)
+                except ValueError:
+                    q = 0.0
+        if name == "gzip":
+            gzip_q = q
+        else:
+            wildcard_q = q
+    chosen = gzip_q if gzip_q is not None else wildcard_q
+    return chosen is not None and chosen > 0
+
+
+def _cache_control_for(full_path: Path, directory: Path) -> str:
+    """Hashed assets are immutable; HTML and everything else revalidates."""
+    try:
+        relative = full_path.resolve().relative_to(directory.resolve())
+    except ValueError:
+        return "no-cache"
+    if relative.parts and relative.parts[0] == "assets":
+        return "public, max-age=31536000, immutable"
+    return "no-cache"
+
+
+class _CompressedStaticFiles(StaticFiles):
+    """Static files with gzip and cache headers for the built workbench.
+
+    Hashed assets under ``assets/`` are immutable for a year; ``index.html``
+    and every other file are ``no-cache`` so a deploy is seen on the next
+    load. Compressible files are gzipped for clients that accept it, with a
+    gzip-specific ETag so the two variants never share a validator; the
+    compressed bytes are cached in memory by path, mtime and size.
+    """
+
+    def file_response(
+        self,
+        full_path: str | PathLike[str],
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        request_headers = Headers(scope=scope)
+        response = FileResponse(full_path, status_code=status_code, stat_result=stat_result)
+        path = Path(full_path)
+        directory = Path(self.directory) if self.directory is not None else None
+        cache_control = _cache_control_for(path, directory) if directory is not None else "no-cache"
+        response.headers["cache-control"] = cache_control
+        compressible = path.suffix.lower() in _COMPRESSIBLE_SUFFIXES
+        if compressible:
+            response.headers["vary"] = "Accept-Encoding"
+        method = str(scope.get("method", "GET")).upper()
+        if (
+            compressible
+            and method in ("GET", "HEAD")
+            and "range" not in request_headers
+            and stat_result.st_size >= _GZIP_MIN_BYTES
+            and _accepts_gzip(request_headers.get("accept-encoding"))
+        ):
+            compressed = _gzip_bytes(path, stat_result)
+            if len(compressed) < stat_result.st_size:
+                headers = {
+                    "content-type": response.headers["content-type"],
+                    "content-encoding": "gzip",
+                    "vary": "Accept-Encoding",
+                    "etag": _gzip_etag(response.headers["etag"]),
+                    "last-modified": response.headers["last-modified"],
+                    "cache-control": cache_control,
+                    "content-length": str(len(compressed)),
+                }
+                gzip_response = (
+                    Response(status_code=status_code, headers=headers)
+                    if method == "HEAD"
+                    else Response(content=compressed, status_code=status_code, headers=headers)
+                )
+                if self.is_not_modified(gzip_response.headers, request_headers):
+                    return NotModifiedResponse(gzip_response.headers)
+                return gzip_response
+        if self.is_not_modified(response.headers, request_headers):
+            return NotModifiedResponse(response.headers)
+        return response
+
+
 def _mount_workbench(app: FastAPI, static_dir: Path | None) -> None:
     """Serve the built web app, so that the browser and the API share an origin.
 
@@ -579,7 +753,7 @@ def _mount_workbench(app: FastAPI, static_dir: Path | None) -> None:
     """
     if static_dir is None or not static_dir.is_dir():
         return
-    app.mount("/", StaticFiles(directory=static_dir, html=True), name="workbench")
+    app.mount("/", _CompressedStaticFiles(directory=static_dir, html=True), name="workbench")
 
 
 __all__ = [

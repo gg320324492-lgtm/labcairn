@@ -48,6 +48,8 @@ extends to the store's writers.
 from __future__ import annotations
 
 import hashlib
+import threading
+from collections import OrderedDict
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Final, Literal
 
@@ -71,13 +73,41 @@ from labcairn.db.models import (
     ReviewDecisionRow,
     ReviewSuggestionRow,
 )
+from labcairn.material.ooxml import RevisionDocument
 from labcairn.papers.chain import ChainRefusal, feedback_row, project_row
 from labcairn.papers.feedback import MAX_MANUSCRIPT_BYTES, list_feedback_events
 from labcairn.security.capabilities import CapabilityId
 
 if TYPE_CHECKING:
-    from labcairn.material.ooxml import RevisionDocument
     from labcairn.papers.binding import BindingOpened, CancelCheck
+
+#: How many parsed documents and rendered manuscripts one process keeps.
+#:
+#: Bounded so a long-lived service cannot grow without limit, and small
+#: because the workbench reads one round at a time: eight entries cover the
+#: current round, a few neighbours and the reloads between them.
+_MANUSCRIPT_CACHE_SIZE: Final[int] = 8
+
+#: Parsed documents keyed by ``(workspace root, sha256, size)``. The key is
+#: only consulted after the bytes have been read and hash-checked against the
+#: version, so a drifted file still refuses before the cache is reached.
+_DOCUMENT_CACHE_LOCK = threading.Lock()
+_DOCUMENT_CACHE: OrderedDict[tuple[str, str, int], RevisionDocument] = OrderedDict()
+
+#: Rendered manuscripts keyed by ``(workspace root, sha256, size, project, version)``.
+#: The blocks are the expensive part of a 5,000-paragraph read; caching the
+#: rendered answer keeps a repeat read under a millisecond.
+_MANUSCRIPT_CACHE_LOCK = threading.Lock()
+_MANUSCRIPT_CACHE: OrderedDict[tuple[str, str, int, str, str], ReviewManuscript] = OrderedDict()
+
+
+def clear_manuscript_caches() -> None:
+    """Drop the parsed-document and rendered-manuscript caches."""
+    with _DOCUMENT_CACHE_LOCK:
+        _DOCUMENT_CACHE.clear()
+    with _MANUSCRIPT_CACHE_LOCK:
+        _MANUSCRIPT_CACHE.clear()
+
 
 #: The largest artefact one export may read back.
 #:
@@ -118,6 +148,7 @@ __all__ = [
     "ReviewTableRow",
     "ReviewUnresolved",
     "apply_review",
+    "clear_manuscript_caches",
     "export_deliverables",
     "preview_review_apply",
     "read_manuscript_paragraphs",
@@ -639,13 +670,16 @@ def _read_review_document(
     *,
     project_id: str,
     version_id: str,
-) -> tuple[RevisionDocument, str]:
+) -> tuple[RevisionDocument, str, int, str]:
     """The version's document, read through the feedback path's own door.
 
     ``_material_of`` admits the version's material and ``_read_material``
     measures, reads and hash-checks it against the version — the same door
     ``record_feedback`` walks, so a drift refusal here is the same refusal
-    the chain's writer would raise.
+    the chain's writer would raise. Only after that check is the parsed
+    document looked up in the bounded LRU keyed by the verified hash and
+    size; a changed file is refused before the cache can answer with the
+    old parse.
     """
     from labcairn.material.ooxml import read_document
     from labcairn.papers.feedback import _material_of, _read_material
@@ -659,8 +693,21 @@ def _read_review_document(
         arguments={"max_bytes": MAX_MANUSCRIPT_BYTES},
         resource=resource,
     )
-    data = _read_material(context, version_id)
-    return read_document(data), version.source_content_sha256 or ""
+    data = _read_material(context, version_id, resource=resource)
+    verified_sha256 = hashlib.sha256(data).hexdigest()
+    key = (str(context.workspace.selected_root), verified_sha256, len(data))
+    with _DOCUMENT_CACHE_LOCK:
+        cached = _DOCUMENT_CACHE.get(key)
+        if cached is not None:
+            _DOCUMENT_CACHE.move_to_end(key)
+            return cached, version.source_content_sha256 or "", len(data), verified_sha256
+    document = read_document(data)
+    with _DOCUMENT_CACHE_LOCK:
+        _DOCUMENT_CACHE[key] = document
+        _DOCUMENT_CACHE.move_to_end(key)
+        while len(_DOCUMENT_CACHE) > _MANUSCRIPT_CACHE_SIZE:
+            _DOCUMENT_CACHE.popitem(last=False)
+    return document, version.source_content_sha256 or "", len(data), verified_sha256
 
 
 def read_manuscript_paragraphs(
@@ -678,7 +725,7 @@ def read_manuscript_paragraphs(
     groups and numbers blocks for display; this read stays in the
     coordinate the stored anchors use.
     """
-    document, _ = _read_review_document(context, project_id=project_id, version_id=version_id)
+    document, _, _, _ = _read_review_document(context, project_id=project_id, version_id=version_id)
     return document.paragraphs
 
 
@@ -706,7 +753,15 @@ def read_review_manuscript(
         there, the policy denied reading the material, or the bytes have
         drifted from the version's hash.
     """
-    document, sha256 = _read_review_document(context, project_id=project_id, version_id=version_id)
+    document, sha256, size, verified_sha256 = _read_review_document(
+        context, project_id=project_id, version_id=version_id
+    )
+    key = (str(context.workspace.selected_root), verified_sha256, size, project_id, version_id)
+    with _MANUSCRIPT_CACHE_LOCK:
+        cached = _MANUSCRIPT_CACHE.get(key)
+        if cached is not None:
+            _MANUSCRIPT_CACHE.move_to_end(key)
+            return cached
     blocks: list[ReviewBlock] = []
     number = 0
     for block in document.blocks:
@@ -761,12 +816,18 @@ def read_review_manuscript(
                 ),
             )
         )
-    return ReviewManuscript(
+    manuscript = ReviewManuscript(
         project_id=project_id,
         version_id=version_id,
         sha256=sha256,
         blocks=tuple(blocks),
     )
+    with _MANUSCRIPT_CACHE_LOCK:
+        _MANUSCRIPT_CACHE[key] = manuscript
+        _MANUSCRIPT_CACHE.move_to_end(key)
+        while len(_MANUSCRIPT_CACHE) > _MANUSCRIPT_CACHE_SIZE:
+            _MANUSCRIPT_CACHE.popitem(last=False)
+    return manuscript
 
 
 #: The column the suggestion's evidence lives in, once the migration that

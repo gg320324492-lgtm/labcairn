@@ -23,9 +23,17 @@
 /** The token this page holds, or `null` when it holds none. */
 let held: string | null = null
 
+/** The session path this page holds, or `null` when it holds none. */
+let heldPath: string | null = null
+
 /** The token this page holds, or `null`. */
 export function sessionToken(): string | null {
   return held
+}
+
+/** The session path this page holds, or `null`. */
+export function sessionPathValue(): string | null {
+  return heldPath
 }
 
 /**
@@ -40,12 +48,25 @@ export function holdSessionToken(token: string): void {
 }
 
 /**
- * Forget the token.
+ * Hold the session path.
  *
- * Called when the service refuses it — the service may have restarted and
- * minted a new one — so that the next request asks for the new one rather
- * than presenting the old one again.
+ * The path is the one value React may see: it names the file the service
+ * wrote the token to and never carries the token itself. It is cached with
+ * the token so a read cycle asks `/session` once rather than once per read.
+ */
+export function holdSessionPath(path: string): void {
+  heldPath = path
+}
+
+/**
+ * Forget the token and the session path.
+ *
+ * Called when the service refuses the token — the service may have restarted
+ * and minted a new one — and when the account signs out or switches, so that
+ * the next request asks for the new session rather than presenting the old
+ * one or showing the old path.
  */
 export function forgetSessionToken(): void {
   held = null
+  heldPath = null
 }
