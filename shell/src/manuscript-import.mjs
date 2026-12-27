@@ -69,6 +69,9 @@ export const IMPORT_REFUSAL_REASONS = Object.freeze([
   'source-root-missing',
   'source-root-outside-workspace',
   'dialog-failed',
+  // The hosted client has no local workspace to copy into; the page uploads
+  // through the service's own import route instead.
+  'hosted-mode',
   // The preload.
   'invalid-response',
   'ipc-failed',
@@ -339,6 +342,7 @@ export function createImportIpcHandler({
   senderOf,
   chooseFiles,
   workspace,
+  hosted = false,
   fsImpl = fs,
   pathImpl = path,
   log = () => {},
@@ -353,6 +357,10 @@ export function createImportIpcHandler({
     if (!senderIsAllowed(origin, allowedOrigins())) {
       log(`refused import origin ${String(origin)}`)
       return { status: 'refused', refusal: 'origin', imported: [], refused: [] }
+    }
+    if (typeof hosted === 'function' ? hosted() : hosted === true) {
+      log('refused import in hosted mode')
+      return { status: 'refused', refusal: 'hosted-mode', imported: [], refused: [] }
     }
     let choice
     try {

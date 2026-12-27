@@ -59,7 +59,13 @@ import { useModels } from '../models/ModelsContext'
 import type { ReviewRound } from '../app/useReviewRound'
 import { REVIEW_OPERATOR, recordDecision, runSuggestionLoop } from './reviewClient'
 import { suggestionExcerpt } from './suggestionExcerpt'
-import type { OutlineEntry, ReviewOpinion, ReviewTable, ReviewVerdict } from './reviewContract'
+import type {
+  OutlineEntry,
+  ReviewOpinion,
+  ReviewTable,
+  ReviewVerdict,
+  ScientificAssertionReport,
+} from './reviewContract'
 import {
   REVIEW_VERDICTS,
   blockForAnchor,
@@ -1124,12 +1130,104 @@ function traySentence(
   }
 }
 
+function AssertionsPanel({
+  report,
+  available,
+  onGo,
+}: {
+  readonly report: ScientificAssertionReport
+  readonly available: boolean
+  readonly onGo: (index: number) => void
+}): JSX.Element {
+  const [open, setOpen] = useState(true)
+  const actionable = report.findings.filter((finding) => finding.verdict !== 'clear')
+  return (
+    <section className="review-desk__assertions" aria-label={TEXT.review.assertions.title}>
+      <header className="review-desk__assertions-head">
+        <h3 className="review-desk__assertions-title">{TEXT.review.assertions.title}</h3>
+        <span className="review-desk__assertions-summary">
+          {TEXT.review.assertions.summary(
+            report.flagged_count,
+            report.unknown_count,
+            report.clear_count,
+          )}
+        </span>
+        <button
+          type="button"
+          className="review-desk__assertions-toggle"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open)
+          }}
+        >
+          {open ? TEXT.review.assertions.hide : TEXT.review.assertions.show}
+        </button>
+      </header>
+      {!open ? null : !available ? (
+        <p className="review-desk__assertions-empty" role="note">
+          {TEXT.review.assertions.unavailable}
+        </p>
+      ) : actionable.length === 0 ? (
+        <p className="review-desk__assertions-empty">{TEXT.review.assertions.empty}</p>
+      ) : (
+        <ul className="review-desk__assertions-list" aria-label={TEXT.review.assertions.listLabel}>
+          {actionable.map((finding) => {
+            const ruleLabel =
+              TEXT.review.assertions.rules[
+                finding.rule_id as keyof typeof TEXT.review.assertions.rules
+              ] ?? finding.rule_id
+            const verdict = TEXT.review.assertions.verdicts[finding.verdict]
+            const paragraph =
+              finding.paragraph_number === null
+                ? null
+                : TEXT.review.assertions.paragraph(finding.paragraph_number)
+            return (
+              <li
+                key={finding.finding_id}
+                className={cx(
+                  'review-desk__assertion',
+                  finding.verdict === 'flagged' && 'review-desk__assertion--flagged',
+                  finding.verdict === 'unknown' && 'review-desk__assertion--unknown',
+                )}
+              >
+                <button
+                  type="button"
+                  className="review-desk__assertion-link"
+                  disabled={finding.paragraph_index === null}
+                  onClick={() => {
+                    if (finding.paragraph_index !== null) {
+                      onGo(finding.paragraph_index)
+                    }
+                  }}
+                >
+                  <span className="review-desk__assertion-rule">{ruleLabel}</span>
+                  <span className="review-desk__assertion-verdict">{verdict}</span>
+                  {paragraph === null ? null : (
+                    <span className="review-desk__assertion-paragraph">{paragraph}</span>
+                  )}
+                </button>
+                <p className="review-desk__assertion-detail">{finding.detail}</p>
+                {finding.anchor_excerpt === '' ? null : (
+                  <p className="review-desk__assertion-excerpt">{finding.anchor_excerpt}</p>
+                )}
+                <p className="review-desk__assertion-meta">
+                  {TEXT.review.assertions.confidence(finding.extraction_confidence)}
+                </p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 export function ReviewDeskView({
   round,
   authorisation = null,
   onOpenApply,
 }: ReviewDeskViewProps): JSX.Element {
-  const { opinions, manuscript, actions, setActions } = round
+  const { opinions, manuscript, assertions, assertionsFromService, actions, setActions } = round
   const [activeId, setActiveId] = useState<string | null>(null)
   // The manuscript whose reading position carries no opinion at all. The
   // desk then shows no opinion rather than leaving the previous one selected
@@ -1147,6 +1245,8 @@ export function ReviewDeskView({
   } | null>(null)
   const located = jump !== null && jump.sha256 === manuscript.sha256 ? jump.index : null
   const [filter, setFilter] = useState<OpinionFilter>('all')
+  const [leftOpen, setLeftOpen] = useState(true)
+  const [rightOpen, setRightOpen] = useState(true)
   const [posting, setPosting] = useState(false)
   const [refusal, setRefusal] = useState<{
     readonly reason: string
@@ -1177,6 +1277,7 @@ export function ReviewDeskView({
   // the target is the desk's own move and must not re-derive the active
   // opinion; a scroll that moves away from it is the reader's.
   const programmaticScroll = useRef<number | null>(null)
+  const initialScrollFor = useRef<string | null>(null)
   const undoTimer = useRef<number | null>(null)
 
   const visible = useMemo(
@@ -1225,11 +1326,23 @@ export function ReviewDeskView({
     const target = paneHeight > 0 ? rowTop - (paneHeight - rowRect.height) / 2 : rowTop
     const max = Math.max(0, pane.scrollHeight - paneHeight)
     const next = Math.min(Math.max(0, target), max)
+    if (next === pane.scrollTop) {
+      return
+    }
     // This scroll is the desk's own move, not the reader's eye; the scroll
     // handler lets it pass without re-deriving the active opinion from it.
     programmaticScroll.current = next
     pane.scrollTop = next
   }, [])
+
+  /** Mark a paragraph from an assertion finding and bring it into view. */
+  const goToParagraph = useCallback(
+    (index: number): void => {
+      setJump({ sha256: manuscript.sha256, index })
+      scrollToParagraph(index)
+    },
+    [manuscript.sha256, scrollToParagraph],
+  )
 
   /** Put the opinion's block in the middle of the pane. */
   const scrollToOpinion = useCallback(
@@ -1262,6 +1375,17 @@ export function ReviewDeskView({
     },
     [manuscript.sha256, scrollToParagraph],
   )
+
+  // The default selection is brought into view once per manuscript, so the
+  // first opinion on the desk is the one the pane is showing rather than one
+  // above the fold. A filter change keeps the current item and does not
+  // scroll the manuscript back to the top.
+  useEffect(() => {
+    if (active === null) return
+    if (initialScrollFor.current === manuscript.sha256) return
+    initialScrollFor.current = manuscript.sha256
+    scrollToOpinion(active)
+  }, [active, manuscript.sha256, scrollToOpinion])
 
   // The decision column starts at its top when the opinion on the desk
   // changes, so a reader meets the comment before the buttons.
@@ -1624,11 +1748,15 @@ export function ReviewDeskView({
     undo()
   }
 
-  /** Show the rows a filter names, and put the first of them on the desk. */
+  /** Show the rows a filter names, keeping the current item when it remains. */
   const showFilter = (next: OpinionFilter): void => {
     setFilter(next)
     setInlineId(null)
-    const first = visibleOpinions(opinions.opinions, actions, next)[0]
+    const nextVisible = visibleOpinions(opinions.opinions, actions, next)
+    if (nextVisible.some((opinion) => opinion.feedback_id === active?.feedback_id)) {
+      return
+    }
+    const first = nextVisible[0]
     if (first !== undefined) {
       select(first)
     }
@@ -1661,7 +1789,15 @@ export function ReviewDeskView({
   }
 
   return (
-    <section className="review-desk" aria-label={TEXT.review.label} onKeyDown={onDeskKeyDown}>
+    <section
+      className={cx(
+        'review-desk',
+        !leftOpen && 'review-desk--left-hidden',
+        !rightOpen && 'review-desk--right-hidden',
+      )}
+      aria-label={TEXT.review.label}
+      onKeyDown={onDeskKeyDown}
+    >
       <div className="review-desk__left">
         {outline.length > 0 ? (
           <OutlineBlock entries={outline} current={located} onGo={goTo} />
@@ -1770,8 +1906,50 @@ export function ReviewDeskView({
         <header className="review-desk__manuscript-head">
           <h2 className="review-desk__title">{TEXT.review.manuscript}</h2>
           <span className="review-desk__readonly">{TEXT.review.readOnly}</span>
+          <button
+            type="button"
+            className="review-desk__column-toggle"
+            aria-pressed={!leftOpen}
+            onClick={() => {
+              setLeftOpen((open) => !open)
+            }}
+          >
+            {leftOpen ? TEXT.review.hideOpinions : TEXT.review.showOpinions}
+          </button>
+          <button
+            type="button"
+            className="review-desk__column-toggle"
+            aria-pressed={!rightOpen}
+            onClick={() => {
+              setRightOpen((open) => !open)
+            }}
+          >
+            {rightOpen ? TEXT.review.hideDecision : TEXT.review.showDecision}
+          </button>
           <code className="review-desk__version">{round.round?.versionId ?? ''}</code>
         </header>
+        {manuscript.source_kind === undefined ||
+        manuscript.source_kind === null ? null : (
+          <p className="review-desk__source-kind">
+            {TEXT.review.sourceKind(
+              TEXT.review.sourceKinds[
+                manuscript.source_kind as keyof typeof TEXT.review.sourceKinds
+              ] ?? manuscript.source_kind,
+            )}
+          </p>
+        )}
+        {manuscript.notice === undefined || manuscript.notice === null ? null : (
+          <p className="review-desk__notice" role="note">
+            {TEXT.import.notices[
+              manuscript.notice as keyof typeof TEXT.import.notices
+            ] ?? TEXT.review.noticeUnknown}
+          </p>
+        )}
+        <AssertionsPanel
+          report={assertions}
+          available={assertionsFromService === true}
+          onGo={goToParagraph}
+        />
         <div className="review-desk__pane" ref={paneRef} onScroll={onScroll}>
           {manuscript.blocks.map((block) => {
             if (block.block_kind === 'table') {

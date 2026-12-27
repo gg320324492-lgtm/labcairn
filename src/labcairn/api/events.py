@@ -47,12 +47,13 @@ share.
 
 from __future__ import annotations
 
-from typing import Protocol
-
-from sqlalchemy.orm import Session
+from typing import TYPE_CHECKING, Protocol
 
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.runtime.event import EventStreamPage, EventStreamRequest
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 
 class EventSource(Protocol):

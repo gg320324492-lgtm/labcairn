@@ -583,16 +583,17 @@ def _bindings_of(functions: list[ast.FunctionDef], line: int) -> dict[str, ast.e
 
 
 def _cli_refusal_reasons() -> set[str]:
-    """The reasons the CLI gives its refusals, read from the CLI's own models."""
+    """The reasons the CLI gives its refusals, read from the CLI's own sources."""
     reasons: set[str] = set()
-    for node in ast.walk(_parse(CLI_MODELS)):
-        if not isinstance(node, ast.Assign):
-            continue
-        target = node.targets[0]
-        if not isinstance(target, ast.Name) or not target.id.startswith("CLI_REFUSAL_"):
-            continue
-        if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-            reasons.add(node.value.value)
+    for path in _modules(CLI_PACKAGE):
+        for node in ast.walk(_parse(path)):
+            if not isinstance(node, ast.Assign):
+                continue
+            target = node.targets[0]
+            if not isinstance(target, ast.Name) or not target.id.startswith("CLI_REFUSAL_"):
+                continue
+            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                reasons.add(node.value.value)
     return reasons
 
 

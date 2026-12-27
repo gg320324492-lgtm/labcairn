@@ -993,6 +993,16 @@ FILE_ASSIGNMENTS: Final[dict[str, tuple[str, str]]] = {
     "test_first_release_record.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_release_workflow.py": (REPOSITORY_CLASS, "repository-gate"),
     "test_threat_model.py": (REPOSITORY_CLASS, "repository-gate"),
+    # Wave 2's manuscript import state machine: the service's import routes
+    # over real Markdown and DOCX bytes, the persisted steps, retry and the
+    # hosted tenant boundary.
+    "test_imports.py": ("integration", "artifact-hashes"),
+    # Wave 3's executable scientific guardrails: the deterministic assertion
+    # report, its paragraph anchors and the review route that serves it.
+    "test_scientific_assertions.py": ("integration", "typed-contracts"),
+    # Wave 4's lazy-import budget: the CLI and API import boundaries measured
+    # with -X importtime, and the command tree's help smoke.
+    "test_lazy_imports.py": ("e2e", "cli-task"),
 }
 
 #: The witnesses of each protocol metric: the test files that check the

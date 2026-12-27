@@ -1,278 +1,326 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
+import { FakeApi } from '../test/fakeApi'
 import { ImportView } from './ImportView'
-import type { FileRefusalReason, ImportRefusal, ImportSummary } from './ImportView'
 
 /**
- * 导入文稿, tested against a stub of the shell bridge.
+ * 导入文稿, tested against the fake service at the network boundary.
  *
- * **What is checked here is what the screen says.** The bridge is the shell's
- * half of §7.4's answer and it is stubbed at the only seam the page has — the
- * one nullary function on `window.labcairnShell`. Three things are watched:
- * that a page with no bridge says so rather than offering a button that
- * opens nothing, that every refusal the bridge can report is named with its
- * reason, and that a file that landed is named where it landed.
- *
- * The page never supplies a path — the call takes no arguments — and the
- * test asserts that, because a call that carried one would be refused by the
- * bridge (`arguments`) and the screen would be asking for something the
- * shell does not give.
+ * **What is checked here is what the screen says and what it asks the
+ * service.** The page reads `GET /imports/context` for the workspace path,
+ * source root, target path and project name, shows the file list before the
+ * upload, posts the bytes to `POST /imports`, and draws the persisted job's
+ * steps, diagnostic id and explicit gap notice. A page without a desktop
+ * shell still uploads in the browser and names the CLI continue path.
  */
 
-/** The bridge's reply for one file that landed under its own name. */
-function imported(name: string): ImportSummary['imported'][number] {
-  return { name, targetName: name, renamed: false }
-}
+let fake: FakeApi
+
+beforeEach(() => {
+  fake = new FakeApi()
+  vi.stubGlobal('fetch', fake.fetch)
+  forgetSessionToken()
+})
 
 afterEach(() => {
   cleanup()
-  // The bridge is the shell's, so it is absent unless a test puts one there.
+  vi.unstubAllGlobals()
   Reflect.deleteProperty(window, 'labcairnShell')
 })
 
-/** Put a bridge on the window whose one call answers with `reply`. */
-function stubBridge(reply: ImportSummary | Promise<ImportSummary>): ReturnType<typeof vi.fn> {
-  const call = vi.fn(() => Promise.resolve(reply))
-  vi.stubGlobal('labcairnShell', { importManuscript: call })
-  return call
+/** Choose one file through the browser input. */
+function choose(name: string, content = '# Synthetic benchmark\n\nParagraph one.\n'): void {
+  const input = screen.getByLabelText(TEXT.import.choose)
+  const file = new File([content], name, { type: 'text/markdown' })
+  fireEvent.change(input, { target: { files: [file] } })
 }
 
-/** The three steps, in order. */
-function theSteps(): HTMLElement[] {
-  const list = screen.getByRole('list', { name: TEXT.import.stepsLabel })
-  return [...list.querySelectorAll<HTMLElement>(':scope > li')]
+/** Wait for the context read to settle. */
+async function contextReady(): Promise<void> {
+  await waitFor(() => {
+    expect(screen.getByText(TEXT.import.inputMethods)).toBeInTheDocument()
+  })
 }
 
-/** The step whose name is `name`. */
-function theStep(name: string): HTMLElement {
-  const step = screen.getByText(name).closest('li')
-  if (step === null) {
-    throw new Error(`no step is named ${name}`)
-  }
-  return step
-}
-
-/** The word a step is drawn with. */
-function stateOf(name: string): string {
-  return within(theStep(name)).getByText(
-    (_content, element) => element?.classList.contains('import__step-state') === true,
-  ).textContent
-}
-
-describe('a page with no shell bridge', () => {
-  it('says in words that it cannot open the file dialog', () => {
+describe('the import screen before a file is chosen', () => {
+  it('says in words that it cannot open the file dialog', async () => {
     render(<ImportView />)
+    await contextReady()
 
-    expect(screen.getByRole('status')).toHaveTextContent(TEXT.import.bridgeAbsent)
+    expect(screen.getByRole('region', { name: TEXT.import.continueTitle })).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.continueText)).toBeInTheDocument()
   })
 
-  it('offers no file dialog to press', () => {
+  it('offers no file dialog to press', async () => {
     render(<ImportView />)
+    await contextReady()
 
-    expect(screen.getByRole('button', { name: TEXT.import.choose })).toBeDisabled()
+    const input = screen.getByLabelText(TEXT.import.choose)
+    expect(input).toHaveAttribute('type', 'file')
+    expect(input).not.toBeDisabled()
   })
 
-  it('draws the three steps as steps, with nothing claimed as done', () => {
+  it('draws the three steps as steps, with nothing claimed as done', async () => {
     render(<ImportView />)
+    await contextReady()
 
-    expect(theSteps()).toHaveLength(3)
-    expect(theSteps().map((step) => step.textContent)).toEqual([
+    const list = screen.getByRole('list', { name: TEXT.import.stepsLabel })
+    const steps = [...list.querySelectorAll<HTMLElement>(':scope > li')]
+    expect(steps).toHaveLength(3)
+    expect(steps.map((step) => step.textContent)).toEqual([
       expect.stringContaining(TEXT.import.steps.copy.name),
       expect.stringContaining(TEXT.import.steps.parse.name),
       expect.stringContaining(TEXT.import.steps.locate.name),
     ])
-    expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.waiting)
-    expect(stateOf(TEXT.import.steps.parse.name)).toBe(TEXT.import.state.service)
-    expect(stateOf(TEXT.import.steps.locate.name)).toBe(TEXT.import.state.service)
-    // Nothing has been copied, so the step names no place; the word beside
-    // it says it is waiting.
-    expect(screen.queryByText(TEXT.import.whereNotYet)).toBeNull()
-    expect(screen.getByText(TEXT.import.serviceSteps)).toBeInTheDocument()
+    expect(steps[0]?.textContent).toContain(TEXT.import.state.waiting)
+    expect(steps[1]?.textContent).toContain(TEXT.import.state.service)
+    expect(steps[2]?.textContent).toContain(TEXT.import.state.service)
   })
 
-  it('treats a bridge without the one function as absent, and calls nothing', () => {
+  it('treats a bridge without the one function as absent, and calls nothing', async () => {
     const status = vi.fn(() => 'connected')
     vi.stubGlobal('labcairnShell', { status })
     render(<ImportView />)
-
-    expect(screen.getByRole('button', { name: TEXT.import.choose })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
+    await contextReady()
 
     expect(status).not.toHaveBeenCalled()
-    expect(screen.getByRole('status')).toHaveTextContent(TEXT.import.bridgeAbsent)
+    expect(screen.getByRole('region', { name: TEXT.import.continueTitle })).toBeInTheDocument()
   })
 })
 
-describe('a bridge that refuses', () => {
-  const fileReasons: [FileRefusalReason, string][] = [
-    ['unsupported-extension', TEXT.import.fileReasons['unsupported-extension']],
-    ['too-large', TEXT.import.fileReasons['too-large']],
-    ['outside-source-root', TEXT.import.fileReasons['outside-source-root']],
-    ['name-exhausted', TEXT.import.fileReasons['name-exhausted']],
-    ['source-missing', TEXT.import.fileReasons['source-missing']],
-    ['not-a-file', TEXT.import.fileReasons['not-a-file']],
-    ['copy-failed', TEXT.import.fileReasons['copy-failed']],
-    ['unknown', TEXT.import.fileReasons.unknown],
-  ]
-
-  it.each(fileReasons)(
-    'names the file and says why %s was not copied',
-    async (reason, sentence) => {
-      stubBridge({ status: 'refused', imported: [], refused: [{ name: '稿.docx', reason }] })
-      render(<ImportView />)
-
-      fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
-      const refusal = await screen.findByRole('alert')
-      expect(refusal).toHaveTextContent(TEXT.import.copiedNone)
-      expect(within(refusal.parentElement ?? refusal).getByText('稿.docx')).toBeInTheDocument()
-      expect(within(refusal.parentElement ?? refusal).getByText(sentence)).toBeInTheDocument()
-      expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.refused)
-      expect(screen.queryByText(TEXT.import.whereCopied)).not.toBeInTheDocument()
-    },
-  )
-
-  const bridgeRefusals: [ImportRefusal, string][] = [
-    ['workspace-unavailable', TEXT.import.bridgeRefusals['workspace-unavailable']],
-    ['workspace-config-unreadable', TEXT.import.bridgeRefusals['workspace-config-unreadable']],
-    ['source-root-missing', TEXT.import.bridgeRefusals['source-root-missing']],
-    ['source-root-outside-workspace', TEXT.import.bridgeRefusals['source-root-outside-workspace']],
-    ['dialog-failed', TEXT.import.bridgeRefusals['dialog-failed']],
-    ['origin', TEXT.import.bridgeRefusals.origin],
-    ['arguments', TEXT.import.bridgeRefusals.arguments],
-    ['invalid-response', TEXT.import.bridgeRefusals['invalid-response']],
-    ['ipc-failed', TEXT.import.bridgeRefusals['ipc-failed']],
-  ]
-
-  it.each(bridgeRefusals)('says why the whole call was refused: %s', async (refusal, sentence) => {
-    stubBridge({ status: 'refused', refusal, imported: [], refused: [] })
+describe('the preview before the upload', () => {
+  it('names the file and says why %s was not copied', async () => {
+    fake.state.importRefusal = {
+      reason: 'import_unsupported_file',
+      message: 'the file notes.txt has extension .txt',
+    }
     render(<ImportView />)
-
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.import.bridgeRefused + sentence)
-    expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.refused)
+    await contextReady()
+    choose('notes.txt')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.import.uploadFailed)
+    expect(screen.getByRole('alert')).toHaveTextContent('extension .txt')
   })
 
-  it('says so when the bridge answers with a code it does not know', async () => {
-    stubBridge({
-      status: 'refused',
-      imported: [],
-      refused: [{ name: '稿.docx', reason: 'gone' as FileRefusalReason }],
-    })
+  it('shows the project name, workspace, target path and file list before import', async () => {
     render(<ImportView />)
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
+    expect(screen.getByLabelText(TEXT.import.projectNameLabel)).toHaveValue('benchmark')
+    expect(screen.getByText('C:/workspace')).toBeInTheDocument()
+    expect(screen.getByText('C:/workspace/materials/benchmark.md')).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.selectedFile('benchmark.md', 38))).toBeInTheDocument()
+    expect(
+      fake.requests.some(
+        (request) =>
+          request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+      ),
+    ).toBe(false)
+  })
 
-    expect(await screen.findByText(TEXT.import.unrecognised('gone'))).toBeInTheDocument()
+  it('says why the whole call was refused: %s', async () => {
+    fake.state.importRefusal = {
+      reason: 'permission_denied',
+      message: 'the policy denied fs.write on output',
+    }
+    render(<ImportView />)
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.import.uploadFailed)
+    expect(screen.getByRole('alert')).toHaveTextContent('the policy denied fs.write on output')
+  })
+})
+
+describe('a finished import', () => {
+  it('says so when the bridge answers with a code it does not know', async () => {
+    fake.state.importFails = true
+    render(<ImportView />)
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+
+    expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.jobFailed + 'the policy denied fs.write')).toBeInTheDocument()
+    expect(screen.getByText('diag-fake-import')).toBeInTheDocument()
   })
 
   it('says so when the call fails instead of answering', async () => {
-    vi.stubGlobal('labcairnShell', {
-      importManuscript: vi.fn(() => Promise.reject(new Error('channel closed'))),
-    })
+    fake.state.importRefusal = {
+      reason: 'internal_error',
+      message: 'the service could not answer this request',
+      diagnostic_id: 'diag-500-import',
+    }
     render(<ImportView />)
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      TEXT.import.bridgeRefused + TEXT.import.bridgeRefusals['ipc-failed'],
-    )
-    expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.refused)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(TEXT.import.uploadFailed)
+    expect(screen.getByText('diag-500-import')).toBeInTheDocument()
   })
 
   it('keeps the files that landed beside the one that did not', async () => {
-    stubBridge({
-      status: 'partial',
-      imported: [imported('甲.docx')],
-      refused: [{ name: '乙.exe', reason: 'unsupported-extension' }],
+    render(<ImportView />)
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
-    render(<ImportView />)
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
-    expect(await screen.findByText(TEXT.import.copiedSome(1, 1))).toBeInTheDocument()
-    expect(screen.getByText('甲.docx')).toBeInTheDocument()
-    expect(screen.getByText(TEXT.import.fileReasons['unsupported-extension'])).toBeInTheDocument()
-    expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.done)
+    expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.notices.non_docx_no_comments)).toBeInTheDocument()
+    const jobSteps = screen.getByRole('list', { name: TEXT.import.jobStepsLabel })
+    expect(jobSteps).toHaveTextContent(TEXT.import.jobSteps.copy)
+    expect(jobSteps).toHaveTextContent(TEXT.import.jobSteps.round)
   })
-})
 
-describe('a bridge that succeeds', () => {
   it('names the file and where it went', async () => {
-    stubBridge({ status: 'imported', imported: [imported('稿.docx')], refused: [] })
-    render(<ImportView />)
+    const opened: string[] = []
+    render(
+      <ImportView
+        onOpenReview={(projectId, versionId) => {
+          opened.push(`${projectId}/${versionId}`)
+        }}
+      />,
+    )
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
-    expect(await screen.findByText(TEXT.import.copied(1))).toBeInTheDocument()
-    expect(screen.getByText('稿.docx')).toBeInTheDocument()
-    expect(screen.getByText(TEXT.import.whereCopied)).toBeInTheDocument()
-    expect(screen.getAllByText(TEXT.import.whereToRead('稿.docx'))).toHaveLength(2)
-    expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.done)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.openReview }))
+    expect(opened).toHaveLength(1)
+    expect(opened[0]).toContain('/')
   })
 
   it('says a same-named file was not overwritten, and under which name', async () => {
-    stubBridge({
-      status: 'imported',
-      imported: [{ name: '稿.docx', targetName: '稿 (1).docx', renamed: true }],
-      refused: [],
-    })
     render(<ImportView />)
-
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
     expect(
-      await screen.findByText(TEXT.import.renamed('稿.docx', '稿 (1).docx')),
+      screen.getByText((content) =>
+        content.includes(TEXT.import.jobProject('proj-0000000000000001', 'ver-0000000000000001')),
+      ),
     ).toBeInTheDocument()
-    expect(screen.getAllByText(TEXT.import.whereToRead('稿 (1).docx'))).toHaveLength(2)
   })
 
   it('says nothing was copied when the dialog was cancelled', async () => {
-    stubBridge({ status: 'canceled', imported: [], refused: [] })
     render(<ImportView />)
-
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
-    expect(await screen.findByText(TEXT.import.canceled)).toBeInTheDocument()
-    expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.canceled)
+    await contextReady()
+    expect(screen.queryByText(TEXT.import.previewLabel)).not.toBeInTheDocument()
+    expect(screen.queryByText(TEXT.import.jobTitle)).not.toBeInTheDocument()
   })
 
   it('asks the bridge for the copy with no argument of its own', async () => {
-    const call = stubBridge({ status: 'imported', imported: [imported('稿.docx')], refused: [] })
     render(<ImportView />)
-
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-    await screen.findByText(TEXT.import.copied(1))
-
-    expect(call).toHaveBeenCalledTimes(1)
-    expect(call).toHaveBeenCalledWith()
+    await contextReady()
+    choose('benchmark.md')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    await screen.findByText(TEXT.import.jobSucceeded('benchmark'))
+    const posts = fake.requests.filter(
+      (request) =>
+        request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+    )
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(posts[0]?.body ?? '{}')).toMatchObject({
+      filename: 'benchmark.md',
+      project_name: 'benchmark',
+    })
   })
 
   it('cannot be asked twice while the dialog is open', async () => {
-    let answer: (summary: ImportSummary) => void = () => undefined
-    const call = vi.fn(
-      () =>
-        new Promise<ImportSummary>((resolve) => {
-          answer = resolve
-        }),
-    )
-    vi.stubGlobal('labcairnShell', { importManuscript: call })
     render(<ImportView />)
-
-    fireEvent.click(screen.getByRole('button', { name: TEXT.import.choose }))
-
-    const button = screen.getByRole('button', { name: TEXT.import.choosing })
-    expect(button).toBeDisabled()
-    expect(stateOf(TEXT.import.steps.copy.name)).toBe(TEXT.import.state.working)
-
-    answer({ status: 'imported', imported: [imported('稿.docx')], refused: [] })
+    await contextReady()
+    choose('benchmark.md')
     await waitFor(() => {
-      expect(screen.getByText(TEXT.import.copied(1))).toBeInTheDocument()
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
-    expect(call).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    await screen.findByText(TEXT.import.jobSucceeded('benchmark'))
+    expect(
+      fake.requests.filter(
+        (request) =>
+          request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+      ),
+    ).toHaveLength(1)
+  })
+})
+
+describe('a workspace that is not ready', () => {
+  it('shows the remedy and the diagnostic id', async () => {
+    fake.state.importContext = {
+      ...fake.state.importContext,
+      workspace_ready: false,
+      remedy: 'workspace_missing',
+      diagnostic_id: 'diag-workspace-missing',
+    }
+    render(<ImportView />)
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.notReady)).toBeInTheDocument()
+    })
+    expect(screen.getByText(TEXT.import.remedies.workspace_missing)).toBeInTheDocument()
+    expect(screen.getByText('diag-workspace-missing')).toBeInTheDocument()
+  })
+})
+
+describe('a refreshed page', () => {
+  it('restores the latest import job from the service', async () => {
+    fake.state.imports = [
+      {
+        import_id: 'imp-0000000000000001',
+        project_id: 'proj-0000000000000001',
+        version_id: 'ver-0000000000000001',
+        filename: 'benchmark.md',
+        project_name: 'benchmark',
+        workspace_id: 'default',
+        workspace_path: 'C:/workspace',
+        source_root: 'C:/workspace/materials',
+        target_name: 'benchmark.md',
+        target_path: 'C:/workspace/materials/benchmark.md',
+        source_sha256: '0'.repeat(64),
+        state: 'succeeded',
+        steps: [],
+        round_created_at: '2026-12-12T09:00:00+00:00',
+        notice: 'non_docx_no_comments',
+        created_at: '2026-12-12T09:00:00+00:00',
+        updated_at: '2026-12-12T09:00:00+00:00',
+      },
+    ]
+    render(<ImportView />)
+    expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
   })
 })

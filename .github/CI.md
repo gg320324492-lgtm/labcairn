@@ -478,7 +478,7 @@ carry the same sentence and are corrected with it.
 
 **Why not on pull requests.** The harness runs the same test files the
 sixteen shard jobs already run. Its cost on an Ubuntu runner over the five
-offline classes is 1712.3 s (about 28.5 minutes) — the
+offline classes is 1738.5 s (about 29.0 minutes) — the
 runner-measured per-file costs in `.github/ci-shards.json`, anchored at
 `478de6fb50742181e94b515147824fb5d0a83c9c`. On a pull request it would add
 about twenty-nine minutes to the wall clock and become the new bottleneck.
@@ -736,3 +736,23 @@ other step are untouched. The two new steps sit between `uv sync --frozen` and t
 shard's echo step; the pytest step's `env:` gained the two directory declarations
 the workflow's own variable witness requires
 (`tests/test_release_workflow.py::test_no_workflow_step_reads_a_variable_nothing_declared`).
+
+## 2026-12-28 — W4-C4: scheduled-only witnesses and a shared hosted harness
+
+**What changed.** The outsider walk (`tests/test_outsider_claim_count.py`,
+`tests/test_outsider_path.py`) and the two real-uvicorn hosted-isolation tests
+in `tests/test_hosted_isolation.py` are marked `scheduled`. The pull-request
+shard command runs `pytest $files --durations=0 -m "not scheduled"`, so those
+witnesses are off the every-PR path; the scheduled `evaluation` job still runs
+the full offline classes and therefore still runs them. The hosted-isolation
+module now builds one hosted harness for the module instead of one per test;
+its 28 tests measured 134.45 s before and 34.27 s after on this development
+machine (not a runner measurement).
+
+**What is not yet measured.** The shard costs for the three test files added
+by the Wave 2-4 cards (`test_imports.py`, `test_scientific_assertions.py`,
+`test_lazy_imports.py`) are local estimates in `.github/ci-shards.json` until
+the next runner re-measurement. The scheduled-only filter's runner wall-clock
+effect is likewise pending that run; the local hosted-isolation measurement is
+recorded here as a development-machine reading, not a runner cost.
+

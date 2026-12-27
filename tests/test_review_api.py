@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import json
 import zipfile
 from collections.abc import Iterator
 from dataclasses import replace
@@ -44,7 +45,7 @@ from store_support import env as _shared_env
 from labcairn.api.app import create_app
 from labcairn.application.context import ApplicationContext
 from labcairn.db.materials import put_source
-from labcairn.db.models import PaperVersionRow
+from labcairn.db.models import EventRow, ModelSuggestionRunRow, PaperVersionRow
 from labcairn.material.ingest import ingest_bytes
 from labcairn.material.walk import _stable_source_id
 from labcairn.papers.binding import ReviewVerdict
@@ -1182,6 +1183,88 @@ def test_the_export_serves_the_four_bound_deliverables(
     assert applied["output_version_id"] in quality_report
     assert applied["edge_id"] in quality_report
     assert fixture.version_id in quality_report
+
+
+def test_the_export_audit_record_names_the_manifest_model_and_approval(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """The export carries the manifest, model, parameters, prompt digest and approval.
+
+    **The record is read from the workspace's own rows.** The suggestion run
+    supplies the model, mode, counts and approval id; the ``model_exchanged``
+    event supplies the provider and prompt digest. A field with no row is
+    ``None`` rather than an invented value.
+    """
+    session = fixture.context.store.session
+    session.add(
+        ModelSuggestionRunRow(
+            run_id="run-audit-1",
+            project_id=fixture.project_id,
+            version_id=fixture.version_id,
+            mode="real",
+            model_id="model-audit",
+            requests_made=1,
+            tokens_estimated=128,
+            stopped_reason=None,
+            suggestions_recorded=1,
+            opinions_skipped=0,
+            requests_json=[
+                {
+                    "feedback_id": "fb-audit",
+                    "outcome": "answered",
+                    "attempts": 1,
+                    "tokens_estimated": 128,
+                    "approval_id": "approval-audit-1",
+                }
+            ],
+            started_at=MOMENT,
+            finished_at=MOMENT,
+        )
+    )
+    session.add(
+        EventRow(
+            seq=9999,
+            event_id="evt-audit-1",
+            task_id=str(fixture.context.task_id),
+            run_id=None,
+            stage_id=None,
+            operation_id=None,
+            type="model_exchanged",
+            from_state=None,
+            to_state=None,
+            schema_version=1,
+            occurred_at=MOMENT,
+            document="{}",
+            payload=json.dumps(
+                {
+                    "provider": "provider-audit",
+                    "model": "model-audit",
+                    "destination": "https://models.example.test/v1",
+                    "exchanges": [{"prompt_digest": "digest-audit-1"}],
+                    "credential_fingerprint": "fingerprint-audit",
+                }
+            ),
+        )
+    )
+    session.commit()
+    _record_comments(fixture)
+    wired, token = client
+    applied = _apply_round(wired, token, fixture)
+    status, export = _export(wired, token, fixture, applied["dossier_artifact_id"])
+    assert status == 200, export
+    audit = export["audit_record"]
+    assert audit["manifest_artifact_id"] == applied["dossier_artifact_id"]
+    assert len(audit["manifest_sha256"]) == 64
+    assert audit["project_id"] == fixture.project_id
+    assert audit["input_version_id"] == fixture.version_id
+    assert audit["output_version_id"] == applied["output_version_id"]
+    assert audit["model_id"] == "model-audit"
+    assert audit["provider"] == "provider-audit"
+    assert audit["prompt_digest"] == "digest-audit-1"
+    assert audit["approval_id"] == "approval-audit-1"
+    assert audit["run_id"] == "run-audit-1"
+    assert audit["parameters"]["mode"] == "real"
+    assert audit["parameters"]["destination"] == "https://models.example.test/v1"
 
 
 def test_the_export_refuses_an_unknown_dossier(

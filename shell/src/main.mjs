@@ -207,6 +207,7 @@ function installImportIpc() {
       return win === null ? dialog.showOpenDialog(options) : dialog.showOpenDialog(win, options)
     },
     workspace: () => state.workspace,
+    hosted: () => state.serviceUrl !== null,
     log: (line) => process.stdout.write(`${line}\n`),
   })
   ipcMain.handle(IMPORT_MANUSCRIPT_CHANNEL, handle)

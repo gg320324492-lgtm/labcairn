@@ -714,7 +714,7 @@ export function DeliveryCenterView({
         ? `${TEXT.apply.noChanges}${left}`
         : `已写入 ${outcome.appliedCount} 处修改，输出版本 ${outcome.outputVersionId}。${left}`
       : preview.kind === 'refused'
-        ? `${TEXT.apply.previewRefused}${refusalText(preview.refusal)}`
+        ? TEXT.apply.previewRefusedHead
         : previewLoading || measured === null
           ? TEXT.apply.measuring
           : measured.applied === 0
@@ -831,6 +831,9 @@ export function DeliveryCenterView({
               {TEXT.apply.previewRefused}
               {refusalText(preview.refusal)}
             </p>
+            <button type="button" className="apply-screen__link" onClick={onOpenReview}>
+              {TEXT.apply.backToReview}
+            </button>
           </section>
         ) : (
           <section

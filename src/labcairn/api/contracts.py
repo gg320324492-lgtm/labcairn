@@ -51,8 +51,9 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from labcairn.application.model_suggestions import SuggestionRequestEntry
+from labcairn.application.export_audit import ExportAuditRecord
 from labcairn.application.models import Result
+from labcairn.application.suggestion_entry import SuggestionRequestEntry
 from labcairn.core.ids import ApprovalId, RunId
 from labcairn.evidence.states import CheckKind, EvidenceKind
 from labcairn.security.capabilities import CapabilityId
@@ -606,6 +607,7 @@ class DeliverablesExportWire(Result):
     clean_receipt_id: str
     edge_id: str
     deliverables: tuple[DeliverableFileWire, ...]
+    audit_record: ExportAuditRecord
 
 
 class RoleRunBody(Result):
@@ -725,6 +727,22 @@ class RegistryModelWire(Result):
     note: str | None = None
 
 
+class ImportBody(Result):
+    """One file handed to the import state machine.
+
+    **The bytes travel as base64 in the JSON body.** The service already
+    speaks JSON and nothing else, and a multipart parser would be a second
+    request format for one route. The name is the file's base name; the
+    service derives the project and version ids from the workspace and the
+    content hash, so the same bytes sent twice are the same import.
+    """
+
+    filename: str = Field(min_length=1, max_length=500)
+    content_base64: str = ""
+    project_name: str | None = Field(default=None, max_length=200)
+    workspace_id: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class ConversationStartBody(Result):
     """Which project a new conversation is about, and its optional label.
 
@@ -759,6 +777,20 @@ class ConversationMessageBody(Result):
     approval_id: str | None = Field(default=None, min_length=1)
 
 
+class ConversationRetryBody(Result):
+    """What a retry of a failed or cancelled reply job may carry.
+
+    **A retry spends a fresh approval.** The first attempt may have spent its
+    approval before the provider timed out, so the caller presents a new one;
+    when it omits the field the job's original approval is tried and the
+    ledger's own refusal stands. The model may be changed on retry, and the
+    job's own model is used when the body names none.
+    """
+
+    approval_id: str | None = Field(default=None, min_length=1)
+    model_id: str | None = Field(default=None, min_length=1)
+
+
 class ConversationApprovalUseBody(Result):
     """What one conversation turn's reply approval would cover.
 
@@ -788,10 +820,12 @@ __all__ = [
     "ClaimBody",
     "ConversationApprovalUseBody",
     "ConversationMessageBody",
+    "ConversationRetryBody",
     "ConversationStartBody",
     "DeliverableFileWire",
     "DeliverablesExportWire",
     "Health",
+    "ImportBody",
     "InterruptedReplayBody",
     "InterruptedResolutionWire",
     "InterruptedResolveBody",

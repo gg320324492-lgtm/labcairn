@@ -56,8 +56,12 @@ from sqlalchemy import func, select
 
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
-from labcairn.application.refusal import chain_refused
-from labcairn.application.review import _require_project, read_review_opinions
+from labcairn.application.refusal import ApplicationRefusedError, chain_refused
+from labcairn.application.review import (
+    _require_project,
+    read_review_manuscript,
+    read_review_opinions,
+)
 from labcairn.application.skill_library import SkillDetail, read_round_skill
 from labcairn.application.titles import TITLE_ABSENT, title_for_version
 from labcairn.application.trajectory import (
@@ -102,6 +106,8 @@ STANDING_INSTRUCTIONS: Final[tuple[str, ...]] = (
     "You are the reader's agent for a paper project in LabCairn.",
     "You read and propose. You never decide, apply, export or change a setting.",
     "Answer in the interface's language and cite what you read.",
+    'If the manuscript or the record does not support an answer, say "I do not know"; '
+    "never invent evidence.",
 )
 
 
@@ -192,6 +198,44 @@ class ConversationMessage(Result):
     created_at: datetime
 
 
+class ConversationJob(Result):
+    """One asynchronous reply job for a conversation turn.
+
+    **The job is the failed turn's record.** A provider timeout or transport
+    error leaves the reader's turn in the conversation and records the failure
+    here, with the error class and the refusal reason a surface renders. The
+    job is persisted under the workspace's ``.labcairn/conversation-jobs``
+    directory so a page refresh or a service restart can read it back.
+    """
+
+    job_id: str
+    conversation_id: str
+    project_id: str | None = None
+    reader_message_id: str
+    state: str
+    elapsed_ms: int = 0
+    error_class: str | None = None
+    error_reason: str | None = None
+    error_message: str | None = None
+    reply_refusal: str | None = None
+    agent_message_id: str | None = None
+    agent_reply: ConversationMessage | None = None
+    model_id: str | None = None
+    prompt: str | None = None
+    text: str | None = None
+    approval_id: str | None = None
+    retry_of: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class ConversationJobList(Result):
+    """The jobs one conversation holds, newest first."""
+
+    jobs: tuple[ConversationJob, ...]
+
+
 class ConversationRead(Result):
     """One conversation with its turns, in the order they were spoken.
 
@@ -236,6 +280,10 @@ class ConversationTurn(Result):
     #: What a transport would send with this turn. **Composed, not sent**:
     #: see :func:`agent_prompt`.
     agent_prompt: AgentPrompt
+    #: The asynchronous reply job this turn started, when one was started.
+    #: A turn refused before a job starts carries ``None`` and its
+    #: ``reply_refusal`` names the reason.
+    job: ConversationJob | None = None
 
 
 class AgentPrompt(Result):
@@ -761,6 +809,7 @@ def agent_prompt(
     row = _conversation_row(context, conversation_id)
     lines = list(STANDING_INSTRUCTIONS)
     lines.append(f"The conversation is about the paper project {row.project_id}.")
+    lines.extend(_manuscript_context_lines(context, row.project_id))
     skill = _the_selected_skill(context, row.project_id, organization_id)
     if skill is not None:
         lines.extend(skill.prompt_summary)
@@ -774,6 +823,57 @@ def agent_prompt(
         skill_display_name=skill.display_name if skill is not None else None,
         skill_version=skill.version if skill is not None else None,
     )
+
+
+def _manuscript_context_lines(context: ApplicationContext, project_id: str) -> list[str]:
+    """The newest permitted round's manuscript, bounded for the prompt.
+
+    **The agent gets the text it is asked about, not a title.** The context is
+    read through the review layer's own door, so the material permission and
+    the hash check are the same ones the desk uses. The excerpt is bounded to
+    twelve visible blocks and 400 characters each; a manuscript longer than
+    that is represented by its opening, and the agent is told the numbers are
+    the desk's visible paragraph numbers so a citation can be checked.
+    """
+    for round_ in list_review_rounds(context):
+        if round_.project_id != project_id:
+            continue
+        try:
+            manuscript = read_review_manuscript(
+                context, project_id=project_id, version_id=round_.version_id
+            )
+        except ApplicationRefusedError:
+            return [
+                "The manuscript for the newest round could not be read; do not invent its contents."
+            ]
+        lines = [
+            "The manuscript context (newest permitted round; paragraph numbers are "
+            "the desk's visible numbers):"
+        ]
+        shown = 0
+        for block in manuscript.blocks:
+            if block.block_kind == "paragraph":
+                text = block.paragraph.text.strip()
+                number = block.paragraph.number
+            else:
+                text = " | ".join(
+                    cell.text.strip()
+                    for row in block.table.rows
+                    for cell in row.cells
+                    if cell.text.strip()
+                )
+                number = block.table.number
+            if not text:
+                continue
+            excerpt = text if len(text) <= 400 else text[:399] + "..."
+            lines.append(f"[\u00b6{number}] {excerpt}")
+            shown += 1
+            if shown >= 12:
+                break
+        if shown == 0:
+            lines.append("The manuscript has no readable paragraphs.")
+        return lines
+    return []
 
 
 def _the_selected_skill(

@@ -51,13 +51,17 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import { ApiRefusal, describeError } from '../api/client'
-import type { ConversationMessage } from '../api/generated'
+import type { ConversationJob, ConversationMessage } from '../api/generated'
 import { MODEL_TEXT } from '../models/copy'
 import { ModelPicker } from '../models/ModelPicker'
 import { useModels } from '../models/ModelsContext'
 import {
   authorizeConversationReply,
+  cancelConversationJob,
+  listConversationJobs,
   readConversation,
+  readConversationJob,
+  retryConversationJob,
   sendConversationMessage,
   startConversation,
 } from './api'
@@ -91,6 +95,12 @@ function refusalNote(reason: string): string {
       return SKILL_TEXT['composer.refusal.noConsent']
     case 'model_answer_empty':
       return SKILL_TEXT['composer.refusal.empty']
+    case 'conversation_provider_timeout':
+      return SKILL_TEXT['composer.refusal.timeout']
+    case 'conversation_transport_error':
+      return SKILL_TEXT['composer.refusal.transport']
+    case 'conversation_cancelled':
+      return SKILL_TEXT['composer.refusal.cancelled']
     default:
       return SKILL_TEXT['composer.refusal.unknown'](reason)
   }
@@ -117,6 +127,15 @@ interface Turn {
   readonly text: string
   /** What this page can say about the turn; `null` for a turn read back. */
   readonly note: string | null
+}
+
+/** The reply job this page is watching, with the turn it answers. */
+interface ActiveJob {
+  readonly projectId: string
+  readonly conversationId: string
+  readonly job: ConversationJob
+  readonly readerMessageId: string
+  readonly styleNote: string
 }
 
 /** The turns a conversation's read carries, as this page draws them. */
@@ -173,6 +192,9 @@ export function HomeComposer({
   const [openFor, setOpenFor] = useState<string | null>(null)
   const [modelOpenFor, setModelOpenFor] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const [activeJob, setActiveJob] = useState<ActiveJob | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const chip = useRef<HTMLButtonElement | null>(null)
   const modelChip = useRef<HTMLButtonElement | null>(null)
   const box = useRef<HTMLTextAreaElement | null>(null)
@@ -180,11 +202,50 @@ export function HomeComposer({
   const modelRoot = useRef<HTMLDivElement | null>(null)
   /** The frame's listener, without making a read depend on who is listening. */
   const told = useRef(onConversation)
+  const textRef = useRef(text)
   const projectId = round?.projectId ?? null
 
   useEffect(() => {
     told.current = onConversation
   })
+
+  useEffect(() => {
+    textRef.current = text
+  })
+
+  const completeJob = (current: ActiveJob, job: ConversationJob): void => {
+    const reply = job.agent_reply ?? null
+    setRecorded((previous) => {
+      if (previous === null || previous.projectId !== current.projectId) return previous
+      const turns = [...previous.turns]
+      if (reply !== null && !turns.some((turn) => turn.key === reply.message_id)) {
+        turns.push({
+          key: reply.message_id,
+          who: 'agent',
+          text: reply.text ?? '',
+          note: current.styleNote,
+        })
+      }
+      return { ...previous, turns }
+    })
+    if (textRef.current.trim() === (job.text ?? '').trim()) setText('')
+    setActiveJob(null)
+  }
+
+  const failJob = (current: ActiveJob, job: ConversationJob): void => {
+    const note =
+      refusalNote(job.reply_refusal ?? job.error_reason ?? 'reply_deferred') + current.styleNote
+    setRecorded((previous) => {
+      if (previous === null || previous.projectId !== current.projectId) return previous
+      return {
+        ...previous,
+        turns: previous.turns.map((turn) =>
+          turn.key === current.readerMessageId ? { ...turn, note } : turn,
+        ),
+      }
+    })
+    setActiveJob({ ...current, job })
+  }
 
   // A conversation the rail named that is not the one open: read its turns,
   // and from then on write to it. One that belongs to another project is not
@@ -197,9 +258,42 @@ export function HomeComposer({
       .then((answer) => {
         if (!live || answer.project_id !== projectId) return
         setConversation({ projectId, id: answer.conversation_id })
-        setRecorded({ projectId, turns: turnsOf(answer.messages) })
+        const turns = turnsOf(answer.messages)
+        setRecorded({ projectId, turns })
         setRefusalFor(null)
         told.current?.(answer.conversation_id)
+        const last = answer.messages[answer.messages.length - 1]
+        if (last === undefined || last.role !== 'reader') return
+        void listConversationJobs(answer.conversation_id)
+          .then((list) => {
+            if (!live) return
+            const latest = list.jobs[0]
+            if (latest === undefined || latest.reader_message_id !== last.message_id) return
+            if (latest.state === 'succeeded') return
+            const styleNote =
+              roundSkill === null
+                ? SKILL_TEXT['composer.withoutSkill']
+                : SKILL_TEXT['composer.withSkill'](roundSkill.name, roundSkill.version)
+            if (latest.state === 'failed' || latest.state === 'cancelled') {
+              const note =
+                refusalNote(latest.reply_refusal ?? latest.error_reason ?? 'reply_deferred') +
+                styleNote
+              setRecorded({
+                projectId,
+                turns: turns.map((turn) =>
+                  turn.key === last.message_id ? { ...turn, note } : turn,
+                ),
+              })
+            }
+            setActiveJob({
+              projectId,
+              conversationId: answer.conversation_id,
+              job: latest,
+              readerMessageId: last.message_id,
+              styleNote,
+            })
+          })
+          .catch(() => {})
       })
       .catch((error: unknown) => {
         if (live) setRefusalFor({ projectId, message: describeError(error).message })
@@ -207,7 +301,60 @@ export function HomeComposer({
     return () => {
       live = false
     }
-  }, [openedId, projectId])
+  }, [openedId, projectId, roundSkill])
+
+  useEffect(() => {
+    if (activeJob === null) return undefined
+    if (activeJob.job.state !== 'queued' && activeJob.job.state !== 'running') return undefined
+    let live = true
+    const timer = window.setTimeout(() => {
+      void readConversationJob(activeJob.conversationId, activeJob.job.job_id)
+        .then((job) => {
+          if (!live) return
+          if (job.state === 'succeeded') {
+            completeJob(activeJob, job)
+          } else if (job.state === 'failed' || job.state === 'cancelled') {
+            failJob(activeJob, job)
+          } else {
+            setActiveJob((previous) =>
+              previous !== null && previous.job.job_id === job.job_id
+                ? { ...previous, job }
+                : previous,
+            )
+          }
+        })
+        .catch((error: unknown) => {
+          if (!live) return
+          setRefusalFor({ projectId: activeJob.projectId, message: describeError(error).message })
+          setActiveJob(null)
+        })
+    }, 250)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [activeJob])
+
+  useEffect(() => {
+    if (activeJob === null || roundSkill === null) return
+    const styleNote = SKILL_TEXT['composer.withSkill'](roundSkill.name, roundSkill.version)
+    if (activeJob.styleNote === styleNote) return
+    setActiveJob({ ...activeJob, styleNote })
+    if (activeJob.job.state === 'failed' || activeJob.job.state === 'cancelled') {
+      const note =
+        refusalNote(activeJob.job.reply_refusal ?? activeJob.job.error_reason ?? 'reply_deferred') +
+        styleNote
+      setRecorded((previous) => {
+        if (previous === null || previous.projectId !== activeJob.projectId) return previous
+        return {
+          ...previous,
+          turns: previous.turns.map((turn) =>
+            turn.key === activeJob.readerMessageId ? { ...turn, note } : turn,
+          ),
+        }
+      })
+    }
+  }, [activeJob, roundSkill])
 
   const open = projectId !== null && openFor === projectId
   const modelOpen = projectId !== null && modelOpenFor === projectId
@@ -265,6 +412,10 @@ export function HomeComposer({
   const turns = recorded !== null && recorded.projectId === projectId ? recorded.turns : []
   const refusal =
     refusalFor !== null && refusalFor.projectId === projectId ? refusalFor.message : null
+  const jobRunning =
+    activeJob !== null &&
+    activeJob.projectId === projectId &&
+    (activeJob.job.state === 'queued' || activeJob.job.state === 'running')
 
   const closePopover = (): void => {
     setOpenFor(null)
@@ -336,13 +487,53 @@ export function HomeComposer({
         note: null,
       }
       const next: Turn[] = [...turns, readerTurn]
-      if (turn.agent_reply !== null) {
+      const job = turn.job ?? null
+      if (job !== null) {
+        if (job.state === 'succeeded') {
+          const reply = job.agent_reply ?? turn.agent_reply
+          if (reply !== null) {
+            next.push({
+              key: reply.message_id ?? `${turns.length + 1}`,
+              who: 'agent',
+              text: reply.text ?? '',
+              note: styleNote,
+            })
+          }
+          setRecorded({ projectId, turns: next })
+          setText('')
+          setActiveJob(null)
+        } else if (job.state === 'failed' || job.state === 'cancelled') {
+          next[next.length - 1] = {
+            ...readerTurn,
+            note: refusalNote(job.reply_refusal ?? job.error_reason ?? 'reply_deferred') + styleNote,
+          }
+          setRecorded({ projectId, turns: next })
+          setActiveJob({
+            projectId,
+            conversationId: about,
+            job,
+            readerMessageId: readerTurn.key,
+            styleNote,
+          })
+        } else {
+          setRecorded({ projectId, turns: next })
+          setActiveJob({
+            projectId,
+            conversationId: about,
+            job,
+            readerMessageId: readerTurn.key,
+            styleNote,
+          })
+        }
+      } else if (turn.agent_reply !== null) {
         next.push({
           key: turn.agent_reply.message_id ?? `${turns.length + 1}`,
           who: 'agent',
           text: turn.agent_reply.text ?? '',
           note: styleNote,
         })
+        setRecorded({ projectId, turns: next })
+        setText('')
       } else {
         // **The refused turn says why, in the reader's words, and keeps the
         // question.** The service recorded it either way; this note is what
@@ -351,18 +542,63 @@ export function HomeComposer({
           ...readerTurn,
           note: refusalNote(turn.reply_refusal ?? 'reply_deferred') + styleNote,
         }
+        setRecorded({ projectId, turns: next })
       }
-      setRecorded({
-        projectId,
-        turns: next,
-      })
-      setText('')
     } catch (error: unknown) {
       // The ask was refused, or the send failed: the refusal is drawn under
       // the composer and the question stays in the box for the next try.
       setRefusalFor({ projectId, message: askRefusalNote(error) })
     } finally {
       setSending(false)
+    }
+  }
+
+  const cancelActiveJob = async (): Promise<void> => {
+    if (activeJob === null || cancelling) return
+    setCancelling(true)
+    try {
+      const job = await cancelConversationJob(activeJob.conversationId, activeJob.job.job_id)
+      failJob(activeJob, job)
+    } catch (error: unknown) {
+      setRefusalFor({ projectId: activeJob.projectId, message: describeError(error).message })
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  const retryActiveJob = async (): Promise<void> => {
+    if (activeJob === null || retrying || chosen === null) return
+    setRetrying(true)
+    try {
+      const approvalId = await authorizeConversationReply(
+        activeJob.conversationId,
+        { model_id: chosen.id, text: activeJob.job.text ?? '' },
+        new Date(Date.now() + CONVERSATION_APPROVAL_WINDOW_MINUTES * 60_000).toISOString(),
+      )
+      const job = await retryConversationJob(activeJob.conversationId, activeJob.job.job_id, {
+        approval_id: approvalId,
+        model_id: chosen.id,
+      })
+      setRecorded((previous) => {
+        if (previous === null || previous.projectId !== activeJob.projectId) return previous
+        return {
+          ...previous,
+          turns: previous.turns.map((turn) =>
+            turn.key === activeJob.readerMessageId ? { ...turn, note: null } : turn,
+          ),
+        }
+      })
+      if (job.state === 'succeeded') {
+        completeJob(activeJob, job)
+      } else if (job.state === 'failed' || job.state === 'cancelled') {
+        failJob(activeJob, job)
+      } else {
+        setActiveJob({ ...activeJob, job })
+      }
+    } catch (error: unknown) {
+      setRefusalFor({ projectId: activeJob.projectId, message: askRefusalNote(error) })
+    } finally {
+      setRetrying(false)
     }
   }
 
@@ -437,7 +673,7 @@ export function HomeComposer({
           <button
             type="button"
             className="skills-btn skills-btn--primary"
-            disabled={off || sending}
+            disabled={off || sending || jobRunning}
             onClick={() => {
               void send()
             }}
@@ -456,6 +692,45 @@ export function HomeComposer({
           {refusal}
         </p>
       )}
+      {activeJob !== null && activeJob.projectId === projectId ? (
+        <div className="skills-job" role="status">
+          <p className="skills-job__text">
+            {activeJob.job.state === 'failed'
+              ? SKILL_TEXT['composer.job.failed']
+              : activeJob.job.state === 'cancelled'
+                ? SKILL_TEXT['composer.job.cancelled']
+                : `${SKILL_TEXT['composer.job.running']} ${SKILL_TEXT['composer.job.elapsed'](
+                    Math.max(0, Math.floor((activeJob.job.elapsed_ms ?? 0) / 1000)),
+                  )}`}
+          </p>
+          <div className="skills-job__actions">
+            {activeJob.job.state === 'queued' || activeJob.job.state === 'running' ? (
+              <button
+                type="button"
+                className="skills-btn"
+                disabled={cancelling}
+                onClick={() => {
+                  void cancelActiveJob()
+                }}
+              >
+                {cancelling ? SKILL_TEXT['composer.job.cancelling'] : SKILL_TEXT['composer.job.cancel']}
+              </button>
+            ) : null}
+            {activeJob.job.state === 'failed' || activeJob.job.state === 'cancelled' ? (
+              <button
+                type="button"
+                className="skills-btn"
+                disabled={retrying || chosen === null}
+                onClick={() => {
+                  void retryActiveJob()
+                }}
+              >
+                {retrying ? SKILL_TEXT['composer.job.retrying'] : SKILL_TEXT['composer.job.retry']}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {turns.map((turn) => (
         <div className="skills-turn" key={turn.key}>
           <p className="skills-turn__who">

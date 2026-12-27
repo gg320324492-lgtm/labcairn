@@ -196,6 +196,10 @@ export interface ReviewManuscript {
   /** The version's content hash. */
   readonly sha256: string
   readonly blocks: readonly ReviewBlock[]
+  /** The format the blocks were read from, when the service names it. */
+  readonly source_kind?: string | null
+  /** The explicit gap when the format cannot carry comments or could not be read. */
+  readonly notice?: string | null
 }
 
 /** The key a block is measured and scrolled by: its canonical first index. */
@@ -444,4 +448,49 @@ export function opinionSummary(opinion: ReviewOpinion, limit = 96): string {
     return text
   }
   return `${text.slice(0, limit - 1).trimEnd()}…`
+}
+
+
+/** One scientific assertion's verdict. */
+export type ScientificVerdict = 'flagged' | 'clear' | 'unknown'
+
+/** One scientific assertion's finding, anchored to a manuscript paragraph. */
+export interface ScientificFinding {
+  readonly finding_id: string
+  readonly rule_id: string
+  readonly question: string
+  readonly pass_criterion: string
+  readonly category: string
+  readonly verdict: ScientificVerdict
+  readonly severity: 'high' | 'medium' | 'low'
+  readonly paragraph_index: number | null
+  readonly paragraph_number: number | null
+  readonly anchor_excerpt: string
+  readonly extraction_confidence: number
+  readonly detail: string
+  readonly evidence?: readonly string[]
+}
+
+/** `GET /review/assertions` — the deterministic scientific guardrails. */
+export interface ScientificAssertionReport {
+  readonly project_id: string
+  readonly version_id: string
+  readonly sha256: string
+  readonly findings: readonly ScientificFinding[]
+  readonly checked_rules: readonly string[]
+  readonly flagged_count: number
+  readonly unknown_count: number
+  readonly clear_count: number
+}
+
+/** The empty report held before a read lands and when the route is unavailable. */
+export const EMPTY_ASSERTIONS: ScientificAssertionReport = {
+  project_id: '',
+  version_id: '',
+  sha256: '',
+  findings: [],
+  checked_rules: [],
+  flagged_count: 0,
+  unknown_count: 0,
+  clear_count: 0,
 }

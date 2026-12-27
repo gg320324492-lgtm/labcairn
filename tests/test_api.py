@@ -1251,6 +1251,12 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         # ``task claim-relocate`` is the same one.
         "POST /records/{evidence_id}/relocate",
         "POST /task/select",
+        # The import state machine (Wave 2, W2-C1): one upload copies the
+        # file into the workspace's source root and records the task,
+        # project, version, comments and review round. It is the layer's own
+        # operation behind the same token and origin guard, and the same
+        # chain the CLI's `labcairn import` runs.
+        "POST /imports",
         # The review workbench's writes (Phase 4, LC-P4-CAP): a suggestion
         # the model proposed is recorded, a person's verdict is recorded,
         # and the approved set is applied through the binding. The preview
@@ -1297,6 +1303,11 @@ def test_the_mutating_surface_of_the_service_is_exactly_the_routes_it_admits() -
         # and it presents the token because every route of the conversation
         # surface does.
         "POST /conversations/{conversation_id}/approval-use",
+        # The asynchronous reply job (Wave 3, W3-C1): cancel stops a queued or
+        # running job, and retry starts a new attempt for a failed or cancelled
+        # one with a fresh approval. Both are writes behind the same guard.
+        "POST /conversations/{conversation_id}/jobs/{job_id}/cancel",
+        "POST /conversations/{conversation_id}/jobs/{job_id}/retry",
         # The account system (Phase 5, workstream 5.1). Four of these are
         # the no-account routes a signed-out reader must be able to reach --
         # asking for a code, signing up with it, signing in, and resetting a

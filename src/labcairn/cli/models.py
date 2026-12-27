@@ -32,112 +32,24 @@ JSON could have been written.
 
 from __future__ import annotations
 
-import json
-from types import GenericAlias
-from typing import Any
-
-import typer
-from pydantic import BaseModel, TypeAdapter
-from rich.console import Console
-
 from labcairn.application.models import Result
+from labcairn.cli.emit import emit_model, emit_models
+from labcairn.cli.refusals import (
+    CLI_REFUSAL_INVALID_ARGUMENTS,
+    CLI_REFUSAL_MATERIAL_INCOMPLETE,
+    CLI_REFUSAL_NO_PROVIDER,
+    CLI_REFUSAL_NO_TASK_SELECTED,
+    CLI_REFUSAL_WORKSPACE_EXISTS,
+    CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED,
+    CLI_REFUSAL_WORKSPACE_NOT_INITIALISED,
+    CLI_REFUSAL_WORKSPACE_UNUSABLE,
+    dumps,
+    emit_refusal,
+)
+from labcairn.cli.service_models import ServiceStarting
 from labcairn.skill_library.batch_record import BatchRecordVerdict
 from labcairn.skill_library.compare import SkillQualityReport
 from labcairn.skill_library.manifest import SkillManifest
-
-#: The JSON style every machine-readable form uses.
-#:
-#: Compact separators and no ASCII escaping, so the bytes are the same ones
-#: pydantic's own ``model_dump_json`` produces for the layer's models. A
-#: command that switched styles would break the property the whole scheme
-#: rests on: that the CLI's output and the API's response are one
-#: serialization.
-_JSON_SEPARATORS = (",", ":")
-
-#: The reasons the CLI itself refuses with.
-#:
-#: The layer has its own vocabulary, and a refusal it produces is rendered
-#: from :meth:`labcairn.application.ApplicationRefusedError.to_payload` without
-#: being renamed. These are for the conditions the layer has no operation for:
-#: a workspace that is not there, a workspace that is already one, a task the
-#: operator did not name, an argument the CLI will not act on, a workspace the
-#: CLI cannot use, and a workspace that names no provider to ask. The shape is
-#: the same two fields, so a caller reads one refusal format whichever surface
-#: produced it.
-CLI_REFUSAL_INVALID_ARGUMENTS = "invalid_arguments"
-CLI_REFUSAL_NO_PROVIDER = "no_provider"
-CLI_REFUSAL_NO_TASK_SELECTED = "task_not_selected"
-CLI_REFUSAL_WORKSPACE_EXISTS = "workspace_exists"
-CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED = "workspace_migration_failed"
-CLI_REFUSAL_WORKSPACE_NOT_INITIALISED = "workspace_not_initialised"
-CLI_REFUSAL_WORKSPACE_UNUSABLE = "workspace_unusable"
-#: The supplied material could not all be read.
-#:
-#: The layer's ingestion reports a file it could not read as a **fact** rather
-#: than as a refusal, because one unreadable file should not stop the rest of
-#: a workspace being inventoried — and ``sources ingest`` has a model with a
-#: field for it. A command whose model has nowhere to put that fact has to
-#: refuse instead, and ``task create`` prints the Task, which has no field
-#: for a file that could not be read: a task that quietly holds less than the
-#: material it was given is a task nobody can check a claim against.
-CLI_REFUSAL_MATERIAL_INCOMPLETE = "material_incomplete"
-
-
-def dumps(value: Any) -> str:
-    """A value as the CLI's JSON.
-
-    Used for the shapes pydantic does not model — a refusal payload, which is
-    the layer's own two-field mapping.
-    """
-    return json.dumps(value, ensure_ascii=False, separators=_JSON_SEPARATORS)
-
-
-def emit_model(model: BaseModel) -> None:
-    """Print a model's machine-readable form.
-
-    The model's own serialization, byte for byte. Not a re-encoding of a
-    rendered string, and not a hand-written dict: pydantic's output is what
-    the API will serve, and matching it is the point.
-    """
-    typer.echo(model.model_dump_json())
-
-
-def emit_models(models: tuple[BaseModel, ...], element: type[BaseModel]) -> None:
-    """Print an array of models, as the layer's models serialise them.
-
-    The adapter is pydantic's, so an array of the layer's models is spelled
-    the way pydantic spells it rather than the way a JSON library would.
-
-    **The element type is named, and it has to be.** A pydantic adapter
-    built for :class:`~pydantic.BaseModel` serialises a subclass through the
-    *base* schema, which has no fields: ``TypeAdapter(tuple[BaseModel, ...])``
-    turns every model into ``{}``. That is not a hypothetical — it is what
-    this function did, and an empty listing could not tell. The adapter is
-    therefore built for the concrete model, and the caller says which.
-
-    The array type is assembled with :class:`types.GenericAlias` rather than
-    written as ``tuple[element, ...]``, because the element is a value and a
-    subscript is a type expression; the two produce the same object, and only
-    one of them is something a type checker can read.
-    """
-    array_type: Any = GenericAlias(tuple, (element, Ellipsis))
-    adapter: TypeAdapter[Any] = TypeAdapter(array_type)
-    typer.echo(adapter.dump_json(models).decode("utf-8"))
-
-
-def emit_refusal(reason: str, message: str, *, as_json: bool) -> None:
-    """Print a refusal, and say what was refused.
-
-    The machine-readable form is the two fields the layer uses, so a script
-    reads one refusal format whichever surface produced it. The human form
-    goes to stderr, because a refusal on stdout would be indistinguishable
-    from a result to a script that forgot to check the exit code.
-    """
-    if as_json:
-        typer.echo(dumps({"reason": reason, "message": message}))
-        return
-    Console(stderr=True).print(f"[bold red]refused[/bold red] ({reason}): {message}")
-
 
 __all__ = [
     "CLI_REFUSAL_INVALID_ARGUMENTS",
@@ -350,36 +262,6 @@ class DoctorReport(Result):
     policy: PolicyFinding
     providers: tuple[ProviderFinding, ...]
     api_session: ApiSessionFinding
-
-
-class ServiceStarting(Result):
-    """The service ``serve`` is about to run.
-
-    **The token is not here.** The service mints one at start-up and writes
-    it to the workspace; this names the *path* it was written to, which is
-    what a client needs in order to read it, and never the value. A secret
-    in a machine-readable form is a secret in whatever the form was pasted
-    into, which is the same reason ``doctor`` withholds the token unless the
-    operator asks for it.
-
-    ``origins`` is the allow-list the service will answer to, so the
-    decision about the development web server is visible in the command's own
-    output rather than only in a reading of its source. It is the service's
-    own list, read from the service, and not a list the command composed
-    twice.
-    """
-
-    host: str
-    port: int
-    origin: str
-    origins: tuple[str, ...]
-    task_id: str
-    token_path: str
-    static_dir: str | None = None
-    hosted: bool = False
-    domain: str | None = None
-    tls_mode: str | None = None
-    hosted_root: str | None = None
 
 
 class WorkspaceAdopted(Result):

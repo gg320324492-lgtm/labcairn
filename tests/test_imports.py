@@ -1,0 +1,416 @@
+"""The import state machine, witnessed end to end against real bytes.
+
+**One upload, eight recorded steps.** The witnesses here drive the service's
+own routes with a real Markdown manuscript and a real commented DOCX, and
+read the persisted job back after a restart. They cover the claims the import
+card makes: the same bytes are the same import, a failure records the step
+and a diagnostic id, a retry resumes rather than starting over, a hosted
+organization's import lands only in that organization's workspace, and a
+non-DOCX manuscript is read or explicitly disclosed rather than drawn as a
+blank column.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import zipfile
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from hosted_support import HostedHarness
+from hosted_support import hosted as _hosted
+from store_support import StoreEnv
+from store_support import env as _shared_env
+
+from labcairn.api.app import create_app
+from labcairn.application.context import ApplicationContext
+from labcairn.application.imports import IMPORT_STEPS
+from labcairn.application.tasks import create_task
+from labcairn.runtime.lifecycle import TaskGoal
+from labcairn.security.approval import ApprovalLedger
+from labcairn.security.policy import Permission, PermissionPolicy, Rule
+from labcairn.workspace.roots import Workspace
+
+pytestmark = pytest.mark.integration
+
+env = _shared_env
+hosted = _hosted
+
+
+def _allow_all() -> PermissionPolicy:
+    return PermissionPolicy.from_rules([Rule(effect=Permission.ALLOW, pattern="**")])
+
+
+def _deny_all() -> PermissionPolicy:
+    return PermissionPolicy.from_rules([Rule(effect=Permission.DENY, pattern="**")])
+
+
+@pytest.fixture
+def workspace_root(tmp_path: Path) -> Path:
+    root = tmp_path / "workspace"
+    (root / "materials").mkdir(parents=True)
+    return root
+
+
+def _make_context(env: StoreEnv, workspace_root: Path) -> ApplicationContext:
+    store = env.store()
+    created = create_task(
+        store=store,
+        policy=_allow_all(),
+        workspace_root=workspace_root,
+        title="Import test task",
+        goal=TaskGoal(
+            objective="Import a manuscript and list its review round.",
+            success_criterion="The import job succeeds and the round is listed.",
+        ),
+        source_dirs=(workspace_root / "materials",),
+    )
+    return ApplicationContext(
+        workspace=created.workspace,
+        store=store,
+        policy=_allow_all(),
+        ledger=ApprovalLedger(),
+    )
+
+
+@pytest.fixture
+def context(env: StoreEnv, workspace_root: Path) -> ApplicationContext:
+    return _make_context(env, workspace_root)
+
+
+def _auth(client: TestClient) -> dict[str, str]:
+    token = client.get("/session").json()["token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _payload(filename: str, content: bytes, **extra: Any) -> dict[str, Any]:
+    return {
+        "filename": filename,
+        "content_base64": base64.b64encode(content).decode("ascii"),
+        **extra,
+    }
+
+
+def _docx_with_comment() -> bytes:
+    """A minimal DOCX with one paragraph and one comment."""
+    document = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>First paragraph of the manuscript.</w:t></w:r></w:p>"
+        "</w:body></w:document>"
+    )
+    comments = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:comment w:id="1" w:author="Reviewer" w:date="2026-01-01T00:00:00Z">'
+        "<w:p><w:r><w:t>Please name the baseline.</w:t></w:r></w:p></w:comment></w:comments>"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", document)
+        archive.writestr("word/comments.xml", comments)
+    return buffer.getvalue()
+
+
+def test_import_markdown_runs_every_step_and_lists_the_round(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    context = _make_context(env, workspace_root)
+    content = b"# Synthetic benchmark\n\nParagraph one.\n"
+    with TestClient(create_app(context)) as client:
+        headers = _auth(client)
+        preview = client.get("/imports/context", params={"filename": "benchmark.md"})
+        assert preview.status_code == 200, preview.text
+        body = preview.json()
+        assert body["workspace_path"] == str(context.workspace.selected_root)
+        assert body["source_root"] == str(workspace_root.resolve() / "materials")
+        assert body["target_path"].endswith("benchmark.md")
+        assert body["workspace_ready"] is True
+        assert body["project_name"] == "benchmark"
+        assert ".md" in body["supported_extensions"]
+        assert "browser" in body["input_methods"]
+
+        response = client.post("/imports", json=_payload("benchmark.md", content), headers=headers)
+        assert response.status_code == 201, response.text
+        job = response.json()
+        assert job["state"] == "succeeded"
+        assert [step["name"] for step in job["steps"]] == list(IMPORT_STEPS)
+        assert all(step["state"] == "succeeded" for step in job["steps"])
+        assert job["notice"] == "non_docx_no_comments"
+        assert job["source_sha256"] == hashlib.sha256(content).hexdigest()
+        assert job["comment_count"] == 0
+        assert job["round_created_at"] is not None
+        assert (workspace_root / "materials" / "benchmark.md").read_bytes() == content
+
+        listed = client.get("/imports").json()["imports"]
+        assert [item["import_id"] for item in listed] == [job["import_id"]]
+        read = client.get(f"/imports/{job['import_id']}").json()
+        assert read["project_id"] == job["project_id"]
+        assert read["version_id"] == job["version_id"]
+
+
+def test_import_docx_extracts_and_locates_its_comments(env: StoreEnv, workspace_root: Path) -> None:
+    context = _make_context(env, workspace_root)
+    content = _docx_with_comment()
+    with TestClient(create_app(context)) as client:
+        response = client.post(
+            "/imports", json=_payload("commented.docx", content), headers=_auth(client)
+        )
+        assert response.status_code == 201, response.text
+        job = response.json()
+        assert job["state"] == "succeeded", job
+        assert job["source_kind"] == "docx"
+        assert job["comment_count"] == 1
+        assert job["opinion_count"] == 1
+        assert job["notice"] in {None, "no_comments"}
+        assert job["round_created_at"] is not None
+
+
+def test_imported_markdown_is_read_into_the_review_desk_with_a_gap_notice(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    context = _make_context(env, workspace_root)
+    content = b"# Title\n\nFirst paragraph.\n\n## Section\n\nSecond paragraph.\n"
+    with TestClient(create_app(context)) as client:
+        job = client.post(
+            "/imports", json=_payload("benchmark.md", content), headers=_auth(client)
+        ).json()
+        assert job["state"] == "succeeded", job
+        response = client.get(
+            "/review/manuscript",
+            params={"project_id": job["project_id"], "version_id": job["version_id"]},
+        )
+        assert response.status_code == 200, response.text
+        manuscript = response.json()
+        assert manuscript["source_kind"] == "markdown"
+        assert manuscript["notice"] == "non_docx_no_comments"
+        paragraphs = [
+            block["paragraph"]
+            for block in manuscript["blocks"]
+            if block["block_kind"] == "paragraph"
+        ]
+        texts = [paragraph["text"] for paragraph in paragraphs]
+        assert "First paragraph." in texts
+        assert "Second paragraph." in texts
+        assert [p["heading_level"] for p in paragraphs if p["heading_level"]] == [1, 2]
+
+
+def test_imported_docx_is_read_into_the_review_desk(env: StoreEnv, workspace_root: Path) -> None:
+    context = _make_context(env, workspace_root)
+    with TestClient(create_app(context)) as client:
+        job = client.post(
+            "/imports",
+            json=_payload("commented.docx", _docx_with_comment()),
+            headers=_auth(client),
+        ).json()
+        assert job["state"] == "succeeded", job
+        response = client.get(
+            "/review/manuscript",
+            params={"project_id": job["project_id"], "version_id": job["version_id"]},
+        )
+        assert response.status_code == 200, response.text
+        manuscript = response.json()
+        assert manuscript["source_kind"] == "docx"
+        assert manuscript["notice"] is None
+        texts = [
+            block["paragraph"]["text"]
+            for block in manuscript["blocks"]
+            if block["block_kind"] == "paragraph"
+        ]
+        assert "First paragraph of the manuscript." in texts
+
+
+def test_import_is_idempotent_across_repeated_requests_and_restart(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    context = _make_context(env, workspace_root)
+    content = b"# Repeat\n\nSame bytes.\n"
+    payload = _payload("repeat.md", content)
+    with TestClient(create_app(context)) as client:
+        headers = _auth(client)
+        first = client.post("/imports", json=payload, headers=headers).json()
+        second = client.post("/imports", json=payload, headers=headers).json()
+        assert first["state"] == "succeeded"
+        assert second["import_id"] == first["import_id"]
+        assert second["project_id"] == first["project_id"]
+        assert second["version_id"] == first["version_id"]
+        assert second["steps"] == first["steps"]
+
+    context.store.session.commit()
+    with TestClient(create_app(context)) as client:
+        read = client.get(f"/imports/{first['import_id']}")
+        assert read.status_code == 200, read.text
+        assert read.json()["state"] == "succeeded"
+        again = client.post("/imports", json=payload, headers=_auth(client)).json()
+        assert again["import_id"] == first["import_id"]
+        assert again["state"] == "succeeded"
+
+
+def test_import_resumes_from_the_failed_step(env: StoreEnv, workspace_root: Path) -> None:
+    context = _make_context(env, workspace_root)
+    content = b"# Resume\n\nRetry after a refusal.\n"
+    payload = _payload("resume.md", content)
+    denied = replace(context, policy=_deny_all())
+    with TestClient(create_app(denied)) as client:
+        failed = client.post("/imports", json=payload, headers=_auth(client)).json()
+        assert failed["state"] == "failed"
+        assert failed["error_code"] == "permission_denied"
+        assert failed["diagnostic_id"].startswith("diag-")
+        steps = {step["name"]: step for step in failed["steps"]}
+        assert steps["copy"]["state"] == "succeeded"
+        assert steps["project"]["state"] == "failed"
+        assert steps["project"]["error_code"] == "permission_denied"
+        assert steps["project"]["diagnostic_id"] == failed["diagnostic_id"]
+        assert steps["ingest"]["state"] == "pending"
+
+    context.store.session.commit()
+    allowed = replace(context, policy=_allow_all())
+    with TestClient(create_app(allowed)) as client:
+        resumed = client.post("/imports", json=payload, headers=_auth(client)).json()
+        assert resumed["state"] == "succeeded", resumed
+        assert resumed["import_id"] == failed["import_id"]
+        steps = {step["name"]: step for step in resumed["steps"]}
+        assert steps["copy"]["state"] == "succeeded"
+        assert steps["copy"]["detail"] == "copied 33 bytes"
+        assert steps["project"]["state"] == "succeeded"
+        assert resumed["diagnostic_id"] is None
+
+
+def test_a_500_carries_a_reason_and_a_diagnostic_id(context: ApplicationContext) -> None:
+    app = create_app(context)
+
+    @app.get("/_test_boom")
+    def _boom() -> None:
+        raise RuntimeError("the store could not be read")
+
+    with TestClient(app) as wired:
+        response = wired.get("/_test_boom")
+    assert response.status_code == 500
+    payload = response.json()
+    assert payload["reason"] == "internal_error"
+    assert payload["diagnostic_id"].startswith("diag-")
+    assert response.headers["X-LabCairn-Diagnostic-Id"] == payload["diagnostic_id"]
+
+
+def test_import_refuses_unsupported_empty_and_malformed_uploads(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    context = _make_context(env, workspace_root)
+    with TestClient(create_app(context)) as client:
+        headers = _auth(client)
+        bad_extension = client.post(
+            "/imports", json=_payload("notes.txt", b"hello"), headers=headers
+        )
+        assert bad_extension.status_code == 403
+        assert bad_extension.json()["reason"] == "import_unsupported_file"
+        empty = client.post("/imports", json=_payload("notes.md", b""), headers=headers)
+        assert empty.status_code == 403
+        assert empty.json()["reason"] == "import_empty"
+        malformed = client.post(
+            "/imports",
+            json={"filename": "notes.md", "content_base64": "not base64!"},
+            headers=headers,
+        )
+        assert malformed.status_code == 403
+        assert malformed.json()["reason"] == "import_content_invalid"
+
+
+def test_import_context_names_a_missing_workspace_and_remedy(
+    env: StoreEnv, workspace_root: Path, tmp_path: Path
+) -> None:
+    from labcairn.application.imports import import_context
+
+    context = _make_context(env, workspace_root)
+    missing = tmp_path / "missing-workspace"
+    broken = replace(
+        context,
+        workspace=Workspace(selected_root=missing, task_id=context.task_id, roots=()),
+    )
+    preview = import_context(broken, filename="paper.md")
+    assert preview.workspace_ready is False
+    assert preview.remedy == "workspace_missing"
+    assert preview.workspace_path == str(missing)
+    context.store.session.rollback()
+
+    empty = tmp_path / "empty-workspace"
+    empty.mkdir()
+    uninitialised = replace(
+        context,
+        workspace=Workspace(selected_root=empty, task_id=context.task_id, roots=()),
+    )
+    with TestClient(create_app(uninitialised)) as client:
+        response = client.get("/imports/context", params={"filename": "paper.md"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["workspace_ready"] is False
+    assert body["remedy"] == "workspace_not_initialised"
+    assert body["workspace_path"] == str(empty)
+
+
+def test_cli_import_runs_the_same_chain(tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from labcairn.cli import app
+
+    runner = CliRunner()
+    root = tmp_path / "workspace"
+    initialised = runner.invoke(app, ["--workspace", str(root), "init"])
+    assert initialised.exit_code == 0, initialised.output
+    created = runner.invoke(
+        app,
+        [
+            "--workspace",
+            str(root),
+            "task",
+            "create",
+            "--title",
+            "Import task",
+            "--objective",
+            "Import a manuscript.",
+            "--criterion",
+            "The round is listed.",
+            "--json",
+        ],
+    )
+    assert created.exit_code == 0, created.output
+    source = tmp_path / "benchmark.md"
+    source.write_text("# CLI\n\nParagraph.\n", encoding="utf-8")
+    imported = runner.invoke(
+        app,
+        ["--workspace", str(root), "import", str(source), "--json"],
+    )
+    assert imported.exit_code == 0, imported.output
+    job = json.loads(imported.stdout)
+    assert job["state"] == "succeeded"
+    assert job["notice"] == "non_docx_no_comments"
+    assert (root / "materials" / "benchmark.md").is_file()
+
+
+def test_hosted_import_writes_only_the_organizations_workspace(
+    hosted: HostedHarness,
+) -> None:
+    content = b"# Hosted\n\nTenant bytes.\n"
+    response = hosted.post(
+        "/imports",
+        _payload("hosted.md", content),
+        hosted.first.session,
+    )
+    assert response.status_code == 201, response.text
+    job = response.json()
+    assert job["state"] == "succeeded", job
+    first_root = hosted.stores.workspace_root(hosted.first.organization_id)
+    second_root = hosted.stores.workspace_root(hosted.second.organization_id)
+    assert (first_root / "materials" / "hosted.md").read_bytes() == content
+    assert not (second_root / "materials" / "hosted.md").exists()
+    assert (first_root / ".labcairn" / "imports" / f"{job['import_id']}.json").is_file()
+    assert not (second_root / ".labcairn" / "imports").exists()
+    other = hosted.get(f"/imports/{job['import_id']}", hosted.second.session)
+    assert other.status_code == 403
+    assert other.json()["reason"] == "import_not_found"

@@ -28,10 +28,13 @@ import type {
   ArtifactReceipt,
   ArtifactView,
   ConversationApprovalUseBody,
+  ConversationJob,
+  ConversationJobList,
   ConversationListed,
   ConversationMessage,
   ConversationMessageBody,
   ConversationRead,
+  ConversationRetryBody,
   ConversationStarted,
   ConversationStartBody,
   ConversationTurn,
@@ -41,6 +44,10 @@ import type {
   FigureRun,
   GateResult,
   Health,
+  ImportBody,
+  ImportContext,
+  ImportJob,
+  ImportList,
   InterruptedPublication,
   ProjectCard,
   ProposalAcceptanceBody,
@@ -55,6 +62,7 @@ import type {
   ReviewRoundListed,
   ReviewSuggestRun,
   RoundQualityReport,
+  ScientificAssertionReport,
   RoundSkillBody,
   RoundSkillSelection,
   Selection,
@@ -126,6 +134,8 @@ function wireManuscript(): ReviewManuscript {
     project_id: fixtureManuscript.project_id,
     version_id: fixtureManuscript.version_id,
     sha256: fixtureManuscript.sha256,
+    source_kind: 'docx',
+    notice: null,
     blocks: fixtureManuscript.blocks.map((block) =>
       block.block_kind === 'paragraph'
         ? { block_kind: 'paragraph', paragraph: { ...block.paragraph } }
@@ -143,6 +153,50 @@ function wireManuscript(): ReviewManuscript {
             },
           },
     ),
+  }
+}
+
+/** The sample round's scientific assertions, in the wire's own shape. */
+function wireAssertions(): ScientificAssertionReport {
+  return {
+    project_id: fixtureManuscript.project_id,
+    version_id: fixtureManuscript.version_id,
+    sha256: fixtureManuscript.sha256,
+    findings: [
+      {
+        finding_id: 'sci-fixture-1',
+        rule_id: 'statistical_threshold',
+        question: 'Does the manuscript avoid calling a result significant when p >= 0.05?',
+        pass_criterion: 'No sentence pairs a p-value at or above 0.05 with a significance claim.',
+        category: 'statistics',
+        verdict: 'flagged',
+        severity: 'high',
+        paragraph_index: 1,
+        paragraph_number: 1,
+        anchor_excerpt: 'This note reconstructs the winter temperature of the upper basin.',
+        extraction_confidence: 0.92,
+        detail: 'A p-value at or above 0.05 is reported as significant.',
+        evidence: ['p=0.08 is called significant'],
+      },
+      {
+        finding_id: 'sci-fixture-2',
+        rule_id: 'confidence_interval',
+        question: 'Does the manuscript report a confidence interval for its main effect?',
+        pass_criterion: 'A confidence interval is reported; otherwise the rule answers unknown.',
+        category: 'reporting',
+        verdict: 'unknown',
+        severity: 'low',
+        paragraph_index: 2,
+        paragraph_number: 2,
+        anchor_excerpt: 'The winter of 1542 stands as the coldest on record for the basin.',
+        extraction_confidence: 0.6,
+        detail: 'No confidence interval was reported.',
+      },
+    ],
+    checked_rules: ['statistical_threshold', 'confidence_interval'],
+    flagged_count: 1,
+    unknown_count: 1,
+    clear_count: 0,
   }
 }
 
@@ -244,6 +298,14 @@ export interface FakeApiState {
   agentConfiguration: AgentConfiguration
   /** The models the hosted registry holds, as `GET /models` serves them. */
   models: RegistryModel[]
+  /** Where an import lands, as `GET /imports/context` answers. */
+  importContext: ImportContext
+  /** The import jobs the fake holds, newest first. */
+  imports: ImportJob[]
+  /** A refusal the next import POST answers with, when a test sets one. */
+  importRefusal: (RefusalBody & { diagnostic_id?: string }) | null
+  /** Whether the next import POST records a failed job instead of succeeding. */
+  importFails: boolean
 }
 
 /** The task the fake service is bound to. */
@@ -913,6 +975,23 @@ export function initialState(): FakeApiState {
         note: null,
       },
     ],
+    importContext: {
+      workspace_id: 'default',
+      workspace_path: 'C:/workspace',
+      source_root: 'C:/workspace/materials',
+      workspace_ready: true,
+      target_name: '',
+      target_path: 'C:/workspace/materials',
+      project_name: 'New project',
+      supported_extensions: ['.docx', '.pptx', '.xlsx', '.md', '.pdf'],
+      input_methods: ['browser', 'cli', 'desktop'],
+      cli_command: 'labcairn import <file>',
+      remedy: null,
+      diagnostic_id: null,
+    },
+    imports: [],
+    importRefusal: null,
+    importFails: false,
   }
 }
 
@@ -1086,8 +1165,38 @@ export class FakeApi {
    */
   refuseConversationApproval = false
 
+  /**
+   * Whether the next reply job stays running until it is cancelled.
+   *
+   * A test that wants to see the running state, its elapsed time and the
+   * cancel button sets this before sending.
+   */
+  conversationJobPending = false
+
+  /**
+   * The failure the next reply job records, or `null` for a permitted reply.
+   *
+   * The shape is the job's own error fields: a provider timeout or transport
+   * error is a failed turn the page offers to retry.
+   */
+  conversationJobFailure: {
+    readonly error_class: string
+    readonly error_reason: string
+    readonly reply_refusal: string
+    readonly error_message?: string
+  } | null = null
+
+  /** The last conversation the fake opened, so a test can reopen it. */
+  lastConversationId: string | null = null
+
   /** The conversations the fake holds, by id. */
   private readonly conversations = new Map<string, FakeConversation>()
+
+  /** The reply jobs the fake holds, by id. */
+  private readonly conversationJobs = new Map<string, ConversationJob>()
+
+  /** How many reply jobs the fake has minted. */
+  private conversationJobCounter = 0
 
   /**
    * Whether the service refuses a report render.
@@ -1215,6 +1324,9 @@ export class FakeApi {
 
   /** The manuscript the round answers with. */
   reviewManuscript: ReviewManuscript = wireManuscript()
+
+  /** The scientific assertions the round answers with. */
+  reviewAssertions: ScientificAssertionReport = wireAssertions()
 
   /** How many verdicts the service has been asked to record. */
   reviewDecisions = 0
@@ -1476,6 +1588,107 @@ export class FakeApi {
       this.reviewReadDelayMs > 0
     ) {
       await new Promise<void>((resolve) => setTimeout(resolve, this.reviewReadDelayMs))
+    }
+
+    if (method === 'GET' && (path === '/imports/context' || path.startsWith('/imports/context?'))) {
+      const query = new URLSearchParams(path.split('?')[1] ?? '')
+      const filename = query.get('filename')
+      if (filename === null || filename === '') {
+        return jsonResponse(200, this.state.importContext)
+      }
+      const stem = filename.replace(/\.[^.]+$/, '')
+      return jsonResponse(200, {
+        ...this.state.importContext,
+        target_name: filename,
+        target_path: `${this.state.importContext.source_root}/${filename}`,
+        project_name: stem,
+      })
+    }
+
+    if (method === 'GET' && path === '/imports') {
+      const listed: ImportList = { imports: this.state.imports }
+      return jsonResponse(200, listed)
+    }
+
+    if (method === 'GET' && path.startsWith('/imports/')) {
+      const importId = decodeURIComponent(path.slice('/imports/'.length))
+      const held = this.state.imports.find((item) => item.import_id === importId)
+      if (held === undefined) {
+        return jsonResponse(403, {
+          reason: 'import_not_found',
+          message: `the workspace holds no import with the id ${JSON.stringify(importId)}.`,
+        })
+      }
+      return jsonResponse(200, held)
+    }
+
+    if (method === 'POST' && path === '/imports') {
+      if (this.state.importRefusal !== null) {
+        return jsonResponse(500, this.state.importRefusal, {
+          'X-LabCairn-Diagnostic-Id': 'diag-fake-import',
+        })
+      }
+      const body = JSON.parse(init?.body as string) as ImportBody
+      const existing = this.state.imports.find(
+        (item) => item.filename === body.filename && item.state === 'succeeded',
+      )
+      if (existing !== undefined) {
+        return jsonResponse(201, existing)
+      }
+      const index = this.state.imports.length + 1
+      const suffix = index.toString(16).padStart(16, '0')
+      const projectName = body.project_name ?? body.filename.replace(/\.[^.]+$/, '')
+      const failed = this.state.importFails
+      const steps = [
+        'copy',
+        'task',
+        'project',
+        'ingest',
+        'version',
+        'extract',
+        'locate',
+        'round',
+      ].map((name) => ({
+        name,
+        state: failed && name === 'project' ? ('failed' as const) : ('succeeded' as const),
+        detail: failed && name === 'project' ? 'the policy denied fs.write' : null,
+        error_code: failed && name === 'project' ? 'permission_denied' : null,
+        diagnostic_id: failed && name === 'project' ? 'diag-fake-import' : null,
+        started_at: '2026-12-12T09:00:00+00:00',
+        finished_at: '2026-12-12T09:00:00+00:00',
+      }))
+      const job: ImportJob = {
+        import_id: `imp-${suffix}`,
+        project_id: `proj-${suffix}`,
+        version_id: `ver-${suffix}`,
+        filename: body.filename,
+        project_name: projectName,
+        workspace_id: this.state.importContext.workspace_id,
+        workspace_path: this.state.importContext.workspace_path,
+        source_root: this.state.importContext.source_root,
+        target_name: body.filename,
+        target_path: `${this.state.importContext.source_root}/${body.filename}`,
+        source_sha256: '0'.repeat(64),
+        state: failed ? 'failed' : 'succeeded',
+        steps,
+        task_id: TASK_ID,
+        source_id: 'src-0000000000000000',
+        source_kind: body.filename.endsWith('.docx') ? 'docx' : 'markdown',
+        source_readability: 'readable',
+        comment_count: 0,
+        opinion_count: 0,
+        located_count: 0,
+        uncertain_count: 0,
+        round_created_at: failed ? null : '2026-12-12T09:00:00+00:00',
+        notice: body.filename.endsWith('.docx') ? null : 'non_docx_no_comments',
+        error_code: failed ? 'permission_denied' : null,
+        error_message: failed ? 'the policy denied fs.write' : null,
+        diagnostic_id: failed ? 'diag-fake-import' : null,
+        created_at: '2026-12-12T09:00:00+00:00',
+        updated_at: '2026-12-12T09:00:00+00:00',
+      }
+      this.state.imports = [job, ...this.state.imports]
+      return jsonResponse(201, job)
     }
 
     if (method === 'POST' && path === '/task/select') {
@@ -1940,6 +2153,25 @@ export class FakeApi {
       return this.conversationApprovalUseOf(path, init)
     }
 
+    const jobMatch = /^\/conversations\/([^/]+)\/jobs(?:\/([^/]+))?(?:\/(cancel|retry))?$/.exec(path)
+    if (jobMatch !== null) {
+      const conversationId = decodeURIComponent(jobMatch[1] ?? '')
+      const jobId = jobMatch[2] === undefined ? null : decodeURIComponent(jobMatch[2])
+      const action = jobMatch[3] ?? null
+      if (method === 'GET' && jobId === null) {
+        return this.listTheJobs(conversationId)
+      }
+      if (method === 'GET' && jobId !== null && action === null) {
+        return this.readTheJob(conversationId, jobId)
+      }
+      if (method === 'POST' && jobId !== null && action === 'cancel') {
+        return this.cancelTheJob(conversationId, jobId)
+      }
+      if (method === 'POST' && jobId !== null && action === 'retry') {
+        return this.retryTheJob(conversationId, jobId, init)
+      }
+    }
+
     if (method === 'GET' && path === '/conversations') {
       return jsonResponse(200, this.listTheConversations())
     }
@@ -2049,6 +2281,19 @@ export class FakeApi {
           })
         }
         return jsonResponse(200, this.reviewManuscript)
+      }
+
+      if (method === 'GET' && path.startsWith('/review/assertions')) {
+        const query = new URLSearchParams(path.split('?')[1] ?? '')
+        const round = `${query.get('project_id') ?? ''}/${query.get('version_id') ?? ''}`
+        const held = `${this.reviewAssertions.project_id}/${this.reviewAssertions.version_id}`
+        if (round !== held) {
+          return jsonResponse(404, {
+            reason: 'chain_project_not_found',
+            message: `the fake service holds no assertions for ${round}.`,
+          })
+        }
+        return jsonResponse(200, this.reviewAssertions)
       }
 
       if (method === 'POST' && path === '/review/decision') {
@@ -2610,6 +2855,7 @@ export class FakeApi {
       })
     }
     const conversationId = `conv-${this.conversations.size + 1}`
+    this.lastConversationId = conversationId
     this.conversations.set(conversationId, {
       projectId: body.project_id,
       title: body.title ?? null,
@@ -2653,32 +2899,58 @@ export class FakeApi {
       created_at: '2026-12-11T09:01:00+00:00',
     }
     conversation.messages.push(readerMessage)
-    // **The service's order, in the fake too.** No approval is no reply, and
-    // the refusal is the one the service names: the reader's row is kept and
-    // the answer reports why nothing was asked.
     const refusal =
       body.approval_id === undefined || body.approval_id === null
         ? 'approval_missing'
         : this.conversationReplyRefusal
+    const jobId = `job-${++this.conversationJobCounter}`
+    const moment = '2026-12-11T09:01:00+00:00'
+    let job: ConversationJob
     let reply: ConversationMessage | null = null
-    if (refusal === null) {
-      reply = {
-        message_id: `${conversationId}-m${seq + 1}`,
-        seq: seq + 1,
-        role: 'agent',
-        kind: 'answer',
-        text: this.conversationReplyText(),
-        model_id: body.model_id ?? null,
-        created_at: '2026-12-11T09:01:01+00:00',
-      }
-      conversation.messages.push(reply)
+    if (refusal !== null) {
+      job = this.newJob(jobId, conversationId, conversation, readerMessage, body, {
+        state: 'failed',
+        error_class: 'refusal',
+        error_reason: refusal,
+        error_message: 'the reply was refused.',
+        reply_refusal: refusal,
+        started_at: moment,
+        finished_at: moment,
+      })
+    } else if (this.conversationJobFailure !== null) {
+      const failure = this.conversationJobFailure
+      job = this.newJob(jobId, conversationId, conversation, readerMessage, body, {
+        state: 'failed',
+        error_class: failure.error_class,
+        error_reason: failure.error_reason,
+        error_message: failure.error_message ?? 'the reply failed.',
+        reply_refusal: failure.reply_refusal,
+        started_at: moment,
+        finished_at: moment,
+      })
+    } else if (this.conversationJobPending) {
+      job = this.newJob(jobId, conversationId, conversation, readerMessage, body, {
+        state: 'running',
+        elapsed_ms: 1200,
+        started_at: moment,
+      })
+    } else {
+      reply = this.appendAgentReply(conversation, conversationId, body.model_id ?? null)
+      job = this.newJob(jobId, conversationId, conversation, readerMessage, body, {
+        state: 'succeeded',
+        agent_message_id: reply.message_id,
+        agent_reply: reply,
+        started_at: moment,
+        finished_at: moment,
+      })
     }
+    this.conversationJobs.set(jobId, job)
     conversation.replyRefusal = refusal
     const turn: ConversationTurn = {
       conversation_id: conversationId,
       reader_message: readerMessage,
       agent_reply: reply,
-      reply_deferred: refusal !== null,
+      reply_deferred: reply === null,
       reply_refusal: refusal,
       agent_prompt: {
         text: this.conversationPrompt(),
@@ -2686,8 +2958,203 @@ export class FakeApi {
         skill_display_name: this.currentRoundSkill()?.display_name ?? null,
         skill_version: this.currentRoundSkill()?.version ?? null,
       },
+      job,
     }
     return jsonResponse(200, turn)
+  }
+
+  /** One job record, with the fields every state shares. */
+  private newJob(
+    jobId: string,
+    conversationId: string,
+    conversation: FakeConversation,
+    readerMessage: ConversationMessage,
+    body: ConversationMessageBody,
+    changes: Partial<ConversationJob>,
+  ): ConversationJob {
+    return {
+      job_id: jobId,
+      conversation_id: conversationId,
+      project_id: conversation.projectId,
+      reader_message_id: readerMessage.message_id,
+      state: 'queued',
+      elapsed_ms: 0,
+      error_class: null,
+      error_reason: null,
+      error_message: null,
+      reply_refusal: null,
+      agent_message_id: null,
+      agent_reply: null,
+      model_id: body.model_id ?? null,
+      prompt: this.conversationPrompt(),
+      text: body.text,
+      approval_id: body.approval_id ?? null,
+      retry_of: null,
+      created_at: '2026-12-11T09:01:00+00:00',
+      started_at: null,
+      finished_at: null,
+      ...changes,
+    }
+  }
+
+  /** Append the agent's synthetic answer to a conversation. */
+  private appendAgentReply(
+    conversation: FakeConversation,
+    conversationId: string,
+    modelId: string | null,
+  ): ConversationMessage {
+    const seq = conversation.messages.length + 1
+    const reply: ConversationMessage = {
+      message_id: `${conversationId}-m${seq}`,
+      seq,
+      role: 'agent',
+      kind: 'answer',
+      text: this.conversationReplyText(),
+      model_id: modelId,
+      created_at: '2026-12-11T09:01:01+00:00',
+    }
+    conversation.messages.push(reply)
+    return reply
+  }
+
+  /** The reply jobs one conversation holds, newest first. */
+  private listTheJobs(conversationId: string): Response {
+    if (!this.conversations.has(conversationId)) {
+      return jsonResponse(404, {
+        reason: 'conversation_not_found',
+        message: `the store holds no conversation with the id ${JSON.stringify(conversationId)}.`,
+      })
+    }
+    const jobs = [...this.conversationJobs.values()]
+      .filter((job) => job.conversation_id === conversationId)
+      .sort((left, right) => right.created_at.localeCompare(left.created_at))
+    const answer: ConversationJobList = { jobs }
+    return jsonResponse(200, answer)
+  }
+
+  /** One reply job, or the service's not-found refusal. */
+  private readTheJob(conversationId: string, jobId: string): Response {
+    const job = this.conversationJobs.get(jobId)
+    if (job === undefined || job.conversation_id !== conversationId) {
+      return jsonResponse(404, {
+        reason: 'conversation_job_not_found',
+        message: `the conversation ${JSON.stringify(conversationId)} holds no reply job ${JSON.stringify(jobId)}.`,
+      })
+    }
+    return jsonResponse(200, job)
+  }
+
+  /** Cancel a queued or running job; a finished job is returned as-is. */
+  private cancelTheJob(conversationId: string, jobId: string): Response {
+    const job = this.conversationJobs.get(jobId)
+    if (job === undefined || job.conversation_id !== conversationId) {
+      return jsonResponse(404, {
+        reason: 'conversation_job_not_found',
+        message: `the conversation ${JSON.stringify(conversationId)} holds no reply job ${JSON.stringify(jobId)}.`,
+      })
+    }
+    if (job.state !== 'queued' && job.state !== 'running') {
+      return jsonResponse(200, job)
+    }
+    const cancelled: ConversationJob = {
+      ...job,
+      state: 'cancelled',
+      error_class: 'cancelled',
+      error_reason: 'conversation_cancelled',
+      error_message: 'the reader cancelled this reply.',
+      reply_refusal: 'conversation_cancelled',
+      finished_at: '2026-12-11T09:01:02+00:00',
+    }
+    this.conversationJobs.set(jobId, cancelled)
+    return jsonResponse(200, cancelled)
+  }
+
+  /** Retry a failed or cancelled job with a fresh approval. */
+  private retryTheJob(conversationId: string, jobId: string, init?: RequestInit): Response {
+    const old = this.conversationJobs.get(jobId)
+    if (old === undefined || old.conversation_id !== conversationId) {
+      return jsonResponse(404, {
+        reason: 'conversation_job_not_found',
+        message: `the conversation ${JSON.stringify(conversationId)} holds no reply job ${JSON.stringify(jobId)}.`,
+      })
+    }
+    if (old.state !== 'failed' && old.state !== 'cancelled') {
+      return jsonResponse(403, {
+        reason: 'conversation_job_not_retryable',
+        message: `reply job ${JSON.stringify(jobId)} is ${JSON.stringify(old.state)}; only a failed or cancelled job may be retried.`,
+      })
+    }
+    const conversation = this.conversations.get(conversationId)
+    if (conversation === undefined) {
+      return jsonResponse(404, {
+        reason: 'conversation_not_found',
+        message: `the store holds no conversation with the id ${JSON.stringify(conversationId)}.`,
+      })
+    }
+    const body = JSON.parse(init?.body as string) as ConversationRetryBody
+    const newJobId = `job-${++this.conversationJobCounter}`
+    const moment = '2026-12-11T09:01:03+00:00'
+    let job: ConversationJob
+    if (this.conversationJobFailure !== null) {
+      const failure = this.conversationJobFailure
+      job = {
+        ...old,
+        job_id: newJobId,
+        state: 'failed',
+        error_class: failure.error_class,
+        error_reason: failure.error_reason,
+        error_message: failure.error_message ?? 'the reply failed.',
+        reply_refusal: failure.reply_refusal,
+        agent_message_id: null,
+        agent_reply: null,
+        model_id: body.model_id ?? old.model_id ?? null,
+        approval_id: body.approval_id ?? old.approval_id ?? null,
+        retry_of: old.job_id,
+        created_at: moment,
+        started_at: moment,
+        finished_at: moment,
+      }
+    } else if (this.conversationJobPending) {
+      job = {
+        ...old,
+        job_id: newJobId,
+        state: 'running',
+        elapsed_ms: 1200,
+        error_class: null,
+        error_reason: null,
+        error_message: null,
+        reply_refusal: null,
+        agent_message_id: null,
+        agent_reply: null,
+        model_id: body.model_id ?? old.model_id ?? null,
+        approval_id: body.approval_id ?? old.approval_id ?? null,
+        retry_of: old.job_id,
+        created_at: moment,
+        started_at: moment,
+        finished_at: null,
+      }
+    } else {
+      const reply = this.appendAgentReply(conversation, conversationId, body.model_id ?? old.model_id ?? null)
+      job = {
+        ...old,
+        job_id: newJobId,
+        state: 'succeeded',
+        error_class: null,
+        error_reason: null,
+        error_message: null,
+        reply_refusal: null,
+        agent_message_id: reply.message_id,
+        agent_reply: reply,
+        model_id: body.model_id ?? old.model_id ?? null,
+        approval_id: body.approval_id ?? old.approval_id ?? null,
+        retry_of: old.job_id,
+        created_at: moment,
+        started_at: moment,
+        finished_at: moment,
+      }
+    }
+    this.conversationJobs.set(newJobId, job)
+    return jsonResponse(200, job)
   }
 
   /** The prompt the send would carry, with the round's style summary in it. */

@@ -873,6 +873,31 @@ button.skills-chip:focus-visible,
   font-size: var(--labcairn-text-fine);
 }
 
+.skills-job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  margin-top: var(--labcairn-space-4);
+  padding: var(--labcairn-space-3) var(--labcairn-space-5);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--labcairn-wash-weak);
+  color: var(--accounts-ink-2);
+  font-family: var(--skills-font-ui);
+  font-size: var(--labcairn-text-fine);
+}
+
+.skills-job__text {
+  margin: 0;
+}
+
+.skills-job__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+}
+
 /* --- the review desk's chip ---------------------------------------------- */
 
 .skills-desk-chip {

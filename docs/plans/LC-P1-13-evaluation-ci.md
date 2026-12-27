@@ -129,13 +129,19 @@ Summed over the five offline classes:
 
 | platform | unit | integration | negative | e2e | repository | total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ubuntu-latest | 151.4 s | 472.0 s | 101.1 s | 654.4 s | 333.4 s | **1712.3 s ≈ 28.5 min** |
-| windows-latest | 164.7 s | 1380.8 s | 164.1 s | 1052.2 s | 475.0 s | **3236.7 s ≈ 53.9 min** |
+| ubuntu-latest | 151.4 s | 485.2 s | 101.1 s | 667.4 s | 333.4 s | **1738.5 s ≈ 29.0 min** |
+| windows-latest | 164.7 s | 1398.3 s | 164.1 s | 1070.2 s | 475.0 s | **3272.2 s ≈ 54.5 min** |
 **This table was re-measured on 2026-12-27 from run 51972155487** (PR #373),
 the python workflow of the round-5 desktop-client tree: the costs belong to the tree
 that carries them, and the evaluation's figures are read from that run's own
 `--durations=0` sections. Every figure above comes from that run's own
-`--durations=0` sections.
+`--durations=0` sections. The three test files added by the Wave 2-4 cards
+(`test_imports.py`, `test_scientific_assertions.py`, `test_lazy_imports.py`)
+carry local estimates in the shard table until the next runner re-measurement;
+their costs are included in the totals above and are not runner measurements.
+The outsider walk and the two real-uvicorn hosted-isolation tests are marked
+`scheduled` and excluded from the pull-request shard command; the scheduled
+evaluation job still runs them as part of the full offline classes.
 
 **The movement against the previous round is below the drift check's
 threshold on Windows and above it on Ubuntu.** Totals moved -218.2 s
@@ -147,16 +153,16 @@ under the limit, and the drift check said nothing there. These costs are the
 runner's reading of this tree, not a figure that will reproduce on a
 different host.
 
-The current pull-request wall clock is set by the slowest shard: about 404.6 s
-on Windows (6.7 min) and 214.1 s on Ubuntu, over eight shards per platform
+The current pull-request wall clock is set by the slowest shard: about 409.1 s
+on Windows (6.8 min) and 217.3 s on Ubuntu, over eight shards per platform
 (the matrix has been `[0, 1, 2, 3, 4, 5, 6, 7]` since 2026-12-07; the
 figures printed before that date, 459.8 s and 226.9 s, were the six-shard
 partition's, and the first eight-way figure, 344.9 s, was carried over from
 the six-way table before the eight-way run re-measured it). A job that
 runs all five offline classes **on Ubuntu** would therefore become the new
-bottleneck at about 28.5 minutes — roughly a twenty-two-minute increase on
+bottleneck at about 29.0 minutes — roughly a twenty-two-minute increase on
 every pull request, and another full run of the suite on top of the sixteen
-shard jobs. On Windows it would be about 53.9 minutes, which is not a
+shard jobs. On Windows it would be about 54.5 minutes, which is not a
 candidate.
 
 That cost is the reason for the trigger choices below: the job is valuable

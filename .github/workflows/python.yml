@@ -235,7 +235,7 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`) and the floor moved with it. Eight shards
-        # balance on Windows (404.6 s × 8, ratio 1.000); on Ubuntu the
+        # balance on Windows (409.1 s × 8, ratio 1.000); on Ubuntu the
         # heaviest file is the single file `test_outsider_claim_count.py` at 83.6 s,
         # and its shard comes to 217.2 s like the others (max/min
         # 1.000) — so the balance property is "no file can be moved to
@@ -447,6 +447,11 @@ jobs:
       # `--durations=0` is what makes the next rebalance possible: the
       # per-file seconds come out of the log, and they have to come from the
       # runner, because a development machine gives a different order.
+      #
+      # `-m "not scheduled"` keeps the outsider walk and the two real-uvicorn
+      # hosted-isolation tests off the every-PR path. They are marked
+      # `scheduled` and still run in the scheduled `evaluation` job, which
+      # runs the full offline classes; no assertion is lost.
       - name: pytest
         shell: bash
         env:
@@ -459,7 +464,7 @@ jobs:
           LABCAIRN_LGPL_EXTRACT_DIR: ${{ runner.temp }}/lgpl-upstream-extracts
         run: |
           files="$(python -c "import json,os; d=json.load(open('.github/ci-shards.json')); print(' '.join(d['shards'][os.environ['PLATFORM']][int(os.environ['SHARD'])]))")"
-          uv run pytest $files --durations=0
+          uv run pytest $files --durations=0 -m "not scheduled"
 
       # The shard jobs upload no artifact, so none of their steps has a
       # `path:` that could sweep the working tree into a downloadable
@@ -473,9 +478,9 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 28.5 minutes on an
+  # `pull_request` because a full offline run costs about 29.0 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-# at 478de6fb50742181e94b515147824fb5d0a83c9c, sum to 1712.3 s over the
+# at 478de6fb50742181e94b515147824fb5d0a83c9c, sum to 1738.5 s over the
   # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.

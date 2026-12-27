@@ -50,11 +50,15 @@ import { forgetSessionToken, holdSessionToken, sessionToken } from './session'
 export class ApiRefusal extends Error {
   /** The machine-readable reason the service gave. */
   readonly reason: string
+  /** The diagnostic id a 500 carries, when the service gave one. */
+  readonly diagnosticId: string | null
 
   constructor(body: RefusalBody) {
     super(body.message)
     this.name = 'ApiRefusal'
     this.reason = body.reason
+    const diagnostic = (body as RefusalBody & { diagnostic_id?: unknown }).diagnostic_id
+    this.diagnosticId = typeof diagnostic === 'string' ? diagnostic : null
   }
 }
 

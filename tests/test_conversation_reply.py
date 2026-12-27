@@ -43,6 +43,8 @@ the service's own wiring builds none (§4 says so in the acceptance record).
 from __future__ import annotations
 
 import json
+import threading
+import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -94,6 +96,37 @@ class _NoEvents:
 
     def state(self, session: Any) -> Any:  # pragma: no cover - unused
         raise AssertionError("these witnesses do not read the event stream")
+
+
+class BlockingTransport:
+    """A transport that holds the wire open until the witness releases it."""
+
+    def __init__(self) -> None:
+        self.model_id = "minimax-flash"
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.sent: list[str] = []
+
+    def send(self, request: ModelRequest) -> str:
+        self.sent.append(request.prompt)
+        self.started.set()
+        self.release.wait(timeout=5.0)
+        return "The second comment is still undecided."
+
+
+class FlakyTransport:
+    """A transport that raises once, then answers on the retry."""
+
+    def __init__(self, error: BaseException) -> None:
+        self.model_id = "minimax-flash"
+        self.error = error
+        self.calls = 0
+
+    def send(self, request: ModelRequest) -> str:
+        self.calls += 1
+        if self.calls == 1:
+            raise self.error
+        return "The second comment is still undecided."
 
 
 class ScriptedTransport:
@@ -273,6 +306,34 @@ def _open(client: TestClient, token: str, project_id: str) -> str:
     return str(started.json()["conversation_id"])
 
 
+def _wait_job(
+    client: TestClient,
+    token: str,
+    conversation_id: str,
+    job_id: str,
+    *,
+    timeout: float = 5.0,
+) -> dict[str, Any]:
+    """Poll one reply job until it reaches a terminal state."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        response = client.get(
+            f"/conversations/{conversation_id}/jobs/{job_id}", headers=_auth(token)
+        )
+        assert response.status_code == 200, response.text
+        job: dict[str, Any] = response.json()
+        if job["state"] in ("succeeded", "failed", "cancelled"):
+            return job
+        time.sleep(0.01)
+    raise AssertionError(f"reply job {job_id!r} did not finish within {timeout}s")
+
+
+def _fixed_backend(transport: Any, grants: Sequence[Grant]) -> ConversationReplyBackend:
+    return ConversationReplyBackend(
+        transport_factory=lambda _model: transport, grants=tuple(grants)
+    )
+
+
 # --------------------------------------------------------------------------- #
 # the reply is recorded through the gates, and the read serves it
 # --------------------------------------------------------------------------- #
@@ -304,8 +365,12 @@ def test_a_granted_turn_records_the_reply_and_the_read_serves_it(
         assert sent.status_code == 200, sent.text
         body = sent.json()
         assert body["reply_refusal"] is None
-        assert body["reply_deferred"] is False
-        reply = body["agent_reply"]
+        assert body["reply_deferred"] is True
+        assert body["agent_reply"] is None
+        assert body["job"] is not None
+        job = _wait_job(client, token, conversation_id, body["job"]["job_id"])
+        assert job["state"] == "succeeded", job
+        reply = job["agent_reply"]
         assert reply["role"] == "agent"
         assert reply["seq"] == 2
         assert reply["model_id"] == model.id
@@ -342,6 +407,8 @@ def test_the_request_is_the_composed_prompt_and_the_reader_words(
             headers=_auth(token),
         )
         assert answer.status_code == 200, answer.text
+        job = _wait_job(client, token, conversation_id, answer.json()["job"]["job_id"])
+        assert job["state"] == "succeeded", job
 
     assert len(recorder.built) == 1
     sent_text = recorder.built[0].sent[-1]
@@ -380,7 +447,9 @@ def test_a_spent_approval_is_refused_and_the_reader_turn_survives(
             json={"text": text, "model_id": model.id, "approval_id": approval_id},
             headers=_auth(token),
         )
-        assert first.status_code == 200 and first.json()["reply_deferred"] is False
+        assert first.status_code == 200 and first.json()["job"] is not None
+        first_job = _wait_job(client, token, conversation_id, first.json()["job"]["job_id"])
+        assert first_job["state"] == "succeeded", first_job
 
         second = client.post(
             f"/conversations/{conversation_id}/messages",
@@ -391,7 +460,11 @@ def test_a_spent_approval_is_refused_and_the_reader_turn_survives(
         body = second.json()
         assert body["reply_deferred"] is True
         assert body["agent_reply"] is None
-        assert body["reply_refusal"] == "approval_missing"
+        assert body["job"] is not None
+        second_job = _wait_job(client, token, conversation_id, body["job"]["job_id"])
+        assert second_job["state"] == "failed", second_job
+        assert second_job["agent_reply"] is None
+        assert second_job["reply_refusal"] == "approval_missing"
 
         read = client.get(f"/conversations/{conversation_id}", headers=_auth(token)).json()
         assert [message["role"] for message in read["messages"]] == ["reader", "agent", "reader"]
@@ -426,7 +499,11 @@ def test_a_grant_for_another_place_does_not_cover_a_conversation(
         body = refused.json()
         assert body["reply_deferred"] is True
         assert body["agent_reply"] is None
-        assert body["reply_refusal"] == "consent_scope_not_covered"
+        assert body["job"] is not None
+        job = _wait_job(client, token, conversation_id, body["job"]["job_id"])
+        assert job["state"] == "failed", job
+        assert job["agent_reply"] is None
+        assert job["reply_refusal"] == "consent_scope_not_covered"
         read = client.get(f"/conversations/{conversation_id}", headers=_auth(token)).json()
         assert [message["role"] for message in read["messages"]] == ["reader"]
 
@@ -557,7 +634,9 @@ def test_the_conversation_answers_under_the_model_it_chose(
             json={"text": first_text, "model_id": model.id, "approval_id": first_approval},
             headers=_auth(token),
         )
-        assert first.status_code == 200 and first.json()["reply_deferred"] is False
+        assert first.status_code == 200 and first.json()["job"] is not None
+        first_job = _wait_job(client, token, conversation_id, first.json()["job"]["job_id"])
+        assert first_job["state"] == "succeeded", first_job
 
         second_text = "And which of them mention section 3?"
         second_approval = _granted_approval(
@@ -571,9 +650,236 @@ def test_the_conversation_answers_under_the_model_it_chose(
         assert second.status_code == 200, second.text
         body = second.json()
         assert body["reply_refusal"] is None, body["reply_refusal"]
-        assert body["agent_reply"]["model_id"] == "minimax-flash"
+        assert body["job"] is not None
+        second_job = _wait_job(client, token, conversation_id, body["job"]["job_id"])
+        assert second_job["state"] == "succeeded", second_job
+        assert second_job["agent_reply"]["model_id"] == "minimax-flash"
         read = client.get(f"/conversations/{conversation_id}", headers=_auth(token)).json()
         assert read["current_model_id"] == "minimax-flash"
+
+
+# --------------------------------------------------------------------------- #
+# the reply is a job: running, elapsed, cancel, timeout, retry, refresh
+# --------------------------------------------------------------------------- #
+
+
+def test_a_slow_reply_job_reports_running_elapsed_and_can_be_cancelled(
+    context: ApplicationContext, project_id: str
+) -> None:
+    """A slow provider shows running and elapsed, and cancel keeps the turn."""
+    transport = BlockingTransport()
+    with _app(
+        context,
+        registry=ModelRegistry(models=(_model(),)),
+        backend=_fixed_backend(transport, [_grant(task_id=str(context.task_id))]),
+    ) as client:
+        token = str(client.get("/session").json()["token"])
+        conversation_id = _open(client, token, project_id)
+        model = _model()
+        text = "Which comments are still undecided?"
+        approval_id = _granted_approval(
+            context, conversation_id=conversation_id, model=model, text=text
+        )
+        sent = client.post(
+            f"/conversations/{conversation_id}/messages",
+            json={"text": text, "model_id": model.id, "approval_id": approval_id},
+            headers=_auth(token),
+        )
+        assert sent.status_code == 200, sent.text
+        job_id = sent.json()["job"]["job_id"]
+        assert transport.started.wait(timeout=2.0), "the worker never reached the transport"
+        time.sleep(0.05)
+        running = client.get(
+            f"/conversations/{conversation_id}/jobs/{job_id}", headers=_auth(token)
+        )
+        assert running.status_code == 200, running.text
+        assert running.json()["state"] == "running"
+        assert running.json()["elapsed_ms"] >= 1
+
+        cancelled = client.post(
+            f"/conversations/{conversation_id}/jobs/{job_id}/cancel", headers=_auth(token)
+        )
+        assert cancelled.status_code == 200, cancelled.text
+        assert cancelled.json()["state"] == "cancelled"
+        assert cancelled.json()["reply_refusal"] == "conversation_cancelled"
+        transport.release.set()
+        time.sleep(0.05)
+        after = client.get(
+            f"/conversations/{conversation_id}/jobs/{job_id}", headers=_auth(token)
+        ).json()
+        assert after["state"] == "cancelled"
+        read = client.get(f"/conversations/{conversation_id}", headers=_auth(token)).json()
+        assert [message["role"] for message in read["messages"]] == ["reader"]
+
+
+def test_a_timed_out_reply_job_is_failed_and_retryable(
+    context: ApplicationContext, project_id: str
+) -> None:
+    """A provider timeout is a failed turn, and a fresh approval retries it."""
+    transport = FlakyTransport(TimeoutError("provider timed out"))
+    with _app(
+        context,
+        registry=ModelRegistry(models=(_model(),)),
+        backend=_fixed_backend(transport, [_grant(task_id=str(context.task_id))]),
+    ) as client:
+        token = str(client.get("/session").json()["token"])
+        conversation_id = _open(client, token, project_id)
+        model = _model()
+        text = "Which comments are still undecided?"
+        approval_id = _granted_approval(
+            context, conversation_id=conversation_id, model=model, text=text
+        )
+        sent = client.post(
+            f"/conversations/{conversation_id}/messages",
+            json={"text": text, "model_id": model.id, "approval_id": approval_id},
+            headers=_auth(token),
+        )
+        assert sent.status_code == 200, sent.text
+        first_job_id = sent.json()["job"]["job_id"]
+        failed = _wait_job(client, token, conversation_id, first_job_id)
+        assert failed["state"] == "failed", failed
+        assert failed["error_class"] == "timeout"
+        assert failed["error_reason"] == "provider_timeout"
+        assert failed["reply_refusal"] == "conversation_provider_timeout"
+        assert failed["agent_reply"] is None
+        read = client.get(f"/conversations/{conversation_id}", headers=_auth(token)).json()
+        assert [message["role"] for message in read["messages"]] == ["reader"]
+
+        fresh_approval = _granted_approval(
+            context, conversation_id=conversation_id, model=model, text=text
+        )
+        retried = client.post(
+            f"/conversations/{conversation_id}/jobs/{first_job_id}/retry",
+            json={"approval_id": fresh_approval},
+            headers=_auth(token),
+        )
+        assert retried.status_code == 200, retried.text
+        retry_job = retried.json()
+        assert retry_job["retry_of"] == first_job_id
+        assert retry_job["reader_message_id"] == failed["reader_message_id"]
+        succeeded = _wait_job(client, token, conversation_id, retry_job["job_id"])
+        assert succeeded["state"] == "succeeded", succeeded
+        assert succeeded["agent_reply"]["text"] == "The second comment is still undecided."
+        read = client.get(f"/conversations/{conversation_id}", headers=_auth(token)).json()
+        assert [message["role"] for message in read["messages"]] == ["reader", "agent"]
+        jobs = client.get(f"/conversations/{conversation_id}/jobs", headers=_auth(token)).json()
+        assert [job["job_id"] for job in jobs["jobs"]] == [
+            retry_job["job_id"],
+            first_job_id,
+        ]
+    assert transport.calls == 2
+
+
+def test_a_transport_error_is_recorded_as_a_failed_turn(
+    context: ApplicationContext, project_id: str
+) -> None:
+    """A wire failure is a failed job, not a lost reader turn."""
+    transport = FlakyTransport(RuntimeError("wire broke"))
+    with _app(
+        context,
+        registry=ModelRegistry(models=(_model(),)),
+        backend=_fixed_backend(transport, [_grant(task_id=str(context.task_id))]),
+    ) as client:
+        token = str(client.get("/session").json()["token"])
+        conversation_id = _open(client, token, project_id)
+        model = _model()
+        text = "Which comments are still undecided?"
+        approval_id = _granted_approval(
+            context, conversation_id=conversation_id, model=model, text=text
+        )
+        sent = client.post(
+            f"/conversations/{conversation_id}/messages",
+            json={"text": text, "model_id": model.id, "approval_id": approval_id},
+            headers=_auth(token),
+        )
+        assert sent.status_code == 200, sent.text
+        failed = _wait_job(client, token, conversation_id, sent.json()["job"]["job_id"])
+        assert failed["state"] == "failed", failed
+        assert failed["error_class"] == "transport"
+        assert failed["error_reason"] == "provider_transport_error"
+        assert failed["reply_refusal"] == "conversation_transport_error"
+        assert failed["agent_reply"] is None
+        read = client.get(f"/conversations/{conversation_id}", headers=_auth(token)).json()
+        assert [message["role"] for message in read["messages"]] == ["reader"]
+
+
+def test_a_refresh_reads_the_job_back_from_the_workspace(
+    context: ApplicationContext, project_id: str
+) -> None:
+    """A new service instance reads the failed job the workspace persisted."""
+    transport = FlakyTransport(TimeoutError("provider timed out"))
+    registry = ModelRegistry(models=(_model(),))
+    backend = _fixed_backend(transport, [_grant(task_id=str(context.task_id))])
+    with _app(context, registry=registry, backend=backend) as client:
+        token = str(client.get("/session").json()["token"])
+        conversation_id = _open(client, token, project_id)
+        model = _model()
+        text = "Which comments are still undecided?"
+        approval_id = _granted_approval(
+            context, conversation_id=conversation_id, model=model, text=text
+        )
+        sent = client.post(
+            f"/conversations/{conversation_id}/messages",
+            json={"text": text, "model_id": model.id, "approval_id": approval_id},
+            headers=_auth(token),
+        )
+        assert sent.status_code == 200, sent.text
+        job_id = sent.json()["job"]["job_id"]
+        failed = _wait_job(client, token, conversation_id, job_id)
+        assert failed["state"] == "failed"
+
+    with _app(context, registry=registry, backend=backend) as refreshed:
+        token = str(refreshed.get("/session").json()["token"])
+        listed = refreshed.get(f"/conversations/{conversation_id}/jobs", headers=_auth(token))
+        assert listed.status_code == 200, listed.text
+        jobs = listed.json()["jobs"]
+        assert [job["job_id"] for job in jobs] == [job_id]
+        assert jobs[0]["state"] == "failed"
+        assert jobs[0]["error_class"] == "timeout"
+        one = refreshed.get(f"/conversations/{conversation_id}/jobs/{job_id}", headers=_auth(token))
+        assert one.status_code == 200, one.text
+        assert one.json()["error_reason"] == "provider_timeout"
+
+
+def test_a_succeeded_job_cannot_be_retried_and_cancel_is_idempotent(
+    context: ApplicationContext, project_id: str
+) -> None:
+    """Only a failed or cancelled job retries; cancelling a finished job is a read."""
+    recorder = Recorder()
+    with _app(
+        context,
+        registry=ModelRegistry(models=(_model(),)),
+        backend=_backend(recorder, [_grant(task_id=str(context.task_id))]),
+    ) as client:
+        token = str(client.get("/session").json()["token"])
+        conversation_id = _open(client, token, project_id)
+        model = _model()
+        text = "Which comments are still undecided?"
+        approval_id = _granted_approval(
+            context, conversation_id=conversation_id, model=model, text=text
+        )
+        sent = client.post(
+            f"/conversations/{conversation_id}/messages",
+            json={"text": text, "model_id": model.id, "approval_id": approval_id},
+            headers=_auth(token),
+        )
+        assert sent.status_code == 200, sent.text
+        job_id = sent.json()["job"]["job_id"]
+        succeeded = _wait_job(client, token, conversation_id, job_id)
+        assert succeeded["state"] == "succeeded"
+
+        retried = client.post(
+            f"/conversations/{conversation_id}/jobs/{job_id}/retry",
+            json={},
+            headers=_auth(token),
+        )
+        assert retried.status_code == 403, retried.text
+        assert retried.json()["reason"] == "conversation_job_not_retryable"
+        cancelled = client.post(
+            f"/conversations/{conversation_id}/jobs/{job_id}/cancel", headers=_auth(token)
+        )
+        assert cancelled.status_code == 200, cancelled.text
+        assert cancelled.json()["state"] == "succeeded"
 
 
 # --------------------------------------------------------------------------- #

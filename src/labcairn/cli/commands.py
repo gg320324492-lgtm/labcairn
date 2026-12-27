@@ -289,7 +289,7 @@ def _refusals(as_json: bool) -> Iterator[None]:
     own rule is that a crash is a bug.
     """
     from labcairn.application import ApplicationRefusedError
-    from labcairn.cli.models import CLI_REFUSAL_WORKSPACE_UNUSABLE, emit_refusal
+    from labcairn.cli.refusals import CLI_REFUSAL_WORKSPACE_UNUSABLE, emit_refusal
     from labcairn.cli.workspace import WorkspaceSetupError
     from labcairn.hosted.errors import (
         AdoptionRefusedError,
@@ -333,7 +333,7 @@ def _refusals(as_json: bool) -> Iterator[None]:
 
 def _refuse(reason: str, message: str, *, as_json: bool) -> NoReturn:
     """Refuse, and end the command."""
-    from labcairn.cli.models import emit_refusal
+    from labcairn.cli.refusals import emit_refusal
 
     emit_refusal(reason, message, as_json=as_json)
     raise typer.Exit(code=EXIT_REFUSED)
@@ -341,7 +341,7 @@ def _refuse(reason: str, message: str, *, as_json: bool) -> NoReturn:
 
 def _require_workspace(location: WorkspaceLocation, *, as_json: bool) -> WorkspaceConfig:
     """The workspace's configuration, or a refusal naming what is missing."""
-    from labcairn.cli.models import CLI_REFUSAL_WORKSPACE_NOT_INITIALISED
+    from labcairn.cli.refusals import CLI_REFUSAL_WORKSPACE_NOT_INITIALISED
     from labcairn.cli.workspace import is_initialised, read_config
 
     if not is_initialised(location):
@@ -371,7 +371,7 @@ def _upgrade_workspace_store(
     the revision this build expects and the failure's own words, so the
     reader is told what happened instead of meeting a traceback.
     """
-    from labcairn.cli.models import CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED
+    from labcairn.cli.refusals import CLI_REFUSAL_WORKSPACE_MIGRATION_FAILED
     from labcairn.db.migrations import current_revision, head_revision, upgrade_to_head
 
     database_path = location.root / config.database
@@ -410,10 +410,7 @@ def _select_task(
     one failure format, and it carries its own reason so the two are
     distinguishable.
     """
-    from labcairn.cli.models import (
-        CLI_REFUSAL_INVALID_ARGUMENTS,
-        CLI_REFUSAL_NO_TASK_SELECTED,
-    )
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS, CLI_REFUSAL_NO_TASK_SELECTED
     from labcairn.core.ids import TaskId, is_uuid7
 
     chosen = requested if requested is not None else config.current_task
@@ -451,12 +448,9 @@ def init(
     be able to leave two of them disagreeing about what the workspace is.
     """
     from labcairn.cli import render
-    from labcairn.cli.models import (
-        CLI_REFUSAL_INVALID_ARGUMENTS,
-        CLI_REFUSAL_WORKSPACE_EXISTS,
-        WorkspaceInitialised,
-        emit_model,
-    )
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.models import WorkspaceInitialised
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS, CLI_REFUSAL_WORKSPACE_EXISTS
     from labcairn.cli.workspace import (
         DEFAULT_POLICY_RULES,
         WorkspaceConfig,
@@ -602,7 +596,7 @@ def doctor(
     rest of the report is still worth having.
     """
     from labcairn.cli import render
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import is_initialised, locate, read_config
 
     options = _options(ctx)
@@ -1262,7 +1256,8 @@ def task_create(
     """
     from labcairn.application import create_task, ingest_material, read_task_state
     from labcairn.cli import render
-    from labcairn.cli.models import CLI_REFUSAL_MATERIAL_INCOMPLETE, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_MATERIAL_INCOMPLETE
     from labcairn.cli.workspace import (
         application_context,
         load_policy,
@@ -1357,7 +1352,7 @@ def _resolve_source_dirs(
     command promised a refusal. The guard's answer is a refusal the command
     can render.
     """
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import SourceRootKind, source_root_problem
 
     directories = list(config.source_dirs)
@@ -1416,10 +1411,8 @@ def task_status(
     apart because neither is derived from the other: the plan is what should
     happen, the state is what did. ``--plan`` says which one to report.
     """
-    from labcairn.application import read_plan, read_task_state
-    from labcairn.application.stages import TaskPlan
-    from labcairn.cli import render
-    from labcairn.cli.models import emit_model
+    from labcairn.application.stages import TaskPlan, read_plan
+    from labcairn.application.tasks import read_task_state
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -1433,8 +1426,10 @@ def task_status(
             else:
                 model = read_task_state(context)
     if as_json:
-        emit_model(model)
+        typer.echo(model.model_dump_json())
     else:
+        from labcairn.cli import render
+
         console = _console()
         if isinstance(model, TaskPlan):
             console.print(render.render_task_plan(model))
@@ -1519,7 +1514,7 @@ def task_report(
     """
     from labcairn.application import ReportRequest, render_report
     from labcairn.cli import render
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -1600,7 +1595,8 @@ def task_claim(
     declaration, and leaving it out is not the same claim.
     """
     from labcairn.application import ClaimRequest, record_claim
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.evidence.states import EvidenceKind
 
@@ -1677,7 +1673,8 @@ def task_claim_attest(
     stands behind the claim, and not only that somebody does.
     """
     from labcairn.application import attest_claim
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import is_uuid7
 
@@ -1735,7 +1732,8 @@ def task_claim_relocate(
     it reads the file again.
     """
     from labcairn.application import relocate_claim
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import is_uuid7
 
@@ -1795,7 +1793,8 @@ def task_claim_verify(
     the record of *not* checking — and `task claim-attest` is its door.
     """
     from labcairn.application import verify_claim
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import is_uuid7
     from labcairn.evidence.states import CheckKind
@@ -1883,7 +1882,8 @@ def task_proposal_confirm(
     name is a self-reported string: the product keeps no accounts.
     """
     from labcairn.application import confirm_proposal
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import is_uuid7
 
@@ -1959,7 +1959,8 @@ def task_approval_request(
 
     from labcairn.application import request_approval
     from labcairn.application.approvals import ApprovalRequest, ApprovalUse
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.security.capabilities import CapabilityId
 
@@ -2022,7 +2023,8 @@ def task_approval_grant(
     answer was given for.
     """
     from labcairn.application import grant_approval
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import ApprovalId, is_uuid7
 
@@ -2102,7 +2104,8 @@ def task_figure(
     is not a result.
     """
     from labcairn.application import FigureRequest, run_figure
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import ApprovalId, is_uuid7
 
@@ -2192,11 +2195,9 @@ def task_reconcile(
     content hash, and for the stage that reads a material that is the number.
     """
     from labcairn.application import resolve_abandoned
-    from labcairn.cli.models import (
-        CLI_REFUSAL_INVALID_ARGUMENTS,
-        TaskReconciliation,
-        emit_model,
-    )
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.models import TaskReconciliation
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import OperationId, is_uuid7
 
@@ -2265,7 +2266,7 @@ def _run_a_stage(
         run_stage,
     )
     from labcairn.cli import render
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import application_context, locate
     from labcairn.security.capabilities import CapabilityId
     from labcairn.skills.artifacts import StageName
@@ -2339,7 +2340,7 @@ def sources_inspect(
     """
     from labcairn.application import inspect_source
     from labcairn.cli import render
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -2372,7 +2373,7 @@ def sources_addresses(
     The text is what the ingestion stored, not the file re-read.
     """
     from labcairn.application import SourceAddress, list_source_addresses
-    from labcairn.cli.models import emit_models
+    from labcairn.cli.emit import emit_models
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -2420,7 +2421,7 @@ def sources_ingest(
     again over an edited file refreshes what the ledger records about it.
     """
     from labcairn.application import ingest_material
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -2489,7 +2490,7 @@ def sources_remove(
     A source the ledger does not hold is **refused**, not pretended away.
     """
     from labcairn.application.material_ingestion import remove_source
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -2550,7 +2551,7 @@ def artifacts_list(
     from labcairn.application import list_artifacts
     from labcairn.application.artifacts import ArtifactView
     from labcairn.cli import render
-    from labcairn.cli.models import emit_models
+    from labcairn.cli.emit import emit_models
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -2631,7 +2632,7 @@ def guidance_rule_confirm(
     The answer is the rule itself: its state, its scope, its sources, its
     cases and the person who moved it.
     """
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.guidance.rules import confirm_rule, dispute_rule
 
@@ -2770,7 +2771,8 @@ def hosted_adopt(
     as_json: JsonOption = False,
 ) -> None:
     """Adopt this local workspace's store into one organization's hosted store."""
-    from labcairn.cli.models import WorkspaceAdopted, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.models import WorkspaceAdopted
     from labcairn.cli.workspace import is_initialised, locate
     from labcairn.hosted.migration import adopt_workspace
 
@@ -2835,7 +2837,8 @@ def hosted_ingest_batch(
     rows the ingestion wrote; the operator fixes the cause and runs the same
     manifest again, which is idempotent.
     """
-    from labcairn.cli.models import BatchIngested, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.models import BatchIngested
     from labcairn.hosted.ingestion import ingest_curation_batch
 
     with _refusals(as_json):
@@ -2857,6 +2860,60 @@ def hosted_ingest_batch(
                 f"{model.revision_event_count} revision event(s), "
                 f"{model.edit_action_count} edit action(s)"
             )
+
+
+# --------------------------------------------------------------------------- #
+# import
+# --------------------------------------------------------------------------- #
+
+
+@app.command("import")
+def import_manuscript(
+    ctx: typer.Context,
+    file: Annotated[Path, typer.Argument(help="The manuscript file to import.")],
+    project_name: Annotated[
+        str | None,
+        typer.Option(
+            "--project-name",
+            help="The project name to record. Defaults to the file's stem.",
+        ),
+    ] = None,
+    task: TaskOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Import one manuscript file into the workspace's review round.
+
+    **The same chain the workbench's upload runs.** The file is copied into
+    the workspace's source root, the task, project, version, comments and
+    review round are recorded, and the job is persisted under
+    ``.labcairn/imports`` so a retry resumes rather than starting over. This
+    is the continue path for a person who has no desktop shell: the import
+    screen names this command beside the browser upload.
+    """
+    from labcairn.application import load_import_file, run_import
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.workspace import application_context, locate
+
+    options = _options(ctx)
+    location = locate(options.workspace)
+    with _refusals(as_json):
+        config = _require_workspace(location, as_json=as_json)
+        task_id = _select_task(config, task, as_json=as_json)
+        filename, data = load_import_file(file.expanduser())
+        with application_context(location, config, task_id) as context:
+            job = run_import(
+                context,
+                filename=filename,
+                data=data,
+                project_name=project_name,
+            )
+    if as_json:
+        emit_model(job)
+    else:
+        _console().print(f"{job.state}: {job.project_id} / {job.version_id}")
+        for step in job.steps:
+            detail = f" ({step.detail})" if step.detail else ""
+            _console().print(f"  {step.name}: {step.state}{detail}")
 
 
 # --------------------------------------------------------------------------- #
@@ -2954,13 +3011,11 @@ def serve(
     in the page is a selection the CLI shares, rather than a second idea of
     which task the workspace is looking at.
     """
-    from labcairn.cli.models import emit_model
     from labcairn.cli.workspace import application_context, locate, task_selector
 
     options = _options(ctx)
     location = locate(options.workspace)
     with _refusals(as_json):
-        from labcairn.hosted.service import hosted_context
         from labcairn.networking import NetworkingConfiguration
         from labcairn.skill_library.operators import SkillOperatorConfiguration
 
@@ -2971,6 +3026,8 @@ def serve(
         _check_host(host, as_json=as_json)
         _check_port(port, as_json=as_json)
         if configuration.hosted:
+            from labcairn.hosted.service import hosted_context
+
             context = hosted_context(configuration)
             task_id = context.workspace.task_id
             origins: tuple[str, ...] = ()
@@ -3004,7 +3061,7 @@ def serve(
                 )
         model = _service_report(app, host=host, port=port, task_id=task_id, static_dir=workbench)
         if as_json:
-            emit_model(model)
+            typer.echo(model.model_dump_json())
         else:
             _console().print(_render_service_starting(model))
         _run_service(app, host=host, port=port, as_json=as_json)
@@ -3078,6 +3135,7 @@ def service_app(
         select_task=select_task,
         model_suggestions=model_suggestion_backend(context),
         model_registry=model_registry(context),
+        conversation_reply=_conversation_reply_backend(context),
         event_source=StoreEventSource(),
         stage_work=service_stage_work(context),
         role_runs=role_run_backend(context),
@@ -3088,19 +3146,50 @@ def service_app(
 def _conversation_reply_backend(
     context: ApplicationContext,
 ) -> ConversationReplyBackend | None:
-    """The hosted conversation-reply backend, when the host supplies one.
+    """The conversation-reply backend, built from the workspace's own grants.
 
-    **This deployment wires no transport, and the reason is a card, not an
-    oversight.** A conversation reply spends a ``model.request`` approval and an
-    ``external_transmit`` grant written for the ``conversation`` purpose, and
-    the grants a tenant may offer are the host's to declare. Until a host
-    declares them, the reply refuses with ``model_suggestion_no_provider`` and
-    the reader's turn is kept. The context is deliberately unused: building a
-    transport from a tenant's provider file would spend a permission the host
-    never supplied.
+    **The grants are the operator's, not this module's.** The backend carries
+    the ``external_transmit`` grants the workspace's store holds for the
+    conversation purpose; the reply path still checks the subject, scope and
+    destination on every request. The transport factory builds the real
+    provider transport for the resolved registry model, with a forked session
+    so the worker thread never shares the request's session.
+
+    **Every way this can fail to wire resolves to ``None``**: no grants means
+    the reply path refuses with the consent layer's own reason, and a model
+    whose credential cannot be read refuses with
+    ``model_suggestion_no_provider``. A service is never refused because its
+    model authorisation is absent.
     """
-    del context
-    return None
+    from labcairn.application.approvals import access_grants
+    from labcairn.application.context import approval_ledger_for
+    from labcairn.application.conversation_reply import (
+        CONVERSATION_PURPOSE,
+        ConversationReplyBackend,
+    )
+
+    grants = tuple(
+        grant
+        for grant in access_grants(context)
+        if grant.permission == "external_transmit" and grant.purpose == CONVERSATION_PURPOSE
+    )
+
+    def transport_factory(model: Any) -> Any:
+        from labcairn.api.routes import _model_transport
+
+        forked = context.store.fork()
+        try:
+            forked_context = replace(
+                context,
+                store=forked,
+                ledger=approval_ledger_for(forked),
+                accounts=None,
+            )
+            return _model_transport(model, forked_context)
+        finally:
+            forked.session.close()
+
+    return ConversationReplyBackend(transport_factory=transport_factory, grants=grants)
 
 
 def _claim_extraction_backend(context: ApplicationContext) -> ClaimExtractionBackend | None:
@@ -3584,7 +3673,7 @@ def _service_report(
     from labcairn.api.bind import own_origin
     from labcairn.api.guards import OriginPolicy
     from labcairn.api.session import SessionToken
-    from labcairn.cli.models import ServiceStarting
+    from labcairn.cli.service_models import ServiceStarting
     from labcairn.networking import NetworkingConfiguration
 
     origins = cast(OriginPolicy, app.state.origins)
@@ -3644,7 +3733,7 @@ def _check_host(host: str, *, as_json: bool) -> None:
     find out whether it can.
     """
     from labcairn.api.bind import BindRefusedError, ensure_loopback
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
 
     try:
         ensure_loopback(host)
@@ -3659,7 +3748,7 @@ def _check_port(port: int, *, as_json: bool) -> None:
     the port, and the service's own origin is computed from the port it was
     told — so the origin would name a port nothing is listening on.
     """
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
 
     if not 1 <= port <= 65535:
         _refuse(
@@ -3689,7 +3778,7 @@ def _check_port_free(host: str, port: int, *, as_json: bool) -> None:
     """
     import os
 
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
 
     version = ipaddress.ip_address(host).version
     family = socket.AF_INET6 if version == 6 else socket.AF_INET
@@ -3730,7 +3819,7 @@ def _check_origin(entry: str, *, as_json: bool) -> None:
     trailing slash would never match a header, so accepting one would be
     accepting an origin that does nothing.
     """
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
 
     parts = urlsplit(entry)
     if parts.scheme not in ("http", "https") or not parts.netloc:
@@ -3758,7 +3847,7 @@ def _resolve_static_dir(static_dir: Path | None, *, as_json: bool) -> Path | Non
     developer would be left with a service that serves nothing and no reason
     why.
     """
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
 
     if static_dir is None:
         return None
@@ -3807,7 +3896,7 @@ def _run_service(app: FastAPI, *, host: str, port: int, as_json: bool) -> None:
     through whole.
     """
     from labcairn.api.bind import BindRefusedError
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
 
     try:
         run_service(app, host=host, port=port)
@@ -3971,7 +4060,8 @@ def roles_run(
         run_role_run_service,
         the_role_run_ticket,
     )
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.core.ids import ApprovalId
 
@@ -4274,7 +4364,7 @@ def _the_judgements_from_json(raw: str | None, *, as_json: bool) -> dict[str, An
         GuidanceJudgement,
         TrajectoryJudgement,
     )
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.roles.guidance import CardClaim
 
     if raw is None:
@@ -4373,7 +4463,7 @@ def _the_judgement_part_or_declined(
     able to say which part was refused.
     """
     from labcairn.application.judgement_fields import unknown_fields
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
 
     if not isinstance(payload, dict):
         if part == "trajectory":
@@ -4473,11 +4563,9 @@ def suggest(
     has a field a key could occupy.
     """
     from labcairn.cli import render
-    from labcairn.cli.models import (
-        CLI_REFUSAL_INVALID_ARGUMENTS,
-        SuggestionAsked,
-        emit_model,
-    )
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.models import SuggestionAsked
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -4825,7 +4913,7 @@ def _the_suggestion_wiring(context: ApplicationContext, *, as_json: bool) -> _Su
     the one thing this product is not allowed to do.
     """
     from labcairn.application.approvals import access_grants, register_access_grant
-    from labcairn.cli.models import CLI_REFUSAL_NO_PROVIDER
+    from labcairn.cli.refusals import CLI_REFUSAL_NO_PROVIDER
 
     provider_wiring, why = _the_provider_wiring(context)
     if provider_wiring is None:
@@ -4996,7 +5084,9 @@ def papers_grant_add(
     """
     from labcairn.application.approvals import register_access_grant
     from labcairn.cli import render
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, GrantRecorded, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.models import GrantRecorded
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.security.permissions import Grant
 
@@ -5083,7 +5173,7 @@ def workspaces_create(
     demand when a project is created in it; no material moves.
     """
     from labcairn.application.workspaces import create_workspace
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -5145,7 +5235,7 @@ def papers_project_add(
     """
     from labcairn.application import ProjectRequest, record_project
     from labcairn.cli import render
-    from labcairn.cli.models import emit_model
+    from labcairn.cli.emit import emit_model
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)
@@ -5225,7 +5315,8 @@ def papers_version_add(
     """
     from labcairn.application import VersionRequest, record_version
     from labcairn.cli import render
-    from labcairn.cli.models import CLI_REFUSAL_INVALID_ARGUMENTS, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.refusals import CLI_REFUSAL_INVALID_ARGUMENTS
     from labcairn.cli.workspace import application_context, locate
     from labcairn.papers.versions import StageCandidate, VersionStatus
 
@@ -5306,7 +5397,8 @@ def papers_feedback_record(
     """
     from labcairn.application import record_feedback
     from labcairn.cli import render
-    from labcairn.cli.models import FeedbackRecorded, emit_model
+    from labcairn.cli.emit import emit_model
+    from labcairn.cli.models import FeedbackRecorded
     from labcairn.cli.workspace import application_context, locate
 
     options = _options(ctx)

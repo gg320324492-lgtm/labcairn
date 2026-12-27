@@ -16,6 +16,7 @@ generated from the same object the JSON serialises.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from rich.console import RenderableType
 from rich.panel import Panel
@@ -24,22 +25,24 @@ from rich.text import Text
 
 from labcairn.application.artifacts import ArtifactView
 from labcairn.application.papers import ProjectStored, VersionStored
-from labcairn.application.reports import ReportRendered
 from labcairn.application.sources import SourceView
 from labcairn.application.stages import StageRun, TaskPlan
 from labcairn.application.tasks import TaskState
-from labcairn.cli.models import (
-    DoctorReport,
-    FeedbackRecorded,
-    GrantRecorded,
-    ProviderFinding,
-    SkillComparisonReport,
-    SkillVerificationReport,
-    SuggestionAsked,
-    SuggestionOutcome,
-    WorkspaceInitialised,
-)
 from labcairn.runtime.lifecycle import Task
+
+if TYPE_CHECKING:
+    from labcairn.application.reports import ReportRendered
+    from labcairn.cli.models import (
+        DoctorReport,
+        FeedbackRecorded,
+        GrantRecorded,
+        ProviderFinding,
+        SkillComparisonReport,
+        SkillVerificationReport,
+        SuggestionAsked,
+        SuggestionOutcome,
+        WorkspaceInitialised,
+    )
 
 
 def render_initialised(model: WorkspaceInitialised) -> RenderableType:
@@ -466,6 +469,8 @@ def render_comparison(model: SkillComparisonReport | SkillVerificationReport) ->
     compared, and a field that was never compared and a field that agreed
     look the same in a list of differences.
     """
+    from labcairn.cli.models import SkillVerificationReport
+
     comparison = model.comparison if isinstance(model, SkillVerificationReport) else model.report
     title = (
         f"skill {model.skill_id} — manifest {model.manifest.consent_record_id}, "

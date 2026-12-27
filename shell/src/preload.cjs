@@ -51,6 +51,7 @@ const IMPORT_REFUSAL_REASONS = new Set([
   'source-root-missing',
   'source-root-outside-workspace',
   'dialog-failed',
+  'hosted-mode',
   'invalid-response',
   'ipc-failed',
 ])

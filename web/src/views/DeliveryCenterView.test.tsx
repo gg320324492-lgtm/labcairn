@@ -216,15 +216,8 @@ afterEach(() => {
 })
 
 /** The screen under the frame: the frame reads the round, and hands it in. */
-function Centre(): JSX.Element {
-  return (
-    <DeliveryCenterView
-      round={useReviewRound()}
-      onOpenReview={() => {
-        /* the tests here do not leave the screen */
-      }}
-    />
-  )
+function Centre({ onOpenReview = () => {} }: { readonly onOpenReview?: () => void }): JSX.Element {
+  return <DeliveryCenterView round={useReviewRound()} onOpenReview={onOpenReview} />
 }
 
 /** The apply button. */
@@ -429,6 +422,33 @@ describe('the delivery centre', () => {
     // a refusal everywhere else: a reader who has to tell this refusal from
     // another one needs the code, not only the sentence.
     expect(preview).toHaveTextContent(/arguments_invalid/)
+    // The refusal is drawn once, in the preview panel; the header sentence
+    // says only that the measure did not finish.
+    expect(screen.getByRole('status')).toHaveTextContent(TEXT.apply.previewRefusedHead)
+    expect(screen.getByRole('status')).not.toHaveTextContent(/arguments_invalid/)
+  })
+
+  it('offers a way back to the review desk from a refused preview', async () => {
+    previewStatus = 403
+    previewAnswer = {
+      reason: 'arguments_invalid',
+      message: 'no review decision stands for this round.',
+    }
+    let back = 0
+    render(
+      <Centre
+        onOpenReview={() => {
+          back += 1
+        }}
+      />,
+    )
+
+    const preview = await screen.findByRole('region', { name: TEXT.apply.preview })
+    await waitFor(() => {
+      expect(preview).toHaveAttribute('data-refused', 'true')
+    })
+    fireEvent.click(within(preview).getByRole('button', { name: TEXT.apply.backToReview }))
+    expect(back).toBe(1)
   })
 
   it('draws no measurement beside a refused preview', async () => {

@@ -687,10 +687,126 @@ describe('state 7 - the composer’s style chip', () => {
           SKILL_TEXT['composer.withSkill']('advisor-2', 2),
       ),
     ).toBeInTheDocument()
-    // The reader's words are kept, and no agent's turn is drawn.
-    expect(screen.getByText('Why is this paragraph marked?')).toBeInTheDocument()
+    // The reader's words are kept in the turn and in the box, and no agent's
+    // turn is drawn.
+    expect(screen.getAllByText('Why is this paragraph marked?').length).toBeGreaterThan(0)
+    expect(box).toHaveValue('Why is this paragraph marked?')
     expect(screen.queryByText(A_REPLY_TEXT)).toBeNull()
     expect(screen.queryAllByText(SKILL_TEXT['composer.agent'])).toHaveLength(0)
+  })
+
+  it('shows a running reply with elapsed time, and cancels it while keeping the question', async () => {
+    fake.conversationJobPending = true
+    roundSelects(SKILL_ACTIVE_ID)
+    render(
+      <Harness>
+        <HomeComposer />
+      </Harness>,
+    )
+
+    const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    await waitFor(() => {
+      expect(box).toBeEnabled()
+    })
+    fireEvent.change(box, { target: { value: 'Why is this paragraph marked?' } })
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.send'] }))
+
+    expect(
+      await screen.findByText(
+        `${SKILL_TEXT['composer.job.running']} ${SKILL_TEXT['composer.job.elapsed'](1)}`,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: SKILL_TEXT['composer.job.cancel'] })).toBeEnabled()
+    expect(box).toHaveValue('Why is this paragraph marked?')
+
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.job.cancel'] }))
+    expect(await screen.findByText(SKILL_TEXT['composer.job.cancelled'])).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        SKILL_TEXT['composer.refusal.cancelled'] +
+          SKILL_TEXT['composer.withSkill']('advisor-2', 2),
+      ),
+    ).toBeInTheDocument()
+    expect(box).toHaveValue('Why is this paragraph marked?')
+    expect(screen.queryByText(A_REPLY_TEXT)).toBeNull()
+  })
+
+  it('records a provider timeout as a retryable failed turn, and retries with a fresh approval', async () => {
+    fake.conversationJobFailure = {
+      error_class: 'timeout',
+      error_reason: 'provider_timeout',
+      reply_refusal: 'conversation_provider_timeout',
+    }
+    roundSelects(SKILL_ACTIVE_ID)
+    render(
+      <Harness>
+        <HomeComposer />
+      </Harness>,
+    )
+
+    const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    await waitFor(() => {
+      expect(box).toBeEnabled()
+    })
+    fireEvent.change(box, { target: { value: 'Why is this paragraph marked?' } })
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.send'] }))
+
+    expect(await screen.findByText(SKILL_TEXT['composer.job.failed'])).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        SKILL_TEXT['composer.refusal.timeout'] +
+          SKILL_TEXT['composer.withSkill']('advisor-2', 2),
+      ),
+    ).toBeInTheDocument()
+    expect(box).toHaveValue('Why is this paragraph marked?')
+    expect(screen.queryByText(A_REPLY_TEXT)).toBeNull()
+
+    fake.conversationJobFailure = null
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.job.retry'] }))
+    expect(await screen.findByText(A_REPLY_TEXT)).toBeInTheDocument()
+    expect(screen.queryByText(SKILL_TEXT['composer.job.failed'])).toBeNull()
+    expect(box).toHaveValue('')
+    expect(fake.conversationApprovalUses).toBe(2)
+    expect(fake.conversationGrants).toBe(2)
+  })
+
+  it('restores a failed reply job when the conversation is opened again', async () => {
+    fake.conversationJobFailure = {
+      error_class: 'transport',
+      error_reason: 'provider_transport_error',
+      reply_refusal: 'conversation_transport_error',
+    }
+    roundSelects(SKILL_ACTIVE_ID)
+    const first = render(
+      <Harness>
+        <HomeComposer />
+      </Harness>,
+    )
+
+    const box = await screen.findByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    await waitFor(() => {
+      expect(box).toBeEnabled()
+    })
+    fireEvent.change(box, { target: { value: 'Why is this paragraph marked?' } })
+    fireEvent.click(screen.getByRole('button', { name: SKILL_TEXT['composer.send'] }))
+    expect(await screen.findByText(SKILL_TEXT['composer.job.failed'])).toBeInTheDocument()
+    const conversationId = fake.lastConversationId
+    expect(conversationId).not.toBeNull()
+    first.unmount()
+
+    render(
+      <Harness>
+        <HomeComposer opened={conversationId} />
+      </Harness>,
+    )
+    expect(await screen.findByText(SKILL_TEXT['composer.job.failed'])).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        SKILL_TEXT['composer.refusal.transport'] +
+          SKILL_TEXT['composer.withSkill']('advisor-2', 2),
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: SKILL_TEXT['composer.job.retry'] })).toBeEnabled()
   })
 
   it('does not send the turn when the workspace refuses the consent ask', async () => {
