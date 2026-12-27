@@ -141,7 +141,12 @@ carry local estimates in the shard table until the next runner re-measurement;
 their costs are included in the totals above and are not runner measurements.
 The outsider walk and the two real-uvicorn hosted-isolation tests are marked
 `scheduled` and excluded from the pull-request shard command; the scheduled
-evaluation job still runs them as part of the full offline classes.
+evaluation job still runs them as part of the full offline classes. Because
+`tests/test_hosted_isolation.py` changed and its recorded Windows cost
+(280.64 s) is above the partition slack (245 s),
+`test_the_costs_belong_to_the_tree_they_were_measured_on` is red until the
+next runner re-measurement; the local 34.27 s reading is not substituted for
+a runner cost.
 
 **The movement against the previous round is below the drift check's
 threshold on Windows and above it on Ubuntu.** Totals moved -218.2 s

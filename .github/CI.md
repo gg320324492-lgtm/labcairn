@@ -754,5 +754,10 @@ by the Wave 2-4 cards (`test_imports.py`, `test_scientific_assertions.py`,
 `test_lazy_imports.py`) are local estimates in `.github/ci-shards.json` until
 the next runner re-measurement. The scheduled-only filter's runner wall-clock
 effect is likewise pending that run; the local hosted-isolation measurement is
-recorded here as a development-machine reading, not a runner cost.
+recorded here as a development-machine reading, not a runner cost. Because
+`tests/test_hosted_isolation.py` changed and its recorded Windows cost
+(280.64 s) is above the partition slack (245 s),
+`test_the_costs_belong_to_the_tree_they_were_measured_on` is red until the
+next runner re-measurement; the local 34.27 s reading is not substituted for
+a runner cost.
 
