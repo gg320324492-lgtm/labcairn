@@ -174,8 +174,8 @@ slower.
 - Frozen backend: 222 MB; `labcairn.exe` 44,909,996 B; `_internal` 179 MB.
   Largest entries: botocore 22 MB, numpy.libs 21 MB, matplotlib 15 MB, PIL
   13 MB, grpc 12 MB, cryptography 9.5 MB, hf_xet 8 MB, pdfminer 7.9 MB,
-  tokenizers 7.5 MB, pypdfium2_raw 7.1 MB, lxml 6.7 MB, numpy 6.1 MB,
-  pydantic_core 5.3 MB, tiktoken 2.4 MB, sqlite3.dll 1.6 MB, libssl 1.6 MB,
+  tokenizers (7.5 MB), pypdfium2_raw (7.1 MB), lxml (6.7 MB), numpy (6.1 MB),
+  pydantic_core (5.3 MB), tiktoken (2.4 MB), sqlite3.dll (1.6 MB), libssl (1.6 MB),
   docx 1.0 MB, fastavro 0.9 MB, mypy 0.9 MB, google 0.7 MB, boto3 0.7 MB.
 - Latest build artifact on this machine (2026-12-14, not rebuilt at
   `9b07e334`): installer 233,910,107 B; unpacked 588 MB; `LabCairn.exe`

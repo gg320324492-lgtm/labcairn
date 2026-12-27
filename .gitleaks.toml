@@ -191,6 +191,23 @@ commits = [
   "8ddd8b0fde264bf579fde5e1d4c3d9878c2322c9",
   "dd49bae858749ac3ec6838cd7322a0c0a32ce261",
 ]
+
+# --- One packaging-table line in the 2026-12-27 performance audit -----------
+#
+# `docs/audit/performance-limits-2026-12-27.md` listed frozen-package sizes as
+# "tokenizers 7.5 MB, pypdfium2_raw 7.1 MB, ...", and `generic-api-key` read
+# `tokenizers 7.5 MB, pypdfium2_raw` as a key/value pair. The line names two
+# Python packages and their byte sizes; it authenticates nothing. The current
+# tree writes sizes in parentheses, so the committed bytes no longer read as a
+# credential. The scan reads history, and the exemption is the literal fragment
+# and its rule only -- one package-size line, not a path or rule-wide pass.
+[[allowlists]]
+description = "A package-size line in the performance audit, read as an API key"
+regexTarget = "match"
+ruleIDs = ["generic-api-key"]
+regexes = [
+  '''tokenizers 7\.5 MB, pypdfium2_raw''',
+]
 # No [[allowlists]] / [allowlist] block is present, on purpose. See the
 # "WHY THERE IS NO REFERENCE-PATH ALLOWLIST HERE" section above. T06, when
 # authoring .github/workflows/security.yml, must not add one either; the
