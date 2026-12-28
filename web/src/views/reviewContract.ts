@@ -450,7 +450,6 @@ export function opinionSummary(opinion: ReviewOpinion, limit = 96): string {
   return `${text.slice(0, limit - 1).trimEnd()}…`
 }
 
-
 /** One scientific assertion's verdict. */
 export type ScientificVerdict = 'flagged' | 'clear' | 'unknown'
 

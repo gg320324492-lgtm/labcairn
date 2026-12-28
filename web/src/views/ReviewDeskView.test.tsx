@@ -316,9 +316,7 @@ describe('the review desk', () => {
     expect(within(panel).getByText(TEXT.review.assertions.verdicts.flagged)).toBeInTheDocument()
     expect(within(panel).getByText(TEXT.review.assertions.verdicts.unknown)).toBeInTheDocument()
     expect(within(panel).getByText(TEXT.review.assertions.paragraph(2))).toBeInTheDocument()
-    expect(
-      within(panel).getByText(TEXT.review.assertions.confidence(0.92)),
-    ).toBeInTheDocument()
+    expect(within(panel).getByText(TEXT.review.assertions.confidence(0.92))).toBeInTheDocument()
 
     const link = within(panel)
       .getByText(TEXT.review.assertions.rules.statistical_threshold)

@@ -489,9 +489,7 @@ export function Workbench(): JSX.Element {
             tasks={reads.tasks}
             boundTaskId={boundTaskId}
             openTitle={
-              screen === 'import'
-                ? draftProjectName
-                : (task?.display_title ?? task?.title ?? null)
+              screen === 'import' ? draftProjectName : (task?.display_title ?? task?.title ?? null)
             }
             openFact={screen === 'import' ? null : openFact}
             plan={reads.plan.data}

@@ -389,9 +389,7 @@ export async function sendConversationMessage(
 
 /** The reply jobs one conversation holds, newest first. */
 export async function listConversationJobs(conversationId: string): Promise<ConversationJobList> {
-  return read<ConversationJobList>(
-    await signedInFetch('GET', conversationJobsPath(conversationId)),
-  )
+  return read<ConversationJobList>(await signedInFetch('GET', conversationJobsPath(conversationId)))
 }
 
 /** One reply job, with its elapsed time computed at read. */

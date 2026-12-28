@@ -159,8 +159,7 @@ export function ImportView({
   const bridge = shellBridge()
 
   const readContext = useCallback((filename?: string): Promise<ImportContext> => {
-    const query =
-      filename === undefined ? '' : `?filename=${encodeURIComponent(filename)}`
+    const query = filename === undefined ? '' : `?filename=${encodeURIComponent(filename)}`
     return api.get<ImportContext>(`${API_PATHS.importContext}${query}`)
   }, [])
 
@@ -225,30 +224,31 @@ export function ImportView({
     setError(null)
     setDiagnostic(null)
     setCopied(false)
-    void selected.file.arrayBuffer().then(
-      (buffer) => {
+    void selected.file
+      .arrayBuffer()
+      .then((buffer) => {
         const body = {
           filename: selected.name,
           content_base64: toBase64(buffer),
           project_name: projectName.trim() === '' ? null : projectName.trim(),
         }
         return api.post<ImportJob>(API_PATHS.imports, body)
-      },
-    ).then(
-      (answer) => {
-        setJob(answer)
-        setPhase(answer.state === 'succeeded' ? 'done' : 'failed')
-        if (answer.state === 'failed') {
-          setError(answer.error_message ?? null)
-          setDiagnostic(answer.diagnostic_id ?? null)
-        }
-      },
-      (failure: unknown) => {
-        setPhase('failed')
-        setError(describeError(failure).message)
-        setDiagnostic(diagnosticOf(failure))
-      },
-    )
+      })
+      .then(
+        (answer) => {
+          setJob(answer)
+          setPhase(answer.state === 'succeeded' ? 'done' : 'failed')
+          if (answer.state === 'failed') {
+            setError(answer.error_message ?? null)
+            setDiagnostic(answer.diagnostic_id ?? null)
+          }
+        },
+        (failure: unknown) => {
+          setPhase('failed')
+          setError(describeError(failure).message)
+          setDiagnostic(diagnosticOf(failure))
+        },
+      )
   }, [projectName, selected])
 
   const copyDiagnostic = useCallback((): void => {
@@ -265,16 +265,23 @@ export function ImportView({
   }, [diagnostic])
 
   useEffect(() => {
-    onProjectName?.(selected === null ? null : projectName.trim() === '' ? null : projectName.trim())
+    onProjectName?.(
+      selected === null ? null : projectName.trim() === '' ? null : projectName.trim(),
+    )
   }, [onProjectName, projectName, selected])
 
   const ready = context?.workspace_ready === true
   const busy = phase === 'uploading'
   const canStart = selected !== null && ready && !busy
   const overviewCopy =
-    phase === 'done' ? 'done' : phase === 'uploading' ? 'working' : phase === 'failed' ? 'refused' : 'waiting'
-  const overviewService =
-    phase === 'done' ? 'done' : phase === 'uploading' ? 'working' : 'service'
+    phase === 'done'
+      ? 'done'
+      : phase === 'uploading'
+        ? 'working'
+        : phase === 'failed'
+          ? 'refused'
+          : 'waiting'
+  const overviewService = phase === 'done' ? 'done' : phase === 'uploading' ? 'working' : 'service'
 
   return (
     <section className="import" aria-labelledby={titleId}>
@@ -423,11 +430,7 @@ export function ImportView({
             <p className="import__diagnostic">
               <span>{TEXT.import.diagnosticLabel}</span>
               <code className="import__diagnostic-code">{diagnostic}</code>
-              <button
-                className="button import__copy-button"
-                type="button"
-                onClick={copyDiagnostic}
-              >
+              <button className="button import__copy-button" type="button" onClick={copyDiagnostic}>
                 {copied ? TEXT.import.copiedDiagnostic : TEXT.import.copyDiagnostic}
               </button>
             </p>
@@ -480,11 +483,7 @@ export function ImportView({
             <p className="import__diagnostic">
               <span>{TEXT.import.diagnosticLabel}</span>
               <code className="import__diagnostic-code">{diagnostic}</code>
-              <button
-                className="button import__copy-button"
-                type="button"
-                onClick={copyDiagnostic}
-              >
+              <button className="button import__copy-button" type="button" onClick={copyDiagnostic}>
                 {copied ? TEXT.import.copiedDiagnostic : TEXT.import.copyDiagnostic}
               </button>
             </p>

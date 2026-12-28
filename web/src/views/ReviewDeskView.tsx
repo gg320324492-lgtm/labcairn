@@ -1934,8 +1934,7 @@ export function ReviewDeskView({
           </button>
           <code className="review-desk__version">{round.round?.versionId ?? ''}</code>
         </header>
-        {manuscript.source_kind === undefined ||
-        manuscript.source_kind === null ? null : (
+        {manuscript.source_kind === undefined || manuscript.source_kind === null ? null : (
           <p className="review-desk__source-kind">
             {TEXT.review.sourceKind(
               TEXT.review.sourceKinds[
@@ -1946,9 +1945,8 @@ export function ReviewDeskView({
         )}
         {manuscript.notice === undefined || manuscript.notice === null ? null : (
           <p className="review-desk__notice" role="note">
-            {TEXT.import.notices[
-              manuscript.notice as keyof typeof TEXT.import.notices
-            ] ?? TEXT.review.noticeUnknown}
+            {TEXT.import.notices[manuscript.notice as keyof typeof TEXT.import.notices] ??
+              TEXT.review.noticeUnknown}
           </p>
         )}
         <AssertionsPanel

@@ -8,7 +8,7 @@
  */
 
 import { Component } from 'react'
-import type { ErrorInfo, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { TEXT } from './strings'
 
@@ -25,11 +25,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   static getDerivedStateFromError(): ErrorBoundaryState {
     return { failed: true }
-  }
-
-  override componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    // The fallback is the reader's answer; the console already carries the
-    // component stack React reports for the throw.
   }
 
   override render(): ReactNode {

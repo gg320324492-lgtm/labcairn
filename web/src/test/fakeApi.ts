@@ -2153,7 +2153,9 @@ export class FakeApi {
       return this.conversationApprovalUseOf(path, init)
     }
 
-    const jobMatch = /^\/conversations\/([^/]+)\/jobs(?:\/([^/]+))?(?:\/(cancel|retry))?$/.exec(path)
+    const jobMatch = /^\/conversations\/([^/]+)\/jobs(?:\/([^/]+))?(?:\/(cancel|retry))?$/.exec(
+      path,
+    )
     if (jobMatch !== null) {
       const conversationId = decodeURIComponent(jobMatch[1] ?? '')
       const jobId = jobMatch[2] === undefined ? null : decodeURIComponent(jobMatch[2])
@@ -3134,7 +3136,11 @@ export class FakeApi {
         finished_at: null,
       }
     } else {
-      const reply = this.appendAgentReply(conversation, conversationId, body.model_id ?? old.model_id ?? null)
+      const reply = this.appendAgentReply(
+        conversation,
+        conversationId,
+        body.model_id ?? old.model_id ?? null,
+      )
       job = {
         ...old,
         job_id: newJobId,

@@ -723,8 +723,7 @@ describe('state 7 - the composer’s style chip', () => {
     expect(await screen.findByText(SKILL_TEXT['composer.job.cancelled'])).toBeInTheDocument()
     expect(
       screen.getByText(
-        SKILL_TEXT['composer.refusal.cancelled'] +
-          SKILL_TEXT['composer.withSkill']('advisor-2', 2),
+        SKILL_TEXT['composer.refusal.cancelled'] + SKILL_TEXT['composer.withSkill']('advisor-2', 2),
       ),
     ).toBeInTheDocument()
     expect(box).toHaveValue('Why is this paragraph marked?')
@@ -754,8 +753,7 @@ describe('state 7 - the composer’s style chip', () => {
     expect(await screen.findByText(SKILL_TEXT['composer.job.failed'])).toBeInTheDocument()
     expect(
       screen.getByText(
-        SKILL_TEXT['composer.refusal.timeout'] +
-          SKILL_TEXT['composer.withSkill']('advisor-2', 2),
+        SKILL_TEXT['composer.refusal.timeout'] + SKILL_TEXT['composer.withSkill']('advisor-2', 2),
       ),
     ).toBeInTheDocument()
     expect(box).toHaveValue('Why is this paragraph marked?')
@@ -802,8 +800,7 @@ describe('state 7 - the composer’s style chip', () => {
     expect(await screen.findByText(SKILL_TEXT['composer.job.failed'])).toBeInTheDocument()
     expect(
       await screen.findByText(
-        SKILL_TEXT['composer.refusal.transport'] +
-          SKILL_TEXT['composer.withSkill']('advisor-2', 2),
+        SKILL_TEXT['composer.refusal.transport'] + SKILL_TEXT['composer.withSkill']('advisor-2', 2),
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: SKILL_TEXT['composer.job.retry'] })).toBeEnabled()

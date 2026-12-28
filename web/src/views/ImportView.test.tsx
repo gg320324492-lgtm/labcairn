@@ -122,8 +122,7 @@ describe('the preview before the upload', () => {
     expect(screen.getByText(TEXT.import.selectedFile('benchmark.md', 38))).toBeInTheDocument()
     expect(
       fake.requests.some(
-        (request) =>
-          request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+        (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
       ),
     ).toBe(false)
   })
@@ -158,7 +157,9 @@ describe('a finished import', () => {
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
 
     expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
-    expect(screen.getByText(TEXT.import.jobFailed + 'the policy denied fs.write')).toBeInTheDocument()
+    expect(
+      screen.getByText(TEXT.import.jobFailed + 'the policy denied fs.write'),
+    ).toBeInTheDocument()
     expect(screen.getByText('diag-fake-import')).toBeInTheDocument()
   })
 
@@ -252,8 +253,7 @@ describe('a finished import', () => {
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
     await screen.findByText(TEXT.import.jobSucceeded('benchmark'))
     const posts = fake.requests.filter(
-      (request) =>
-        request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+      (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
     )
     expect(posts).toHaveLength(1)
     expect(JSON.parse(posts[0]?.body ?? '{}')).toMatchObject({
@@ -273,8 +273,7 @@ describe('a finished import', () => {
     await screen.findByText(TEXT.import.jobSucceeded('benchmark'))
     expect(
       fake.requests.filter(
-        (request) =>
-          request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+        (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
       ),
     ).toHaveLength(1)
   })

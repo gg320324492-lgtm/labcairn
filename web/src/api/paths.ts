@@ -168,10 +168,7 @@ export function conversationApprovalUsePath(conversationId: string): string {
 
 /** One conversation's reply jobs, by the thread's id. */
 export function conversationJobsPath(conversationId: string): string {
-  return API_PATHS.conversationJobs.replace(
-    '{conversation_id}',
-    encodeURIComponent(conversationId),
-  )
+  return API_PATHS.conversationJobs.replace('{conversation_id}', encodeURIComponent(conversationId))
 }
 
 /** One reply job, by the thread's and the job's ids. */

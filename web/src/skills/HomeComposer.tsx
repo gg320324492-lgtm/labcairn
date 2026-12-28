@@ -135,7 +135,8 @@ interface ActiveJob {
   readonly conversationId: string
   readonly job: ConversationJob
   readonly readerMessageId: string
-  readonly styleNote: string
+  readonly skillName: string
+  readonly skillVersion: number
 }
 
 /** The turns a conversation's read carries, as this page draws them. */
@@ -213,8 +214,12 @@ export function HomeComposer({
     textRef.current = text
   })
 
+  const styleNoteOf = (current: ActiveJob): string =>
+    SKILL_TEXT['composer.withSkill'](current.skillName, current.skillVersion)
+
   const completeJob = (current: ActiveJob, job: ConversationJob): void => {
     const reply = job.agent_reply ?? null
+    const styleNote = styleNoteOf(current)
     setRecorded((previous) => {
       if (previous === null || previous.projectId !== current.projectId) return previous
       const turns = [...previous.turns]
@@ -223,7 +228,7 @@ export function HomeComposer({
           key: reply.message_id,
           who: 'agent',
           text: reply.text ?? '',
-          note: current.styleNote,
+          note: styleNote,
         })
       }
       return { ...previous, turns }
@@ -234,7 +239,7 @@ export function HomeComposer({
 
   const failJob = (current: ActiveJob, job: ConversationJob): void => {
     const note =
-      refusalNote(job.reply_refusal ?? job.error_reason ?? 'reply_deferred') + current.styleNote
+      refusalNote(job.reply_refusal ?? job.error_reason ?? 'reply_deferred') + styleNoteOf(current)
     setRecorded((previous) => {
       if (previous === null || previous.projectId !== current.projectId) return previous
       return {
@@ -270,14 +275,14 @@ export function HomeComposer({
             const latest = list.jobs[0]
             if (latest === undefined || latest.reader_message_id !== last.message_id) return
             if (latest.state === 'succeeded') return
-            const styleNote =
-              roundSkill === null
-                ? SKILL_TEXT['composer.withoutSkill']
-                : SKILL_TEXT['composer.withSkill'](roundSkill.name, roundSkill.version)
+            const skillName = roundSkill?.name ?? ''
+            const skillVersion = roundSkill?.version ?? 0
             if (latest.state === 'failed' || latest.state === 'cancelled') {
               const note =
                 refusalNote(latest.reply_refusal ?? latest.error_reason ?? 'reply_deferred') +
-                styleNote
+                (roundSkill === null
+                  ? SKILL_TEXT['composer.withoutSkill']
+                  : SKILL_TEXT['composer.withSkill'](roundSkill.name, roundSkill.version))
               setRecorded({
                 projectId,
                 turns: turns.map((turn) =>
@@ -290,7 +295,8 @@ export function HomeComposer({
               conversationId: answer.conversation_id,
               job: latest,
               readerMessageId: last.message_id,
-              styleNote,
+              skillName,
+              skillVersion,
             })
           })
           .catch(() => {})
@@ -337,22 +343,27 @@ export function HomeComposer({
 
   useEffect(() => {
     if (activeJob === null || roundSkill === null) return
+    if (activeJob.job.state !== 'failed' && activeJob.job.state !== 'cancelled') return
+    let live = true
     const styleNote = SKILL_TEXT['composer.withSkill'](roundSkill.name, roundSkill.version)
-    if (activeJob.styleNote === styleNote) return
-    setActiveJob({ ...activeJob, styleNote })
-    if (activeJob.job.state === 'failed' || activeJob.job.state === 'cancelled') {
-      const note =
-        refusalNote(activeJob.job.reply_refusal ?? activeJob.job.error_reason ?? 'reply_deferred') +
-        styleNote
+    const note =
+      refusalNote(activeJob.job.reply_refusal ?? activeJob.job.error_reason ?? 'reply_deferred') +
+      styleNote
+    const active = activeJob
+    void Promise.resolve().then(() => {
+      if (!live) return
       setRecorded((previous) => {
-        if (previous === null || previous.projectId !== activeJob.projectId) return previous
+        if (previous === null || previous.projectId !== active.projectId) return previous
         return {
           ...previous,
           turns: previous.turns.map((turn) =>
-            turn.key === activeJob.readerMessageId ? { ...turn, note } : turn,
+            turn.key === active.readerMessageId ? { ...turn, note } : turn,
           ),
         }
       })
+    })
+    return () => {
+      live = false
     }
   }, [activeJob, roundSkill])
 
@@ -505,7 +516,8 @@ export function HomeComposer({
         } else if (job.state === 'failed' || job.state === 'cancelled') {
           next[next.length - 1] = {
             ...readerTurn,
-            note: refusalNote(job.reply_refusal ?? job.error_reason ?? 'reply_deferred') + styleNote,
+            note:
+              refusalNote(job.reply_refusal ?? job.error_reason ?? 'reply_deferred') + styleNote,
           }
           setRecorded({ projectId, turns: next })
           setActiveJob({
@@ -513,7 +525,8 @@ export function HomeComposer({
             conversationId: about,
             job,
             readerMessageId: readerTurn.key,
-            styleNote,
+            skillName: carried?.name ?? '',
+            skillVersion: carried?.version ?? 0,
           })
         } else {
           setRecorded({ projectId, turns: next })
@@ -522,7 +535,8 @@ export function HomeComposer({
             conversationId: about,
             job,
             readerMessageId: readerTurn.key,
-            styleNote,
+            skillName: carried?.name ?? '',
+            skillVersion: carried?.version ?? 0,
           })
         }
       } else if (turn.agent_reply !== null) {
@@ -713,7 +727,9 @@ export function HomeComposer({
                   void cancelActiveJob()
                 }}
               >
-                {cancelling ? SKILL_TEXT['composer.job.cancelling'] : SKILL_TEXT['composer.job.cancel']}
+                {cancelling
+                  ? SKILL_TEXT['composer.job.cancelling']
+                  : SKILL_TEXT['composer.job.cancel']}
               </button>
             ) : null}
             {activeJob.job.state === 'failed' || activeJob.job.state === 'cancelled' ? (

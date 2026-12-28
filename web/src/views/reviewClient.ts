@@ -30,11 +30,7 @@ import type {
   ReviewSuggestRun,
 } from '../api/generated'
 import { EMPTY_ASSERTIONS } from './reviewContract'
-import type {
-  ReviewManuscript,
-  ReviewOpinions,
-  ScientificAssertionReport,
-} from './reviewContract'
+import type { ReviewManuscript, ReviewOpinions, ScientificAssertionReport } from './reviewContract'
 
 /**
  * The desk's data, as the service answered it.
