@@ -470,11 +470,14 @@ export interface DeliveryCenterViewProps {
   readonly round: ReviewRound
   /** Open the review screen, where the rest of the opinions are handled. */
   readonly onOpenReview: () => void
+  /** Ask the workbench to read its own batch again after a write. */
+  readonly onChanged?: () => void
 }
 
 export function DeliveryCenterView({
   round: reviewRound,
   onOpenReview,
+  onChanged,
 }: DeliveryCenterViewProps): JSX.Element {
   const [preview, setPreview] = useState<PreviewState>({
     kind: 'measured',
@@ -629,6 +632,7 @@ export function DeliveryCenterView({
         setOutcome(next)
         setExportFromService(null)
         readRound(next.dossierArtifactId)
+        onChanged?.()
       })
       .catch((error: unknown) => {
         // **A cancelled round is a state, not a failure.** The service's
@@ -655,7 +659,7 @@ export function DeliveryCenterView({
         // round answered with is what the screen shows instead.
         setCancelNotice(null)
       })
-  }, [readRound, round])
+  }, [onChanged, readRound, round])
 
   /** Ask the running round to stop at its next publication checkpoint. */
   const onCancelApply = useCallback((): void => {
@@ -670,6 +674,7 @@ export function DeliveryCenterView({
         // second press would be asking the same round twice.
         setCancelAsked(true)
         setCancelNotice(TEXT.apply.cancelAccepted(answer.accepted))
+        onChanged?.()
       })
       .catch((error: unknown) => {
         // The service refused the cancellation — no apply round is running,
@@ -683,7 +688,7 @@ export function DeliveryCenterView({
       .finally(() => {
         setCancelPending(false)
       })
-  }, [round])
+  }, [onChanged, round])
 
   const onDownload = useCallback((deliverable: DeliverableFileWire): void => {
     setDownloadingKind(deliverable.kind)

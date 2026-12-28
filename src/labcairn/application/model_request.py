@@ -42,7 +42,7 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from labcairn.application.approvals import ApprovalUse
-from labcairn.application.context import ApplicationContext
+from labcairn.application.context import ApplicationContext, end_transaction
 from labcairn.application.model_refusals import ModelRefusal
 from labcairn.application.model_transmit import TransmitCheck, transmit_request
 from labcairn.application.refusal import model_refused
@@ -248,6 +248,7 @@ def request_model(
         purpose=purpose,
         at=at,
     )
+    end_transaction(context)
     invocation = send()
     with context.store.unit(context.task_id) as work:
         event = emit_model_exchanged(

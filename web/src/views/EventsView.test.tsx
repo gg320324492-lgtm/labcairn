@@ -140,6 +140,29 @@ describe('the events panel', () => {
     expect(streamUrls()[1] ?? '').toContain('after_seq=1')
   })
 
+  it('asks the workbench to read again when a new event arrives, not when one repeats', async () => {
+    const onReadAgain = vi.fn()
+    fake.streamScript = [
+      { frames: [sseFrame(eventPage([event(1)]))], hold: true },
+      { frames: [sseFrame(eventPage([event(1), event(2)]))], hold: true },
+    ]
+    render(<EventsView retryMs={0} onReadAgain={onReadAgain} />)
+    await screen.findByText('#1')
+    await waitFor(() => expect(onReadAgain).toHaveBeenCalledTimes(1))
+
+    // A reconnect delivers event 1 again plus event 2: only the new seq turns
+    // the workbench's cycle.
+    expect(fake.closeStream()).toBe(true)
+    await screen.findByText('#2')
+    await waitFor(() => expect(onReadAgain).toHaveBeenCalledTimes(2))
+
+    // A reconnect that repeats only what was already seen does not turn it.
+    fake.streamScript.push({ frames: [sseFrame(eventPage([event(1), event(2)]))], hold: true })
+    expect(fake.closeStream()).toBe(true)
+    await waitFor(() => expect(streamUrls()).toHaveLength(3))
+    expect(onReadAgain).toHaveBeenCalledTimes(2)
+  })
+
   it('waits on the service rather than inventing an empty log', async () => {
     render(<EventsView />)
 

@@ -7,6 +7,7 @@ import { apiUrl } from '../api/base'
 import type { AnalysisBody, ApprovalBody, Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
 import { REPORT_FIRST_PASS_NOTICE } from '../report/firstPassNotice'
+import { SKILL_TEXT } from '../skills/copy'
 import { englishLayerOn } from '../test/englishLayer'
 import { ARTEFACT_CONTENT_MARKER, FakeApi, FAKE_TOKEN, reportReceipt } from '../test/fakeApi'
 import { navigate } from './router'
@@ -213,7 +214,7 @@ describe('the panel that reads for itself', () => {
       resource_key: 'reports/dossier.json',
     })
     fake.state.artefactContent = manifest('v-in-1')
-    const { rerender } = await renderWithRecord()
+    await renderWithRecord()
 
     // The panel has read while its tab is not the one showing: a tab that
     // is not showing is hidden, not unmounted.
@@ -232,11 +233,12 @@ describe('the panel that reads for itself', () => {
     expect(within(panel).getByText(/input v-in-1/)).toBeInTheDocument()
     expect(within(panel).getByText('accepted, by reviewer')).toBeInTheDocument()
 
-    // The cycle turns — the workbench's answer has changed — and the panel
-    // asks its own question again, in the new cycle.
+    // The cycle turns — an explicit action asks the workbench to read again —
+    // and the panel asks its own question again, in the new cycle.
     fake.state.task.task.title = 'A title the service changed to'
     fake.state.artefactContent = manifest('v-in-2')
-    rerender(<App />)
+    openTab(TEXT.sheet.tabs.approvals)
+    fireEvent.click(await screen.findByRole('button', { name: 'Grant' }))
 
     await waitFor(() => {
       expect(fake.artefactContentReads).toBeGreaterThan(readsBefore)
@@ -331,13 +333,75 @@ describe('the views', () => {
   })
 })
 
+describe('the read cycle', () => {
+  const BATCH_PATHS = [
+    '/health',
+    '/session',
+    '/tasks',
+    '/task',
+    '/plan',
+    '/steps',
+    '/sources',
+    '/artifacts',
+    '/review/authorisation',
+  ] as const
+
+  function batchCounts(): Record<string, number> {
+    return Object.fromEntries(BATCH_PATHS.map((path) => [path, fake.requestsTo(path).length]))
+  }
+
+  function futureAccount(): void {
+    if (fake.account === null) return
+    fake.account = {
+      ...fake.account,
+      session: { ...fake.account.session, idle_expires_at: '2027-01-09T09:00:00Z' },
+    }
+  }
+
+  it('reads one batch on load, one per readAgain, and none on a render or keystroke', async () => {
+    futureAccount()
+    const { rerender } = render(<App />)
+    await screen.findByRole('button', { name: 'What the sediment record says about the winter' })
+    const loaded = batchCounts()
+    expect(loaded).toEqual(Object.fromEntries(BATCH_PATHS.map((path) => [path, 1])))
+
+    // A render alone does not read.
+    rerender(<App />)
+    expect(batchCounts()).toEqual(loaded)
+
+    // A keystroke in the composer does not read.
+    const box = screen.getByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    fireEvent.change(box, { target: { value: 'a' } })
+    fireEvent.change(box, { target: { value: 'ab' } })
+    fireEvent.change(box, { target: { value: 'abc' } })
+    expect(batchCounts()).toEqual(loaded)
+
+    // An explicit action turns the cycle: one batch, not one per endpoint.
+    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
+    openTab(TEXT.sheet.tabs.approvals)
+    fireEvent.click(await screen.findByRole('button', { name: 'Grant' }))
+    await waitFor(() => {
+      expect(fake.requestsTo('/task').length).toBe(2)
+    })
+    // The session path is cached: the second batch asks for the eight other
+    // endpoints once each and does not ask `/session` again.
+    expect(batchCounts()).toEqual(
+      Object.fromEntries(BATCH_PATHS.map((path) => [path, path === '/session' ? 1 : 2])),
+    )
+  })
+})
+
 describe('the UI holds no state', () => {
   it('shows what the service says, even when the service changes its mind', async () => {
-    const { rerender } = render(<App />)
+    render(<App />)
     await screen.findByRole('button', { name: 'What the sediment record says about the winter' })
 
     fake.state.task.task.title = 'A title the service changed to'
-    rerender(<App />)
+    // An explicit action asks the workbench to read again; a render alone no
+    // longer does.
+    fireEvent.click(screen.getByRole('button', { name: TEXT.topBar.record }))
+    openTab(TEXT.sheet.tabs.approvals)
+    fireEvent.click(await screen.findByRole('button', { name: 'Grant' }))
 
     expect(
       await screen.findByRole('button', { name: 'A title the service changed to' }),

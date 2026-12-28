@@ -63,7 +63,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from labcairn.application import consent, records
-from labcairn.application.context import ApplicationContext, store_refusals
+from labcairn.application.context import ApplicationContext, end_transaction, store_refusals
 from labcairn.application.models import Result
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.core.ids import ApprovalId, OperationId, RunId, new_id
@@ -347,6 +347,7 @@ def consume_approval(
             to_state=OperationState.AUTHORIZED,
             now=moment,
         )
+    end_transaction(context)
     return ApprovalConsumed(approval=consumed, operation=authorised)
 
 

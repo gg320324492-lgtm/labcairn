@@ -52,6 +52,19 @@ def test_first_use_creates_and_migrates_one_file_per_organization(tmp_path: Path
         stores.close()
 
 
+def test_a_read_store_never_creates_a_missing_organization_file(tmp_path: Path) -> None:
+    """A read path refuses a missing tenant file instead of creating an empty one."""
+    stores = HostedStores(tmp_path)
+    try:
+        assert stores.has_organization("org_missing") is False
+        with pytest.raises(HostedStoreError) as refusal:
+            stores.read_store("org_missing")
+        assert refusal.value.reason == "hosted_store_missing"
+        assert not stores.store_path("org_missing").exists()
+    finally:
+        stores.close()
+
+
 @pytest.mark.parametrize("organization_id", ["../other", "a/b", "", "org.db", "x" * 129])
 def test_an_organization_id_cannot_escape_the_hosted_root(
     tmp_path: Path, organization_id: str

@@ -34,23 +34,30 @@ from binding_support import (
     PARAGRAPH_TEXT,
     ROOT_ID,
     SECOND_PARAGRAPH_TEXT,
+    SOURCE_KEY,
     BindingFixture,
     build_binding_fixture,
     feedback_id_of,
 )
+from docx_fixtures import Fixture, write_fixture
 from fastapi.testclient import TestClient
 from store_support import StoreEnv
 from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
+from labcairn.application import review as review_application
 from labcairn.application.context import ApplicationContext
+from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.db.materials import put_source
 from labcairn.db.models import EventRow, ModelSuggestionRunRow, PaperVersionRow
+from labcairn.material import ooxml
 from labcairn.material.ingest import ingest_bytes
 from labcairn.material.walk import _stable_source_id
+from labcairn.papers import feedback as feedback_module
 from labcairn.papers.binding import ReviewVerdict
 from labcairn.papers.feedback import record_feedback
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
+from labcairn.workspace.roots import Workspace
 
 pytestmark = pytest.mark.integration
 
@@ -556,6 +563,139 @@ def test_the_manuscript_groups_tables_and_skips_blank_paragraphs(
         ["指标", "检测值"],
         ["全氮 (TN)", "4.87%"],
     ]
+
+
+def test_a_repeat_manuscript_read_parses_the_document_once(
+    fixture: BindingFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two reads of the same verified bytes parse the DOCX once."""
+    review_application.clear_manuscript_caches()
+    calls = 0
+    original = ooxml.read_document
+
+    def counting(data: bytes) -> Any:
+        nonlocal calls
+        calls += 1
+        return original(data)
+
+    monkeypatch.setattr(ooxml, "read_document", counting)
+    first = review_application.read_review_manuscript(
+        fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    second = review_application.read_review_manuscript(
+        fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    assert calls == 1
+    assert second == first
+    paragraphs = review_application.read_manuscript_paragraphs(
+        fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    assert paragraphs == (
+        PARAGRAPH_TEXT,
+        SECOND_PARAGRAPH_TEXT,
+        "The discussion collects the threads.",
+    )
+    assert calls == 1
+
+
+def test_a_drifted_manuscript_still_refuses_after_a_cached_read(
+    fixture: BindingFixture,
+) -> None:
+    """A changed file refuses before the cache can answer with the old parse."""
+    review_application.clear_manuscript_caches()
+    first = review_application.read_review_manuscript(
+        fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    assert first.blocks
+    fixture.manuscript.write_bytes(fixture.manuscript.read_bytes() + b"\n")
+    with pytest.raises(ApplicationRefusedError) as caught:
+        review_application.read_review_manuscript(
+            fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+        )
+    assert caught.value.reason is ApplicationRefusal.CHAIN_MATERIAL_DRIFTED
+    with pytest.raises(ApplicationRefusedError) as caught_paragraphs:
+        review_application.read_manuscript_paragraphs(
+            fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+        )
+    assert caught_paragraphs.value.reason is ApplicationRefusal.CHAIN_MATERIAL_DRIFTED
+
+
+def test_the_manuscript_cache_is_bounded_and_evicts_the_oldest(
+    fixture: BindingFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The cache holds a bounded number of entries and evicts the oldest."""
+    review_application.clear_manuscript_caches()
+    variants: list[bytes] = []
+    for index in range(review_application._MANUSCRIPT_CACHE_SIZE + 1):
+        path = write_fixture(
+            Fixture(name=f"variant-{index}", paragraphs=(f"Paragraph {index}.",)),
+            tmp_path / f"variant-{index}",
+        )
+        variants.append(path.read_bytes())
+    current = {"data": variants[0]}
+
+    def fake_read_material(context: Any, version_id: str, *, resource: Any = None) -> bytes:
+        del context, version_id, resource
+        return current["data"]
+
+    monkeypatch.setattr(feedback_module, "_read_material", fake_read_material)
+    calls = 0
+    original = ooxml.read_document
+
+    def counting(data: bytes) -> Any:
+        nonlocal calls
+        calls += 1
+        return original(data)
+
+    monkeypatch.setattr(ooxml, "read_document", counting)
+    for data in variants:
+        current["data"] = data
+        review_application.read_review_manuscript(
+            fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+        )
+    assert calls == len(variants)
+    current["data"] = variants[-1]
+    review_application.read_review_manuscript(
+        fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    assert calls == len(variants), "the newest entry was evicted instead of the oldest"
+    current["data"] = variants[0]
+    review_application.read_review_manuscript(
+        fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    assert calls == len(variants) + 1, "the oldest entry stayed in the cache past the bound"
+
+
+def test_the_manuscript_cache_does_not_cross_workspaces(
+    fixture: BindingFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The same bytes in another workspace are parsed for that workspace."""
+    review_application.clear_manuscript_caches()
+    calls = 0
+    original = ooxml.read_document
+
+    def counting(data: bytes) -> Any:
+        nonlocal calls
+        calls += 1
+        return original(data)
+
+    monkeypatch.setattr(ooxml, "read_document", counting)
+    first = review_application.read_review_manuscript(
+        fixture.context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    other_root = tmp_path / "other-workspace"
+    other_materials = other_root / "materials"
+    other_materials.mkdir(parents=True)
+    (other_materials / SOURCE_KEY).write_bytes(fixture.manuscript.read_bytes())
+    other_workspace = Workspace.bind(
+        other_root, task_id=fixture.context.task_id, source_dirs=(other_materials,)
+    )
+    other_context = replace(fixture.context, workspace=other_workspace)
+    second = review_application.read_review_manuscript(
+        other_context, project_id=fixture.project_id, version_id=fixture.version_id
+    )
+    assert calls == 2
+    assert second == first
 
 
 # --------------------------------------------------------------------------- #
@@ -1183,6 +1323,11 @@ def test_the_export_serves_the_four_bound_deliverables(
     assert applied["output_version_id"] in quality_report
     assert applied["edge_id"] in quality_report
     assert fixture.version_id in quality_report
+
+    plan = wired.get("/plan", headers=_headers(token))
+    assert plan.status_code == 200, plan.text
+    export_step = next(step for step in plan.json()["steps"] if step["stage"] == "export")
+    assert export_step["status"] == "completed"
 
 
 def test_the_export_audit_record_names_the_manifest_model_and_approval(

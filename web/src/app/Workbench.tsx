@@ -554,9 +554,14 @@ export function Workbench(): JSX.Element {
                   round={round}
                   authorisation={suggestionAuthorisation(reads.authorisation.data)}
                   onOpenApply={onOpenApply}
+                  onChanged={readAgain}
                 />
               ) : screen === 'apply' ? (
-                <DeliveryCenterView round={round} onOpenReview={onOpenReview} />
+                <DeliveryCenterView
+                  round={round}
+                  onOpenReview={onOpenReview}
+                  onChanged={readAgain}
+                />
               ) : screen === 'import' ? (
                 <ImportView
                   onProjectName={setDraftProjectName}
@@ -581,7 +586,11 @@ export function Workbench(): JSX.Element {
             <RecordSheet
               onClose={closeSheet}
               leaving={sheetPresence.leaving}
-              events={boundTaskId !== null ? <EventsView key={boundTaskId} /> : null}
+              events={
+                boundTaskId !== null ? (
+                  <EventsView key={boundTaskId} onReadAgain={readAgain} />
+                ) : null
+              }
               plan={
                 <>
                   <PlanView plan={reads.plan} />

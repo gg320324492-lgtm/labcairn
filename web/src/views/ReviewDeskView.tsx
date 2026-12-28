@@ -1066,6 +1066,8 @@ export interface ReviewDeskViewProps {
   readonly authorisation?: SuggestionAuthorisation | null
   /** Open the apply screen, where what applying would do is measured. */
   readonly onOpenApply?: () => void
+  /** Ask the workbench to read its own batch again after a write. */
+  readonly onChanged?: () => void
 }
 
 /** One decision that can still be taken back. */
@@ -1226,6 +1228,7 @@ export function ReviewDeskView({
   round,
   authorisation = null,
   onOpenApply,
+  onChanged,
 }: ReviewDeskViewProps): JSX.Element {
   const { opinions, manuscript, assertions, assertionsFromService, actions, setActions } = round
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -1525,6 +1528,7 @@ export function ReviewDeskView({
       })
         .then(() => {
           round.readAgain()
+          onChanged?.()
         })
         .catch((error: unknown) => {
           if (error instanceof ApiRefusal && VERDICT_REFUSALS.has(error.reason)) {
@@ -1544,7 +1548,7 @@ export function ReviewDeskView({
           setPosting(false)
         })
     },
-    [actions, armUndo, opinions, round, select, setActions, setUndo],
+    [actions, armUndo, onChanged, opinions, round, select, setActions, setUndo],
   )
 
   /**
@@ -1607,6 +1611,7 @@ export function ReviewDeskView({
     })
       .then(() => {
         round.readAgain()
+        onChanged?.()
       })
       .catch(() => {
         // Nothing to show here: the page's own record already says what
@@ -1615,7 +1620,7 @@ export function ReviewDeskView({
       .finally(() => {
         setPosting(false)
       })
-  }, [armUndo, opinions, posting, round, select, setActions, setUndo])
+  }, [armUndo, onChanged, opinions, posting, round, select, setActions, setUndo])
 
   /**
    * Ask for one approval per locatable opinion, and return the ids the service
@@ -1687,6 +1692,7 @@ export function ReviewDeskView({
           // The run's answer is one opinion's record; the list the desk draws
           // is the round read again, by the frame.
           round.readAgain()
+          onChanged?.()
         })
         .catch((error: unknown) => {
           setSuggestRun(null)
@@ -1702,7 +1708,7 @@ export function ReviewDeskView({
           setSuggesting(false)
         })
     },
-    [round, askApprovals, chosenModelId],
+    [round, askApprovals, chosenModelId, onChanged],
   )
 
   /** J and K walk the rows the list shows, and only those. */
