@@ -16,7 +16,12 @@
  */
 
 import { api, describeError } from '../api/client'
-import { API_PATHS, reviewManuscriptPath, reviewOpinionsPath } from '../api/paths'
+import {
+  API_PATHS,
+  reviewAssertionsPath,
+  reviewManuscriptPath,
+  reviewOpinionsPath,
+} from '../api/paths'
 import type { ModelChoice } from '../models/contract'
 import type {
   ReviewDecisionBody,
@@ -24,7 +29,8 @@ import type {
   ReviewSuggestBody,
   ReviewSuggestRun,
 } from '../api/generated'
-import type { ReviewManuscript, ReviewOpinions } from './reviewContract'
+import { EMPTY_ASSERTIONS } from './reviewContract'
+import type { ReviewManuscript, ReviewOpinions, ScientificAssertionReport } from './reviewContract'
 
 /**
  * The desk's data, as the service answered it.
@@ -87,6 +93,32 @@ export async function readManuscript(
     const { fixtureManuscript } = await import('./reviewFixture')
     return {
       data: fixtureManuscript,
+      fromService: false,
+      failed: true,
+      error: describeError(error).message,
+    }
+  }
+}
+
+/**
+ * Read one review round's scientific assertions.
+ *
+ * **A failed read is an empty report, not the sample.** The assertions panel
+ * says the service did not answer rather than drawing another manuscript's
+ * findings; the rest of the desk still works.
+ */
+export async function readAssertions(
+  projectId: string,
+  versionId: string,
+): Promise<ReviewData<ScientificAssertionReport>> {
+  try {
+    const data = await api.get<ScientificAssertionReport>(
+      reviewAssertionsPath(projectId, versionId),
+    )
+    return { data, fromService: true, failed: false, error: null }
+  } catch (error) {
+    return {
+      data: EMPTY_ASSERTIONS,
       fromService: false,
       failed: true,
       error: describeError(error).message,

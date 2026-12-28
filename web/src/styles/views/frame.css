@@ -446,3 +446,42 @@
   left: var(--labcairn-space-5);
   transform-origin: bottom left;
 }
+
+/* The render boundary's fallback: a screen that says what happened and
+ * offers the two ways out, rather than a blank page. */
+.frame-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--labcairn-space-4);
+  max-width: 42rem;
+  margin: var(--labcairn-space-10) auto;
+  padding: var(--labcairn-space-8);
+  border: 1px solid var(--accounts-danger-line);
+  border-radius: var(--accounts-radius-panel);
+  background: var(--accounts-danger-wash);
+  color: var(--accounts-ink);
+}
+
+.frame-error__title {
+  margin: 0;
+  font-size: var(--labcairn-text-title);
+}
+
+.frame-error__body {
+  margin: 0;
+  color: var(--accounts-ink-2);
+}
+
+.frame-error__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+}
+
+.frame-error__link {
+  color: var(--accounts-accent-ink);
+  font-size: var(--labcairn-text-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

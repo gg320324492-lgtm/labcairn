@@ -107,6 +107,20 @@ describe('the top bar is a product bar', () => {
     await waitFor(() => expect(document.querySelector('.popover')).toBeNull())
   })
 
+  it('shows the new project name on the import screen, not the bound task title', async () => {
+    window.history.replaceState(null, '', '#/import')
+    render(<App />)
+    await waitFor(() => expect(header()).toBeInTheDocument())
+    expect(header().textContent ?? '').not.toContain(
+      'What the sediment record says about the winter',
+    )
+    const input = screen.getByLabelText(TEXT.import.choose)
+    fireEvent.change(input, {
+      target: { files: [new File(['# New paper\n'], 'new-paper.md', { type: 'text/markdown' })] },
+    })
+    await waitFor(() => expect(header().textContent ?? '').toContain('new-paper'))
+  })
+
   it('does not read a shell address off the bridge', async () => {
     // The page's bridge carries the dev switch as a boolean, and no URL: a
     // product page has nothing to print even if it wanted to.

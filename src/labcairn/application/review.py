@@ -48,6 +48,8 @@ extends to the store's writers.
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 import threading
 from collections import OrderedDict
 from datetime import UTC, datetime
@@ -59,6 +61,7 @@ from sqlalchemy import select
 
 from labcairn.application import consent, records
 from labcairn.application.context import ApplicationContext
+from labcairn.application.export_audit import ExportAuditRecord
 from labcairn.application.models import Result
 from labcairn.application.quality_checks import RoundQualityReport, run_round_quality_checks
 from labcairn.application.refusal import (
@@ -68,17 +71,20 @@ from labcairn.application.refusal import (
 )
 from labcairn.application.round_plan import EXPORT_ROW
 from labcairn.db.models import (
+    EventRow,
     FeedbackEventRow,
+    ModelSuggestionRunRow,
     PaperVersionRow,
     ReviewDecisionRow,
     ReviewSuggestionRow,
 )
 from labcairn.material.ooxml import RevisionDocument
-from labcairn.papers.chain import ChainRefusal, feedback_row, project_row
+from labcairn.papers.chain import ChainRefusal, feedback_row, material_source, project_row
 from labcairn.papers.feedback import MAX_MANUSCRIPT_BYTES, list_feedback_events
 from labcairn.security.capabilities import CapabilityId
 
 if TYPE_CHECKING:
+    from labcairn.material.units import ExtractionProblem
     from labcairn.papers.binding import BindingOpened, CancelCheck
 
 #: How many parsed documents and rendered manuscripts one process keeps.
@@ -129,6 +135,7 @@ __all__ = [
     "CancelCheck",
     "DeliverableFile",
     "DeliverablesExport",
+    "ExportAuditRecord",
     "ExportDeliverablesRequest",
     "PreviewEditSummary",
     "ReviewApplyResult",
@@ -332,12 +339,21 @@ ReviewBlock = Annotated[
 
 
 class ReviewManuscript(Result):
-    """The manuscript's visible blocks, as the middle column renders them."""
+    """The manuscript's visible blocks, as the middle column renders them.
+
+    ``source_kind`` names the format the blocks were read from, and ``notice``
+    is the explicit gap when the format cannot carry comments or could not be
+    read. **A non-DOCX manuscript is never drawn as a blank column**: its text
+    is read into blocks where the format has text, and the notice says what
+    the desk cannot show.
+    """
 
     project_id: str
     version_id: str
     sha256: str
     blocks: tuple[ReviewBlock, ...]
+    source_kind: str | None = None
+    notice: str | None = None
 
 
 class ReviewHandover(Result):
@@ -511,6 +527,84 @@ class DeliverablesExport(Result):
     clean_receipt_id: str
     edge_id: str
     deliverables: tuple[DeliverableFile, ...]
+    audit_record: ExportAuditRecord
+
+
+def _export_audit_record(
+    context: ApplicationContext,
+    *,
+    manifest_artifact_id: str,
+    manifest_sha256: str,
+    project_id: str,
+    input_version_id: str,
+    output_version_id: str,
+) -> ExportAuditRecord:
+    """Read the export's audit record from the workspace's own rows."""
+    session = context.store.session
+    run = session.scalars(
+        select(ModelSuggestionRunRow)
+        .where(
+            ModelSuggestionRunRow.project_id == project_id,
+            ModelSuggestionRunRow.version_id.in_((input_version_id, output_version_id)),
+        )
+        .order_by(ModelSuggestionRunRow.finished_at.desc())
+        .limit(1)
+    ).first()
+    parameters: dict[str, object] = {}
+    approval_id: str | None = None
+    model_id: str | None = None
+    run_id: str | None = None
+    if run is not None:
+        model_id = run.model_id
+        run_id = run.run_id
+        parameters = {
+            "mode": run.mode,
+            "requests_made": run.requests_made,
+            "tokens_estimated": run.tokens_estimated,
+            "suggestions_recorded": run.suggestions_recorded,
+            "opinions_skipped": run.opinions_skipped,
+        }
+        for entry in run.requests_json or ():
+            if isinstance(entry, dict) and entry.get("approval_id"):
+                approval_id = str(entry["approval_id"])
+                break
+    event = session.scalars(
+        select(EventRow)
+        .where(EventRow.type == "model_exchanged")
+        .order_by(EventRow.seq.desc())
+        .limit(1)
+    ).first()
+    provider: str | None = None
+    prompt_digest: str | None = None
+    if event is not None:
+        try:
+            payload = json.loads(event.payload)
+        except (TypeError, ValueError):
+            payload = {}
+        if isinstance(payload, dict):
+            provider = str(payload["provider"]) if payload.get("provider") else None
+            if model_id is None and payload.get("model"):
+                model_id = str(payload["model"])
+            exchanges = payload.get("exchanges")
+            if isinstance(exchanges, list) and exchanges and isinstance(exchanges[0], dict):
+                digest = exchanges[0].get("prompt_digest")
+                if digest:
+                    prompt_digest = str(digest)
+            if payload.get("destination"):
+                parameters["destination"] = str(payload["destination"])
+    return ExportAuditRecord(
+        manifest_artifact_id=manifest_artifact_id,
+        manifest_sha256=manifest_sha256,
+        project_id=project_id,
+        input_version_id=input_version_id,
+        output_version_id=output_version_id,
+        model_id=model_id,
+        provider=provider,
+        parameters=parameters,
+        prompt_digest=prompt_digest,
+        approval_id=approval_id,
+        run_id=run_id,
+    )
 
 
 def _require_project(context: ApplicationContext, project_id: str) -> None:
@@ -665,12 +759,98 @@ def read_review_opinions(
     return ReviewOpinions(project_id=project_id, version_id=version_id, opinions=tuple(opinions))
 
 
+_MARKDOWN_HEADING = re.compile(r"^(#{1,6})\s+")
+
+
+def _document_from_paragraphs(
+    paragraphs: list[str],
+    heading_levels: list[int | None] | None = None,
+) -> RevisionDocument:
+    """A revision document made of plain paragraphs, for a non-DOCX source."""
+    from labcairn.material.ooxml import DocumentBlock, RevisionDocument
+
+    levels = heading_levels if heading_levels is not None else [None] * len(paragraphs)
+    text = "\n".join(paragraphs)
+    return RevisionDocument(
+        accepted_text=text,
+        rejected_text=text,
+        paragraphs=tuple(paragraphs),
+        baseline_paragraphs=tuple(paragraphs),
+        heading_levels=tuple(levels),
+        caption_flags=tuple(False for _ in paragraphs),
+        blocks=tuple(
+            DocumentBlock(kind="paragraph", paragraph=index) for index in range(len(paragraphs))
+        ),
+    )
+
+
+def _empty_document(problems: tuple[ExtractionProblem, ...]) -> RevisionDocument:
+    from labcairn.material.ooxml import RevisionDocument
+
+    return RevisionDocument(problems=problems)
+
+
+def _text_document(data: bytes, *, markdown: bool) -> tuple[RevisionDocument, str]:
+    from labcairn.material.text import decode_text
+
+    text, problems = decode_text(data)
+    if text is None:
+        return _empty_document(problems), "source_unreadable"
+    lines = text.splitlines()
+    if not lines:
+        return _empty_document(()), "empty_source"
+    levels: list[int | None] | None = None
+    if markdown:
+        levels = []
+        for line in lines:
+            match = _MARKDOWN_HEADING.match(line)
+            levels.append(len(match.group(1)) if match is not None else None)
+    return _document_from_paragraphs(lines, levels), "non_docx_no_comments"
+
+
+def _pdf_document(data: bytes) -> tuple[RevisionDocument, str]:
+    from labcairn.material.pdf import PdfAdapter
+
+    result = PdfAdapter().extract(data)
+    paragraphs: list[str] = []
+    for unit in result.units:
+        paragraphs.extend(unit.text.splitlines())
+    if not paragraphs:
+        notice = "source_unreadable" if result.problems else "empty_source"
+        return _empty_document(result.problems), notice
+    return _document_from_paragraphs(paragraphs), "non_docx_no_comments"
+
+
+def _pptx_document(data: bytes) -> tuple[RevisionDocument, str]:
+    from labcairn.material.pptx import read_deck
+
+    deck = read_deck(data)
+    paragraphs: list[str] = []
+    for item in deck.objects:
+        paragraphs.extend(item.text.splitlines())
+    if not paragraphs:
+        notice = "source_unreadable" if deck.problems else "empty_source"
+        return _empty_document(deck.problems), notice
+    return _document_from_paragraphs(paragraphs), "non_docx_no_comments"
+
+
+def _xlsx_document(data: bytes) -> tuple[RevisionDocument, str]:
+    from labcairn.material.spreadsheet import SpreadsheetAdapter
+
+    result = SpreadsheetAdapter().extract(data)
+    paragraphs = [unit.text for unit in result.units if unit.text.strip()]
+    if not paragraphs:
+        notice = "source_unreadable" if result.problems else "empty_source"
+        return _empty_document(result.problems), notice
+    return _document_from_paragraphs(paragraphs), "non_docx_no_comments"
+
+
 def _read_review_document(
     context: ApplicationContext,
     *,
     project_id: str,
     version_id: str,
-) -> tuple[RevisionDocument, str, int, str]:
+) -> tuple[RevisionDocument, str, str, str | None, int, str]:
     """The version's document, read through the feedback path's own door.
 
     ``_material_of`` admits the version's material and ``_read_material``
@@ -680,6 +860,14 @@ def _read_review_document(
     document looked up in the bounded LRU keyed by the verified hash and
     size; a changed file is refused before the cache can answer with the
     old parse.
+
+    **A non-DOCX source is read by its own format's reader.** The desk used
+    to call the Word reader for every version, so a Markdown, PDF, PPTX or
+    XLSX manuscript came back as an empty document and the middle column was
+    blank. The source's kind chooses the reader, and the returned notice says
+    what the desk cannot show (comments are a Word feature) or that the file
+    could not be read at all.
+
     """
     from labcairn.material.ooxml import read_document
     from labcairn.papers.feedback import _material_of, _read_material
@@ -694,20 +882,40 @@ def _read_review_document(
         resource=resource,
     )
     data = _read_material(context, version_id, resource=resource)
+    source = material_source(context.store.session, version_id)
+    kind = source.kind.value if source is not None else "other"
+    sha256 = version.source_content_sha256 or ""
     verified_sha256 = hashlib.sha256(data).hexdigest()
     key = (str(context.workspace.selected_root), verified_sha256, len(data))
     with _DOCUMENT_CACHE_LOCK:
         cached = _DOCUMENT_CACHE.get(key)
         if cached is not None:
             _DOCUMENT_CACHE.move_to_end(key)
-            return cached, version.source_content_sha256 or "", len(data), verified_sha256
-    document = read_document(data)
+            return cached, sha256, kind, None, len(data), verified_sha256
+    if kind == "docx":
+        document = read_document(data)
+        if not document.paragraphs:
+            notice = "source_unreadable" if document.problems else "empty_source"
+        else:
+            notice = None
+    elif kind == "markdown":
+        document, notice = _text_document(data, markdown=True)
+    elif kind in {"text", "csv"}:
+        document, notice = _text_document(data, markdown=False)
+    elif kind == "pdf":
+        document, notice = _pdf_document(data)
+    elif kind == "pptx":
+        document, notice = _pptx_document(data)
+    elif kind == "xlsx":
+        document, notice = _xlsx_document(data)
+    else:
+        document, notice = _empty_document(()), "unsupported_source"
     with _DOCUMENT_CACHE_LOCK:
         _DOCUMENT_CACHE[key] = document
         _DOCUMENT_CACHE.move_to_end(key)
         while len(_DOCUMENT_CACHE) > _MANUSCRIPT_CACHE_SIZE:
             _DOCUMENT_CACHE.popitem(last=False)
-    return document, version.source_content_sha256 or "", len(data), verified_sha256
+    return document, sha256, kind, notice, len(data), verified_sha256
 
 
 def read_manuscript_paragraphs(
@@ -725,7 +933,9 @@ def read_manuscript_paragraphs(
     groups and numbers blocks for display; this read stays in the
     coordinate the stored anchors use.
     """
-    document, _, _, _ = _read_review_document(context, project_id=project_id, version_id=version_id)
+    document, _, _, _, _, _ = _read_review_document(
+        context, project_id=project_id, version_id=version_id
+    )
     return document.paragraphs
 
 
@@ -753,7 +963,7 @@ def read_review_manuscript(
         there, the policy denied reading the material, or the bytes have
         drifted from the version's hash.
     """
-    document, sha256, size, verified_sha256 = _read_review_document(
+    document, sha256, source_kind, notice, size, verified_sha256 = _read_review_document(
         context, project_id=project_id, version_id=version_id
     )
     key = (str(context.workspace.selected_root), verified_sha256, size, project_id, version_id)
@@ -821,6 +1031,8 @@ def read_review_manuscript(
         version_id=version_id,
         sha256=sha256,
         blocks=tuple(blocks),
+        source_kind=source_kind,
+        notice=notice,
     )
     with _MANUSCRIPT_CACHE_LOCK:
         _MANUSCRIPT_CACHE[key] = manuscript
@@ -1541,6 +1753,14 @@ def export_deliverables(
         output_hashes=tuple(deliverable.sha256 for deliverable in deliverables),
         now=datetime.now(UTC),
     )
+    audit_record = _export_audit_record(
+        context,
+        manifest_artifact_id=request.dossier_artifact_id,
+        manifest_sha256=hashlib.sha256(dossier.content).hexdigest(),
+        project_id=request.project_id,
+        input_version_id=manifest.input_version_id,
+        output_version_id=manifest.output_version_id,
+    )
     return DeliverablesExport(
         project_id=request.project_id,
         dossier_artifact_id=request.dossier_artifact_id,
@@ -1551,6 +1771,7 @@ def export_deliverables(
         clean_receipt_id=manifest.clean_receipt_id,
         edge_id=manifest.edge_id,
         deliverables=deliverables,
+        audit_record=audit_record,
     )
 
 

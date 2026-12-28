@@ -120,13 +120,14 @@ import gzip
 import logging
 import os
 import threading
+import uuid
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 from os import PathLike
 from pathlib import Path
-from typing import Final, Protocol, cast
+from typing import TYPE_CHECKING, Final, Protocol, cast
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -136,9 +137,7 @@ from starlette.responses import FileResponse
 from starlette.staticfiles import NotModifiedResponse
 from starlette.types import Scope
 
-from labcairn.accounts.mail import Mailer, mailer_from_environment
-from labcairn.accounts.service import AccountRefusedError
-from labcairn.api.accounts_routes import router as accounts_router
+from labcairn.accounts.errors import AccountRefusedError
 from labcairn.api.bind import (
     DEFAULT_BIND_HOST,
     DEFAULT_BIND_PORT,
@@ -146,7 +145,7 @@ from labcairn.api.bind import (
     ensure_loopback,
     own_origin,
 )
-from labcairn.api.contracts import RefusalBody
+from labcairn.api.contracts import Health, RefusalBody
 from labcairn.api.events import EventSource, UnwiredEventSource
 from labcairn.api.guards import (
     GUARD_STATUS_CODES,
@@ -156,8 +155,6 @@ from labcairn.api.guards import (
     OriginPolicy,
     SessionGuard,
 )
-from labcairn.api.routes import router
-from labcairn.api.selection import TaskSelector, UnwiredTaskSelector
 from labcairn.api.session import (
     SESSION_DIR_NAME,
     SESSION_FILE_NAME,
@@ -165,18 +162,22 @@ from labcairn.api.session import (
     mint_token,
     write_token_file,
 )
-from labcairn.api.skill_routes import router as skills_router
-from labcairn.application import ApplicationContext, ClaimExtractionBackend
-from labcairn.application.conversation_reply import ConversationReplyBackend
-from labcairn.application.model_suggestions import ModelSuggestionBackend
 from labcairn.application.refusal import ApplicationRefusedError
-from labcairn.application.roles_run import RoleRunBackend
-from labcairn.application.stages import StageWork
-from labcairn.hosted.backends import HostedBackendFactories
-from labcairn.hosted.stores import HostedStoreError, HostedStores
+from labcairn.hosted.errors import HostedStoreError
 from labcairn.networking import NetworkingConfiguration, NetworkingRefusedError
-from labcairn.providers.registry import ModelRegistry
 from labcairn.skill_library.operators import SkillOperatorConfiguration
+
+if TYPE_CHECKING:
+    from labcairn.accounts.mail import Mailer
+    from labcairn.api.selection import TaskSelector
+    from labcairn.application import ApplicationContext, ClaimExtractionBackend
+    from labcairn.application.conversation_reply import ConversationReplyBackend
+    from labcairn.application.model_suggestions import ModelSuggestionBackend
+    from labcairn.application.roles_run import RoleRunBackend
+    from labcairn.application.stages import StageWork
+    from labcairn.hosted.backends import HostedBackendFactories
+    from labcairn.hosted.stores import HostedStores
+    from labcairn.providers.registry import ModelRegistry
 
 #: The logger the service records its requests in.
 logger = logging.getLogger("labcairn.api")
@@ -217,17 +218,20 @@ def refusal_response(refusal: _Refusal, status_code: int) -> JSONResponse:
 
 
 def _internal_error_response(error: Exception) -> JSONResponse:
-    """A 500 that names what went wrong, in the refusal body's two fields.
+    """A 500 that names what went wrong, with a diagnostic id to quote.
 
     An unhandled exception used to leave the service's own server-error page
     with no reason, and the workbench could only say the service answered 500
     and named no reason. The body is the same two fields every refusal uses,
     so a caller reads one shape; the message carries the exception's type and
     its first line, bounded, so the reader can act on it without a traceback.
+    **The diagnostic id is the third field and the response header**, so a
+    person can quote one value that ties the screen to the service log.
     """
     detail = " ".join(str(error).split())
     if len(detail) > 400:
         detail = detail[:400] + "…"
+    diagnostic_id = f"diag-{uuid.uuid4().hex[:12]}"
     return JSONResponse(
         status_code=500,
         content={
@@ -235,7 +239,9 @@ def _internal_error_response(error: Exception) -> JSONResponse:
             "message": (
                 f"the service could not answer this request: {type(error).__name__}: {detail}"
             ),
+            "diagnostic_id": diagnostic_id,
         },
+        headers={"X-LabCairn-Diagnostic-Id": diagnostic_id},
     )
 
 
@@ -358,6 +364,10 @@ def create_app(
         if an entry cannot be an account destination.
     :raises BindRefusedError: *host* is not a loopback address.
     """
+    from labcairn.accounts.mail import mailer_from_environment
+    from labcairn.api.selection import UnwiredTaskSelector
+    from labcairn.application.conversation_jobs import ConversationJobManager
+
     ensure_loopback(host)
     origin = own_origin(host, port)
     origins = OriginPolicy.for_service(origin, extra_origins)
@@ -373,6 +383,8 @@ def create_app(
     configuration = networking or NetworkingConfiguration(False, None, None, None, ())
     owns_hosted_stores = False
     if configuration.hosted:
+        from labcairn.hosted.stores import HostedStores
+
         if hosted_stores is None:
             assert configuration.hosted_root is not None
             hosted_stores = HostedStores(configuration.hosted_root)
@@ -391,6 +403,7 @@ def create_app(
     app.state.model_suggestions = model_suggestions
     app.state.model_registry = model_registry
     app.state.conversation_reply = conversation_reply
+    app.state.conversation_jobs = ConversationJobManager()
     app.state.role_runs = role_runs
     app.state.stage_work = stage_work
     #: The account mailer. Without configuration this is a capturing mailer:
@@ -408,12 +421,54 @@ def create_app(
     app.state.owns_hosted_stores = owns_hosted_stores
     app.state.hosted_backends = hosted_backends
     app.state.model_registry_source = model_registry
-    app.include_router(router)
-    app.include_router(accounts_router)
-    app.include_router(skills_router)
-    _install_guards(app)
+    routes_lock = threading.Lock()
+    routes_loaded = threading.Event()
+
+    def _ensure_routes() -> None:
+        if routes_loaded.is_set():
+            return
+        with routes_lock:
+            if routes_loaded.is_set():
+                return
+            from labcairn.api.accounts_routes import router as accounts_router
+            from labcairn.api.routes import router
+            from labcairn.api.skill_routes import router as skills_router
+
+            app.include_router(router)
+            app.include_router(accounts_router)
+            app.include_router(skills_router)
+            _mount_workbench(app, static_dir)
+            routes_loaded.set()
+
+    @app.middleware("http")
+    async def _lazy_routes(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path == "/health" and request.method in ("GET", "HEAD"):
+            state = request.app.state
+            context = state.context
+            origins = state.origins
+            networking = state.networking
+            payload = Health(
+                status="ok",
+                host=state.host,
+                port=state.port,
+                origins=tuple(sorted(origins.allowed)),
+                task_id="" if networking.hosted else str(context.task_id),
+            )
+            return JSONResponse(content=payload.model_dump(mode="json"))
+        _ensure_routes()
+        return await call_next(request)
+
     _install_refusal_handlers(app)
-    _mount_workbench(app, static_dir)
+    _install_guards(app)
+    original_openapi = app.openapi
+
+    def _openapi() -> dict[str, object]:
+        _ensure_routes()
+        return original_openapi()
+
+    app.openapi = _openapi  # type: ignore[method-assign]
     return app
 
 
@@ -426,6 +481,10 @@ def contract_app() -> FastAPI:
     models, and asking for a database to learn a schema would be a bad
     bargain.
     """
+    from labcairn.api.accounts_routes import router as accounts_router
+    from labcairn.api.routes import router
+    from labcairn.api.skill_routes import router as skills_router
+
     app = _base_app()
     app.include_router(router)
     app.include_router(accounts_router)
@@ -465,7 +524,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        context = cast(ApplicationContext | None, getattr(app.state, "context", None))
+        context = cast("ApplicationContext | None", getattr(app.state, "context", None))
         if context is not None:
             context.store.dispose_readonly()
         if cast(bool, getattr(app.state, "owns_hosted_stores", False)):

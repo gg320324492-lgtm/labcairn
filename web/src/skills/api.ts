@@ -29,9 +29,12 @@ import type {
   ApprovalRequested,
   ApprovalUseBody,
   ConversationApprovalUseBody,
+  ConversationJob,
+  ConversationJobList,
   ConversationListed,
   ConversationMessageBody,
   ConversationRead,
+  ConversationRetryBody,
   ConversationStarted,
   ConversationStartBody,
   ConversationTurn,
@@ -49,6 +52,10 @@ import {
   approvalGrantPath,
   conversationApprovalUsePath,
   conversationDetailPath,
+  conversationJobCancelPath,
+  conversationJobPath,
+  conversationJobRetryPath,
+  conversationJobsPath,
   conversationMessagesPath,
   roundSkillClearPath,
   skillArchivePath,
@@ -377,6 +384,42 @@ export async function sendConversationMessage(
 ): Promise<ConversationTurn> {
   return read<ConversationTurn>(
     await signedInFetch('POST', conversationMessagesPath(conversationId), body),
+  )
+}
+
+/** The reply jobs one conversation holds, newest first. */
+export async function listConversationJobs(conversationId: string): Promise<ConversationJobList> {
+  return read<ConversationJobList>(await signedInFetch('GET', conversationJobsPath(conversationId)))
+}
+
+/** One reply job, with its elapsed time computed at read. */
+export async function readConversationJob(
+  conversationId: string,
+  jobId: string,
+): Promise<ConversationJob> {
+  return read<ConversationJob>(
+    await signedInFetch('GET', conversationJobPath(conversationId, jobId)),
+  )
+}
+
+/** Cancel a queued or running reply job. */
+export async function cancelConversationJob(
+  conversationId: string,
+  jobId: string,
+): Promise<ConversationJob> {
+  return read<ConversationJob>(
+    await signedInFetch('POST', conversationJobCancelPath(conversationId, jobId)),
+  )
+}
+
+/** Retry a failed or cancelled reply job with a fresh approval. */
+export async function retryConversationJob(
+  conversationId: string,
+  jobId: string,
+  body: ConversationRetryBody,
+): Promise<ConversationJob> {
+  return read<ConversationJob>(
+    await signedInFetch('POST', conversationJobRetryPath(conversationId, jobId), body),
   )
 }
 

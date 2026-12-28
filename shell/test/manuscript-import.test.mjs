@@ -465,6 +465,31 @@ test("the preload's closed vocabularies are the module's, read back from both fi
   assert.deepEqual(readSet('FILE_REFUSAL_REASONS'), [...FILE_REFUSAL_REASONS].sort())
 })
 
+test('a hosted client refuses the local bridge and opens no dialog', async (t) => {
+  const workspace = makeWorkspace(t)
+  const chosen = makeFile(t, scratch(t, 'labcairn-import-in-'), 'draft.md', 'must not be copied')
+  let chooserCalls = 0
+  const handler = createImportIpcHandler({
+    allowedOrigins: () => new Set(['https://labcairn.example.com']),
+    senderOf: () => ({ origin: 'https://labcairn.example.com' }),
+    chooseFiles: async () => {
+      chooserCalls += 1
+      return { canceled: false, filePaths: [chosen] }
+    },
+    workspace: () => workspace,
+    hosted: () => true,
+  })
+
+  const result = await handler({})
+
+  assert.deepEqual(result, { status: 'refused', refusal: 'hosted-mode', imported: [], refused: [] })
+  assert.equal(chooserCalls, 0, 'the hosted bridge opened a local file dialog')
+  assert.ok(
+    !fs.existsSync(path.join(SOURCE_ROOT(workspace), 'draft.md')),
+    'the hosted bridge copied into a local workspace',
+  )
+})
+
 test('an allowed sender gets the dialog, and the chosen file lands in the source root', async (t) => {
   const workspace = makeWorkspace(t)
   const chosen = makeFile(t, scratch(t, 'labcairn-import-in-'), 'draft.md', 'through the handler')

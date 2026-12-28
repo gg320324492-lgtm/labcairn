@@ -139,6 +139,19 @@ export const fixtureDeliverablesExport: DeliverablesExportWire = {
   marked_receipt_id: FIXTURE_MARKED_RECEIPT_ID,
   clean_receipt_id: FIXTURE_CLEAN_RECEIPT_ID,
   edge_id: FIXTURE_EDGE_ID,
+  audit_record: {
+    manifest_artifact_id: FIXTURE_DOSSIER_ARTIFACT_ID,
+    manifest_sha256: '0'.repeat(64),
+    project_id: FIXTURE_PROJECT_ID,
+    input_version_id: FIXTURE_INPUT_VERSION_ID,
+    output_version_id: FIXTURE_OUTPUT_VERSION_ID,
+    model_id: null,
+    provider: null,
+    parameters: {},
+    prompt_digest: null,
+    approval_id: null,
+    run_id: null,
+  },
   deliverables: [
     deliverable(
       'marked',

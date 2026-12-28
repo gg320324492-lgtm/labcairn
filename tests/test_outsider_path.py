@@ -94,6 +94,9 @@ def load_script() -> Any:
 # --------------------------------------------------------------------------- #
 
 
+pytestmark = pytest.mark.scheduled
+
+
 @pytest.mark.e2e
 def test_the_outsiders_path_runs_and_every_claim_holds(
     outsider_run: OutsiderRun,

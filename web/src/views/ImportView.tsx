@@ -1,89 +1,37 @@
 /**
  * 导入文稿 — bring a manuscript in.
  *
- * **The one subject is the files and what happened to them; the one action is
- * 选择文件….** (ui-spec §4.2) The screen draws the design's three steps —
- * 拷入工作区 → 解析批注 → 定位意见 — as steps, because a file is not in the
- * workspace until the first of them has happened. They are drawn side by
- * side, under the phase's eyebrow, as the approved design draws them.
+ * **The browser uploads the file to the service's import state machine.**
+ * The page used to ask the desktop shell to copy a file into a local
+ * directory, which the hosted service never read and a plain browser could
+ * not do at all. The file now travels to `POST /imports` as base64, the
+ * service copies it into the workspace's own source root and records the
+ * task, project, version, comments and review round, and the page draws the
+ * persisted job's steps.
  *
- * **The copy is the shell's, and the page asks for it with one call.**
- * `window.labcairnShell.importManuscript()` takes no arguments: the system
- * dialog is the input, so the page never names a path. The reply is a closed
- * shape of names and codes (`shell/src/preload.cjs`), and the screen says in
- * words what the reply says — which file landed under which name, and why a
- * file did not land.
+ * **What the screen shows before the upload.** The service's own answer to
+ * `GET /imports/context` names the workspace path, the source root, the
+ * target path and the project name. The reader sees all four, and the file
+ * list, before pressing 开始导入.
  *
- * **What this screen does not claim.** Only the first step is this page's to
- * report. 解析批注 and 定位意见 are the local service's, and nothing on this
- * screen reads their result, so they are drawn as what they do and where they
- * read from, never as done. The page says so.
- *
- * **When the bridge is not there** — a plain browser, or a test — the screen
- * says that in words and the button is disabled. A button that opened nothing
- * would be a promise the page cannot keep.
+ * **What it says when there is no desktop shell.** The browser upload still
+ * works; the screen also names the CLI command (`labcairn import <file>`) as
+ * the continue path for a person who prefers the terminal.
  */
 
-import { useCallback, useId, useState } from 'react'
-import type { JSX, ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import type { ChangeEvent, JSX, ReactNode } from 'react'
 
 import { Icon } from '../accounts/Icons'
+import { ApiRefusal, api, describeError } from '../api/client'
+import type { ImportContext, ImportJob, ImportList, ImportStep } from '../api/generated'
+import { API_PATHS } from '../api/paths'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
 
-/** How an import ended. The vocabulary is the bridge's own, closed. */
-export type ImportStatus = 'imported' | 'partial' | 'refused' | 'canceled'
-
-/** Why one file was not copied. */
-export type FileRefusalReason =
-  | 'unsupported-extension'
-  | 'source-missing'
-  | 'not-a-file'
-  | 'too-large'
-  | 'outside-source-root'
-  | 'name-exhausted'
-  | 'copy-failed'
-  | 'unknown'
-
-/** Why the bridge refused the whole call. */
-export type ImportRefusal =
-  | 'arguments'
-  | 'origin'
-  | 'workspace-unavailable'
-  | 'workspace-config-unreadable'
-  | 'source-root-missing'
-  | 'source-root-outside-workspace'
-  | 'dialog-failed'
-  | 'invalid-response'
-  | 'ipc-failed'
-
-/** A file that is in the source root now. */
-export interface ImportedFile {
-  /** The name the file was chosen under. */
-  readonly name: string
-  /** The name it has in the source root. */
-  readonly targetName: string
-  /** Whether a same-named file was already there. */
-  readonly renamed: boolean
-}
-
-/** A file that was not copied, and the code that says why. */
-export interface RefusedFile {
-  readonly name: string
-  readonly reason: FileRefusalReason
-}
-
-/** What the bridge answers with. */
-export interface ImportSummary {
-  readonly status: ImportStatus
-  readonly imported: readonly ImportedFile[]
-  readonly refused: readonly RefusedFile[]
-  readonly refusal?: ImportRefusal
-}
-
-/** The one function the shell exposes to this page. */
+/** The shell bridge, when the page is running inside the desktop app. */
 interface LabCairnShell {
-  readonly importManuscript: () => Promise<ImportSummary>
+  readonly importManuscript?: () => Promise<unknown>
 }
 
 declare global {
@@ -93,62 +41,81 @@ declare global {
 }
 
 /** What the screen knows about the import so far. */
-type ImportState =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'choosing' }
-  | { readonly kind: 'answered'; readonly summary: ImportSummary }
-  | { readonly kind: 'unanswered' }
+type Phase = 'idle' | 'preview' | 'uploading' | 'done' | 'failed'
 
-/** How a step stands, as the word the step is drawn with. */
-type StepState = 'waiting' | 'working' | 'done' | 'canceled' | 'refused' | 'service'
+/** The file the reader chose, kept in memory for the retry. */
+interface SelectedFile {
+  readonly file: File
+  readonly name: string
+  readonly size: number
+}
 
-/**
- * The bridge, when this page is running inside the application.
- *
- * It is read on every render rather than once: the shell's preload runs
- * before the page's own script, so a bridge that exists is there by the first
- * render, and a page that is not inside the shell never gets one.
- */
+/** The bridge, when this page is running inside the application. */
 function shellBridge(): LabCairnShell | null {
   const shell = window.labcairnShell
   return typeof shell?.importManuscript === 'function' ? shell : null
 }
 
-/** The sentence for a per-file refusal code. */
-function fileReason(reason: string): string {
-  return TEXT.import.fileReasons[reason as FileRefusalReason] ?? TEXT.import.unrecognised(reason)
-}
-
-/** The sentence for a refusal of the whole call. */
-function bridgeReason(reason: string): string {
-  return TEXT.import.bridgeRefusals[reason as ImportRefusal] ?? TEXT.import.unrecognised(reason)
-}
-
-/** How the first step stands, from what the bridge has answered so far. */
-function copyState(state: ImportState): StepState {
-  switch (state.kind) {
-    case 'idle':
-      return 'waiting'
-    case 'choosing':
-      return 'working'
-    case 'unanswered':
-      return 'refused'
-    case 'answered': {
-      if (state.summary.imported.length > 0) return 'done'
-      if (state.summary.status === 'canceled') return 'canceled'
-      return 'refused'
-    }
+/** Encode bytes as base64 without spreading a huge array into one call. */
+function toBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  let binary = ''
+  const chunk = 0x8000
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
   }
+  return btoa(binary)
 }
 
-/** One step of the three, drawn as a step. */
-function Step(props: {
+/** The Chinese word for one job state. */
+function jobStateWord(state: ImportJob['state']): string {
+  return TEXT.import.jobState[state] ?? TEXT.import.jobState.failed
+}
+
+/** The Chinese word for one step state. */
+function stepStateWord(state: ImportStep['state']): string {
+  return TEXT.import.stepState[state ?? 'pending'] ?? TEXT.import.stepState.pending
+}
+
+/** The Chinese name for one step. */
+function stepName(name: string): string {
+  return TEXT.import.jobSteps[name as keyof typeof TEXT.import.jobSteps] ?? name
+}
+
+/** The explicit gap a finished job carries, or null when there is none. */
+function noticeOf(job: ImportJob): string | null {
+  if (job.notice === null || job.notice === undefined) return null
+  return (
+    TEXT.import.notices[job.notice as keyof typeof TEXT.import.notices] ??
+    TEXT.import.notices.unsupported_source
+  )
+}
+
+/** The remedy for a workspace that is not ready. */
+function remedyOf(context: ImportContext | null): string {
+  if (context === null) return TEXT.import.remedyUnknown
+  if (context.remedy === 'workspace_missing') return TEXT.import.remedies.workspace_missing
+  if (context.remedy === 'workspace_not_initialised') {
+    return TEXT.import.remedies.workspace_not_initialised
+  }
+  return TEXT.import.remedyUnknown
+}
+
+/** The diagnostic id an error carries, when it carries one. */
+function diagnosticOf(error: unknown): string | null {
+  if (error instanceof ApiRefusal && error.diagnosticId !== null) {
+    return error.diagnosticId
+  }
+  return null
+}
+
+/** One step of the three-step overview. */
+function OverviewStep(props: {
   readonly index: number
   readonly name: string
   readonly does: string
-  readonly where: string
-  readonly state: StepState
-  readonly children?: ReactNode
+  readonly state: string
+  readonly stateWord: string
 }): JSX.Element {
   return (
     <li className={cx('import__step', `import__step--${props.state}`)}>
@@ -157,53 +124,164 @@ function Step(props: {
           {props.index}
         </span>
         <span className="import__step-name">{props.name}</span>
-        <span className="import__step-state">{TEXT.import.state[props.state]}</span>
+        <span className="import__step-state">{props.stateWord}</span>
       </p>
       <p className="import__step-does">{props.does}</p>
-      {props.where === '' ? null : <p className="import__step-where">{props.where}</p>}
-      {props.children}
     </li>
   )
 }
 
-export function ImportView({ children }: { readonly children?: ReactNode }): JSX.Element {
-  const [state, setState] = useState<ImportState>({ kind: 'idle' })
+export interface ImportViewProps {
+  readonly children?: ReactNode
+  /** Open the round the import just created, when the frame can navigate. */
+  readonly onOpenReview?: (projectId: string, versionId: string, createdAt: string) => void
+  /** Tell the frame the project name the reader is about to import. */
+  readonly onProjectName?: (name: string | null) => void
+}
+
+export function ImportView({
+  children,
+  onOpenReview,
+  onProjectName,
+}: ImportViewProps): JSX.Element {
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [context, setContext] = useState<ImportContext | null>(null)
+  const [contextError, setContextError] = useState<string | null>(null)
+  const [selected, setSelected] = useState<SelectedFile | null>(null)
+  const [projectName, setProjectName] = useState('')
+  const [job, setJob] = useState<ImportJob | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [diagnostic, setDiagnostic] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const inputRef = useRef<HTMLInputElement | null>(null)
   const titleId = useId()
+  const previewId = useId()
   const bridge = shellBridge()
 
-  const choose = useCallback((): void => {
-    if (bridge === null) return
-    setState({ kind: 'choosing' })
-    // The call is nullary by contract, so it is written with no argument
-    // list: an argument here would be a path the page chose, and the bridge
-    // refuses one (`arguments`).
-    void bridge.importManuscript().then(
-      (summary) => {
-        setState({ kind: 'answered', summary })
+  const readContext = useCallback((filename?: string): Promise<ImportContext> => {
+    const query = filename === undefined ? '' : `?filename=${encodeURIComponent(filename)}`
+    return api.get<ImportContext>(`${API_PATHS.importContext}${query}`)
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    void Promise.all([
+      readContext(),
+      api.get<ImportList>(API_PATHS.imports).catch(() => ({ imports: [] as ImportJob[] })),
+    ]).then(
+      ([answer, listed]) => {
+        if (!live) return
+        setContext(answer)
+        setContextError(null)
+        const latest = listed.imports[0]
+        if (latest !== undefined) {
+          setJob(latest)
+          setPhase(latest.state === 'succeeded' ? 'done' : 'failed')
+          if (latest.state === 'failed') {
+            setDiagnostic(latest.diagnostic_id ?? null)
+            setError(latest.error_message ?? null)
+          }
+        }
       },
-      () => {
-        // The bridge answers a failed channel with the `ipc-failed` refusal;
-        // a promise that rejects is the same thing said another way.
-        setState({ kind: 'unanswered' })
+      (failure: unknown) => {
+        if (!live) return
+        setContextError(describeError(failure).message)
       },
     )
-  }, [bridge])
+    return () => {
+      live = false
+    }
+  }, [readContext])
 
-  const summary = state.kind === 'answered' ? state.summary : null
-  const copied = summary?.imported ?? []
-  const copy = copyState(state)
+  const chooseFile = useCallback(
+    (event: ChangeEvent<HTMLInputElement>): void => {
+      const file = event.target.files?.[0]
+      if (file === undefined) return
+      setSelected({ file, name: file.name, size: file.size })
+      setJob(null)
+      setError(null)
+      setDiagnostic(null)
+      setCopied(false)
+      setPhase('preview')
+      void readContext(file.name).then(
+        (answer) => {
+          setContext(answer)
+          setContextError(null)
+          setProjectName(answer.project_name)
+        },
+        (failure: unknown) => {
+          setContextError(describeError(failure).message)
+          setProjectName(file.name.replace(/\.[^.]+$/, ''))
+        },
+      )
+    },
+    [readContext],
+  )
 
-  // Where the files are, as the screen can honestly say it: the bridge
-  // returns the name a file has in the source root, and the root itself is
-  // the workspace's own, so the screen names it rather than a path it was
-  // not given. Before anything is copied there is no place to name, and the
-  // word beside the step already says it is waiting, so the sentence is
-  // drawn only once a file has landed.
-  const copyWhere = copied.length > 0 ? TEXT.import.whereCopied : ''
-  const parseWhere =
-    copied.length > 0
-      ? TEXT.import.whereToRead(copied.map((file) => file.targetName).join('、'))
-      : ''
+  const upload = useCallback((): void => {
+    if (selected === null) return
+    setPhase('uploading')
+    setError(null)
+    setDiagnostic(null)
+    setCopied(false)
+    void selected.file
+      .arrayBuffer()
+      .then((buffer) => {
+        const body = {
+          filename: selected.name,
+          content_base64: toBase64(buffer),
+          project_name: projectName.trim() === '' ? null : projectName.trim(),
+        }
+        return api.post<ImportJob>(API_PATHS.imports, body)
+      })
+      .then(
+        (answer) => {
+          setJob(answer)
+          setPhase(answer.state === 'succeeded' ? 'done' : 'failed')
+          if (answer.state === 'failed') {
+            setError(answer.error_message ?? null)
+            setDiagnostic(answer.diagnostic_id ?? null)
+          }
+        },
+        (failure: unknown) => {
+          setPhase('failed')
+          setError(describeError(failure).message)
+          setDiagnostic(diagnosticOf(failure))
+        },
+      )
+  }, [projectName, selected])
+
+  const copyDiagnostic = useCallback((): void => {
+    if (diagnostic === null) return
+    const clipboard = navigator.clipboard
+    if (clipboard === undefined) {
+      setCopied(false)
+      return
+    }
+    void clipboard.writeText(diagnostic).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    )
+  }, [diagnostic])
+
+  useEffect(() => {
+    onProjectName?.(
+      selected === null ? null : projectName.trim() === '' ? null : projectName.trim(),
+    )
+  }, [onProjectName, projectName, selected])
+
+  const ready = context?.workspace_ready === true
+  const busy = phase === 'uploading'
+  const canStart = selected !== null && ready && !busy
+  const overviewCopy =
+    phase === 'done'
+      ? 'done'
+      : phase === 'uploading'
+        ? 'working'
+        : phase === 'failed'
+          ? 'refused'
+          : 'waiting'
+  const overviewService = phase === 'done' ? 'done' : phase === 'uploading' ? 'working' : 'service'
 
   return (
     <section className="import" aria-labelledby={titleId}>
@@ -216,123 +294,240 @@ export function ImportView({ children }: { readonly children?: ReactNode }): JSX
       </header>
 
       <div className="import__choose">
-        <button
-          className="button import__choose-button"
-          type="button"
-          disabled={bridge === null || state.kind === 'choosing'}
-          onClick={choose}
-        >
+        <input
+          ref={inputRef}
+          className="import__file-input"
+          id={`${titleId}-file`}
+          type="file"
+          accept={context?.supported_extensions.join(',') ?? '.docx,.pptx,.xlsx,.md,.pdf'}
+          onChange={chooseFile}
+          disabled={busy}
+          aria-label={TEXT.import.choose}
+        />
+        <label className="button import__choose-button" htmlFor={`${titleId}-file`}>
           <Icon name="file" />
-          {state.kind === 'choosing' ? TEXT.import.choosing : TEXT.import.choose}
-        </button>
+          {busy ? TEXT.import.starting : TEXT.import.choose}
+        </label>
         <p className="import__types">{TEXT.import.types}</p>
       </div>
 
-      {bridge === null ? (
-        <p className="import__notice" role="status">
-          {TEXT.import.bridgeAbsent}
+      <p className="import__methods">{TEXT.import.inputMethods}</p>
+
+      {contextError !== null ? (
+        <p className="import__notice import__notice--refusal" role="alert">
+          {TEXT.import.contextFailed}
+          {contextError}
         </p>
+      ) : null}
+
+      {context !== null && !context.workspace_ready ? (
+        <div className="import__notice import__notice--refusal" role="alert">
+          <p className="import__notice-line">{TEXT.import.notReady}</p>
+          <p className="import__notice-line">{remedyOf(context)}</p>
+          <p className="import__fact">
+            <span className="import__fact-label">{TEXT.import.workspaceLabel}</span>
+            <span className="import__path">{context.workspace_path}</span>
+          </p>
+          {context.diagnostic_id !== null && context.diagnostic_id !== undefined ? (
+            <p className="import__diagnostic">
+              <span>{TEXT.import.diagnosticLabel}</span>
+              <code className="import__diagnostic-code">{context.diagnostic_id}</code>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {selected !== null ? (
+        <section className="import__preview" aria-labelledby={previewId}>
+          <h2 className="import__preview-title" id={previewId}>
+            {TEXT.import.previewLabel}
+          </h2>
+          <label className="import__field">
+            <span className="import__field-label">{TEXT.import.projectNameLabel}</span>
+            <input
+              className="import__project-input"
+              type="text"
+              value={projectName}
+              onChange={(event) => setProjectName(event.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <dl className="import__facts">
+            <div className="import__fact">
+              <dt className="import__fact-label">{TEXT.import.workspaceLabel}</dt>
+              <dd className="import__path">{context?.workspace_path ?? TEXT.import.unknownPath}</dd>
+            </div>
+            <div className="import__fact">
+              <dt className="import__fact-label">{TEXT.import.targetLabel}</dt>
+              <dd className="import__path">{context?.target_path ?? TEXT.import.unknownPath}</dd>
+            </div>
+            <div className="import__fact">
+              <dt className="import__fact-label">{TEXT.import.filesLabel}</dt>
+              <dd>
+                <ul className="import__selected-files">
+                  <li className="import__selected-file">
+                    {TEXT.import.selectedFile(selected.name, selected.size)}
+                  </li>
+                </ul>
+              </dd>
+            </div>
+          </dl>
+          <div className="import__actions">
+            <button
+              className="button import__start-button"
+              type="button"
+              disabled={!canStart}
+              onClick={upload}
+            >
+              {busy ? TEXT.import.starting : TEXT.import.start}
+            </button>
+            <button
+              className="button import__retry-button"
+              type="button"
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              {TEXT.import.chooseAgain}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {job !== null ? (
+        <section className="import__job" aria-label={TEXT.import.jobTitle}>
+          <p className="import__job-head">
+            <span className="import__job-title">{TEXT.import.jobTitle}</span>
+            <span className={cx('import__job-state', `import__job-state--${job.state}`)}>
+              {jobStateWord(job.state)}
+            </span>
+          </p>
+          <p
+            className={cx(
+              'import__job-summary',
+              job.state === 'failed' && 'import__result--refusal',
+            )}
+            role={job.state === 'failed' ? 'alert' : 'status'}
+          >
+            {job.state === 'succeeded'
+              ? TEXT.import.jobSucceeded(job.project_name)
+              : job.state === 'failed'
+                ? `${TEXT.import.jobFailed}${job.error_message ?? ''}`
+                : TEXT.import.jobRunning}
+          </p>
+          {job.state === 'succeeded' ? (
+            <p className="import__job-meta">
+              {TEXT.import.jobProject(job.project_id, job.version_id)}
+              {' · '}
+              {TEXT.import.jobCounts(job.comment_count ?? 0, job.opinion_count ?? 0)}
+            </p>
+          ) : null}
+          {noticeOf(job) !== null ? (
+            <p className="import__notice import__notice--ok" role="status">
+              {noticeOf(job)}
+            </p>
+          ) : null}
+          {diagnostic !== null ? (
+            <p className="import__diagnostic">
+              <span>{TEXT.import.diagnosticLabel}</span>
+              <code className="import__diagnostic-code">{diagnostic}</code>
+              <button className="button import__copy-button" type="button" onClick={copyDiagnostic}>
+                {copied ? TEXT.import.copiedDiagnostic : TEXT.import.copyDiagnostic}
+              </button>
+            </p>
+          ) : null}
+          <ol className="import__job-steps" aria-label={TEXT.import.jobStepsLabel}>
+            {job.steps.map((step) => (
+              <li
+                className={cx('import__job-step', `import__job-step--${step.state ?? 'pending'}`)}
+                key={step.name}
+              >
+                <span className="import__job-step-name">{stepName(step.name)}</span>
+                <span className="import__job-step-state">{stepStateWord(step.state)}</span>
+                {step.detail !== null && step.detail !== undefined ? (
+                  <span className="import__job-step-detail">{step.detail}</span>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+          {job.state === 'succeeded' && onOpenReview !== undefined ? (
+            <button
+              className="button import__start-button"
+              type="button"
+              onClick={() => {
+                onOpenReview(job.project_id, job.version_id, job.round_created_at ?? '')
+              }}
+            >
+              {TEXT.import.openReview}
+            </button>
+          ) : null}
+          {job.state === 'failed' && selected !== null ? (
+            <button
+              className="button import__retry-button"
+              type="button"
+              disabled={busy || !ready}
+              onClick={upload}
+            >
+              {TEXT.import.retry}
+            </button>
+          ) : null}
+        </section>
+      ) : null}
+
+      {error !== null && job === null ? (
+        <div className="import__notice import__notice--refusal" role="alert">
+          <p className="import__notice-line">
+            {TEXT.import.uploadFailed}
+            {error}
+          </p>
+          {diagnostic !== null ? (
+            <p className="import__diagnostic">
+              <span>{TEXT.import.diagnosticLabel}</span>
+              <code className="import__diagnostic-code">{diagnostic}</code>
+              <button className="button import__copy-button" type="button" onClick={copyDiagnostic}>
+                {copied ? TEXT.import.copiedDiagnostic : TEXT.import.copyDiagnostic}
+              </button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {bridge === null ? (
+        <section className="import__continue" aria-label={TEXT.import.continueTitle}>
+          <h2 className="import__continue-title">{TEXT.import.continueTitle}</h2>
+          <p className="import__continue-text">{TEXT.import.continueText}</p>
+          <p className="import__command">
+            <code>{context?.cli_command ?? 'labcairn import <file>'}</code>
+          </p>
+        </section>
       ) : null}
 
       {children}
 
       <ol className="import__steps" aria-label={TEXT.import.stepsLabel}>
-        <Step
+        <OverviewStep
           index={1}
           name={TEXT.import.steps.copy.name}
           does={TEXT.import.steps.copy.does}
-          where={copyWhere}
-          state={copy}
-        >
-          {summary !== null ? <ImportOutcome summary={summary} /> : null}
-          {state.kind === 'unanswered' ? (
-            <div className="import__outcome">
-              <p className="import__result import__result--refusal" role="alert">
-                {TEXT.import.bridgeRefused}
-                {TEXT.import.bridgeRefusals['ipc-failed']}
-              </p>
-            </div>
-          ) : null}
-        </Step>
-        <Step
+          state={overviewCopy}
+          stateWord={TEXT.import.state[overviewCopy as keyof typeof TEXT.import.state]}
+        />
+        <OverviewStep
           index={2}
           name={TEXT.import.steps.parse.name}
           does={TEXT.import.steps.parse.does}
-          where={parseWhere}
-          state="service"
+          state={overviewService}
+          stateWord={TEXT.import.state[overviewService as keyof typeof TEXT.import.state]}
         />
-        <Step
+        <OverviewStep
           index={3}
           name={TEXT.import.steps.locate.name}
           does={TEXT.import.steps.locate.does}
-          where={parseWhere}
-          state="service"
+          state={overviewService}
+          stateWord={TEXT.import.state[overviewService as keyof typeof TEXT.import.state]}
         />
       </ol>
 
       <p className="import__note">{TEXT.import.serviceSteps}</p>
     </section>
-  )
-}
-
-/** What the bridge answered: the files that landed, and the ones that did not. */
-function ImportOutcome(props: { readonly summary: ImportSummary }): JSX.Element {
-  const { summary } = props
-  const copied = summary.imported
-  const refused = summary.refused
-  const refusal = summary.refusal
-  const isRefusal = refusal !== undefined || (refused.length > 0 && copied.length === 0)
-
-  // One sentence says what happened; the lists name the files.
-  let sentence: string
-  if (copied.length > 0) {
-    sentence =
-      refused.length > 0
-        ? TEXT.import.copiedSome(copied.length, refused.length)
-        : TEXT.import.copied(copied.length)
-  } else if (refused.length > 0) {
-    sentence = TEXT.import.copiedNone
-  } else if (summary.status === 'canceled') {
-    sentence = TEXT.import.canceled
-  } else if (refusal !== undefined) {
-    sentence = TEXT.import.bridgeRefused
-  } else {
-    sentence = TEXT.import.unrecognised(summary.status)
-  }
-
-  return (
-    <div className="import__outcome">
-      <p
-        className={cx('import__result', isRefusal && 'import__result--refusal')}
-        role={isRefusal ? 'alert' : 'status'}
-      >
-        {sentence}
-        {refusal !== undefined ? bridgeReason(refusal) : null}
-      </p>
-
-      {copied.length > 0 ? (
-        <ul className="import__files">
-          {copied.map((file) => (
-            <li
-              className={cx('import__file', file.renamed && 'import__file--renamed')}
-              key={`${file.name}→${file.targetName}`}
-            >
-              {file.renamed ? TEXT.import.renamed(file.name, file.targetName) : file.targetName}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {refused.length > 0 ? (
-        <ul className="import__refusals">
-          {refused.map((file, index) => (
-            <li className="import__refusal" key={`${file.name}#${index}`}>
-              <span className="import__refusal-name">{file.name}</span>
-              <span className="import__refusal-reason">{fileReason(file.reason)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
   )
 }

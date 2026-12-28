@@ -27,10 +27,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
-import { readManuscript, readOpinions } from '../views/reviewClient'
+import { readAssertions, readManuscript, readOpinions } from '../views/reviewClient'
 import { readCurrentRound, readWorkbenchRound } from '../views/rounds'
 import type { RoundCurrentData, WorkbenchRound } from '../views/rounds'
-import type { ReviewManuscript, ReviewOpinions } from '../views/reviewContract'
+import { EMPTY_ASSERTIONS } from '../views/reviewContract'
+import type {
+  ReviewManuscript,
+  ReviewOpinions,
+  ScientificAssertionReport,
+} from '../views/reviewContract'
 
 /** The empty answers held before a read lands: no round has been named yet. */
 const NO_OPINIONS: ReviewOpinions = { project_id: '', version_id: '', opinions: [] }
@@ -75,6 +80,16 @@ interface RoundAnswer {
   readonly opinionsFromService: boolean | null
   /** The manuscript of that round. */
   readonly manuscript: ReviewManuscript
+  /** The deterministic scientific assertions over that manuscript. */
+  readonly assertions: ScientificAssertionReport
+  /**
+   * Whether the service answered the assertions read.
+   *
+   * **A failed assertions read is not a failed round.** The desk still draws
+   * the manuscript and opinions; the assertions panel says it is unavailable
+   * rather than showing another round's findings.
+   */
+  readonly assertionsFromService: boolean | null
   /**
    * The current round's material address and applied state, when the
    * service named them.
@@ -129,6 +144,8 @@ const UNREAD: RoundAnswer = {
   opinions: NO_OPINIONS,
   opinionsFromService: null,
   manuscript: NO_MANUSCRIPT,
+  assertions: EMPTY_ASSERTIONS,
+  assertionsFromService: null,
   current: null,
   fromService: null,
   landed: false,
@@ -209,6 +226,8 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
           opinions: NO_OPINIONS,
           opinionsFromService: false,
           manuscript: NO_MANUSCRIPT,
+          assertions: EMPTY_ASSERTIONS,
+          assertionsFromService: false,
           current: null,
           fromService: false,
           landed: true,
@@ -217,9 +236,10 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
         })
         return
       }
-      const [opinionsRead, manuscriptRead, current] = await Promise.all([
+      const [opinionsRead, manuscriptRead, assertionsRead, current] = await Promise.all([
         readOpinions(named.projectId, named.versionId),
         readManuscript(named.projectId, named.versionId),
+        readAssertions(named.projectId, named.versionId),
         readCurrentRound(named.projectId, named.versionId),
       ])
       if (!live) {
@@ -233,6 +253,8 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
         opinions: opinionsRead.data,
         opinionsFromService: opinionsRead.fromService,
         manuscript: manuscriptRead.data,
+        assertions: assertionsRead.data,
+        assertionsFromService: assertionsRead.fromService,
         current,
         fromService: opinionsRead.fromService && manuscriptRead.fromService,
         landed: true,

@@ -157,6 +157,8 @@ export function Workbench(): JSX.Element {
   const round = useReviewRound(entered)
   /** The question in the composer, held here so the prompt chips can fill it. */
   const [question, setQuestion] = useState('')
+  /** The project name the import screen is about to create, for the top bar. */
+  const [draftProjectName, setDraftProjectName] = useState<string | null>(null)
   const screen = useScreen()
   const home = screen === 'home'
   const session = useAccountOptional()
@@ -486,8 +488,10 @@ export function Workbench(): JSX.Element {
           <TopBar
             tasks={reads.tasks}
             boundTaskId={boundTaskId}
-            openTitle={task?.display_title ?? task?.title ?? null}
-            openFact={openFact}
+            openTitle={
+              screen === 'import' ? draftProjectName : (task?.display_title ?? task?.title ?? null)
+            }
+            openFact={screen === 'import' ? null : openFact}
             plan={reads.plan.data}
             state={reads.state.data}
             round={standing}
@@ -557,7 +561,15 @@ export function Workbench(): JSX.Element {
                   onChanged={readAgain}
                 />
               ) : screen === 'import' ? (
-                <ImportView>
+                <ImportView
+                  onProjectName={setDraftProjectName}
+                  onOpenReview={(projectId, versionId, createdAt) => {
+                    const next = { projectId, versionId, createdAt }
+                    setEntered(next)
+                    rememberRound(next)
+                    navigate('review')
+                  }}
+                >
                   <UploadStyleCard />
                 </ImportView>
               ) : (

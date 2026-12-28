@@ -31,17 +31,29 @@ acceptance clause asks of the task state.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from labcairn.application.model_refusals import ModelRefusal
-from labcairn.guidance.refusals import GuidanceRefusal
-from labcairn.material.intake import IntakeRefusal
-from labcairn.papers.chain import ChainRefusal
-from labcairn.papers.versions import PaperRefusal
-from labcairn.roles.refusals import RoleRefusal
-from labcairn.security.permissions import ConsentRefusal
-from labcairn.skill_library.refusals import SkillRefusal
+
+if TYPE_CHECKING:
+    from labcairn.application.refusal_tables import (
+        CHAIN_REFUSALS,
+        CONSENT_REFUSALS,
+        GUIDANCE_REFUSALS,
+        INTAKE_REFUSALS,
+        MODEL_REFUSALS,
+        PAPER_REFUSALS,
+        ROLE_REFUSALS,
+        SKILL_REFUSALS,
+    )
+    from labcairn.guidance.refusals import GuidanceRefusal
+    from labcairn.material.intake import IntakeRefusal
+    from labcairn.papers.chain import ChainRefusal
+    from labcairn.papers.versions import PaperRefusal
+    from labcairn.roles.refusals import RoleRefusal
+    from labcairn.security.permissions import ConsentRefusal
+    from labcairn.skill_library.refusals import SkillRefusal
 
 
 class ApplicationRefusal(StrEnum):
@@ -196,6 +208,25 @@ class ApplicationRefusal(StrEnum):
     REPORT_EVIDENCE_REFUSED = "report_evidence_refused"
     #: The operation is declared but not implemented yet.
     NOT_IMPLEMENTED = "not_implemented"
+    # -- the import state machine ------------------------------------------- #
+    #: The file's extension is not one the import accepts.
+    IMPORT_UNSUPPORTED_FILE = "import_unsupported_file"
+    #: The uploaded file has no bytes.
+    IMPORT_EMPTY = "import_empty"
+    #: The uploaded file is larger than the import's read ceiling.
+    IMPORT_TOO_LARGE = "import_too_large"
+    #: The uploaded content is not valid base64.
+    IMPORT_CONTENT_INVALID = "import_content_invalid"
+    #: The workspace the import would write into does not exist.
+    IMPORT_WORKSPACE_MISSING = "import_workspace_missing"
+    #: The file the CLI was asked to import is not there.
+    IMPORT_FILE_MISSING = "import_file_missing"
+    #: The ledger could not ingest the copied file.
+    IMPORT_INGEST_FAILED = "import_ingest_failed"
+    #: The version was recorded and no review round lists it.
+    IMPORT_ROUND_MISSING = "import_round_missing"
+    #: The workspace holds no import job with that id.
+    IMPORT_NOT_FOUND = "import_not_found"
     # -- the reasons the pilot's issue record says ---------------------------- #
     #
     # The trial's issue record is a small vocabulary of its own, and its
@@ -679,6 +710,19 @@ class ApplicationRefusal(StrEnum):
     #: composer's model chip with every turn; a turn that names none is refused
     #: rather than answered under a default the reader did not pick.
     CONVERSATION_MODEL_NOT_CHOSEN = "conversation_model_not_chosen"
+    #: The reader cancelled a reply job before its answer was recorded. The
+    #: reader's turn stays; no agent turn is written for the cancelled job.
+    CONVERSATION_CANCELLED = "conversation_cancelled"
+    #: The provider did not answer within its own timeout. The job is recorded
+    #: as a failed turn and may be retried with a fresh approval.
+    CONVERSATION_PROVIDER_TIMEOUT = "conversation_provider_timeout"
+    #: The provider transport failed before an answer arrived. The job is
+    #: recorded as a failed turn and may be retried.
+    CONVERSATION_TRANSPORT_ERROR = "conversation_transport_error"
+    #: The store holds no conversation job with that id.
+    CONVERSATION_JOB_NOT_FOUND = "conversation_job_not_found"
+    #: Only a failed or cancelled job may be retried.
+    CONVERSATION_JOB_NOT_RETRYABLE = "conversation_job_not_retryable"
 
 
 class ApplicationRefusedError(RuntimeError):
@@ -716,16 +760,6 @@ class ApplicationRefusedError(RuntimeError):
 #: would reach a surface as an unmapped reason, and the layer would have to
 #: invent a label for somebody else's refusal at the moment somebody needed
 #: to read it.
-CONSENT_REFUSALS: Mapping[ConsentRefusal, ApplicationRefusal] = {
-    ConsentRefusal.NO_GRANT: ApplicationRefusal.CONSENT_NO_GRANT,
-    ConsentRefusal.PURPOSE_NOT_GRANTED: ApplicationRefusal.CONSENT_PURPOSE_NOT_GRANTED,
-    ConsentRefusal.DESTINATION_NOT_GRANTED: ApplicationRefusal.CONSENT_DESTINATION_NOT_GRANTED,
-    ConsentRefusal.GRANT_WITHDRAWN: ApplicationRefusal.CONSENT_GRANT_WITHDRAWN,
-    ConsentRefusal.GRANT_EXPIRED: ApplicationRefusal.CONSENT_GRANT_EXPIRED,
-    ConsentRefusal.GRANT_NOT_YET_ACTIVE: ApplicationRefusal.CONSENT_GRANT_NOT_YET_ACTIVE,
-    ConsentRefusal.SCOPE_NOT_COVERED: ApplicationRefusal.CONSENT_SCOPE_NOT_COVERED,
-}
-
 #: Every refusal the intake guards can make, and the layer's name for it.
 #:
 #: **The same closure, over the intake's own vocabulary.** The guards refuse
@@ -733,15 +767,6 @@ CONSENT_REFUSALS: Mapping[ConsentRefusal, ApplicationRefusal] = {
 #: *no grant*, *too large*, *the path escapes*, *the macro is not
 #: executed*. A reason the layer cannot name is a reason a surface cannot
 #: render.
-INTAKE_REFUSALS: Mapping[IntakeRefusal, ApplicationRefusal] = {
-    IntakeRefusal.NO_GRANT: ApplicationRefusal.INTAKE_NO_GRANT,
-    IntakeRefusal.ZIP_BOMB: ApplicationRefusal.INTAKE_ZIP_BOMB,
-    IntakeRefusal.PATH_TRAVERSAL: ApplicationRefusal.INTAKE_PATH_TRAVERSAL,
-    IntakeRefusal.MACRO_NOT_EXECUTED: ApplicationRefusal.INTAKE_MACRO_NOT_EXECUTED,
-    IntakeRefusal.ARCHIVE_TOO_LARGE: ApplicationRefusal.INTAKE_ARCHIVE_TOO_LARGE,
-    IntakeRefusal.NOT_AN_ARCHIVE: ApplicationRefusal.INTAKE_NOT_AN_ARCHIVE,
-}
-
 #: Every refusal the feedback chain can make, and the layer's name for it.
 #:
 #: **The same closure, over the chain's own vocabulary.** The chain knows
@@ -754,116 +779,6 @@ INTAKE_REFUSALS: Mapping[IntakeRefusal, ApplicationRefusal] = {
 #: this module, because the chain's operations raise this module's refusal
 #: and this table imports the vocabulary: putting the vocabulary in the
 #: chain's operation module would make the import run in a circle.
-CHAIN_REFUSALS: Mapping[ChainRefusal, ApplicationRefusal] = {
-    ChainRefusal.PROJECT_NOT_FOUND: ApplicationRefusal.CHAIN_PROJECT_NOT_FOUND,
-    ChainRefusal.VERSION_NOT_FOUND: ApplicationRefusal.CHAIN_VERSION_NOT_FOUND,
-    ChainRefusal.FEEDBACK_NOT_FOUND: ApplicationRefusal.CHAIN_FEEDBACK_NOT_FOUND,
-    ChainRefusal.EDIT_NOT_FOUND: ApplicationRefusal.CHAIN_EDIT_NOT_FOUND,
-    ChainRefusal.SOURCE_NOT_FOUND: ApplicationRefusal.CHAIN_SOURCE_NOT_FOUND,
-    ChainRefusal.MATERIAL_UNREADABLE: ApplicationRefusal.CHAIN_MATERIAL_UNREADABLE,
-    ChainRefusal.MATERIAL_DRIFTED: ApplicationRefusal.CHAIN_MATERIAL_DRIFTED,
-    ChainRefusal.ANCHOR_STALE: ApplicationRefusal.CHAIN_ANCHOR_STALE,
-    ChainRefusal.ANCHOR_RESOLVED_WITHOUT_TEXT: (
-        ApplicationRefusal.CHAIN_ANCHOR_RESOLVED_WITHOUT_TEXT
-    ),
-    ChainRefusal.MODEL_MAY_NOT_WRITE_A_COMMENT: (
-        ApplicationRefusal.CHAIN_MODEL_MAY_NOT_WRITE_A_COMMENT
-    ),
-    ChainRefusal.RESPONSE_NEEDS_EVIDENCE: ApplicationRefusal.CHAIN_RESPONSE_NEEDS_EVIDENCE,
-    ChainRefusal.RESPONSE_MAY_NOT_BE_DECIDED_BY_A_MODEL: (
-        ApplicationRefusal.CHAIN_RESPONSE_MAY_NOT_BE_DECIDED_BY_A_MODEL
-    ),
-    ChainRefusal.ASSESSMENT_NEEDS_EVIDENCE: ApplicationRefusal.CHAIN_ASSESSMENT_NEEDS_EVIDENCE,
-    ChainRefusal.ASSESSMENT_BASIS_REFUSED: ApplicationRefusal.CHAIN_ASSESSMENT_BASIS_REFUSED,
-    ChainRefusal.ASSESSMENT_ISSUE_NOT_FOUND: ApplicationRefusal.CHAIN_ASSESSMENT_ISSUE_NOT_FOUND,
-    ChainRefusal.ISSUE_KEY_MAY_NOT_BE_INFERRED: (
-        ApplicationRefusal.CHAIN_ISSUE_KEY_MAY_NOT_BE_INFERRED
-    ),
-    ChainRefusal.REPLY_NOT_FOUND: ApplicationRefusal.CHAIN_REPLY_NOT_FOUND,
-    ChainRefusal.SETTLEMENT_NEEDS_EVIDENCE: (ApplicationRefusal.CHAIN_SETTLEMENT_NEEDS_EVIDENCE),
-    ChainRefusal.SETTLEMENT_MAY_NOT_BE_DECIDED_BY_A_MODEL: (
-        ApplicationRefusal.CHAIN_SETTLEMENT_MAY_NOT_BE_DECIDED_BY_A_MODEL
-    ),
-    ChainRefusal.SETTLEMENT_ALREADY_DECIDED: (ApplicationRefusal.CHAIN_SETTLEMENT_ALREADY_DECIDED),
-    ChainRefusal.CLAIM_NOT_IN_MANUSCRIPT: (ApplicationRefusal.CHAIN_CLAIM_NOT_IN_MANUSCRIPT),
-}
-
-GUIDANCE_REFUSALS: Mapping[GuidanceRefusal, ApplicationRefusal] = {
-    GuidanceRefusal.PROBLEM_OUTSIDE_VOCABULARY: (
-        ApplicationRefusal.GUIDANCE_PROBLEM_OUTSIDE_VOCABULARY
-    ),
-    GuidanceRefusal.RULE_FIELD_EMPTY: ApplicationRefusal.GUIDANCE_RULE_FIELD_EMPTY,
-    GuidanceRefusal.RULE_WITHOUT_SOURCE: ApplicationRefusal.GUIDANCE_RULE_WITHOUT_SOURCE,
-    GuidanceRefusal.RULE_NOT_FOUND: ApplicationRefusal.GUIDANCE_RULE_NOT_FOUND,
-    GuidanceRefusal.CONFIRMER_IS_PROPOSER: (ApplicationRefusal.GUIDANCE_CONFIRMER_IS_PROPOSER),
-    GuidanceRefusal.TRANSITION_NOT_POSSIBLE: (ApplicationRefusal.GUIDANCE_TRANSITION_NOT_POSSIBLE),
-    GuidanceRefusal.RESOLUTION_WITHOUT_REASON: (
-        ApplicationRefusal.GUIDANCE_RESOLUTION_WITHOUT_REASON
-    ),
-    GuidanceRefusal.COUNTEREXAMPLE_EMPTY: (ApplicationRefusal.GUIDANCE_COUNTEREXAMPLE_EMPTY),
-    GuidanceRefusal.CHECK_FIELD_EMPTY: (ApplicationRefusal.GUIDANCE_CHECK_FIELD_EMPTY),
-    GuidanceRefusal.CHECK_NOT_FOUND: (ApplicationRefusal.GUIDANCE_CHECK_NOT_FOUND),
-    GuidanceRefusal.CHECK_NOT_CONFIRMED: (ApplicationRefusal.GUIDANCE_CHECK_NOT_CONFIRMED),
-    GuidanceRefusal.PUBLISH_NOT_CONFIRMED: (ApplicationRefusal.GUIDANCE_PUBLISH_NOT_CONFIRMED),
-    GuidanceRefusal.PUBLISHER_IS_PROPOSER: (ApplicationRefusal.GUIDANCE_PUBLISHER_IS_PROPOSER),
-}
-
-ROLE_REFUSALS: Mapping[RoleRefusal, ApplicationRefusal] = {
-    RoleRefusal.SPEC_FIELD_EMPTY: ApplicationRefusal.ROLE_SPEC_FIELD_EMPTY,
-    RoleRefusal.SPEC_CAPABILITY_UNKNOWN: ApplicationRefusal.ROLE_SPEC_CAPABILITY_UNKNOWN,
-    RoleRefusal.SPEC_FORBIDDEN_ACTION_UNKNOWN: (
-        ApplicationRefusal.ROLE_SPEC_FORBIDDEN_ACTION_UNKNOWN
-    ),
-    RoleRefusal.SPEC_PURPOSE_EMPTY: ApplicationRefusal.ROLE_SPEC_PURPOSE_EMPTY,
-    RoleRefusal.SPEC_CAPABILITY_NOT_LISTED: (ApplicationRefusal.ROLE_SPEC_CAPABILITY_NOT_LISTED),
-    RoleRefusal.SPEC_FORBIDDEN_ACTION_REQUESTED: (
-        ApplicationRefusal.ROLE_SPEC_FORBIDDEN_ACTION_REQUESTED
-    ),
-    RoleRefusal.SPEC_NOT_FOUND: ApplicationRefusal.ROLE_SPEC_NOT_FOUND,
-    RoleRefusal.SPEC_ALREADY_DEFINED: ApplicationRefusal.ROLE_SPEC_ALREADY_DEFINED,
-    RoleRefusal.COMMENT_NOT_IN_THE_CHAIN: (ApplicationRefusal.ROLE_COMMENT_NOT_IN_THE_CHAIN),
-    RoleRefusal.QUOTE_NOT_IN_THE_CHAIN: ApplicationRefusal.ROLE_QUOTE_NOT_IN_THE_CHAIN,
-    RoleRefusal.ALIGNMENT_STATE_UNKNOWN: (ApplicationRefusal.ROLE_ALIGNMENT_STATE_UNKNOWN),
-    RoleRefusal.CANDIDATE_ISSUE_TYPE_UNKNOWN: (
-        ApplicationRefusal.ROLE_CANDIDATE_ISSUE_TYPE_UNKNOWN
-    ),
-    RoleRefusal.EDIT_DOES_NOT_ANSWER_THE_COMMENT: (
-        ApplicationRefusal.ROLE_EDIT_DOES_NOT_ANSWER_THE_COMMENT
-    ),
-    RoleRefusal.VERSION_OUTSIDE_THE_GRAPH: (ApplicationRefusal.ROLE_VERSION_OUTSIDE_THE_GRAPH),
-    RoleRefusal.VERSION_ORDER_AMBIGUOUS: (ApplicationRefusal.ROLE_VERSION_ORDER_AMBIGUOUS),
-    RoleRefusal.CARD_FIELD_EMPTY: ApplicationRefusal.ROLE_CARD_FIELD_EMPTY,
-    RoleRefusal.CARD_WITHOUT_EVIDENCE: ApplicationRefusal.ROLE_CARD_WITHOUT_EVIDENCE,
-    RoleRefusal.CARD_WITHOUT_AN_ADDRESS: (ApplicationRefusal.ROLE_CARD_WITHOUT_AN_ADDRESS),
-    RoleRefusal.CARD_ADDRESS_AMBIGUOUS: (ApplicationRefusal.ROLE_CARD_ADDRESS_AMBIGUOUS),
-    RoleRefusal.SEVERITY_UNKNOWN: ApplicationRefusal.ROLE_SEVERITY_UNKNOWN,
-    RoleRefusal.CLAIM_KIND_UNKNOWN: ApplicationRefusal.ROLE_CLAIM_KIND_UNKNOWN,
-    RoleRefusal.CLAIM_WITHOUT_EVIDENCE: (ApplicationRefusal.ROLE_CLAIM_WITHOUT_EVIDENCE),
-    RoleRefusal.ADVICE_NOT_IN_THE_CHAIN: (ApplicationRefusal.ROLE_ADVICE_NOT_IN_THE_CHAIN),
-    RoleRefusal.UNCERTAINTY_KIND_UNKNOWN: (ApplicationRefusal.ROLE_UNCERTAINTY_KIND_UNKNOWN),
-    RoleRefusal.ABSTENTION_WITHOUT_A_MISSING: (
-        ApplicationRefusal.ROLE_ABSTENTION_WITHOUT_A_MISSING
-    ),
-    RoleRefusal.RULE_NOT_IN_THE_MEMORY: (ApplicationRefusal.ROLE_RULE_NOT_IN_THE_MEMORY),
-    RoleRefusal.RULE_NOT_SERVED_BY_THE_MEMORY: (
-        ApplicationRefusal.ROLE_RULE_NOT_SERVED_BY_THE_MEMORY
-    ),
-    RoleRefusal.CITATION_NOT_MINTED_BY_THE_MEMORY: (
-        ApplicationRefusal.ROLE_CITATION_NOT_MINTED_BY_THE_MEMORY
-    ),
-    RoleRefusal.VERDICT_UNKNOWN: ApplicationRefusal.ROLE_VERDICT_UNKNOWN,
-    RoleRefusal.UNVERIFIABLE_EVIDENCE_ACCEPTED: (
-        ApplicationRefusal.ROLE_UNVERIFIABLE_EVIDENCE_ACCEPTED
-    ),
-    RoleRefusal.EVIDENCE_NOT_IN_THE_CHAIN: (ApplicationRefusal.ROLE_EVIDENCE_NOT_IN_THE_CHAIN),
-    RoleRefusal.HANDOVER_WITHOUT_A_REASON: (ApplicationRefusal.ROLE_HANDOVER_WITHOUT_A_REASON),
-    RoleRefusal.SPEC_COST_UNMEASURED: (ApplicationRefusal.ROLE_SPEC_COST_UNMEASURED),
-    RoleRefusal.REQUEST_KIND_UNKNOWN: ApplicationRefusal.ROLE_REQUEST_KIND_UNKNOWN,
-    RoleRefusal.REQUEST_RISK_UNKNOWN: ApplicationRefusal.ROLE_REQUEST_RISK_UNKNOWN,
-    RoleRefusal.DECISION_UNKNOWN: ApplicationRefusal.ROLE_DECISION_UNKNOWN,
-    RoleRefusal.DECISION_WITHOUT_A_PERSON: (ApplicationRefusal.ROLE_DECISION_WITHOUT_A_PERSON),
-    RoleRefusal.DECISION_WITHOUT_A_REASON: (ApplicationRefusal.ROLE_DECISION_WITHOUT_A_REASON),
-}
 
 
 def role_refused(reason: RoleRefusal, detail: str) -> ApplicationRefusedError:
@@ -874,6 +789,8 @@ def role_refused(reason: RoleRefusal, detail: str) -> ApplicationRefusedError:
     name. The mapping is looked up, not defaulted, for the reason
     :func:`consent_refusal_name` records.
     """
+    from labcairn.application.refusal_tables import ROLE_REFUSALS
+
     return ApplicationRefusedError(ROLE_REFUSALS[reason], detail)
 
 
@@ -884,6 +801,8 @@ def consent_refusal_name(reason: ConsentRefusal) -> ApplicationRefusal:
     that table, and it must arrive as one rather than wearing somebody
     else's label.
     """
+    from labcairn.application.refusal_tables import CONSENT_REFUSALS
+
     return CONSENT_REFUSALS[reason]
 
 
@@ -893,6 +812,8 @@ def intake_refusal_name(reason: IntakeRefusal) -> ApplicationRefusal:
     **Looked up, not defaulted**, for the reason
     :func:`consent_refusal_name` records.
     """
+    from labcairn.application.refusal_tables import INTAKE_REFUSALS
+
     return INTAKE_REFUSALS[reason]
 
 
@@ -904,14 +825,6 @@ def intake_refusal_name(reason: IntakeRefusal) -> ApplicationRefusal:
 #: edge*, *the contract refused it*, *it crosses a project*, *the id is
 #: taken*. They are different situations with different remedies, and a reason
 #: the layer cannot name is a reason a surface cannot render.
-PAPER_REFUSALS: Mapping[PaperRefusal, ApplicationRefusal] = {
-    PaperRefusal.PROJECT_NOT_FOUND: ApplicationRefusal.PAPER_PROJECT_NOT_FOUND,
-    PaperRefusal.VERSION_NOT_FOUND: ApplicationRefusal.PAPER_VERSION_NOT_FOUND,
-    PaperRefusal.EDGE_NOT_FOUND: ApplicationRefusal.PAPER_EDGE_NOT_FOUND,
-    PaperRefusal.CONTRACT_REFUSED: ApplicationRefusal.PAPER_CONTRACT_REFUSED,
-    PaperRefusal.CROSS_PROJECT: ApplicationRefusal.PAPER_CROSS_PROJECT,
-    PaperRefusal.ALREADY_RECORDED: ApplicationRefusal.PAPER_ALREADY_RECORDED,
-}
 
 
 def paper_refusal_name(reason: PaperRefusal) -> ApplicationRefusal:
@@ -920,6 +833,8 @@ def paper_refusal_name(reason: PaperRefusal) -> ApplicationRefusal:
     **Looked up, not defaulted**, for the reason
     :func:`consent_refusal_name` records.
     """
+    from labcairn.application.refusal_tables import PAPER_REFUSALS
+
     return PAPER_REFUSALS[reason]
 
 
@@ -929,6 +844,8 @@ def chain_refusal_name(reason: ChainRefusal) -> ApplicationRefusal:
     **Looked up, not defaulted**, for the reason
     :func:`consent_refusal_name` records.
     """
+    from labcairn.application.refusal_tables import CHAIN_REFUSALS
+
     return CHAIN_REFUSALS[reason]
 
 
@@ -950,6 +867,8 @@ def guidance_refused(reason: GuidanceRefusal, detail: str) -> ApplicationRefused
     :func:`chain_refused` records, and the same lookup rather than a
     default.
     """
+    from labcairn.application.refusal_tables import GUIDANCE_REFUSALS
+
     return ApplicationRefusedError(GUIDANCE_REFUSALS[reason], detail)
 
 
@@ -962,13 +881,6 @@ def guidance_refused(reason: GuidanceRefusal, detail: str) -> ApplicationRefused
 #: a surface cannot render. The two schema refusals stay distinct because
 #: their remedies differ, and flattening them at this boundary would throw
 #: that difference away.
-MODEL_REFUSALS: Mapping[ModelRefusal, ApplicationRefusal] = {
-    ModelRefusal.SCHEMA_UNPROBED: ApplicationRefusal.MODEL_SCHEMA_UNPROBED,
-    ModelRefusal.SCHEMA_UNSUPPORTED: ApplicationRefusal.MODEL_SCHEMA_UNSUPPORTED,
-    ModelRefusal.ANSWER_EMPTY: ApplicationRefusal.MODEL_ANSWER_EMPTY,
-    ModelRefusal.ANSWER_UNDECODABLE: ApplicationRefusal.MODEL_ANSWER_UNDECODABLE,
-    ModelRefusal.SUGGESTION_NO_PROVIDER: ApplicationRefusal.MODEL_SUGGESTION_NO_PROVIDER,
-}
 
 
 def model_refusal_name(reason: ModelRefusal) -> ApplicationRefusal:
@@ -977,6 +889,8 @@ def model_refusal_name(reason: ModelRefusal) -> ApplicationRefusal:
     **Looked up, not defaulted**, for the reason
     :func:`consent_refusal_name` records.
     """
+    from labcairn.application.refusal_tables import MODEL_REFUSALS
+
     return MODEL_REFUSALS[reason]
 
 
@@ -987,6 +901,8 @@ def model_refused(reason: ModelRefusal, detail: str) -> ApplicationRefusedError:
     :func:`chain_refused` records, and the same lookup rather than a
     default.
     """
+    from labcairn.application.refusal_tables import MODEL_REFUSALS
+
     return ApplicationRefusedError(MODEL_REFUSALS[reason], detail)
 
 
@@ -996,28 +912,6 @@ def model_refused(reason: ModelRefusal, detail: str) -> ApplicationRefusedError:
 #: reasons are its own — a display name that is not a role, a version the
 #: project does not hold, a source with no marker hand in it — and the layer
 #: names each one rather than inventing a generic label for it.
-SKILL_REFUSALS: Mapping[SkillRefusal, ApplicationRefusal] = {
-    SkillRefusal.SKILL_NOT_FOUND: ApplicationRefusal.SKILL_NOT_FOUND,
-    SkillRefusal.ORGANIZATION_NOT_FOUND: ApplicationRefusal.ORGANIZATION_NOT_FOUND,
-    SkillRefusal.SKILL_NAME_NOT_A_ROLE: ApplicationRefusal.SKILL_NAME_NOT_A_ROLE,
-    SkillRefusal.SKILL_SUMMARY_INVALID: ApplicationRefusal.SKILL_SUMMARY_INVALID,
-    SkillRefusal.SKILL_VERSION_NOT_IN_PROJECT: ApplicationRefusal.SKILL_VERSION_NOT_IN_PROJECT,
-    SkillRefusal.SKILL_MATERIAL_NOT_FOUND: ApplicationRefusal.SKILL_MATERIAL_NOT_FOUND,
-    SkillRefusal.SKILL_WITHOUT_SOURCE: ApplicationRefusal.SKILL_WITHOUT_SOURCE,
-    SkillRefusal.SKILL_NOT_ACTIVE: ApplicationRefusal.SKILL_NOT_ACTIVE,
-    SkillRefusal.SKILL_SELECTION_NOT_FOUND: ApplicationRefusal.SKILL_SELECTION_NOT_FOUND,
-    SkillRefusal.SKILL_CONSENT_REQUIRED: ApplicationRefusal.SKILL_CONSENT_REQUIRED,
-    SkillRefusal.SKILL_CONSENT_NOT_FOUND: ApplicationRefusal.SKILL_CONSENT_NOT_FOUND,
-    SkillRefusal.SKILL_CONSENT_DUPLICATE: ApplicationRefusal.SKILL_CONSENT_DUPLICATE,
-    SkillRefusal.SKILL_CONSENT_INVALID: ApplicationRefusal.SKILL_CONSENT_INVALID,
-    SkillRefusal.SKILL_CONSENT_VERSION_NOT_IN_PROJECT: (
-        ApplicationRefusal.SKILL_CONSENT_VERSION_NOT_IN_PROJECT
-    ),
-    SkillRefusal.SKILL_NOT_DRAFT: ApplicationRefusal.SKILL_NOT_DRAFT,
-    SkillRefusal.SKILL_MANIFEST_INVALID: ApplicationRefusal.SKILL_MANIFEST_INVALID,
-    SkillRefusal.SKILL_BATCH_RECORD_INVALID: ApplicationRefusal.SKILL_BATCH_RECORD_INVALID,
-    SkillRefusal.SKILL_BATCH_RECORD_REFUSED: ApplicationRefusal.SKILL_BATCH_RECORD_REFUSED,
-}
 
 
 def skill_refused(reason: SkillRefusal, detail: str) -> ApplicationRefusedError:
@@ -1027,6 +921,8 @@ def skill_refused(reason: SkillRefusal, detail: str) -> ApplicationRefusedError:
     :func:`chain_refused` records, and the same lookup rather than a
     default.
     """
+    from labcairn.application.refusal_tables import SKILL_REFUSALS
+
     return ApplicationRefusedError(SKILL_REFUSALS[reason], detail)
 
 
@@ -1053,3 +949,28 @@ __all__ = [
     "role_refused",
     "skill_refused",
 ]
+
+
+_TABLE_NAMES: frozenset[str] = frozenset(
+    {
+        "CHAIN_REFUSALS",
+        "CONSENT_REFUSALS",
+        "GUIDANCE_REFUSALS",
+        "INTAKE_REFUSALS",
+        "MODEL_REFUSALS",
+        "PAPER_REFUSALS",
+        "ROLE_REFUSALS",
+        "SKILL_REFUSALS",
+    }
+)
+
+
+def __getattr__(name: str) -> object:
+    """Resolve one refusal table from :mod:`labcairn.application.refusal_tables`."""
+    if name in _TABLE_NAMES:
+        from labcairn.application import refusal_tables
+
+        value = getattr(refusal_tables, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

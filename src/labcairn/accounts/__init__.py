@@ -13,13 +13,38 @@ check in the service, and a later release removes that check without a
 rewrite.
 """
 
-from labcairn.accounts.mail import CapturingMailer, Mailer, SmtpMailer, mailer_from_environment
-from labcairn.accounts.service import (
-    AccountRefusedError,
-    AccountsService,
-    CurrentAccount,
-    SessionIssued,
-)
+from __future__ import annotations
+
+import importlib
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from labcairn.accounts.mail import (
+        CapturingMailer,
+        Mailer,
+        SmtpMailer,
+        mailer_from_environment,
+    )
+    from labcairn.accounts.service import (
+        AccountRefusedError,
+        AccountsService,
+        CurrentAccount,
+        SessionIssued,
+    )
+
+#: Every name this package exports, and the module that owns it.
+#: The account package is a lazy index so importing the mail boundary does not
+#: import the account service and its store models.
+_EXPORTS: dict[str, str] = {
+    "AccountRefusedError": "labcairn.accounts.service",
+    "AccountsService": "labcairn.accounts.service",
+    "CapturingMailer": "labcairn.accounts.mail",
+    "CurrentAccount": "labcairn.accounts.service",
+    "Mailer": "labcairn.accounts.mail",
+    "SessionIssued": "labcairn.accounts.service",
+    "SmtpMailer": "labcairn.accounts.mail",
+    "mailer_from_environment": "labcairn.accounts.mail",
+}
 
 __all__ = [
     "AccountRefusedError",
@@ -31,3 +56,19 @@ __all__ = [
     "SmtpMailer",
     "mailer_from_environment",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve one exported name from the module that owns it."""
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = getattr(module, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    """The exported names and the loaded globals, so ``dir()`` is not a lie."""
+    return sorted(set(globals()) | set(__all__))

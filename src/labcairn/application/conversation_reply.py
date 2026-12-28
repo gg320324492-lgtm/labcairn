@@ -203,6 +203,7 @@ def reply_to_conversation(
     approval_id: ApprovalId,
     backend: ConversationReplyBackend | None,
     now: datetime | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> ConversationReply:
     """Ask the model one conversation's turn, and record its answer.
 
@@ -221,6 +222,15 @@ def reply_to_conversation(
     :raises ApplicationRefusedError: no transport; no approval; the grant does
         not reach the destination or the material; the answer was empty.
     """
+
+    def check_cancelled() -> None:
+        if cancelled is not None and cancelled():
+            raise ApplicationRefusedError(
+                ApplicationRefusal.CONVERSATION_CANCELLED,
+                "the reader cancelled this reply before it was recorded.",
+            )
+
+    check_cancelled()
     if backend is None or backend.transport_factory is None:
         raise ApplicationRefusedError(
             ApplicationRefusal.MODEL_SUGGESTION_NO_PROVIDER,
@@ -274,6 +284,7 @@ def reply_to_conversation(
             credential_fingerprint="not-held-by-the-layer",
         )
 
+    check_cancelled()
     answered = request_model(
         context,
         approval_id,
@@ -298,6 +309,7 @@ def reply_to_conversation(
             f"the model {model.id!r} answered the conversation's turn with "
             "nothing, so no agent turn was recorded.",
         )
+    check_cancelled()
     message = record_agent_turn(
         context,
         conversation_id=conversation_id,

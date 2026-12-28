@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import shutil
 import sqlite3
 import threading
 import time
@@ -11,14 +12,36 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from hosted_support import HostedHarness
-from hosted_support import hosted as _hosted
+from hosted_support import HostedHarness, build_hosted
+from store_support import StoreEnv
 from store_support import env as _shared_env
 
 pytestmark = pytest.mark.integration
 
 env = _shared_env
-hosted = _hosted
+
+
+@pytest.fixture(scope="module")
+def hosted(
+    tmp_path_factory: pytest.TempPathFactory,
+    migrated_database_template: Path,
+) -> Iterator[HostedHarness]:
+    """One hosted harness for the module, so its setup is paid once."""
+    from labcairn.db import create_db_engine, create_session_factory
+
+    root = tmp_path_factory.mktemp("hosted-isolation")
+    db_path = root / "labcairn.db"
+    shutil.copyfile(migrated_database_template, db_path)
+    engine = create_db_engine(db_path)
+    factory = create_session_factory(engine)
+    session = factory()
+    store_env = StoreEnv(db_path=db_path, engine=engine, factory=factory, session=session)
+    try:
+        with build_hosted(root / "hosted", store_env) as harness:
+            yield harness
+    finally:
+        session.close()
+        engine.dispose()
 
 
 def _ids(response: Any, key: str) -> set[str]:
@@ -488,6 +511,7 @@ class _OpenStream:
             raise self.failure[0]
 
 
+@pytest.mark.scheduled
 def test_the_event_stream_holds_no_store_transaction_while_it_is_open(
     hosted: HostedHarness,
 ) -> None:
@@ -535,6 +559,7 @@ def test_the_event_stream_holds_no_store_transaction_while_it_is_open(
             stream.finish()
 
 
+@pytest.mark.scheduled
 def test_a_read_and_a_write_answer_while_the_event_stream_is_open(
     hosted: HostedHarness,
 ) -> None:

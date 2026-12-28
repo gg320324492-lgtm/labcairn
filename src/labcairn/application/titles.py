@@ -27,7 +27,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from labcairn.application.context import ApplicationContext
-from labcairn.db.materials import current_texts
 from labcairn.db.models import PaperVersionRow, SourceRow, SourceTextRow
 
 #: The closed vocabulary for a derived title's source.
@@ -103,6 +102,8 @@ def _title_excerpt(text: str) -> str:
 
 def _content_title(context: ApplicationContext, version_id: str) -> str | None:
     """The opening paragraph of the version's extracted material, if any."""
+    from labcairn.db.materials import current_texts
+
     session = context.store.session
     version = session.get(PaperVersionRow, version_id)
     if version is None:

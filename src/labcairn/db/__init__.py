@@ -17,35 +17,72 @@ logic reads them back yet.
 
 from __future__ import annotations
 
-from labcairn.db.base import Base
-from labcairn.db.ledger import DEFAULT_LEDGER_ID, SqliteArtifactLedgerStore
-from labcairn.db.models import (
-    LOCAL_USER_ID,
-    ApprovalRow,
-    ArtifactRow,
-    CheckpointRow,
-    EventRow,
-    OperationRow,
-    RunRow,
-    StageRow,
-    TaskRow,
-)
-from labcairn.db.repository import (
-    StoredApprovalLedger,
-    StoreError,
-    TaskStore,
-    UnitOfWork,
-    UnknownTaskError,
-    count_events,
-    events_after,
-    last_seq,
-    select_events,
-)
-from labcairn.db.session import (
-    create_db_engine,
-    create_session_factory,
-    session_scope,
-)
+import importlib
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from labcairn.db.base import Base
+    from labcairn.db.ledger import (
+        DEFAULT_LEDGER_ID,
+        SqliteArtifactLedgerStore,
+    )
+    from labcairn.db.models import (
+        LOCAL_USER_ID,
+        ApprovalRow,
+        ArtifactRow,
+        CheckpointRow,
+        EventRow,
+        OperationRow,
+        RunRow,
+        StageRow,
+        TaskRow,
+    )
+    from labcairn.db.repository import (
+        StoredApprovalLedger,
+        StoreError,
+        TaskStore,
+        UnitOfWork,
+        UnknownTaskError,
+        count_events,
+        events_after,
+        last_seq,
+        select_events,
+    )
+    from labcairn.db.session import (
+        create_db_engine,
+        create_session_factory,
+        session_scope,
+    )
+
+#: Every name this package exports, and the module that owns it.
+#: The store is a lazy index so a read does not import the ledger or the
+#: session factory it never uses.
+_EXPORTS: dict[str, str] = {
+    "ApprovalRow": "labcairn.db.models",
+    "ArtifactRow": "labcairn.db.models",
+    "Base": "labcairn.db.base",
+    "CheckpointRow": "labcairn.db.models",
+    "DEFAULT_LEDGER_ID": "labcairn.db.ledger",
+    "EventRow": "labcairn.db.models",
+    "LOCAL_USER_ID": "labcairn.db.models",
+    "OperationRow": "labcairn.db.models",
+    "RunRow": "labcairn.db.models",
+    "SqliteArtifactLedgerStore": "labcairn.db.ledger",
+    "StageRow": "labcairn.db.models",
+    "StoreError": "labcairn.db.repository",
+    "StoredApprovalLedger": "labcairn.db.repository",
+    "TaskRow": "labcairn.db.models",
+    "TaskStore": "labcairn.db.repository",
+    "UnitOfWork": "labcairn.db.repository",
+    "UnknownTaskError": "labcairn.db.repository",
+    "count_events": "labcairn.db.repository",
+    "create_db_engine": "labcairn.db.session",
+    "create_session_factory": "labcairn.db.session",
+    "events_after": "labcairn.db.repository",
+    "last_seq": "labcairn.db.repository",
+    "select_events": "labcairn.db.repository",
+    "session_scope": "labcairn.db.session",
+}
 
 __all__ = [
     "DEFAULT_LEDGER_ID",
@@ -73,3 +110,19 @@ __all__ = [
     "select_events",
     "session_scope",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve one exported name from the module that owns it."""
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = getattr(module, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    """The exported names and the loaded globals, so ``dir()`` is not a lie."""
+    return sorted(set(globals()) | set(__all__))

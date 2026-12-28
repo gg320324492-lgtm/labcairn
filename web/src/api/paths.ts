@@ -59,6 +59,8 @@ export const API_PATHS = {
   reviewAuthorisation: '/review/authorisation',
   /** One review round's manuscript, in the anchors' own numbering. */
   reviewManuscript: '/review/manuscript',
+  /** The deterministic scientific assertions over one manuscript version. */
+  reviewAssertions: '/review/assertions',
   /** Run the suggestion loop over one version's pending opinions. */
   reviewSuggest: '/review/suggest',
   /** What a crash left undone in one revision loop's publication, by the loop's receipt. */
@@ -102,6 +104,21 @@ export const API_PATHS = {
   conversationMessages: '/conversations/{conversation_id}/messages',
   /** What an approval for one conversation turn's reply would cover. */
   conversationApprovalUse: '/conversations/{conversation_id}/approval-use',
+  /** One conversation's reply jobs, newest first. */
+  conversationJobs: '/conversations/{conversation_id}/jobs',
+  /** One reply job, by id. */
+  conversationJob: '/conversations/{conversation_id}/jobs/{job_id}',
+  /** Cancel a queued or running reply job. */
+  conversationJobCancel: '/conversations/{conversation_id}/jobs/{job_id}/cancel',
+  /** Retry a failed or cancelled reply job with a fresh approval. */
+  conversationJobRetry: '/conversations/{conversation_id}/jobs/{job_id}/retry',
+
+  /** Where an import will land, and whether the workspace is ready. */
+  importContext: '/imports/context',
+  /** The workspace's import jobs, newest first. */
+  imports: '/imports',
+  /** One import job, by id. */
+  importJob: '/imports/{import_id}',
 } as const
 
 /** One skill, addressed by the id a round selects. */
@@ -149,6 +166,32 @@ export function conversationApprovalUsePath(conversationId: string): string {
   )
 }
 
+/** One conversation's reply jobs, by the thread's id. */
+export function conversationJobsPath(conversationId: string): string {
+  return API_PATHS.conversationJobs.replace('{conversation_id}', encodeURIComponent(conversationId))
+}
+
+/** One reply job, by the thread's and the job's ids. */
+export function conversationJobPath(conversationId: string, jobId: string): string {
+  return API_PATHS.conversationJob
+    .replace('{conversation_id}', encodeURIComponent(conversationId))
+    .replace('{job_id}', encodeURIComponent(jobId))
+}
+
+/** One reply job's cancel route. */
+export function conversationJobCancelPath(conversationId: string, jobId: string): string {
+  return API_PATHS.conversationJobCancel
+    .replace('{conversation_id}', encodeURIComponent(conversationId))
+    .replace('{job_id}', encodeURIComponent(jobId))
+}
+
+/** One reply job's retry route. */
+export function conversationJobRetryPath(conversationId: string, jobId: string): string {
+  return API_PATHS.conversationJobRetry
+    .replace('{conversation_id}', encodeURIComponent(conversationId))
+    .replace('{job_id}', encodeURIComponent(jobId))
+}
+
 /** One review round's opinions, addressed by the round's two names. */
 export function reviewOpinionsPath(projectId: string, versionId: string): string {
   const query = new URLSearchParams({ project_id: projectId, version_id: versionId })
@@ -159,6 +202,12 @@ export function reviewOpinionsPath(projectId: string, versionId: string): string
 export function reviewManuscriptPath(projectId: string, versionId: string): string {
   const query = new URLSearchParams({ project_id: projectId, version_id: versionId })
   return `${API_PATHS.reviewManuscript}?${query.toString()}`
+}
+
+/** One review round's scientific assertions, addressed the same way. */
+export function reviewAssertionsPath(projectId: string, versionId: string): string {
+  const query = new URLSearchParams({ project_id: projectId, version_id: versionId })
+  return `${API_PATHS.reviewAssertions}?${query.toString()}`
 }
 
 /**

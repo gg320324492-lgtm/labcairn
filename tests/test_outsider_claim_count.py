@@ -683,6 +683,9 @@ def record() -> str:
     return RECORD.read_text(encoding="utf-8")
 
 
+pytestmark = pytest.mark.scheduled
+
+
 @pytest.mark.e2e
 def test_the_walk_was_run_in_the_witness_mode_and_held(
     witness_run: OutsiderRun,

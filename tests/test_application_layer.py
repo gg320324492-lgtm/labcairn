@@ -417,6 +417,12 @@ _ALLOWED_STORE_READERS = frozenset(
         # layer's consent and stage machinery; it is recorded here because a
         # module that reaches the store must be named.
         "labcairn.application.revision_loop",
+        # The manuscript import state machine (Wave 2). It records each
+        # import step and its outcome in the store's own rows, and reads the
+        # workspace's source root through the store's readers; it is a layer
+        # operation like the readers beside it, and no surface reaches the
+        # store through it without the layer's context.
+        "labcairn.application.imports",
         # Phase 4's review workbench (LC-P4-CAP). The workbench's reads and
         # writes: the opinions with their stored suggestions and decisions,
         # the manuscript paragraphs, and the apply step that hands the

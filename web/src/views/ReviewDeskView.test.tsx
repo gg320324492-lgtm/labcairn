@@ -293,6 +293,95 @@ describe('the review desk', () => {
     expect(await screen.findByText(/实时数据/)).toBeInTheDocument()
   })
 
+  it('names a non-Word source and shows the gap the format cannot carry', async () => {
+    fake.reviewManuscript = {
+      ...fake.reviewManuscript,
+      source_kind: 'markdown',
+      notice: 'non_docx_no_comments',
+    }
+    await openDesk()
+
+    expect(
+      screen.getByText(TEXT.review.sourceKind(TEXT.review.sourceKinds.markdown)),
+    ).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.notices.non_docx_no_comments)).toBeInTheDocument()
+  })
+
+  it('shows scientific assertion findings and jumps to their paragraph', async () => {
+    await openDesk()
+    const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText(TEXT.review.assertions.verdicts.flagged)).toBeInTheDocument()
+    expect(within(panel).getByText(TEXT.review.assertions.verdicts.unknown)).toBeInTheDocument()
+    expect(within(panel).getByText(TEXT.review.assertions.paragraph(2))).toBeInTheDocument()
+    expect(within(panel).getByText(TEXT.review.assertions.confidence(0.92))).toBeInTheDocument()
+
+    const link = within(panel)
+      .getByText(TEXT.review.assertions.rules.statistical_threshold)
+      .closest('button')
+    expect(link).not.toBeNull()
+    fireEvent.click(link as HTMLButtonElement)
+    expect(manuscriptColumn().querySelector('[data-paragraph-index="1"]')).toHaveClass(
+      'review-desk__paragraph--located',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.hide }))
+    expect(within(panel).queryByText(TEXT.review.assertions.rules.statistical_threshold)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.show }))
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
+    ).toBeInTheDocument()
+  })
+
+  it('says scientific assertions are unavailable when their route does not answer', async () => {
+    fake.reviewAssertions = { ...fake.reviewAssertions, project_id: 'another-project' }
+    await openDesk()
+    const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
+    expect(within(panel).getByText(TEXT.review.assertions.unavailable)).toBeInTheDocument()
+    expect(within(panel).queryByText(TEXT.review.assertions.rules.statistical_threshold)).toBeNull()
+  })
+
+  it('scrolls the default selection into view after mount', async () => {
+    fake.reviewReadsAnswer = true
+    fake.reviewManuscript = manuscriptOf(
+      Array.from({ length: 12 }, (_, at) =>
+        paragraphBlock(at + 1, at + 1, `Paragraph ${String(at + 1)}`),
+      ),
+    )
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      opinions: [opinionAtParagraph(8, 0)],
+    }
+    const layout = layoutManuscript()
+    try {
+      await openDesk()
+      await screen.findByText(/实时数据/)
+      const pane = layout.pane()
+      expect(pane.scrollTop).toBe(450)
+      expect(activeSummary()).toContain('opinion 0')
+    } finally {
+      layout.restore()
+    }
+  })
+
+  it('lets a narrow screen collapse and reopen the side columns', async () => {
+    await openDesk()
+    const desk = manuscriptColumn().closest('.review-desk')
+    expect(desk).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.hideOpinions }))
+    expect(desk).toHaveClass('review-desk--left-hidden')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.showOpinions }))
+    expect(desk).not.toHaveClass('review-desk--left-hidden')
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.hideDecision }))
+    expect(desk).toHaveClass('review-desk--right-hidden')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.showDecision }))
+    expect(desk).not.toHaveClass('review-desk--right-hidden')
+  })
+
   it('gives the list and the decision column distinct titles', async () => {
     // Red when both columns are called "意见": on a narrow window the reader
     // sees the same heading twice and cannot tell the list from the panel.
@@ -779,6 +868,17 @@ describe('the filter', () => {
     expect(within(opinionList()).getAllByRole('listitem')).toHaveLength(2)
     expect(rowAt(0)).toBeInTheDocument()
     expect(rowAt(3)).toBeInTheDocument()
+  })
+
+  it('keeps the current opinion when the open filter still shows it', async () => {
+    await openDesk()
+    fireEvent.click(rowAt(3))
+    expect(activeSummary()).toContain(opinionSummary(opinionAt(3)))
+
+    fireEvent.click(within(opinionList()).getByRole('button', { name: TEXT.review.openCount(2) }))
+
+    expect(activeSummary()).toContain(opinionSummary(opinionAt(3)))
+    expect(opinionList().querySelector('[aria-current="true"]')).toBe(rowAt(3))
   })
 
   it('drops an opinion as soon as it is decided', async () => {

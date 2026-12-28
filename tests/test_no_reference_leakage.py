@@ -1559,7 +1559,7 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/app/opinionStanding.test.ts": 5,
     "web/src/styles/views/delivery.css": 5,
     "web/src/views/DeliveryCenterView.tsx": 5,
-    "web/src/views/ImportView.tsx": 5,
+    "web/src/views/ImportView.tsx": 4,
     "docs/acceptance/LC-P1-01-evidence.md": 4,
     "docs/acceptance/LC-P1-13-fixtures.md": 4,
     "docs/acceptance/LC-P3-05-clean-windows-drill-2026-11-20.md": 4,

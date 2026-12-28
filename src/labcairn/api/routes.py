@@ -55,10 +55,12 @@ from labcairn.api.contracts import (
     ClaimExtractionBody,
     ConversationApprovalUseBody,
     ConversationMessageBody,
+    ConversationRetryBody,
     ConversationStartBody,
     DeliverableFileWire,
     DeliverablesExportWire,
     Health,
+    ImportBody,
     InterruptedReplayBody,
     InterruptedResolutionWire,
     InterruptedResolveBody,
@@ -97,6 +99,9 @@ from labcairn.application import (
     ExtractClaimRequest,
     FigureRequest,
     FigureRun,
+    ImportContext,
+    ImportJob,
+    ImportList,
     ProposalSettled,
     ReportRendered,
     ReportRequest,
@@ -110,13 +115,16 @@ from labcairn.application import (
     consume_approval,
     extract_claim,
     grant_approval,
+    import_context,
     inspect_source,
     list_artifacts,
+    list_imports,
     list_source_addresses,
     list_sources,
     list_task_records,
     list_tasks,
     read_artifact,
+    read_import,
     read_plan,
     read_round_skill,
     read_steps,
@@ -126,17 +134,20 @@ from labcairn.application import (
     render_report,
     request_approval,
     run_figure,
+    run_import,
     run_stage,
     verify_claim,
 )
 from labcairn.application.approvals import ApprovalRequest, ApprovalUse
+from labcairn.application.conversation_jobs import ConversationJobManager
 from labcairn.application.conversation_reply import (
     ConversationReplyBackend,
     conversation_reply_use,
-    reply_to_conversation,
 )
 from labcairn.application.home import (
     AgentConfiguration,
+    ConversationJob,
+    ConversationJobList,
     ConversationListed,
     ConversationRead,
     ConversationStarted,
@@ -204,6 +215,10 @@ from labcairn.application.roles_run import (
     request_role_run,
     run_role_run_service,
     the_role_run_ticket,
+)
+from labcairn.application.scientific_assertions import (
+    ScientificAssertionReport,
+    run_scientific_assertions,
 )
 from labcairn.application.stages import StageRequest, StageWork
 from labcairn.application.trajectory import (
@@ -1396,13 +1411,15 @@ def post_conversation_message(
     body: ConversationMessageBody,
     current: Annotated[CurrentAccount | None, Depends(optional_account)],
 ) -> ConversationTurn:
-    """Record the reader's turn in a conversation, and answer it.
+    """Record the reader's turn in a conversation, and start its reply job.
 
     **The reader's turn is recorded first, and it is kept whatever follows.**
     The sentence was spoken; a refusal that dropped it would lose what the
-    reader said. The agent's turn is the reply path's to add, and a reply that
-    refused leaves the answer's ``agent_reply`` null, ``reply_deferred`` true
-    and ``reply_refusal`` naming the reason.
+    reader said. A turn whose preconditions fail (no transport, no chosen
+    model, no approval) answers immediately with ``reply_refusal`` and no job.
+    A turn that passes those preconditions starts an asynchronous reply job
+    and returns it in ``job``; the page polls the job for running, elapsed,
+    cancellation, failure and the recorded agent turn.
 
     **The reply walks the gates the repository already has.** The turn
     resolves its model through the registry (the body's ``model_id``, or the
@@ -1434,7 +1451,7 @@ def post_conversation_message(
         model_provider_model=None if resolved is None else resolved.model_id,
         organization_id=current.organization.organization_id if current is not None else None,
     )
-    backend = cast(ConversationReplyBackend | None, request.app.state.conversation_reply)
+    backend = _conversation_reply_backend(request, context)
     try:
         if backend is None:
             raise ApplicationRefusedError(
@@ -1460,19 +1477,144 @@ def post_conversation_message(
                 "sent. The reader's turn is recorded; a reply needs an approval "
                 "for this question.",
             )
-        reply = reply_to_conversation(
+        approval_id = _parsed_approval_id(body.approval_id)
+        project_id = read_conversation(context, conversation_id).project_id
+        context.store.session.rollback()
+        manager = cast(ConversationJobManager, request.app.state.conversation_jobs)
+        job = manager.start(
             context,
             conversation_id=conversation_id,
+            project_id=project_id,
+            reader_message_id=turn.reader_message.message_id,
             model=reply_model,
             prompt=turn.agent_prompt.text,
             text=body.text,
-            approval_id=_parsed_approval_id(body.approval_id),
+            approval_id=approval_id,
             backend=backend,
+            organization_id=current.organization.organization_id if current is not None else None,
         )
     except ApplicationRefusedError as refused:
         return turn.model_copy(update={"reply_refusal": refused.reason.value})
-    return turn.model_copy(
-        update={"agent_reply": reply.message, "reply_deferred": False, "reply_refusal": None}
+    return turn.model_copy(update={"reply_deferred": True, "reply_refusal": None, "job": job})
+
+
+def _conversation_reply_backend(
+    request: Request, context: ApplicationContext
+) -> ConversationReplyBackend | None:
+    """The conversation-reply backend this service was given, hosted or local."""
+    factories = cast(HostedBackendFactories | None, request.app.state.hosted_backends)
+    if factories is not None:
+        return factories.conversation_reply(context)
+    return cast(ConversationReplyBackend | None, request.app.state.conversation_reply)
+
+
+def _require_conversation(context: ApplicationContext, conversation_id: str) -> None:
+    """Refuse a job route for a conversation this workspace does not hold."""
+    read_conversation(context, conversation_id)
+    context.store.session.rollback()
+
+
+@router.get(
+    "/conversations/{conversation_id}/jobs",
+    response_model=ConversationJobList,
+    tags=["conversation"],
+)
+def get_conversation_jobs(
+    request: Request,
+    context: Annotated[ApplicationContext, Depends(_context)],
+    conversation_id: str,
+) -> ConversationJobList:
+    """The reply jobs this conversation holds, newest first."""
+    _require_conversation(context, conversation_id)
+    manager = cast(ConversationJobManager, request.app.state.conversation_jobs)
+    return manager.list(context, conversation_id=conversation_id)
+
+
+@router.get(
+    "/conversations/{conversation_id}/jobs/{job_id}",
+    response_model=ConversationJob,
+    tags=["conversation"],
+)
+def get_conversation_job(
+    request: Request,
+    context: Annotated[ApplicationContext, Depends(_context)],
+    conversation_id: str,
+    job_id: str,
+) -> ConversationJob:
+    """One reply job, with its elapsed time computed at read."""
+    _require_conversation(context, conversation_id)
+    manager = cast(ConversationJobManager, request.app.state.conversation_jobs)
+    return manager.get(context, conversation_id=conversation_id, job_id=job_id)
+
+
+@router.post(
+    "/conversations/{conversation_id}/jobs/{job_id}/cancel",
+    response_model=ConversationJob,
+    tags=["conversation"],
+)
+def post_conversation_job_cancel(
+    request: Request,
+    context: Annotated[ApplicationContext, Depends(_context)],
+    conversation_id: str,
+    job_id: str,
+) -> ConversationJob:
+    """Cancel a queued or running reply job; a finished job is returned as-is."""
+    _require_conversation(context, conversation_id)
+    manager = cast(ConversationJobManager, request.app.state.conversation_jobs)
+    return manager.cancel(context, conversation_id=conversation_id, job_id=job_id)
+
+
+@router.post(
+    "/conversations/{conversation_id}/jobs/{job_id}/retry",
+    response_model=ConversationJob,
+    tags=["conversation"],
+)
+def post_conversation_job_retry(
+    request: Request,
+    context: Annotated[ApplicationContext, Depends(_context)],
+    conversation_id: str,
+    job_id: str,
+    body: ConversationRetryBody,
+    current: Annotated[CurrentAccount | None, Depends(optional_account)],
+) -> ConversationJob:
+    """Retry a failed or cancelled reply job with a fresh approval.
+
+    The reader's turn is not recorded again: the retry reuses the job's own
+    prompt and text and records only the agent's answer when it succeeds.
+    """
+    _require_conversation(context, conversation_id)
+    manager = cast(ConversationJobManager, request.app.state.conversation_jobs)
+    old = manager.get(context, conversation_id=conversation_id, job_id=job_id)
+    model_id = body.model_id or old.model_id
+    if model_id is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.CONVERSATION_MODEL_NOT_CHOSEN,
+            "this reply job names no model, so there is no model to retry it under.",
+        )
+    resolved = _resolve_model(request, model_id)
+    assert resolved is not None
+    backend = _conversation_reply_backend(request, context)
+    if backend is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.MODEL_SUGGESTION_NO_PROVIDER,
+            "this service has no conversation transport wired, so there is "
+            "nothing to ask. A reply is refused rather than simulated: an answer "
+            "written here would be one no model gave.",
+        )
+    approval_value = body.approval_id or old.approval_id
+    if approval_value is None:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.APPROVAL_MISSING,
+            "the retry carried no model.request approval, so nothing may be sent.",
+        )
+    return manager.retry(
+        context,
+        conversation_id=conversation_id,
+        job_id=job_id,
+        model=resolved,
+        approval_id=_parsed_approval_id(approval_value),
+        backend=backend,
+        organization_id=current.organization.organization_id if current is not None else None,
     )
 
 
@@ -1737,6 +1879,21 @@ def get_review_manuscript(
     is an equality test rather than a lookup.
     """
     return read_review_manuscript(context, project_id=project_id, version_id=version_id)
+
+
+@router.get("/review/assertions", response_model=ScientificAssertionReport, tags=["review"])
+def get_review_assertions(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    project_id: Annotated[str, Query(min_length=1)],
+    version_id: Annotated[str, Query(min_length=1)],
+) -> ScientificAssertionReport:
+    """The deterministic scientific assertions over one manuscript version.
+
+    Every finding is anchored to its paragraph and carries the extraction
+    confidence; a rule whose evidence is missing answers ``unknown`` rather
+    than inventing a pass or a failure.
+    """
+    return run_scientific_assertions(context, project_id=project_id, version_id=version_id)
 
 
 @router.post(
@@ -2073,6 +2230,7 @@ def get_review_deliverables(
             )
             for file in export.deliverables
         ),
+        audit_record=export.audit_record,
     )
 
 
@@ -2564,4 +2722,70 @@ def post_role_run(
         ticket,
         backend=backend,
         at=datetime.now(UTC),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# the import state machine
+# --------------------------------------------------------------------------- #
+
+
+@router.get("/imports/context", response_model=ImportContext, tags=["import"])
+def get_import_context(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    filename: str | None = Query(default=None),
+) -> ImportContext:
+    """Where an import will land, and whether the workspace is ready for it.
+
+    The screen reads this before a file is chosen so it can show the
+    workspace path, the source root, the target path and the project name,
+    and so a missing or uninitialised workspace is answered with a remedy
+    rather than a refusal with no detail.
+    """
+    return import_context(context, filename=filename)
+
+
+@router.get("/imports", response_model=ImportList, tags=["import"])
+def get_imports(
+    context: Annotated[ApplicationContext, Depends(_context)],
+) -> ImportList:
+    """Every import job this workspace holds, newest first."""
+    return list_imports(context)
+
+
+@router.get("/imports/{import_id}", response_model=ImportJob, tags=["import"])
+def get_import(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    import_id: str,
+) -> ImportJob:
+    """One import job, with each step's state, error code and diagnostic id."""
+    return read_import(context, import_id)
+
+
+@router.post("/imports", response_model=ImportJob, status_code=201, tags=["import"])
+def post_import(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    body: ImportBody,
+) -> ImportJob:
+    """Run the import chain for one uploaded file.
+
+    **The same bytes in the same workspace are the same import.** A repeated
+    click or a retry after a failure resumes the persisted job rather than
+    creating a second project or version. The bytes are base64 in the JSON
+    body so the service keeps one request format; the file name is the base
+    name and the service decides where it lands.
+    """
+    try:
+        data = base64.b64decode(body.content_base64, validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.IMPORT_CONTENT_INVALID,
+            f"the uploaded content is not valid base64: {error}",
+        ) from error
+    return run_import(
+        context,
+        filename=body.filename,
+        data=data,
+        project_name=body.project_name,
+        workspace_id=body.workspace_id,
     )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -178,14 +179,14 @@ class HostedHarness:
         )
 
 
-@pytest.fixture
-def hosted(tmp_path: Path, env: StoreEnv) -> Iterator[HostedHarness]:
-    root = tmp_path / "hosted"
+@contextmanager
+def build_hosted(root: Path, env: StoreEnv) -> Iterator[HostedHarness]:
+    """Build one hosted harness over *root* and *env*, and close it on exit."""
     stores = HostedStores(root)
     configuration = NetworkingConfiguration(
         True, root, "labcairn.example.com", "proxy", ("https://labcairn.example.com",)
     )
-    context = _accounts_context(env, tmp_path / "accounts")
+    context = _accounts_context(env, root / "accounts")
     mailer = CapturingMailer()
     app = create_app(
         context,
@@ -219,6 +220,12 @@ def hosted(tmp_path: Path, env: StoreEnv) -> Iterator[HostedHarness]:
         harness.second = second
         yield harness
     stores.close()
+
+
+@pytest.fixture
+def hosted(tmp_path: Path, env: StoreEnv) -> Iterator[HostedHarness]:
+    with build_hosted(tmp_path / "hosted", env) as harness:
+        yield harness
 
 
 def _accounts_context(env: StoreEnv, root: Path) -> ApplicationContext:

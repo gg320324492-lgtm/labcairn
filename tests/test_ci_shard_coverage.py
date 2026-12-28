@@ -1555,6 +1555,47 @@ def test_the_evaluation_job_runs_the_offline_classes_on_a_schedule(
     )
 
 
+def test_the_scheduled_only_tests_are_filtered_from_pull_request_shards(
+    repo_root: Path,
+) -> None:
+    """The slow scheduled-only witnesses run in the evaluation job, not every PR.
+
+    The outsider walk and the two real-uvicorn hosted-isolation tests are
+    marked ``scheduled``. The pull-request shard command excludes that marker;
+    the scheduled evaluation job runs the full offline classes, so the tests
+    still run weekly and no assertion is lost.
+    """
+    workflow = yaml.safe_load((repo_root / WORKFLOW_FILE).read_text(encoding="utf-8"))
+    shard_steps = [
+        str(step.get("run", ""))
+        for step in workflow["jobs"]["python-quality"]["steps"]
+        if isinstance(step, dict) and "uv run pytest" in str(step.get("run", ""))
+    ]
+    assert len(shard_steps) == 1, "the shard job must run pytest exactly once"
+    assert '-m "not scheduled"' in shard_steps[0], (
+        "the pull-request shard command does not exclude the scheduled-only tests"
+    )
+    evaluation_steps = [
+        str(step.get("run", ""))
+        for step in workflow["jobs"]["evaluation"]["steps"]
+        if isinstance(step, dict) and "python -m tests.evaluation" in str(step.get("run", ""))
+    ]
+    assert len(evaluation_steps) == 1
+    assert "not scheduled" not in evaluation_steps[0], (
+        "the scheduled evaluation job must still run the scheduled-only tests"
+    )
+    for relative in (
+        Path("tests") / "test_outsider_claim_count.py",
+        Path("tests") / "test_outsider_path.py",
+    ):
+        text = (repo_root / relative).read_text(encoding="utf-8")
+        assert "pytestmark = pytest.mark.scheduled" in text, f"{relative} is not marked scheduled"
+    hosted = (repo_root / "tests" / "test_hosted_isolation.py").read_text(encoding="utf-8")
+    assert hosted.count("@pytest.mark.scheduled") >= 2, (
+        "the two real-uvicorn hosted-isolation tests are not marked scheduled"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Triggers, guards and version pins across every workflow
 # ---------------------------------------------------------------------------

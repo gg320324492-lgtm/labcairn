@@ -245,6 +245,33 @@ export type ConversationApprovalUseBody = {
   text: string
 }
 
+export type ConversationJob = {
+  job_id: string
+  conversation_id: string
+  project_id?: string | null
+  reader_message_id: string
+  state: string
+  elapsed_ms?: number
+  error_class?: string | null
+  error_reason?: string | null
+  error_message?: string | null
+  reply_refusal?: string | null
+  agent_message_id?: string | null
+  agent_reply?: ConversationMessage | null
+  model_id?: string | null
+  prompt?: string | null
+  text?: string | null
+  approval_id?: string | null
+  retry_of?: string | null
+  created_at: string
+  started_at?: string | null
+  finished_at?: string | null
+}
+
+export type ConversationJobList = {
+  jobs: ConversationJob[]
+}
+
 export type ConversationListed = {
   conversation_id: string
   project_id: string
@@ -281,6 +308,11 @@ export type ConversationRead = {
   updated_at: string
 }
 
+export type ConversationRetryBody = {
+  approval_id?: string | null
+  model_id?: string | null
+}
+
 export type ConversationStartBody = {
   project_id: string
   title?: string | null
@@ -302,6 +334,7 @@ export type ConversationTurn = {
   reply_deferred: boolean
   reply_refusal?: string | null
   agent_prompt: AgentPrompt
+  job?: ConversationJob | null
 }
 
 export type DeliverableFileWire = {
@@ -322,6 +355,7 @@ export type DeliverablesExportWire = {
   clean_receipt_id: string
   edge_id: string
   deliverables: DeliverableFileWire[]
+  audit_record: ExportAuditRecord
 }
 
 export type DerivationRef = {
@@ -435,6 +469,20 @@ export type EvidenceRecord = {
   superseded_by?: string | null
 }
 
+export type ExportAuditRecord = {
+  manifest_artifact_id: string
+  manifest_sha256: string
+  project_id: string
+  input_version_id: string
+  output_version_id: string
+  model_id?: string | null
+  provider?: string | null
+  parameters?: Record<string, unknown>
+  prompt_digest?: string | null
+  approval_id?: string | null
+  run_id?: string | null
+}
+
 export type FigureRun = {
   source: Source
   selection: Selection
@@ -478,6 +526,63 @@ export type Health = {
   task_id: string
 }
 
+export type ImportBody = {
+  filename: string
+  content_base64?: string
+  project_name?: string | null
+  workspace_id?: string | null
+}
+
+export type ImportContext = {
+  workspace_id: string
+  workspace_path: string
+  source_root: string
+  workspace_ready: boolean
+  target_name: string
+  target_path: string
+  project_name: string
+  supported_extensions: string[]
+  input_methods: string[]
+  cli_command: string
+  remedy?: string | null
+  diagnostic_id?: string | null
+}
+
+export type ImportJob = {
+  import_id: string
+  project_id: string
+  version_id: string
+  filename: string
+  project_name: string
+  workspace_id: string
+  workspace_path: string
+  source_root: string
+  target_name: string
+  target_path: string
+  source_sha256: string
+  state: 'queued' | 'running' | 'succeeded' | 'failed'
+  steps: ImportStep[]
+  task_id?: string | null
+  source_id?: string | null
+  source_kind?: string | null
+  source_readability?: string | null
+  comment_count?: number
+  opinion_count?: number
+  located_count?: number
+  uncertain_count?: number
+  round_created_at?: string | null
+  notice?: string | null
+  error_code?: string | null
+  error_message?: string | null
+  diagnostic_id?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ImportList = {
+  imports: ImportJob[]
+}
+
 export type ImportReceipt = {
   receipt_id: string
   task_id: string
@@ -488,6 +593,16 @@ export type ImportReceipt = {
   original_sha256: string
   size_bytes: number
   imported_at: string
+}
+
+export type ImportStep = {
+  name: string
+  state?: 'pending' | 'running' | 'succeeded' | 'failed'
+  detail?: string | null
+  error_code?: string | null
+  diagnostic_id?: string | null
+  started_at?: string | null
+  finished_at?: string | null
 }
 
 export type InterruptedPublication = {
@@ -778,6 +893,8 @@ export type ReviewManuscript = {
   version_id: string
   sha256: string
   blocks: (ReviewParagraphBlock | ReviewTableBlock)[]
+  source_kind?: string | null
+  notice?: string | null
 }
 
 export type ReviewOpinion = {
@@ -1160,6 +1277,33 @@ export type Run = {
 }
 
 export type RunStatus = 'pending' | 'running' | 'paused' | 'finished' | 'abandoned'
+
+export type ScientificAssertionReport = {
+  project_id: string
+  version_id: string
+  sha256: string
+  findings: ScientificFinding[]
+  checked_rules: string[]
+  flagged_count: number
+  unknown_count: number
+  clear_count: number
+}
+
+export type ScientificFinding = {
+  finding_id: string
+  rule_id: string
+  question: string
+  pass_criterion: string
+  category: string
+  verdict: 'flagged' | 'clear' | 'unknown'
+  severity: 'high' | 'medium' | 'low'
+  paragraph_index: number | null
+  paragraph_number: number | null
+  anchor_excerpt: string
+  extraction_confidence: number
+  detail: string
+  evidence?: string[]
+}
 
 export type Selection = {
   source_id: string
