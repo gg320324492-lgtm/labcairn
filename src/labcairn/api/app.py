@@ -162,7 +162,6 @@ from labcairn.api.session import (
     mint_token,
     write_token_file,
 )
-from labcairn.application import ApplicationContext
 from labcairn.application.refusal import ApplicationRefusedError
 from labcairn.hosted.errors import HostedStoreError
 from labcairn.networking import NetworkingConfiguration, NetworkingRefusedError
@@ -171,7 +170,7 @@ from labcairn.skill_library.operators import SkillOperatorConfiguration
 if TYPE_CHECKING:
     from labcairn.accounts.mail import Mailer
     from labcairn.api.selection import TaskSelector
-    from labcairn.application import ClaimExtractionBackend
+    from labcairn.application import ApplicationContext, ClaimExtractionBackend
     from labcairn.application.conversation_reply import ConversationReplyBackend
     from labcairn.application.model_suggestions import ModelSuggestionBackend
     from labcairn.application.roles_run import RoleRunBackend
@@ -525,7 +524,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        context = cast(ApplicationContext | None, getattr(app.state, "context", None))
+        context = cast("ApplicationContext | None", getattr(app.state, "context", None))
         if context is not None:
             context.store.dispose_readonly()
         if cast(bool, getattr(app.state, "owns_hosted_stores", False)):
