@@ -233,7 +233,6 @@
         "shell/licenses/NSIS7Z-LICENSE.txt"
       ]
     },
-
     "Yanlin Otani": {
       "category": "published-paper attribution",
       "reason": "The author list of the published arXiv paper the fixture is, required by the CC BY 4.0 licence the fixture is redistributed under. The name appears in the record's quoted author string, so the scan does not report it at all; the entry is kept because the registry is also the tree's list of what it is allowed to carry, and a name allowed only because of where it is written is still a name.",
@@ -264,6 +263,15 @@
       "reason": "The premise of tests/test_next_batch_quoted_material.py. That file checks both sides of the code-span rule: the phone shape inside a quoted span is not a finding, and the same shape stated in prose is. The number is the shape the check is about, written down so the check can be about it -- it is a premise, not a person, and it is the tree's own fixture.",
       "paths": [
         "tests/test_next_batch_quoted_material.py"
+      ]
+    },
+    "cn-mobile:19313386151": {
+      "shape": "cn-mobile",
+      "value": "19313386151",
+      "category": "a digest's accidental shape",
+      "reason": "tests/cjk_run_classes.json stores sixteen-hex-character digests of Chinese UI strings rather than the strings themselves; the digest 'ddd19313386151dd' of a string in web/src/app/strings.ts happens to contain the eleven digits 19313386151 between 'ddd' and 'dd'. It is a content digest in a registry of digests, not a person's phone number, and belongs only in this file.",
+      "paths": [
+        "tests/cjk_run_classes.json"
       ]
     }
   }

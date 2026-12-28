@@ -235,9 +235,9 @@ jobs:
         # shard only added a job. On 2026-11-15 the file was split into
         # per-section modules (`tests/test_cli_*.py` over a shared
         # `test_cli_support.py`) and the floor moved with it. Eight shards
-        # balance on Windows (480.8 s × 8, ratio 1.000); on Ubuntu the
-        # heaviest file is the single file `test_readme_accuracy.py` at 84.2 s,
-        # and its shard comes to 217.2 s like the others (max/min
+        # balance on Windows (379.2 s × 8, ratio 1.000); on Ubuntu the
+        # heaviest file is the single file `test_outsider_claim_count.py` at 95.9 s,
+        # and its shard comes to 201.9 s like the others (max/min
         # 1.000) — so the balance property is "no file can be moved to
         # shorten the wait", not "the shards are equal". **The two files
         # that read one walk** (`tests/test_outsider_claim_count.py` and
@@ -246,9 +246,9 @@ jobs:
         # walk is paid for once per platform rather than once per file.
         #
         # The split files' costs in the table are runner measurements
-        # anchored at b18dfb4ceec85cfa0d045d6b9ccc842010733d39, read from
-        # the eight-shard run's own log; `tests/test_cli.py` costs 97.60
-        # seconds on Windows and 35.37 on Ubuntu there, and the shard matrix
+        # anchored at 5105eaf22259cdbb9849674a63cdcdb45af14f73, read from
+        # the eight-shard run's own log; `tests/test_cli.py` costs 84.24
+        # seconds on Windows and 43.07 on Ubuntu there, and the shard matrix
         # above balances on what remains;
         # `tests/test_ci_shard_coverage.py::test_the_cost_figures_the_documents_print_are_the_costs_the_table_measures`
         # re-reads the figures from that table, so a re-measurement that is
@@ -447,6 +447,11 @@ jobs:
       # `--durations=0` is what makes the next rebalance possible: the
       # per-file seconds come out of the log, and they have to come from the
       # runner, because a development machine gives a different order.
+      #
+      # `-m "not scheduled"` keeps the outsider walk and the two real-uvicorn
+      # hosted-isolation tests off the every-PR path. They are marked
+      # `scheduled` and still run in the scheduled `evaluation` job, which
+      # runs the full offline classes; no assertion is lost.
       - name: pytest
         shell: bash
         env:
@@ -459,7 +464,7 @@ jobs:
           LABCAIRN_LGPL_EXTRACT_DIR: ${{ runner.temp }}/lgpl-upstream-extracts
         run: |
           files="$(python -c "import json,os; d=json.load(open('.github/ci-shards.json')); print(' '.join(d['shards'][os.environ['PLATFORM']][int(os.environ['SHARD'])]))")"
-          uv run pytest $files --durations=0
+          uv run pytest $files --durations=0 -m "not scheduled"
 
       # The shard jobs upload no artifact, so none of their steps has a
       # `path:` that could sweep the working tree into a downloadable
@@ -473,9 +478,9 @@ jobs:
   #
   # `python -m tests.evaluation` runs the protocol's gate classes and writes
   # the Phase 1 blocker table with its denominators. It is not on
-  # `pull_request` because a full offline run costs about 28.0 minutes on an
+  # `pull_request` because a full offline run costs about 26.9 minutes on an
   # Ubuntu runner (the per-file costs in `.github/ci-shards.json`, anchored
-# at b18dfb4ceec85cfa0d045d6b9ccc842010733d39, sum to 1681.8 s over the
+# at 5105eaf22259cdbb9849674a63cdcdb45af14f73, sum to 1615.1 s over the
   # five offline classes), and the sixteen shard jobs already run the same files. A pull-request job would
   # become the wall-clock bottleneck for a report that can be produced
   # periodically instead.

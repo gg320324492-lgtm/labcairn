@@ -794,16 +794,27 @@ def test_a_model_timeout_is_a_named_retryable_failure_and_asking_again_is_safe(
     assert retried.model_id == answering.model_id, "the retry names the model that answered"
 
 
-def test_the_refusal_vocabulary_names_no_model_timeout() -> None:
+def test_the_refusal_vocabulary_names_no_unused_model_timeout() -> None:
     """A name nothing raises is a promise the layer does not keep.
 
     The suggestion path's timeout is a provider failure — retryable, named
     ``timeout`` on the run row — and the refusal vocabulary holds what the
-    application layer refuses. **A member named for a timeout would promise
-    a refusal the path does not have**, and the promise would stay invisible
-    until the moment somebody needed to read it.
+    application layer refuses. **A member named for a timeout with no use
+    would promise a refusal the path does not have**, and the promise would
+    stay invisible until the moment somebody needed to read it.
+
+    The asynchronous conversation job's provider timeout is a separate,
+    recorded contract: ``conversation_jobs`` writes
+    ``conversation_provider_timeout`` as a failed turn's ``reply_refusal``
+    and ``tests/test_conversation_reply.py`` asserts it, so that one label
+    is named here by its use rather than swept in by a blanket ban.
     """
-    named = [member for member in ApplicationRefusal if "timeout" in member.value]
+    used_conversation_timeouts = {ApplicationRefusal.CONVERSATION_PROVIDER_TIMEOUT}
+    named = [
+        member
+        for member in ApplicationRefusal
+        if "timeout" in member.value and member not in used_conversation_timeouts
+    ]
     assert not named, (
         "the refusal vocabulary names a timeout, and nothing in the product raises it: "
         f"{[member.value for member in named]}"
