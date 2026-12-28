@@ -894,11 +894,10 @@ def _read_review_document(
             return cached, sha256, kind, None, len(data), verified_sha256
     if kind == "docx":
         document = read_document(data)
-        notice = (
-            "source_unreadable"
-            if document.problems
-            else ("empty_source" if not document.paragraphs else None)
-        )
+        if not document.paragraphs:
+            notice = "source_unreadable" if document.problems else "empty_source"
+        else:
+            notice = None
     elif kind == "markdown":
         document, notice = _text_document(data, markdown=True)
     elif kind in {"text", "csv"}:
