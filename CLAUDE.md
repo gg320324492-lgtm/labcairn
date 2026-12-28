@@ -136,6 +136,26 @@ Whole-suite runs go one at a time.
 command that mattered, and it has been read as "green" when the command under
 it failed. Run the command, then read its status separately.
 
+## Run preflight before pushing
+
+**Push only after `python scripts/preflight.py` passes.** CI requires the new
+commit's checks to pass; checks that passed on an earlier commit do not carry
+over, and filtering a required workflow is forbidden by C-1. So the cheap
+local findings — ruff, `ruff format`, `mypy --strict`, documentation anchors
+(`test_status_consistency.py`), threat-model write enumeration
+(`test_threat_model.py`), lazy-import budgets (`test_lazy_imports.py`), Han
+registries, shard coverage and `web/` lint/format/typecheck/test/build — are
+caught here rather than on a runner minutes later.
+
+**Conflict resolution never drops a side by default.** A merge conflict in
+`.github/ci-shards.json` or the three cost documents is resolved by keeping
+both sides' entries and unioning shard file lists, then re-measuring shard
+costs from the runner's `--durations=0` logs once CI runs; `git checkout
+--ours` / `--theirs` on those files discards the other branch's filters and
+test entries silently. Code conflicts in shared modules must satisfy both
+branches' witnesses together — run the preflight pack after resolving and
+before committing the merge.
+
 ## CI is not started unless it is necessary, and no pull request is opened
 
 **The owner decided this on 2026-10-24**, and it is recorded in
