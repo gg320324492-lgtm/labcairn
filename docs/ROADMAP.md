@@ -111,6 +111,50 @@ service was declared version **v0.2.0**, tagged at `1cd3daef`, and deployed at
 ([`uptime-window-closeout-2026-12-24.md`](acceptance/uptime-window-closeout-2026-12-24.md),
 [`v0.2.0.json`](releases/v0.2.0.json)).
 
+**Update, 2026-12-29 (through PR #379, `bcdd9f60`).** PR #364 brought the
+handoff and this roadmap through #363. PR #365 closed the five edge items left
+open on 2026-12-24 with local measurements — the journal read over SSH, a new
+event on an open stream, the packaged Electron shell, the native picker import
+and the six deliverable bytes
+([`edge-items-closeout-2026-12-25.md`](acceptance/edge-items-closeout-2026-12-25.md)).
+PRs #366–#369 landed four pilot-feedback rounds — the way home, the review
+desk's growing column, block rendering and numbered margin, panel restraint,
+top-bar stacking, readable records, explicit review error states, remembered
+rounds and the home scroller — with the witnesses and synthetic browser
+measurements recorded in
+[`trial-feedback-fixes-2026-12-25.md`](acceptance/trial-feedback-fixes-2026-12-25.md).
+PR #371 removed the multi-source learning page and its dedicated surfaces
+while keeping the shared foundation, and PRs #370 and #372 re-measured the
+shard costs after the #369 and #371 merges. PR #373 fixed the round-5 desktop
+client issues: display titles derived from the newest bound manuscript,
+readable selects, direct loading of a configured hosted origin, workspace
+store upgrade before serve, and explicit refusal messages. PR #374 recorded
+the two 2026-12-27 read-only audits and the unified improvement plan
+([`desktop-import-trust-2026-12-27.md`](audit/desktop-import-trust-2026-12-27.md),
+[`performance-limits-2026-12-27.md`](audit/performance-limits-2026-12-27.md),
+[`unified-improvement-plan-2026-12-27.md`](audit/unified-improvement-plan-2026-12-27.md)).
+PR #375 landed the Wave 1 performance fixes — read-only GET/HEAD engines,
+write transactions ended before external waits, read-cycle frontend fetches,
+a bounded verified-document LRU, and static compression and cache headers
+([`hosted-nginx-wave1-cache-2026-12-27.md`](plans/hosted-nginx-wave1-cache-2026-12-27.md))
+— and PR #376 completed the Wave 2–4 cards: the import state machine and
+project ownership, asynchronous conversation jobs, review recovery, executable
+scientific assertions with an audit export, lazy imports and bundle splitting,
+with the frozen-backend trim left as a proposal
+([`w4-c2-freeze-trim-proposal-2026-12-28.md`](audit/w4-c2-freeze-trim-proposal-2026-12-28.md)).
+PR #377 added the standing local preflight script `scripts/preflight.py`.
+PR #378 gave each import its own task and stripped Markdown heading and list
+markers from derived titles; PR #379 kept `HostedStores` out of the lifespan's
+runtime cast and fixed the shutdown `NameError`. The hosted service is
+deployed at `bcdd9f60`: the old release's shutdown reproduced the #379 error,
+a controlled restart of the new release shut down cleanly, and a live API
+re-check with the fictional synthetic Markdown file created its own task and
+clean title, left the pilot task unchanged and returned identical ids on a
+repeated import
+([`hosted-deployment-bcdd9f60-import-recheck-2026-12-29.md`](acceptance/hosted-deployment-bcdd9f60-import-recheck-2026-12-29.md));
+no authenticated browser walk, load, rollback or backup-restore drill was
+performed.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
