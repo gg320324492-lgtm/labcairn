@@ -441,6 +441,7 @@ def run_import(
     data: bytes,
     project_name: str | None = None,
     workspace_id: str | None = None,
+    task_id: str | None = None,
     now: datetime | None = None,
 ) -> ImportJob:
     """Run the import chain for one file, resuming a previous attempt if any.
@@ -450,6 +451,13 @@ def run_import(
     succeeded is returned as it stands. A job that failed resumes at the first
     step that did not succeed, so a retry after a transient failure does not
     make a second project or a second version.
+
+    **An import owns its task unless the caller names one.** A new import
+    creates a task of its own (or targets the `task_id` the caller named), so
+    importing a file into a workspace whose selected task already holds
+    material never appends the new source to that task or changes its derived
+    title. A retry resumes the task recorded on the job rather than making a
+    second one.
 
     :raises ApplicationRefusedError: the file is not one the import accepts,
         the workspace is missing, or a step refused.
@@ -538,13 +546,14 @@ def run_import(
                     data=data,
                     source_root=source_root,
                     target_path=target_path,
+                    requested_task_id=task_id,
                     moment=moment,
                     stamp=stamp,
                 )
             except ApplicationRefusedError as error:
                 return _fail(
                     selected_root,
-                    job,
+                    _with_saved_task(selected_root, job),
                     step_name,
                     code=error.reason.value,
                     message=error.detail,
@@ -553,7 +562,7 @@ def run_import(
             except Exception as error:
                 return _fail(
                     selected_root,
-                    job,
+                    _with_saved_task(selected_root, job),
                     step_name,
                     code="internal_error",
                     message=f"{type(error).__name__}: {error}",
@@ -566,6 +575,16 @@ def run_import(
         return finished
 
 
+def _with_saved_task(selected_root: Path, job: ImportJob) -> ImportJob:
+    """The job carrying a task id checkpointed by the step that failed."""
+    if job.task_id is not None:
+        return job
+    saved = _load_job(selected_root, job.import_id)
+    if saved is None or saved.task_id is None:
+        return job
+    return job.model_copy(update={"task_id": saved.task_id})
+
+
 def _run_step(
     context: ApplicationContext,
     job: ImportJob,
@@ -574,6 +593,7 @@ def _run_step(
     data: bytes,
     source_root: Path,
     target_path: Path,
+    requested_task_id: str | None,
     moment: datetime,
     stamp: str,
 ) -> tuple[ImportJob, ApplicationContext]:
@@ -591,11 +611,11 @@ def _run_step(
 
     if step_name == "task":
         session = context.store.session
-        existing_task = session.scalar(
-            select(TaskRow.task_id).where(TaskRow.task_id == str(context.task_id))
-        )
-        if existing_task is not None:
-            task_id = str(context.task_id)
+        if job.task_id is not None:
+            task_id = job.task_id
+            detail = "existing task"
+        elif requested_task_id is not None:
+            task_id = requested_task_id
             detail = "existing task"
         else:
             created = create_task(
@@ -611,11 +631,19 @@ def _run_step(
                 now=moment,
             )
             task_id = str(created.task.task_id)
-            context = _rebind(context, task_id=task_id, source_root=source_root)
-            ensure_workspace_for_project(context, job.workspace_id, now=moment)
-            row = resolve_selection_workspace(context, job.workspace_id, task_id)
-            record_current_task(context, row, task_id)
             detail = "created task"
+        existing_task = session.scalar(select(TaskRow.task_id).where(TaskRow.task_id == task_id))
+        if existing_task is None:
+            raise ApplicationRefusedError(
+                ApplicationRefusal.TASK_NOT_FOUND,
+                f"the store holds no task with the id {task_id!r}.",
+            )
+        context = _rebind(context, task_id=task_id, source_root=source_root)
+        _save_job(selected_root, job.model_copy(update={"task_id": task_id}))
+        ensure_workspace_for_project(context, job.workspace_id, now=moment)
+        row = resolve_selection_workspace(context, job.workspace_id, task_id)
+        if row is not None and row.current_task_id in {None, task_id}:
+            record_current_task(context, row, task_id)
         return (
             _with_step(
                 job,

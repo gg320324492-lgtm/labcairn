@@ -40,6 +40,14 @@ TITLE_ABSENT: Final[str] = "none"
 #: so a long opening does not become a wall of text on the card.
 _TITLE_MAX_CHARS: Final[int] = 120
 
+#: Markdown syntax at the opening of a paragraph: an ATX heading marker
+#: (one to six `#` followed by whitespace or the end of the line), a list
+#: marker (bullet or ordered, followed by whitespace), and the optional
+#: closing run of `#` characters an ATX heading may carry.
+_ATX_HEADING: Final[re.Pattern[str]] = re.compile(r"^#{1,6}(?=[ \t]|$)")
+_LIST_MARKER: Final[re.Pattern[str]] = re.compile(r"^(?:[-+*]|[0-9]{1,9}[.)])[ \t]+")
+_ATX_CLOSING: Final[re.Pattern[str]] = re.compile(r"[ \t]+#+[ \t]*$")
+
 
 def _locator_number(value: int | None) -> int:
     """A locator's numeric position; an absent one sorts before a numbered row.
@@ -92,9 +100,35 @@ def _first_paragraph(rows: Sequence[SourceTextRow]) -> str | None:
     return first.text
 
 
+def _without_markdown_title_markers(text: str) -> str:
+    """The opening text with Markdown title syntax removed.
+
+    Extracted Markdown keeps the author's line as written, so a manuscript
+    opening with `# Title` stores the marker too. A title names the words
+    rather than the syntax: leading list markers (including one wrapping a
+    heading, as in `- # Title`) and one ATX heading marker are removed, while
+    a paragraph without such a marker is left as written apart from
+    surrounding whitespace.
+    """
+    remaining = text.strip()
+    while True:
+        marker = _LIST_MARKER.match(remaining)
+        if marker is None:
+            break
+        remaining = remaining[marker.end() :].lstrip()
+    heading = _ATX_HEADING.match(remaining)
+    if heading is not None:
+        remaining = remaining[heading.end() :].lstrip()
+        remaining = _ATX_CLOSING.sub("", remaining).strip()
+    return remaining
+
+
 def _title_excerpt(text: str) -> str:
     """One line of the opening text, capped so it reads as a title."""
-    collapsed = re.sub(r"\s+", " ", text).strip()
+    cleaned = _without_markdown_title_markers(text)
+    collapsed = re.sub(r"\s+", " ", cleaned).strip()
+    if not collapsed:
+        return ""
     if len(collapsed) <= _TITLE_MAX_CHARS:
         return collapsed
     return collapsed[: _TITLE_MAX_CHARS - 1].rstrip() + "…"
@@ -115,7 +149,8 @@ def _content_title(context: ApplicationContext, version_id: str) -> str | None:
     first = _first_paragraph(rows)
     if first is None or not first.strip():
         return None
-    return _title_excerpt(first)
+    excerpt = _title_excerpt(first)
+    return excerpt or None
 
 
 def title_for_version(context: ApplicationContext, version_id: str) -> tuple[str | None, str]:

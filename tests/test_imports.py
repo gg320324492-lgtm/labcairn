@@ -23,17 +23,23 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from feedback_chain_fixtures import PARAGRAPH, build_chain
 from hosted_support import HostedHarness
 from hosted_support import hosted as _hosted
-from store_support import StoreEnv
+from sqlalchemy import func, select
+from store_support import StoreEnv, ensure_workspace
 from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
+from labcairn.application import list_tasks, read_task_state
 from labcairn.application.context import ApplicationContext
 from labcairn.application.imports import IMPORT_STEPS
 from labcairn.application.tasks import create_task
+from labcairn.application.titles import TITLE_FROM_CONTENT
+from labcairn.db.models import PaperVersionRow, TaskRow
 from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.approval import ApprovalLedger
+from labcairn.security.capabilities import CapabilityId
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
 from labcairn.workspace.roots import Workspace
 
@@ -47,8 +53,17 @@ def _allow_all() -> PermissionPolicy:
     return PermissionPolicy.from_rules([Rule(effect=Permission.ALLOW, pattern="**")])
 
 
-def _deny_all() -> PermissionPolicy:
-    return PermissionPolicy.from_rules([Rule(effect=Permission.DENY, pattern="**")])
+def _deny_source_inventory() -> PermissionPolicy:
+    return PermissionPolicy.from_rules(
+        [
+            Rule(
+                effect=Permission.DENY,
+                pattern="**",
+                capabilities=frozenset({CapabilityId.SOURCE_INVENTORY.value}),
+            ),
+            Rule(effect=Permission.ALLOW, pattern="**"),
+        ]
+    )
 
 
 @pytest.fixture
@@ -156,6 +171,66 @@ def test_import_markdown_runs_every_step_and_lists_the_round(
         assert read["version_id"] == job["version_id"]
 
 
+def test_import_creates_its_own_task_and_leaves_the_selected_task_alone(
+    env: StoreEnv, tmp_path: Path
+) -> None:
+    chain = build_chain(env.store(), tmp_path / "workspace")
+    existing_task_id = str(chain.context.task_id)
+    before = read_task_state(chain.context)
+    assert before.task.display_title == PARAGRAPH
+    chain.context.store.session.commit()
+    content = b"# Synthetic manuscript: indoor plants and attention\n\nOpening paragraph.\n"
+    with TestClient(create_app(chain.context)) as client:
+        response = client.post(
+            "/imports", json=_payload("synthetic.md", content), headers=_auth(client)
+        )
+        assert response.status_code == 201, response.text
+        job = response.json()
+        assert job["state"] == "succeeded", job
+        assert job["task_id"] is not None
+        assert job["task_id"] != existing_task_id
+        assert job["source_id"] is not None
+
+        cards = client.get("/projects/cards").json()
+        card = next(item for item in cards if item["project_id"] == job["project_id"])
+        assert card["title"] == "Synthetic manuscript: indoor plants and attention"
+        assert card["title_source"] == TITLE_FROM_CONTENT
+
+    chain.context.store.session.expire_all()
+    after = read_task_state(chain.context)
+    assert after.task.bound_source_ids == before.task.bound_source_ids
+    assert job["source_id"] not in {str(source_id) for source_id in after.task.bound_source_ids}
+    assert after.task.display_title == before.task.display_title == PARAGRAPH
+
+    tasks = {str(task.task_id): task for task in list_tasks(chain.context)}
+    imported = tasks[job["task_id"]]
+    assert job["source_id"] in {str(source_id) for source_id in imported.bound_source_ids}
+    assert imported.display_title == "Synthetic manuscript: indoor plants and attention"
+    assert imported.display_title_source == TITLE_FROM_CONTENT
+
+
+def test_import_targets_an_explicit_task_only_when_named(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    context = _make_context(env, workspace_root)
+    content = b"# Explicit target\n\nBound where asked.\n"
+    with TestClient(create_app(context)) as client:
+        response = client.post(
+            "/imports",
+            json=_payload("explicit.md", content, task_id=str(context.task_id)),
+            headers=_auth(client),
+        )
+        assert response.status_code == 201, response.text
+        job = response.json()
+        assert job["state"] == "succeeded", job
+        assert job["task_id"] == str(context.task_id)
+
+    context.store.session.expire_all()
+    state = read_task_state(context)
+    assert job["source_id"] in {str(source_id) for source_id in state.task.bound_source_ids}
+    assert state.task.display_title == "Explicit target"
+
+
 def test_import_docx_extracts_and_locates_its_comments(env: StoreEnv, workspace_root: Path) -> None:
     context = _make_context(env, workspace_root)
     content = _docx_with_comment()
@@ -236,12 +311,24 @@ def test_import_is_idempotent_across_repeated_requests_and_restart(
     with TestClient(create_app(context)) as client:
         headers = _auth(client)
         first = client.post("/imports", json=payload, headers=headers).json()
-        second = client.post("/imports", json=payload, headers=headers).json()
         assert first["state"] == "succeeded"
+        assert first["task_id"] != str(context.task_id)
+        env.session.expire_all()
+        task_count = env.session.scalar(select(func.count()).select_from(TaskRow))
+        version_count = env.session.scalar(select(func.count()).select_from(PaperVersionRow))
+        env.session.commit()
+        second = client.post("/imports", json=payload, headers=headers).json()
         assert second["import_id"] == first["import_id"]
         assert second["project_id"] == first["project_id"]
         assert second["version_id"] == first["version_id"]
+        assert second["task_id"] == first["task_id"]
         assert second["steps"] == first["steps"]
+        env.session.expire_all()
+        assert env.session.scalar(select(func.count()).select_from(TaskRow)) == task_count
+        assert (
+            env.session.scalar(select(func.count()).select_from(PaperVersionRow)) == version_count
+        )
+        env.session.commit()
 
     context.store.session.commit()
     with TestClient(create_app(context)) as client:
@@ -250,25 +337,63 @@ def test_import_is_idempotent_across_repeated_requests_and_restart(
         assert read.json()["state"] == "succeeded"
         again = client.post("/imports", json=payload, headers=_auth(client)).json()
         assert again["import_id"] == first["import_id"]
+        assert again["task_id"] == first["task_id"]
         assert again["state"] == "succeeded"
+    env.session.expire_all()
+    assert env.session.scalar(select(func.count()).select_from(TaskRow)) == task_count
+    assert env.session.scalar(select(func.count()).select_from(PaperVersionRow)) == version_count
+    env.session.commit()
+
+
+def test_repeated_import_is_idempotent_when_a_workspace_names_the_selected_task(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    context = _make_context(env, workspace_root)
+    row = ensure_workspace(
+        env.session, "selected-workspace", root_dir="workspaces/selected-workspace"
+    )
+    assert row is not None
+    row.current_task_id = str(context.task_id)
+    env.session.commit()
+    content = b"# Named workspace\n\nSame bytes.\n"
+    payload = _payload("named.md", content)
+    with TestClient(create_app(context)) as client:
+        headers = _auth(client)
+        first = client.post("/imports", json=payload, headers=headers).json()
+        second = client.post("/imports", json=payload, headers=headers).json()
+        assert first["state"] == "succeeded"
+        assert second["import_id"] == first["import_id"]
+        assert second["task_id"] == first["task_id"]
+        assert first["task_id"] != str(context.task_id)
+    env.session.expire_all()
+    assert env.session.scalar(select(func.count()).select_from(TaskRow)) == 2
+    assert env.session.scalar(select(func.count()).select_from(PaperVersionRow)) == 1
+    env.session.commit()
+    state = read_task_state(context)
+    assert state.task.bound_source_ids == ()
+    assert state.task.display_title is None
 
 
 def test_import_resumes_from_the_failed_step(env: StoreEnv, workspace_root: Path) -> None:
     context = _make_context(env, workspace_root)
     content = b"# Resume\n\nRetry after a refusal.\n"
     payload = _payload("resume.md", content)
-    denied = replace(context, policy=_deny_all())
+    denied = replace(context, policy=_deny_source_inventory())
     with TestClient(create_app(denied)) as client:
         failed = client.post("/imports", json=payload, headers=_auth(client)).json()
         assert failed["state"] == "failed"
-        assert failed["error_code"] == "permission_denied"
+        assert failed["error_code"] == "import_ingest_failed"
         assert failed["diagnostic_id"].startswith("diag-")
+        assert failed["task_id"] is not None
+        assert failed["task_id"] != str(context.task_id)
         steps = {step["name"]: step for step in failed["steps"]}
         assert steps["copy"]["state"] == "succeeded"
-        assert steps["project"]["state"] == "failed"
-        assert steps["project"]["error_code"] == "permission_denied"
-        assert steps["project"]["diagnostic_id"] == failed["diagnostic_id"]
-        assert steps["ingest"]["state"] == "pending"
+        assert steps["task"]["state"] == "succeeded"
+        assert steps["project"]["state"] == "succeeded"
+        assert steps["ingest"]["state"] == "failed"
+        assert steps["ingest"]["error_code"] == "import_ingest_failed"
+        assert steps["ingest"]["diagnostic_id"] == failed["diagnostic_id"]
+        assert steps["version"]["state"] == "pending"
 
     context.store.session.commit()
     allowed = replace(context, policy=_allow_all())
@@ -276,11 +401,19 @@ def test_import_resumes_from_the_failed_step(env: StoreEnv, workspace_root: Path
         resumed = client.post("/imports", json=payload, headers=_auth(client)).json()
         assert resumed["state"] == "succeeded", resumed
         assert resumed["import_id"] == failed["import_id"]
+        assert resumed["task_id"] == failed["task_id"]
         steps = {step["name"]: step for step in resumed["steps"]}
         assert steps["copy"]["state"] == "succeeded"
         assert steps["copy"]["detail"] == "copied 33 bytes"
+        assert steps["task"]["state"] == "succeeded"
+        assert steps["task"]["detail"] == "created task"
         assert steps["project"]["state"] == "succeeded"
+        assert steps["ingest"]["state"] == "succeeded"
         assert resumed["diagnostic_id"] is None
+    env.session.expire_all()
+    assert env.session.scalar(select(func.count()).select_from(TaskRow)) == 2
+    assert env.session.scalar(select(func.count()).select_from(PaperVersionRow)) == 1
+    env.session.commit()
 
 
 def test_a_500_carries_a_reason_and_a_diagnostic_id(context: ApplicationContext) -> None:
