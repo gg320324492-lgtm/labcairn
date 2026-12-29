@@ -15,6 +15,7 @@ and asserts the fields are there.
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -93,6 +94,22 @@ def _source(env: StoreEnv, source_id: str, display_name: str, sha: str) -> None:
             readability="readable",
             identifiers=[],
             ingested_at=MOMENT,
+        )
+    )
+
+
+def _text(env: StoreEnv, sha: str, text: str) -> None:
+    env.session.add(
+        SourceTextRow(
+            source_content_sha256=sha,
+            extraction_version="test-extraction",
+            locator_kind="text",
+            locator_key="text:line=1",
+            line_start=1,
+            line_end=1,
+            text=text,
+            text_sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            created_at=MOMENT,
         )
     )
 
@@ -227,6 +244,44 @@ def test_the_version_label_and_source_name_are_the_fallbacks(env: StoreEnv, tmp_
     name_state = read_task_state(name_task)
     assert name_state.task.display_title == "The named file.txt"
     assert name_state.task.display_title_source == TITLE_FROM_SOURCE_NAME
+
+
+@pytest.mark.parametrize(
+    ("first_paragraph", "expected"),
+    [
+        ("# Heading title", "Heading title"),
+        ("## Second-level title ##", "Second-level title"),
+        ("  - # List-wrapped title  ", "List-wrapped title"),
+        ("1. Ordered title", "Ordered title"),
+        ("Plain first paragraph.", "Plain first paragraph."),
+    ],
+)
+def test_markdown_title_markers_are_not_part_of_the_derived_title(
+    env: StoreEnv, tmp_path: Path, first_paragraph: str, expected: str
+) -> None:
+    sha = "d" * 64
+    _source(env, "src-dddddddddddddddd", "manuscript.md", sha)
+    _text(env, sha, first_paragraph)
+    _version(
+        env,
+        version_id="ver-markdown",
+        source_id="src-dddddddddddddddd",
+        sha=sha,
+        label="manuscript.md",
+        created_at=MOMENT,
+    )
+    env.session.commit()
+    context = _task_context(
+        env,
+        tmp_path,
+        name="markdown-task",
+        title="Markdown task",
+        bound_source_ids=(SourceId("src-dddddddddddddddd"),),
+    )
+
+    state = read_task_state(context)
+    assert state.task.display_title == expected
+    assert state.task.display_title_source == TITLE_FROM_CONTENT
 
 
 def test_a_task_bound_to_no_manuscript_keeps_its_stored_title(

@@ -2906,6 +2906,7 @@ def import_manuscript(
                 filename=filename,
                 data=data,
                 project_name=project_name,
+                task_id=str(task_id) if task is not None else None,
             )
     if as_json:
         emit_model(job)

@@ -741,6 +741,7 @@ class ImportBody(Result):
     content_base64: str = ""
     project_name: str | None = Field(default=None, max_length=200)
     workspace_id: str | None = Field(default=None, min_length=1, max_length=200)
+    task_id: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class ConversationStartBody(Result):

@@ -2788,4 +2788,5 @@ def post_import(
         data=data,
         project_name=body.project_name,
         workspace_id=body.workspace_id,
+        task_id=body.task_id,
     )

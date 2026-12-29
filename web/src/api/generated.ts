@@ -531,6 +531,7 @@ export type ImportBody = {
   content_base64?: string
   project_name?: string | null
   workspace_id?: string | null
+  task_id?: string | null
 }
 
 export type ImportContext = {
