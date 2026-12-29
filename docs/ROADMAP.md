@@ -155,6 +155,45 @@ repeated import
 no authenticated browser walk, load, rollback or backup-restore drill was
 performed.
 
+**Update, 2026-12-30 (through PR #382, `dfff2f1a`).** PR #380 (`4d753e48`)
+brought the handoff and this roadmap through #379 and recorded the hosted
+deployment at `bcdd9f60` — the release was built from `git archive`, reused
+the previous `.venv` and `web/dist`, the old release's shutdown reproduced the
+#379 error while a controlled restart of the new release shut down cleanly,
+and a live synthetic import re-check created its own task and clean title
+([`hosted-deployment-bcdd9f60-import-recheck-2026-12-29.md`](acceptance/hosted-deployment-bcdd9f60-import-recheck-2026-12-29.md));
+it also refreshed the external-path ledger for the two external temp paths
+that record names. PR #381 (`f1e59c23`) added
+`tests/test_external_path_references.py` to `scripts/preflight.py`'s
+`PYTHON_WITNESSES` and named the external-path witnesses in its docstring,
+after CI caught the new record paths missing from the ledger and local
+preflight had omitted that witness file. PR #382 (`dfff2f1a`) recorded the
+read-only authenticated browser re-walk on `bcdd9f60`
+([`ui-authenticated-rewalk-bcdd9f60-2026-12-29.md`](acceptance/ui-authenticated-rewalk-bcdd9f60-2026-12-29.md)):
+a fresh headless Edge session over CDP at `1440 x 900` signed in through the
+page form, saw zero `401` responses after sign-in and no sample-data banner,
+11 home cards, the clean 15-character synthetic card and task title
+(SHA-256 `472a20a4...`) with the existing pilot task's display title
+unchanged, a read-only import screen showing the succeeded job with 0 comments
+and 0 opinions, the synthetic round's 4 paragraphs and empty-opinion state,
+two-way three-column review synchronization on the pilot round, column and
+screen state switching, no horizontal overflow or blank main panel, and
+reload/reopen persistence. It did not verify browser upload or a new import,
+batch generation/model suggestions/verdicts/apply/export, card-click task
+binding or task switching, the packaged Electron shell or other viewports.
+
+**Dated supersession pointer, 2026-12-30.** The sentence in the 2026-12-29
+Update above — "no authenticated browser walk, load, rollback or
+backup-restore drill was performed" — is kept as the 2026-12-29 deployment
+record's dated limitation. The authenticated browser walk half was
+subsequently performed read-only on `bcdd9f60` by PR #382
+([`ui-authenticated-rewalk-bcdd9f60-2026-12-29.md`](acceptance/ui-authenticated-rewalk-bcdd9f60-2026-12-29.md)),
+covering sign-in, home and clean synthetic titles, import-to-review handoff,
+three-column synchronization, state switching, layout/blank-area checks and
+reload/reopen persistence; browser upload or a new import, batch generation,
+write actions, task switching, the packaged shell and load/rollback/
+backup-restore drills remain unverified.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
