@@ -4225,6 +4225,7 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/event-stream-edge-items-2026-12-24.md",
+        "docs/acceptance/hosted-deployment-bcdd9f60-import-recheck-2026-12-29.md",
         "docs/acceptance/ui-rewalk-edge-items-2026-12-24.md"
       ]
     },
@@ -4523,6 +4524,7 @@
         "docs/plans/LC-P1-13-evaluation-ci.md",
         "docs/plans/LC-P3-07-drill-matrix-design.md",
         "docs/plans/skill-curation-runbook-2026-12-14.md",
+        "scripts/preflight.py",
         "tests/evaluation/runner.py",
         "tests/test_scaffolding.py"
       ]
@@ -5066,6 +5068,30 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P3-01-version-select-2026-11-14.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/live-import-recheck-20261229.json",
+      "expectation": "absent",
+      "kind": "historical",
+      "presence": "by-choice",
+      "replacement": null,
+      "note": "the JSON report the 2026-12-29 hosted re-check wrote outside the repository and quoted its readings from; the record reports it rather than offering it",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/hosted-deployment-bcdd9f60-import-recheck-2026-12-29.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/tmp/live_verify_import_bcdd9f60.py",
+      "expectation": "absent",
+      "kind": "historical",
+      "presence": "by-choice",
+      "replacement": null,
+      "note": "the probe script the 2026-12-29 hosted re-check ran; the record reports it rather than offering it",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/hosted-deployment-bcdd9f60-import-recheck-2026-12-29.md"
       ]
     },
     {
