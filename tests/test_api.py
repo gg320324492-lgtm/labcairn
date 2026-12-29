@@ -74,7 +74,7 @@ from labcairn.api import (
     ensure_loopback,
 )
 from labcairn.api import session as session_module
-from labcairn.api.app import refusal_response
+from labcairn.api.app import _lifespan, refusal_response
 from labcairn.api.events import UnwiredEventSource
 from labcairn.api.session import SessionToken, read_bearer
 from labcairn.api.typescript import render_types
@@ -3070,3 +3070,34 @@ def test_selecting_a_task_from_a_foreign_origin_is_refused(client: TestClient, t
     )
     assert response.status_code == 403
     assert response.json()["reason"] == GuardRefusal.ORIGIN_REFUSED.value
+
+
+def test_lifespan_shutdown_closes_owned_hosted_stores(context: ApplicationContext) -> None:
+    """Shutting down a hosted-owned app closes its stores without a NameError.
+
+    ``HostedStores`` is imported under ``TYPE_CHECKING`` so importing this
+    module stays lazy (``tests/test_lazy_imports.py``), and ``_lifespan``
+    casts its state attribute with a string annotation. A runtime ``cast``
+    over the unquoted name used to raise ``NameError`` when the hosted branch
+    ran, turning every hosted shutdown into an application error. This
+    drives the ``_lifespan`` exit branch directly.
+    """
+    import asyncio
+
+    app = create_app(context)
+    closed: list[str] = []
+
+    class _OwnedStores:
+        def close(self) -> None:
+            closed.append("closed")
+
+    app.state.owns_hosted_stores = True
+    app.state.hosted_stores = _OwnedStores()
+
+    async def _run() -> None:
+        async with _lifespan(app):
+            pass
+
+    asyncio.run(_run())
+
+    assert closed == ["closed"]
