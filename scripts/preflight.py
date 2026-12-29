@@ -2,10 +2,11 @@
 
 **Why this exists.** Pushes used to fail CI on findings the development
 machine could have caught in a minute: drifted documentation anchors,
-unenumerated write sites in the threat model, Python lint and typing
-failures, lazy-import regressions, unregistered Chinese runs, stale shard
-entries, and ESLint / Prettier / test failures under `web/`. Each one cost
-a full CI run because local checks were chosen by hand each time.
+unenumerated write sites in the threat model, external-path ledger coverage
+and presence witnesses, Python lint and typing failures, lazy-import
+regressions, unregistered Chinese runs, stale shard entries, and ESLint /
+Prettier / test failures under `web/`. Each one cost a full CI run because
+local checks were chosen by hand each time.
 
 This script runs the same local checks every time, with no hand-picked
 subset. It never pushes, never opens a pull request and never calls GitHub.
@@ -38,6 +39,7 @@ REPO_ROOT: Path = Path(__file__).resolve().parent.parent
 PYTHON_WITNESSES: tuple[str, ...] = (
     "tests/test_status_consistency.py",
     "tests/test_threat_model.py",
+    "tests/test_external_path_references.py",
     "tests/test_lazy_imports.py",
     "tests/test_api_concurrency.py",
     "tests/test_ci_shard_coverage.py",
