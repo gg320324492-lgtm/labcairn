@@ -528,7 +528,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         if context is not None:
             context.store.dispose_readonly()
         if cast(bool, getattr(app.state, "owns_hosted_stores", False)):
-            hosted = cast(HostedStores | None, getattr(app.state, "hosted_stores", None))
+            hosted = cast("HostedStores | None", getattr(app.state, "hosted_stores", None))
             if hosted is not None:
                 hosted.close()
 
