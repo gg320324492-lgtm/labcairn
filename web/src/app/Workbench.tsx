@@ -439,6 +439,7 @@ export function Workbench(): JSX.Element {
       <SkillsProvider
         round={round}
         workspaceId={openWorkspace}
+        cycle={readCycle}
         onReadFailed={(message) => {
           setSkillsNotice(message)
         }}
@@ -474,6 +475,7 @@ export function Workbench(): JSX.Element {
     <SkillsProvider
       round={round}
       workspaceId={openWorkspace}
+      cycle={readCycle}
       onReadFailed={(message) => {
         setSkillsNotice(message)
       }}
@@ -563,6 +565,7 @@ export function Workbench(): JSX.Element {
               ) : screen === 'import' ? (
                 <ImportView
                   onProjectName={setDraftProjectName}
+                  onChanged={readAgain}
                   onOpenReview={(projectId, versionId, createdAt) => {
                     const next = { projectId, versionId, createdAt }
                     setEntered(next)
