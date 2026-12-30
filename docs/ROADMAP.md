@@ -194,7 +194,7 @@ reload/reopen persistence; browser upload or a new import, batch generation,
 write actions, task switching, the packaged shell and load/rollback/
 backup-restore drills remain unverified.
 
-**Update, 2026-12-30 (through PR #391, `e6f17097`).** PR #384 (`7ae427b1`)
+**Update, 2026-12-30 (through PR #392, `18e0a2f9`).** PR #384 (`7ae427b1`)
 refreshed the home cards after a successful UI import through a read cycle on
 `SkillsProvider` and `ImportView`'s `onChanged`, and PR #385 (`190959e1`) fitted
 the review desk's three columns inside a 768px viewport with zero-based
@@ -229,10 +229,9 @@ and PR #391 (`e6f17097`) added the size-registry witness
 allowance drift that local preflight had missed. Two CI flaky witnesses —
 #389's `web/src/app/workbench.test.tsx` pending-section replacement and #391's
 `tests/test_purge_confirmation.py` unjoined handler record — were recorded and
-card K's branch `chore/card-k-ci-flaky-witnesses-2026-12-30` stabilised both
-without product changes (not merged at this handoff). Current `main` is
-`e6f17097`; tag `v0.2.0` remains at `1cd3daef`; the hosted service is at
-`04de74ea`.
+PR #392 (`18e0a2f9`) merged the fixes for both without product changes. Current
+`main` is `18e0a2f9`; tag `v0.2.0` remains at `1cd3daef`; the hosted service is
+at `04de74ea`.
 
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
