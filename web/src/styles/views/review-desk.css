@@ -57,7 +57,7 @@
 /* A window narrower than the constants lets the three share what there is. */
 @media (max-width: 70rem) {
   .review-desk {
-    grid-template-columns: minmax(13rem, 1fr) minmax(20rem, 1.5fr) minmax(17rem, 1.1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.25fr);
     gap: var(--labcairn-space-4);
     padding: var(--labcairn-space-4);
   }
