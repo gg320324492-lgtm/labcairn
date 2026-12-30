@@ -19,6 +19,7 @@ import datetime as dt
 import io
 import os
 import pathlib
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -314,6 +315,82 @@ def test_an_ole2_doc_is_inventoried_as_unparseable_not_an_empty_document() -> No
     assert material.source.readability.value == "unparseable"
     assert material.source.readability_disclosure
     assert material.extraction_version == "no-adapter"
+
+
+def _docx_bytes(*, document: str | None = None, styles: bytes | None = None) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        if document is not None:
+            archive.writestr("word/document.xml", document)
+        if styles is not None:
+            archive.writestr("word/styles.xml", styles)
+        archive.writestr("hello.txt", "hello")
+    return buffer.getvalue()
+
+
+def test_a_non_zip_docx_is_unparseable_not_a_readable_empty_document() -> None:
+    """A ``.docx`` that is not a zip is a refusal, not an empty Word file.
+
+    The extension gives it the DOCX kind and the reader records why it could
+    not open it; the source must not be citable as an empty manuscript.
+    """
+    material = ingest_bytes(
+        b"this is not a zip file at all",
+        relative_path="materials/not_a_docx_v2.docx",
+        display_name="not_a_docx_v2.docx",
+        ingested_at=NOW,
+    )
+
+    assert material.source.kind is SourceKind.DOCX
+    assert material.texts == ()
+    assert {problem.code for problem in material.problems} == {"docx_unreadable"}
+    assert material.source.readability.value == "unparseable"
+    assert material.source.readability_disclosure
+    assert "not a Word document" in material.source.readability_disclosure
+
+
+def test_a_docx_without_its_document_part_is_unparseable() -> None:
+    """A zip with no ``word/document.xml`` has no readable body."""
+    material = ingest_bytes(
+        _docx_bytes(),
+        relative_path="materials/not_a_docx_v2.docx",
+        display_name="not_a_docx_v2.docx",
+        ingested_at=NOW,
+    )
+
+    assert material.texts == ()
+    assert {problem.code for problem in material.problems} == {"docx_part_absent"}
+    assert material.source.readability.value == "unparseable"
+    assert material.source.readability_disclosure
+    assert "word/document.xml" in material.source.readability_disclosure
+
+
+def test_a_docx_with_only_a_styles_part_refused_stays_readable() -> None:
+    """A refused styles part is a partial disclosure, not an unreadable file.
+
+    The body text is still there, so the source remains readable and carries
+    no readability disclosure; the refusal stays in its problem rows.
+    """
+    document = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>Body text.</w:t></w:r></w:p></w:body></w:document>"
+    )
+    material = ingest_bytes(
+        _docx_bytes(
+            document=document,
+            styles=b'<!DOCTYPE styles><w:styles xmlns:w="'
+            b'http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
+        ),
+        relative_path="materials/partial.docx",
+        display_name="partial.docx",
+        ingested_at=NOW,
+    )
+
+    assert material.texts
+    assert any(problem.code == "docx_part_refused" for problem in material.problems)
+    assert material.source.readability.value == "readable"
+    assert material.source.readability_disclosure is None
 
 
 def test_every_unit_carries_the_canonical_key_and_a_text_hash() -> None:

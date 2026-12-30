@@ -65,8 +65,30 @@ _UNOPENABLE: Final[frozenset[str]] = frozenset(
         "pdf_unreadable",
         "pdf_extraction_failed",
         "pdf_multicolumn_unsupported",
+        "docx_unreadable",
+        "docx_part_absent",
     }
 )
+
+#: The Word document part. A refusal of this part leaves nothing readable;
+#: a refusal of ``word/styles.xml`` or ``word/comments.xml`` leaves the body
+#: text readable and is a partial disclosure rather than an unreadable file.
+_DOCUMENT_PART: Final[str] = "word/document.xml"
+
+
+def problem_means_unreadable(code: str, detail: str) -> bool:
+    """Whether one recorded extraction problem makes the material unreadable.
+
+    A wholly unopenable container and a refused document part are the same
+    fact to a reader: no usable text was obtained. A refused styles or
+    comments part is different, because the document's own text is still
+    there and the source stays readable with the refusal recorded as a
+    disclosure.
+    """
+    if code in _UNOPENABLE:
+        return True
+    return code == "docx_part_refused" and detail.startswith(_DOCUMENT_PART)
+
 
 #: Problems meaning the material is intact and carries no text layer, which is
 #: a different fact from a container we could not open. These are what make a
@@ -88,6 +110,7 @@ __all__ = [
     "ingest_bytes",
     "ingest_into_store",
     "kind_for_path",
+    "problem_means_unreadable",
     "to_text_row",
 ]
 
@@ -254,7 +277,7 @@ def ingest_bytes(
     # container -- and false, in the other direction, of a two-column page we
     # declined to read. ``UNPARSEABLE`` is the remaining bucket: we did not
     # obtain usable text, and the disclosure says which of those it was.
-    unopenable = _UNOPENABLE & {p.code for p in problems}
+    unopenable = [p for p in problems if problem_means_unreadable(p.code, p.detail)]
     no_text_layer = _NO_TEXT_LAYER & {p.code for p in problems}
     if no_text_layer:
         readability = SourceReadability.UNREADABLE_NO_OCR
@@ -263,9 +286,7 @@ def ingest_bytes(
         ]
     elif unopenable:
         readability = SourceReadability.UNPARSEABLE
-        disclosure = "; ".join(p.detail for p in problems if p.code in unopenable)[
-            :_DISCLOSURE_LIMIT
-        ]
+        disclosure = "; ".join(p.detail for p in unopenable)[:_DISCLOSURE_LIMIT]
     else:
         readability = SourceReadability.READABLE
         disclosure = None

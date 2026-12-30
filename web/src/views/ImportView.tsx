@@ -67,6 +67,22 @@ function toBase64(buffer: ArrayBuffer): string {
   return btoa(binary)
 }
 
+/** The SHA-256 digest of the chosen bytes, when Web Crypto is available. */
+function sha256Hex(buffer: ArrayBuffer): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle
+  if (subtle === undefined) return Promise.resolve(null)
+  return subtle.digest('SHA-256', buffer).then(
+    (digest) => {
+      let hex = ''
+      for (const byte of new Uint8Array(digest)) {
+        hex += byte.toString(16).padStart(2, '0')
+      }
+      return hex
+    },
+    () => null,
+  )
+}
+
 /** The Chinese word for one job state. */
 function jobStateWord(state: ImportJob['state']): string {
   return TEXT.import.jobState[state] ?? TEXT.import.jobState.failed
@@ -161,10 +177,20 @@ export function ImportView({
   const previewId = useId()
   const bridge = shellBridge()
 
-  const readContext = useCallback((filename?: string): Promise<ImportContext> => {
-    const query = filename === undefined ? '' : `?filename=${encodeURIComponent(filename)}`
-    return api.get<ImportContext>(`${API_PATHS.importContext}${query}`)
-  }, [])
+  const readContext = useCallback(
+    (filename?: string, contentSha256?: string | null): Promise<ImportContext> => {
+      const query = new URLSearchParams()
+      if (filename !== undefined) query.set('filename', filename)
+      if (contentSha256 !== undefined && contentSha256 !== null) {
+        query.set('content_sha256', contentSha256)
+      }
+      const suffix = query.toString()
+      return api.get<ImportContext>(
+        `${API_PATHS.importContext}${suffix === '' ? '' : `?${suffix}`}`,
+      )
+    },
+    [],
+  )
 
   useEffect(() => {
     let live = true
@@ -206,17 +232,22 @@ export function ImportView({
       setDiagnostic(null)
       setCopied(false)
       setPhase('preview')
-      void readContext(file.name).then(
-        (answer) => {
-          setContext(answer)
-          setContextError(null)
-          setProjectName(answer.project_name)
-        },
-        (failure: unknown) => {
-          setContextError(describeError(failure).message)
-          setProjectName(file.name.replace(/\.[^.]+$/, ''))
-        },
-      )
+      void file
+        .arrayBuffer()
+        .then((buffer) => sha256Hex(buffer))
+        .catch(() => null)
+        .then((hash) => readContext(file.name, hash))
+        .then(
+          (answer) => {
+            setContext(answer)
+            setContextError(null)
+            setProjectName(answer.project_name)
+          },
+          (failure: unknown) => {
+            setContextError(describeError(failure).message)
+            setProjectName(file.name.replace(/\.[^.]+$/, ''))
+          },
+        )
     },
     [readContext],
   )
@@ -377,6 +408,13 @@ export function ImportView({
               </dd>
             </div>
           </dl>
+          {context !== null &&
+          context.target_name !== '' &&
+          context.target_name !== selected.name ? (
+            <p className="import__notice import__notice--ok" role="status">
+              {TEXT.import.renamed(selected.name, context.target_name)}
+            </p>
+          ) : null}
           <div className="import__actions">
             <button
               className="button import__start-button"
@@ -424,6 +462,14 @@ export function ImportView({
               {TEXT.import.jobProject(job.project_id, job.version_id)}
               {' · '}
               {TEXT.import.jobCounts(job.comment_count ?? 0, job.opinion_count ?? 0)}
+            </p>
+          ) : null}
+          {job.state === 'succeeded' ? (
+            <p className="import__job-meta">{TEXT.import.jobSaved(job.target_path)}</p>
+          ) : null}
+          {job.state === 'succeeded' && job.target_name !== job.filename ? (
+            <p className="import__notice import__notice--ok" role="status">
+              {TEXT.import.renamed(job.filename, job.target_name)}
             </p>
           ) : null}
           {noticeOf(job) !== null ? (

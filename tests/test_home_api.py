@@ -136,6 +136,8 @@ def test_project_cards_carry_title_round_and_counts(
     # decided it.
     assert card["opinion_count"] == 1
     assert card["undecided_count"] == 1
+    assert card["latest_round_applied"] is False
+    assert card["source_unreadable"] is False
 
 
 def test_a_recorded_verdict_moves_the_undecided_count(
@@ -212,6 +214,131 @@ def test_project_cards_list_a_project_with_no_round(tmp_path: Path, env: StoreEn
     assert cards[0]["title_source"] == "none"
     assert cards[0]["opinion_count"] == 0
     assert cards[0]["undecided_count"] == 0
+    assert cards[0]["latest_round_applied"] is False
+    assert cards[0]["source_unreadable"] is False
+
+
+def test_project_cards_separate_unapplied_no_opinion_and_unreadable_rounds(
+    env: StoreEnv, tmp_path: Path
+) -> None:
+    """A clean zero-opinion round is not *applied*, and a broken source is unreadable.
+
+    The card carries the round's own apply state and whether its material
+    could be read, so the home can tell a fresh clean import from a round
+    whose opinions were all handled and from a file whose container was
+    unreadable.
+    """
+    from datetime import timedelta
+
+    from labcairn.application.material_ingestion import ingest_material
+    from labcairn.application.sources import list_sources
+    from labcairn.db.models import (
+        PaperProjectRow,
+        PaperVersionRow,
+        SourceRow,
+        VersionEdgeRow,
+    )
+
+    built = build_chain(env.store(), tmp_path / "workspace")
+    built.context.store.session.commit()
+    materials = tmp_path / "workspace" / "materials"
+    (materials / "not_a_docx_v2.docx").write_bytes(b"this is not a zip file at all")
+    ingest_material(built.context, now=MOMENT)
+    sources = {
+        view.source.relative_path.rsplit("/", 1)[-1]: view.source
+        for view in list_sources(built.context)
+    }
+    broken = sources["not_a_docx_v2.docx"]
+    session = built.context.store.session
+    session.add(
+        PaperProjectRow(
+            project_id="proj-broken",
+            workspace_id="ws-1",
+            subject_pseudonym="subject-broken",
+            consent_ref=None,
+            created_at=MOMENT,
+        )
+    )
+    session.add(
+        PaperVersionRow(
+            version_id="ver-broken",
+            project_id="proj-broken",
+            source_id=broken.source_id,
+            source_content_sha256=broken.content_sha256,
+            version_label_raw="not_a_docx_v2.docx",
+            stage_candidate="draft",
+            status="resolved",
+            created_at=MOMENT,
+        )
+    )
+    session.commit()
+
+    app = create_app(built.context, event_source=UnwiredEventSource())
+    with TestClient(app) as client:
+        token = client.get("/session").json()["token"]
+        cards = {
+            card["project_id"]: card
+            for card in client.get("/projects/cards", headers=_auth(token)).json()
+        }
+    clean = cards[built.project_id]
+    assert clean["opinion_count"] == 0
+    assert clean["undecided_count"] == 0
+    assert clean["latest_round_applied"] is False
+    assert clean["source_unreadable"] is False
+    assert cards["proj-broken"]["source_unreadable"] is True
+    assert cards["proj-broken"]["latest_round_applied"] is False
+
+    second_version = session.get(PaperVersionRow, built.second_version_id)
+    assert second_version is not None
+    session.add(
+        PaperVersionRow(
+            version_id="ver-output",
+            project_id=built.project_id,
+            source_id=built.second_source_id,
+            source_content_sha256=second_version.source_content_sha256,
+            version_label_raw="manuscript-output.docx",
+            stage_candidate="draft",
+            status="resolved",
+            created_at=MOMENT - timedelta(hours=1),
+        )
+    )
+    session.add(
+        VersionEdgeRow(
+            edge_id="edge-apply",
+            project_id=built.project_id,
+            parent_version_id=built.second_version_id,
+            child_version_id="ver-output",
+            source="human",
+            confidence=1.0,
+            evidence_spans=[{"kind": "revision", "text": "revised"}],
+            accepted_by="Dr. Chen",
+            accepted_at=MOMENT,
+            edge_version=1,
+            superseded_by=None,
+            created_at=MOMENT,
+        )
+    )
+    session.commit()
+    with TestClient(create_app(built.context, event_source=UnwiredEventSource())) as client:
+        token = client.get("/session").json()["token"]
+        cards = {
+            card["project_id"]: card
+            for card in client.get("/projects/cards", headers=_auth(token)).json()
+        }
+    assert cards[built.project_id]["latest_round_applied"] is True
+
+    source_row = session.scalar(select(SourceRow).where(SourceRow.source_id == broken.source_id))
+    assert source_row is not None
+    source_row.readability = "readable"
+    source_row.readability_disclosure = None
+    session.commit()
+    with TestClient(create_app(built.context, event_source=UnwiredEventSource())) as client:
+        token = client.get("/session").json()["token"]
+        cards = {
+            card["project_id"]: card
+            for card in client.get("/projects/cards", headers=_auth(token)).json()
+        }
+    assert cards["proj-broken"]["source_unreadable"] is True
 
 
 # --------------------------------------------------------------------------- #

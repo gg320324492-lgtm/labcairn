@@ -173,12 +173,82 @@ describe('the project cards', () => {
       TEXT.home.filter.review,
       TEXT.home.filter.applied,
       TEXT.home.filter.pending,
+      TEXT.home.filter.not_applied,
+      TEXT.home.filter.no_opinions,
+      TEXT.home.filter.unreadable,
     ])
 
     fireEvent.change(filter, { target: { value: 'pending' } })
     const pending = screen.getAllByRole('article')
     expect(pending).toHaveLength(1)
     expect(within(pending[0] as HTMLElement).getByText(TEXT.home.facts.none)).toBeInTheDocument()
+  })
+
+  it('tells an unapplied round, a round with no opinions and an unreadable source apart', async () => {
+    const fixtures = projectCardsFixture()
+    const base = fixtures[1]
+    if (base === undefined) throw new Error('the fixture has no second card')
+    fake.state.projectCards = [
+      { ...base, title: 'All opinions decided but not applied', latest_round_applied: false },
+      {
+        ...base,
+        project_id: 'proj-no-opinions',
+        title: 'A clean import with no comments',
+        latest_round: {
+          project_id: 'proj-no-opinions',
+          version_id: 'ver-no-opinions',
+          created_at: '2026-11-21T08:00:00+00:00',
+          skill_id: null,
+        },
+        latest_round_applied: false,
+        opinion_count: 0,
+        undecided_count: 0,
+      },
+      {
+        ...base,
+        project_id: 'proj-unreadable',
+        title: 'A broken word document',
+        latest_round: {
+          project_id: 'proj-unreadable',
+          version_id: 'ver-unreadable',
+          created_at: '2026-11-22T08:00:00+00:00',
+          skill_id: null,
+        },
+        latest_round_applied: false,
+        source_unreadable: true,
+        opinion_count: 0,
+        undecided_count: 0,
+      },
+    ]
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    const notApplied = await cardNamed('All opinions decided but not applied')
+    expect(within(notApplied).getByText(TEXT.home.filter.not_applied)).toBeInTheDocument()
+    expect(within(notApplied).getByText(TEXT.home.facts.all(9))).toBeInTheDocument()
+
+    const noOpinions = await cardNamed('A clean import with no comments')
+    expect(within(noOpinions).getByText(TEXT.home.filter.no_opinions)).toBeInTheDocument()
+    expect(within(noOpinions).getByText(TEXT.home.facts.noOpinions)).toBeInTheDocument()
+
+    const unreadable = await cardNamed('A broken word document')
+    expect(within(unreadable).getByText(TEXT.home.filter.unreadable)).toHaveClass(
+      'skills-chip--warn',
+    )
+    expect(within(unreadable).getByText(TEXT.home.facts.unreadable)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('combobox', { name: TEXT.home.filter.label }), {
+      target: { value: 'unreadable' },
+    })
+    const shown = screen.getAllByRole('article')
+    expect(shown).toHaveLength(1)
+    expect(
+      within(shown[0] as HTMLElement).getByText(TEXT.home.filter.unreadable),
+    ).toBeInTheDocument()
   })
 
   it('offer the three prompts, and a press hands its sentence over', async () => {

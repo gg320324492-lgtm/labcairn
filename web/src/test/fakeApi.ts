@@ -300,12 +300,20 @@ export interface FakeApiState {
   models: RegistryModel[]
   /** Where an import lands, as `GET /imports/context` answers. */
   importContext: ImportContext
+  /** File names already in the import's source root, so a same-named file is renamed. */
+  importExistingNames: string[]
   /** The import jobs the fake holds, newest first. */
   imports: ImportJob[]
   /** A refusal the next import POST answers with, when a test sets one. */
   importRefusal: (RefusalBody & { diagnostic_id?: string }) | null
   /** Whether the next import POST records a failed job instead of succeeding. */
   importFails: boolean
+  /** A specific failed job the next import POST records, when a test sets one. */
+  importFailure: {
+    readonly step: string
+    readonly error_code: string
+    readonly error_message: string
+  } | null
 }
 
 /** The task the fake service is bound to. */
@@ -659,6 +667,18 @@ export const SECOND_PROJECT_ID = 'proj-second-paper'
 export const THIRD_PROJECT_ID = 'proj-third-paper'
 
 /** Every paper project as the home's cards draw it, oldest first. */
+export function nextImportTargetName(filename: string, taken: readonly string[]): string {
+  if (!taken.includes(filename)) return filename
+  const dot = filename.lastIndexOf('.')
+  const stem = dot > 0 ? filename.slice(0, dot) : filename
+  const suffix = dot > 0 ? filename.slice(dot) : ''
+  for (let index = 2; index < 10_000; index += 1) {
+    const candidate = `${stem} (${index})${suffix}`
+    if (!taken.includes(candidate)) return candidate
+  }
+  return filename
+}
+
 export function projectCardsFixture(): ProjectCard[] {
   return [
     {
@@ -676,6 +696,8 @@ export function projectCardsFixture(): ProjectCard[] {
         created_at: '2026-11-23T08:00:00+00:00',
         skill_id: null,
       },
+      latest_round_applied: false,
+      source_unreadable: false,
       opinion_count: 14,
       undecided_count: 3,
     },
@@ -694,6 +716,8 @@ export function projectCardsFixture(): ProjectCard[] {
         created_at: '2026-11-20T08:00:00+00:00',
         skill_id: null,
       },
+      latest_round_applied: true,
+      source_unreadable: false,
       opinion_count: 9,
       undecided_count: 0,
     },
@@ -707,6 +731,8 @@ export function projectCardsFixture(): ProjectCard[] {
       title: 'A paper with no round yet',
       title_source: 'none',
       latest_round: null,
+      latest_round_applied: false,
+      source_unreadable: false,
       opinion_count: 0,
       undecided_count: 0,
     },
@@ -989,9 +1015,11 @@ export function initialState(): FakeApiState {
       remedy: null,
       diagnostic_id: null,
     },
+    importExistingNames: [],
     imports: [],
     importRefusal: null,
     importFails: false,
+    importFailure: null,
   }
 }
 
@@ -1597,10 +1625,11 @@ export class FakeApi {
         return jsonResponse(200, this.state.importContext)
       }
       const stem = filename.replace(/\.[^.]+$/, '')
+      const targetName = nextImportTargetName(filename, this.state.importExistingNames)
       return jsonResponse(200, {
         ...this.state.importContext,
-        target_name: filename,
-        target_path: `${this.state.importContext.source_root}/${filename}`,
+        target_name: targetName,
+        target_path: `${this.state.importContext.source_root}/${targetName}`,
         project_name: stem,
       })
     }
@@ -1638,24 +1667,31 @@ export class FakeApi {
       const index = this.state.imports.length + 1
       const suffix = index.toString(16).padStart(16, '0')
       const projectName = body.project_name ?? body.filename.replace(/\.[^.]+$/, '')
-      const failed = this.state.importFails
-      const steps = [
-        'copy',
-        'task',
-        'project',
-        'ingest',
-        'version',
-        'extract',
-        'locate',
-        'round',
-      ].map((name) => ({
+      const targetName = nextImportTargetName(body.filename, this.state.importExistingNames)
+      const failure =
+        this.state.importFailure ??
+        (this.state.importFails
+          ? {
+              step: 'project',
+              error_code: 'permission_denied',
+              error_message: 'the policy denied fs.write',
+            }
+          : null)
+      const order = ['copy', 'task', 'project', 'ingest', 'version', 'extract', 'locate', 'round']
+      const failedAt = failure === null ? -1 : order.indexOf(failure.step)
+      const steps = order.map((name, position) => ({
         name,
-        state: failed && name === 'project' ? ('failed' as const) : ('succeeded' as const),
-        detail: failed && name === 'project' ? 'the policy denied fs.write' : null,
-        error_code: failed && name === 'project' ? 'permission_denied' : null,
-        diagnostic_id: failed && name === 'project' ? 'diag-fake-import' : null,
-        started_at: '2026-12-12T09:00:00+00:00',
-        finished_at: '2026-12-12T09:00:00+00:00',
+        state:
+          failure === null || position < failedAt
+            ? ('succeeded' as const)
+            : position === failedAt
+              ? ('failed' as const)
+              : ('pending' as const),
+        detail: failure !== null && position === failedAt ? failure.error_message : null,
+        error_code: failure !== null && position === failedAt ? failure.error_code : null,
+        diagnostic_id: failure !== null && position === failedAt ? 'diag-fake-import' : null,
+        started_at: position <= failedAt || failure === null ? '2026-12-12T09:00:00+00:00' : null,
+        finished_at: failure === null || position <= failedAt ? '2026-12-12T09:00:00+00:00' : null,
       }))
       const job: ImportJob = {
         import_id: `imp-${suffix}`,
@@ -1666,28 +1702,32 @@ export class FakeApi {
         workspace_id: this.state.importContext.workspace_id,
         workspace_path: this.state.importContext.workspace_path,
         source_root: this.state.importContext.source_root,
-        target_name: body.filename,
-        target_path: `${this.state.importContext.source_root}/${body.filename}`,
+        target_name: targetName,
+        target_path: `${this.state.importContext.source_root}/${targetName}`,
         source_sha256: '0'.repeat(64),
-        state: failed ? 'failed' : 'succeeded',
+        state: failure !== null ? 'failed' : 'succeeded',
         steps,
         task_id: TASK_ID,
         source_id: 'src-0000000000000000',
         source_kind: body.filename.endsWith('.docx') ? 'docx' : 'markdown',
-        source_readability: 'readable',
+        source_readability: failure?.step === 'ingest' ? 'unparseable' : 'readable',
         comment_count: 0,
         opinion_count: 0,
         located_count: 0,
         uncertain_count: 0,
-        round_created_at: failed ? null : '2026-12-12T09:00:00+00:00',
-        notice: body.filename.endsWith('.docx') ? null : 'non_docx_no_comments',
-        error_code: failed ? 'permission_denied' : null,
-        error_message: failed ? 'the policy denied fs.write' : null,
-        diagnostic_id: failed ? 'diag-fake-import' : null,
+        round_created_at: failure !== null ? null : '2026-12-12T09:00:00+00:00',
+        notice:
+          failure !== null ? null : body.filename.endsWith('.docx') ? null : 'non_docx_no_comments',
+        error_code: failure?.error_code ?? null,
+        error_message: failure?.error_message ?? null,
+        diagnostic_id: failure !== null ? 'diag-fake-import' : null,
         created_at: '2026-12-12T09:00:00+00:00',
         updated_at: '2026-12-12T09:00:00+00:00',
       }
       this.state.imports = [job, ...this.state.imports]
+      if (failure === null && !this.state.importExistingNames.includes(targetName)) {
+        this.state.importExistingNames = [...this.state.importExistingNames, targetName]
+      }
       return jsonResponse(201, job)
     }
 

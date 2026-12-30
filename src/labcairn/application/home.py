@@ -68,6 +68,7 @@ from labcairn.application.trajectory import (
     ReviewRoundListed,
     list_paper_projects,
     list_review_rounds,
+    round_applied,
 )
 from labcairn.core.ids import new_id
 from labcairn.db.models import (
@@ -75,13 +76,16 @@ from labcairn.db.models import (
     ConversationModelRegistrationRow,
     ConversationRow,
     PaperProjectRow,
+    SourceProblemRow,
 )
-from labcairn.papers.chain import ChainRefusal
+from labcairn.material.ingest import problem_means_unreadable
+from labcairn.papers.chain import ChainRefusal, material_source
 from labcairn.providers.authorisation import PROVIDERS_FILE_NAME, read_authorisation_record
 from labcairn.providers.credentials import (
     DEFAULT_BASE_URLS,
     load_providers_config,
 )
+from labcairn.sources.source import SourceReadability
 
 #: The one kind of project the home lists today. The card carries a slot for a
 #: second kind rather than deciding that "project" means "paper" for ever.
@@ -134,6 +138,13 @@ class ProjectCard(Result):
     #: or :data:`TITLE_ABSENT`.
     title_source: str
     latest_round: ReviewRoundListed | None
+    #: Whether the newest round was closed by a human apply edge. False for a
+    #: round that is still unapplied and for a project with no round.
+    latest_round_applied: bool
+    #: Whether the newest round's material could not be read. Derived from the
+    #: source's readability and its recorded problems, so a legacy row whose
+    #: container was unreadable is not drawn as a clean empty manuscript.
+    source_unreadable: bool
     opinion_count: int
     undecided_count: int
 
@@ -352,6 +363,8 @@ def list_project_cards(
         title_source = TITLE_ABSENT
         opinion_count = 0
         undecided_count = 0
+        latest_round_applied = False
+        source_unreadable = False
         if round_ is not None:
             title, title_source = title_for_version(context, round_.version_id)
             opinions = read_review_opinions(
@@ -365,6 +378,12 @@ def list_project_cards(
                 for opinion in opinions
                 if opinion.decision is None or opinion.decision.verdict == _PENDING
             )
+            latest_round_applied = round_applied(
+                context,
+                project_id=round_.project_id,
+                version_id=round_.version_id,
+            )
+            source_unreadable = _source_unreadable(context, round_.version_id)
         cards.append(
             ProjectCard(
                 kind=PROJECT_KIND_PAPER,
@@ -376,11 +395,33 @@ def list_project_cards(
                 title=title,
                 title_source=title_source,
                 latest_round=round_,
+                latest_round_applied=latest_round_applied,
+                source_unreadable=source_unreadable,
                 opinion_count=opinion_count,
                 undecided_count=undecided_count,
             )
         )
     return tuple(cards)
+
+
+def _source_unreadable(context: ApplicationContext, version_id: str) -> bool:
+    """Whether the version's material could not be read.
+
+    The source's readability is the primary answer; the recorded problems are
+    checked too because a row written before the DOCX refusal was classified
+    still says ``readable`` while its problem list holds the unreadable
+    container. A refused styles or comments part is not unreadable here, as
+    the document's own text is still there.
+    """
+    source = material_source(context.store.session, version_id)
+    if source is None:
+        return True
+    if source.readability is not SourceReadability.READABLE:
+        return True
+    problems = context.store.session.scalars(
+        select(SourceProblemRow).where(SourceProblemRow.source_id == source.source_id)
+    ).all()
+    return any(problem_means_unreadable(problem.code, problem.detail) for problem in problems)
 
 
 # --------------------------------------------------------------------------- #

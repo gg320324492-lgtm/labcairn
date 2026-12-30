@@ -6,7 +6,9 @@ The section is byte-identical to the monolith's; the rig comes from
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -324,6 +326,84 @@ def test_task_create_refuses_when_the_material_could_not_all_be_read(workspace: 
     # The refusal says in its own words that material could not be read,
     # and not only which file could not be.
     assert "file(s) of the supplied material could not be read" in refusal["message"]
+
+
+def _docx_archive_without_document() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("hello.txt", "hello")
+    return buffer.getvalue()
+
+
+def test_task_create_refuses_wholly_unreadable_docx(workspace: Path) -> None:
+    """A docx that is not a Word document makes ``task create`` refuse."""
+    materials = workspace / "materials"
+    (materials / "not_a_docx_v2.docx").write_bytes(b"this is not a zip file at all")
+    (materials / "missing_document_part.docx").write_bytes(_docx_archive_without_document())
+    result = run_cli(
+        "--workspace",
+        str(workspace),
+        "task",
+        "create",
+        "--title",
+        "Unreadable docx",
+        "--objective",
+        "One.",
+        "--criterion",
+        "Done.",
+        "--json",
+    )
+    assert result.returncode == EXIT_REFUSED
+    refusal = result.json()
+    assert refusal["reason"] == "material_incomplete"
+    assert "not_a_docx_v2.docx" in refusal["message"]
+    assert "missing_document_part.docx" in refusal["message"]
+    assert "not a Word document" in refusal["message"]
+    assert "word/document.xml" in refusal["message"]
+
+
+def test_sources_inspect_reports_wholly_unreadable_docx(workspace: Path, task_id: str) -> None:
+    """``sources inspect`` reports the unreadable DOCX and its disclosure."""
+    materials = workspace / "materials"
+    (materials / "not_a_docx_v2.docx").write_bytes(b"this is not a zip file at all")
+    (materials / "missing_document_part.docx").write_bytes(_docx_archive_without_document())
+    ingested = run_cli(
+        "--workspace",
+        str(workspace),
+        "sources",
+        "ingest",
+        "--json",
+    )
+    assert ingested.returncode == 0, ingested.stderr
+    report = ingested.json()
+    assert report["unreadable"] == 2
+    by_path = {item["source"]["relative_path"]: item for item in report["files"]}
+    cases = {
+        "materials/not_a_docx_v2.docx": "not a Word document",
+        "materials/missing_document_part.docx": "word/document.xml",
+    }
+    for path, problem in cases.items():
+        source_id = by_path[path]["source"]["source_id"]
+        inspected = run_cli(
+            "--workspace",
+            str(workspace),
+            "sources",
+            "inspect",
+            "--source",
+            source_id,
+            "--json",
+        )
+        assert inspected.returncode == 0, inspected.stderr
+        view = inspected.json()
+        assert view["source"]["readability"] == "unparseable"
+        assert problem in view["source"]["readability_disclosure"]
+
+    one_id = by_path["materials/not_a_docx_v2.docx"]["source"]["source_id"]
+    human = run_cli("--workspace", str(workspace), "sources", "inspect", "--source", one_id)
+    assert human.returncode == 0, human.stderr
+    assert "unparseable" in human.stdout
+    assert "disclosure" in human.stdout
+    assert "not a Word document" in human.stdout
 
 
 def test_the_plan_option_reports_the_plan_and_not_the_state(workspace: Path, task_id: str) -> None:

@@ -61,6 +61,8 @@ describe('a successful import', () => {
                 created_at: '2026-12-30T00:00:00+00:00',
                 skill_id: null,
               },
+              latest_round_applied: false,
+              source_unreadable: false,
               opinion_count: 1,
               undecided_count: 1,
             },

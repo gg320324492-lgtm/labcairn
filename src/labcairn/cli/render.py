@@ -278,6 +278,8 @@ def render_source(model: SourceView) -> RenderableType:
     table.add_row("size", f"{source.size_bytes} bytes")
     table.add_row("sha256", source.content_sha256)
     table.add_row("readability", source.readability.value)
+    if source.readability_disclosure is not None:
+        table.add_row("disclosure", source.readability_disclosure)
     return Panel(table, title="source", expand=False)
 
 
