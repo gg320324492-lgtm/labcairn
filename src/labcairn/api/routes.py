@@ -2753,15 +2753,17 @@ def post_role_run(
 def get_import_context(
     context: Annotated[ApplicationContext, Depends(_context)],
     filename: str | None = Query(default=None),
+    content_sha256: str | None = Query(default=None),
 ) -> ImportContext:
     """Where an import will land, and whether the workspace is ready for it.
 
     The screen reads this before a file is chosen so it can show the
     workspace path, the source root, the target path and the project name,
     and so a missing or uninitialised workspace is answered with a remedy
-    rather than a refusal with no detail.
+    rather than a refusal with no detail. The optional digest lets the
+    preview name the same free file the copy step will choose.
     """
-    return import_context(context, filename=filename)
+    return import_context(context, filename=filename, content_sha256=content_sha256)
 
 
 @router.get("/imports", response_model=ImportList, tags=["import"])

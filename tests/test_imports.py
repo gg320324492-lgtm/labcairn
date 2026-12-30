@@ -134,6 +134,20 @@ def _docx_with_comment() -> bytes:
     return buffer.getvalue()
 
 
+def _docx_without_document_part() -> bytes:
+    """A zip that is not a Word document: it has no ``word/document.xml``."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("hello.txt", "hello")
+    return buffer.getvalue()
+
+
+_BAD_DOCX_CASES = (
+    pytest.param(b"this is not a zip file at all", "not a Word document", id="not-a-zip"),
+    pytest.param(_docx_without_document_part(), "word/document.xml", id="missing-document-part"),
+)
+
+
 def test_import_markdown_runs_every_step_and_lists_the_round(
     env: StoreEnv, workspace_root: Path
 ) -> None:
@@ -246,6 +260,76 @@ def test_import_docx_extracts_and_locates_its_comments(env: StoreEnv, workspace_
         assert job["opinion_count"] == 1
         assert job["notice"] in {None, "no_comments"}
         assert job["round_created_at"] is not None
+
+
+@pytest.mark.parametrize(("content", "problem"), _BAD_DOCX_CASES)
+def test_import_refuses_a_wholly_unreadable_docx(
+    env: StoreEnv, workspace_root: Path, content: bytes, problem: str
+) -> None:
+    context = _make_context(env, workspace_root)
+    with TestClient(create_app(context)) as client:
+        response = client.post(
+            "/imports",
+            json=_payload("not_a_docx_v2.docx", content),
+            headers=_auth(client),
+        )
+        assert response.status_code == 201, response.text
+        job = response.json()
+        assert job["state"] == "failed"
+        assert job["error_code"] == "import_ingest_failed"
+        assert job["diagnostic_id"].startswith("diag-")
+        assert problem in job["error_message"]
+        assert job["comment_count"] == 0
+        assert job["opinion_count"] == 0
+        assert job["round_created_at"] is None
+        assert job["notice"] is None
+        steps = {step["name"]: step for step in job["steps"]}
+        assert steps["copy"]["state"] == "succeeded"
+        assert steps["task"]["state"] == "succeeded"
+        assert steps["project"]["state"] == "succeeded"
+        assert steps["ingest"]["state"] == "failed"
+        assert steps["ingest"]["error_code"] == "import_ingest_failed"
+        assert steps["ingest"]["diagnostic_id"] == job["diagnostic_id"]
+        assert steps["version"]["state"] == "pending"
+        assert client.get("/review/rounds", headers=_auth(client)).json() == []
+
+
+def test_same_named_import_preview_and_job_name_the_saved_file(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    context = _make_context(env, workspace_root)
+    materials = workspace_root / "materials"
+    original = b"existing bytes"
+    (materials / "benchmark.md").write_bytes(original)
+    content = b"# New\n\nDifferent bytes.\n"
+    with TestClient(create_app(context)) as client:
+        preview = client.get("/imports/context", params={"filename": "benchmark.md"})
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["target_name"] == "benchmark (2).md"
+        assert preview.json()["target_path"].endswith("benchmark (2).md")
+
+        same = client.get(
+            "/imports/context",
+            params={
+                "filename": "benchmark.md",
+                "content_sha256": hashlib.sha256(original).hexdigest(),
+            },
+        )
+        assert same.json()["target_name"] == "benchmark.md"
+
+        response = client.post(
+            "/imports",
+            json=_payload("benchmark.md", content),
+            headers=_auth(client),
+        )
+        assert response.status_code == 201, response.text
+        job = response.json()
+        assert job["state"] == "succeeded", job
+        assert job["filename"] == "benchmark.md"
+        assert job["target_name"] == "benchmark (2).md"
+        assert job["target_path"].endswith("benchmark (2).md")
+    assert (materials / "benchmark.md").read_bytes() == original
+    assert (materials / "benchmark (2).md").read_bytes() == content
 
 
 def test_imported_markdown_is_read_into_the_review_desk_with_a_gap_notice(
@@ -524,6 +608,97 @@ def test_cli_import_runs_the_same_chain(tmp_path: Path) -> None:
     assert job["state"] == "succeeded"
     assert job["notice"] == "non_docx_no_comments"
     assert (root / "materials" / "benchmark.md").is_file()
+
+
+def test_cli_import_selects_the_task_it_created(tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from labcairn.cli import app
+    from labcairn.cli.workspace import locate, read_config
+
+    runner = CliRunner()
+    root = tmp_path / "workspace"
+    assert runner.invoke(app, ["--workspace", str(root), "init"]).exit_code == 0
+    created = runner.invoke(
+        app,
+        [
+            "--workspace",
+            str(root),
+            "task",
+            "create",
+            "--title",
+            "Old task",
+            "--objective",
+            "Import a manuscript.",
+            "--criterion",
+            "The round is listed.",
+            "--json",
+        ],
+    )
+    assert created.exit_code == 0, created.output
+    old_task_id = json.loads(created.stdout)["task_id"]
+    source = tmp_path / "benchmark.md"
+    source.write_text("# CLI\n\nParagraph.\n", encoding="utf-8")
+    imported = runner.invoke(
+        app,
+        ["--workspace", str(root), "import", str(source), "--json"],
+    )
+    assert imported.exit_code == 0, imported.output
+    job = json.loads(imported.stdout)
+    assert job["task_id"] != old_task_id
+    assert read_config(locate(root)).current_task == job["task_id"]
+    status = runner.invoke(
+        app,
+        ["--workspace", str(root), "task", "status", "--json"],
+    )
+    assert status.exit_code == 0, status.output
+    assert json.loads(status.stdout)["task"]["task_id"] == job["task_id"]
+
+
+@pytest.mark.parametrize(("content", "problem"), _BAD_DOCX_CASES)
+def test_cli_import_refuses_a_wholly_unreadable_docx(
+    tmp_path: Path, content: bytes, problem: str
+) -> None:
+    from typer.testing import CliRunner
+
+    from labcairn.cli import app
+    from labcairn.cli.commands import EXIT_REFUSED
+
+    runner = CliRunner()
+    root = tmp_path / "workspace"
+    assert runner.invoke(app, ["--workspace", str(root), "init"]).exit_code == 0
+    created = runner.invoke(
+        app,
+        [
+            "--workspace",
+            str(root),
+            "task",
+            "create",
+            "--title",
+            "Import task",
+            "--objective",
+            "Import a manuscript.",
+            "--criterion",
+            "The round is listed.",
+            "--json",
+        ],
+    )
+    assert created.exit_code == 0, created.output
+    source = tmp_path / "not_a_docx_v2.docx"
+    source.write_bytes(content)
+    imported = runner.invoke(
+        app,
+        ["--workspace", str(root), "import", str(source), "--json"],
+    )
+    assert imported.exit_code == EXIT_REFUSED, imported.output
+    refusal = json.loads(imported.stdout)
+    assert refusal["reason"] == "import_ingest_failed"
+    assert problem in refusal["message"]
+    jobs = list((root / ".labcairn" / "imports").glob("imp-*.json"))
+    assert len(jobs) == 1
+    job = json.loads(jobs[0].read_text(encoding="utf-8"))
+    assert job["state"] == "failed"
+    assert job["target_name"] == "not_a_docx_v2.docx"
 
 
 def test_hosted_import_writes_only_the_organizations_workspace(

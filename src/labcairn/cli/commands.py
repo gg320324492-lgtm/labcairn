@@ -1267,6 +1267,7 @@ def task_create(
     )
     from labcairn.db import TaskStore, create_db_engine, create_session_factory, session_scope
     from labcairn.runtime.lifecycle import TaskGoal
+    from labcairn.sources.source import SourceReadability
 
     options = _options(ctx)
     location = locate(options.workspace)
@@ -1300,7 +1301,9 @@ def task_create(
             model = read_task_state(context).task
 
         write_config(location, config.model_copy(update={"current_task": str(task_id)}))
-        if ingested.failures:
+        if ingested.failures or any(
+            item.source.readability is SourceReadability.UNPARSEABLE for item in ingested.files
+        ):
             _refuse(
                 CLI_REFUSAL_MATERIAL_INCOMPLETE,
                 _the_unreadable_material(ingested, task_id=task_id),
@@ -1320,11 +1323,22 @@ def _the_unreadable_material(ingested: MaterialIngested, *, task_id: TaskId) -> 
     nobody can act on is the same as no reason. The task is named too: it
     exists, and it holds the material that could be read.
     """
-    listed = "; ".join(
-        f"{failure.relative_path} ({failure.reason})" for failure in ingested.failures
+    from labcairn.sources.source import SourceReadability
+
+    unreadable: list[tuple[str, str]] = [
+        (failure.relative_path, failure.reason) for failure in ingested.failures
+    ]
+    unreadable.extend(
+        (
+            item.source.relative_path,
+            item.source.readability_disclosure or item.source.readability.value,
+        )
+        for item in ingested.files
+        if item.source.readability is SourceReadability.UNPARSEABLE
     )
+    listed = "; ".join(f"{path} ({reason})" for path, reason in unreadable)
     return (
-        f"{len(ingested.failures)} file(s) of the supplied material could not be read, "
+        f"{len(unreadable)} file(s) of the supplied material could not be read, "
         f"so the task {task_id} holds only the material that could: {listed}. "
         "A task that quietly holds less than the material it was given is a task "
         "nobody can check a claim against."
@@ -2889,10 +2903,16 @@ def import_manuscript(
     ``.labcairn/imports`` so a retry resumes rather than starting over. This
     is the continue path for a person who has no desktop shell: the import
     screen names this command beside the browser upload.
+
+    **The new task becomes the workspace's current task.** Without ``--task``
+    the import creates a task of its own; the selection moves to it so the
+    next ``labcairn task status`` reads the imported manuscript rather than
+    the task that was current before. A failed job is refused with the job's
+    own reason and message instead of being printed as a success.
     """
     from labcairn.application import load_import_file, run_import
     from labcairn.cli.emit import emit_model
-    from labcairn.cli.workspace import application_context, locate
+    from labcairn.cli.workspace import application_context, locate, write_config
 
     options = _options(ctx)
     location = locate(options.workspace)
@@ -2908,10 +2928,19 @@ def import_manuscript(
                 project_name=project_name,
                 task_id=str(task_id) if task is not None else None,
             )
+        if task is None and job.task_id is not None:
+            write_config(location, config.model_copy(update={"current_task": job.task_id}))
+        if job.state == "failed":
+            _refuse(
+                job.error_code or "import_ingest_failed",
+                job.error_message or "the import failed.",
+                as_json=as_json,
+            )
     if as_json:
         emit_model(job)
     else:
         _console().print(f"{job.state}: {job.project_id} / {job.version_id}")
+        _console().print(f"  saved: {job.target_path}")
         for step in job.steps:
             detail = f" ({step.detail})" if step.detail else ""
             _console().print(f"  {step.name}: {step.state}{detail}")

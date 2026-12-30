@@ -294,7 +294,25 @@ def review_round_address(
     # The human source and the operator's acceptance are what separate it
     # from a proposal edge; a proposal an operator has not accepted is not an
     # apply.
-    applied = (
+    applied = round_applied(context, project_id=project_id, version_id=version_id)
+    return ReviewRoundCurrent(
+        project_id=project_id,
+        version_id=version_id,
+        source_root_id=root_id,
+        source_key=source_key,
+        applied=applied,
+        skill_id=read_round_skill_ids(context).get((project_id, version_id)),
+    )
+
+
+def round_applied(context: ApplicationContext, *, project_id: str, version_id: str) -> bool:
+    """Whether *version_id* has been closed by a human apply edge.
+
+    The edge's parent is the round's input version, so its existence is the
+    round-scoped answer; a proposal edge or an earlier round's apply does not
+    count.
+    """
+    return (
         context.store.session.execute(
             select(VersionEdgeRow.edge_id)
             .where(
@@ -305,14 +323,6 @@ def review_round_address(
             .limit(1)
         ).first()
         is not None
-    )
-    return ReviewRoundCurrent(
-        project_id=project_id,
-        version_id=version_id,
-        source_root_id=root_id,
-        source_key=source_key,
-        applied=applied,
-        skill_id=read_round_skill_ids(context).get((project_id, version_id)),
     )
 
 

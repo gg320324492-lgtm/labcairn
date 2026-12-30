@@ -63,6 +63,7 @@ from labcairn.papers.feedback import record_feedback
 from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.capabilities import MAX_SOURCE_READ_BYTES
 from labcairn.security.permissions import Grant
+from labcairn.sources.source import SourceReadability
 from labcairn.workspace.roots import Workspace
 
 #: The extensions the import accepts, matching the desktop shell's own list.
@@ -390,7 +391,12 @@ def load_import_file(path: Path) -> tuple[str, bytes]:
         ) from error
 
 
-def import_context(context: ApplicationContext, *, filename: str | None = None) -> ImportContext:
+def import_context(
+    context: ApplicationContext,
+    *,
+    filename: str | None = None,
+    content_sha256: str | None = None,
+) -> ImportContext:
     """What the import screen shows before a file is chosen.
 
     The workspace path, the source root the file will land in, the target path
@@ -398,6 +404,13 @@ def import_context(context: ApplicationContext, *, filename: str | None = None) 
     screen shows where the bytes will actually go rather than a path the
     browser guessed. When the workspace is missing or not initialised the
     answer says so and names the remedy instead of refusing with no detail.
+
+    **The target name is the one the import will use.** A same-named file is
+    never overwritten, so the preview asks the same uniqueness rule the copy
+    step applies. When the caller sends the file's digest the preview can
+    also tell a re-upload of the same bytes from a different file with the
+    same name; without one it still names the next free file when a name is
+    already taken.
     """
     selected_root = context.workspace.selected_root
     workspace_exists = selected_root.is_dir()
@@ -415,7 +428,11 @@ def import_context(context: ApplicationContext, *, filename: str | None = None) 
     elif not configured:
         remedy = "workspace_not_initialised"
     clean = _clean_filename(filename) if filename else ""
-    target_name = clean if clean else ""
+    target_name = (
+        _unique_target_name(source_root, clean, content_sha256 or "")
+        if clean and clean not in {".", ".."}
+        else clean
+    )
     target_path = str(source_root / target_name) if target_name else str(source_root)
     project_name = PurePosixPath(clean).stem if clean else "New project"
     return ImportContext(
@@ -692,6 +709,12 @@ def _run_step(
                 f"the file {relative!r} could not be ingested: {reason}",
             )
         source = found.source
+        if source.readability is SourceReadability.UNPARSEABLE:
+            reason = source.readability_disclosure or source.readability.value
+            raise ApplicationRefusedError(
+                ApplicationRefusal.IMPORT_INGEST_FAILED,
+                f"the file {relative!r} could not be read as a manuscript: {reason}",
+            )
         detail = f"ingested {source.source_id} ({source.kind.value})"
         return (
             _with_step(job, step_name, state="succeeded", moment=stamp, detail=detail).model_copy(

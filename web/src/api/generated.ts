@@ -747,6 +747,8 @@ export type ProjectCard = {
   title: string | null
   title_source: string
   latest_round: ReviewRoundListed | null
+  latest_round_applied: boolean
+  source_unreadable: boolean
   opinion_count: number
   undecided_count: number
 }

@@ -207,6 +207,7 @@ export const TEXT = {
     jobProject: (project: string, version: string): string => `项目 ${project} · 版本 ${version}`,
     jobCounts: (comments: number, opinions: number): string =>
       `批注 ${comments} 条 · 意见 ${opinions} 条`,
+    jobSaved: (path: string): string => `保存位置：${path}`,
     notices: {
       non_docx_no_comments: '这种格式没有 Word 批注，审阅台会显示正文并说明缺口。',
       source_unreadable: '文件无法读取，审阅台不会显示正文。',
@@ -802,6 +803,9 @@ export const TEXT = {
       review: '审阅中',
       applied: '已应用',
       pending: '待导入',
+      not_applied: '待应用',
+      no_opinions: '无批注',
+      unreadable: '无法读取',
     },
     paper: '论文',
     facts: {
@@ -809,6 +813,8 @@ export const TEXT = {
       all: (count: number): string => `${count} 条意见 · 已全部处理`,
       waiting: (count: number, undecided: number): string =>
         `${count} 条意见 · ${undecided} 条待处理`,
+      noOpinions: '0 条意见 · 没有批注',
+      unreadable: '文件无法读取 · 没有可显示的正文',
     },
     recorded: (version: string, day: string): string => `${version} · ${day} 记录`,
     created: (day: string): string => `${day} 创建`,

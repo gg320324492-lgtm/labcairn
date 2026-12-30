@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
@@ -163,6 +163,30 @@ describe('a finished import', () => {
     expect(screen.getByText('diag-fake-import')).toBeInTheDocument()
   })
 
+  it('does not report an unreadable docx as an import that succeeded', async () => {
+    fake.state.importFailure = {
+      step: 'ingest',
+      error_code: 'import_ingest_failed',
+      error_message: 'the file is not a Word document this reader can open',
+    }
+    render(<ImportView />)
+    await contextReady()
+    choose('not_a_docx_v2.docx')
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+
+    expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        `${TEXT.import.jobFailed}the file is not a Word document this reader can open`,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(TEXT.import.jobSucceeded('not_a_docx_v2'))).toBeNull()
+    expect(screen.queryByText(TEXT.import.notices.no_comments)).toBeNull()
+  })
+
   it('says so when the call fails instead of answering', async () => {
     fake.state.importRefusal = {
       reason: 'internal_error',
@@ -221,18 +245,30 @@ describe('a finished import', () => {
   })
 
   it('says a same-named file was not overwritten, and under which name', async () => {
+    fake.state.importExistingNames = ['benchmark.md']
     render(<ImportView />)
     await contextReady()
     choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
+    expect(await screen.findByText('C:/workspace/materials/benchmark (2).md')).toBeInTheDocument()
+    expect(
+      screen.getByText(TEXT.import.renamed('benchmark.md', 'benchmark (2).md')),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
     expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
     expect(
       screen.getByText((content) =>
         content.includes(TEXT.import.jobProject('proj-0000000000000001', 'ver-0000000000000001')),
       ),
+    ).toBeInTheDocument()
+    const job = screen.getByRole('region', { name: TEXT.import.jobTitle })
+    expect(
+      within(job).getByText(TEXT.import.jobSaved('C:/workspace/materials/benchmark (2).md')),
+    ).toBeInTheDocument()
+    expect(
+      within(job).getByText(TEXT.import.renamed('benchmark.md', 'benchmark (2).md')),
     ).toBeInTheDocument()
   })
 

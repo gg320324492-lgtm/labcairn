@@ -14,9 +14,11 @@
  * opinion count, the undecided count and the round's version and date are
  * printed as the service sent them.
  *
- * **The state is read from the counts, because the card carries no state of
- * its own.** No round is *pending import*; a round with opinions still
- * undecided is *in review*; a round with none left undecided is *applied*.
+ * **The state is read from the round's own facts.** No round is *pending
+ * import*; an unreadable source is *unreadable*; an applied round is
+ * *applied*; a round with opinions still undecided is *in review*; a readable
+ * round with no opinions is *no opinions*; and a round whose opinions are all
+ * decided but which has not been applied is *not applied*.
  *
  * **The filter is a real control.** The prototype draws a chip beside the
  * heading that says *all*; a control that looked like one and did nothing
@@ -43,18 +45,30 @@ import { cx } from './classNames'
 import { TEXT } from './strings'
 
 /** The state a card shows, as the filter names it. */
-type ProjectState = 'review' | 'applied' | 'pending'
+type ProjectState = 'review' | 'applied' | 'pending' | 'not_applied' | 'no_opinions' | 'unreadable'
 
 /** The states the filter offers, the first being every card. */
-const FILTERS = ['all', 'review', 'applied', 'pending'] as const
+const FILTERS = [
+  'all',
+  'review',
+  'applied',
+  'pending',
+  'not_applied',
+  'no_opinions',
+  'unreadable',
+] as const
 
 /** The prompts, in the prototype's order. */
 const PROMPTS = ['summarise', 'undecided', 'draft'] as const
 
-/** Where a project stands, read from its card's own counts. */
+/** Where a project stands, read from its round's own facts. */
 function stateOf(card: ProjectCard): ProjectState {
   if (card.latest_round === null) return 'pending'
-  return card.undecided_count > 0 ? 'review' : 'applied'
+  if (card.source_unreadable) return 'unreadable'
+  if (card.latest_round_applied) return 'applied'
+  if (card.undecided_count > 0) return 'review'
+  if (card.opinion_count === 0) return 'no_opinions'
+  return 'not_applied'
 }
 
 /** The day of a time the service sent, in the service's own spelling. */
@@ -85,6 +99,7 @@ function ProjectView({
             'home-project__state',
             state === 'review' && 'skills-chip--accent',
             state === 'applied' && 'skills-chip--ok',
+            state === 'unreadable' && 'skills-chip--warn',
           )}
         >
           {TEXT.home.filter[state]}
@@ -94,9 +109,13 @@ function ProjectView({
       <p className="home-project__facts">
         {latest === null
           ? TEXT.home.facts.none
-          : card.undecided_count === 0
-            ? TEXT.home.facts.all(card.opinion_count)
-            : TEXT.home.facts.waiting(card.opinion_count, card.undecided_count)}
+          : card.source_unreadable
+            ? TEXT.home.facts.unreadable
+            : card.opinion_count === 0
+              ? TEXT.home.facts.noOpinions
+              : card.undecided_count === 0
+                ? TEXT.home.facts.all(card.opinion_count)
+                : TEXT.home.facts.waiting(card.opinion_count, card.undecided_count)}
       </p>
       <p className="home-project__meta">
         {latest === null
