@@ -395,11 +395,11 @@ jobs:
   # =========================================================================
   # The dependency closure's licences.
   #
-  # On both platforms, because the closure is platform-dependent: 167
-  # distributions install on Linux and 168 on Windows, and the four that
-  # differ are exactly the ones a single-platform audit would never read.
-  # One distribution — httpx2-jsfetch — installs on no supported platform at
-  # all, and its licence is recorded in NOTICE instead.
+  # On both platforms: after the owner-approved W4-C2 trim the closure
+  # resolves 68 distributions on each of Linux, macOS and Windows, and one —
+  # httpx2-jsfetch — installs on no supported platform at all, so its licence
+  # is recorded in NOTICE instead. The matrix keeps both legs because a future
+  # platform-conditional pin must be read on the platform that installs it.
   #
   # The job's name carries the matrix leg. Two jobs sharing a name are ONE
   # check as far as branch protection is concerned, so the platform has to be
@@ -498,9 +498,9 @@ jobs:
           # --- carry it. A new one fails the release until a person reads it
           # --- and adds it here, with the reason.
           CONDITIONAL = {
-              # MPL 2.0 is file-level copyleft. Neither of these is modified
-              # by LabCairn and neither is redistributed by it.
-              "MPL-2.0": {"certifi", "tqdm"},
+              # MPL 2.0 is file-level copyleft. certifi is not modified by
+              # LabCairn and is not redistributed by it.
+              "MPL-2.0": {"certifi"},
           }
 
           CLASSIFIER_LABELS = {

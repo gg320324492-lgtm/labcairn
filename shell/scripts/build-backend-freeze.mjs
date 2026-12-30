@@ -109,6 +109,29 @@ const args = [
   'labcairn',
   '--distpath',
   OUTPUT_DIR,
+  // mypy is a development tool, not a runtime dependency; if it is present in
+  // the build virtualenv, keep it out of the frozen tree (owner-approved W4-C2
+  // trim, 2026-12-30). The frozen product never imports it.
+  '--exclude-module',
+  'mypy',
+  // The renderer saves SVG figures through matplotlib's SVG canvas, which is
+  // imported dynamically when a figure is written. The matplotlib hook's
+  // automatic backend discovery sees the renderer's `matplotlib.use("Agg")`
+  // call and collects only Agg, so the SVG backend is named here; without it
+  // `task figure` with an SVG recipe fails in the frozen build.
+  '--hidden-import',
+  'matplotlib.backends.backend_svg',
+  // pydantic-ai reads its own version from the installed distribution's
+  // metadata at import time. PyInstaller does not collect that metadata by
+  // default, and without it importing pydantic_ai raises PackageNotFoundError
+  // inside the frozen bundle, which the provider probe reports only as an
+  // unavailable reading.
+  '--copy-metadata',
+  'pydantic_ai_slim',
+  // genai_prices, imported by pydantic_ai's messages/usage modules, reads its
+  // own distribution metadata the same way and needs it in the bundle too.
+  '--copy-metadata',
+  'genai_prices',
   '--workpath',
   path.join(workDir, 'work'),
   '--specpath',

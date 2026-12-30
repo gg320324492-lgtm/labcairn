@@ -62,7 +62,7 @@ const WEB_MANIFEST = fs.readFileSync(path.join(REPO, 'web', 'package.json'), 'ut
  * row that says "no copyleft" would be a phrasing change, not a wider claim.
  */
 const SURFACES = {
-  'python dependency closure': ['MPL-2.0', 'LGPL'],
+  'python dependency closure': ['MPL-2.0', 'GPL-3.0'],
   'shell npm tree': ['none'],
   'installer-distributed binaries': ['LGPL-2.1'],
   'web npm tree': ['MPL-2.0', 'CC-BY-4.0'],
@@ -124,7 +124,7 @@ export function noticeSubsection(noticeText, heading) {
  *
  * The row is read by splitting on runs of two or more spaces, because the
  * table pads every column to its widest cell and the copyleft cell carries
- * single spaces inside it (`MPL-2.0, LGPL, GPL-3.0`). A reader that split on
+ * single spaces inside it (`MPL-2.0, GPL-3.0`). A reader that split on
  * single spaces would cut that cell into three.
  */
 export function scopeRows(noticeText) {
@@ -298,7 +298,7 @@ export function copyleftColumnProblems(noticeText) {
   const python = rows.find((row) => row.surface === 'python dependency closure')
   if (python && python.copyleft === 'none') {
     problems.push(
-      '§0.1\'s python row says none; §2.3 records MPL-2.0 and an LGPL notice in the closure',
+      '§0.1\'s python row says none; §2.3 records MPL-2.0 and GPL-3.0 in the closure',
     )
   }
   for (const [surface, terms] of Object.entries(SURFACES)) {
