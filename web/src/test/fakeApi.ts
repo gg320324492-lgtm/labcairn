@@ -2425,6 +2425,13 @@ export class FakeApi {
             'had not spent remain granted.',
         })
       }
+      this.reviewCurrentRound = {
+        ...this.reviewCurrentRound,
+        applied: true,
+        applied_output_version_id: 'ver-applied-05',
+        applied_dossier_artifact_id: '0193f0a1-0000-7000-8000-00000000d001',
+        applied_count: 1,
+      }
       return jsonResponse(200, {
         project_id: 'proj-lc-p4-cap',
         input_version_id: 'ver-baseline-04',

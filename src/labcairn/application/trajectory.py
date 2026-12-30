@@ -9,6 +9,7 @@ home workbench and the review desk and stayed.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Final
@@ -136,6 +137,12 @@ class ReviewRoundCurrent(Result):
     #: The Skills library's selection for this round, as in
     #: :class:`ReviewRoundListed`.
     skill_id: str | None
+    #: The version the round's apply published, when it has been applied.
+    applied_output_version_id: str | None = None
+    #: The dossier manifest the round's apply wrote, when it can be read.
+    applied_dossier_artifact_id: str | None = None
+    #: How many suggestions the apply wrote, when the dossier can be read.
+    applied_count: int | None = None
 
 
 def list_paper_projects(
@@ -294,15 +301,77 @@ def review_round_address(
     # The human source and the operator's acceptance are what separate it
     # from a proposal edge; a proposal an operator has not accepted is not an
     # apply.
-    applied = round_applied(context, project_id=project_id, version_id=version_id)
+    output_version_id, dossier_artifact_id, applied_count = _applied_round_details(
+        context, project_id=project_id, version_id=version_id
+    )
     return ReviewRoundCurrent(
         project_id=project_id,
         version_id=version_id,
         source_root_id=root_id,
         source_key=source_key,
-        applied=applied,
+        applied=output_version_id is not None,
         skill_id=read_round_skill_ids(context).get((project_id, version_id)),
+        applied_output_version_id=output_version_id,
+        applied_dossier_artifact_id=dossier_artifact_id,
+        applied_count=applied_count,
     )
+
+
+def _applied_round_details(
+    context: ApplicationContext, *, project_id: str, version_id: str
+) -> tuple[str | None, str | None, int | None]:
+    """The output version, dossier and applied count of a closed round.
+
+    **The edge is the round's own applied fact; the dossier is the manifest
+    that binds its deliverables.** The manifest is read through the same
+    artefact door as the export and quality reads, and the newest human edge
+    wins if a round was applied more than once, so the applied screen loads
+    the files of the latest closed binding. A manifest that cannot be read
+    leaves its two fields unset without hiding the applied state itself.
+    """
+    edge = context.store.session.scalars(
+        select(VersionEdgeRow)
+        .where(
+            VersionEdgeRow.project_id == project_id,
+            VersionEdgeRow.parent_version_id == version_id,
+            VersionEdgeRow.source == EdgeSource.HUMAN.value,
+        )
+        .order_by(VersionEdgeRow.created_at.desc(), VersionEdgeRow.edge_id.desc())
+        .limit(1)
+    ).first()
+    if edge is None:
+        return None, None, None
+    try:
+        from labcairn.application.artifacts import list_artifacts, read_artifact
+        from labcairn.reports.receipt import ArtifactKind
+
+        artifacts = list_artifacts(context)
+    except ApplicationRefusedError:
+        return edge.child_version_id, None, None
+    for view in reversed(artifacts):
+        receipt = view.receipt
+        if receipt.kind != ArtifactKind.MANIFEST:
+            continue
+        try:
+            content = read_artifact(context, receipt.receipt_id)
+        except ApplicationRefusedError:
+            continue
+        try:
+            payload = json.loads(content.content.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        if (
+            payload.get("project_id") != project_id
+            or payload.get("input_version_id") != version_id
+            or payload.get("edge_id") != edge.edge_id
+        ):
+            continue
+        responses = payload.get("responses")
+        count = len(responses) if isinstance(responses, list) else None
+        return edge.child_version_id, receipt.receipt_id, count
+    return edge.child_version_id, None, None
 
 
 def round_applied(context: ApplicationContext, *, project_id: str, version_id: str) -> bool:

@@ -181,6 +181,11 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
   const [inviteCode, setInviteCode] = useState('')
   const [remembered, setRemembered] = useState('')
   const [returning, setReturning] = useState(false)
+  // The full account identifier is only known when this tab typed it; the
+  // service masks it in every response. It is kept in memory, beside the id
+  // it belongs to, so a returning sign-in submits the real identifier and a
+  // masked display value is never sent as one.
+  const [rememberedAccountId, setRememberedAccountId] = useState<string | null>(null)
   const [signInNotice, setSignInNotice] = useState<NoticeData | null>(null)
   const [expired, setExpired] = useState<Expired>('no')
   const [expiredReason, setExpiredReason] = useState<string | null>(null)
@@ -374,27 +379,39 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
     document.title = surface === null ? pageTitle.current : `${surface} · ${BRAND}`
   }, [booting, account, view, accountRoute])
 
-  const signedIn = useCallback((next: Account) => {
-    // A new account may be a different organization; the service token and
-    // the session path are read again for it rather than reused.
-    forgetSessionToken()
-    accountRef.current = next
-    setAccount(next)
-    setExpired('no')
-    setExpiredReason(null)
-    setMinutes(null)
-    setSignInNotice(null)
-    setReturning(false)
-    setRemembered(next.destination)
-    setView('signin')
-    setInvite(null)
-    setInviteFirst(false)
-    setInviteCode('')
-    if (workbenchHash(window.location.hash) === null) window.location.hash = lastScreen.current
-  }, [])
+  const signedIn = useCallback(
+    (next: Account, destination?: string) => {
+      // A new account may be a different organization; the service token and
+      // the session path are read again for it rather than reused.
+      forgetSessionToken()
+      accountRef.current = next
+      setAccount(next)
+      setExpired('no')
+      setExpiredReason(null)
+      setMinutes(null)
+      setSignInNotice(null)
+      setReturning(false)
+      const typed = destination?.trim() ?? ''
+      if (typed !== '') {
+        setRememberedAccountId(next.account_id)
+        setRemembered(typed)
+      } else if (rememberedAccountId !== next.account_id) {
+        setRememberedAccountId(null)
+        setRemembered('')
+      }
+      setView('signin')
+      setInvite(null)
+      setInviteFirst(false)
+      setInviteCode('')
+      if (workbenchHash(window.location.hash) === null) window.location.hash = lastScreen.current
+    },
+    [rememberedAccountId],
+  )
 
   const signOut = useCallback(async () => {
-    const destination = accountRef.current?.destination ?? ''
+    const current = accountRef.current
+    const destination =
+      current !== null && rememberedAccountId === current.account_id ? remembered : ''
     try {
       await accounts.signOut()
     } catch {
@@ -406,7 +423,12 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
     setExpired('no')
     setMinutes(null)
     setJoinRefusal(null)
-    setRemembered(destination)
+    if (destination === '') {
+      setRememberedAccountId(null)
+      setRemembered('')
+    } else {
+      setRemembered(destination)
+    }
     setReturning(destination !== '')
     setSignInNotice({
       tone: 'neutral',
@@ -416,7 +438,7 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
     })
     setView('signin')
     if (window.location.hash !== '') window.location.hash = ''
-  }, [])
+  }, [remembered, rememberedAccountId])
 
   const extend = useCallback(async () => {
     const current = accountRef.current
@@ -476,7 +498,11 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
               setView('signup')
             }}
             onForgot={() => setView('recover')}
-            onChangeAccount={() => setReturning(false)}
+            onChangeAccount={() => {
+              setRememberedAccountId(null)
+              setRemembered('')
+              setReturning(false)
+            }}
           />
         ) : null}
         {view === 'signup' ? (
@@ -561,7 +587,7 @@ export function AccountsRoot({ children }: { readonly children: ReactNode }): JS
               key="gate"
               policy={policy}
               mode="reauth"
-              prefill={account.destination}
+              prefill={rememberedAccountId === account.account_id ? remembered : ''}
               notice={sessionNotice(expiredReason, false)}
               onSignedIn={signedIn}
               onLater={() => setExpired('later')}

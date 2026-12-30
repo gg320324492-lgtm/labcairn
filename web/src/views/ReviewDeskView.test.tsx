@@ -419,6 +419,39 @@ describe('the review desk', () => {
     expect(desk).not.toHaveClass('review-desk--right-hidden')
   })
 
+  it('collapses the opinion list by default on a short narrow window', async () => {
+    const width = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    const height = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    const media = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 960 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 640 })
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: undefined })
+    try {
+      await openDesk()
+      const desk = manuscriptColumn().closest('.review-desk')
+      expect(desk).toHaveClass('review-desk--left-hidden')
+      expect(desk).not.toHaveClass('review-desk--right-hidden')
+      fireEvent.click(screen.getByRole('button', { name: TEXT.review.showOpinions }))
+      expect(desk).not.toHaveClass('review-desk--left-hidden')
+    } finally {
+      if (width === undefined) {
+        delete (window as { innerWidth?: number }).innerWidth
+      } else {
+        Object.defineProperty(window, 'innerWidth', width)
+      }
+      if (height === undefined) {
+        delete (window as { innerHeight?: number }).innerHeight
+      } else {
+        Object.defineProperty(window, 'innerHeight', height)
+      }
+      if (media === undefined) {
+        delete (window as { matchMedia?: typeof window.matchMedia }).matchMedia
+      } else {
+        Object.defineProperty(window, 'matchMedia', media)
+      }
+    }
+  })
+
   it('gives the list and the decision column distinct titles', async () => {
     // Red when both columns are called "意见": on a narrow window the reader
     // sees the same heading twice and cannot tell the list from the panel.

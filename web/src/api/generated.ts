@@ -961,6 +961,9 @@ export type ReviewRoundCurrent = {
   source_key: string
   applied: boolean
   skill_id: string | null
+  applied_output_version_id?: string | null
+  applied_dossier_artifact_id?: string | null
+  applied_count?: number | null
 }
 
 export type ReviewRoundListed = {

@@ -587,7 +587,7 @@ def _base_app() -> FastAPI:
     contract, so the workbench knows the shape of an error without having to
     read one to find out.
     """
-    return FastAPI(
+    app = FastAPI(
         title=API_TITLE,
         version=API_VERSION,
         docs_url=None,
@@ -607,6 +607,20 @@ def _base_app() -> FastAPI:
             },
         },
     )
+
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+    def favicon() -> Response:
+        """Answer the browser's automatic favicon request without a 404.
+
+        **A missing icon is not an error the page should report.** The
+        workbench draws its own mark in the page; the browser's default
+        request for ``/favicon.ico`` is answered with no content so it
+        leaves the console clean and needs neither the service token nor a
+        built workbench to be mounted.
+        """
+        return Response(status_code=204, headers={"cache-control": "public, max-age=86400"})
+
+    return app
 
 
 def _install_guards(app: FastAPI) -> None:

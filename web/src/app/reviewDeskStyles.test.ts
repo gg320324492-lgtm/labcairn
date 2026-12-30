@@ -244,6 +244,34 @@ describe('the narrow review desk', () => {
     expect(narrowGrid(reviewDesk, tokens).minimumWidthPx).toBeLessThanOrEqual(700)
   })
 
+  it('wraps the manuscript header controls as whole items instead of splitting their words', () => {
+    const body = narrowMediaBody(reviewDesk)
+    const head = declarationsOf(body, '.review-desk__manuscript-head')
+    const title = declarationsOf(body, '.review-desk__title')
+    const toggle = declarationsOf(body, '.review-desk__column-toggle')
+    expect(head.get('flex-wrap')).toBe('wrap')
+    expect(title.get('white-space')).toBe('nowrap')
+    expect(toggle.get('white-space')).toBe('nowrap')
+  })
+
+  it('fits the collapsed opinion list and the decision column inside 700px', () => {
+    const body = narrowMediaBody(reviewDesk)
+    const values = tokenValues(tokens)
+    const declarations = declarationsOf(body, '.review-desk--left-hidden')
+    const columns = declarations.get('grid-template-columns')
+    expect(columns).toBeDefined()
+    const tracks = splitValues(columns ?? '')
+    const minimums = tracks.map((track) => trackMinimumPx(track, values))
+    const sum = minimums.reduce((total, width) => total + width, 0)
+    const gap = declarationsOf(body, '.review-desk').get('gap') ?? '0'
+    const padding = declarationsOf(body, '.review-desk').get('padding') ?? '0'
+    const width =
+      sum +
+      horizontalGapPx(gap, values) * Math.max(0, tracks.length - 1) +
+      horizontalPaddingPx(padding, values)
+    expect(width).toBeLessThanOrEqual(700)
+  })
+
   it('catches the fixed minimums that overflowed a 768px viewport', () => {
     const overflowing = reviewDesk.replace(
       'minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.25fr)',

@@ -334,6 +334,43 @@ describe('the delivery centre', () => {
     ).toBe(true)
   })
 
+  it('restores an applied round after a reload without offering a second apply', async () => {
+    currentAnswer = {
+      project_id: 'proj-lc-p4-cap',
+      version_id: 'ver-baseline-04',
+      source_root_id: 'source:0',
+      source_key: 'round-material.docx',
+      applied: true,
+      applied_output_version_id: 'ver-applied-05',
+      applied_dossier_artifact_id: 'dossier-1',
+      applied_count: 1,
+      skill_id: null,
+    }
+    render(<Centre />)
+
+    // The round's own read names the closed binding, so a fresh mount draws
+    // the applied screen instead of the apply button again.
+    await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
+    expect(screen.queryByRole('button', { name: TEXT.apply.apply })).toBeNull()
+    expect(screen.getByRole('button', { name: TEXT.apply.applied })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('ver-applied-05')
+    expect(asked.some((url) => url.startsWith('/review/apply'))).toBe(false)
+
+    // The deliverables and checks are read from the dossier the round read
+    // named, so the applied screen shows the files that round bound.
+    const deliverables = await screen.findByRole('region', { name: TEXT.apply.deliverables })
+    await waitFor(() => {
+      expect(deliverables).toHaveTextContent('deliverables/binding-sample-marked.docx')
+    })
+    expect(
+      asked.some((url) => url.startsWith('/review/deliverables') && url.includes('dossier-1')),
+    ).toBe(true)
+    expect(await screen.findByRole('region', { name: TEXT.apply.quality })).toBeInTheDocument()
+    expect(
+      asked.some((url) => url.startsWith('/review/quality') && url.includes('dossier-1')),
+    ).toBe(true)
+  })
+
   it('shows the service refusal when the apply is declined', async () => {
     applyStatus = 403
     render(<Centre />)

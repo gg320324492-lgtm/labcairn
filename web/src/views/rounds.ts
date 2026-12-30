@@ -53,6 +53,12 @@ export interface RoundCurrentData {
   readonly sourceRootId: string
   readonly sourceKey: string
   readonly applied: boolean
+  /** The version the round's apply published, when it has been applied. */
+  readonly appliedOutputVersionId?: string | null
+  /** The dossier manifest the round's apply wrote, when it can be read. */
+  readonly appliedDossierArtifactId?: string | null
+  /** How many suggestions the apply wrote, when the dossier can be read. */
+  readonly appliedCount?: number | null
   /**
    * The style this round selected, or `null` when it selected none.
    *
@@ -189,6 +195,9 @@ export async function readCurrentRound(
       sourceRootId: current.source_root_id,
       sourceKey: current.source_key,
       applied: current.applied,
+      appliedOutputVersionId: current.applied_output_version_id ?? null,
+      appliedDossierArtifactId: current.applied_dossier_artifact_id ?? null,
+      appliedCount: current.applied_count ?? null,
       skillId: current.skill_id,
     }
   } catch {

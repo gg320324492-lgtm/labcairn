@@ -1226,6 +1226,22 @@ function AssertionsPanel({
   )
 }
 
+/** The query for a short, narrow window where three columns crowd the desk. */
+const COMPACT_DESK_QUERY = '(max-width: 60rem) and (max-height: 44rem)'
+
+/** Whether the window is too short and narrow to show all three columns at once. */
+function compactDesk(): boolean {
+  if (typeof window === 'undefined') return false
+  if (typeof window.matchMedia === 'function') {
+    try {
+      return window.matchMedia(COMPACT_DESK_QUERY).matches
+    } catch {
+      // A browser that refuses the query falls through to the size check.
+    }
+  }
+  return window.innerWidth <= 960 && window.innerHeight <= 704
+}
+
 export function ReviewDeskView({
   round,
   authorisation = null,
@@ -1250,8 +1266,9 @@ export function ReviewDeskView({
   } | null>(null)
   const located = jump !== null && jump.sha256 === manuscript.sha256 ? jump.index : null
   const [filter, setFilter] = useState<OpinionFilter>('all')
-  const [leftOpen, setLeftOpen] = useState(true)
+  const [leftOpen, setLeftOpen] = useState(() => !compactDesk())
   const [rightOpen, setRightOpen] = useState(true)
+  const leftTouched = useRef(false)
   const [posting, setPosting] = useState(false)
   const [refusal, setRefusal] = useState<{
     readonly reason: string
@@ -1284,6 +1301,25 @@ export function ReviewDeskView({
   const programmaticScroll = useRef<number | null>(null)
   const initialScrollFor = useRef<string | null>(null)
   const undoTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia(COMPACT_DESK_QUERY)
+    const sync = (): void => {
+      if (!leftTouched.current) setLeftOpen(!query.matches)
+    }
+    sync()
+    if (typeof query.addEventListener === 'function') {
+      query.addEventListener('change', sync)
+      return () => {
+        query.removeEventListener('change', sync)
+      }
+    }
+    query.addListener(sync)
+    return () => {
+      query.removeListener(sync)
+    }
+  }, [])
 
   const visible = useMemo(
     () => visibleOpinions(opinions.opinions, actions, filter),
@@ -1919,6 +1955,7 @@ export function ReviewDeskView({
             className="review-desk__column-toggle"
             aria-pressed={!leftOpen}
             onClick={() => {
+              leftTouched.current = true
               setLeftOpen((open) => !open)
             }}
           >

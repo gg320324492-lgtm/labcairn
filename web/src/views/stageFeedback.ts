@@ -150,7 +150,23 @@ const COMPLETED_STATUSES: ReadonlySet<string> = new Set(['completed'])
 /** The declared statuses that mean a stage is running or blocked on work. */
 const ACTIVE_STATUSES: ReadonlySet<string> = new Set(['entered', 'blocked'])
 
-/** How far the opinions have been located in the text. */
+/** Whether a verdict stands for every opinion in the round. */
+function allDecided(round: RoundStanding): boolean {
+  return (
+    round.opinions.length > 0 &&
+    round.opinions.every((opinion) => standingVerdict(opinion, round.actions) !== null)
+  )
+}
+
+/**
+ * How far the opinions have been located in the text.
+ *
+ * **An unlocatable opinion is settled by a decision or an apply.** An opinion
+ * whose location is uncertain or that needs evidence cannot become located by
+ * waiting; once every opinion is decided, or the round has been applied, the
+ * locate phase has nothing left to do and is complete rather than a permanent
+ * spinner beside a finished review.
+ */
 function locatedStatus(round: RoundStanding): PhaseStatus {
   const total = round.opinions.length
   if (total === 0) {
@@ -160,7 +176,15 @@ function locatedStatus(round: RoundStanding): PhaseStatus {
   if (located === total) {
     return 'completed'
   }
+  if (round.applied === true || allDecided(round)) {
+    return 'completed'
+  }
   return located > 0 ? 'active' : 'pending'
+}
+
+/** Whether a suggestion can be asked for this opinion at all. */
+function askable(opinion: ReviewOpinion): boolean {
+  return opinion.location_state === 'located' && opinion.comment_text.trim() !== ''
 }
 
 /**
@@ -177,8 +201,16 @@ function suggestStatus(round: RoundStanding): PhaseStatus {
   if (total === 0) {
     return 'pending'
   }
-  const suggested = round.opinions.filter((opinion) => opinion.suggestion !== null).length
-  if (suggested === total) {
+  // **The denominator is the opinions a suggestion can answer.** The loop
+  // skips opinions that cannot be located, so counting them made a completed
+  // run draw as active forever. A closed round is settled whatever its
+  // unlocatable opinions left unanswered.
+  const locatable = round.opinions.filter(askable)
+  const suggested = locatable.filter((opinion) => opinion.suggestion !== null).length
+  if (round.applied === true) {
+    return 'completed'
+  }
+  if (locatable.length > 0 && suggested === locatable.length) {
     return 'completed'
   }
   return suggested > 0 ? 'active' : 'pending'
