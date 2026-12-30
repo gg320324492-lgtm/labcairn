@@ -194,6 +194,46 @@ reload/reopen persistence; browser upload or a new import, batch generation,
 write actions, task switching, the packaged shell and load/rollback/
 backup-restore drills remain unverified.
 
+**Update, 2026-12-30 (through PR #391, `e6f17097`).** PR #384 (`7ae427b1`)
+refreshed the home cards after a successful UI import through a read cycle on
+`SkillsProvider` and `ImportView`'s `onChanged`, and PR #385 (`190959e1`) fitted
+the review desk's three columns inside a 768px viewport with zero-based
+`minmax` tracks, each with its witness (`web/src/app/importHomeRefresh.test.tsx`,
+`web/src/app/reviewDeskStyles.test.ts`). PR #386 (`04de74ea`) recorded the local
+write-path walk on `190959e1` — 32 steps and 145 checks, home refresh, 768px
+layout, verdict persistence, preview, apply, six quality checks and four
+byte-exact exports on synthetic material and a local loopback service
+([`local-write-path-walk-2026-12-30.md`](acceptance/local-write-path-walk-2026-12-30.md)).
+PRs #387 (`d6a94bb6`) and #389 (`a6ff7eab`) recorded the unannotated and
+annotated trial-kit preparations: the annotated copy's read-only probes return
+`opinion_count 5`, both signed registrations and re-measured counts hold, and
+both records flag the model authorisation window that expired 2026-12-24 as
+waiting for owner renewal and confirmation of the trial workspace's provider
+configuration, credential and budget
+([`LC-P4-PILOT-trial-kit-prep-2026-12-30.md`](acceptance/LC-P4-PILOT-trial-kit-prep-2026-12-30.md),
+[`LC-P4-PILOT-trial-kit-annotated-2026-12-30.md`](acceptance/LC-P4-PILOT-trial-kit-annotated-2026-12-30.md)).
+PR #388 (`ca816827`) recorded the hosted deployment of `04de74ea` with clean
+controlled restarts, `bcdd9f60` kept for rollback and a read-only 768 x 1024
+re-check showing no page horizontal overflow
+([`hosted-deployment-04de74ea-2026-12-30.md`](acceptance/hosted-deployment-04de74ea-2026-12-30.md)).
+PR #390 (`e10fc4f9`) completed the W4-C2 frozen-backend trim — frozen tree
+226,801,997 B / 2,925 files to 156,408,805 B / 740 files, `labcairn.exe`
+44,909,996 B to 29,718,484 B, unsigned installer 233,910,107 B historical
+baseline to 194,146,634 B, `uv.lock` 173 to 85 packages, NOTICE and licence
+checks re-measured, and the frozen smoke passing synthetic ingestion, figure,
+report and provider refusal paths
+([`w4-c2-frozen-backend-trim-2026-12-30.md`](acceptance/w4-c2-frozen-backend-trim-2026-12-30.md)) —
+and PR #391 (`e6f17097`) added the size-registry witness
+`tests/test_tree_carries_no_oversized_or_undeclared_binaries.py` to
+`scripts/preflight.py`'s `PYTHON_WITNESSES` after CI caught the `uv.lock`
+allowance drift that local preflight had missed. Two CI flaky witnesses —
+#389's `web/src/app/workbench.test.tsx` pending-section replacement and #391's
+`tests/test_purge_confirmation.py` unjoined handler record — were recorded and
+card K's branch `chore/card-k-ci-flaky-witnesses-2026-12-30` stabilised both
+without product changes (not merged at this handoff). Current `main` is
+`e6f17097`; tag `v0.2.0` remains at `1cd3daef`; the hosted service is at
+`04de74ea`.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
