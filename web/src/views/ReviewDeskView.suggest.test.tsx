@@ -209,6 +209,21 @@ describe('the review desk suggestion loop', () => {
     })
   })
 
+  it('says a finished run skipped opinions rather than claiming every opinion walked', async () => {
+    fake.suggestionRun = {
+      ...fake.suggestionRun,
+      stopped_reason: null,
+      opinions_skipped: 2,
+    }
+    await openDesk()
+
+    fireEvent.click(runButton())
+
+    const record = await screen.findByLabelText(TEXT.review.loopRecord)
+    expect(record).toHaveTextContent(TEXT.review.loopStoppedNoneWithSkipped(2))
+    expect(record).not.toHaveTextContent(TEXT.review.loopStoppedNone)
+  })
+
   it('shows a budget stop with its own words when the run stopped early', async () => {
     fake.suggestionRun = {
       ...fake.suggestionRun,

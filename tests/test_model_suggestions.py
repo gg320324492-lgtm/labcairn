@@ -419,10 +419,10 @@ def test_a_substitute_run_records_suggestions_the_workbench_reads(
     """The loop's whole path: opinion in, stored suggestion out, workbench shows it.
 
     The substitute source answers both locatable opinions; the unplaceable
-    third has no passage to rewrite and is left out of the walk rather
-    than pretended handled. What the loop records is what
-    ``GET /review/opinions`` reads — one store, two surfaces, the same
-    bytes.
+    third has no passage to rewrite, is left out of the walk and is counted
+    as skipped rather than pretended handled or silently dropped. What the
+    loop records is what ``GET /review/opinions`` reads — one store, two
+    surfaces, the same bytes.
     """
     wired, token = client
     run = suggest_for_version(
@@ -438,6 +438,7 @@ def test_a_substitute_run_records_suggestions_the_workbench_reads(
         "the sample holds two locatable opinions, and the substitute answers both"
     )
     assert run.stopped_reason is None, "a walk that runs out of opinions stops for no reason"
+    assert run.opinions_skipped == 1, "the unplaceable opinion is counted as skipped, not lost"
     assert run.requests_made == 2
 
     opinions = _opinions(wired, token, commented)
@@ -615,11 +616,12 @@ def test_the_grounds_parser_keeps_what_it_cannot_read_as_the_replacement() -> No
 def test_the_request_budget_stops_the_walk_and_names_the_stop(
     commented: BindingFixture,
 ) -> None:
-    """A one-request ceiling answers the first opinion and skips the second.
+    """A one-request ceiling answers the first opinion and skips the rest.
 
     The ceiling is checked before each call, so the overshoot is zero
     requests: the source is asked once, the second opinion is recorded as
-    skipped, and the run row says ``request_budget``.
+    skipped, the unplaceable third is counted as skipped too, and the run
+    row says ``request_budget``.
     """
     run = suggest_for_version(
         commented.context,
@@ -631,7 +633,7 @@ def test_the_request_budget_stops_the_walk_and_names_the_stop(
     )
     assert run.stopped_reason == "request_budget"
     assert run.suggestions_recorded == 1
-    assert run.opinions_skipped == 1
+    assert run.opinions_skipped == 2
     assert run.requests_made == 1, "the overshoot is zero requests, not one"
 
 
@@ -642,7 +644,8 @@ def test_the_token_budget_stops_the_walk_and_names_the_stop(
 
     The estimate is the figure the ceiling is checked against — the seam
     returns text, not usage — and the row records the estimate as an
-    estimate, never as a measured count.
+    estimate, never as a measured count. The second locatable opinion is
+    stopped by the ceiling and the unplaceable third is counted as skipped.
     """
     run = suggest_for_version(
         commented.context,
@@ -655,7 +658,7 @@ def test_the_token_budget_stops_the_walk_and_names_the_stop(
     assert run.stopped_reason == "token_budget"
     assert run.tokens_estimated > 10
     assert run.suggestions_recorded == 1
-    assert run.opinions_skipped == 1
+    assert run.opinions_skipped == 2
 
 
 # --------------------------------------------------------------------------- #
@@ -679,7 +682,8 @@ def test_the_token_ceiling_is_checked_against_the_provider_s_own_report(
     **What makes this red:** a loop that counts the estimate instead of the
     report. The transport reports 6,089 output tokens, the character count
     for the same answer is a few hundred, and the run must stop on the
-    report.
+    report. The second locatable opinion is stopped by the ceiling and the
+    unplaceable third is counted as skipped.
     """
     transport = _ReportingTransport(
         usage=UsageReport(input_tokens=Known(506), output_tokens=Known(6089))
@@ -692,7 +696,7 @@ def test_the_token_ceiling_is_checked_against_the_provider_s_own_report(
     )
     assert run.stopped_reason == "token_budget"
     assert run.suggestions_recorded == 1
-    assert run.opinions_skipped == 1
+    assert run.opinions_skipped == 2
     assert run.tokens_measured == 6595
     assert run.tokens_estimated == 6595, "the run's token figure is the provider's report"
     assert run.token_origin == "measured"
@@ -983,8 +987,9 @@ def test_consecutive_failures_stop_the_run_and_name_the_stop(
     """The failure ceiling fires after the opinion that exhausted it; the rest are skipped.
 
     The sample holds two locatable opinions and the ceiling is one: the
-    first exhausted opinion fires the stop, and the second is recorded as
-    skipped rather than asked.
+    first exhausted opinion fires the stop, the second is recorded as
+    skipped rather than asked, and the unplaceable third is counted as
+    skipped too.
     """
     transport = CapturingTransport(error=_failure(retryable=True))
     run = _run_real(
@@ -994,7 +999,7 @@ def test_consecutive_failures_stop_the_run_and_name_the_stop(
         config=SuggestionLoopConfig(max_consecutive_failures=1, retry_attempts=0),
     )
     assert run.stopped_reason == "consecutive_failures"
-    assert run.opinions_skipped == 1
+    assert run.opinions_skipped == 2
     assert run.suggestions_recorded == 0
 
 

@@ -8,11 +8,14 @@ sample size, randomisation, blinding, confounding, effect-size arithmetic,
 causal and extrapolation limits, confidence intervals and uncertainty, and the
 rule that a non-significant result is not proof of no effect.
 
-**Every finding is anchored and says how sure the extraction is.** A finding
-names the paragraph it came from in both coordinates the desk uses (the
-canonical ``index`` and the visible ``number``), quotes the sentence it read,
-and carries an ``extraction_confidence``. A rule that cannot find the evidence
-it needs answers ``unknown`` rather than inventing a pass or a failure.
+**Every finding that found a passage is anchored and says how sure the
+extraction is.** Such a finding names the paragraph it came from in both
+coordinates the desk uses (the canonical ``index`` and the visible
+``number``), quotes the sentence it read, and carries an
+``extraction_confidence``. A rule that cannot find the evidence it needs
+answers ``unknown`` rather than inventing a pass or a failure — and when
+it found nothing to quote, it names no paragraph, quotes nothing and
+carries confidence 0.0 rather than pointing at an arbitrary paragraph.
 
 **The executor is deterministic and local.** It reads the manuscript through
 the review layer's own door (so the material permission and the hash check are
@@ -275,28 +278,11 @@ def _excerpt(text: str, start: int, end: int, *, limit: int = 160) -> str:
     return sentence[: limit - 1].rstrip() + "\u2026"
 
 
-def _first_block(blocks: tuple[_Block, ...]) -> _Block | None:
-    return blocks[0] if blocks else None
-
-
 def _find_block(blocks: tuple[_Block, ...], pattern: re.Pattern[str]) -> _Block | None:
     for block in blocks:
         if pattern.search(block.text):
             return block
     return None
-
-
-def _anchor_for_missing(blocks: tuple[_Block, ...]) -> _Block | None:
-    methods = re.compile(
-        r"(?i)(?:\u65b9\u6cd5|\u6750\u6599|\u4e0e\u65b9\u6cd5|methods?|materials?)"
-    )
-    results = re.compile(r"(?i)(?:\u7ed3\u679c|results?)")
-    return _find_block(blocks, methods) or _find_block(blocks, results) or _first_block(blocks)
-
-
-def _anchor_for_results(blocks: tuple[_Block, ...]) -> _Block | None:
-    results = re.compile(r"(?i)(?:\u7ed3\u679c|results?)")
-    return _find_block(blocks, results) or _anchor_for_missing(blocks)
 
 
 def _negated(text: str, start: int, *, window: int = 8) -> bool:
@@ -346,8 +332,15 @@ def _outcome(
     )
 
 
-def _unknown(blocks: tuple[_Block, ...], detail: str, *, anchor: _Block | None = None) -> _Outcome:
-    chosen = anchor or _anchor_for_missing(blocks)
+def _unknown(detail: str, *, anchor: _Block | None = None) -> _Outcome:
+    """An unknown answer, anchored only when the rule found a real passage.
+
+    **No evidence means no paragraph and no confidence.** A rule that found
+    nothing it could check has no anchor to quote; pointing at the first
+    paragraph would invent a location and a confidence the evidence does not
+    support. Rules that did find a passage to quote pass it as ``anchor``.
+    """
+    chosen = anchor
     excerpt = chosen.text[:160] if chosen is not None else ""
     return _outcome("unknown", chosen, excerpt, 0.6 if chosen is not None else 0.0, detail)
 
@@ -387,7 +380,7 @@ def _evaluate_statistical_threshold(blocks: tuple[_Block, ...]) -> _Outcome:
             )
     any_p = next((block for block in blocks if _p_values(block.text)), None)
     if any_p is None:
-        return _unknown(blocks, "No p-value was reported, so the threshold cannot be checked.")
+        return _unknown("No p-value was reported, so the threshold cannot be checked.")
     return _outcome(
         "clear",
         any_p,
@@ -400,7 +393,7 @@ def _evaluate_statistical_threshold(blocks: tuple[_Block, ...]) -> _Outcome:
 def _evaluate_test_premises(blocks: tuple[_Block, ...]) -> _Outcome:
     test_block = _find_block(blocks, _TEST_MENTION)
     if test_block is None:
-        return _unknown(blocks, "No statistical test was named, so its premises cannot be checked.")
+        return _unknown("No statistical test was named, so its premises cannot be checked.")
     if _TEST_PREMISES.search(test_block.text):
         match = _TEST_PREMISES.search(test_block.text)
         assert match is not None
@@ -480,7 +473,7 @@ def _evaluate_sample_size(blocks: tuple[_Block, ...]) -> _Outcome:
                 0.82,
                 f"The reported sample is {total} participants.",
             )
-    return _unknown(blocks, "No sample size was reported.")
+    return _unknown("No sample size was reported.")
 
 
 def _evaluate_randomisation(blocks: tuple[_Block, ...]) -> _Outcome:
@@ -506,7 +499,7 @@ def _evaluate_randomisation(blocks: tuple[_Block, ...]) -> _Outcome:
                 0.86,
                 "Random allocation is reported.",
             )
-    return _unknown(blocks, "Randomisation is not reported.")
+    return _unknown("Randomisation is not reported.")
 
 
 def _evaluate_blinding(blocks: tuple[_Block, ...]) -> _Outcome:
@@ -531,7 +524,7 @@ def _evaluate_blinding(blocks: tuple[_Block, ...]) -> _Outcome:
                 0.86,
                 "Blinding is reported.",
             )
-    return _unknown(blocks, "Blinding is not reported.")
+    return _unknown("Blinding is not reported.")
 
 
 def _evaluate_confounding(blocks: tuple[_Block, ...]) -> _Outcome:
@@ -556,7 +549,7 @@ def _evaluate_confounding(blocks: tuple[_Block, ...]) -> _Outcome:
                 0.84,
                 "Compared groups share the same time and setting.",
             )
-    return _unknown(blocks, "The groups' time and setting are not reported.")
+    return _unknown("The groups' time and setting are not reported.")
 
 
 def _means(text: str) -> tuple[float, ...]:
@@ -591,7 +584,7 @@ def _evaluate_effect_size_arithmetic(blocks: tuple[_Block, ...]) -> _Outcome:
                 0.8,
                 "No percentage change is claimed, so there is no arithmetic to contradict.",
             )
-        return _unknown(blocks, "No reported means or percentage change were found.")
+        return _unknown("No reported means or percentage change were found.")
     assert percent_match is not None
     reported = float(percent_match.group(1))
     distinct = sorted(set(all_means))
@@ -641,9 +634,9 @@ def _evaluate_causal_limit(blocks: tuple[_Block, ...]) -> _Outcome:
     if causal_block is None or causal_match is None:
         return _outcome(
             "clear",
-            _first_block(blocks),
-            blocks[0].text[:160] if blocks else "",
-            0.72,
+            None,
+            "",
+            0.0,
             "No causal claim was found.",
         )
     non_random = any(_NON_RANDOM.search(block.text) for block in blocks)
@@ -697,9 +690,9 @@ def _evaluate_extrapolation_limit(blocks: tuple[_Block, ...]) -> _Outcome:
             )
     return _outcome(
         "clear",
-        _first_block(blocks),
-        blocks[0].text[:160] if blocks else "",
-        0.78,
+        None,
+        "",
+        0.0,
         "No unqualified universal claim was found.",
     )
 
@@ -725,9 +718,7 @@ def _evaluate_confidence_interval(blocks: tuple[_Block, ...]) -> _Outcome:
                 0.86,
                 "A confidence interval is reported.",
             )
-    return _unknown(
-        blocks, "No confidence interval was reported.", anchor=_anchor_for_results(blocks)
-    )
+    return _unknown("No confidence interval was reported.")
 
 
 def _evaluate_uncertainty(blocks: tuple[_Block, ...]) -> _Outcome:
@@ -743,10 +734,8 @@ def _evaluate_uncertainty(blocks: tuple[_Block, ...]) -> _Outcome:
                 "A measure of uncertainty or dispersion is reported.",
             )
     return _unknown(
-        blocks,
         "No standard deviation, standard error, confidence interval or individual "
-        "data were reported.",
-        anchor=_anchor_for_results(blocks),
+        "data were reported."
     )
 
 
@@ -759,9 +748,7 @@ def _evaluate_non_significance_not_no_effect(blocks: tuple[_Block, ...]) -> _Out
             p_block = p_block or block
             p_above = p_above or any(item[1] for item in p_values)
     if p_block is None:
-        return _unknown(
-            blocks, "No p-value was reported, so the non-significance rule cannot be checked."
-        )
+        return _unknown("No p-value was reported, so the non-significance rule cannot be checked.")
     for block in blocks:
         for sentence in _sentences(block.text):
             if _CAUTIOUS_NO_EFFECT.search(sentence):

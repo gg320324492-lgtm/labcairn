@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,7 @@ from labcairn.application.titles import (
 )
 from labcairn.core.ids import SourceId
 from labcairn.db.models import PaperProjectRow, PaperVersionRow, SourceRow, SourceTextRow
+from labcairn.material.ingest import ingest_into_store
 from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.approval import ApprovalLedger
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
@@ -281,6 +283,88 @@ def test_markdown_title_markers_are_not_part_of_the_derived_title(
 
     state = read_task_state(context)
     assert state.task.display_title == expected
+    assert state.task.display_title_source == TITLE_FROM_CONTENT
+
+
+def test_a_docx_comment_never_names_the_task(env: StoreEnv, tmp_path: Path) -> None:
+    """The title is the document's opening, not a comment in another part.
+
+    Leading empty paragraphs push the first non-empty document paragraph to
+    paragraph 3. The comment part's element path starts at 1, so an ordering
+    that flattened path indices into one sequence would let the comment's row
+    sort before the manuscript's own opening; the part rank and candidate
+    filter keep the title in ``word/document.xml``.
+    """
+    chain = build_chain(
+        env.store(),
+        tmp_path / "workspace",
+        paragraphs=("", "", "The manuscript title."),
+        comments=(
+            a_comment(
+                "1",
+                text="Define the parameter.",
+                anchor_text="manuscript",
+                paragraph=2,
+            ),
+        ),
+    )
+
+    state = read_task_state(chain.context)
+    assert state.task.display_title == "The manuscript title."
+    assert state.task.display_title_source == TITLE_FROM_CONTENT
+
+
+def _pdf_bytes() -> bytes:
+    from reportlab.pdfgen import canvas
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    pdf.drawString(72, 720, "Indoor plants and attention")
+    pdf.drawString(72, 700, "Abstract: a measurement paragraph.")
+    pdf.drawString(72, 680, "Parameter estimates were reported.")
+    pdf.showPage()
+    pdf.drawString(72, 720, "Results")
+    pdf.drawString(72, 700, "The second page reports the findings.")
+    pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
+def test_a_pdf_title_is_the_first_line_of_the_first_page(env: StoreEnv, tmp_path: Path) -> None:
+    """A PDF page keeps its line breaks; the title is the first non-empty line.
+
+    The whole page text contains the title, abstract and parameter lines, so
+    taking the page row verbatim would make the card carry the abstract too.
+    The title stops at the first line of the first page.
+    """
+    ingested = ingest_into_store(
+        env.session,
+        _pdf_bytes(),
+        relative_path="materials/manuscript.pdf",
+        display_name="manuscript.pdf",
+        ingested_at=MOMENT,
+    )
+    source_id = str(ingested.material.source.source_id)
+    sha = str(ingested.material.source.content_sha256)
+    _version(
+        env,
+        version_id="ver-pdf",
+        source_id=source_id,
+        sha=sha,
+        label="manuscript.pdf",
+        created_at=MOMENT,
+    )
+    env.session.commit()
+    context = _task_context(
+        env,
+        tmp_path,
+        name="pdf-task",
+        title="PDF task",
+        bound_source_ids=(SourceId(source_id),),
+    )
+
+    state = read_task_state(context)
+    assert state.task.display_title == "Indoor plants and attention"
     assert state.task.display_title_source == TITLE_FROM_CONTENT
 
 

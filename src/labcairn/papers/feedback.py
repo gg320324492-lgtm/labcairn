@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
@@ -187,6 +188,41 @@ def _locator_from_json(raw: str | None) -> DocxLocator | None:
     if raw is None:
         return None
     return DocxLocator.model_validate(json.loads(raw))
+
+
+def _comment_order(locator: DocxLocator | None) -> tuple[int, ...]:
+    """The comment's own position in ``word/comments.xml``, for ties.
+
+    An anchored comment is ordered by its anchor paragraph and offset; two
+    comments on the same place still have the file's own order. The element
+    path's numeric steps are compared as numbers, in a nested tuple, so the
+    path never competes with a row index.
+    """
+    if locator is None or locator.part != "word/comments.xml":
+        return (1,)
+    digits = tuple(int(part) for part in re.findall(r"\[(\d+)\]", locator.element_path))
+    return (0, *digits)
+
+
+def _event_reading_order(event: FeedbackEvent) -> tuple[int, int, int, tuple[int, ...], str]:
+    """Where one feedback event stands in the manuscript's reading order.
+
+    **Anchor paragraph first, then offset, then the comment's own order.**
+    The database row id is derived from the version and the comment id, so
+    sorting by it is hash order, not document order; the stored anchor and
+    locator carry the document's order and are re-derived here. An opinion
+    with no anchor still has a place in ``comments.xml`` and sorts after
+    the anchored opinions by that position.
+    """
+    paragraph = event.anchor_paragraph
+    start = event.anchor_start
+    return (
+        0 if paragraph is not None else 1,
+        paragraph if paragraph is not None else -1,
+        start if start is not None else -1,
+        _comment_order(event.comment_locator),
+        event.feedback_id,
+    )
 
 
 def event_from_row(row: FeedbackEventRow) -> FeedbackEvent:
@@ -451,7 +487,7 @@ def record_feedback(
                     project_id=row.project_id,
                     version_id=row.version_id,
                 )
-    return tuple(recorded)
+    return tuple(sorted(recorded, key=_event_reading_order))
 
 
 def list_feedback_events(
@@ -467,9 +503,10 @@ def list_feedback_events(
     refusing the call, because refusing the whole listing discloses that
     something is there and denies work the operator wanted allowed.
 
-    **And the rows come back in the order they were written**, which is
-    the order the reader found the comments in — the order a person
-    reading the manuscript would meet them.
+    **And the rows come back in the manuscript's reading order** — anchor
+    paragraph, offset within it, then the comment's own order in
+    ``word/comments.xml`` — so a person meets the comments in the order
+    the manuscript has them, not in the hash order of their derived ids.
 
     :raises ApplicationRefusedError: the project is not there, or the
         arguments are not usable.
@@ -511,8 +548,10 @@ def list_feedback_events(
         select(FeedbackEventRow)
         .where(FeedbackEventRow.project_id == project_id)
         .order_by(FeedbackEventRow.created_at, FeedbackEventRow.feedback_id)
-    )
-    return tuple(event_from_row(row) for row in rows if row.version_id in wanted)
+    ).all()
+    selected = [(row.created_at, event_from_row(row)) for row in rows if row.version_id in wanted]
+    selected.sort(key=lambda item: (item[0], item[1].version_id, _event_reading_order(item[1])))
+    return tuple(event for _, event in selected)
 
 
 def set_issue_key(

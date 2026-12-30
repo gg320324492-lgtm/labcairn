@@ -51,6 +51,7 @@ from pathlib import Path
 import pytest
 from alembic import command as alembic_command
 from docx_fixtures import Comment, Fixture, Revision, write_fixture
+from fastapi.testclient import TestClient
 from feedback_chain_fixtures import (
     MOMENT,
     ChainEnv,
@@ -63,6 +64,8 @@ from sqlalchemy.orm import Session
 from store_support import StoreEnv, db_path_for, ensure_workspace
 from store_support import env as _shared_env
 
+from labcairn.api.app import create_app
+from labcairn.api.events import UnwiredEventSource
 from labcairn.application import chain as chain_layer
 from labcairn.application.context import ApplicationContext
 from labcairn.application.refusal import (
@@ -541,6 +544,62 @@ def test_the_listing_holds_the_comments_the_chain_found(chain: ChainEnv) -> None
 
     assert len(listed) == 1
     assert listed[0].feedback_id == recorded[0].feedback_id
+
+
+def test_comments_come_back_in_document_order_not_hash_order(env: StoreEnv, tmp_path: Path) -> None:
+    """The listing and the review route walk the manuscript, not the ids.
+
+    Five comments sit on five paragraphs in document order, while their
+    derived ids hash into a different order (comment 503 sorts last by id).
+    Both the chain listing and the workbench's opinion route must return
+    them by anchor paragraph, so the reviewer meets them in the manuscript's
+    own order.
+    """
+    paragraphs = tuple(f"Paragraph {index + 1} reports the finding." for index in range(5))
+    comments = tuple(
+        a_comment(
+            str(501 + index),
+            text=f"Comment {index + 1}.",
+            anchor_text=f"Paragraph {index + 1}",
+            paragraph=index,
+        )
+        for index in range(5)
+    )
+    chain = build_chain(
+        env.store(), tmp_path / "workspace", paragraphs=paragraphs, comments=comments
+    )
+    recorded = record_feedback(
+        chain.context,
+        project_id=chain.project_id,
+        version_id=chain.version_id,
+        now=MOMENT,
+    )
+    chain.context.store.session.commit()
+    assert [event.anchor_paragraph for event in recorded] == [0, 1, 2, 3, 4]
+    assert [event.feedback_id for event in recorded] != sorted(
+        event.feedback_id for event in recorded
+    ), "the fixture's ids hash into a different order, so document order is the witness"
+
+    listed = list_feedback_events(
+        chain.context, project_id=chain.project_id, version_id=chain.version_id
+    )
+    assert [event.anchor_paragraph for event in listed] == [0, 1, 2, 3, 4]
+    assert [event.feedback_id for event in listed] == [event.feedback_id for event in recorded]
+
+    app = create_app(chain.context, event_source=UnwiredEventSource())
+    with TestClient(app) as client:
+        token = client.get("/session").json()["token"]
+        response = client.get(
+            "/review/opinions",
+            params={"project_id": chain.project_id, "version_id": chain.version_id},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    assert response.status_code == 200, response.text
+    opinions = response.json()["opinions"]
+    assert [opinion["anchor_paragraph"] for opinion in opinions] == [1, 2, 3, 4, 5]
+    assert [opinion["feedback_id"] for opinion in opinions] == [
+        event.feedback_id for event in recorded
+    ]
 
 
 # --------------------------------------------------------------------------- #

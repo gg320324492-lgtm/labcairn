@@ -1218,6 +1218,51 @@ def test_the_preview_holds_back_undecided_suggestions(
     assert body["affected_paragraphs"] == [1]
 
 
+def test_the_preview_counts_reviewer_decisions_without_stored_suggestions(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """The verdict counts are over the reviewer's decisions, not the model's.
+
+    All three opinions are rejected before any suggestion exists: the preview
+    must report three rejected decisions and zero applied edits, not zero
+    rejected because the model proposed nothing. Flipping one to pending
+    moves it from rejected to pending while the applied count stays zero.
+    """
+    _record_comments(fixture)
+    wired, token = client
+    ids = [_feedback_id(fixture, comment_id) for comment_id in ("c-1", "c-2", "c-3")]
+
+    def _decide(feedback_id: str, verdict_value: str) -> None:
+        response = wired.post(
+            "/review/decision",
+            json={
+                "project_id": fixture.project_id,
+                "feedback_id": feedback_id,
+                "verdict": verdict_value,
+                "operator": "Dr. Chen",
+            },
+            headers=_headers(token),
+        )
+        assert response.status_code == 200, response.text
+
+    for feedback_id in ids:
+        _decide(feedback_id, ReviewVerdict.REJECTED.value)
+    status, body = _preview(wired, token, fixture)
+    assert status == 200, body
+    assert body["applied"] == 0
+    assert body["rejected"] == 3
+    assert body["pending"] == 0
+    assert body["affected_paragraphs"] == []
+    assert body["edits"] == []
+
+    _decide(ids[0], ReviewVerdict.PENDING.value)
+    status, body = _preview(wired, token, fixture)
+    assert status == 200, body
+    assert body["applied"] == 0
+    assert body["pending"] == 1
+    assert body["rejected"] == 2
+
+
 # --------------------------------------------------------------------------- #
 # the four-deliverable export
 # --------------------------------------------------------------------------- #
