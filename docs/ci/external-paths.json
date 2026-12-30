@@ -36,6 +36,7 @@
         "docs/acceptance/p1-revision-trial-protocol-2026-12-18.md",
         "docs/acceptance/product-polish-2026-12-12.md",
         "docs/acceptance/skill-acceptance-5-4-2026-12-14.md",
+        "docs/acceptance/w4-c2-frozen-backend-trim-2026-12-30.md",
         "docs/audit/dead-files-2026-12-05.md",
         "docs/audit/e-drive-layout-2026-12-05.md",
         "docs/audit/organisation-plan-2026-12-05.md",
@@ -3592,7 +3593,32 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md",
         "docs/acceptance/LC-P4-PILOT-trial-kit-annotated-2026-12-30.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-kit-annotated-2026-12-30/workspace/labcairn.db",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/pilot-kit-annotated-2026-12-30/workspace/providers.json",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md"
       ]
     },
     {
@@ -4317,6 +4343,18 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/LC-P2-18-machinery.md"
+      ]
+    },
+    {
+      "path": "E:/labcairn-local/secrets/magpie-local-placeholder.txt",
+      "expectation": "present",
+      "kind": "material",
+      "presence": "by-disk",
+      "replacement": null,
+      "note": "named by a record and found on disk when the ledger was built",
+      "announcements": [],
+      "sites": [
+        "docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md"
       ]
     },
     {
