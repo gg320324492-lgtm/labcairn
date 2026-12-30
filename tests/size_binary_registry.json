@@ -23,7 +23,7 @@
     {
       "path": "uv.lock",
       "category": "machine-generated lockfile",
-      "size_bytes": 305436,
+      "size_bytes": 165997,
       "reason": "The uv lockfile, regenerated from pyproject.toml by uv itself. It is a record of the resolved dependency graph, not material: its bytes follow from the manifests it locks, and its size is bounded by that graph."
     },
     {

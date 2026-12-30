@@ -4,7 +4,7 @@
 **Type:** dated acceptance record for the owner-approved W4-C2 frozen-backend trim.
 **Base:** `origin/main` `d6a94bb6` (`Record the trial kit preparation on 190959e1 (#387)`, which includes #388 and #389), on branch `chore/w4-c2-freeze-trim-2026-12-30`.
 **Basis:** [the 2026-12-28 W4-C2 proposal](../audit/w4-c2-freeze-trim-proposal-2026-12-28.md) §4–§5; owner approval recorded for 2026-12-30.
-**Status:** applied and verified locally. The branch is not pushed and no PR is open. No product source file under `src/` was changed.
+**Status:** applied and verified locally; PR #390 is open on the branch. CI's binary-allowance witness caught the trimmed `uv.lock` size still declared at 305,436 bytes; the declaration is updated to 165,997 bytes in a follow-up commit on the branch. No product source file under `src/` was changed.
 
 ## 1. Result in one line
 
@@ -16,6 +16,7 @@
 |---|---|
 | `pyproject.toml` | `pydantic-ai-slim[anthropic,openai]>=1,<2` replaces the full extra list; the comment records the owner's 2026-12-30 W4-C2 approval, keeps the 2026-11-17 logfire decision, and retains `tiktoken` because `openai` requires it. |
 | `uv.lock` | Re-resolved with `uv lock`; 88 package records removed, 0 added (173 -> 85 lock packages). `uv lock --check` exits 0 and `uv sync --locked --offline` exits 0. The runtime export is 69 requirement rows: 68 on each of Linux, macOS and Windows, union 68, with `httpx2-jsfetch` installing on no supported platform. |
+| `tests/size_binary_registry.json` | The `uv.lock` allowance is updated from 305,436 to 165,997 bytes to match the trimmed lock; no test logic changed. |
 | `shell/scripts/build-backend-freeze.mjs` | Adds `--exclude-module mypy` (development tool), `--hidden-import matplotlib.backends.backend_svg` (the SVG canvas is imported dynamically when a figure is saved; the automatic backend hook collected only Agg), and `--copy-metadata pydantic_ai_slim` and `--copy-metadata genai_prices` (both read their own distribution metadata at import; without the metadata the frozen provider probe swallowed `PackageNotFoundError` and reported no reading). |
 | `NOTICE` | §0.1 Python closure row (69; terms MPL-2.0 and GPL-3.0), §2.2 closure figures and fourteen-row census, and §2.3 entries (certifi MPL-2.0, numpy 2.5.4 OpenBLAS exception, Pillow 13.0.0 FreeType/brotli/zlib) re-measured; the removed tqdm and pywin32 entries are gone. |
 | `scripts/notice_licence_watch.py` | Docstring updated to the 69/68/14-row closure; no comparison logic weakened. |
@@ -88,6 +89,8 @@ The smoke produced no real model request and used no real credential; the creden
 | Full preflight | `scripts/preflight.py` exit 0, 10 steps OK: ruff check, ruff format check, mypy --strict, Python witnesses 1366 passed (2 warnings), web lint, web format:check, web typecheck, web test 69 files / 658 tests, web build, shell npm test 221 tests. |
 | External-path witness | `tests/test_external_path_references.py` 10 passed; this card adds no new `E:/labcairn-local` path. |
 | Witness ledger | `scripts/witness_ledger.py d6a94bb6 HEAD`: before 5126 test functions / after 5126 test functions; `LOST -- none. Every test function that existed before still exists.` |
+| `tests/test_tree_carries_no_oversized_or_undeclared_binaries.py` | 9 passed after updating the `uv.lock` allowance; before the fix the size-drift test failed as CI reported. |
+| Python-only preflight after the fix | `scripts/preflight.py --python-only` exit 0, 4 steps OK: ruff check, ruff format check, mypy --strict, Python witnesses 1366 passed (2 warnings). |
 
 ## 7. Risks and limits
 
@@ -96,4 +99,5 @@ The smoke produced no real model request and used no real credential; the creden
 - `doctor --json` still exits 1 with a raw `ValueError` traceback for a missing OpenAI-compatible `base_url` and for an unknown protocol; malformed JSON is a structured `workspace_unusable` refusal. This is existing behavior, not introduced by the trim.
 - The installer is unsigned (no certificate configured), as before.
 - No live provider request was made; the smoke verifies configuration parsing, model construction and the consent refusal path, not a billed provider call.
+- **Preflight gap recorded, not fixed:** `tests/test_tree_carries_no_oversized_or_undeclared_binaries.py` is not in `scripts/preflight.py`'s `PYTHON_WITNESSES`, so the local full preflight did not catch the trimmed `uv.lock` size-allowance drift; CI's `python-quality` shard did. The allowance is updated; adding this witness to preflight is left for a follow-up.
 - **Cross-card flaky witness (recorded, not changed here):** the commander reported that PR #389's `web-quality` job saw one flaky failure in `web/src/app/workbench.test.tsx > draws the one screen the address names` (a `findByRole` timeout), which passed on rerun and passed locally and in the other CI runs. Card G does not touch that test or fix it; this is a recorded witness for a separate follow-up card.
