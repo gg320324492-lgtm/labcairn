@@ -288,6 +288,20 @@ def fixture(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory) -> dict[st
     return _copy_for(tmp_path, tmp_path_factory)
 
 
+class _ScriptedServer(ThreadingHTTPServer):
+    """A server whose handler threads finish before it closes.
+
+    **Why not the default.** ``ThreadingHTTPServer`` marks handler threads
+    daemon threads, so ``server_close()`` does not wait for them: a handler
+    may still be writing the body and recording whether it was read when
+    ``_ScriptedHost.stop()`` returns. Non-daemon threads are tracked and
+    joined by ``server_close()``, so the record is complete before stop
+    returns.
+    """
+
+    daemon_threads = False
+
+
 class _ScriptedHost:
     """A service on localhost whose answers the witness writes down.
 
@@ -306,7 +320,7 @@ class _ScriptedHost:
         self._redirects = dict(redirects or {})
         self.requests: list[dict[str, Any]] = []
         self._lock = threading.Lock()
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
+        self._server = _ScriptedServer(("127.0.0.1", 0), self._handler())
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
 
@@ -336,8 +350,9 @@ class _ScriptedHost:
             def do_GET(self) -> None:
                 """Answer one ask, and record what the client did with the body."""
                 status = service._answers.get(self.path, 404)
+                record: dict[str, Any] = {"path": self.path, "status_answered": status}
                 with service._lock:
-                    service.requests.append({"path": self.path, "status_answered": status})
+                    service.requests.append(record)
                 body = b"x" * BODY_BYTES
                 self.send_response(status)
                 self.send_header("Content-Type", "application/octet-stream")
@@ -365,7 +380,7 @@ class _ScriptedHost:
                     # through; one that closed after the status does not.
                     read = False
                 with service._lock:
-                    service.requests[-1]["body_read"] = read
+                    record["body_read"] = read
 
         return Handler
 
