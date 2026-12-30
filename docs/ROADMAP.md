@@ -252,6 +252,25 @@ the fifth opinion's real suggestion waits on a fresh owner decision
 (`max_output_tokens` / approval). Current `main` is `aa8e4490`; tag `v0.2.0`
 remains at `1cd3daef`; the hosted service is at `04de74ea`.
 
+**Update, 2026-12-30 (through PR #396, `dc457998`).** PR #395 (`22957a9a`)
+brought the handoff and roadmap through PR #394. PR #396 (`dc457998`) recorded
+the owner's 16384-token choice and the retry of `fb-7addc6364f24c17a`
+([`LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md`](acceptance/LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md)):
+the workspace `providers.json` raised `max_output_tokens` from 6089 to 16384
+(sha `5029a45a` -> `87806b7b`), `doctor --json` exited 0 reading 16384 with
+capabilities unverified, the fresh approval
+`01a2c57f-c288-7d47-ae23-f34aa8b93b23` was consumed, and retry run
+`01a2c57f-de13-7c79-9fa3-4e3490745cca` ran in `mode real` with
+`max_requests 1`: one real request answered on its first attempt in 49.297 s
+with 6,671 measured tokens, the four other opinions were
+`unauthorised`/skipped without a request, with 0 failures/refusals and 1
+suggestion recorded. The stored suggestion for `fb-7addc6364f24c17a` now has
+author `model:MiniMax-M3.1-Flash`, replacing the substitute; all five
+opinions now carry `model:MiniMax-M3.1-Flash`. Human steps 4, 5 and 12 wait
+on the owner/advisor/participants; the capability probe remains unverified.
+Current `main` is `dc457998`; tag `v0.2.0` remains at `1cd3daef`; the hosted
+service is at `04de74ea`.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.

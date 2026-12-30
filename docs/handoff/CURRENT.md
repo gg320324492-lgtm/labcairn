@@ -1,6 +1,13 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-30 (the fifth-opinion retry at 16384 tokens is merged through #396) — the handoff is current through #396
+
+**Current `main` is `dc457998` (#396); tag `v0.2.0` points at `1cd3daef`; the hosted service is at `04de74ea`.**
+
+- **PR #395 (`22957a9a`) brought the handoff and roadmap through #394.**
+- **PR #396 (`dc457998`) recorded the owner's 16384-token choice and the retry of `fb-7addc6364f24c17a`** (record `docs/acceptance/LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md`): the workspace `providers.json` raised `max_output_tokens` from 6089 to 16384 (sha `5029a45a` -> `87806b7b`), `doctor --json` exited 0 reading 16384 with capabilities unverified, the fresh approval `01a2c57f-c288-7d47-ae23-f34aa8b93b23` was consumed, and retry run `01a2c57f-de13-7c79-9fa3-4e3490745cca` ran in `mode real` with `max_requests 1`: one real request answered on its first attempt in 49.297 s with 6,671 measured tokens, the four other opinions were `unauthorised`/skipped without a request, with 0 failures/refusals and 1 suggestion recorded. The stored suggestion for `fb-7addc6364f24c17a` now has author `model:MiniMax-M3.1-Flash`, replacing the substitute; all five opinions now carry `model:MiniMax-M3.1-Flash`. Open limits: human steps 4, 5 and 12 wait on the owner/advisor/participants; the capability probe remains unverified.
+
 ## 2026-12-30 (the P4 real-model authorisation renewal and annotated-workspace step 3 are merged through #394) — the handoff is current through #394
 
 **Current `main` is `aa8e4490` (#394); tag `v0.2.0` points at `1cd3daef`; the hosted service is at `04de74ea`.**
