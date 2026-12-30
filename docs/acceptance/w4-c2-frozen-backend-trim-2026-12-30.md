@@ -87,7 +87,7 @@ The smoke produced no real model request and used no real credential; the creden
 | `tests/test_release_workflow.py` | 37 passed, 3 skipped (the three skips require upstream archive directories that are not present in this run). |
 | Full preflight | `scripts/preflight.py` exit 0, 10 steps OK: ruff check, ruff format check, mypy --strict, Python witnesses 1366 passed (2 warnings), web lint, web format:check, web typecheck, web test 69 files / 658 tests, web build, shell npm test 221 tests. |
 | External-path witness | `tests/test_external_path_references.py` 10 passed; this card adds no new `E:/labcairn-local` path. |
-| Witness ledger | run against `d6a94bb6..HEAD` after the commit; reported to the commander and recorded in the follow-up commit. |
+| Witness ledger | `scripts/witness_ledger.py d6a94bb6 HEAD`: before 5126 test functions / after 5126 test functions; `LOST -- none. Every test function that existed before still exists.` |
 
 ## 7. Risks and limits
 
