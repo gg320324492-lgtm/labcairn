@@ -233,6 +233,25 @@ PR #392 (`18e0a2f9`) merged the fixes for both without product changes. Current
 `main` is `18e0a2f9`; tag `v0.2.0` remains at `1cd3daef`; the hosted service is
 at `04de74ea`.
 
+**Update, 2026-12-30 (through PR #394, `aa8e4490`).** PR #394 (`aa8e4490`)
+recorded the owner's 2026-12-30 renewal of the P4 real-model authorisation on
+the local Magpie gateway — `MiniMax-M3.1-Flash`, `openai_compatible`,
+`http://127.0.0.1:3425/v1`, window 2026-12-30 to 2027-01-29 — in
+[`LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md`](acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md),
+with the dated pointer on the old signed record, the annotated workspace
+`providers.json`, the `doctor --json` exit-0 reading and the `doctor --probe`
+reading (no request sent; capabilities unverified), and the refreshed
+external-path ledger. The step 3 run `01a2c53d-73b6-77b3-b542-57cab9a8defd`
+ran in `mode real`: 6 requests (5 real + 1 substitute), 18,422 tokens
+estimated, 144.25408 s, 5 suggestions — 4 real `MiniMax-M3.1-Flash` answers
+with approvals consumed, and 1 labelled `substitute-model` fallback for
+`fb-7addc6364f24c17a` after `provider_output_truncated` at 6,558 measured
+tokens against the 6,089 ceiling; zero skipped/unauthorised/refused,
+`stopped_reason: None`. Human steps 4, 5 and 12 still wait on the owner, and
+the fifth opinion's real suggestion waits on a fresh owner decision
+(`max_output_tokens` / approval). Current `main` is `aa8e4490`; tag `v0.2.0`
+remains at `1cd3daef`; the hosted service is at `04de74ea`.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
