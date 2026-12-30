@@ -89,12 +89,20 @@ describe('the frame', () => {
     expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('review')
-    expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    // **Query the document on each poll.** The review screen draws a
+    // pending section and then replaces it when the round lands; holding
+    // the node findByRole returned can assert against a section that has
+    // already been swapped out.
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    })
     expect(screen.queryByRole('heading', { name: TEXT.home.projectsTitle })).toBeNull()
     expect(screen.queryByRole('region', { name: TEXT.apply.label })).toBeNull()
 
     navigate('apply')
-    expect(await screen.findByRole('region', { name: TEXT.apply.label })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: TEXT.apply.label })).toBeInTheDocument()
+    })
     expect(screen.queryByRole('region', { name: TEXT.review.label })).toBeNull()
   })
 
@@ -134,7 +142,9 @@ describe('the frame', () => {
     // The sheet is beside the work, not over it: the screen underneath
     // changes when the address does, and the sheet is still there.
     navigate('review')
-    expect(await screen.findByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: TEXT.review.label })).toBeInTheDocument()
+    })
     expect(screen.getByRole('dialog', { name: TEXT.sheet.title })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: TEXT.topBar.record })).toBeEnabled()
   })
