@@ -1,9 +1,9 @@
 # W4-C2 — frozen-backend trim: measurement and proposal (2026-12-28)
 
-**Status:** proposal only. No freeze script, dependency declaration, lockfile,
-installer configuration or test was changed. The owner's 2026-11-17
-release-graph decision remains in force; trimming requires the owner to
-re-open that decision explicitly.
+**Status:** approved by the owner on 2026-12-30 and applied on branch
+`chore/w4-c2-freeze-trim-2026-12-30`. The 2026-11-17 release-graph decision was
+re-opened explicitly for this trim. The dated measurements, smoke and
+verification are in [the 2026-12-30 acceptance record](../acceptance/w4-c2-frozen-backend-trim-2026-12-30.md); §7 records the outcome here.
 
 **Measured on:** this machine, 2026-12-28, against the existing frozen tree at
 `E:/LabCairn/shell/build/backend-freeze/labcairn` and the project virtualenv
@@ -84,7 +84,7 @@ audit's 65 MB figure includes transitive packages (`s3transfer`, `jmespath`,
 the expected range is backend 226.8 MB to about 150-165 MB and installer
 233.9 MB to about 170-180 MB.
 
-## 4. Proposed change (not applied)
+## 4. Proposed change (approved and applied 2026-12-30)
 
 1. After the owner re-opens the 2026-11-17 release-graph decision, reduce the
    `pydantic-ai-slim` extra list to the protocols the product implements:
@@ -117,3 +117,29 @@ the expected range is backend 226.8 MB to about 150-165 MB and installer
 The 2026-11-17 decision kept the pydantic-ai extras. This card does not
 re-open it. The owner must explicitly approve the release-graph trim before
 any dependency, lockfile, freeze or installer change is made.
+
+**Opened 2026-12-30:** the owner approved the W4-C2 release-graph trim; the
+change was applied on branch `chore/w4-c2-freeze-trim-2026-12-30`.
+
+## 7. Outcome (2026-12-30)
+
+- Frozen backend tree: **156,408,805 B / 740 files** (baseline 226,801,997 B /
+  2,925 files; -70,393,192 B, -31.0%).
+- `labcairn.exe`: **29,718,484 B** (baseline 44,909,996 B; -15,191,512 B,
+  -33.8%), sha256 `b50b44a80bdaf8531a2edfa18154b4a7fb0b21ba7c4748dc846d61de2d67b660`.
+- Installer: **194,146,634 B** (historical baseline 233,910,107 B; -39,763,473 B,
+  -17.0%), sha256 `6163b703784a7153be2755a91826dabc05faccb7ca11c7d33387498cb72f15c1`.
+  It is above this proposal's rough 170-180 MB estimate because NSIS
+  compression saves less than the raw tree delta; the backend is inside the
+  150-165 MB expected range.
+- Runtime closure: **69 requirement rows**, 68 on each of Linux, macOS and
+  Windows, union 68, one on no supported platform (`httpx2-jsfetch`).
+- Freeze-script additions found by the smoke: `--exclude-module mypy`,
+  `--hidden-import matplotlib.backends.backend_svg`, and metadata copies for
+  `pydantic_ai_slim` and `genai_prices`. No product source file changed.
+- NOTICE §0.1/§2.2/§2.3, `scripts/notice_licence_watch.py`,
+  `tests/test_release_workflow.py` and `.github/workflows/release.yml` were
+  re-measured for the trimmed closure; `uv lock --check` and
+  `uv sync --locked --offline` pass. The frozen feature smoke and its honest
+  limits are recorded in
+  [the 2026-12-30 acceptance record](../acceptance/w4-c2-frozen-backend-trim-2026-12-30.md).

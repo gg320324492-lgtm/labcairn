@@ -27,6 +27,13 @@ revision named in its own section; §§3 and 4 name the third-party files they
 describe and were not re-opened. Every re-measured figure says which revision it
 was taken at, and each of those revisions was printed by `git rev-parse HEAD`.
 
+Re-measured 2026-12-30 on the owner-approved W4-C2 frozen-backend trim
+(`pyproject.toml` now declares `pydantic-ai-slim[anthropic,openai]`): the
+§0.1 Python closure row, §2.2's closure counts and licence census, and §2.3's
+entries are re-measured over the lock that trim produced. The shell npm tree,
+the installer binaries and the web npm tree are unchanged and keep the figures
+their own sections record.
+
 Every number in this file was measured rather than remembered. §5 gives the
 commands that reproduce them.
 
@@ -54,7 +61,7 @@ measures it is named in the last column.
 
   surface                          items  copyleft / attribution       measured in
   -------------------------------  -----  --------------------------  -----------
-  python dependency closure          159  MPL-2.0, LGPL, GPL-3.0       §2.2, §2.3
+  python dependency closure           69  MPL-2.0, GPL-3.0            §2.2, §2.3
   shell npm tree                     268  none                       §2.4
   installer-distributed binaries        8  LGPL-2.1                   §2.5
   web npm tree                       266  MPL-2.0, CC-BY-4.0         §2.6
@@ -66,13 +73,11 @@ the other kind: it asks for credit, not for source, so it is an attribution
 condition rather than a copyleft one, and it is in the column because a
 reader who looks there for obligations would otherwise miss it. The column
 names licence families, not packages: §2.3 lists the Python closure's in
-full, and they are four — MPL-2.0 (certifi, tqdm), an LGPL notice inside
-pywin32's bundled adodbapi module, the GPL-3.0-or-later WITH
+full, and they are three — MPL-2.0 (certifi), the GPL-3.0-or-later WITH
 GCC-exception-3.1 numpy's own licence file carries for its statically linked
-OpenBLAS build, and the bundled-material choices inside Pillow and pywin32
-(the FreeType Licence *or* GPL version 2 for FreeType, the Scintilla
-licence), which carry a non-copyleft option and so are not a GPL obligation
-on this distribution.
+OpenBLAS build, and the bundled-material choices inside Pillow (the FreeType
+Licence *or* GPL version 2 for FreeType), which carry a non-copyleft option
+and so are not a GPL obligation on this distribution.
 
 The column was narrowed before 2026-11-12: this file then covered two
 surfaces and said of them, "Nothing in either tree is copyleft", which was
@@ -186,51 +191,62 @@ is `sys_platform == 'emscripten'` — and it is under BSD-3-Clause.
 
 Re-measured 2026-11-17, after the owner's decision to drop the `logfire`
 extra from the release dependency graph (the same day's `pyproject.toml`
-comment records it). Over the lock this tree carries now, the same export
-resolves 159 requirement lines across platforms: 155 on Linux, 153 on
-macOS, 156 on Windows; their union is 158. The difference between the three
-counts is still the platform-conditional packages (pywin32 and colorama on
-Windows; jeepney and secretstorage on Linux); httpx2-jsfetch still installs
-on no supported platform. The twelve lines the graph lost are the `logfire`
+comment records it). Over the lock this tree carried then, the same export
+resolved 159 requirement lines across platforms: 155 Linux, 153 macOS
+and 156 Windows; their union was 158. The difference between the three
+counts was the platform-conditional packages (pywin32 and colorama on
+Windows; jeepney and secretstorage on Linux); httpx2-jsfetch still installed
+on no supported platform. The twelve lines the graph lost were the `logfire`
 distribution itself, the `pydantic-ai` wrapper distribution that
 hard-required its extra, and the ten packages only that extra pulled in
 (`executing`, `wrapt`, and the eight opentelemetry exporter, instrumentation
 and proto packages the logfire extra alone carried; `protobuf` stays — other
-extras pin it too). Every figure from here on is measured over the lock this
-tree carries now.
+extras pin it too).
 
-Every one of the 159 resolved to a licence read out of the installed
-distribution's own metadata (the three that install on no platform here —
-jeepney and secretstorage under MIT and BSD-3-Clause, httpx2-jsfetch under
-BSD-3-Clause — from their distributions' published metadata), and the
-sixteen distinct results were:
+Re-measured 2026-12-30, after the owner-approved W4-C2 frozen-backend trim
+limited `pydantic-ai-slim` to its `anthropic` and `openai` extras
+(`pyproject.toml`; the dated record is
+`docs/acceptance/w4-c2-frozen-backend-trim-2026-12-30.md`). Over the lock this
+tree carries now, the same export resolves 69 requirement lines across
+platforms: 68 on Linux, 68 on macOS and 68 on Windows; their union is 68. The
+three platform counts are equal because every line that installs on a
+supported platform installs on all three; the one remaining line,
+httpx2-jsfetch, carries `sys_platform == 'emscripten'` and installs on no
+supported platform. The runtime export fell from 159 requirement lines to 69
+as the extra trim dropped 88 package records from `uv.lock`; the removed graph
+includes botocore, boto3, grpcio, google-genai, hf-xet, huggingface-hub,
+tokenizers, cohere, fastavro, fastmcp, mcp, temporalio, xai-sdk, mistralai,
+groq, pywin32 and tqdm. `tiktoken` stays because the `openai` extra requires
+it, and the `logfire` decision above is unchanged.
 
-  71  MIT
-  38  Apache-2.0
-  29  BSD-3-Clause
-   4  PSF-2.0
-   3  ISC
-   2  BSD-2-Clause
-   2  MPL-2.0
+Every one of the 69 resolved to a licence read out of the installed
+distribution's own metadata (the one that installs on no platform here —
+httpx2-jsfetch under BSD-3-Clause — from its distribution's published
+metadata), and the fourteen distinct results were:
+
+  34  MIT
+  16  BSD-3-Clause
+   5  Apache-2.0
    2  BSD-3-Clause+Apache-2.0
+   2  ISC
+   2  PSF-2.0
    1  Apache-2.0 AND CNRI-Python
-   1  Apache-2.0 AND MIT
    1  Apache-2.0 OR BSD-3-Clause
    1  Apache-2.0+BSD-3-Clause
+   1  BSD-2-Clause
    1  BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
    1  MIT-0
    1  MIT-CMU
-   1  Unlicense
+   1  MPL-2.0
 
-2.3  The three that carry a condition, and the four that carry a bundled
+2.3  The one that carries a condition, and the two that carry a bundled
      third-party licence of their own
 -------------------------------------------------------------------------------
 
-  * MPL-2.0 — certifi (MPL-2.0) and tqdm (MPL-2.0 AND MIT, so MIT is
-    available as well). MPL 2.0 is file-level copyleft: it obliges a
+  * MPL-2.0 — certifi (MPL-2.0). MPL 2.0 is file-level copyleft: it obliges a
     distributor of a modified copy of a covered file to offer that file's
-    source under MPL 2.0. Neither package is modified by LabCairn, and
-    LabCairn does not redistribute either of them.
+    source under MPL 2.0. It is not modified by LabCairn, and LabCairn does
+    not redistribute it.
 
   * numpy 2.5.4 — its licence file (numpy-2.5.4.dist-info/licenses/LICENSE.txt)
     carries the GCC Runtime Library Exception 3.1 for the OpenBLAS build
@@ -245,14 +261,7 @@ sixteen distinct results were:
     exclusive choices. It also carries the brotli 1.2.0 licence and the zlib
     licence.
 
-  * pywin32 312 — Windows-only. Its licence directory carries an LGPL
-    notice for the bundled adodbapi module
-    (pywin32-312.dist-info/licenses/adodbapi/license.txt) and the Scintilla
-    licence for the bundled Scintilla sources
-    (pywin32-312.dist-info/licenses/pythonwin/Scintilla/License.txt), beside
-    the PSF-licensed pywin32 code itself.
-
-These four are listed because the lesson of this repository is that a
+These three are listed because the lesson of this repository is that a
 distribution's root licence line is not a statement about everything inside
 it: paper-qa's AGPL subpackage was invisible to a root-level check, and the
 same is true of a dependency's bundled third-party module.

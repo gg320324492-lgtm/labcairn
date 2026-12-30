@@ -49,11 +49,12 @@ so the checks are shown able to fail.
 **The closure the gate audits is watched against NOTICE, in the same file.** The
 gate reads every installed distribution's licence and refuses a release whose
 closure carries a term it does not record; NOTICE §2.2 prints the census that
-audit produces and §2.3 names the four dependencies whose *bundled* material
+audit produces and §2.3 names the three dependencies whose *bundled* material
 carries terms of its own. Nothing compared the two, and nothing compared §2.2's
-five closure figures -- the 171 requirement lines, 167 Linux, 165 macOS, 168 Windows
-and a union of 170 the pre-logfire-removal lock gave, re-measured at 159/155/153/156/158
-when the extra left -- with anything. They are a computation over the markers
+five closure figures -- the 69 requirement lines, 68 Linux, 68 macOS, 68 Windows
+and a union of 68 the W4-C2 trimmed lock gives (earlier locks gave
+159/155/153/156/158 and 171/167/165/168/170) -- with anything. They are a
+computation over the markers
 ``uv export`` prints for this lock, and the licence file paths §2.3 names are
 files inside installed distributions. ``scripts/notice_licence_watch.py`` is the
 reader; the cases below run it against the real tree and against doctored copies
@@ -894,23 +895,24 @@ def _closure_read() -> Any:
 def test_notice_closure_figures_are_the_figures_the_lock_markers_produce(repo_root: Path) -> None:
     """§2.2's five closure figures are recomputed from the markers the lock records.
 
-    **The property.** §2.2 states 159 requirement lines, 155 on Linux, 153 on macOS,
-    156 on Windows and a union of 158, and explains the differences as the
-    platform-conditional packages. Those five numbers are not a measurement that has
+    **The property.** §2.2 states 69 requirement lines, 68 on Linux, 68 on macOS,
+    68 on Windows and a union of 68, and explains that the one remaining line is the
+    platform-foreign httpx2-jsfetch. Those five numbers are not a measurement that has
     to be carried forward by hand: they are what `packaging.markers` answers for the
     markers ``uv export`` prints for this lock, and the same evaluator the release
-    gate's own audit uses. (The section's earlier reading — 171/167/165/168/170 —
-    is the pre-logfire-removal closure, recorded in the section's own prose.)
+    gate's own audit uses. (The section's earlier readings — 171/167/165/168/170 and
+    159/155/153/156/158 — are the pre-logfire-removal and pre-W4-C2 closures, recorded
+    in the section's own prose.)
 
-    **Why it needed a witness.** A dependency arriving with a Windows marker, or a
+    **Why it needed a witness.** A dependency arriving with a platform marker, or a
     marker being narrowed, changes all five figures at once. §2.2 would have kept
     printing its closure counts and every other check would have stayed green,
     because nothing read the lock's markers against the section's prose.
 
-    **The union is not the line count.** The export resolves 159 ``name==version``
-    lines; the union of what the three supported platforms install is 158, because one
+    **The union is not the line count.** The export resolves 69 ``name==version``
+    lines; the union of what the three supported platforms install is 68, because one
     distribution carries ``sys_platform == 'emscripten'`` and installs on none of
-    them. A reader that took §2.2's "union is 158" as the line count would have
+    them. A reader that took §2.2's "union is 68" as the line count would have
     reported a real, correct section as wrong -- which is a red about the witness, not
     about the record.
     """
@@ -918,25 +920,25 @@ def test_notice_closure_figures_are_the_figures_the_lock_markers_produce(repo_ro
     read = _closure_read()
     recorded = watch.closure_counts(watch.read_notice())
 
-    assert len(read.rows) == 159, (
-        f"the export names {len(read.rows)} requirement lines; §2.2 states 159, and the "
+    assert len(read.rows) == 69, (
+        f"the export names {len(read.rows)} requirement lines; §2.2 states 69, and the "
         "figure this test is about has stopped being the one the lock gives"
     )
     problems = watch.closure_count_problems(read, recorded)
     assert not problems, f"§2.2's closure figures disagree with the lock's own markers: {problems}"
 
-    # The control: the same reader over an export with one Windows-conditional
-    # package removed. §2.2's figures must move, and the Windows count must move with
+    # The control: the same reader over an export with one package pinned on every
+    # platform removed. §2.2's figures must move, and the Windows count must move with
     # it, or the comparison is not reading the markers.
     mutated_export = "\n".join(
         line
         for line in watch.export_requirements(repo_root=repo_root).splitlines()
-        if not line.startswith("pywin32==")
+        if not line.startswith("certifi==")
     )
-    assert mutated_export.count("pywin32==") == 0, "the control did not remove the pinned row"
+    assert mutated_export.count("certifi==") == 0, "the control did not remove the pinned row"
     mutated = watch.closure_count_problems(watch.read_closure(mutated_export), recorded)
     assert any("windows" in problem for problem in mutated), (
-        f"removing a Windows-pinned package left §2.2's Windows figure satisfied: {mutated}"
+        f"removing a Windows-installed package left §2.2's Windows figure satisfied: {mutated}"
     )
     assert any("total" in problem for problem in mutated), (
         f"removing a pinned package left §2.2's total satisfied: {mutated}"
@@ -957,12 +959,12 @@ def test_notice_licence_census_closes_against_the_installed_closure(repo_root: P
     **What is compared.** The labels come from the release gate's own ``label_for``
     function -- extracted from ``release.yml``'s licence-audit heredoc, not rewritten
     here -- applied to every pinned distribution installed in the environment running
-    this. §2.2's sixteen rows are then checked against them: a row smaller than what
+    this. §2.2's fourteen rows are then checked against them: a row smaller than what
     is installed, and a label §2.2 names no row for, are both findings.
 
-    **Where the limit is stated rather than hidden.** Three pinned packages -- jeepney,
-    secretstorage (Linux-only) and httpx2-jsfetch (emscripten-only) -- have nothing
-    installed on the platform running this, so they contribute no label. The total is
+    **Where the limit is stated rather than hidden.** One pinned package --
+    httpx2-jsfetch (emscripten-only) -- has nothing
+    installed on the platform running this, so it contributes no label. The total is
     therefore closed as *rows = labels answered here + foreign packages*, and the
     foreign set is exactly the one §2.2 itself explains. When a package §2.2 counts has
     nothing readable installed -- a damaged venv, not a licence question -- the total is
@@ -1005,14 +1007,14 @@ def test_notice_licence_census_closes_against_the_installed_closure(repo_root: P
     # A §2.2 row for a licence nothing in the closure carries. The arm that catches it
     # is the total, not the per-row loop: the per-row loop walks the labels the
     # installed distributions actually carry, so a label with no carrier never enters
-    # it -- and it could not, because a row whose only carriers are the three packages
+    # it -- and it could not, because a row whose only carriers are the one package
     # this platform does not install looks identical to a row nothing carries. Naming
-    # the row would require knowing each foreign package's label, which is the part
+    # the row would require knowing the foreign package's label, which is the part
     # there is no artefact for here.
     invented = dict(recorded)
     invented["GPL-3.0-only"] = 1
     invented_problems = watch.census_problems(invented, labels, foreign, broken)
-    assert any("census rows add to 160" in problem for problem in invented_problems), (
+    assert any("census rows add to 70" in problem for problem in invented_problems), (
         f"a §2.2 row for a licence nothing carries left the census total closed: "
         f"{invented_problems}"
     )
@@ -1045,7 +1047,7 @@ def test_notice_licence_census_closes_against_the_installed_closure(repo_root: P
 def test_notice_census_row_count_is_the_rows_it_prints() -> None:
     """§2.2 states how many distinct licence results it prints, and prints that many.
 
-    The section says "the sixteen distinct results were" and then prints rows. That is
+    The section says "the fourteen distinct results were" and then prints rows. That is
     a claim about its own table, and a table edited without editing the sentence -- or
     a sentence left behind when a licence identifier leaves the closure -- is the small,
     ordinary drift a record suffers. It costs nothing to check and it is the kind of
@@ -1075,48 +1077,45 @@ def test_notice_census_row_count_is_the_rows_it_prints() -> None:
 
 
 def test_notice_bundled_licence_files_state_the_clauses_named_for_them(tmp_path: Path) -> None:
-    """§2.3's four bundled-licence entries are checked against the licence files.
+    """§2.3's three bundled-licence entries are checked against the licence files.
 
     **What §2.3 claims, and what is checked.** The section does not say "these packages
     have licence files". It names a file inside an installed distribution and states
     which licence that file carries -- "its licence file
     (`numpy-2.5.4.dist-info/licenses/LICENSE.txt`) carries the GCC Runtime Library
     Exception 3.1 for the OpenBLAS build … stated as GPL-3.0-or-later WITH
-    GCC-exception-3.1", "an LGPL notice for the bundled adodbapi module
-    (`pywin32-312.dist-info/licenses/adodbapi/license.txt`)", "the Scintilla licence for
-    the bundled Scintilla sources". So the check opens the file §2.3 names and looks for
+    GCC-exception-3.1", and "its licence file
+    (`pillow-13.0.0.dist-info/licenses/LICENSE`) carries the FreeType licences for the
+    bundled FreeType 2.14.3". So the check opens the file §2.3 names and looks for
     the clause §2.3 credits it with. A file-exists-only check would pass a tree where
-    the LGPL notice had been replaced by a different licence in the same path.
+    the FreeType clause had been replaced by a different licence in the same path.
 
     **Claims are paired with paths in document order.** A bullet naming one file claims
     everything else it says about that file, which is what makes numpy's entry
     checkable at all: its clauses are stated *after* the path, and a pairing that
-    stopped at the path would check nothing and pass vacuously. A bullet naming two files
-    (pywin32) is the reason the window is not simply extended for everyone -- there the
-    text between the paths belongs to the first path, and extending the last window
-    backwards would credit the Scintilla licence with the LGPL clause.
+    stopped at the path would check nothing and pass vacuously.
 
     **The installed version is part of the claim.** A licence file is evidence only about
-    the artefact it belongs to, so `pywin32 312` against an installed `pywin32 313` is
+    the artefact it belongs to, so `numpy 2.5.4` against an installed `numpy 2.5.5` is
     reported: the file at that path may be a different file.
     """
     watch = _licence_watch()
     notice_text = watch.read_notice()
     entries = watch.bundled_entries(notice_text)
-    assert len(entries) == 4, f"§2.3 names {len(entries)} entries; the section names four"
-    # Three of the four name a licence file inside an installed distribution. The
-    # certifi/tqdm entry names none, and that is §2.3 being accurate rather than
-    # incomplete: its claim is about each package's own licence, and the section says
-    # outright that "LabCairn does not redistribute either of them". An assertion that
-    # all four carry a path would demand a file §2.3 correctly does not cite.
+    assert len(entries) == 3, f"§2.3 names {len(entries)} entries; the section names three"
+    # Two of the three name a licence file inside an installed distribution. The
+    # certifi entry names none, and that is §2.3 being accurate rather than
+    # incomplete: its claim is about the package's own licence, and the section says
+    # outright that "LabCairn does not redistribute it". An assertion that
+    # all three carry a path would demand a file §2.3 correctly does not cite.
     with_paths = [entry for entry in entries if entry.claims]
-    assert len(with_paths) == 3, (
-        f"§2.3 entries naming a licence path: {len(with_paths)}; the numpy, Pillow and "
-        f"pywin32 entries each name at least one, and the paths read out of them are "
+    assert len(with_paths) == 2, (
+        f"§2.3 entries naming a licence path: {len(with_paths)}; the numpy and Pillow "
+        f"entries each name at least one, and the paths read out of them are "
         f"{[claim.path for entry in with_paths for claim in entry.claims]}"
     )
-    assert sum(len(entry.claims) for entry in with_paths) == 4, (
-        f"§2.3's licence paths read out of the three entries: "
+    assert sum(len(entry.claims) for entry in with_paths) == 2, (
+        f"§2.3's licence paths read out of the two entries: "
         f"{[claim.path for entry in with_paths for claim in entry.claims]}"
     )
 
@@ -1316,7 +1315,7 @@ def test_notice_conditional_packages_are_the_packages_the_release_gate_allows() 
         f"({sorted(conditional)}), so §2.3's conditional list is unchecked here"
     )
 
-    # (a) §2.3 with its MPL entry deleted: the gate allows certifi and tqdm under
+    # (a) §2.3 with its MPL entry deleted: the gate allows certifi under
     # MPL-2.0, and the record no longer says so.
     without_mpl = "\n".join(
         line for line in notice_text.split("\n") if not line.startswith("  * MPL-2.0 — certifi")
@@ -1328,15 +1327,12 @@ def test_notice_conditional_packages_are_the_packages_the_release_gate_allows() 
     assert any("certifi" in problem for problem in removed_problems), (
         f"a §2.3 that stopped recording certifi under MPL-2.0 produced: {removed_problems}"
     )
-    assert any("tqdm" in problem for problem in removed_problems), (
-        f"a §2.3 that stopped recording tqdm under MPL-2.0 produced: {removed_problems}"
-    )
 
     # (b) §2.3 naming a package under a conditional licence the gate does not allow.
     invented = notice_text.replace(
-        "  * MPL-2.0 — certifi (MPL-2.0) and tqdm (MPL-2.0 AND MIT, so MIT is",
-        "  * MPL-2.0 — certifi (MPL-2.0) and not-a-real-package (MPL-2.0) and "
-        "tqdm (MPL-2.0 AND MIT, so MIT is",
+        "  * MPL-2.0 — certifi (MPL-2.0). MPL 2.0 is file-level copyleft:",
+        "  * MPL-2.0 — certifi (MPL-2.0) and not-a-real-package (MPL-2.0). "
+        "MPL 2.0 is file-level copyleft:",
         1,
     )
     assert "not-a-real-package (MPL-2.0)" in invented, "the control did not change §2.3"
@@ -1405,9 +1401,9 @@ def test_the_licence_reader_that_reads_nothing_is_not_a_green_witness() -> None:
     # The reader's own refusal is what makes "no problems" mean something: assert that
     # the arms which did run actually read something out of the real tree.
     read = _closure_read()
-    assert len(read.rows) > 100, f"the export read {len(read.rows)} rows from this lock"
+    assert len(read.rows) > 60, f"the export read {len(read.rows)} rows from this lock"
     assert len(watch.census_rows(watch.read_notice())) > 10, "§2.2's census read nothing"
-    assert len(watch.bundled_entries(watch.read_notice())) == 4, "§2.3's entries read nothing"
+    assert len(watch.bundled_entries(watch.read_notice())) == 3, "§2.3's entries read nothing"
     assert watch.installed_versions(read.distinct_rows), (
         "no installed distribution was found to compare with"
     )

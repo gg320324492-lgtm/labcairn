@@ -1,8 +1,8 @@
 """The python closure's licence record, read against the closure itself.
 
 **Why this file exists.** NOTICE §2.2 records the dependency closure as five
-figures -- 171 requirement lines, 167 on Linux, 165 on macOS, 168 on Windows, a
-union of 170 -- and a sixteen-row licence census. NOTICE §2.3 names four
+figures -- 69 requirement lines, 68 on each of Linux, macOS and Windows, a union
+of 68 -- and a fourteen-row licence census. NOTICE §2.3 names three
 dependencies whose *bundled* third-party material carries terms of its own, each by
 the licence file's path inside its installed distribution. Nothing watched either.
 The release gate reads each installed distribution's licence to decide whether a
@@ -34,15 +34,15 @@ phrase is looked for in the file that path points at. The claim and the evidence
 therefore two different statements, which is what makes a disagreement a finding
 rather than a restatement.
 
-**Where a limit is stated rather than hidden.** Three packages' markers are false on
-the machine running this -- `jeepney` and `secretstorage` on Linux, `httpx2-jsfetch`
-on emscripten -- so no distribution of theirs is installed here and their terms
-cannot be read from an artefact. `census_problems` compares §2.2's rows with the
-labels the installed distributions carry *and requires the remaining deficit to be
-exactly that foreign set*: a wrong count, a wrong label or a package that left the
-closure while §2.2 kept its row all redden it, with no network involved. Reading the
-foreign packages' own terms is `published_census_problems`, exercised on fixtures and
-run for real by the release gate.
+**Where a limit is stated rather than hidden.** One package's marker is false on
+the machine running this -- `httpx2-jsfetch` on emscripten -- so no distribution of
+it is installed here and its terms cannot be read from an artefact.
+`census_problems` compares §2.2's rows with the labels the installed distributions
+carry *and requires the remaining deficit to be exactly that foreign set*: a wrong
+count, a wrong label or a package that left the closure while §2.2 kept its row all
+redden it, with no network involved. Reading the foreign package's own terms is
+`published_census_problems`, exercised on fixtures and run for real by the release
+gate.
 """
 
 from __future__ import annotations
