@@ -187,6 +187,40 @@ describe('the account gate', () => {
     expect(sessionPathValue()).toBeNull()
   })
 
+  it('signs in when /session refuses the signed-out page in hosted mode', async () => {
+    const base = fakeFetch()
+    const seen: { path: string; init: RequestInit | undefined }[] = []
+    let signedIn = false
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      seen.push({ path, init })
+      if (path === '/session' && !signedIn) {
+        return Promise.resolve(
+          Response.json(
+            { reason: 'session_missing', detail: 'no account session was presented' },
+            { status: 401 },
+          ),
+        )
+      }
+      if (path === '/accounts/signin') signedIn = true
+      return base.fetch(input, init)
+    })
+    renderRoot()
+    fireEvent.change(await screen.findByLabelText(t('signin.field.account')), {
+      target: { value: 'someone@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
+      target: { value: 'a sentence of twelve' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.action.submit') }))
+    await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+    const sessionRequest = seen.find((entry) => entry.path === '/session')
+    expect(sessionRequest?.init?.credentials).toBe('same-origin')
+    const signInRequest = seen.find((entry) => entry.path === '/accounts/signin')
+    expect(signInRequest?.init?.credentials).toBe('same-origin')
+    expect(new Headers(signInRequest?.init?.headers).get('authorization')).toBeNull()
+  })
+
   it('creates the account with its organization at the last step of sign-up', async () => {
     const fake = fakeFetch()
     vi.stubGlobal('fetch', fake.fetch)

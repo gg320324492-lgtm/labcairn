@@ -396,6 +396,21 @@ def test_an_unauthenticated_mutating_request_is_refused(harness: Harness) -> Non
     assert response.json()["reason"] == "session_missing"
 
 
+def test_a_public_account_mutation_still_needs_the_service_token_locally(
+    harness: Harness,
+) -> None:
+    response = harness.client.post(
+        "/accounts/signin",
+        json={
+            "destination": "someone@example.com",
+            "password": PASSWORD,
+            "stay_signed_in": False,
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["reason"] == "session_required"
+
+
 def test_an_idle_session_is_refused_after_two_hours(harness: Harness) -> None:
     issued = harness.sign_up(destination="idle@example.com", password=PASSWORD)
     token = str(issued["token"])

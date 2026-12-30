@@ -21,6 +21,7 @@ from labcairn.accounts.service import (
     ACCOUNT_SESSION_COOKIE,
     ACCOUNT_SESSION_HEADER,
     AccountsService,
+    CurrentAccount,
 )
 from labcairn.application.context import ApplicationContext, approval_ledger_for
 from labcairn.hosted.policy import hosted_policy, write_hosted_policy
@@ -40,6 +41,37 @@ def _accounts(request: Request, store: ApplicationContext) -> AccountsService:
     if clock is None:
         return AccountsService(store.store.session, mailer)
     return AccountsService(store.store.session, mailer, clock=clock)
+
+
+def hosted_account(request: Request) -> CurrentAccount | None:
+    """The signed-in account in hosted mode, or ``None`` in local-first mode.
+
+    **The same authentication the hosted tenant routes use.** In hosted mode
+    this reads the account session from ``X-Labcairn-Session`` or the
+    ``labcairn_session`` cookie and calls ``AccountsService.authenticate`` on a
+    request-owned fork of the deployment-wide accounts store. A missing or
+    invalid session raises :class:`AccountRefusedError`, which the application
+    renders as its structured 401 refusal. In local-first mode it returns
+    ``None`` without touching the accounts store, so the local session endpoint
+    keeps its existing behaviour.
+    """
+    configuration = cast(
+        NetworkingConfiguration | None, getattr(request.app.state, "networking", None)
+    )
+    if configuration is None or not configuration.hosted:
+        return None
+    base = cast(ApplicationContext, request.app.state.context)
+    forked = base.store.fork()
+    try:
+        resolved = replace(
+            base,
+            store=forked,
+            ledger=approval_ledger_for(forked),
+            accounts=forked,
+        )
+        return _accounts(request, resolved).authenticate(_session_token(request))
+    finally:
+        forked.session.close()
 
 
 def account_context(request: Request) -> Iterator[ApplicationContext]:
@@ -161,4 +193,4 @@ def _forked(base: ApplicationContext, *, readonly: bool = False) -> Iterator[App
         resolved.store.session.close()
 
 
-__all__ = ["account_context", "context"]
+__all__ = ["account_context", "context", "hosted_account"]

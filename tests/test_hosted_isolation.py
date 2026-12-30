@@ -16,6 +16,8 @@ from hosted_support import HostedHarness, build_hosted
 from store_support import StoreEnv
 from store_support import env as _shared_env
 
+from labcairn.accounts.service import ACCOUNT_SESSION_COOKIE, ACCOUNT_SESSION_HEADER
+
 pytestmark = pytest.mark.integration
 
 env = _shared_env
@@ -179,6 +181,67 @@ def test_tenant_data_refuses_a_request_without_an_account_session(
     response = hosted.client.request(method, path, json=body, headers=hosted.headers())
     assert response.status_code == 401, response.text
     assert response.json()["reason"] == "session_missing"
+
+
+def test_the_hosted_session_endpoint_requires_an_account_session(hosted: HostedHarness) -> None:
+    anonymous = hosted.client.get("/session")
+    assert anonymous.status_code == 401, anonymous.text
+    assert anonymous.json()["reason"] == "session_missing"
+
+    invalid = hosted.client.get("/session", headers={ACCOUNT_SESSION_HEADER: "not-a-session"})
+    assert invalid.status_code == 401, invalid.text
+    assert invalid.json()["reason"] == "session_invalid"
+
+    valid = hosted.client.get("/session", headers={ACCOUNT_SESSION_HEADER: hosted.first.session})
+    assert valid.status_code == 200, valid.text
+    body = valid.json()
+    assert body["token"] == hosted.service_token
+    assert body["path"].endswith("session-token")
+    assert valid.headers["x-content-type-options"] == "nosniff"
+
+    cookie = hosted.client.get(
+        "/session", headers={"Cookie": f"{ACCOUNT_SESSION_COOKIE}={hosted.first.session}"}
+    )
+    assert cookie.status_code == 200, cookie.text
+    assert cookie.json() == body
+
+
+def test_hosted_public_sign_in_needs_no_service_token_but_other_mutations_do(
+    hosted: HostedHarness,
+) -> None:
+    signed_in = hosted.client.post(
+        "/accounts/signin",
+        json={
+            "destination": "first@example.com",
+            "password": "a sentence of twelve",
+            "stay_signed_in": False,
+        },
+    )
+    assert signed_in.status_code == 200, signed_in.text
+    assert (
+        signed_in.json()["account"]["organization"]["organization_id"]
+        == hosted.first.organization_id
+    )
+
+    refused = hosted.client.post(
+        "/task/select",
+        json={"task_id": hosted.first.task_id},
+        headers={ACCOUNT_SESSION_HEADER: hosted.first.session},
+    )
+    assert refused.status_code == 401, refused.text
+    assert refused.json()["reason"] == "session_required"
+
+
+def test_hosted_health_hides_host_port_origins_and_task_id(hosted: HostedHarness) -> None:
+    response = hosted.client.get("/health")
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "status": "ok",
+        "host": "",
+        "port": 0,
+        "origins": [],
+        "task_id": "",
+    }
 
 
 def test_every_organization_has_a_different_physical_store(hosted: HostedHarness) -> None:

@@ -3101,3 +3101,25 @@ def test_lifespan_shutdown_closes_owned_hosted_stores(context: ApplicationContex
     asyncio.run(_run())
 
     assert closed == ["closed"]
+
+
+def test_the_local_session_endpoint_needs_no_account_session(client: TestClient) -> None:
+    """Local-first mode keeps the open local session endpoint."""
+    response = client.get("/session")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["token"]
+    assert body["path"].endswith("session-token")
+
+
+def test_the_local_health_endpoint_keeps_host_port_origins_and_task_id(
+    client: TestClient, context: ApplicationContext
+) -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["host"] == "127.0.0.1"
+    assert body["port"] == 8000
+    assert body["origins"]
+    assert body["task_id"] == str(context.task_id)

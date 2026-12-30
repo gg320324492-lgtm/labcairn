@@ -121,8 +121,9 @@ describe('hosted authentication', () => {
    * `fetch` can see it: a request that did not ask for same-origin
    * credentials arrives without the `HttpOnly` session cookie and is
    * answered 401 `session_missing`, the way `request_context` answers when
-   * no account session was presented. `/session` is the service's own token
-   * and is left open.
+   * no account session was presented. `/session` is the service's own token;
+   * this stub leaves it open so the token fetch is not the subject of these
+   * two tests.
    */
   function hostedFetch(api: FakeApi): typeof fetch {
     return async (input, init) => {
@@ -161,6 +162,44 @@ describe('hosted authentication', () => {
     }
     const change = fake.requests.find((entry) => entry.method === 'POST')
     expect(change?.headers['authorization']).toBe(`Bearer ${FAKE_TOKEN}`)
+  })
+
+  it('reads /session with the same-origin cookie after sign-in', async () => {
+    let signedIn = false
+    const seen: { url: string; credentials: RequestCredentials | undefined }[] = []
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = urlOf(input)
+      seen.push({ url, credentials: init?.credentials })
+      if (url === '/session') {
+        if (!signedIn) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                reason: 'session_missing',
+                detail: 'no account session was presented',
+              }),
+              { status: 401, headers: { 'Content-Type': 'application/json' } },
+            ),
+          )
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ token: 'hosted-token', path: '/tmp/session-token' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      return Promise.resolve(
+        new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      )
+    })
+
+    await expect(client.sessionPath()).rejects.toBeInstanceOf(ApiFailure)
+    expect(seen).toEqual([{ url: '/session', credentials: 'same-origin' }])
+
+    signedIn = true
+    await expect(client.sessionPath()).resolves.toBe('/tmp/session-token')
+    expect(sessionToken()).toBe('hosted-token')
   })
 })
 
