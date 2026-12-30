@@ -1570,12 +1570,19 @@ def test_the_round_read_names_the_apply_address_and_the_rounds_own_apply(
     assert named["source_root_id"] == fixture.source_root_id
     assert named["source_key"] == fixture.source_key
     assert named["applied"] is False
+    assert named["applied_output_version_id"] is None
+    assert named["applied_dossier_artifact_id"] is None
+    assert named["applied_count"] is None
 
-    _apply_round(wired, token, fixture)
+    applied = _apply_round(wired, token, fixture)
 
     after = wired.get("/review/round", headers=_headers(token))
     assert after.status_code == 200, after.text
-    assert after.json()["applied"] is True
+    closed = after.json()
+    assert closed["applied"] is True
+    assert closed["applied_output_version_id"] == applied["output_version_id"]
+    assert closed["applied_dossier_artifact_id"] == applied["dossier_artifact_id"]
+    assert closed["applied_count"] == len(applied["applied"])
 
 
 # --------------------------------------------------------------------------- #
@@ -1657,6 +1664,41 @@ def test_the_suggest_run_record_is_readable_back_after_the_run(
     # and durations, never the request and never the answer.
     assert PARAGRAPH_TEXT not in read.text
     assert EDITABLE_TEXT not in read.text
+
+
+def test_a_suggest_run_completes_the_plan_s_suggest_step(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """The desk's suggestion run is the round's suggest stage, recorded.
+
+    **The plan the product serves reads its suggest step from the row a
+    suggestion run writes.** A run that stored suggestions and recorded no
+    stage would leave the step the workbench draws at waiting over a round
+    that had already asked, so the step is read back from ``GET /plan``
+    before and after the run.
+    """
+    _record_comments(fixture)
+    wired, token = client
+    before = wired.get("/plan", headers=_headers(token))
+    assert before.status_code == 200, before.text
+    suggest_before = next(step for step in before.json()["steps"] if step["stage"] == "suggest")
+    assert suggest_before["status"] == "pending"
+
+    started = wired.post(
+        "/review/suggest",
+        json={
+            "project_id": fixture.project_id,
+            "version_id": fixture.version_id,
+            "mode": "substitute",
+        },
+        headers=_headers(token),
+    )
+    assert started.status_code == 201, started.text
+
+    after = wired.get("/plan", headers=_headers(token))
+    assert after.status_code == 200, after.text
+    suggest_after = next(step for step in after.json()["steps"] if step["stage"] == "suggest")
+    assert suggest_after["status"] == "completed"
 
 
 def test_the_suggestion_runs_are_listed_without_a_token(

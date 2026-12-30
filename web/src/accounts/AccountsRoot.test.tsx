@@ -292,7 +292,7 @@ describe('the account gate', () => {
     })
   })
 
-  it('offers the account this tab remembers after a sign-out', async () => {
+  it('does not offer the masked destination as a sign-in account after a sign-out', async () => {
     vi.stubGlobal('fetch', fakeFetch({ me: [json(200, account())] }).fetch)
     holdSessionPath('/tmp/old-session-token')
     window.location.hash = '#/account'
@@ -302,11 +302,50 @@ describe('the account gate', () => {
     expect(window.location.hash).toBe('#/account/session')
     fireEvent.click(await screen.findByRole('button', { name: t('account.action.sign_out') }))
     expect(await screen.findByText(t('signin.notice.signed_out'))).toBeInTheDocument()
-    expect(screen.getByLabelText(t('signin.field.account'))).toHaveValue('l**e@example.com')
+    // The service only ever answered with the masked destination; a page
+    // that prefilled it would submit an identifier no account holds.
+    expect(screen.getByLabelText(t('signin.field.account'))).toHaveValue('')
+    expect(screen.queryByRole('button', { name: t('signin.action.change_account') })).toBeNull()
+    expect(sessionPathValue()).toBeNull()
+  })
+
+  it('offers the full account this tab signed in with after a sign-out', async () => {
+    const fake = fakeFetch()
+    vi.stubGlobal('fetch', fake.fetch)
+    holdSessionPath('/tmp/old-session-token')
+    renderRoot()
+    fireEvent.change(await screen.findByLabelText(t('signin.field.account')), {
+      target: { value: 'linxiao@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
+      target: { value: 'a sentence of twelve' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.action.submit') }))
+    await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+
+    window.location.hash = '#/account/session'
+    window.dispatchEvent(new Event('hashchange'))
+    fireEvent.click(await screen.findByRole('button', { name: t('account.action.sign_out') }))
+    expect(await screen.findByText(t('signin.notice.signed_out'))).toBeInTheDocument()
+
+    const field = screen.getByLabelText(t('signin.field.account'))
+    expect(field).toHaveValue('linxiao@example.com')
+    expect(field).toHaveAttribute('readonly')
     expect(
       screen.getByRole('button', { name: t('signin.action.change_account') }),
     ).toBeInTheDocument()
-    expect(sessionPathValue()).toBeNull()
+
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
+      target: { value: 'a sentence of twelve' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.action.submit') }))
+    await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+    const signIns = fake.sent.filter((call) => call.path === '/accounts/signin')
+    expect(signIns.at(-1)?.body).toEqual({
+      destination: 'linxiao@example.com',
+      password: 'a sentence of twelve',
+      stay_signed_in: false,
+    })
   })
 
   it('opens the gate over the page when the session has ended, and later leaves it read-only', async () => {
@@ -329,6 +368,9 @@ describe('the account gate', () => {
     expect(
       await screen.findByRole('heading', { name: t('signin.title.reauth') }),
     ).toBeInTheDocument()
+    // The account response is masked, so the gate does not prefill it as a
+    // destination the reader could submit unchanged.
+    expect(screen.getByLabelText(t('signin.field.account'))).toHaveValue('')
     expect(screen.getByText('work')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: t('gate.action.later') }))
     expect(screen.getByText(t('banner.expired'))).toBeInTheDocument()

@@ -502,6 +502,27 @@ export function DeliveryCenterView({
     | { readonly kind: 'failed'; readonly message: string }
   >({ kind: 'idle' })
   const [changesOpen, setChangesOpen] = useState(false)
+  const current = reviewRound.current
+
+  // **An applied round is the service's fact on a fresh mount too.** The
+  // local outcome carries the apply's answer while this screen stays mounted;
+  // after a reload or a screen change the same facts come from `/review/round`,
+  // so the screen still draws the closed binding and never offers a second
+  // apply.
+  const persistedOutcome = useMemo<ApplyOutcome | null>(() => {
+    const outputVersionId = current?.appliedOutputVersionId ?? null
+    const dossierArtifactId = current?.appliedDossierArtifactId ?? null
+    if (!current?.applied || outputVersionId === null || dossierArtifactId === null) {
+      return null
+    }
+    return {
+      outputVersionId,
+      dossierArtifactId,
+      appliedCount: current.appliedCount ?? 0,
+    }
+  }, [current])
+  const shownOutcome = outcome ?? persistedOutcome
+  const applied = shownOutcome !== null || current?.applied === true
 
   // **The material address is the round's own, to the byte.** The service
   // names it at `GET /review/round`; a round names which paper and which
@@ -518,7 +539,6 @@ export function DeliveryCenterView({
   const namedRound = reviewRound.round
   const projectId = namedRound?.projectId ?? ''
   const inputVersionId = namedRound?.versionId ?? ''
-  const current = reviewRound.current
   const round = useMemo<ApplyRound>(
     () => ({
       ...FIXTURE_APPLY_ROUND,
@@ -609,11 +629,14 @@ export function DeliveryCenterView({
     }
     // The read itself is async: the states it sets land in the promise's
     // callbacks, not in the effect body, so the first render commits before
-    // any state moves.
+    // any state moves. An already-applied round reads its own closed dossier
+    // so the deliverables and checks are the ones the apply bound, not the
+    // empty state a fresh round starts in.
+    const dossierArtifactId = persistedOutcome?.dossierArtifactId ?? null
     void Promise.resolve().then(() => {
-      readRound(null)
+      readRound(dossierArtifactId)
     })
-  }, [readRound, reviewRound.landed, reviewRound.failed])
+  }, [persistedOutcome, readRound, reviewRound.landed, reviewRound.failed])
 
   /** Commit the round, and take the service's binding back as the answer. */
   const onApply = useCallback((): void => {
@@ -632,6 +655,7 @@ export function DeliveryCenterView({
         setOutcome(next)
         setExportFromService(null)
         readRound(next.dossierArtifactId)
+        reviewRound.readAgain()
         onChanged?.()
       })
       .catch((error: unknown) => {
@@ -659,7 +683,7 @@ export function DeliveryCenterView({
         // round answered with is what the screen shows instead.
         setCancelNotice(null)
       })
-  }, [onChanged, readRound, round])
+  }, [onChanged, readRound, reviewRound, round])
 
   /** Ask the running round to stop at its next publication checkpoint. */
   const onCancelApply = useCallback((): void => {
@@ -709,25 +733,26 @@ export function DeliveryCenterView({
     }
   }, [])
 
-  const applied = outcome !== null
   const measured = preview.kind === 'measured' ? preview.preview : null
   const left = measured === null ? '' : TEXT.apply.left(measured.pending, measured.rejected)
   const sentence = applying
     ? TEXT.apply.applying
-    : outcome !== null
-      ? outcome.appliedCount === 0
+    : shownOutcome !== null
+      ? shownOutcome.appliedCount === 0
         ? `${TEXT.apply.noChanges}${left}`
-        : `已写入 ${outcome.appliedCount} 处修改，输出版本 ${outcome.outputVersionId}。${left}`
-      : preview.kind === 'refused'
-        ? TEXT.apply.previewRefusedHead
-        : previewLoading || measured === null
-          ? TEXT.apply.measuring
-          : measured.applied === 0
-            ? // **A count of zero is not drawn** (`docs/design/ui-spec-2026-12-05.md`
-              // §4.4): the sentence says there is nothing to write, and names
-              // the opinions that remain instead of a count of no changes.
-              left || TEXT.apply.noChanges
-            : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
+        : `已写入 ${shownOutcome.appliedCount} 处修改，输出版本 ${shownOutcome.outputVersionId}。${left}`
+      : applied
+        ? TEXT.apply.applied
+        : preview.kind === 'refused'
+          ? TEXT.apply.previewRefusedHead
+          : previewLoading || measured === null
+            ? TEXT.apply.measuring
+            : measured.applied === 0
+              ? // **A count of zero is not drawn** (`docs/design/ui-spec-2026-12-05.md`
+                // §4.4): the sentence says there is nothing to write, and names
+                // the opinions that remain instead of a count of no changes.
+                left || TEXT.apply.noChanges
+              : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
   const folded = applied && !changesOpen
 
   if (reviewRound.failed) {
@@ -786,9 +811,14 @@ export function DeliveryCenterView({
               <button type="button" className="apply-screen__primary" disabled>
                 {TEXT.apply.applied}
               </button>
-              <code className="apply-screen__version" data-output-version={outcome.outputVersionId}>
-                {outcome.outputVersionId}
-              </code>
+              {shownOutcome === null ? null : (
+                <code
+                  className="apply-screen__version"
+                  data-output-version={shownOutcome.outputVersionId}
+                >
+                  {shownOutcome.outputVersionId}
+                </code>
+              )}
             </>
           ) : (
             <button

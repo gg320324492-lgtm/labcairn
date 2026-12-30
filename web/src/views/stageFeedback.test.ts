@@ -337,6 +337,27 @@ describe('the locate phase', () => {
       located.find((segment) => segment.phase === 'locate')?.status,
     )
   })
+
+  it('settles unlocatable opinions once every opinion is decided or the round is applied', () => {
+    const decidedRound = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([
+        opinion('a', 'located', decided('accepted')),
+        opinion('b', 'uncertain_location', decided('rejected')),
+      ]),
+    )
+    const appliedRound = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located'), opinion('b', 'needs_evidence')], [], true),
+    )
+
+    // An unlocatable opinion cannot become located by waiting; leaving it in
+    // the denominator would keep the phase spinning over a finished review.
+    expect(decidedRound.find((segment) => segment.phase === 'locate')?.status).toBe('completed')
+    expect(appliedRound.find((segment) => segment.phase === 'locate')?.status).toBe('completed')
+  })
 })
 
 describe('the review phase', () => {
@@ -395,6 +416,28 @@ describe('the review phase', () => {
     expect(undecidedAndUnlocated.find((segment) => segment.phase === 'review')?.status).toBe(
       undecided.find((segment) => segment.phase === 'review')?.status,
     )
+  })
+})
+
+describe('the suggest phase with unlocatable opinions', () => {
+  it('excludes opinions a suggestion cannot answer from its denominator', () => {
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([suggested('a', 'located'), opinion('b', 'uncertain_location')]),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'suggest')?.status).toBe('completed')
+  })
+
+  it('settles a closed round whose locatable opinions have no suggestion', () => {
+    const segments = phaseSegments(
+      plan(DECLARED),
+      state([]),
+      round([opinion('a', 'located'), opinion('b', 'uncertain_location')], [], true),
+    )
+
+    expect(segments.find((segment) => segment.phase === 'suggest')?.status).toBe('completed')
   })
 })
 

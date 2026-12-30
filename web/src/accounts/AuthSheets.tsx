@@ -263,7 +263,7 @@ export type SignInMode = 'first' | 'returning' | 'reauth'
 
 interface SignInProps {
   readonly policy: Policy
-  readonly onSignedIn: (account: Account) => void
+  readonly onSignedIn: (account: Account, destination?: string) => void
   /** The ways out of the screen; the gate over a page has none. */
   readonly onCreateAccount?: () => void
   readonly onJoinWithCode?: () => void
@@ -331,7 +331,7 @@ export function SignInSheet({
     void accounts.signIn(account.trim(), typed, stay).then(
       (answer) => {
         setBusy(false)
-        onSignedIn(answer)
+        onSignedIn(answer, account.trim())
       },
       (error: unknown) => {
         setBusy(false)
@@ -460,7 +460,7 @@ export function SignInSheet({
 
 interface SignUpProps {
   readonly policy: Policy
-  readonly onSignedIn: (account: Account) => void
+  readonly onSignedIn: (account: Account, destination?: string) => void
   readonly onSignIn: () => void
   /** The invite order: the organization first, then the account, then the verification. */
   readonly inviteFirst: boolean
@@ -644,7 +644,7 @@ export function SignUpSheet({
         (answer) => {
           held.current = { password: '', code: '' }
           setBusy(false)
-          onSignedIn(answer)
+          onSignedIn(answer, account.trim())
         },
         (error: unknown) => {
           setBusy(false)

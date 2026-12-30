@@ -1087,6 +1087,25 @@ def test_the_service_serves_the_workbench_from_the_same_origin(
         assert wired.get("/task", headers={"Origin": FOREIGN_ORIGIN}).status_code == 403
 
 
+def test_the_favicon_request_is_answered_without_a_not_found(
+    tmp_path: Path, context: ApplicationContext
+) -> None:
+    """The browser's automatic favicon request is not a 404.
+
+    **A missing icon is not an error the page should report.** The workbench
+    needs no built bundle and no token to answer the request, and a static
+    mount that holds no ``favicon.ico`` does not turn it back into a 404.
+    """
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>workbench</title>", encoding="utf-8")
+    with TestClient(create_app(context, static_dir=dist)) as wired:
+        response = wired.get("/favicon.ico")
+        assert response.status_code == 204, response.text
+        assert response.content == b""
+        assert wired.head("/favicon.ico").status_code == 204
+
+
 def test_hashed_assets_are_immutable_and_compressed_and_html_revalidates(
     tmp_path: Path, context: ApplicationContext
 ) -> None:

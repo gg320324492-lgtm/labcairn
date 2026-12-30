@@ -130,6 +130,7 @@ from labcairn.application import (
     read_steps,
     read_task_state,
     record_claim,
+    records,
     relocate_claim,
     render_report,
     request_approval,
@@ -216,6 +217,7 @@ from labcairn.application.roles_run import (
     run_role_run_service,
     the_role_run_ticket,
 )
+from labcairn.application.round_plan import SUGGEST_ROW
 from labcairn.application.scientific_assertions import (
     ScientificAssertionReport,
     run_scientific_assertions,
@@ -2016,6 +2018,16 @@ def post_review_suggest(
             retry_attempts=body.retry_attempts,
         ),
         style_lines=style_lines,
+    )
+    # **The suggestion run is the round's suggest stage, and it says so.**
+    # The plan reads its suggest step from the row written here; a run that
+    # stored suggestions and recorded no stage would leave the step the
+    # workbench draws stuck at waiting over a round that had already asked.
+    records.record_completed_stage(
+        context,
+        stage_name=SUGGEST_ROW,
+        output_hashes=(),
+        now=datetime.now(UTC),
     )
     return _suggest_run_wire(run)
 
