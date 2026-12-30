@@ -1,6 +1,12 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-30 (the P4 real-model authorisation renewal and annotated-workspace step 3 are merged through #394) — the handoff is current through #394
+
+**Current `main` is `aa8e4490` (#394); tag `v0.2.0` points at `1cd3daef`; the hosted service is at `04de74ea`.**
+
+- **PR #394 (`aa8e4490`) renewed the P4 real-model authorisation and recorded runbook step 3 on the annotated trial workspace** (record `docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md`): the owner's 2026-12-30 decision renews the authorisation for 2026-12-30 to 2027-01-29 on the local Magpie gateway (`MiniMax-M3.1-Flash`, `openai_compatible`, `http://127.0.0.1:3425/v1`), with the dated pointer on the old signed record, the annotated workspace `providers.json`, the `doctor --json` exit-0 reading and the `doctor --probe` reading (no request sent; capabilities unverified), and the refreshed external-path ledger. The step 3 run `01a2c53d-73b6-77b3-b542-57cab9a8defd` ran in `mode real`: 6 requests (5 real + 1 substitute), 18,422 tokens estimated, 144.25408 s, 5 suggestions recorded — 4 real `MiniMax-M3.1-Flash` answers with approvals consumed, and 1 labelled `substitute-model` fallback for `fb-7addc6364f24c17a` after `provider_output_truncated` at 6,558 measured tokens against the 6,089 ceiling; zero skipped/unauthorised/refused, `stopped_reason: None`. The record also carries the open limits: human steps 4, 5 and 12 still wait on the owner, and the fifth opinion's real suggestion waits on a fresh owner decision (`max_output_tokens` / approval).
+
 ## 2026-12-30 (the W4-C2 frozen-backend trim, the 768px and home-refresh fixes, the trial kit and its annotated copy, the 04de74ea hosted deployment, the size-registry preflight witness and the two flaky-witness fixes are merged through #392) — the handoff is current through #392
 
 **Current `main` is `18e0a2f9` (#392); tag `v0.2.0` points at `1cd3daef`; the hosted service is at `04de74ea`.**
