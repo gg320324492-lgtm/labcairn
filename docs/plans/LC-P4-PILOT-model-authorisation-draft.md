@@ -1,5 +1,12 @@
 # LC-P4-PILOT — real-model authorisation record (signed)
 
+> **Renewed 2026-12-30.** The owner renewed the P4 real-model authorisation
+> under the local Magpie gateway model for the window 2026-12-30 to
+> 2027-01-29; see
+> [`LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md`](../acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md).
+> The signed 2026-11-24 record below is kept unchanged as the historical
+> authorisation.
+
 **Ticket:** LC-P4-PILOT (pilot preparation, prerequisite material)
 **Status:** `AUTHORISED — all fields filled from the owner's 2026-11-24 choices and signed in §9; real requests are permitted only within the scope and limits below.`
 **Boundary source:** [`LC-P4-G0-baseline-freeze.md`](LC-P4-G0-baseline-freeze.md)
