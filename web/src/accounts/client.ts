@@ -3,7 +3,12 @@
  *
  * **The service token is still the local service's.** Every request that
  * changes something presents it in `Authorization`, exactly as the rest of
- * the workbench does; it is fetched from the same origin's `/session`.
+ * the workbench does; it is fetched from the same origin's `/session`. In
+ * hosted mode `/session` itself requires the signed-in account cookie, so
+ * the public account-auth mutations (verification, sign-up, sign-in and
+ * recovery) are sent without a service token when `/session` answers 401 to
+ * the signed-out page; once signed in, the same-origin cookie lets `/session`
+ * answer and the workbench reads the token as before.
  *
  * **The person's session is not held by this module at all.** The service
  * sets it as an `HttpOnly`, `SameSite=Strict` cookie, so nothing on the page
@@ -65,20 +70,34 @@ export function onSessionExpired(listener: Listener): () => void {
   }
 }
 
-async function serviceToken(): Promise<string> {
+type CallOptions = { readonly allowMissingServiceToken?: boolean }
+
+async function serviceToken(allowMissing = false): Promise<string | null> {
   const held = sessionToken()
   if (held !== null) return held
-  const response = await fetch('/session')
+  const response = await fetch('/session', { credentials: 'same-origin' })
+  if (response.status === 401) {
+    if (allowMissing) return null
+    throw new AccountError('session_missing', 401)
+  }
   if (!response.ok) throw new AccountError('service_unreachable', response.status)
   const body = (await response.json()) as { token: string }
   holdSessionToken(body.token)
   return body.token
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
+async function send(
+  method: string,
+  path: string,
+  body?: unknown,
+  options: CallOptions = {},
+): Promise<Response> {
   const headers: Record<string, string> = {}
   if (method !== 'GET') {
-    headers['Authorization'] = `Bearer ${await serviceToken()}`
+    const token = await serviceToken(options.allowMissingServiceToken === true)
+    if (token !== null) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
     headers['Content-Type'] = 'application/json'
   }
   const init: RequestInit = { method, headers, credentials: 'same-origin' }
@@ -102,8 +121,9 @@ export async function signedInFetch(
   method: string,
   path: string,
   body?: unknown,
+  options: CallOptions = {},
 ): Promise<Response> {
-  let response = await send(method, path, body)
+  let response = await send(method, path, body, options)
   if (response.status === 401) {
     const refusal = (await response
       .clone()
@@ -113,8 +133,7 @@ export async function signedInFetch(
       // The service restarted and minted a new token; one retry, as the
       // workbench client does.
       forgetSessionToken()
-      await serviceToken()
-      response = await send(method, path, body)
+      response = await send(method, path, body, options)
     }
   }
   return response
@@ -134,9 +153,9 @@ async function call<T>(
   method: string,
   path: string,
   body?: unknown,
-  options: { announceExpiry?: boolean } = {},
+  options: { announceExpiry?: boolean } & CallOptions = {},
 ): Promise<T> {
-  const response = await signedInFetch(method, path, body)
+  const response = await signedInFetch(method, path, body, options)
   if (response.status === 401) {
     const refusal = (await response.json().catch(() => ({}))) as Partial<RefusalBody>
     const reason = refusal.reason ?? 'session_invalid'
@@ -171,13 +190,19 @@ export const accounts = {
     call<Account>('GET', '/accounts/me', undefined, { announceExpiry: false }),
 
   requestCode: (destination: string, purpose: 'signup' | 'recovery'): Promise<Challenge> =>
-    call<Challenge>('POST', '/accounts/verifications', { destination, purpose }),
+    call<Challenge>(
+      'POST',
+      '/accounts/verifications',
+      { destination, purpose },
+      { allowMissingServiceToken: true },
+    ),
 
   resendCode: (challengeId: string): Promise<Challenge> =>
     call<Challenge>(
       'POST',
       `/accounts/verifications/${encodeURIComponent(challengeId)}/resend`,
       {},
+      { allowMissingServiceToken: true },
     ),
 
   signUp: (body: {
@@ -189,21 +214,33 @@ export const accounts = {
     invite_code?: string | null
     stay_signed_in: boolean
   }): Promise<Account> =>
-    call<{ account: Account }>('POST', '/accounts/signup', body).then((r) => r.account),
-
-  signIn: (destination: string, password: string, staySignedIn: boolean): Promise<Account> =>
-    call<{ account: Account }>('POST', '/accounts/signin', {
-      destination,
-      password,
-      stay_signed_in: staySignedIn,
+    call<{ account: Account }>('POST', '/accounts/signup', body, {
+      allowMissingServiceToken: true,
     }).then((r) => r.account),
 
+  signIn: (destination: string, password: string, staySignedIn: boolean): Promise<Account> =>
+    call<{ account: Account }>(
+      'POST',
+      '/accounts/signin',
+      {
+        destination,
+        password,
+        stay_signed_in: staySignedIn,
+      },
+      { allowMissingServiceToken: true },
+    ).then((r) => r.account),
+
   recover: (challengeId: string, code: string, newPassword: string): Promise<void> =>
-    call<void>('POST', '/accounts/recover', {
-      challenge_id: challengeId,
-      code,
-      new_password: newPassword,
-    }),
+    call<void>(
+      'POST',
+      '/accounts/recover',
+      {
+        challenge_id: challengeId,
+        code,
+        new_password: newPassword,
+      },
+      { allowMissingServiceToken: true },
+    ),
 
   previewInvite: (code: string): Promise<Invite> =>
     call<Invite>('GET', `/accounts/invites/${encodeURIComponent(code)}`),

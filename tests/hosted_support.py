@@ -50,10 +50,12 @@ class HostedHarness:
         self.mailer = mailer
         self.first: Organization
         self.second: Organization
-        self.service_token = str(client.get("/session").json()["token"])
+        self.service_token = ""
 
     def headers(self, session: str | None = None) -> dict[str, str]:
-        headers = {"Authorization": f"Bearer {self.service_token}"}
+        headers: dict[str, str] = {}
+        if self.service_token:
+            headers["Authorization"] = f"Bearer {self.service_token}"
         if session is not None:
             headers[ACCOUNT_SESSION_HEADER] = session
         return headers
@@ -91,7 +93,16 @@ class HostedHarness:
             },
         )
         assert response.status_code == 201, response.text
-        return response.json()["token"], response.json()["account"]
+        token = str(response.json()["token"])
+        account = response.json()["account"]
+        if not self.service_token:
+            # /session requires the account session in hosted mode; sign-up
+            # runs without the service token (the public auth mutation), then
+            # the signed-in account reads the service token for the harness.
+            session_response = self.client.get("/session", headers={ACCOUNT_SESSION_HEADER: token})
+            assert session_response.status_code == 200, session_response.text
+            self.service_token = str(session_response.json()["token"])
+        return token, account
 
     def seed(
         self, organization_id: str, label: str, *, session: str = "", author_id: str

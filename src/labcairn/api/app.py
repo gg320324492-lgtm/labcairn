@@ -49,11 +49,15 @@ The session, stated exactly
   parameter. A URL is pasted and a header is not, and §1.4.4 did not take the
   cookie session.
 * **How a client obtains it.** ``GET /session``, which the origin guard
-  confines to the service's own origin. A client that cannot be at that
-  origin cannot ask.
+  confines to the service's own origin. In hosted mode the route also
+  requires the authenticated account session, so an unauthenticated client
+  cannot read the token; local-first mode keeps the open local behaviour.
 * **Which requests require it.** Every request whose method is not ``GET``,
   ``HEAD`` or ``OPTIONS``. A read needs no token, so the workbench can draw
-  the task before it has one.
+  the task before it has one. In hosted mode the public account-auth
+  mutations (sign-in, sign-up, verification code and recovery) are exempt so
+  a signed-out browser can sign in before it can fetch ``/session``; the
+  origin and fetch-metadata guards still run in front of them.
 
 Where the contract lives
 ------------------------
@@ -245,6 +249,33 @@ def _internal_error_response(error: Exception) -> JSONResponse:
     )
 
 
+#: The public account-auth mutations a signed-out hosted browser must reach
+#: without the service token: ``GET /session`` requires an account session,
+#: so the login page cannot fetch the service token before signing in. The
+#: origin and fetch-metadata guards still run in front of them, and
+#: local-first mode keeps requiring the service token on every mutation.
+_HOSTED_PUBLIC_ACCOUNT_PATHS: Final[frozenset[str]] = frozenset(
+    {
+        "/accounts/verifications",
+        "/accounts/signup",
+        "/accounts/signin",
+        "/accounts/recover",
+    }
+)
+
+
+def _is_hosted_public_account_mutation(request: Request) -> bool:
+    configuration = cast(
+        NetworkingConfiguration | None, getattr(request.app.state, "networking", None)
+    )
+    if configuration is None or not configuration.hosted or request.method.upper() != "POST":
+        return False
+    path = request.url.path
+    return path in _HOSTED_PUBLIC_ACCOUNT_PATHS or (
+        path.startswith("/accounts/verifications/") and path.endswith("/resend")
+    )
+
+
 def _enforce_guards(request: Request) -> None:
     """Apply the origin guard, the fetch-metadata rule, and then the session guard.
 
@@ -257,6 +288,10 @@ def _enforce_guards(request: Request) -> None:
     question the origin check cannot: the request carries **no** origin, so
     there is nothing there to judge, and the browser's own metadata says
     where it came from instead.
+
+    In hosted mode the public account-auth mutations are exempt from the
+    service token so a signed-out browser can sign in before it can fetch
+    ``/session``; the origin and fetch-metadata checks above still apply.
     """
     origins = cast(OriginPolicy, request.app.state.origins)
     origin = request.headers.get("origin")
@@ -279,6 +314,8 @@ def _enforce_guards(request: Request) -> None:
                 "is the request that is: a link the user clicks is a navigation and "
                 "is still served.",
             )
+    if _is_hosted_public_account_mutation(request):
+        return
     guard = cast(SessionGuard, request.app.state.session_guard)
     presented = SessionGuard.read(request.headers)
     if not guard.permits(request.method, presented):
@@ -449,12 +486,13 @@ def create_app(
             context = state.context
             origins = state.origins
             networking = state.networking
+            hosted = networking.hosted
             payload = Health(
                 status="ok",
-                host=state.host,
-                port=state.port,
-                origins=tuple(sorted(origins.allowed)),
-                task_id="" if networking.hosted else str(context.task_id),
+                host="" if hosted else state.host,
+                port=0 if hosted else state.port,
+                origins=() if hosted else tuple(sorted(origins.allowed)),
+                task_id="" if hosted else str(context.task_id),
             )
             return JSONResponse(content=payload.model_dump(mode="json"))
         _ensure_routes()

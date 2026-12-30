@@ -355,8 +355,8 @@ platform's idea of loopback rather than this file's opinion of it. `127.0.0.1`
 and `::1` are loopback; `0.0.0.0` is not.
 
 **The check is made twice**, and the second one is at the point where the
-socket is about to be opened: `create_app` calls it (`src/labcairn/api/app.py:371` — `ensure_loopback(host)`) and
-`serve` calls it again (`src/labcairn/api/app.py:508` — `ensure_loopback(host)`), so a service assembled by hand and
+socket is about to be opened: `create_app` calls it (`src/labcairn/api/app.py:408` — `ensure_loopback(host)`) and
+`serve` calls it again (`src/labcairn/api/app.py:546` — `ensure_loopback(host)`), so a service assembled by hand and
 handed to `serve` cannot skip the check the factory made.
 
 ### 3.2 The three request guards

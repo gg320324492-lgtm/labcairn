@@ -284,7 +284,10 @@ class Health(Result):
 
     Deliberately dull: the address it listens on, the origins it answers to
     and the task it is about. It is the one response a person may read aloud,
-    so it carries no token and no credential of any kind.
+    so it carries no token and no credential of any kind. In hosted mode the
+    route withholds the host, port, origins and task id (empty string, 0,
+    empty tuple and empty string) and keeps only ``status`` for liveness;
+    local-first mode keeps the full shape.
     """
 
     status: str

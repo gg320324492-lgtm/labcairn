@@ -14,9 +14,12 @@ signing out cannot stop the page from talking to the service at all.
 
 **Every mutating route here authenticates or is explicitly public.** The
 public ones are the four no account can be signed in for: asking for a code,
-signing up with it, signing in, and resetting a forgotten password. Each of
-them still sits behind the service token the guard requires of every POST,
-which is the local origin's own defence and not the person's.
+signing up with it, signing in, and resetting a forgotten password. In
+local-first mode each of them sits behind the service token the guard
+requires of every POST; in hosted mode the guard exempts these public
+mutations from the service token because ``GET /session`` now requires the
+account session, so a signed-out browser cannot fetch the service token
+before signing in. The origin and fetch-metadata guards still apply.
 """
 
 from __future__ import annotations

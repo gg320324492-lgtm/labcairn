@@ -82,7 +82,7 @@ from labcairn.api.contracts import (
 )
 from labcairn.api.events import EventSource, UnwiredEventSource, sse_frame, unwired_refusal
 from labcairn.api.guards import OriginPolicy
-from labcairn.api.request_context import context
+from labcairn.api.request_context import context, hosted_account
 from labcairn.api.selection import TaskSelector
 from labcairn.api.session import SessionToken
 from labcairn.application import (
@@ -393,23 +393,34 @@ def get_health(request: Request) -> Health:
     """What the service is, and where it listens.
 
     Dull on purpose: it is the one response a person may read aloud, so it
-    carries the address and the origins and the task, and no token.
+    carries the address and the origins and the task, and no token. In hosted
+    mode the address, origins and task id are withheld (``host`` empty,
+    ``port`` 0, ``origins`` empty, ``task_id`` empty) so the unauthenticated
+    liveness response does not disclose the loopback service's address or the
+    tenant's task; ``status`` stays ``ok``. The allow-list is withheld too
+    because it contains the service's own loopback origin. Local-first mode
+    keeps the full shape.
     """
     state = request.app.state
     context = cast(ApplicationContext, state.context)
     origins = cast(OriginPolicy, state.origins)
     networking = cast(NetworkingConfiguration, state.networking)
+    hosted = networking.hosted
     return Health(
         status="ok",
-        host=cast(str, state.host),
-        port=cast(int, state.port),
-        origins=tuple(sorted(origins.allowed)),
-        task_id="" if networking.hosted else str(context.task_id),
+        host="" if hosted else cast(str, state.host),
+        port=0 if hosted else cast(int, state.port),
+        origins=() if hosted else tuple(sorted(origins.allowed)),
+        task_id="" if hosted else str(context.task_id),
     )
 
 
 @router.get("/session", response_model=SessionInfo, tags=["service"])
-def get_session(request: Request, response: Response) -> SessionInfo:
+def get_session(
+    request: Request,
+    response: Response,
+    _account: Annotated[CurrentAccount | None, Depends(hosted_account)],
+) -> SessionInfo:
     """The token a client presents, and where the token was written.
 
     **The one response that carries the token**, and its safety rests on two
@@ -431,6 +442,14 @@ def get_session(request: Request, response: Response) -> SessionInfo:
     handler. The absences above cover the request that carries none — a
     subresource load, which the browser does not put an origin on; the
     fetch-metadata rule is what refuses that one.
+
+    In hosted mode the account session is the fifth boundary: the route
+    depends on :func:`hosted_account`, which authenticates the same account
+    session the hosted tenant routes use and raises the service's structured
+    401 refusal when it is missing or invalid. A signed-in browser carries the
+    same-origin ``HttpOnly`` cookie, so it still reads the token; an
+    unauthenticated client does not. Local-first mode returns ``None`` from
+    that dependency and keeps the open local behaviour.
 
     All of it is absences, and an absence is not a property until something
     watches it, which is why ``tests/test_api.py`` has a test for each.
