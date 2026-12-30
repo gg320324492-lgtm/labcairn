@@ -1,5 +1,12 @@
 # LC-P4-PILOT — real-model authorisation renewal (2026-12-30)
 
+> **Fifth-opinion retry, 2026-12-30.** The owner chose `max_output_tokens`
+> 16384 for `fb-7addc6364f24c17a`; the retry is recorded in
+> [`LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md`](LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md):
+> the real `MiniMax-M3.1-Flash` request answered and the stored suggestion
+> now carries author `model:MiniMax-M3.1-Flash`, replacing the
+> substitute-labelled suggestion.
+
 **Ticket:** LC-P4-PILOT (pilot execution, runbook step 3 renewal)
 **Date:** 2026-12-30.
 **Tree:** base `dad29c61b4492cb5ea3f977d0424d4b9ef23f99d` on branch
