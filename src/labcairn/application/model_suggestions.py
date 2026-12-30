@@ -739,6 +739,8 @@ class ModelSuggestionRunData:
     token_origin: TokenOrigin
     stopped_reason: str | None
     suggestions_recorded: int
+    #: Opinions the run skipped: unlocatable, unauthorised, or left
+    #: unreached after a stop condition fired.
     opinions_skipped: int
     started_at: datetime
     finished_at: datetime
@@ -1257,10 +1259,13 @@ class SuggestionLoop:
         The opinions are read through the chain's own listing (which applies
         the material permission), filtered to the ones a suggestion can be
         asked for — a comment with text, anchored to a passage — and walked
-        in the order the reader found them. The manuscript's paragraphs are
-        read once and handed to every source, so each source can wrap its
-        answer in the seam's own units. The first stop condition to fire
-        ends the walk, and the reason is written on the run row.
+        in the order the reader found them. An opinion that cannot be asked
+        for is counted in ``opinions_skipped`` rather than dropped without
+        a trace, and leaves ``stopped_reason`` empty: nothing stopped the
+        run. The manuscript's paragraphs are read once and handed to every
+        source, so each source can wrap its answer in the seam's own units.
+        The first stop condition to fire ends the walk, and the reason is
+        written on the run row.
         """
         events = list_feedback_events(
             self._context, project_id=self._project_id, version_id=self._version_id
@@ -1272,6 +1277,7 @@ class SuggestionLoop:
         end_transaction(self._context)
         for event in events:
             if not _locatable(event):
+                self._opinions_skipped += 1
                 continue
             if self._stopped_reason is not None:
                 self._opinions_skipped += 1
@@ -1630,7 +1636,8 @@ class SuggestionLoop:
 
 #: Why a loop run stopped before the opinions ran out. The closed
 #: vocabulary the run row's ``stopped_reason`` holds; ``None`` on the row
-#: means the walk finished because the opinions ran out.
+#: means no stop condition fired — the walk finished, though some opinions
+#: may still have been skipped (unlocatable or unauthorised).
 StopReason = str
 
 _STOP_REQUEST_BUDGET: StopReason = "request_budget"
@@ -1648,8 +1655,8 @@ def _locatable(event: FeedbackEvent) -> bool:
 
     A comment with no text, or one whose anchor covers no passage, has
     nothing for a model to rewrite. Asking anyway would be a request about
-    nothing; the opinion is left out of the walk rather than pretended
-    handled.
+    nothing; the opinion is left out of the walk and counted as skipped
+    rather than pretended handled.
     """
     if not event.comment_text.strip():
         return False

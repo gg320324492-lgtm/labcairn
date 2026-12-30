@@ -96,6 +96,7 @@ describe('the verdict that stands', () => {
 describe('the rows the filter shows', () => {
   it('are every opinion under 全部, and the undecided ones under 待处理', () => {
     expect(visibleOpinions(OPINIONS, [], 'all')).toHaveLength(5)
+    expect(visibleOpinions(OPINIONS, [], 'all').map((opinion) => opinion.feedback_id)).toEqual(IDS)
     expect(visibleOpinions(OPINIONS, [], 'open').map((opinion) => opinion.feedback_id)).toEqual([
       IDS[0],
       IDS[3],

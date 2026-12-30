@@ -233,6 +233,64 @@ def test_a_missing_evidence_sample_answers_unknown_not_clear(
     } <= unknown
 
 
+def test_a_missing_evidence_sample_is_not_anchored_to_an_arbitrary_paragraph(
+    fixture: BindingFixture,
+) -> None:
+    """An unknown that found no evidence names no paragraph and no confidence.
+
+    The missing-evidence sample has no p-value, test, sample size or design
+    detail to quote. Every unknown finding therefore leaves its anchor empty
+    with confidence 0.0, and the rules with nothing to flag (causal and
+    extrapolation limits) are unanchored clears — not pointers at the first
+    paragraph.
+    """
+    report = _report(fixture, MISSING, "ver-missing-anchors")
+    findings = _by_rule(report)
+    unknown = [finding for finding in report.findings if finding.verdict == "unknown"]
+    assert unknown
+    for finding in unknown:
+        assert finding.paragraph_index is None, finding.rule_id
+        assert finding.paragraph_number is None, finding.rule_id
+        assert finding.anchor_excerpt == "", finding.rule_id
+        assert finding.extraction_confidence == 0.0, finding.rule_id
+    for rule_id in ("causal_limit", "extrapolation_limit"):
+        finding = findings[rule_id]
+        assert finding.verdict == "clear", rule_id
+        assert finding.paragraph_index is None, rule_id
+        assert finding.paragraph_number is None, rule_id
+        assert finding.anchor_excerpt == "", rule_id
+        assert finding.extraction_confidence == 0.0, rule_id
+
+
+ANCHORED_UNKNOWNS = (
+    "# \u5b9a\u4f4d\u6837\u672c",
+    "\u65b9\u6cd5\uff1a\u91c7\u7528t\u68c0\u9a8c\u6bd4\u8f83\u4e24\u7ec4\u3002",
+    "\u7ed3\u679c\uff1a\u672a\u62a5\u544a\u7f6e\u4fe1\u533a\u95f4\u3002",
+)
+
+
+def test_an_unknown_with_evidence_keeps_its_paragraph_anchor(
+    fixture: BindingFixture,
+) -> None:
+    """A rule that did find a passage to quote keeps its anchor and confidence.
+
+    The anchored sample names a test without its premises and states that no
+    confidence interval was reported, so both rules answer unknown with the
+    paragraph they read rather than dropping the anchor along with the
+    missing-evidence findings.
+    """
+    report = _report(fixture, ANCHORED_UNKNOWNS, "ver-anchored-unknowns")
+    findings = _by_rule(report)
+    for rule_id, paragraph_index in (("test_premises", 2), ("confidence_interval", 3)):
+        finding = findings[rule_id]
+        assert finding.verdict == "unknown", rule_id
+        assert finding.paragraph_index == paragraph_index, rule_id
+        assert finding.paragraph_number == paragraph_index, rule_id
+        assert finding.anchor_excerpt, rule_id
+        assert finding.anchor_excerpt in ANCHORED_UNKNOWNS[paragraph_index - 1], rule_id
+        assert finding.extraction_confidence > 0.0, rule_id
+
+
 def test_a_contradictory_sample_flags_threshold_no_effect_and_arithmetic(
     fixture: BindingFixture,
 ) -> None:

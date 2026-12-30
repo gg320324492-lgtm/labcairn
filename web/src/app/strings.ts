@@ -481,6 +481,7 @@ export const TEXT = {
     loopSkipped: '跳过的意见',
     loopStoppedBy: '停止原因',
     loopStoppedNone: '无——每条待处理的意见都走完了',
+    loopStoppedNoneWithSkipped: (count: number): string => `无——有 ${count} 条意见未生成建议`,
     loopStopRequestBudget: '达到请求数上限',
     loopStopTokenBudget: '达到令牌数上限',
     loopStopFailures: '一条意见连续失败次数过多',

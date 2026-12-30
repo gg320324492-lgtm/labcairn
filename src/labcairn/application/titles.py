@@ -60,22 +60,25 @@ def _locator_number(value: int | None) -> int:
     return 0 if value is None else value
 
 
-def _reading_order(row: SourceTextRow, index: int) -> tuple[int, ...]:
+def _reading_order(row: SourceTextRow, index: int) -> tuple[object, ...]:
     """Where one extracted text row stands in its material's reading order.
 
     The locator kinds are different shapes, so each gets its own key. For a
-    DOCX the accepted view comes before the rejected one, a whole paragraph
-    before a span inside it, and the element path's indices give the
-    document order; the numeric indices are compared as numbers, because
-    ``w:p[10]`` sorts before ``w:p[2]`` as text.
+    DOCX the main document part comes before the other parts, the accepted
+    view before the rejected one, a whole paragraph before a span inside it,
+    and the element path's indices give the document order. The path is kept
+    as a nested tuple so its components are compared with other path
+    components and never with a row index; the numeric indices are compared
+    as numbers, because ``w:p[10]`` sorts before ``w:p[2]`` as text.
     """
     if row.locator_kind == "docx":
         path = tuple(int(part) for part in re.findall(r"\[(\d+)\]", row.docx_element_path or ""))
         return (
             0,
+            0 if row.docx_part == "word/document.xml" else 1,
             0 if row.docx_view == "accepted" else 1,
             0 if row.docx_char_start is None else 1,
-            *path,
+            path,
             index,
         )
     if row.locator_kind == "pdf":
@@ -91,12 +94,40 @@ def _reading_order(row: SourceTextRow, index: int) -> tuple[int, ...]:
     return (9, index)
 
 
+def _title_candidate(row: SourceTextRow) -> bool:
+    """Whether one extracted row may supply the manuscript's title.
+
+    A DOCX package carries comments in ``word/comments.xml`` as rows of
+    their own. The title is the manuscript's own opening, so only the main
+    document part is a candidate; other parts stay in the extraction for
+    citation and search but never name the card.
+    """
+    if row.locator_kind == "docx":
+        return row.docx_part == "word/document.xml"
+    return True
+
+
 def _first_paragraph(rows: Sequence[SourceTextRow]) -> str | None:
-    """The first non-empty extracted paragraph, in reading order."""
-    candidates = [(index, row) for index, row in enumerate(rows) if (row.text or "").strip()]
+    """The first non-empty extracted paragraph, in reading order.
+
+    A PDF row is one page whose text keeps the page's line breaks; its title
+    is the first non-empty line of the first page, not every line on the page
+    joined together. Markdown, XLSX and the other locator kinds keep their
+    whole-row paragraph behavior.
+    """
+    candidates = [
+        (index, row)
+        for index, row in enumerate(rows)
+        if (row.text or "").strip() and _title_candidate(row)
+    ]
     if not candidates:
         return None
     _, first = min(candidates, key=lambda item: _reading_order(item[1], item[0]))
+    if first.locator_kind == "pdf":
+        for line in (first.text or "").splitlines():
+            if line.strip():
+                return line.strip()
+        return None
     return first.text
 
 

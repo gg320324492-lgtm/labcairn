@@ -335,6 +335,43 @@ describe('the review desk', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows an unanchored assertion as unplaced without a confidence claim', async () => {
+    fake.reviewAssertions = {
+      ...fake.reviewAssertions,
+      findings: [
+        ...fake.reviewAssertions.findings,
+        {
+          finding_id: 'sci-fixture-3',
+          rule_id: 'sample_size',
+          question: 'Is the sample size reported?',
+          pass_criterion: 'A sample size is reported.',
+          category: 'design',
+          verdict: 'unknown',
+          severity: 'medium',
+          paragraph_index: null,
+          paragraph_number: null,
+          anchor_excerpt: '',
+          extraction_confidence: 0,
+          detail: 'No sample size was reported.',
+          evidence: [],
+        },
+      ],
+      unknown_count: 2,
+    }
+    await openDesk()
+    const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
+    const rule = within(panel).getByText(TEXT.review.assertions.rules.sample_size)
+    const row = rule.closest('li')
+    expect(row).not.toBeNull()
+    const unplacedRow = row as HTMLElement
+    expect(within(unplacedRow).getByText(TEXT.review.unplaced)).toBeInTheDocument()
+    expect(unplacedRow).not.toHaveTextContent(TEXT.review.assertions.paragraph(1))
+    expect(within(unplacedRow).queryByText(TEXT.review.assertions.confidence(0))).toBeNull()
+    expect(within(unplacedRow).queryByText(TEXT.review.assertions.confidence(0.92))).toBeNull()
+    const link = rule.closest('button')
+    expect(link).toBeDisabled()
+  })
+
   it('says scientific assertions are unavailable when their route does not answer', async () => {
     fake.reviewAssertions = { ...fake.reviewAssertions, project_id: 'another-project' }
     await openDesk()

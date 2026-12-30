@@ -223,7 +223,9 @@ function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
         <dt>{TEXT.review.loopStoppedBy}</dt>
         <dd>
           {run.stopped_reason === null
-            ? TEXT.review.loopStoppedNone
+            ? run.opinions_skipped > 0
+              ? TEXT.review.loopStoppedNoneWithSkipped(run.opinions_skipped)
+              : TEXT.review.loopStoppedNone
             : (STOP_LABELS[run.stopped_reason] ?? run.stopped_reason)}
         </dd>
       </div>
@@ -1181,7 +1183,7 @@ function AssertionsPanel({
             const verdict = TEXT.review.assertions.verdicts[finding.verdict]
             const paragraph =
               finding.paragraph_number === null
-                ? null
+                ? TEXT.review.unplaced
                 : TEXT.review.assertions.paragraph(finding.paragraph_number)
             return (
               <li
@@ -1204,17 +1206,17 @@ function AssertionsPanel({
                 >
                   <span className="review-desk__assertion-rule">{ruleLabel}</span>
                   <span className="review-desk__assertion-verdict">{verdict}</span>
-                  {paragraph === null ? null : (
-                    <span className="review-desk__assertion-paragraph">{paragraph}</span>
-                  )}
+                  <span className="review-desk__assertion-paragraph">{paragraph}</span>
                 </button>
                 <p className="review-desk__assertion-detail">{finding.detail}</p>
                 {finding.anchor_excerpt === '' ? null : (
                   <p className="review-desk__assertion-excerpt">{finding.anchor_excerpt}</p>
                 )}
-                <p className="review-desk__assertion-meta">
-                  {TEXT.review.assertions.confidence(finding.extraction_confidence)}
-                </p>
+                {finding.paragraph_index === null ? null : (
+                  <p className="review-desk__assertion-meta">
+                    {TEXT.review.assertions.confidence(finding.extraction_confidence)}
+                  </p>
+                )}
               </li>
             )
           })}

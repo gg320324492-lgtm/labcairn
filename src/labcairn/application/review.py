@@ -444,23 +444,28 @@ class PreviewEditSummary(Result):
 class ReviewPreview(Result):
     """What one apply round would do, measured without doing it.
 
-    **The counts and the digests are measured, not asserted.** ``applied``,
-    ``pending`` and ``rejected`` are counts over the stored decisions, read
-    the way the apply step reads them; ``affected_paragraphs`` is the set
-    the approved suggestions name, in ascending order; and the two digests
-    are the sha256 of the drafts the seam's own fold produces — the apply
-    step's very loop, run onto pure copies. A reader who wants to know
-    whether the preview told the truth applies the round and compares the
-    digests; :mod:`tests.test_review_api` is the witness that they match.
+    **The counts and the digests are measured, not asserted.** ``applied``
+    counts the stored suggestions the approved verdicts fold into the
+    drafts; ``pending`` and ``rejected`` count the stored reviewer
+    decisions for the input version, whether or not a suggestion was stored
+    beside them; ``affected_paragraphs`` is the set the approved
+    suggestions name, in ascending order; and the two digests are the
+    sha256 of the drafts the seam's own fold produces — the apply step's
+    very loop, run onto pure copies. A reader who wants to know whether the
+    preview told the truth applies the round and compares the digests;
+    :mod:`tests.test_review_api` is the witness that they match.
     """
 
     project_id: str
     input_version_id: str
     #: How many stored suggestions the reviewer's verdicts would let through.
     applied: int
-    #: Verdicts that hold the suggestions back — the model deciding would be
-    #: the failure the separation exists to prevent.
+    #: Stored pending decisions for the input version — suggestions held
+    #: back, whether or not the model proposed one; the model deciding
+    #: would be the failure the separation exists to prevent.
     pending: int
+    #: Stored rejected decisions for the input version, with or without a
+    #: stored suggestion beside them.
     rejected: int
     #: The 1-based paragraph ordinals the approved edits name, ascending.
     affected_paragraphs: tuple[int, ...]
@@ -1479,11 +1484,14 @@ def preview_review_apply(
     preview did not lie, and :mod:`tests.test_review_api` is where it is
     witnessed.
 
-    **A suggestion the reviewer has not decided is counted, not applied.**
-    ``pending`` and ``rejected`` name the suggestions the verdicts hold
-    back — applying either would be the model deciding, which is the
-    failure the separation exists to prevent — and neither appears in
-    ``affected_paragraphs`` nor in ``edits``.
+    **The verdict counts are over the reviewer's decisions, not the model's
+    suggestions.** ``pending`` and ``rejected`` count the stored decisions
+    for the input version, including an opinion the model never suggested
+    an edit for; an accepted decision with no stored suggestion produces no
+    edit and is not counted in ``applied``. ``applied`` counts the stored
+    suggestions the approved verdicts fold into the drafts, and neither
+    pending nor rejected suggestions appear in ``affected_paragraphs`` nor
+    in ``edits``.
 
     :raises ApplicationRefusedError: the project or the version is not
         there, the material is denied or unreadable, or the stored
@@ -1506,7 +1514,10 @@ def preview_review_apply(
     _require_version(context, request.project_id, request.input_version_id)
     session = context.store.session
     decision_rows = session.scalars(
-        select(ReviewDecisionRow).where(ReviewDecisionRow.project_id == request.project_id)
+        select(ReviewDecisionRow).where(
+            ReviewDecisionRow.project_id == request.project_id,
+            ReviewDecisionRow.version_id == request.input_version_id,
+        )
     ).all()
     decisions: list[ReviewDecision] = []
     for row in decision_rows:
@@ -1565,14 +1576,8 @@ def preview_review_apply(
             )
         )
 
-    pending = 0
-    rejected = 0
-    for suggestion in suggestions:
-        decision = verdict_by_id.get(suggestion.feedback_id)
-        if decision is None or decision.verdict == ReviewVerdict.PENDING:
-            pending += 1
-        elif decision.verdict == ReviewVerdict.REJECTED:
-            rejected += 1
+    pending = sum(1 for row in decision_rows if row.verdict == ReviewVerdict.PENDING.value)
+    rejected = sum(1 for row in decision_rows if row.verdict == ReviewVerdict.REJECTED.value)
 
     material = SourceMaterial(context.workspace, context.policy)
     original_bytes = material.read_permitted(

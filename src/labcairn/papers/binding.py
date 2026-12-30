@@ -342,7 +342,13 @@ class BindingClosed:
     clean_publication: RevisionPublished
     output_version: PaperVersion
     edge: VersionEdge
+    #: Suggestions the approved verdicts folded into the drafts.
     suggestions: tuple[ModelSuggestion, ...]
+    #: Suggestions the source proposed that no applied edit carries:
+    #: unreviewed, pending, rejected, or refused by the seam. Carried
+    #: separately so the manifest can report a proposal the round did not
+    #: adopt without counting it as an applied edit.
+    unadopted_suggestions: tuple[ModelSuggestion, ...]
     decisions: tuple[ReviewDecision, ...]
     edits: tuple[ResponseBoundEdit, ...]
     responses: tuple[ResponseLink, ...]
@@ -377,6 +383,9 @@ class DossierManifest(Result):
     unresolved: tuple[UnresolvedEntry, ...]
     handovers: tuple[HandoverEntry, ...]
     closed_at: datetime
+    #: Suggestions the source proposed that no applied edit carries; empty
+    #: on manifests written before this field existed.
+    unadopted_suggestions: tuple[SuggestionEntry, ...] = ()
 
 
 class OpinionEntry(Result):
@@ -698,12 +707,18 @@ def apply_approved_edits(
         now=moment,
     )
 
+    applied_ids = {suggestion.feedback_id for suggestion in applied}
     closed = BindingClosed(
         marked_publication=marked_publication,
         clean_publication=clean_publication,
         output_version=output_version,
         edge=edge,
         suggestions=tuple(applied),
+        unadopted_suggestions=tuple(
+            suggestion
+            for suggestion in opened.suggestions
+            if suggestion.feedback_id not in applied_ids
+        ),
         decisions=tuple(decisions),
         edits=edits,
         responses=responses,
@@ -1356,6 +1371,14 @@ def close_binding(
             )
             for suggestion in closed.suggestions
         ),
+        unadopted_suggestions=tuple(
+            SuggestionEntry(
+                feedback_id=suggestion.feedback_id,
+                paragraph=suggestion.edit.paragraph,
+                author=suggestion.edit.author,
+            )
+            for suggestion in closed.unadopted_suggestions
+        ),
         decisions=tuple(
             DecisionEntry(
                 feedback_id=decision.feedback_id,
@@ -1421,6 +1444,7 @@ def close_binding(
         output_version=closed.output_version,
         edge=closed.edge,
         suggestions=closed.suggestions,
+        unadopted_suggestions=closed.unadopted_suggestions,
         decisions=closed.decisions,
         edits=closed.edits,
         responses=closed.responses,

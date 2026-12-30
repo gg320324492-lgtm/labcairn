@@ -4020,7 +4020,8 @@ class ModelSuggestionRunRow(Base):
     stopped_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
     #: Opinions that received a stored suggestion.
     suggestions_recorded: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: Opinions the run never reached, because a stop fired first.
+    #: Opinions the run skipped: unlocatable (no text or no anchored
+    #: passage), unauthorised, or never reached because a stop fired first.
     opinions_skipped: Mapped[int] = mapped_column(Integer, nullable=False)
     #: One JSON array entry per transport call: the opinion's id, the
     #: outcome kind, the duration, the token estimate and a failure class

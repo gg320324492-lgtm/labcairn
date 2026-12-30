@@ -100,6 +100,7 @@ def render_response_table_markdown(manifest_json: str) -> bytes:
     manifest = DossierManifest.model_validate_json(manifest_json)
 
     suggestions = {entry.feedback_id: entry for entry in manifest.suggestions}
+    unadopted = {entry.feedback_id: entry for entry in manifest.unadopted_suggestions}
     decisions = {entry.feedback_id: entry for entry in manifest.decisions}
     responses = {entry.feedback_id: entry for entry in manifest.responses}
 
@@ -116,6 +117,7 @@ def render_response_table_markdown(manifest_json: str) -> bytes:
 
     for opinion in manifest.opinions:
         suggestion = suggestions.get(opinion.feedback_id)
+        unadopted_suggestion = unadopted.get(opinion.feedback_id)
         decision = decisions.get(opinion.feedback_id)
         response = responses.get(opinion.feedback_id)
         lines.append(
@@ -124,7 +126,7 @@ def render_response_table_markdown(manifest_json: str) -> bytes:
                 (
                     _id(opinion.feedback_id),
                     _location_cell(opinion),
-                    _suggestion_cell(suggestion),
+                    _suggestion_cell(suggestion, unadopted_suggestion, decision),
                     _verdict_cell(decision),
                     _change_cell(response),
                     _state_cell(response),
@@ -178,15 +180,38 @@ def _location_cell(opinion: OpinionEntry) -> str:
     return f"{opinion.location_state} (anchor {opinion.anchor_status}{paragraph})"
 
 
-def _suggestion_cell(suggestion: SuggestionEntry | None) -> str:
+def _suggestion_cell(
+    suggestion: SuggestionEntry | None,
+    unadopted: SuggestionEntry | None,
+    decision: DecisionEntry | None,
+) -> str:
     """What the Suggestion column says, when the source proposed one.
 
-    The author string is retrieved text — escaped; the paragraph number is a
-    number, and cannot carry a span.
+    **A proposal the round did not adopt is still a proposal the model
+    made.** Saying "none proposed" would erase it from the table and make
+    the reviewer's verdict read as a decision about nothing. The applied
+    suggestion keeps its paragraph and author; an unadopted one says it was
+    not adopted and why. The author string is retrieved text — escaped; the
+    paragraph number is a number, and cannot carry a span.
     """
-    if suggestion is None:
+    if suggestion is not None:
+        return f"paragraph {suggestion.paragraph}, by {escape_markdown(suggestion.author)}"
+    if unadopted is None:
         return NOTHING_SUGGESTED
-    return f"paragraph {suggestion.paragraph}, by {escape_markdown(suggestion.author)}"
+    if decision is not None and decision.needs_evidence:
+        reason = "needs evidence"
+    elif decision is None:
+        reason = "not reviewed"
+    elif decision.verdict == "pending":
+        reason = "pending"
+    elif decision.verdict == "rejected":
+        reason = "rejected"
+    else:
+        reason = "not applied"
+    return (
+        f"paragraph {unadopted.paragraph}, by {escape_markdown(unadopted.author)} "
+        f"— not adopted ({reason})"
+    )
 
 
 def _verdict_cell(decision: DecisionEntry | None) -> str:

@@ -311,6 +311,46 @@ def test_the_response_table_names_every_opinion(fixture: BindingFixture) -> None
     assert again == render_response_table_markdown(manifest_json)
 
 
+def test_the_response_table_reports_an_unadopted_suggestion(fixture: BindingFixture) -> None:
+    """A suggestion the round did not adopt is reported, not erased.
+
+    The sample proposes for both located opinions; only the accepted one is
+    applied. The pending needs-evidence suggestion must appear in the manifest
+    as unadopted (while the applied suggestions stay applied-only) and the
+    response table's Suggestion cell must say it was not adopted and why,
+    never "none proposed".
+    """
+    opened = open_the_binding(fixture)
+    closed = apply_approved_edits(
+        fixture.context,
+        project_id=fixture.project_id,
+        input_version_id=fixture.version_id,
+        opened=opened,
+        decisions=_decisions(fixture),
+        source_root_id=fixture.source_root_id,
+        source_key=fixture.source_key,
+        output_label="binding-round-1",
+        window_end=WINDOW_END,
+        now=MOMENT,
+    )
+
+    editable = feedback_id_of(fixture, "c-1")
+    evidence = feedback_id_of(fixture, "c-2")
+    manifest = json.loads(read_dossier(fixture, closed.dossier_key))
+    assert [entry["feedback_id"] for entry in manifest["suggestions"]] == [editable]
+    assert [entry["feedback_id"] for entry in manifest["unadopted_suggestions"]] == [evidence]
+    assert [suggestion.feedback_id for suggestion in closed.unadopted_suggestions] == [evidence]
+
+    table = render_response_table_markdown(read_dossier(fixture, closed.dossier_key)).decode(
+        "utf-8"
+    )
+    (row,) = [line for line in table.splitlines() if line.startswith("|") and evidence in line]
+    cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+    assert "not adopted" in cells[2], cells
+    assert "needs evidence" in cells[2], cells
+    assert "none proposed" not in cells[2], cells
+
+
 def test_the_response_table_prints_the_paragraph_a_person_counts(
     fixture: BindingFixture,
 ) -> None:
