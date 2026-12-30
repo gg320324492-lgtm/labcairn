@@ -127,6 +127,12 @@ interface SkillsProviderProps {
   readonly onOverlayOpen?: (() => void) | undefined
   /** Where the frame finds the way to put the Skills overlays away. */
   readonly closeRef?: RefObject<(() => void) | null> | undefined
+  /**
+   * The workbench's read cycle. The papers and workspaces reads join it, so an
+   * explicit action or event that asks the workbench to read again — an import
+   * that just created a project, for instance — re-reads the cards too.
+   */
+  readonly cycle?: number
   readonly children: ReactNode
 }
 
@@ -141,6 +147,7 @@ export function SkillsProvider({
   onReadFailed,
   onOverlayOpen,
   closeRef,
+  cycle = 0,
   children,
 }: SkillsProviderProps): JSX.Element {
   const account = useAccountOptional()
@@ -289,7 +296,7 @@ export function SkillsProvider({
     return () => {
       live = false
     }
-  }, [signedIn, papersCycle, openWorkspace])
+  }, [signedIn, papersCycle, openWorkspace, cycle])
 
   // The organization's workspaces, for the home's groups. The read is the
   // design's route and may not be served yet; a refusal leaves the state
@@ -311,7 +318,7 @@ export function SkillsProvider({
     return () => {
       live = false
     }
-  }, [signedIn, papersCycle])
+  }, [signedIn, papersCycle, cycle])
 
   const current = round.current
   const projectId = current?.projectId ?? null

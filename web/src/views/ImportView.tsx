@@ -133,6 +133,8 @@ function OverviewStep(props: {
 
 export interface ImportViewProps {
   readonly children?: ReactNode
+  /** Tell the frame the import created a project, so the reads that draw it can be asked again. */
+  readonly onChanged?: () => void
   /** Open the round the import just created, when the frame can navigate. */
   readonly onOpenReview?: (projectId: string, versionId: string, createdAt: string) => void
   /** Tell the frame the project name the reader is about to import. */
@@ -141,6 +143,7 @@ export interface ImportViewProps {
 
 export function ImportView({
   children,
+  onChanged,
   onOpenReview,
   onProjectName,
 }: ImportViewProps): JSX.Element {
@@ -241,6 +244,8 @@ export function ImportView({
           if (answer.state === 'failed') {
             setError(answer.error_message ?? null)
             setDiagnostic(answer.diagnostic_id ?? null)
+          } else {
+            onChanged?.()
           }
         },
         (failure: unknown) => {
@@ -249,7 +254,7 @@ export function ImportView({
           setDiagnostic(diagnosticOf(failure))
         },
       )
-  }, [projectName, selected])
+  }, [onChanged, projectName, selected])
 
   const copyDiagnostic = useCallback((): void => {
     if (diagnostic === null) return
