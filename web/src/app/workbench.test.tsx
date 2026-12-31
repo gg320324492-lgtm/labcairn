@@ -684,19 +684,21 @@ describe('the figure the workbench draws', () => {
     expect(body.capability).toBe('analysis.run')
     expect(body.root_id).toBe('source:0')
     expect(body.resource_key).toBe('core-04.pdf')
+    expect(body.depends_on).toEqual(['c'.repeat(64)])
     expect(body.arguments).toEqual({
       path: 'core-04.pdf',
       operator_id: 'labcairn.analysis.grouped_aggregate',
       recipe: 'recipe.json',
       parameters: {
         aggregate: 'labcairn.analysis.mean@1.0.0',
+        aggregate_parameters: {},
         by: 'group',
         of: 'value',
         selection: {
           source_id: SOURCE_ID,
           content_sha256: 'c'.repeat(64),
           columns: ['group', 'value'],
-          rows: { start: 2, end: 17 },
+          rows: { kind: 'range', start: 2, end: 17 },
           missing: 'exclude',
         },
       },

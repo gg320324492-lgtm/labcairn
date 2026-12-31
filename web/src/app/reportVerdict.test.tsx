@@ -267,12 +267,41 @@ describe('a report the gate refused', () => {
 
     expect(await screen.findByText(/the evidence gate refused the report/)).toBeInTheDocument()
     expect(screen.getByText(/rec-drifted \(drift\)/)).toBeInTheDocument()
+    const evidence = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')
+    expect(evidence).not.toBeNull()
+    const body = within(evidence as HTMLElement)
+    expect(body.getByText(/report_evidence_refused/)).toBeInTheDocument()
+    expect(body.getByText(/the evidence gate refused the report/)).toBeInTheDocument()
     expect(fake.reportRenders).toBe(1)
     // A refused report writes nothing, so the service answered with a refusal
     // and not with a report — and the workbench shows the refusal rather than
     // a report it does not have.
     expect(fake.lastReportRendered).toBeNull()
     expect(fake.lastReportRefusal?.reason).toBe('report_evidence_refused')
+  })
+
+  it('draws a PDF content refusal with the character and font decision in the evidence panel', async () => {
+    fake.refuseReport = true
+    fake.reportRefusal = {
+      reason: 'report_content_refused',
+      message:
+        "the PDF form refused the report: the PDF form cannot draw the character '图' " +
+        '(U+56FE): no CJK-capable TrueType font is available to the app. Nothing was written.',
+    }
+    await renderTheWorkbench()
+
+    const button = await screen.findByRole('button', { name: TEXT.frame.renderReport })
+    fireEvent.click(button)
+
+    const evidence = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')
+    expect(evidence).not.toBeNull()
+    const body = within(evidence as HTMLElement)
+    expect(body.getByText(/report_content_refused/)).toBeInTheDocument()
+    expect(body.getByText(/U\+56FE/)).toBeInTheDocument()
+    expect(body.getByText(/CJK-capable TrueType font/)).toBeInTheDocument()
+    // The refusal appears once, in the evidence panel, while the frame's notice
+    // points to it without repeating the message.
+    expect(screen.getAllByText(/no CJK-capable TrueType font/)).toHaveLength(1)
   })
 
   it('shows no verdict beside the refusal, because a refused report judged nothing', async () => {

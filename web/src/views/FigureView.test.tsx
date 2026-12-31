@@ -72,6 +72,60 @@ describe('the form’s own refusal', () => {
   })
 })
 
+describe('the figure the form asks for', () => {
+  it('sends the selection shape and the material binding, and draws the figure', async () => {
+    const sources = await sourcesRead()
+    const source = sources.data?.[0]
+    if (source === undefined) {
+      throw new Error('the fake task is bound to a material')
+    }
+    render(<FigureView sources={sources} onChanged={() => {}} />)
+    await chooseMaterial()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for consent' }))
+    await waitFor(() => {
+      expect(fake.approvalRequests).toBe(1)
+      expect(screen.getByRole('button', { name: 'Draw the figure' })).toBeEnabled()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Draw the figure' }))
+
+    expect(await screen.findByText(/analysis\/figure\.svg/)).toBeInTheDocument()
+    expect(screen.getByText(/analysis\/manifest\.json/)).toBeInTheDocument()
+    expect(fake.analysisRuns).toBe(1)
+
+    const approval = fake.requests.find(
+      (request) => request.method === 'POST' && request.url.endsWith('/approvals'),
+    )
+    const approvalBody = JSON.parse(approval?.body ?? '{}') as {
+      depends_on?: string[]
+      arguments?: { parameters?: Record<string, unknown> }
+    }
+    expect(approvalBody.depends_on).toEqual([source.source.content_sha256])
+    const askedParameters = approvalBody.arguments?.parameters as {
+      aggregate_parameters?: unknown
+      selection?: { rows?: unknown }
+    }
+    expect(askedParameters.aggregate_parameters).toEqual({})
+    expect(askedParameters.selection?.rows).toEqual({ kind: 'range', start: 2, end: 17 })
+
+    const analysis = fake.requests.find(
+      (request) => request.method === 'POST' && request.url.endsWith('/analysis'),
+    )
+    const analysisBody = JSON.parse(analysis?.body ?? '{}') as {
+      parameters?: {
+        aggregate_parameters?: unknown
+        selection?: { rows?: unknown }
+      }
+    }
+    expect(analysisBody.parameters?.aggregate_parameters).toEqual({})
+    expect(analysisBody.parameters?.selection?.rows).toEqual({
+      kind: 'range',
+      start: 2,
+      end: 17,
+    })
+  })
+})
+
 describe('the service’s refusal', () => {
   it('shows the run refusal as the service wrote it, and draws no figure', async () => {
     // The ask lands, so the draw is a question the service was asked; the

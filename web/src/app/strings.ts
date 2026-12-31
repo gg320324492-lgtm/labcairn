@@ -66,6 +66,7 @@ export const TEXT = {
     // (`docs/acceptance/interface-locality-copy-2026-12-10.md`).
     serviceUnanswered: '服务未应答：',
     serviceRefused: '服务拒绝了这次操作：',
+    refusalInEvidence: '原因见证据面板。',
     serviceFailed: (status: number): string => `服务内部出错（HTTP ${status}），没有给出原因。`,
     renderReport: '渲染报告',
     renderingReport: '正在渲染…',
@@ -485,6 +486,7 @@ export const TEXT = {
     loopTokens: '预估令牌',
     loopRecorded: '已记录建议',
     loopSkipped: '跳过的意见',
+    opinion: (id: string): string => `意见 ${id}`,
     loopStoppedBy: '停止原因',
     loopStoppedNone: '无——每条待处理的意见都走完了',
     loopStoppedNoneWithSkipped: (count: number): string => `无——有 ${count} 条意见未生成建议`,
@@ -525,14 +527,19 @@ export const TEXT = {
     measuring: '正在测量这一轮将写入的修改…',
     willWrite: (changes: number, paragraphs: number): string =>
       `将写入 ${changes} 处修改，涉及 ${paragraphs} 个段落。`,
-    left: (pending: number, rejected: number): string =>
-      pending > 0 && rejected > 0
-        ? `另有 ${pending} 条意见未处理、${rejected} 条被拒绝。`
-        : pending > 0
-          ? `另有 ${pending} 条意见未处理。`
-          : rejected > 0
-            ? `另有 ${rejected} 条意见被拒绝。`
-            : '',
+    left: (pending: number, rejected: number, needsEvidence = 0): string => {
+      const parts: string[] = []
+      if (pending > 0) {
+        parts.push(`${pending} 条意见未处理`)
+      }
+      if (needsEvidence > 0) {
+        parts.push(`${needsEvidence} 条意见待补证据`)
+      }
+      if (rejected > 0) {
+        parts.push(`${rejected} 条意见被拒绝`)
+      }
+      return parts.length === 0 ? '' : `另有 ${parts.join('、')}。`
+    },
     apply: '应用修改并生成交付物',
     applying: '正在写入…',
     cancel: '取消',
@@ -555,6 +562,7 @@ export const TEXT = {
     backToReview: '回到审阅台处理其余意见',
     deliverables: '交付物',
     willProduce: '应用后将生成四份交付物：',
+    hasProduced: '本轮已生成四份交付物：',
     // One change's body folds to eight lines past this many characters.
     expand: '展开整段',
     collapse: '收起整段',
@@ -577,6 +585,14 @@ export const TEXT = {
     qualityNote: '对本轮清单运行的六项核对；未通过的一项会列出使它未通过的事实。',
     checkPassed: '通过',
     checkFailed: '未通过',
+    qualityChecks: {
+      opinion_coverage: '意见覆盖检查',
+      suggestion_correspondence: '建议与意见对应检查',
+      edit_scope: '修改范围检查',
+      evidence_complete: '证据补齐检查',
+      response_table_consistency: '回复表一致性检查',
+      report_binding: '报告绑定检查',
+    },
     opinion: (id: string): string => `意见 ${id}`,
     expected: (value: string): string => `应为 ${value}`,
     actual: (value: string): string => `实际为 ${value}`,

@@ -1270,12 +1270,16 @@ class SuggestionLoop:
         events = list_feedback_events(
             self._context, project_id=self._project_id, version_id=self._version_id
         )
+        decided = self._decided_feedback_ids()
         paragraphs = self._read_paragraphs()
         self._primary.bind_paragraphs(paragraphs)
         if self._fallback is not None:
             self._fallback.bind_paragraphs(paragraphs)
         end_transaction(self._context)
         for event in events:
+            if event.feedback_id in decided:
+                self._opinions_skipped += 1
+                continue
             if not _locatable(event):
                 self._opinions_skipped += 1
                 continue
@@ -1285,6 +1289,31 @@ class SuggestionLoop:
             self._run_one(event)
             end_transaction(self._context)
         return self._finish()
+
+    def _decided_feedback_ids(self) -> frozenset[str]:
+        """Opinions whose reviewer decision already stands, in the desk's sense.
+
+        A decision is standing unless it is ``pending`` without
+        ``needs_evidence``: that one is still open, matching
+        :func:`standingVerdict` on the desk. Decided opinions are not asked
+        about again — regenerating a suggestion for an accepted, rejected,
+        partly accepted or needs-evidence opinion would overwrite a record
+        the reviewer already made.
+        """
+        from labcairn.db.models import ReviewDecisionRow
+        from labcairn.papers.binding import ReviewVerdict
+
+        rows = self._context.store.session.scalars(
+            select(ReviewDecisionRow).where(
+                ReviewDecisionRow.project_id == self._project_id,
+                ReviewDecisionRow.version_id == self._version_id,
+            )
+        ).all()
+        return frozenset(
+            row.feedback_id
+            for row in rows
+            if not (row.verdict == ReviewVerdict.PENDING.value and not row.needs_evidence)
+        )
 
     def _read_paragraphs(self) -> tuple[str, ...]:
         """The manuscript's paragraphs, in document order, in the accepted view.

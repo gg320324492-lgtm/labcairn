@@ -109,13 +109,14 @@ function QualityCheckRow({
 }: {
   readonly check: RoundQualityReport['checks'][number]
 }): JSX.Element {
+  const labels: Readonly<Record<string, string>> = TEXT.apply.qualityChecks
   return (
     <li
       className={cx('delivery__quality-check', !check.passed && 'delivery__quality-check--failed')}
       data-check={check.check}
       data-passed={check.passed}
     >
-      <span className="delivery__quality-check-name">{check.check}</span>
+      <span className="delivery__quality-check-name">{labels[check.check] ?? check.check}</span>
       <span className="delivery__quality-check-verdict">
         {check.passed ? TEXT.apply.checkPassed : TEXT.apply.checkFailed}
       </span>
@@ -336,7 +337,7 @@ function SourceStrip({
   roundFromService,
 }: {
   readonly previewFromService: boolean
-  readonly deliverablesFromService: boolean
+  readonly deliverablesFromService: boolean | null
   readonly previewRefused: boolean
   readonly round: ApplyRound
   readonly roundFromService: boolean
@@ -351,7 +352,7 @@ function SourceStrip({
       FIXTURE_APPLY_ROUND.projectId,
       FIXTURE_APPLY_ROUND.inputVersionId,
     )
-  } else if (previewFromService && deliverablesFromService) {
+  } else if (previewFromService && deliverablesFromService !== false) {
     tone = 'live'
     text = TEXT.apply.dataSource.live(round.projectId, round.inputVersionId)
   } else if (roundFromService) {
@@ -734,7 +735,9 @@ export function DeliveryCenterView({
   }, [])
 
   const measured = preview.kind === 'measured' ? preview.preview : null
-  const left = measured === null ? '' : TEXT.apply.left(measured.pending, measured.rejected)
+  const needsEvidence = measured?.needs_evidence ?? 0
+  const left =
+    measured === null ? '' : TEXT.apply.left(measured.pending, measured.rejected, needsEvidence)
   const sentence = applying
     ? TEXT.apply.applying
     : shownOutcome !== null
@@ -775,7 +778,7 @@ export function DeliveryCenterView({
     <section className="apply-screen" aria-label={TEXT.apply.label}>
       <SourceStrip
         previewFromService={preview.kind === 'measured' && preview.fromService}
-        deliverablesFromService={exportFromService === true}
+        deliverablesFromService={exportFromService}
         previewRefused={preview.kind === 'refused'}
         round={round}
         roundFromService={reviewRound.roundFromService === true}
@@ -877,6 +880,7 @@ export function DeliveryCenterView({
             aria-label={applied ? TEXT.apply.written : TEXT.apply.preview}
             data-applied={preview.preview.applied}
             data-pending={preview.preview.pending}
+            data-needs-evidence={preview.preview.needs_evidence ?? 0}
             data-rejected={preview.preview.rejected}
           >
             <header className="apply-screen__panel-head">
@@ -921,7 +925,10 @@ export function DeliveryCenterView({
             )}
             {folded ? null : (
               <>
-                {!applied && (preview.preview.pending > 0 || preview.preview.rejected > 0) ? (
+                {!applied &&
+                (preview.preview.pending > 0 ||
+                  (preview.preview.needs_evidence ?? 0) > 0 ||
+                  preview.preview.rejected > 0) ? (
                   <button type="button" className="apply-screen__link" onClick={onOpenReview}>
                     {TEXT.apply.backToReview}
                   </button>
@@ -944,7 +951,9 @@ export function DeliveryCenterView({
             <header className="apply-screen__panel-head">
               <h2 className="apply-screen__panel-title">{TEXT.apply.deliverables}</h2>
             </header>
-            <p className="apply-screen__panel-lead">{TEXT.apply.willProduce}</p>
+            <p className="apply-screen__panel-lead">
+              {applied ? TEXT.apply.hasProduced : TEXT.apply.willProduce}
+            </p>
             <ul className="apply-screen__deliverables">
               {DELIVERABLE_KINDS.map((kind) => (
                 <DeliverableRow

@@ -947,6 +947,7 @@ export type ReviewPreview = {
   input_version_id: string
   applied: number
   pending: number
+  needs_evidence?: number
   rejected: number
   affected_paragraphs: number[]
   edits: PreviewEditSummary[]

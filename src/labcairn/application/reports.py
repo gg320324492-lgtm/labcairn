@@ -222,7 +222,13 @@ from labcairn.reports.receipt import (
     DerivationRef,
     DerivationTargetKind,
 )
-from labcairn.reports.render import render_docx, render_html, render_markdown, render_pdf
+from labcairn.reports.render import (
+    PdfTextRefusedError,
+    render_docx,
+    render_html,
+    render_markdown,
+    render_pdf,
+)
 from labcairn.reports.revisions import (
     REPORT_DIR,
     ReportForm,
@@ -963,13 +969,27 @@ def _the_four_forms(document: ReportDocument) -> dict[ReportForm, bytes]:
     is exactly why it cannot tell whether those bytes belong to the document
     beside them, and why this is the place the four forms and the canonical
     document are held to saying the same thing.
+
+    **A PDF refusal is a content refusal, not a crash.** The PDF form refuses a
+    character it cannot draw instead of substituting a placeholder; the layer
+    translates that refusal into the same ``report_content_refused`` answer the
+    other content refusals use, naming the character and the font decision.
+    Nothing is written.
     """
-    return {
-        ReportForm.MARKDOWN: render_markdown(document),
-        ReportForm.HTML: render_html(document),
-        ReportForm.DOCX: render_docx(document),
-        ReportForm.PDF: render_pdf(document),
-    }
+    try:
+        return {
+            ReportForm.MARKDOWN: render_markdown(document),
+            ReportForm.HTML: render_html(document),
+            ReportForm.DOCX: render_docx(document),
+            ReportForm.PDF: render_pdf(document),
+        }
+    except PdfTextRefusedError as error:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.REPORT_CONTENT_REFUSED,
+            f"the PDF form refused the report: {error} Nothing was written: a "
+            "report the PDF form cannot draw must not be written with a "
+            "placeholder in place of the character.",
+        ) from error
 
 
 # --------------------------------------------------------------------------- #

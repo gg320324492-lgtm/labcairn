@@ -1361,6 +1361,48 @@ def test_the_preview_holds_back_undecided_suggestions(
     assert body["affected_paragraphs"] == [1]
 
 
+def test_the_preview_counts_needs_evidence_decisions_separately(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """A pending decision waiting on evidence is not an undecided opinion.
+
+    The desk's four verdicts include *needs evidence*, which stands as a
+    decision while still being pending in the stored vocabulary. The preview
+    splits those rows out so the delivery centre can draw them beside the
+    undecided and rejected ones without calling them plain pending.
+    """
+    _record_comments(fixture)
+    wired, token = client
+    feedback_id = _feedback_id(fixture, "c-1")
+
+    def _decide(*, needs_evidence: bool) -> None:
+        response = wired.post(
+            "/review/decision",
+            json={
+                "project_id": fixture.project_id,
+                "feedback_id": feedback_id,
+                "verdict": ReviewVerdict.PENDING.value,
+                "needs_evidence": needs_evidence,
+                "operator": "Dr. Chen",
+            },
+            headers=_headers(token),
+        )
+        assert response.status_code == 200, response.text
+
+    _decide(needs_evidence=True)
+    status, body = _preview(wired, token, fixture)
+    assert status == 200, body
+    assert body["pending"] == 0
+    assert body["needs_evidence"] == 1
+    assert body["rejected"] == 0
+
+    _decide(needs_evidence=False)
+    status, body = _preview(wired, token, fixture)
+    assert status == 200, body
+    assert body["pending"] == 1
+    assert body["needs_evidence"] == 0
+
+
 def test_the_preview_counts_reviewer_decisions_without_stored_suggestions(
     client: tuple[TestClient, str], fixture: BindingFixture
 ) -> None:

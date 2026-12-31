@@ -21,12 +21,16 @@ switch, even though the switch exists and would make two renders
 byte-identical: a PDF with a fixed creation date is lying about when it
 was made, which is exactly the cost the owner declined to pay.
 
-**No font is embedded.** The 14 core Type 1 faces are *referenced*, not
-embedded, so the produced PDF carries no ``/FontFile`` and the reader's
-viewer supplies the glyphs (ADR-0013's constraint 8, and the reason the
-report's appearance in a PDF is not portable). A registered TrueType font
-would be embedded, and would carry its licence into the artefact, so none
-is registered.
+**No font is embedded for a report the core faces can draw.** The 14 core
+Type 1 faces are *referenced*, not embedded, so an ASCII report's PDF
+carries no ``/FontFile`` and the reader's viewer supplies the glyphs
+(ADR-0013's constraint 8, and the reason the report's appearance in a PDF
+is not portable). A report carrying CJK text cannot be drawn by those
+faces, so a CJK-capable TrueType font available to the app is registered
+and embedded **only for such a report**; a registered TrueType font is
+embedded, and carries its licence into that artefact. If no such font is
+available, the report is refused with the character named rather than
+printed with a placeholder.
 
 **Nothing is fetched.** reportlab ships a URL reader that can pull a
 figure over HTTP, and it is default-deny as shipped. A local-first tool
@@ -44,15 +48,18 @@ instead of the text. The DOCX escapes nothing at all, because OOXML text
 is not a markup language, and the PDF is the one form that has to get
 this right — it is the form people print and forward.
 
-The faces are WinAnsi-encoded, and a character outside that encoding is
-**refused by name**: reportlab substitutes a placeholder silently, and a
-report that says one thing and prints another is worse than a report that
-refuses to be printed.
+The core faces are WinAnsi-encoded, and a character outside that encoding
+is **refused by name** unless it belongs to the CJK ranges a CJK fallback
+font can draw: reportlab substitutes a placeholder silently, and a report
+that says one thing and prints another is worse than a report that refuses
+to be printed.
 """
 
 from __future__ import annotations
 
 import io
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from labcairn.reports.model import BlockKind, ReportDocument
@@ -63,19 +70,20 @@ from labcairn.reports.render.constants import (
 from labcairn.reports.render.resolve import (
     ReportItem,
     ReportRenderError,
+    ResolvedReport,
     resolve,
     with_interpretation_marker,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Flowable
 
 __all__ = ["PDF_TEXT_ENCODING", "PdfTextRefusedError", "render_pdf"]
 
-#: The encoding the PDF form's faces use.
+#: The encoding the PDF form's core faces use.
 #:
 #: The core Type 1 faces are WinAnsi-encoded, and WinAnsi is cp1252 for
 #: every character the report can hold: the probe that established this
@@ -90,6 +98,86 @@ PDF_TEXT_ENCODING: Final[str] = "cp1252"
 #:
 #: A character in the encoding above, and one the faces have.
 _BULLET: Final[str] = "•"
+
+#: The name the CJK fallback font is registered under in reportlab.
+_CJK_FONT_NAME: Final[str] = "LabCairnCJK"
+
+#: The environment variable naming a CJK-capable TrueType font file.
+#:
+#: An override is exclusive: when it is set, only the named font (or the
+#: os.pathsep-separated list of fonts) is tried, so a machine can pin the
+#: font it wants and a test can exercise the refusal path without guessing
+#: at the host's font directory.
+_CJK_FONT_ENV: Final[str] = "LABCAIRN_PDF_CJK_FONT"
+
+#: Older spelling kept as an alias for callers that already set it.
+_CJK_FONT_ENV_ALIASES: Final[tuple[str, ...]] = (_CJK_FONT_ENV, "LABCAIRN_CJK_FONT")
+
+#: Windows font files that carry Simplified Chinese glyphs.
+_WINDOWS_CJK_FONT_FILES: Final[tuple[str, ...]] = (
+    "msyh.ttc",
+    "msyh.ttf",
+    "simsun.ttc",
+    "simsun.ttf",
+    "Deng.ttf",
+    "simhei.ttf",
+    "simkai.ttf",
+    "msjh.ttc",
+    "mingliu.ttc",
+    "NotoSansSC-VF.ttf",
+    "NotoSansSC-Regular.ttf",
+)
+
+#: Font paths for the other desktop platforms this tree runs on.
+_PLATFORM_CJK_FONT_PATHS: Final[tuple[str, ...]] = (
+    # Linux (Debian/Ubuntu/Fedora/Arch package locations)
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/truetype/arphic/uming.ttc",
+    "/usr/share/fonts/truetype/arphic/ukai.ttc",
+    # macOS
+    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "/System/Library/Fonts/STHeiti Light.ttc",
+    "/System/Library/Fonts/STHeiti Medium.ttc",
+    "/System/Library/Fonts/Supplemental/Songti.ttc",
+    "/Library/Fonts/Arial Unicode.ttf",
+)
+
+#: The CJK blocks a CJK fallback font is allowed to cover.
+#:
+#: Cyrillic, Greek, Arabic and other non-CJK scripts stay outside this set
+#: and are refused by the existing cp1252 check: a CJK font is not a
+#: general-purpose Unicode font, and using one for a script it does not
+#: belong to would be a silent guess about what the report meant.
+_CJK_RANGES: Final[tuple[tuple[int, int], ...]] = (
+    (0x2E80, 0x2EFF),  # CJK radicals supplement
+    (0x2F00, 0x2FDF),  # Kangxi radicals
+    (0x3000, 0x303F),  # CJK symbols and punctuation
+    (0x3040, 0x30FF),  # Hiragana and Katakana
+    (0x3100, 0x312F),  # Bopomofo
+    (0x31A0, 0x31BF),  # Bopomofo extended
+    (0x31C0, 0x31EF),  # CJK strokes
+    (0x31F0, 0x31FF),  # Katakana phonetic extensions
+    (0x3200, 0x32FF),  # Enclosed CJK letters and months
+    (0x3300, 0x33FF),  # CJK compatibility
+    (0x3400, 0x4DBF),  # CJK unified ideographs extension A
+    (0x4E00, 0x9FFF),  # CJK unified ideographs
+    (0xA960, 0xA97F),  # Hangul Jamo extended-A
+    (0xAC00, 0xD7AF),  # Hangul syllables
+    (0xF900, 0xFAFF),  # CJK compatibility ideographs
+    (0xFE10, 0xFE1F),  # Vertical forms
+    (0xFE30, 0xFE4F),  # CJK compatibility forms
+    (0xFF00, 0xFFEF),  # Halfwidth and fullwidth forms
+    (0x20000, 0x2A6DF),  # CJK unified ideographs extension B
+    (0x2A700, 0x2EE5F),  # CJK unified ideographs extensions C-F
+    (0x2F800, 0x2FA1F),  # CJK compatibility ideographs supplement
+    (0x30000, 0x323AF),  # CJK unified ideographs extensions G-H
+)
 
 
 class PdfTextRefusedError(ReportRenderError):
@@ -120,32 +208,53 @@ def render_pdf(document: ReportDocument) -> bytes:
         ) from exc
 
     report = resolve(document)
+    texts = _document_texts(report)
+    cjk_font = _choose_cjk_font(texts)
+    allow_cjk = cjk_font is not None
     styles = getSampleStyleSheet()
+    if cjk_font is not None:
+        for style_name in ("Title", "Heading1", "BodyText"):
+            if style_name in styles:
+                styles[style_name].fontName = cjk_font
+                styles[style_name].wordWrap = "CJK"
     story: list[Flowable] = []
 
-    story.append(_paragraph(styles, _escape(report.title), style="Title"))
+    story.append(_paragraph(styles, _escape(report.title, allow_cjk=allow_cjk), style="Title"))
     story.append(_paragraph(styles, FIRST_PASS_NOTICE))
     story.append(_paragraph(styles, REPRODUCIBILITY_NOTICE))
-    story.append(_paragraph(styles, f"Snapshot: {_escape(report.as_of.isoformat())}"))
+    story.append(
+        _paragraph(
+            styles,
+            f"Snapshot: {_escape(report.as_of.isoformat(), allow_cjk=allow_cjk)}",
+        )
+    )
     if report.record_ids:
-        records = ", ".join(_escape(record_id) for record_id in report.record_ids)
+        records = ", ".join(
+            _escape(record_id, allow_cjk=allow_cjk) for record_id in report.record_ids
+        )
         story.append(_paragraph(styles, f"Records: {records}"))
 
     for section in report.sections:
-        story.append(_paragraph(styles, _escape(section.heading), style="Heading1"))
+        story.append(
+            _paragraph(
+                styles,
+                _escape(section.heading, allow_cjk=allow_cjk),
+                style="Heading1",
+            )
+        )
         for item in section.items:
-            story.extend(_draw_item(styles, item))
+            story.extend(_draw_item(styles, item, allow_cjk=allow_cjk))
 
     if report.unplaced_figures or report.unplaced_tables:
         story.append(_paragraph(styles, "Artefacts not placed in a section", style="Heading1"))
         unplaced: tuple[ReportItem, ...] = (*report.unplaced_figures, *report.unplaced_tables)
         for item in unplaced:
-            story.extend(_draw_item(styles, item))
+            story.extend(_draw_item(styles, item, allow_cjk=allow_cjk))
 
     story.append(_paragraph(styles, "Provenance", style="Heading1"))
     for footnote in report.footnotes:
         for line in footnote.lines:
-            story.append(_paragraph(styles, _escape(line), bullet=True))
+            story.append(_paragraph(styles, _escape(line, allow_cjk=allow_cjk), bullet=True))
 
     buffer = io.BytesIO()
     document_template = SimpleDocTemplate(
@@ -158,7 +267,196 @@ def render_pdf(document: ReportDocument) -> bytes:
     return buffer.getvalue()
 
 
-def _draw_item(styles: Mapping[str, ParagraphStyle], item: ReportItem) -> list[Flowable]:
+def _document_texts(report: ResolvedReport) -> tuple[str, ...]:
+    """Every text value the PDF draws, for the font decision and coverage check."""
+    texts: list[str] = [
+        report.title,
+        FIRST_PASS_NOTICE,
+        REPRODUCIBILITY_NOTICE,
+        f"Snapshot: {report.as_of.isoformat()}",
+    ]
+    if report.record_ids:
+        texts.append(f"Records: {', '.join(report.record_ids)}")
+    for section in report.sections:
+        texts.append(section.heading)
+        for item in section.items:
+            texts.extend(with_interpretation_marker(list(item.lines), item.is_interpretation))
+    unplaced: tuple[ReportItem, ...] = (*report.unplaced_figures, *report.unplaced_tables)
+    if unplaced:
+        texts.append("Artefacts not placed in a section")
+        for item in unplaced:
+            texts.extend(with_interpretation_marker(list(item.lines), item.is_interpretation))
+    texts.append("Provenance")
+    for footnote in report.footnotes:
+        texts.extend(footnote.lines)
+    return tuple(texts)
+
+
+def _fits_cp1252(character: str) -> bool:
+    try:
+        character.encode(PDF_TEXT_ENCODING)
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _is_cjk(character: str) -> bool:
+    code = ord(character)
+    return any(start <= code <= end for start, end in _CJK_RANGES)
+
+
+def _refused_character(character: str) -> PdfTextRefusedError:
+    return PdfTextRefusedError(
+        f"the PDF form cannot draw the character {character!r} "
+        f"(U+{ord(character):04X}), which is outside the "
+        f"{PDF_TEXT_ENCODING} encoding the PDF's faces use. The report "
+        "is refused rather than printed with a placeholder in place of "
+        "the character."
+    )
+
+
+def _cjk_font_paths() -> tuple[Path, ...]:
+    """The CJK font files to try, in order.
+
+    An environment override is exclusive; otherwise the platform's usual
+    locations are tried. A missing path is skipped when another candidate
+    works, and every tried path is named in the refusal when none does.
+    """
+    for name in _CJK_FONT_ENV_ALIASES:
+        raw = os.environ.get(name)
+        if raw:
+            return tuple(
+                Path(part.strip()).expanduser() for part in raw.split(os.pathsep) if part.strip()
+            )
+
+    seen: set[Path] = set()
+    paths: list[Path] = []
+
+    def add(path: Path) -> None:
+        if path not in seen:
+            seen.add(path)
+            paths.append(path)
+
+    windows = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    for name in _WINDOWS_CJK_FONT_FILES:
+        add(windows / name)
+    for raw in _PLATFORM_CJK_FONT_PATHS:
+        add(Path(raw))
+
+    font_roots = (
+        Path("/usr/share/fonts"),
+        Path("/usr/local/share/fonts"),
+        Path.home() / ".local" / "share" / "fonts",
+        Path.home() / ".fonts",
+        Path("/Library/Fonts"),
+        Path.home() / "Library" / "Fonts",
+    )
+    patterns = (
+        "*NotoSansCJK*.ttc",
+        "*NotoSansCJK*.otf",
+        "*NotoSerifCJK*.ttc",
+        "*wqy-*.ttc",
+        "*DroidSansFallback*.ttf",
+        "*PingFang*.ttc",
+    )
+    for root in font_roots:
+        if not root.is_dir():
+            continue
+        for pattern in patterns:
+            try:
+                for found in sorted(root.glob(f"**/{pattern}")):
+                    add(found)
+            except OSError:
+                continue
+    return tuple(paths)
+
+
+def _choose_cjk_font(texts: Sequence[str]) -> str | None:
+    """The registered CJK font name when the report needs one, or ``None``.
+
+    :raises PdfTextRefusedError: when the text carries a non-CJK character
+        outside cp1252, or carries CJK text and no available font covers it.
+    """
+    outside: set[str] = set()
+    for text in texts:
+        for character in text:
+            if not _fits_cp1252(character):
+                outside.add(character)
+    if not outside:
+        return None
+    refused = sorted(character for character in outside if not _is_cjk(character))
+    if refused:
+        raise _refused_character(refused[0])
+
+    first_character = sorted(outside)[0]
+    paths = _cjk_font_paths()
+    if not paths:
+        raise PdfTextRefusedError(
+            f"the PDF form cannot draw the character {first_character!r} "
+            f"(U+{ord(first_character):04X}): it is outside {PDF_TEXT_ENCODING} "
+            "and no CJK-capable TrueType font is available to the app. Set "
+            f"{_CJK_FONT_ENV} to a CJK font file or install one. The report is "
+            "refused rather than printed with a placeholder in place of the "
+            "character."
+        )
+
+    try:
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+    except ImportError as exc:
+        raise RuntimeError(
+            "reportlab is required to write a PDF; it is a declared dependency"
+        ) from exc
+
+    all_characters = {
+        character for text in texts for character in text if character not in "\n\r\t"
+    }
+    first_missing: tuple[Path, str] | None = None
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            font = TTFont(_CJK_FONT_NAME, str(path))
+        except Exception:
+            continue
+        missing = sorted(
+            character for character in all_characters if ord(character) not in font.face.charToGlyph
+        )
+        if missing:
+            if first_missing is None:
+                first_missing = (path, missing[0])
+            continue
+        pdfmetrics.registerFont(font)
+        return _CJK_FONT_NAME
+
+    if first_missing is not None:
+        path, missing_character = first_missing
+        detail = (
+            f"the CJK font {str(path)!r} does not cover the character "
+            f"{missing_character!r} (U+{ord(missing_character):04X})"
+        )
+        named_character = missing_character
+    else:
+        detail = (
+            "no CJK-capable TrueType font could be read (candidates: "
+            + ", ".join(str(path) for path in paths)
+            + ")"
+        )
+        named_character = first_character
+    raise PdfTextRefusedError(
+        f"the PDF form cannot draw the character {named_character!r} "
+        f"(U+{ord(named_character):04X}): {detail}. Set {_CJK_FONT_ENV} to a "
+        "CJK font file or install one. The report is refused rather than "
+        "printed with a placeholder in place of the character."
+    )
+
+
+def _draw_item(
+    styles: Mapping[str, ParagraphStyle],
+    item: ReportItem,
+    *,
+    allow_cjk: bool = False,
+) -> list[Flowable]:
     """The PDF paragraphs for one resolved block.
 
     The wording is the item's own, so the PDF says what the Markdown and
@@ -170,7 +468,7 @@ def _draw_item(styles: Mapping[str, ParagraphStyle], item: ReportItem) -> list[F
     own sentence and is not the model's text.
     """
     lines = with_interpretation_marker(
-        [_escape(line) for line in item.lines], item.is_interpretation
+        [_escape(line, allow_cjk=allow_cjk) for line in item.lines], item.is_interpretation
     )
     bullet = item.kind in (BlockKind.CLAIM, BlockKind.UNRESOLVED)
     return [_paragraph(styles, line, bullet=bullet) for line in lines]
@@ -198,7 +496,7 @@ def _paragraph(
     return Paragraph(text, styles[style])
 
 
-def _escape(text: str) -> str:
+def _escape(text: str, *, allow_cjk: bool = False) -> str:
     """Escape one text value for reportlab's paragraph markup.
 
     reportlab's ``Paragraph`` is a small markup language: ``<`` opens a
@@ -211,14 +509,10 @@ def _escape(text: str) -> str:
         faces cannot draw.
     """
     for character in text:
+        if allow_cjk and _is_cjk(character):
+            continue
         try:
             character.encode(PDF_TEXT_ENCODING)
         except UnicodeEncodeError as exc:
-            raise PdfTextRefusedError(
-                f"the PDF form cannot draw the character {character!r} "
-                f"(U+{ord(character):04X}), which is outside the "
-                f"{PDF_TEXT_ENCODING} encoding the PDF's faces use. The report "
-                "is refused rather than printed with a placeholder in place of "
-                "the character."
-            ) from exc
+            raise _refused_character(character) from exc
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

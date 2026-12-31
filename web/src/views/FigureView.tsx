@@ -72,7 +72,8 @@ const INITIAL_FORM: FigureForm = {
   missing: 'exclude',
   operatorId: 'labcairn.analysis.grouped_aggregate',
   recipe: 'recipe.json',
-  parameters: '{"aggregate": "labcairn.analysis.mean@1.0.0", "by": "group", "of": "value"}',
+  parameters:
+    '{"aggregate": "labcairn.analysis.mean@1.0.0", "by": "group", "of": "value", "aggregate_parameters": {}}',
 }
 
 interface ActionState {
@@ -132,7 +133,7 @@ function parametersOf(
       source_id: source.source.source_id,
       content_sha256: source.source.content_sha256,
       columns,
-      rows: { start, end },
+      rows: { kind: 'range', start, end },
       missing: form.missing,
     },
   }
@@ -167,6 +168,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
         analysisApprovalBody({
           rootId: form.rootId,
           expiresAt,
+          dependsOn: [source.source.content_sha256],
           arguments: {
             path: source.resource_key,
             operatorId: form.operatorId,

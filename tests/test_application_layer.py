@@ -62,6 +62,7 @@ from test_analysis_report_render import (
     _read_html,
     _read_markdown,
     _read_pdf,
+    _read_pdf_unicode,
     _the_snapshot_a_form_states,
 )
 
@@ -210,6 +211,7 @@ def _make_context(
     *,
     ledger: ApprovalLedger | None = None,
     bound_sources: tuple[SourceId, ...] = (),
+    title: str = "Test task",
 ) -> ApplicationContext:
     """A context for a task that exists, under the policy the test wants.
 
@@ -221,7 +223,7 @@ def _make_context(
         store=store,
         policy=_allow_all(),
         workspace_root=workspace_root,
-        title="Test task",
+        title=title,
         goal=TaskGoal(
             objective="Establish whether the observation holds.",
             success_criterion="A cited answer, or an honest 'not established'.",
@@ -1876,7 +1878,7 @@ _INTERPRETATION = "The second run reads lower than the first"
 _INTERPRETATION_MARKER = "[interpretation not machine-verified]"
 
 
-def _recipe_text(interpretation: str | None) -> str:
+def _recipe_text(interpretation: str | None, *, caption: str = _CAPTION) -> str:
     """The chart recipe, as it is written on disk.
 
     A recipe is a person-written document, so it is written here as the JSON a
@@ -1903,7 +1905,7 @@ def _recipe_text(interpretation: str | None) -> str:
                 "title": "Mean yield per run",
                 "x_label": "run",
                 "y_label": "mean yield",
-                "caption": _CAPTION,
+                "caption": caption,
                 "interpretation": interpretation,
             },
             "output": {"format": "svg", "dpi": 200},
@@ -1938,6 +1940,9 @@ def _seed_a_task_with_a_report(
     resolve_citation: bool = True,
     record_anchors: tuple[str, ...] = ("anc-1",),
     omit_the_manifest_from_the_ledger: bool = False,
+    title: str = "Test task",
+    caption: str = _CAPTION,
+    include_parts: bool = True,
 ) -> _ReportWorld:
     """Seed a task with everything a report is made of.
 
@@ -1959,6 +1964,7 @@ def _seed_a_task_with_a_report(
         workspace_root,
         _allow_all(),
         bound_sources=(source_id,),
+        title=title,
     )
 
     # The material: a file in the source root, and the source it was read as.
@@ -2034,11 +2040,20 @@ def _seed_a_task_with_a_report(
         ),
     )
 
+    if not include_parts:
+        return _ReportWorld(
+            context=context,
+            material_hash=_MATERIAL_HASH,
+            recipe_path="",
+            figure_receipt_id="",
+            manifest_receipt_id="",
+        )
+
     # The recipe: the author's words about the figure.
     recipe_path = "recipes/chart.json"
     recipe_file = workspace_root / "recipes" / "chart.json"
     recipe_file.parent.mkdir(parents=True, exist_ok=True)
-    recipe_text = _recipe_text(interpretation)
+    recipe_text = _recipe_text(interpretation, caption=caption)
     recipe_file.write_bytes(recipe_text.encode("utf-8"))
 
     # The manifest: the figure's own derivation, and the file that holds it.
@@ -2177,6 +2192,86 @@ def test_rendering_a_report_writes_a_revision_and_records_it(
 
     kinds = [event.type for event in events_after(env.session, context.task_id)]
     assert EventType.ARTIFACT_RECORDED in kinds
+
+
+def test_rendering_a_chinese_report_writes_a_pdf_with_an_embedded_cjk_font(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """A report with Chinese title and caption renders all four forms."""
+    world = _seed_a_task_with_a_report(
+        env,
+        workspace_root,
+        title="中文报告标题",
+        caption="中文图注",
+    )
+    context = world.context
+    render_report(
+        context,
+        ReportRequest(path="report", template_id="default"),
+        now=_MOMENT,
+    )
+
+    revision = _report_dir(context) / "v1"
+    document = json.loads((revision / "report.json").read_text(encoding="utf-8"))
+    assert len(document["figures"]) == 1
+    blob = (revision / "report.pdf").read_bytes()
+    assert b"/FontFile" in blob
+    text = _read_pdf_unicode(blob)
+    assert "中文报告标题" in text
+    assert "中文图注" in text
+
+
+def test_rendering_a_figureless_chinese_report_writes_the_four_forms(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """A valid report with no figure still writes all four forms."""
+    world = _seed_a_task_with_a_report(
+        env,
+        workspace_root,
+        title="中文无图报告",
+        include_parts=False,
+    )
+    context = world.context
+    render_report(
+        context,
+        ReportRequest(path="report", template_id="default"),
+        now=_MOMENT,
+    )
+
+    revision = _report_dir(context) / "v1"
+    document = json.loads((revision / "report.json").read_text(encoding="utf-8"))
+    assert document["figures"] == []
+    assert document["tables"] == []
+    for name in ("report.json", "report-manifest.json", "report.md", "report.html"):
+        assert (revision / name).is_file(), f"{name} was not written"
+    assert (revision / "report.docx").read_bytes()[:2] == b"PK"
+    blob = (revision / "report.pdf").read_bytes()
+    assert b"/FontFile" in blob
+    text = _read_pdf_unicode(blob)
+    assert "中文无图报告" in text
+    assert "4.253" in text
+
+
+def test_a_pdf_character_the_form_cannot_draw_is_a_content_refusal(
+    monkeypatch: pytest.MonkeyPatch, env: StoreEnv, workspace_root: Path
+) -> None:
+    """A PDF text refusal reaches the surface as a structured content refusal."""
+    monkeypatch.setenv("LABCAIRN_PDF_CJK_FONT", "C:/no-such-font-file.ttf")
+    world = _seed_a_task_with_a_report(env, workspace_root, title="中文报告")
+    context = world.context
+    refusal = _assert_refused(
+        lambda: render_report(
+            context,
+            ReportRequest(path="report", template_id="default"),
+            now=_MOMENT,
+        ),
+        ApplicationRefusal.REPORT_CONTENT_REFUSED,
+    )
+    assert "PDF form refused the report" in refusal.detail
+    assert "中" in refusal.detail
+    assert "U+4E2D" in refusal.detail
+    assert "CJK-capable TrueType font" in refusal.detail
+    assert not _report_dir(context).exists()
 
 
 def test_rendering_a_report_is_denied_by_a_deny_policy(env: StoreEnv, workspace_root: Path) -> None:

@@ -286,10 +286,10 @@ export function Workbench(): JSX.Element {
       (error: unknown) => {
         // A refused report writes nothing, so the only thing worth showing is
         // the service's own reason — including the common one, that this task
-        // holds no record a report may carry. The panel says the refusal is
-        // the service's own sentence.
-        setVerdict({ kind: 'refused' })
-        setAction({ ...IDLE, refusal: describeError(error).message })
+        // holds no record a report may carry. The refusal travels on the
+        // verdict so the Evidence panel draws the reason and the message.
+        setVerdict({ kind: 'refused', refusal: describeError(error) })
+        setAction(IDLE)
       },
     )
   }, [readAgain])
@@ -585,7 +585,12 @@ export function Workbench(): JSX.Element {
               {reads.health.error.message}
             </p>
           ) : null}
-          {action.refusal !== null ? (
+          {verdict.kind === 'refused' ? (
+            <p className="workbench__notice workbench__notice--refusal" role="status">
+              {TEXT.frame.serviceRefused}
+              {TEXT.frame.refusalInEvidence}
+            </p>
+          ) : action.refusal !== null ? (
             <p className="workbench__notice workbench__notice--refusal" role="status">
               {TEXT.frame.serviceRefused}
               {action.refusal}

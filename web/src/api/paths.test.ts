@@ -14,6 +14,7 @@ import {
   APPROVAL_REQUEST_PATH,
   ARTIFACT_CONTENT_PATH,
   REPORT_RENDER_PATH,
+  analysisApprovalBody,
   taskSelectBody,
 } from './paths'
 
@@ -192,6 +193,49 @@ describe('the development proxy', () => {
     expect(typeof options.rewrite).toBe('function')
     expect(options.rewrite?.(`${DEV_API_BASE}/task`)).toBe('/task')
     expect(options.rewrite?.('/task')).toBe('/task')
+  })
+})
+
+describe('the analysis approval body', () => {
+  it('binds the approval to the material hash the run consumes it with', () => {
+    const body = analysisApprovalBody({
+      rootId: 'source:0',
+      expiresAt: '2027-01-01T00:00:00Z',
+      dependsOn: ['a'.repeat(64)],
+      arguments: {
+        path: 'materials/one.csv',
+        operatorId: 'labcairn.analysis.grouped_aggregate',
+        recipe: 'recipe.json',
+        parameters: {
+          selection: {
+            source_id: 'src-1',
+            content_sha256: 'a'.repeat(64),
+            columns: ['group', 'value'],
+            rows: { kind: 'range', start: 2, end: 17 },
+            missing: 'exclude',
+          },
+        },
+      },
+    })
+    expect(body.depends_on).toEqual(['a'.repeat(64)])
+    expect(body.resource_key).toBe('materials/one.csv')
+    expect(body.arguments.parameters).toMatchObject({
+      selection: { rows: { kind: 'range', start: 2, end: 17 } },
+    })
+  })
+
+  it('keeps the dependency list empty when the caller names none', () => {
+    const body = analysisApprovalBody({
+      rootId: 'source:0',
+      expiresAt: '2027-01-01T00:00:00Z',
+      arguments: {
+        path: 'materials/one.csv',
+        operatorId: 'labcairn.analysis.grouped_aggregate',
+        recipe: 'recipe.json',
+        parameters: {},
+      },
+    })
+    expect(body.depends_on).toEqual([])
   })
 })
 

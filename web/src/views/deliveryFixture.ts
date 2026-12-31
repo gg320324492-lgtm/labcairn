@@ -95,6 +95,7 @@ export const fixturePreview: ReviewPreview = {
   input_version_id: FIXTURE_INPUT_VERSION_ID,
   applied: 3,
   pending: 1,
+  needs_evidence: 0,
   rejected: 1,
   affected_paragraphs: [2, 4, 7],
   edits: [...fixturePreviewEdits],

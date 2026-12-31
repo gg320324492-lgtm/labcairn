@@ -1159,6 +1159,18 @@ def _read_pdf(blob: bytes) -> str:
         return "\n".join(page.extract_text() or "" for page in pdf.pages)
 
 
+def _read_pdf_unicode(blob: bytes) -> str:
+    """The PDF's text with non-ASCII glyphs, read directly by pdfminer.
+
+    pdfplumber's layout pass garbles some embedded CJK text in this
+    environment even though the glyphs and their ToUnicode map are correct;
+    pdfminer's own text extraction reads the same bytes back faithfully.
+    """
+    from pdfminer.high_level import extract_text
+
+    return extract_text(io.BytesIO(blob))
+
+
 #: The marker a PDF reader prints in place of a glyph it cannot name.
 _UNNAMED_GLYPH: Final = re.compile(r"\(cid:\d+\)")
 
@@ -3318,6 +3330,96 @@ def test_the_pdf_refuses_a_character_it_cannot_draw(frozen_now: datetime) -> Non
         render_pdf(document)
 
     assert UNENCODABLE in str(caught.value)
+
+
+def _a_figureless_document(*, as_of: datetime, title: str, statement: str) -> ReportDocument:
+    """A report with one claim and no figure or table."""
+    record = _text_record(record_id="rec-1", text=statement)
+    return ReportDocument(
+        title=title,
+        snapshot=LedgerSnapshot(as_of=as_of, record_ids=("rec-1",)),
+        sections=(
+            ReportSection(
+                section_id="sec-1",
+                heading="Findings",
+                blocks=(
+                    ClaimBlock(claim_id="clm-1"),
+                    NarrativeBlock(text="The report carries no figure or table."),
+                ),
+            ),
+        ),
+        claims=(ReportClaim(claim_id="clm-1", record=record, footnote_ids=("fn-1",)),),
+        footnotes=(
+            ProvenanceFootnote(
+                footnote_id="fn-1",
+                source_id="src-1",
+                locator=PdfLocator(page=3),
+                content_sha256=SOURCE_HASH,
+            ),
+        ),
+    )
+
+
+@pytest.mark.unit
+def test_the_pdf_draws_chinese_text_with_an_embedded_cjk_font(frozen_now: datetime) -> None:
+    """Chinese text renders with a CJK fallback font embedded for that PDF."""
+    document = _document(
+        as_of=frozen_now,
+        title="中文报告标题",
+        heading="发现",
+        caption="中文图注",
+        narrative="数据集包含一百二十行。",
+        interpretation="催化剂因此提高了产率。",
+        statement="材料报告产率为 4.253%。",
+    )
+
+    blob = render_pdf(document)
+
+    assert b"/FontFile" in blob
+    text = _read_pdf_unicode(blob)
+    for expected in (
+        "中文报告标题",
+        "发现",
+        "中文图注",
+        "数据集包含一百二十行。",
+        "材料报告产率为 4.253%。",
+    ):
+        assert expected in text
+
+
+@pytest.mark.unit
+def test_a_figureless_report_with_chinese_text_renders(frozen_now: datetime) -> None:
+    """A valid report with no figure still draws its Chinese text as a PDF."""
+    document = _a_figureless_document(
+        as_of=frozen_now,
+        title="中文无图报告",
+        statement="中文结论：没有图表也可以生成报告。",  # noqa: RUF001
+    )
+
+    blob = render_pdf(document)
+
+    assert b"/FontFile" in blob
+    text = _read_pdf_unicode(blob)
+    assert "中文无图报告" in text
+    assert "中文结论：没有图表也可以生成报告。" in text  # noqa: RUF001
+
+
+@pytest.mark.unit
+def test_the_pdf_refuses_chinese_when_no_cjk_font_is_available(
+    monkeypatch: pytest.MonkeyPatch, frozen_now: datetime
+) -> None:
+    """With no CJK font available, the refusal names the character and the font."""
+    monkeypatch.setenv("LABCAIRN_PDF_CJK_FONT", "C:/no-such-font-file.ttf")
+    document = _document(as_of=frozen_now, title="中文报告")
+
+    with pytest.raises(PdfTextRefusedError) as caught:
+        render_pdf(document)
+
+    message = str(caught.value)
+    assert "中" in message
+    assert "U+4E2D" in message
+    assert "CJK-capable TrueType font" in message
+    assert "LABCAIRN_PDF_CJK_FONT" in message
 
 
 @pytest.mark.unit
