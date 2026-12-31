@@ -366,6 +366,11 @@ _ALLOWED_STORE_READERS = frozenset(
         # rows to name a manuscript by its own first paragraph. It writes
         # nothing, and it is the same read the home already made.
         "labcairn.application.titles",
+        # The project-task resolver shared by the home's project cards and
+        # the review/apply round: it resolves a project's own task id from
+        # the project, version and task rows (and the layer's import jobs)
+        # read-only. It writes nothing and reads no material.
+        "labcairn.application.project_tasks",
         # The skills library's application module and its table definition:
         # the skill rows, the three style-count tables and the round's
         # selection. They read and write only those rows; distillation asks
