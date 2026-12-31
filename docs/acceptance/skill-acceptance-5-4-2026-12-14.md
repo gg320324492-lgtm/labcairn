@@ -245,3 +245,4 @@ record's new `E:/labcairn-local/...` paths fall under is the external-path
 ledger (§ the apparatus in `docs/ci/external-paths.json`); the ledger was
 rebuilt after this record was written so the path it names is accounted for
 without a bare pointer.
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.

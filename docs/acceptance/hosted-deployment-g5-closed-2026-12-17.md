@@ -126,6 +126,7 @@ the deployed service: a driver script (kept outside the repository, at
 `E:/labcairn-local/tmp/g5_e2e.py`) against the live store, real mode, the
 DeepSeek registry entry, one approval per opinion minted and granted by the
 loop's own derivation.
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 Two defects were found and cleared on the way; both are recorded here because
 the measurement is what the record exists for.
@@ -208,7 +209,8 @@ The previous release `ed346264` remains on disk as the rollback target.
 ### 8.1 The measured account
 
 The same driver (`E:/labcairn-local/tmp/g5_e2e.py`, already present on the
-server), run as the service user against the live store on the new release:
+server; removed in the owner-approved 2026-12-31 cleanup), run as the service
+user against the live store on the new release:
 
 | reading | value |
 |---|---|

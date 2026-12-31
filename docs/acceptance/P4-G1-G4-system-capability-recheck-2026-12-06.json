@@ -1,4 +1,5 @@
 {
+  "external_path_note": "The paths named in this record were removed in the owner-approved 2026-12-31 cleanup.",
   "schema": "labcairn.pilot-gate-evidence/1",
   "tool": "scripts/pilot_gate_evidence.py",
   "command": "python scripts/pilot_gate_evidence.py --workspace E:\\labcairn-local\\tmp\\p4-recheck-2026-12-06\\fixture-workspace --base-url http://127.0.0.1:51050 --apply --query 'paper' --note \"A synthetic workspace, made to exercise the collector on 2026-12-06. It holds a task and nothing else: no paper, no closed binding, no rule. It is not the pilot paper's workspace, and the pilot's confirmation of every capability below is still outstanding.\"",

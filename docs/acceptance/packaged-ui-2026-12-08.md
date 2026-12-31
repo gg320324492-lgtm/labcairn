@@ -33,6 +33,7 @@ repo$ node shell/scripts/require-package-inputs.mjs          # exits 0
 shell$ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/packaged-ui-20261208 \
        pnpm exec electron-builder --win
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 `web/package.json`'s `build` script is `tsc -b && vite build && node
 scripts/third-party-notices.ts --check dist`. Its output:
@@ -100,7 +101,7 @@ Fields follow `docs/releases/phase-4-baseline-record-2026-12-06.md` §1/§2.
   sha256 `39156c7d832e4c9883dd80d0ae6b5c28ea051781bfd6d67b4bf3dbed65cb1d84`,
   **354,578,387 bytes** (`sha256sum`, `stat -c '%n %s'`). Unsigned — the
   build printed "no code signing certificate configured" for the installer,
-  the unpacked exe and the frozen backend; the default Electron icon is used.
+  the unpacked exe and the frozen backend; the default Electron icon is used. This path was removed in the owner-approved 2026-12-31 cleanup.
 - **Data and API compatibility:** the packaged migration chain ends at
   **`0037_review_suggestion_grounds.py`**
   (`down_revision = "0036"`), read from
@@ -178,6 +179,7 @@ powershell> Start-Process -FilePath "E:\labcairn-local\dist\packaged-ui-20261208
               -ArgumentList "/S","/D=E:\labcairn-local\install\packaged-ui-20261208" -Wait
 ```
 **Pointer (2026-12-09):** this install directory is **not on disk**; the 2026-12-09 rebuild replaced it in place ([packaged-ui-2026-12-09.md](packaged-ui-2026-12-09.md)).
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 Exit **0**. The install materialized its own configuration, as the NSIS
 include intends (a template is not a default):
@@ -454,6 +456,7 @@ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/packaged-ui-20261208 \
   pnpm exec electron-builder --win
 sha256sum "E:/labcairn-local/dist/packaged-ui-20261208/LabCairn Setup 0.1.0.exe"
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 The numbers above are 2026-12-08's. A later tree builds a different bundle,
 and a different digest is a different installer. **The second pass's build

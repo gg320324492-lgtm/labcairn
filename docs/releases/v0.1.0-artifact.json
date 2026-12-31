@@ -1,4 +1,5 @@
 {
+  "external_path_note": "The paths named in this record were removed in the owner-approved 2026-12-31 cleanup.",
   "record_kind": "artifact-measurement",
   "record_kind_meaning": "A companion measurement record for a packaged artifact. The release record itself is docs/releases/v0.1.0.json, and the seven-element check in scripts/release_record.py applies to that file, not to this one.",
   "version": "v0.1.0",

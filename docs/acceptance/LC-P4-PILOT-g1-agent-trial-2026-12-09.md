@@ -36,6 +36,7 @@ msedge.exe --headless=new --remote-debugging-port=9333 \
   --user-data-dir=E:/labcairn-local/tmp/agent-trial-2026-12-09/edge-profile \
   --window-size=1440,900 http://127.0.0.1:8031/#/manuscripts
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 `GET /health` returned 200 with origins `http://127.0.0.1:5173`,
 `http://127.0.0.1:8031`, `http://localhost:5173`. The page was driven
@@ -44,6 +45,7 @@ through CDP with a small driver kept outside the repository
 the import, review and apply screens are beside it
 (`import-screen.png`, `review-desk.png`, `apply-screen.png`). No material
 prose is quoted in this record.
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 The round was opened with the product's public commands, because the
 interface has no screen that opens one:

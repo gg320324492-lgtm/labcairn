@@ -69,6 +69,7 @@ unpacked directory. That artifact (2026-12-14) is older than the hosted
 release `e2426184` (2026-12-23) and was not launched; it is not offered as
 a verification of the current revision. Earlier packaged directories under
 `E:/labcairn-local/dist/` are older still.
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 **Result:** the packaged Electron shell is **not verified**. The constraint
 is read-only scope: building one writes build products under `shell/`, and

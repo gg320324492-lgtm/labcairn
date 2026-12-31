@@ -58,6 +58,7 @@ file on disk can be read without any certificate:
 # <dist> is E:/labcairn-local/dist/packaged-ui-20261214
 Get-AuthenticodeSignature '<dist>/LabCairn Setup 0.1.0.exe'
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 The 2026-11-25 drill (`docs/acceptance/LC-P3-05-v010-install-drill-2026-11-25.md`)
 already measured the answer on an installer of the same build chain:
@@ -96,3 +97,4 @@ need.
 `docs/ci/external-paths.json`; no new path is named, so no ledger rebuild
 was needed. Confirmed by a build with `--read-at` left at this date: the
 two records' sites stay resolved.
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.

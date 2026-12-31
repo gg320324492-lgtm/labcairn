@@ -147,7 +147,7 @@ repository, from the built app rather than the dev server:
   machine's artifact service at
   `http://127.0.0.1:3425/a/qtxpshys3m4emfwrjlqvd6chpy/` (private to this
   computer). The four images were inspected as images when the page was
-  composed.
+  composed. This path was removed in the owner-approved 2026-12-31 cleanup.
 - **What they show.** The scratch round had already been applied, so both
   builds draw the zero-change state in the left column; the rebuilt screen's
   two-column body, the data-source strip at the top, the deliverable cards

@@ -1889,7 +1889,7 @@ pointer under the 2026-12-14 download entry below; it is not repeated here.
   `#/manuscripts` 1, `outline` 10. Installed and launched, its window
   rendered the import, manuscript and review screens against a live service
   at `http://127.0.0.1:55873`. Signed off only as far as that record goes:
-  no screenshot, no graceful quit, no uninstall, and two routes not opened.
+  no screenshot, no graceful quit, no uninstall, and two routes not opened. This path was removed in the owner-approved 2026-12-31 cleanup.
 - **The two gaps this entry opened with were closed before it was
   committed.** G1-1 was re-walked on the repaired tree, and the phase
   vocabulary question was measured and corrected: ui-spec §7.2 carries a

@@ -14,6 +14,7 @@ Every number in this section was read off the tree by a script, not by
 reading the file and estimating. The scripts live outside the repository
 at `E:/labcairn-local/tmp/design-measure/` — they are measurement
 instruments, not product.
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 | | before | after |
 | --- | --- | --- |
@@ -151,6 +152,7 @@ the one that is in the tree.
 > to be true, and the script was fixed before the numbers above were
 > taken. The fixed script is at
 > `E:/labcairn-local/tmp/design-measure/scale_picker.py`.
+> Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 **Colour — six tokens kept, three added.** The six that existed keep
 their **exact** values (`#1c1c1e`, `#fbfbfa`, `#5b5b60`, `#d8d8d4`,

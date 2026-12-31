@@ -352,6 +352,7 @@ operator expects.**
 gettempdir with TEMP/TMP   : 'E:\\labcairn-local\\tmp\\rehearsal-2026-11-29\\temp'
 gettempdir without TEMP/TMP: 'C:\\Windows\\Temp'
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 **`C:\Windows\Temp` is not writable by an ordinary account.** SQLite's
 spill file cannot be created there, and the rebuild dies at the drop.
