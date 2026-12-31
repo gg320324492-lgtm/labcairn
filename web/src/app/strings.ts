@@ -94,6 +94,7 @@ export const TEXT = {
     label: '任务进度',
     current: (name: string, state: string): string => `当前阶段：${name}（${state}）`,
     none: '尚未认定任何阶段——服务还没有返回计划。',
+    waiting: '尚无已开始的阶段。',
   },
   sheet: {
     title: '记录',

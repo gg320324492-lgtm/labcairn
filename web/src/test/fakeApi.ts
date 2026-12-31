@@ -49,6 +49,7 @@ import type {
   ImportJob,
   ImportList,
   InterruptedPublication,
+  PlanStage,
   ProjectCard,
   ProposalAcceptanceBody,
   ProposalSettled,
@@ -73,6 +74,8 @@ import type {
   SkillVersionEntry,
   Source,
   SourceView,
+  Stage,
+  StageStatus,
   Task,
   TaskPlan,
   TaskState,
@@ -1086,6 +1089,12 @@ export class FakeApi {
   /** The task states a selection can choose from, keyed by task id. */
   readonly taskStates = new Map<string, TaskState>()
 
+  /** The plan each task answers with, keyed by task id. */
+  readonly taskPlans = new Map<string, TaskPlan>()
+
+  /** The runtime stages each task answers with, keyed by task id. */
+  readonly taskSteps = new Map<string, TaskStep[]>()
+
   /** The bodies held open, so a test can close one as a disconnect would. */
   private readonly openStreams: ReadableStreamDefaultController<Uint8Array>[] = []
 
@@ -1547,6 +1556,8 @@ export class FakeApi {
       ['/accounts/me', () => this.account],
     ])
     this.taskStates.set(this.state.health.task_id, this.state.task)
+    this.taskPlans.set(this.state.health.task_id, this.state.plan)
+    this.taskSteps.set(this.state.health.task_id, this.state.steps)
     // Two conversations the workspace already holds for the open project,
     // so the rail has something to list before the reader asks anything.
     this.conversations.set('conv-seed-1', {
@@ -1594,6 +1605,63 @@ export class FakeApi {
       ],
       replyRefusal: null,
     })
+  }
+
+  /**
+   * Give an import job's task its own state, plan and runtime stages.
+   *
+   * **An import creates a task of its own**, so the fake mirrors the service:
+   * the task is selectable, its plan says the import completed only when the
+   * job succeeded, and its runtime record carries the import stage row the
+   * backend now writes. A duplicate or a seeded job gets the same answer
+   * without overwriting a task the test already holds.
+   */
+  private ensureImportedTask(job: ImportJob, succeeded: boolean): string | null {
+    const taskId = job.task_id
+    if (taskId === undefined || taskId === null) return null
+    if (this.taskStates.has(taskId)) return taskId
+    const task: Task = {
+      ...this.state.task.task,
+      task_id: taskId,
+      title: job.project_name,
+      bound_source_ids:
+        job.source_id !== undefined && job.source_id !== null ? [job.source_id] : [],
+      created_at: job.created_at,
+      updated_at: job.updated_at,
+    }
+    const importStage: Stage | null = succeeded
+      ? {
+          stage_id: `stage-import-${taskId}`,
+          task_id: taskId,
+          run_id: `run-import-${taskId}`,
+          name: 'import',
+          status: 'completed',
+        }
+      : null
+    this.taskStates.set(taskId, {
+      ...this.state.task,
+      task,
+      runs: [],
+      stages: importStage === null ? [] : [importStage],
+      artifacts: [],
+      approvals: [],
+      last_event_seq: 0,
+    })
+    const steps: PlanStage[] = ['import', 'suggest', 'apply', 'export'].map((stage) => {
+      const status: StageStatus = succeeded && stage === 'import' ? 'completed' : 'pending'
+      return { stage, status } as PlanStage
+    })
+    this.taskPlans.set(taskId, {
+      task_id: taskId,
+      skill_id: this.state.plan.skill_id,
+      skill_digest: this.state.plan.skill_digest,
+      steps,
+    })
+    this.taskSteps.set(taskId, importStage === null ? [] : [{ stage: importStage, attempt: 1 }])
+    if (!this.state.tasks.some((existing) => existing.task_id === taskId)) {
+      this.state.tasks = [...this.state.tasks, task]
+    }
+    return taskId
   }
 
   /** The fetch the client calls. Bound, so it can be handed to a stub. */
@@ -1720,6 +1788,14 @@ export class FakeApi {
           item.workspace_id === jobWorkspaceId,
       )
       if (existing !== undefined) {
+        const existingTask = this.ensureImportedTask(existing, existing.state === 'succeeded')
+        if (existingTask !== null) {
+          this.state.workspaces = this.state.workspaces.map((workspace) =>
+            workspace.workspace_id === jobWorkspaceId
+              ? { ...workspace, current_task_id: existingTask }
+              : workspace,
+          )
+        }
         return jsonResponse(201, { ...existing, duplicate: true })
       }
       const index = this.state.imports.length + 1
@@ -1737,6 +1813,10 @@ export class FakeApi {
           : null)
       const order = ['copy', 'task', 'project', 'ingest', 'version', 'extract', 'locate', 'round']
       const failedAt = failure === null ? -1 : order.indexOf(failure.step)
+      const taskId =
+        failure !== null && failedAt <= order.indexOf('task')
+          ? null
+          : `0193f0a1-0000-7000-8000-${(0x100 + index).toString(16).padStart(12, '0')}`
       const steps = order.map((name, position) => ({
         name,
         state:
@@ -1765,7 +1845,7 @@ export class FakeApi {
         source_sha256: '0'.repeat(64),
         state: failure !== null ? 'failed' : 'succeeded',
         steps,
-        task_id: TASK_ID,
+        task_id: taskId,
         source_id: 'src-0000000000000000',
         source_kind: body.filename.endsWith('.docx') ? 'docx' : 'markdown',
         source_readability: failure?.step === 'ingest' ? 'unparseable' : 'readable',
@@ -1783,6 +1863,14 @@ export class FakeApi {
         updated_at: '2026-12-12T09:00:00+00:00',
       }
       this.state.imports = [job, ...this.state.imports]
+      if (taskId !== null) {
+        this.ensureImportedTask(job, failure === null)
+        this.state.workspaces = this.state.workspaces.map((workspace) =>
+          workspace.workspace_id === jobWorkspaceId
+            ? { ...workspace, current_task_id: taskId }
+            : workspace,
+        )
+      }
       if (failure === null && !this.state.importExistingNames.includes(targetName)) {
         this.state.importExistingNames = [...this.state.importExistingNames, targetName]
       }
@@ -1800,7 +1888,18 @@ export class FakeApi {
       const namedWorkspace =
         body.workspace_id === undefined || body.workspace_id === null
           ? undefined
-          : this.state.workspaces.find((workspace) => workspace.workspace_id === body.workspace_id)
+          : (this.state.workspaces.find(
+              (workspace) => workspace.workspace_id === body.workspace_id,
+            ) ??
+            (this.state.workspaces.length === 0 &&
+            body.workspace_id === this.state.importContext.workspace_id
+              ? {
+                  workspace_id: body.workspace_id,
+                  title: body.workspace_id,
+                  created_at: '2026-10-01T08:00:00+00:00',
+                  project_count: 0,
+                }
+              : undefined))
       if (
         body.workspace_id !== undefined &&
         body.workspace_id !== null &&
@@ -1811,7 +1910,14 @@ export class FakeApi {
           message: `this store holds no workspace named '${body.workspace_id}'`,
         })
       }
-      const selected = this.taskStates.get(body.task_id)
+      let selected = this.taskStates.get(body.task_id)
+      if (selected === undefined) {
+        const imported = this.state.imports.find((job) => job.task_id === body.task_id)
+        if (imported !== undefined) {
+          this.ensureImportedTask(imported, imported.state === 'succeeded')
+          selected = this.taskStates.get(body.task_id)
+        }
+      }
       if (selected === undefined) {
         return jsonResponse(403, {
           reason: 'task_not_found',
@@ -1822,6 +1928,10 @@ export class FakeApi {
       // new task — the fake changes the same two answers for the same reason.
       this.state.task = selected
       this.state.health = { ...this.state.health, task_id: body.task_id }
+      const plan = this.taskPlans.get(body.task_id)
+      if (plan !== undefined) this.state.plan = plan
+      const steps = this.taskSteps.get(body.task_id)
+      if (steps !== undefined) this.state.steps = steps
       // A named workspace's row records the selection, as the service does.
       if (namedWorkspace !== undefined) {
         const workspaceId = namedWorkspace.workspace_id

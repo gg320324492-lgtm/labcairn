@@ -199,6 +199,15 @@ export interface ImportViewProps {
   /** Tell the frame the project name the reader is about to import. */
   readonly onProjectName?: (name: string | null) => void
   /**
+   * Bind the frame to the task the import result belongs to.
+   *
+   * **Every result that names a task selects it immediately**, including a
+   * failed job and a duplicate upload: the health read, the phase rail, the
+   * project cards and the task navigation all draw the task the result page
+   * is about, without waiting for the reader to open the review desk.
+   */
+  readonly onTaskSelected?: (taskId: string, workspaceId: string | null) => void
+  /**
    * The workspace the import screen was opened in, as the address names it.
    *
    * It travels to `GET /imports/context`, `GET /imports` and `POST /imports`
@@ -213,6 +222,7 @@ export function ImportView({
   onChanged,
   onOpenReview,
   onProjectName,
+  onTaskSelected,
   workspaceId = null,
 }: ImportViewProps): JSX.Element {
   const [phase, setPhase] = useState<Phase>('idle')
@@ -228,9 +238,14 @@ export function ImportView({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const nameDirtyRef = useRef(false)
   const selectionRef = useRef(0)
+  const onTaskSelectedRef = useRef(onTaskSelected)
   const titleId = useId()
   const previewId = useId()
   const bridge = shellBridge()
+
+  useEffect(() => {
+    onTaskSelectedRef.current = onTaskSelected
+  }, [onTaskSelected])
 
   const readContext = useCallback(
     (filename?: string, contentSha256?: string | null): Promise<ImportContext> => {
@@ -272,6 +287,9 @@ export function ImportView({
           if (latest.state === 'failed') {
             setDiagnostic(latest.diagnostic_id ?? null)
             setError(latest.error_message ?? null)
+          }
+          if (latest.task_id !== undefined && latest.task_id !== null) {
+            onTaskSelectedRef.current?.(latest.task_id, latest.workspace_id ?? workspaceId)
           }
         }
       },
@@ -349,7 +367,10 @@ export function ImportView({
           if (answer.state === 'failed') {
             setError(answer.error_message ?? null)
             setDiagnostic(answer.diagnostic_id ?? null)
-          } else {
+          }
+          if (answer.task_id !== undefined && answer.task_id !== null) {
+            onTaskSelectedRef.current?.(answer.task_id, answer.workspace_id ?? workspaceId)
+          } else if (answer.state === 'succeeded') {
             onChanged?.()
           }
         },

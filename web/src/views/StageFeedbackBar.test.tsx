@@ -235,6 +235,34 @@ describe('the phase rail', () => {
     expect(glyph('deliver')).toBe('6')
   })
 
+  it('says the plan is waiting rather than missing when every step is pending', () => {
+    const pendingPlan: TaskPlan = {
+      ...PLAN,
+      steps: [
+        { stage: 'import', status: 'pending' },
+        { stage: 'suggest', status: 'pending' },
+        { stage: 'apply', status: 'pending' },
+        { stage: 'export', status: 'pending' },
+      ] as PlanStage[],
+    }
+    render(
+      <StageFeedbackBar
+        plan={pendingPlan}
+        state={STATE}
+        round={{ opinions: [], actions: [] }}
+        onOpenPhase={onOpenPhase}
+      />,
+    )
+
+    const rail = theRail()
+    const status = within(rail).getByRole('status')
+    expect(status).toHaveTextContent(TEXT.rail.waiting)
+    expect(status).not.toHaveTextContent(TEXT.rail.none)
+    for (const step of rail.querySelectorAll('[data-phase]')) {
+      expect(step.getAttribute('data-status')).toBe('pending')
+    }
+  })
+
   it('claims no phase when the service has not answered at all', () => {
     render(<StageFeedbackBar plan={null} state={null} round={null} onOpenPhase={onOpenPhase} />)
 
