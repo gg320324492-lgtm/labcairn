@@ -1,6 +1,18 @@
 # LabCairn — Current handoff
 
 
+## 2026-12-31 (the independent test sweep and fixes merged through #403) — the handoff is current through #403
+
+**Current `main` is `e2dc11e9` (#403); tag `v0.2.0` points at `1cd3daef`; the hosted service is at `03da0c1d`.**
+
+- **PR #398 (`51d28ad1`) landed Card Q.** Hosted `GET /session` requires the account session (structured `401` `session_missing`/`session_invalid`); hosted `/health` withholds `host`/`port`/`origins`/`task_id`; hosted public account-auth mutations are exempt from the service token while origin/fetch-metadata guards still run; local-first mode is unchanged; the web account client handles the gated `/session`.
+- **PR #399 (`2db70d52`) recorded the hosted deployment of `51d28ad1`** (`docs/acceptance/hosted-deployment-51d28ad1-2026-12-30.md`) with the `/session` gate verified.
+- **PR #400 (`ce52e600`) landed Card R.** DOCX title comes only from `word/document.xml` (comments excluded); PDF title is the first non-empty line of page 1; opinions are in manuscript reading order; unanchored assertions carry no paragraph, an empty excerpt and confidence `0.0` with the UI unplaced label; unlocatable opinions are counted in `opinions_skipped` with honest wording; preview pending/rejected counts stored decisions for the input version; the response table reports unadopted suggestions with a reason instead of none proposed.
+- **PR #401 (`bd25f82c`) landed Card S.** Wholly unreadable DOCX (`docx_unreadable`, `docx_part_absent`, refused `word/document.xml`) classify `UNPARSEABLE`; import fails at ingest with a structured failed job (CLI exit 3); task create refuses `material_incomplete`; `sources inspect` reports unparseable with disclosure; duplicate-name preview/result show the actual saved name; CLI import without `--task` sets the workspace `current_task`; home cards derive pending/review/not_applied/applied/no_opinions/unreadable from `latest_round_applied` and `source_unreadable` (legacy readable rows with `docx_unreadable` included).
+- **PR #402 (`03da0c1d`) landed Card T.** `/review/round` returns `applied_output_version_id`, `applied_dossier_artifact_id` and `applied_count`; `DeliveryCenterView` restores applied state/deliverables/quality on reload with no re-apply entry and refreshes the rail after apply; remembered sign-in keeps the typed full identifier in memory and never submits the masked destination; `POST /review/suggest` records the suggest stage and the rail excludes unlocatable opinions and settles locate; `GET`/`HEAD` `/favicon.ico` returns `204`; short narrow windows (`<=60rem`/`<=44rem`, fallback `960x704`) collapse the opinion list by default with a restore toggle. Known minor limit: at `700px` with the list expanded the left list has a `2px` internal overflow while page/desk stay `700/700`.
+- **PR #403 (`e2dc11e9`) recorded the hosted deployment of `03da0c1d`** (`docs/acceptance/hosted-deployment-03da0c1d-2026-12-31.md`), carrying Cards R/S/T: `/srv/labcairn/current -> releases/03da0c1d`, rollback `51d28ad1` and `04de74ea` kept, `/session` `401` unauthenticated, `/health` sanitized, `/favicon.ico` `204`, and a signed-in read-only browser check at `1440x900` with `0` uncaught exceptions and no writes.
+- **The independent test window's retest:** 18 findings were accepted and fixed across Q/R/S/T; retests passed Q+R `8/8`, S `5/5`, T `5/5` on `ce52e600`/`bd25f82c`/`03da0c1d`.
+
 ## 2026-12-30 (the fifth-opinion retry at 16384 tokens is merged through #396) — the handoff is current through #396
 
 **Current `main` is `dc457998` (#396); tag `v0.2.0` points at `1cd3daef`; the hosted service is at `04de74ea`.**
