@@ -275,7 +275,7 @@ button.skills-chip:focus-visible,
 }
 
 .workbench--home .skills-sheet {
-  top: 0;
+  top: var(--labcairn-topbar-height);
 }
 
 .skills-sheet__header {

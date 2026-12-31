@@ -5,8 +5,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
+import type { Task } from '../api/generated'
 import { forgetSessionToken } from '../api/session'
-import { FakeApi } from '../test/fakeApi'
+import { FakeApi, TASK_ID } from '../test/fakeApi'
 import { packageRoot } from '../test/sourceFiles'
 import { TEXT } from './strings'
 
@@ -95,16 +96,80 @@ describe('the top bar is a product bar', () => {
     await waitFor(() => expect(document.querySelector('.sheet')).toBeNull())
 
     // The bar's last control is the theme toggle: it flips the page between
-    // the two schemes, and the bar no longer carries a settings button.
+    // the two schemes.
     const theme = document.documentElement.dataset.theme
     fireEvent.click(within(bar).getByRole('button', { name: TEXT.settings.theme.label }))
     await waitFor(() => expect(document.documentElement.dataset.theme).not.toBe(theme))
 
-    // The settings popover opens from the home rail's row and closes on Escape.
-    fireEvent.click(screen.getByRole('button', { name: TEXT.home.settings }))
+    // The settings popover opens from the bar's own settings control and
+    // closes on Escape; the revision screen's rail does not repeat the foot.
+    expect(screen.getAllByRole('button', { name: TEXT.home.settings })).toHaveLength(1)
+    fireEvent.click(within(bar).getByRole('button', { name: TEXT.topBar.settings }))
     await waitFor(() => expect(document.querySelector('.popover')).not.toBeNull())
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(document.querySelector('.popover')).toBeNull())
+  })
+
+  it('pins the current manuscript, keeps the all-manuscripts command fixed, searches, and tells duplicates apart', async () => {
+    const listed = (index: number, title: string): Task => ({
+      task_id: `0193f0a1-0000-7000-8000-${String(index).padStart(12, '0')}`,
+      title,
+      display_title: title,
+      goal: { objective: 'Hold the switcher.', success_criterion: 'Every row is reachable.' },
+      created_at: `2026-10-${String((index % 28) + 1).padStart(2, '0')}T08:00:00+00:00`,
+      updated_at: `2026-10-${String((index % 28) + 1).padStart(2, '0')}T08:00:00+00:00`,
+    })
+    const current: Task = {
+      ...listed(0, 'Same paper'),
+      task_id: TASK_ID,
+      created_at: '2026-10-20T08:00:00+00:00',
+      updated_at: '2026-10-20T08:00:00+00:00',
+    }
+    fake.state.tasks = [
+      current,
+      ...Array.from({ length: 22 }, (_, offset) =>
+        listed(offset + 1, offset < 3 ? 'Same paper' : `Paper ${offset + 1}`),
+      ),
+    ]
+    render(<App />)
+    await waitFor(() => expect(header()).toBeInTheDocument())
+    const switcher = document.querySelector('.switcher__button')
+    if (!(switcher instanceof HTMLElement)) throw new Error('the switcher is not drawn')
+    fireEvent.click(switcher)
+
+    const pinned = document.querySelector('.switcher__pinned')
+    if (!(pinned instanceof HTMLElement)) throw new Error('the current row is not pinned')
+    const currentButton = within(pinned).getByRole('button')
+    expect(currentButton).toHaveAttribute('aria-current', 'true')
+    expect(currentButton.textContent).toContain('0193f0a1')
+    expect(currentButton.textContent).toContain('2026-10-20')
+
+    const list = screen.getByRole('list', { name: TEXT.topBar.switcher })
+    expect(within(list).queryAllByRole('button', { name: /Same paper/ }).length).toBeGreaterThan(0)
+    expect(within(list).queryAllByRole('button')).toHaveLength(22)
+    expect(list.querySelector('[aria-current="true"]')).toBeNull()
+
+    const command = document.querySelector('.switcher__command')
+    expect(command?.textContent).toContain(TEXT.topBar.allManuscripts)
+    expect(list.contains(command)).toBe(false)
+
+    const duplicates = within(list)
+      .getAllByRole('button')
+      .filter((button) => button.textContent?.includes('Same paper'))
+    expect(duplicates.length).toBeGreaterThan(1)
+    const metas = duplicates.map(
+      (button) => button.querySelector('.switcher__item-meta')?.textContent ?? '',
+    )
+    expect(new Set(metas).size).toBe(metas.length)
+    expect(metas[0]).toContain('0193f0a1')
+
+    const search = screen.getByLabelText(TEXT.topBar.searchPlaceholder)
+    fireEvent.change(search, { target: { value: 'Paper 22' } })
+    expect(within(list).getAllByRole('button')).toHaveLength(1)
+    fireEvent.change(search, { target: { value: 'no such manuscript' } })
+    expect(within(list).getByText(TEXT.topBar.noMatches)).toBeInTheDocument()
+    fireEvent.change(search, { target: { value: '' } })
+    expect(within(list).getAllByRole('button')).toHaveLength(22)
   })
 
   it('shows the new project name on the import screen, not the bound task title', async () => {

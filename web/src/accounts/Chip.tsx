@@ -22,13 +22,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 
+import { TEXT } from '../app/strings'
 import { Avatar } from './Avatar'
 import { useAccountOptional } from './AccountsRoot'
 import { t } from './copy'
 import { holdsUnsentDraft } from './drafts'
 import { Icon } from './Icons'
 
-export function Chip({ onOpen }: { readonly onOpen: () => void }): JSX.Element | null {
+export function Chip({
+  onOpen,
+  onOpenSettings,
+}: {
+  readonly onOpen: () => void
+  readonly onOpenSettings?: () => void
+}): JSX.Element | null {
   const session = useAccountOptional()
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -166,6 +173,7 @@ export function Chip({ onOpen }: { readonly onOpen: () => void }): JSX.Element |
             <div>
               <div className="account-menu__name">{account.display_name}</div>
               <div className="account-menu__account">{account.destination}</div>
+              <div className="account-menu__org">{account.organization.display_name}</div>
             </div>
           </div>
           {confirming ? (
@@ -202,6 +210,36 @@ export function Chip({ onOpen }: { readonly onOpen: () => void }): JSX.Element |
                 </span>
                 {t('menu.account_settings')}
               </button>
+              <button
+                className="menu-item"
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  close()
+                  window.location.hash = '#/account/organization'
+                }}
+              >
+                <span className="menu-item__glyph">
+                  <Icon name="book" />
+                </span>
+                {TEXT.accountMore.menu.organization}
+              </button>
+              {onOpenSettings === undefined ? null : (
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  type="button"
+                  onClick={() => {
+                    close()
+                    onOpenSettings()
+                  }}
+                >
+                  <span className="menu-item__glyph">
+                    <Icon name="cog" />
+                  </span>
+                  {TEXT.accountMore.menu.settings}
+                </button>
+              )}
               <button
                 className="menu-item"
                 role="menuitem"

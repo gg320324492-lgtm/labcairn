@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TEXT } from '../app/strings'
 import { forgetSessionToken, holdSessionPath, sessionPathValue } from '../api/session'
 import { AccountsRoot } from './AccountsRoot'
 import { t } from './copy'
@@ -60,6 +61,8 @@ interface Fake {
   readonly fetch: typeof fetch
   /** The bodies sent to the account routes, by path. */
   readonly sent: { path: string; body: unknown }[]
+  /** Every request the page made, with its method and path. */
+  readonly requests: { method: string; path: string }[]
 }
 
 function fakeFetch(
@@ -68,12 +71,18 @@ function fakeFetch(
     signin?: Answer
     signup?: Answer
     signout?: Answer
+    extend?: Answer
+    invites?: Record<string, unknown>[]
   } = {},
 ): Fake {
   const sent: { path: string; body: unknown }[] = []
+  const requests: { method: string; path: string }[] = []
+  const invites = (answers.invites ?? []).map((invite) => ({ ...invite }))
   const me = [...(answers.me ?? [SIGNED_OUT])]
   function respond(input: RequestInfo | URL, init?: RequestInit): Response {
     const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const method = (init?.method ?? 'GET').toUpperCase()
+    requests.push({ method, path })
     if (path === '/session') return Response.json({ token: 'service-token' })
     if (path === '/accounts/policy') return Response.json(POLICY)
     if (path === '/accounts/me') {
@@ -87,6 +96,37 @@ function fakeFetch(
           typeof init.body === 'string' ? init.body : JSON.stringify(init.body),
         ) as unknown,
       })
+    }
+    if (path === '/organizations/invites') {
+      if (method === 'GET') return Response.json(invites)
+      if (method === 'POST') {
+        const body = sent.at(-1)?.body as { role?: string; expires_in_hours?: number } | undefined
+        const invite = {
+          code: `INVITE0${invites.length + 1}`,
+          role: body?.role ?? 'member',
+          organization_id: 'org_1',
+          organization_display_name: 'Cairn Lab',
+          expires_at: '2027-01-09T09:00:00Z',
+          revoked: false,
+        }
+        invites.unshift(invite)
+        return Response.json(invite, { status: 201 })
+      }
+    }
+    if (path.startsWith('/organizations/invites/') && method === 'DELETE') {
+      const code = decodeURIComponent(path.slice('/organizations/invites/'.length))
+      const found = invites.find((invite) => invite.code === code)
+      if (found !== undefined) found.revoked = true
+      return Response.json({ ok: true })
+    }
+    if (path === '/accounts/me/session/extend') {
+      const answer =
+        answers.extend ??
+        json(200, {
+          ...(account().session as Record<string, unknown>),
+          idle_expires_at: '2026-12-10T13:00:00Z',
+        })
+      return Response.json(answer.body, { status: answer.status })
     }
     if (path === '/accounts/verifications') {
       return Response.json({
@@ -126,7 +166,7 @@ function fakeFetch(
   // is wrapped rather than the function declared `async`.
   const fetchFake = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
     Promise.resolve(respond(input, init))
-  return { fetch: fetchFake, sent }
+  return { fetch: fetchFake, sent, requests }
 }
 
 function renderRoot(): void {
@@ -256,6 +296,36 @@ describe('the account gate', () => {
     })
   })
 
+  it('asks for the display name at sign-up and sends what the reader chose', async () => {
+    const fake = fakeFetch()
+    vi.stubGlobal('fetch', fake.fetch)
+    renderRoot()
+    fireEvent.click(await screen.findByRole('button', { name: t('signin.action.create_account') }))
+    fireEvent.change(screen.getByLabelText(t('signin.field.account')), {
+      target: { value: 'linxiao@example.com' },
+    })
+    const displayName = screen.getByLabelText(t('account.field.display_name'))
+    expect(displayName).toHaveValue('linxiao')
+    fireEvent.change(displayName, { target: { value: 'Lin Xiao' } })
+    fireEvent.change(screen.getByLabelText(t('signin.field.password')), {
+      target: { value: 'a sentence of twelve' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.next') }))
+    await screen.findByRole('heading', { name: t('signup.title.verify') })
+    fireEvent.change(screen.getByLabelText(t('code.field')), { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.next') }))
+    expect(await screen.findByText(TEXT.accountMore.sharing)).toBeInTheDocument()
+    fireEvent.change(await screen.findByLabelText(t('signup.field.organization_name')), {
+      target: { value: '星海课题组' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signup.action.create_organization') }))
+    await waitFor(() => expect(screen.getByText('work')).toBeInTheDocument())
+    expect(fake.sent.find((call) => call.path === '/accounts/signup')?.body).toMatchObject({
+      display_name: 'Lin Xiao',
+      organization_name: '星海课题组',
+    })
+  })
+
   it('shows which organization an invite code is for before it asks anything about the reader', async () => {
     const fake = fakeFetch()
     vi.stubGlobal('fetch', fake.fetch)
@@ -377,5 +447,85 @@ describe('the account gate', () => {
     expect(
       screen.queryByRole('heading', { name: t('signin.title.reauth') }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows the session expiry and stay-signed-in state, and extends the session', async () => {
+    const fake = fakeFetch({ me: [json(200, account())] })
+    vi.stubGlobal('fetch', fake.fetch)
+    window.location.hash = '#/account/session'
+    renderRoot()
+
+    expect(await screen.findByRole('heading', { name: t('account.title') })).toBeInTheDocument()
+    expect(screen.getByText(TEXT.accountMore.session.staySignedInNo)).toBeInTheDocument()
+    expect(screen.getByText(TEXT.accountMore.session.idleExpiresAt)).toBeInTheDocument()
+    expect(screen.getByText(TEXT.accountMore.session.absoluteExpiresAt)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.accountMore.session.extend }))
+    expect(await screen.findByText(TEXT.accountMore.session.extended)).toBeInTheDocument()
+    expect(
+      fake.requests.some(
+        (request) => request.method === 'POST' && request.path === '/accounts/me/session/extend',
+      ),
+    ).toBe(true)
+  })
+
+  it('lists, creates and revokes invites on the organization tab', async () => {
+    const fake = fakeFetch({
+      me: [json(200, account())],
+      invites: [
+        {
+          code: 'OLDINVITE',
+          role: 'member',
+          organization_id: 'org_1',
+          organization_display_name: 'Cairn Lab',
+          expires_at: '2027-01-09T09:00:00Z',
+          revoked: false,
+        },
+      ],
+    })
+    vi.stubGlobal('fetch', fake.fetch)
+    window.location.hash = '#/account/organization'
+    renderRoot()
+
+    expect(await screen.findByText(TEXT.accountMore.sharing)).toBeInTheDocument()
+    expect(await screen.findByText('OLDINVITE')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.accountMore.organization.create }))
+    await waitFor(() => {
+      expect(document.querySelector('.invites__created')?.textContent).toContain('INVITE02')
+    })
+    expect(fake.sent.find((call) => call.path === '/organizations/invites')?.body).toEqual({
+      role: 'member',
+      expires_in_hours: 168,
+    })
+    const revokeButtons = screen.getAllByRole('button', {
+      name: TEXT.accountMore.organization.revoke,
+    })
+    fireEvent.click(revokeButtons[0] as HTMLElement)
+    expect(await screen.findByText(TEXT.accountMore.organization.revokedStatus)).toBeInTheDocument()
+    expect(
+      fake.requests.some(
+        (request) =>
+          request.method === 'DELETE' && request.path.startsWith('/organizations/invites/'),
+      ),
+    ).toBe(true)
+  })
+
+  it('keeps invite management owner-only', async () => {
+    const fake = fakeFetch({
+      me: [
+        json(
+          200,
+          account({
+            organization: { organization_id: 'org_1', display_name: 'Cairn Lab', role: 'member' },
+          }),
+        ),
+      ],
+    })
+    vi.stubGlobal('fetch', fake.fetch)
+    window.location.hash = '#/account/organization'
+    renderRoot()
+
+    expect(await screen.findByText(TEXT.accountMore.organization.ownerOnly)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TEXT.accountMore.organization.create })).toBeNull()
+    expect(fake.requests.some((request) => request.path === '/organizations/invites')).toBe(false)
   })
 })

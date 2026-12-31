@@ -68,6 +68,8 @@ interface HomeRailProps {
   readonly onOpenConversation: (conversationId: string) => void
   readonly onNewProject: () => void
   readonly onOpenSettings: () => void
+  /** Whether the rail draws its own settings foot; the revision top bar has its own. */
+  readonly showSettings?: boolean
 }
 
 export function HomeRail({
@@ -79,6 +81,7 @@ export function HomeRail({
   onOpenConversation,
   onNewProject,
   onOpenSettings,
+  showSettings = true,
 }: HomeRailProps): JSX.Element {
   const { signedIn, papers, workspaces, round } = useSkills()
   const [conversations, setConversations] = useState<readonly ConversationListed[]>([])
@@ -117,106 +120,112 @@ export function HomeRail({
 
   return (
     <div className="home-rail">
-      <div className="home-rail__brand">
-        <span className="home-rail__mark" />
-        <b>LabCairn</b>
-        <span>{TEXT.home.workspace}</span>
-      </div>
-      <button type="button" className="home-rail__new" onClick={onNewProject}>
-        <Icon name="plus" />
-        {TEXT.home.newProject}
-      </button>
-
-      {workspaceList.length === 0 ? null : (
-        <section>
-          <h2 className="home-rail__title">{TEXT.home.workspace}</h2>
-          <ul className="home-rail__nav">
-            {workspaceList.map((workspace) => {
-              const active = workspace.workspace_id === openWorkspace
-              return (
-                <li key={workspace.workspace_id}>
-                  <button
-                    type="button"
-                    className={cx('home-rail__row', active && 'home-rail__row--active')}
-                    aria-current={active ? 'true' : undefined}
-                    onClick={() => {
-                      onSelectWorkspace(workspace.workspace_id)
-                    }}
-                  >
-                    <Icon name="folder" />
-                    <span className="home-rail__name">{workspace.title}</span>
-                    <span className="home-rail__count">{workspace.project_count}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      )}
-
-      <section>
-        <h2 className="home-rail__title">{TEXT.home.projects}</h2>
-        <ul className="home-rail__nav">
-          {projects.map((card) => {
-            const active = card.project_id === projectId
-            return (
-              <li key={card.project_id}>
-                <a
-                  href={
-                    card.latest_round === null
-                      ? screenHash('import', card.workspace_id)
-                      : '#/review'
-                  }
-                  className={cx('home-rail__row', active && 'home-rail__row--active')}
-                  aria-current={active ? 'true' : undefined}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    onEnterProject(card, currentTaskOf(workspaceList, card.workspace_id))
-                  }}
-                >
-                  <Icon name="file" />
-                  <span className="home-rail__name">{card.title ?? card.subject_pseudonym}</span>
-                </a>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <SkillsSidebar />
-
-      {mine.length === 0 ? null : (
-        <section>
-          <h2 className="home-rail__title">{TEXT.home.conversations}</h2>
-          <ul className="home-rail__nav">
-            {mine.map((conversation) => {
-              const active = conversation.conversation_id === openedConversation
-              return (
-                <li key={conversation.conversation_id}>
-                  <button
-                    type="button"
-                    className={cx('home-rail__row', active && 'home-rail__row--active')}
-                    aria-current={active ? 'true' : undefined}
-                    onClick={() => {
-                      onOpenConversation(conversation.conversation_id)
-                    }}
-                  >
-                    <Icon name="chat" />
-                    <span className="home-rail__name">{conversation.title}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      )}
-
-      <div className="home-rail__foot">
-        <button type="button" className="home-rail__row" onClick={onOpenSettings}>
-          <Icon name="cog" />
-          {TEXT.home.settings}
+      <div className="home-rail__head">
+        <div className="home-rail__brand">
+          <span className="home-rail__mark" />
+          <b>LabCairn</b>
+          <span>{TEXT.home.workspace}</span>
+        </div>
+        <button type="button" className="home-rail__new" onClick={onNewProject}>
+          <Icon name="plus" />
+          {TEXT.home.newProject}
         </button>
       </div>
+
+      <div className="home-rail__scroll">
+        {workspaceList.length === 0 ? null : (
+          <section>
+            <h2 className="home-rail__title">{TEXT.home.workspace}</h2>
+            <ul className="home-rail__nav">
+              {workspaceList.map((workspace) => {
+                const active = workspace.workspace_id === openWorkspace
+                return (
+                  <li key={workspace.workspace_id}>
+                    <button
+                      type="button"
+                      className={cx('home-rail__row', active && 'home-rail__row--active')}
+                      aria-current={active ? 'true' : undefined}
+                      onClick={() => {
+                        onSelectWorkspace(workspace.workspace_id)
+                      }}
+                    >
+                      <Icon name="folder" />
+                      <span className="home-rail__name">{workspace.title}</span>
+                      <span className="home-rail__count">{workspace.project_count}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+
+        <section>
+          <h2 className="home-rail__title">{TEXT.home.projects}</h2>
+          <ul className="home-rail__nav">
+            {projects.map((card) => {
+              const active = card.project_id === projectId
+              return (
+                <li key={card.project_id}>
+                  <a
+                    href={
+                      card.latest_round === null
+                        ? screenHash('import', card.workspace_id)
+                        : '#/review'
+                    }
+                    className={cx('home-rail__row', active && 'home-rail__row--active')}
+                    aria-current={active ? 'true' : undefined}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      onEnterProject(card, currentTaskOf(workspaceList, card.workspace_id))
+                    }}
+                  >
+                    <Icon name="file" />
+                    <span className="home-rail__name">{card.title ?? card.subject_pseudonym}</span>
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+
+        <SkillsSidebar />
+
+        {mine.length === 0 ? null : (
+          <section>
+            <h2 className="home-rail__title">{TEXT.home.conversations}</h2>
+            <ul className="home-rail__nav">
+              {mine.map((conversation) => {
+                const active = conversation.conversation_id === openedConversation
+                return (
+                  <li key={conversation.conversation_id}>
+                    <button
+                      type="button"
+                      className={cx('home-rail__row', active && 'home-rail__row--active')}
+                      aria-current={active ? 'true' : undefined}
+                      onClick={() => {
+                        onOpenConversation(conversation.conversation_id)
+                      }}
+                    >
+                      <Icon name="chat" />
+                      <span className="home-rail__name">{conversation.title}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      {showSettings ? (
+        <div className="home-rail__foot">
+          <button type="button" className="home-rail__row" onClick={onOpenSettings}>
+            <Icon name="cog" />
+            {TEXT.home.settings}
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }

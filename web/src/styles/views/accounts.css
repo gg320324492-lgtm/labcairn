@@ -300,6 +300,17 @@
   gap: var(--labcairn-space-6);
 }
 
+.account-screen .session-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--labcairn-space-3);
+}
+
+.auth-sharing {
+  margin: 0 0 var(--labcairn-space-6);
+}
+
 .account-screen .session-row__meta {
   font-size: var(--labcairn-text-caption);
   color: var(--accounts-ink-3);
@@ -380,6 +391,12 @@
 .account-menu__account {
   font-size: var(--labcairn-text-fine);
   color: var(--accounts-ink-3);
+}
+
+.account-menu__org {
+  margin-top: var(--labcairn-space-1);
+  font-size: var(--labcairn-text-fine);
+  color: var(--accounts-ink-2);
 }
 
 .menu-item {
@@ -550,6 +567,104 @@
   border-top: 0;
 }
 
+.invites {
+  margin-top: var(--labcairn-space-6);
+  padding-top: var(--labcairn-space-6);
+  border-top: 1px solid var(--accounts-line);
+}
+
+.invites__title {
+  margin: 0 0 var(--labcairn-space-2);
+  font-size: var(--labcairn-text-ui);
+  font-weight: 600;
+}
+
+.invites__lead {
+  margin: 0 0 var(--labcairn-space-4);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-caption);
+}
+
+.invites__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--labcairn-space-4);
+  margin: 0 0 var(--labcairn-space-4);
+}
+
+.invites__form .field {
+  margin: 0;
+}
+
+.invites__created {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--labcairn-space-2);
+  margin: 0 0 var(--labcairn-space-4);
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-caption);
+}
+
+.invites__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  margin: var(--labcairn-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invites__row {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  border: 1px solid var(--accounts-line);
+  border-radius: var(--accounts-radius-control);
+  background: var(--accounts-surface);
+}
+
+.invites__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-1);
+  min-width: 0;
+  margin-right: auto;
+}
+
+.invites__code {
+  color: var(--accounts-ink);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--labcairn-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.invites__detail {
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-caption);
+}
+
+.invites__state {
+  flex: none;
+  padding: 0 var(--labcairn-space-2);
+  border: 1px solid var(--accounts-ok-line);
+  border-radius: var(--labcairn-radius-pill);
+  color: var(--accounts-ok);
+  font-size: var(--labcairn-text-fine);
+}
+
+.invites__state--expired {
+  border-color: var(--accounts-warn-line);
+  color: var(--accounts-warn);
+}
+
+.invites__state--revoked {
+  border-color: var(--accounts-line-2);
+  color: var(--accounts-ink-3);
+}
+
 .account-screen .panel__note {
   display: flex;
   align-items: center;
@@ -649,4 +764,61 @@
   background: var(--accounts-accent-wash);
   color: var(--accounts-accent-ink);
   font-weight: 600;
+}
+
+@media (max-width: 45rem) {
+  .auth-desk {
+    padding: var(--labcairn-space-4);
+  }
+
+  .auth-sheet,
+  .auth-footnote {
+    width: min(400px, 100%);
+  }
+
+  .auth-sheet {
+    padding: var(--accounts-space-26) var(--labcairn-space-6) var(--accounts-space-22);
+  }
+
+  .account-screen {
+    padding: var(--accounts-space-22) var(--labcairn-space-4) var(--labcairn-space-7);
+  }
+
+  .account-screen .panel {
+    padding: var(--labcairn-space-5);
+  }
+
+  .account-screen .tabs {
+    overflow-x: auto;
+  }
+
+  .account-screen .identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-screen .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--labcairn-space-1) 0;
+  }
+
+  .account-screen .facts dt {
+    margin-top: var(--labcairn-space-3);
+  }
+
+  .account-screen .session-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .account-screen .field__row {
+    flex-wrap: wrap;
+  }
+
+  .invites__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .invites__row {
+    flex-wrap: wrap;
+  }
 }

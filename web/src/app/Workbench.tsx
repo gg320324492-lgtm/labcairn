@@ -41,6 +41,8 @@ import type { JSX } from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { api, describeError } from '../api/client'
+import { Chip } from '../accounts/Chip'
+import { Icon } from '../accounts/Icons'
 import { useAccountOptional } from '../accounts/AccountsRoot'
 import { ModelsProvider } from '../models/ModelsProvider'
 import { suggestionAuthorisation } from './authorisation'
@@ -68,6 +70,7 @@ import { SourcesView } from '../views/SourcesView'
 import { StepsView } from '../views/StepsView'
 import { VersionSelect } from '../views/VersionSelect'
 import type { WorkbenchPhase } from '../views/stageFeedback'
+import { cx } from './classNames'
 import { RecordSheet } from './RecordSheet'
 import { navigate, phaseScreen, useScreen, useWorkspace } from './router'
 import type { Screen } from './router'
@@ -167,6 +170,8 @@ export function Workbench(): JSX.Element {
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
   const [sheetOpen, setSheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** Whether the narrow home's workspace rail is open as a drawer. */
+  const [railOpen, setRailOpen] = useState(false)
   /** What a failed Skills list read said; the frame's notice draws it. */
   const [skillsNotice, setSkillsNotice] = useState<string | null>(null)
   /** The conversation the rail opened or the composer started, by id. */
@@ -222,6 +227,7 @@ export function Workbench(): JSX.Element {
   )
 
   const onSelectWorkspace = useCallback((workspaceId: string): void => {
+    setRailOpen(false)
     navigate('home', workspaceId)
   }, [])
 
@@ -378,6 +384,7 @@ export function Workbench(): JSX.Element {
    */
   const onEnterProject = useCallback(
     (card: ProjectCard, currentTask: string | null): void => {
+      setRailOpen(false)
       const latest = card.latest_round
       if (latest === null) {
         // A project with no round has nothing to review yet: the import
@@ -443,22 +450,37 @@ export function Workbench(): JSX.Element {
   // area, and no top bar or phase rail (see the docstring). The revision
   // frame's screens are the ones under the top bar, and the frame below
   // draws none of them as the home.
-  const homeBody = (
-    <div className="home">
-      <aside className="home__side">
+  const renderHomeBody = (drawer: boolean): JSX.Element => (
+    <div className={cx('home', drawer && 'home--drawer', drawer && railOpen && 'home--rail-open')}>
+      <aside className="home__side" id={drawer ? 'home-rail' : undefined}>
         <HomeRail
           openedConversation={openedConversation}
           refresh={conversationCycle}
           workspaceId={openWorkspace}
           onSelectWorkspace={onSelectWorkspace}
           onEnterProject={onEnterProject}
-          onOpenConversation={setOpenedConversation}
+          onOpenConversation={(conversationId) => {
+            setRailOpen(false)
+            setOpenedConversation(conversationId)
+          }}
           onNewProject={() => {
+            setRailOpen(false)
             onOpenScreen('import')
           }}
           onOpenSettings={onOpenSettings}
+          showSettings={drawer}
         />
       </aside>
+      {drawer && railOpen ? (
+        <button
+          type="button"
+          className="home__scrim"
+          aria-label={TEXT.home.closeRail}
+          onClick={() => {
+            setRailOpen(false)
+          }}
+        />
+      ) : null}
       <div className="home__main">
         {/* The scroll container spans the whole work area so the scrollbar
             sits at the window's right edge; the column inside keeps the
@@ -505,9 +527,36 @@ export function Workbench(): JSX.Element {
       >
         <ModelsProvider>
           <main className="workbench workbench--home">
+            <header className="home-top">
+              <div className="home-top__left">
+                <button
+                  type="button"
+                  className="home-top__menu"
+                  aria-label={railOpen ? TEXT.home.closeRail : TEXT.home.openRail}
+                  aria-expanded={railOpen}
+                  aria-controls="home-rail"
+                  onClick={() => {
+                    setRailOpen((current) => !current)
+                  }}
+                >
+                  <Icon name="menu" />
+                </button>
+                <span className="home-top__mark" aria-hidden="true" />
+                <span className="home-top__brand">LabCairn</span>
+              </div>
+              <div className="home-top__right">
+                <Chip
+                  onOpen={() => {
+                    setSettingsOpen(false)
+                    closeSkills.current?.()
+                  }}
+                  onOpenSettings={onOpenSettings}
+                />
+              </div>
+            </header>
             <div className="workbench__area" inert={session?.expired === true}>
               <div className="workbench__screen" key={screen}>
-                {homeBody}
+                {renderHomeBody(true)}
               </div>
             </div>
             <SkillSheet />
@@ -577,6 +626,7 @@ export function Workbench(): JSX.Element {
               closeSkills.current?.()
             }}
             recordButton={recordButton}
+            onOpenSettings={onOpenSettings}
             deskStyle={screen === 'review' ? <DeskStyleChip /> : null}
           />
 
@@ -642,7 +692,7 @@ export function Workbench(): JSX.Element {
                   <UploadStyleCard />
                 </ImportView>
               ) : (
-                homeBody
+                renderHomeBody(false)
               )}
             </div>
           </div>

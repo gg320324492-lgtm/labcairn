@@ -523,6 +523,33 @@ def test_every_read_is_scoped_to_the_callers_organization(harness: Harness) -> N
     assert me["organization"]["display_name"] == "Two Lab"
 
 
+def test_local_mode_accounts_share_the_one_local_workspace(harness: Harness) -> None:
+    """Local mode is one machine, one store: the organization is an account-layer identity.
+
+    The decision is recorded in docs/design/local-mode-organization-sharing-2027-01-01.md.
+    Hosted isolation is per organization store; local mode has one local store, so two
+    local accounts in different organizations read the same workspaces. This witness pins
+    that documented behaviour instead of leaving it to be discovered as a bug.
+    """
+    first = harness.sign_up(
+        destination="one@example.com", password=PASSWORD, organization_name="One Lab"
+    )
+    second = harness.sign_up(
+        destination="two@example.com", password=PASSWORD, organization_name="Two Lab"
+    )
+    assert (
+        first["account"]["organization"]["organization_id"]
+        != (second["account"]["organization"]["organization_id"])
+    )
+
+    first_read = harness.get("/workspaces", session=str(first["token"]))
+    second_read = harness.get("/workspaces", session=str(second["token"]))
+    assert first_read.status_code == 200, first_read.text
+    assert second_read.status_code == 200, second_read.text
+    assert first_read.json() == second_read.json()
+    assert any(row["workspace_id"] == "default" for row in first_read.json())
+
+
 def test_no_plaintext_credential_is_stored(harness: Harness, env: StoreEnv) -> None:
     """The store holds hashes, not the secrets they stand for."""
     issued = harness.sign_up(destination="store@example.com", password=PASSWORD)

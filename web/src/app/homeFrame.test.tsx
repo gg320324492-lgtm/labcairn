@@ -238,6 +238,40 @@ describe('the home frame', () => {
     expect(dialog).toHaveClass('popover--bottom-left')
   })
 
+  it('draws the account entry on the home, with the organization and settings entries in its menu', async () => {
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
+    const account = fake.account
+    if (account === null) throw new Error('the fake is signed out')
+    const chip = screen.getByRole('button', {
+      name: `${account.display_name}，${TEXT.accounts['menu.aria']}`,
+    })
+    fireEvent.click(chip)
+    const menu = await screen.findByRole('menu', { name: TEXT.accounts['menu.aria'] })
+    expect(within(menu).getByText(account.organization.display_name)).toBeInTheDocument()
+    expect(
+      within(menu).getByRole('menuitem', { name: TEXT.accounts['menu.account_settings'] }),
+    ).toBeInTheDocument()
+    expect(
+      within(menu).getByRole('menuitem', { name: TEXT.accountMore.menu.organization }),
+    ).toBeInTheDocument()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: TEXT.accountMore.menu.settings }))
+    expect(await screen.findByRole('dialog', { name: TEXT.settings.title })).toBeInTheDocument()
+  })
+
+  it('opens the workspace rail as a drawer from the home header and closes it again', async () => {
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
+    const open = screen.getByRole('button', { name: TEXT.home.openRail })
+    fireEvent.click(open)
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    expect(open).toHaveAttribute('aria-label', TEXT.home.closeRail)
+    expect(document.querySelector('.home')).toHaveClass('home--rail-open')
+    fireEvent.click(open)
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    expect(document.querySelector('.home')).not.toHaveClass('home--rail-open')
+  })
+
   it('keeps the entered round across a refresh, and never falls back to the sample', async () => {
     // Red when a refresh forgets the round the reader entered: the frame
     // would ask for the newest round, and a failed answer would swap the

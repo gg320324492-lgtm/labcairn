@@ -25,6 +25,7 @@ import { TEXT } from './strings'
 import { useThemeState } from './themeState'
 import { useEscape } from './useEscape'
 import { Chip } from '../accounts/Chip'
+import { Icon } from '../accounts/Icons'
 import { StageFeedbackBar } from '../views/StageFeedbackBar'
 import type { RoundStanding, WorkbenchPhase } from '../views/stageFeedback'
 
@@ -163,8 +164,18 @@ export interface TopBarProps {
   readonly recordButton: RefObject<HTMLButtonElement | null>
   /** The account menu is opening: the frame closes its own overlays. */
   readonly onOpenAccountMenu: () => void
+  /** Open the settings popover from the bar's own control. */
+  readonly onOpenSettings: () => void
   /** The review desk's style chip, drawn first in the right region. */
   readonly deskStyle?: ReactNode | null
+}
+
+/** The short id and day a row carries so two same-named manuscripts can be told apart. */
+function taskMeta(task: Task): string {
+  const id = task.task_id === undefined ? '' : task.task_id.slice(0, 8)
+  const stamp = task.updated_at ?? task.created_at ?? ''
+  const day = stamp.slice(0, 10)
+  return [id, day].filter((part) => part !== '').join(' · ')
 }
 
 /** The open manuscript's name, and the list it opens. */
@@ -181,7 +192,9 @@ function ManuscriptSwitcher({
   'tasks' | 'boundTaskId' | 'openTitle' | 'openFact' | 'selecting' | 'onSelectTask' | 'onOpenScreen'
 >): JSX.Element {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement | null>(null)
+  const search = useRef<HTMLInputElement | null>(null)
   const listId = useId()
 
   const close = (): void => {
@@ -208,6 +221,29 @@ function ManuscriptSwitcher({
     }
   }, [open])
 
+  const listed = tasks.data ?? []
+  const current =
+    listed.find((task) => task.task_id !== undefined && task.task_id === boundTaskId) ?? null
+  const needle = query.trim().toLowerCase()
+  const others = listed
+    .filter((task) => task !== current)
+    .filter((task) => {
+      if (needle === '') return true
+      const name = (task.display_title ?? task.title).toLowerCase()
+      return (
+        name.includes(needle) ||
+        taskMeta(task).toLowerCase().includes(needle) ||
+        (task.task_id ?? '').toLowerCase().includes(needle)
+      )
+    })
+
+  const choose = (taskId: string | undefined): void => {
+    close()
+    if (taskId !== undefined) {
+      onSelectTask(taskId)
+    }
+  }
+
   return (
     <div className="switcher" ref={root}>
       <button
@@ -217,49 +253,97 @@ function ManuscriptSwitcher({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => {
-          setOpen((current) => !current)
+          if (open) {
+            close()
+            return
+          }
+          setQuery('')
+          setOpen(true)
+          window.requestAnimationFrame(() => search.current?.focus())
         }}
       >
         <span className="switcher__name">{openTitle ?? 'LabCairn'}</span>
         <ChevronIcon />
       </button>
       {open ? (
-        <ul className="switcher__list" id={listId} aria-label={TEXT.topBar.switcher}>
+        <div className="switcher__panel">
           {tasks.error !== null ? (
-            <li className="switcher__empty">
+            <p className="switcher__empty">
               {TEXT.frame.serviceUnanswered}
               {tasks.error.message}
-            </li>
+            </p>
           ) : tasks.data === null ? (
-            <li className="switcher__empty">正在读取…</li>
+            <p className="switcher__empty">{TEXT.topBar.loading}</p>
           ) : (
-            tasks.data.map((task) => {
-              const taskId = task.task_id
-              const isOpen = taskId !== undefined && taskId === boundTaskId
-              return (
-                <li key={taskId ?? task.display_title ?? task.title}>
+            <>
+              {current !== null ? (
+                <div className="switcher__pinned">
+                  <span className="switcher__group-label">{TEXT.topBar.current}</span>
                   <button
                     type="button"
                     className="switcher__item"
-                    aria-current={isOpen ? 'true' : undefined}
+                    aria-current="true"
                     disabled={selecting}
                     onClick={() => {
-                      close()
-                      if (taskId !== undefined) {
-                        onSelectTask(taskId)
-                      }
+                      choose(current.task_id)
                     }}
                   >
-                    <span className="switcher__item-name">{task.display_title ?? task.title}</span>
-                    {isOpen && openFact !== null ? (
+                    <span className="switcher__item-name">
+                      {current.display_title ?? current.title}
+                    </span>
+                    {openFact !== null ? (
                       <span className="switcher__item-fact">{openFact}</span>
                     ) : null}
+                    <span className="switcher__item-meta" aria-hidden="true">
+                      {taskMeta(current)}
+                    </span>
                   </button>
-                </li>
-              )
-            })
+                </div>
+              ) : null}
+              <input
+                ref={search}
+                className="switcher__search"
+                type="search"
+                value={query}
+                placeholder={TEXT.topBar.searchPlaceholder}
+                aria-label={TEXT.topBar.searchPlaceholder}
+                onChange={(event) => {
+                  setQuery(event.currentTarget.value)
+                }}
+              />
+              <ul className="switcher__list" id={listId} aria-label={TEXT.topBar.switcher}>
+                {others.length === 0 ? (
+                  <li className="switcher__empty">
+                    {needle === '' ? TEXT.topBar.noOther : TEXT.topBar.noMatches}
+                  </li>
+                ) : (
+                  others.map((task) => {
+                    const taskId = task.task_id
+                    return (
+                      <li key={taskId ?? task.display_title ?? task.title}>
+                        <button
+                          type="button"
+                          className="switcher__item"
+                          disabled={selecting}
+                          onClick={() => {
+                            choose(taskId)
+                          }}
+                        >
+                          <span className="switcher__item-name">
+                            {task.display_title ?? task.title}
+                          </span>
+                          <span className="switcher__item-meta" aria-hidden="true">
+                            {taskMeta(task)}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })
+                )}
+              </ul>
+            </>
           )}
-          <li className="switcher__command">
+          <div className="switcher__command">
             <button
               type="button"
               className="switcher__item"
@@ -270,8 +354,8 @@ function ManuscriptSwitcher({
             >
               <span className="switcher__item-name">{TEXT.topBar.allManuscripts}</span>
             </button>
-          </li>
-        </ul>
+          </div>
+        </div>
       ) : null}
     </div>
   )
@@ -295,6 +379,7 @@ export function TopBar({
   onToggleSheet,
   recordButton,
   onOpenAccountMenu,
+  onOpenSettings,
   deskStyle,
 }: TopBarProps): JSX.Element {
   const theme = useThemeState()
@@ -305,12 +390,13 @@ export function TopBar({
         <button
           type="button"
           className="top-bar__button top-bar__home"
+          aria-label={TEXT.topBar.home}
           onClick={() => {
             onOpenScreen('home')
           }}
         >
           <HomeIcon />
-          {TEXT.topBar.home}
+          <span className="top-bar__label">{TEXT.topBar.home}</span>
         </button>
         <ManuscriptSwitcher
           tasks={tasks}
@@ -329,16 +415,26 @@ export function TopBar({
       )}
       <div className="top-bar__right">
         {deskStyle}
-        <Chip onOpen={onOpenAccountMenu} />
+        <Chip onOpen={onOpenAccountMenu} onOpenSettings={onOpenSettings} />
+        <button
+          type="button"
+          className="top-bar__button"
+          aria-label={TEXT.topBar.settings}
+          onClick={onOpenSettings}
+        >
+          <Icon name="cog" />
+          <span className="top-bar__label">{TEXT.topBar.settings}</span>
+        </button>
         <button
           type="button"
           className="top-bar__button"
           ref={recordButton}
+          aria-label={TEXT.topBar.record}
           aria-expanded={sheetOpen}
           onClick={onToggleSheet}
         >
           <ClockIcon />
-          {TEXT.topBar.record}
+          <span className="top-bar__label">{TEXT.topBar.record}</span>
         </button>
         <button
           type="button"

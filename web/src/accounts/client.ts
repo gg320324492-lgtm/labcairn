@@ -245,6 +245,17 @@ export const accounts = {
   previewInvite: (code: string): Promise<Invite> =>
     call<Invite>('GET', `/accounts/invites/${encodeURIComponent(code)}`),
 
+  listInvites: (): Promise<Invite[]> => call<Invite[]>('GET', '/organizations/invites'),
+
+  createInvite: (role: 'owner' | 'member', expiresInHours: number): Promise<Invite> =>
+    call<Invite>('POST', '/organizations/invites', {
+      role,
+      expires_in_hours: expiresInHours,
+    }),
+
+  revokeInvite: (code: string): Promise<void> =>
+    call<void>('DELETE', `/organizations/invites/${encodeURIComponent(code)}`),
+
   join: (code: string): Promise<Account> =>
     call<Account>('POST', '/accounts/me/join', { invite_code: code }),
 

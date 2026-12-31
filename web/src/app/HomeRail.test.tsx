@@ -192,6 +192,29 @@ describe('the home rail', () => {
     expect(pressed).toEqual(['new', 'settings'])
   })
 
+  it('keeps the settings foot fixed outside the scrolling project list', async () => {
+    const base = fake.state.projectCards[0]
+    if (base === undefined) throw new Error('the fake holds no project card')
+    fake.state.projectCards = Array.from({ length: 21 }, (_, index) => ({
+      ...base,
+      project_id: `proj-many-${index}`,
+      title: `Paper ${index + 1}`,
+    }))
+    render(<RailHarness newProject={() => {}} settings={() => {}} />)
+    await screen.findByRole('button', { name: TEXT.home.newProject })
+
+    const scroll = document.querySelector('.home-rail__scroll')
+    const foot = document.querySelector('.home-rail__foot')
+    if (!(scroll instanceof HTMLElement) || !(foot instanceof HTMLElement)) {
+      throw new Error('the rail scroll region or its foot is missing')
+    }
+    await waitFor(() => {
+      expect(within(scroll).getAllByRole('link')).toHaveLength(21)
+    })
+    expect(scroll.contains(foot)).toBe(false)
+    expect(within(foot).getByRole('button', { name: TEXT.home.settings })).toBeInTheDocument()
+  })
+
   it('lists no conversation of another project', async () => {
     // The workspace holds one more conversation, about the second project.
     await fake.fetch('/conversations', {

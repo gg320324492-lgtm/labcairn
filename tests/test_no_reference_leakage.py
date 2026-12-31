@@ -1574,7 +1574,6 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/app/SettingsPopover.test.tsx": 4,
     "web/src/app/SettingsPopover.tsx": 4,
     "web/src/app/TopBar.test.tsx": 4,
-    "web/src/app/TopBar.tsx": 4,
     "web/src/app/homeFrame.test.tsx": 4,
     "web/src/app/panelWords.test.tsx": 4,
     "web/src/app/screenWords.test.ts": 4,
