@@ -132,7 +132,9 @@ export function StageFeedbackBar({
       </ol>
       <p className="phase-rail__status" role="status" aria-live="polite">
         {active === null
-          ? TEXT.rail.none
+          ? hasStages
+            ? TEXT.rail.waiting
+            : TEXT.rail.none
           : TEXT.rail.current(
               PHASE_NAMES[active],
               PHASE_STATES[

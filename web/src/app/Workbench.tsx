@@ -678,12 +678,15 @@ export function Workbench(): JSX.Element {
                   workspaceId={openWorkspace}
                   onProjectName={setDraftProjectName}
                   onChanged={readAgain}
+                  onTaskSelected={(taskId, workspaceId) => {
+                    onSelectTask(taskId, workspaceId ?? openWorkspace, { syncRound: false })
+                  }}
                   onOpenReview={(projectId, versionId, createdAt, taskId, workspaceId) => {
                     const next = { projectId, versionId, createdAt }
                     setEntered(next)
                     rememberRound(next)
                     const selectedWorkspace = workspaceId ?? openWorkspace
-                    if (taskId !== undefined && taskId !== null) {
+                    if (taskId !== undefined && taskId !== null && taskId !== boundTaskId) {
                       onSelectTask(taskId, selectedWorkspace, { syncRound: false })
                     }
                     navigate('review', selectedWorkspace)

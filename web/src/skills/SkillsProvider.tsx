@@ -50,8 +50,8 @@ import {
   listProjectCards,
   listSkills,
   listSkillVersions,
-  listWorkspaceProjectCards,
   listWorkspaces,
+  readWorkspaceProjectCards,
   readSkill,
   selectRoundSkill as writeRoundSkill,
   SESSION_REFUSALS,
@@ -92,6 +92,13 @@ interface DetailRead {
 interface VersionsRead {
   readonly skillId: string
   readonly state: SkillVersionsState
+}
+
+/** What the paper-project read left behind: its answer, and the workspace it read. */
+interface PapersRead {
+  readonly workspaceId: string | null
+  readonly scoped: boolean
+  readonly state: PapersState
 }
 
 /** The one loading version-history answer, stable across renders. */
@@ -164,7 +171,11 @@ export function SkillsProvider({
   const [detailCycle, setDetailCycle] = useState(0)
   const [versionsRead, setVersionsRead] = useState<VersionsRead | null>(null)
   const [versionsCycle, setVersionsCycle] = useState(0)
-  const [papersRead, setPapersRead] = useState<PapersState>(PAPERS_LOADING)
+  const [papersRead, setPapersRead] = useState<PapersRead>({
+    workspaceId: null,
+    scoped: false,
+    state: PAPERS_LOADING,
+  })
   const [papersCycle, setPapersCycle] = useState(0)
   const [workspacesRead, setWorkspacesRead] = useState<WorkspacesState>({ kind: 'idle' })
   const [writing, setWriting] = useState(false)
@@ -284,14 +295,29 @@ export function SkillsProvider({
   useEffect(() => {
     if (!signedIn) return undefined
     let live = true
+    const readWorkspace = openWorkspace
     const read =
-      openWorkspace === null ? listProjectCards() : listWorkspaceProjectCards(openWorkspace)
+      readWorkspace === null
+        ? listProjectCards().then((papers) => ({ papers, scoped: false }))
+        : readWorkspaceProjectCards(readWorkspace)
     read
-      .then((papers) => {
-        if (live) setPapersRead({ kind: 'ready', papers })
+      .then((answer) => {
+        if (live) {
+          setPapersRead({
+            workspaceId: readWorkspace,
+            scoped: answer.scoped,
+            state: { kind: 'ready', papers: answer.papers },
+          })
+        }
       })
       .catch((error: unknown) => {
-        if (live) setPapersRead({ kind: 'failed', message: describeError(error).message })
+        if (live) {
+          setPapersRead({
+            workspaceId: readWorkspace,
+            scoped: false,
+            state: { kind: 'failed', message: describeError(error).message },
+          })
+        }
       })
     return () => {
       live = false
@@ -351,7 +377,9 @@ export function SkillsProvider({
       ? versionsRead.state
       : VERSIONS_LOADING
 
-  const papers: PapersState = signedIn ? papersRead : PAPERS_LOADING
+  const papersCurrent = signedIn && papersRead.workspaceId === openWorkspace
+  const papers: PapersState = papersCurrent ? papersRead.state : PAPERS_LOADING
+  const papersScoped = papersCurrent && papersRead.scoped && papers.kind === 'ready'
 
   // The round's skill by name. The list holds the newest version of each
   // name, so a round that selected an older version is named by a read of
@@ -497,6 +525,7 @@ export function SkillsProvider({
       openSkill,
       closeSkill,
       papers,
+      papersScoped,
       workspaces: workspacesRead,
       versions,
       readPapers,
@@ -517,6 +546,7 @@ export function SkillsProvider({
       openSkill,
       closeSkill,
       papers,
+      papersScoped,
       workspacesRead,
       versions,
       readPapers,

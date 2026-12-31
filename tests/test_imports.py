@@ -104,6 +104,21 @@ def _auth(client: TestClient) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _selecting() -> Any:
+    """A selector that validates the task and binds the request's context to it."""
+
+    def select(
+        base: ApplicationContext,
+        request_context: ApplicationContext,
+        task_id: Any,
+    ) -> ApplicationContext:
+        workspace = replace(request_context.workspace, task_id=task_id)
+        read_task_state(replace(request_context, workspace=workspace))
+        return replace(base, workspace=workspace)
+
+    return select
+
+
 def _payload(filename: str, content: bytes, **extra: Any) -> dict[str, Any]:
     return {
         "filename": filename,
@@ -183,6 +198,109 @@ def test_import_markdown_runs_every_step_and_lists_the_round(
         read = client.get(f"/imports/{job['import_id']}").json()
         assert read["project_id"] == job["project_id"]
         assert read["version_id"] == job["version_id"]
+
+
+def test_import_records_the_import_stage_and_plan_for_its_task(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """The import's task reports the completed import step the rail reads.
+
+    The web import and the CLI import run the same chain; a successful job
+    writes the plan's `import` stage row once, so the result page, the
+    review desk's phase rail and `GET /plan` all agree that the import is
+    complete. A duplicate request returns the same task and does not add a
+    second row.
+    """
+    context = _make_context(env, workspace_root)
+    content = b"# Plan consistency\n\nImported once.\n"
+    payload = _payload("plan.md", content)
+    with TestClient(create_app(context, select_task=_selecting())) as client:
+        headers = _auth(client)
+        first = client.post("/imports", json=payload, headers=headers)
+        assert first.status_code == 201, first.text
+        job = first.json()
+        assert job["state"] == "succeeded", job
+        assert job["task_id"] != str(context.task_id)
+
+        selected = client.post("/task/select", json={"task_id": job["task_id"]}, headers=headers)
+        assert selected.status_code == 200, selected.text
+        assert selected.json()["task_id"] == job["task_id"]
+        assert client.get("/health").json()["task_id"] == job["task_id"]
+
+        plan = client.get("/plan").json()
+        assert {step["stage"]: step["status"] for step in plan["steps"]} == {
+            "import": "completed",
+            "suggest": "pending",
+            "apply": "pending",
+            "export": "pending",
+        }
+        state = client.get("/task").json()
+        import_rows = [stage for stage in state["stages"] if stage["name"] == "import"]
+        assert len(import_rows) == 1
+        assert import_rows[0]["status"] == "completed"
+        steps = client.get("/steps").json()
+        assert [(item["stage"]["name"], item["stage"]["status"]) for item in steps] == [
+            ("import", "completed")
+        ]
+
+        repeated = client.post("/imports", json=payload, headers=headers)
+        assert repeated.status_code == 201, repeated.text
+        duplicate = repeated.json()
+        assert duplicate["duplicate"] is True
+        assert duplicate["task_id"] == job["task_id"]
+        selected_again = client.post(
+            "/task/select", json={"task_id": duplicate["task_id"]}, headers=headers
+        )
+        assert selected_again.status_code == 200, selected_again.text
+        assert client.get("/health").json()["task_id"] == job["task_id"]
+        assert {step["stage"]: step["status"] for step in client.get("/plan").json()["steps"]} == {
+            "import": "completed",
+            "suggest": "pending",
+            "apply": "pending",
+            "export": "pending",
+        }
+        import_rows = [
+            stage for stage in client.get("/task").json()["stages"] if stage["name"] == "import"
+        ]
+        assert len(import_rows) == 1
+
+
+def test_failed_import_task_is_selectable_and_reports_pending_plan(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """A failed import still names its task, and selecting it answers its plan.
+
+    The result page binds the service to the task the failed job created; the
+    plan reports the import as pending because the manuscript was not
+    imported, and the task's runtime record holds no completed import row.
+    """
+    context = _make_context(env, workspace_root)
+    with TestClient(create_app(context, select_task=_selecting())) as client:
+        headers = _auth(client)
+        response = client.post(
+            "/imports",
+            json=_payload("broken.docx", _docx_without_document_part()),
+            headers=headers,
+        )
+        assert response.status_code == 201, response.text
+        job = response.json()
+        assert job["state"] == "failed"
+        assert job["error_code"] == "import_ingest_failed"
+        assert job["task_id"] is not None
+        assert job["task_id"] != str(context.task_id)
+
+        selected = client.post("/task/select", json={"task_id": job["task_id"]}, headers=headers)
+        assert selected.status_code == 200, selected.text
+        assert client.get("/health").json()["task_id"] == job["task_id"]
+        assert {step["stage"]: step["status"] for step in client.get("/plan").json()["steps"]} == {
+            "import": "pending",
+            "suggest": "pending",
+            "apply": "pending",
+            "export": "pending",
+        }
+        assert [
+            stage for stage in client.get("/task").json()["stages"] if stage["name"] == "import"
+        ] == []
 
 
 def test_import_creates_its_own_task_and_leaves_the_selected_task_alone(
