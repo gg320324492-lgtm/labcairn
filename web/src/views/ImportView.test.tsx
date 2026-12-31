@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
-import { FakeApi } from '../test/fakeApi'
+import { FakeApi, urlOf } from '../test/fakeApi'
 import { ImportView } from './ImportView'
 
 /**
@@ -31,11 +31,33 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'labcairnShell')
 })
 
-/** Choose one file through the browser input. */
-function choose(name: string, content = '# Synthetic benchmark\n\nParagraph one.\n'): void {
+/** The number of filename-specific context reads the fake has recorded. */
+function contextReadsFor(name: string): number {
+  return fake.requests.filter((request) => {
+    const path = request.url.replace(/^\/api/, '')
+    return (
+      request.method === 'GET' &&
+      path.startsWith('/imports/context?') &&
+      new URLSearchParams(path.split('?')[1] ?? '').get('filename') === name
+    )
+  }).length
+}
+
+/** Choose one file through the browser input and await its context answer. */
+async function choose(
+  name: string,
+  content = '# Synthetic benchmark\n\nParagraph one.\n',
+): Promise<void> {
   const input = screen.getByLabelText(TEXT.import.choose)
   const file = new File([content], name, { type: 'text/markdown' })
   fireEvent.change(input, { target: { files: [file] } })
+  await waitFor(() => {
+    expect(contextReadsFor(name)).toBe(1)
+  })
+  await waitFor(() => {
+    expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.import.start })).toBeEnabled()
+  })
 }
 
 /** Wait for the context read to settle. */
@@ -99,7 +121,7 @@ describe('the preview before the upload', () => {
     }
     render(<ImportView />)
     await contextReady()
-    choose('notes.txt')
+    await choose('notes.txt')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -108,10 +130,59 @@ describe('the preview before the upload', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('extension .txt')
   })
 
+  it('keeps a project name typed before the context answer arrives', async () => {
+    let releaseContext = (): void => {}
+    const contextGate = new Promise<void>((resolve) => {
+      releaseContext = resolve
+    })
+    const realFetch = fake.fetch
+    vi.stubGlobal(
+      'fetch',
+      async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const response = await realFetch(input, init)
+        const path = urlOf(input).replace(/^\/api/, '')
+        if (
+          (init?.method ?? 'GET').toUpperCase() === 'GET' &&
+          path.startsWith('/imports/context?') &&
+          new URLSearchParams(path.split('?')[1] ?? '').get('filename') === 'benchmark.md'
+        ) {
+          await contextGate
+        }
+        return response
+      },
+    )
+    render(<ImportView />)
+    await contextReady()
+    const input = screen.getByLabelText(TEXT.import.choose)
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(['# Synthetic\n\nParagraph one.\n'], 'benchmark.md', { type: 'text/markdown' }),
+        ],
+      },
+    })
+    const nameInput = await screen.findByLabelText(TEXT.import.projectNameLabel)
+    expect(nameInput).toHaveValue('benchmark')
+    fireEvent.change(nameInput, { target: { value: 'Typed before context' } })
+    await waitFor(() => {
+      expect(contextReadsFor('benchmark.md')).toBe(1)
+    })
+    expect(screen.getByRole('button', { name: TEXT.import.start })).toBeDisabled()
+    releaseContext()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: TEXT.import.start })).toBeEnabled()
+    })
+    expect(screen.getByLabelText(TEXT.import.projectNameLabel)).toHaveValue('Typed before context')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(
+      await screen.findByText(TEXT.import.jobSucceeded('Typed before context')),
+    ).toBeInTheDocument()
+  })
+
   it('shows the project name, workspace, target path and file list before import', async () => {
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -134,7 +205,7 @@ describe('the preview before the upload', () => {
     }
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -150,7 +221,7 @@ describe('a finished import', () => {
     fake.state.importFails = true
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -171,7 +242,7 @@ describe('a finished import', () => {
     }
     render(<ImportView />)
     await contextReady()
-    choose('not_a_docx_v2.docx')
+    await choose('not_a_docx_v2.docx')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -195,7 +266,7 @@ describe('a finished import', () => {
     }
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -209,7 +280,7 @@ describe('a finished import', () => {
   it('keeps the files that landed beside the one that did not', async () => {
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -232,7 +303,7 @@ describe('a finished import', () => {
       />,
     )
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -248,7 +319,7 @@ describe('a finished import', () => {
     fake.state.importExistingNames = ['benchmark.md']
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -282,7 +353,7 @@ describe('a finished import', () => {
   it('asks the bridge for the copy with no argument of its own', async () => {
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
@@ -301,7 +372,7 @@ describe('a finished import', () => {
   it('cannot be asked twice while the dialog is open', async () => {
     render(<ImportView />)
     await contextReady()
-    choose('benchmark.md')
+    await choose('benchmark.md')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
