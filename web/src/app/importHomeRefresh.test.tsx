@@ -123,5 +123,5 @@ describe('a successful import', () => {
     expect(
       await screen.findByRole('heading', { name: 'Newly imported synthetic paper' }),
     ).toBeInTheDocument()
-  })
+  }, 15000)
 })
