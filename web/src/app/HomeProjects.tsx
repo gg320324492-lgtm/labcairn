@@ -38,6 +38,7 @@ import type { JSX } from 'react'
 
 import { Icon } from '../accounts/Icons'
 import type { ProjectCard } from '../api/generated'
+import { useModels } from '../models/ModelsContext'
 import { currentTaskOf, resolveWorkspaceId } from '../skills/api'
 import type { WorkspaceListed } from '../skills/api'
 import { useSkills } from '../skills/SkillsContext'
@@ -233,6 +234,11 @@ export function HomeProjects({
   openWorkspaceId = null,
 }: HomeProjectsProps): JSX.Element {
   const { papers, workspaces, signedIn } = useSkills()
+  const { selected: selectedModel } = useModels()
+  // A prompt fills the composer, so it is offered only when the composer can
+  // actually send: signed in and holding an available model. Without one the
+  // chip would write into a disabled textarea and leave the reader stuck.
+  const canPrompt = signedIn && selectedModel !== null
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all')
   const projects = papers.kind === 'ready' ? papers.papers : []
   const listed = workspaces.kind === 'ready' ? workspaces.workspaces : []
@@ -248,6 +254,8 @@ export function HomeProjects({
             key={key}
             type="button"
             className="skills-chip"
+            disabled={!canPrompt}
+            title={!canPrompt && signedIn ? TEXT.models.none : undefined}
             onClick={() => {
               onPrompt(TEXT.home.prompts[key])
             }}

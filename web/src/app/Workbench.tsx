@@ -504,12 +504,13 @@ export function Workbench(): JSX.Element {
         closeRef={closeSkills}
       >
         <ModelsProvider>
-          <main className="workbench">
+          <main className="workbench workbench--home">
             <div className="workbench__area" inert={session?.expired === true}>
               <div className="workbench__screen" key={screen}>
                 {homeBody}
               </div>
             </div>
+            <SkillSheet />
             {settingsPresence.shown ? (
               <SettingsPopover
                 onClose={() => {

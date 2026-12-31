@@ -97,9 +97,20 @@ class RoundSkillBody(BaseModel):
 def get_skills(
     context: Annotated[ApplicationContext, Depends(_context)],
     current: Annotated[CurrentAccount, Depends(signed_in)],
+    include_archived: bool = False,
 ) -> list[SkillSummary]:
-    """The signed-in organization's skills, newest version of each, by name."""
-    return list(list_skills(context, organization_id=current.organization.organization_id))
+    """The signed-in organization's skills, newest version of each, by name.
+
+    Archived rows are omitted by default; include_archived=true adds the
+    newest archived row of each name so a retired record stays reachable.
+    """
+    return list(
+        list_skills(
+            context,
+            organization_id=current.organization.organization_id,
+            include_archived=include_archived,
+        )
+    )
 
 
 def _skill_operator(

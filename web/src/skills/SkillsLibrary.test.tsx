@@ -22,6 +22,9 @@
  * sentences already live in `app/strings.ts`.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useCallback, useEffect, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
@@ -35,6 +38,7 @@ import { forgetSessionToken } from '../api/session'
 import { TEXT } from '../app/strings'
 import { ModelsProvider } from '../models/ModelsProvider'
 import { resetModelSelection } from '../models/selection'
+import { packageRoot } from '../test/sourceFiles'
 import {
   FAKE_TOKEN,
   FakeApi,
@@ -183,7 +187,7 @@ describe('state 1 - the sidebar list', () => {
 
     // The organization is the session's: the read carries the cookie the
     // browser holds, and no token, because a read changes nothing.
-    const read = fake.requestsTo('/skills')[0]
+    const read = fake.requestsTo('/skills?include_archived=true')[0]
     expect(read?.credentials).toBe('same-origin')
     expect(read?.headers['authorization']).toBeUndefined()
   })
@@ -312,6 +316,33 @@ describe('state 2 - the detail of an active skill', () => {
     expect(
       within(sheet).queryByRole('button', { name: SKILL_TEXT['detail.action.use'] }),
     ).toBeNull()
+  })
+
+  it('keeps the archived row and the round selection after archiving', async () => {
+    roundSelects(SKILL_ACTIVE_ID)
+    render(
+      <Harness>
+        <SkillsSidebar />
+        <HomeComposer />
+        <SkillSheet />
+      </Harness>,
+    )
+
+    const sheet = await openSkill(/advisor-2/)
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: SKILL_TEXT['detail.action.archive'] }),
+    )
+    await within(sheet).findByText(SKILL_TEXT['detail.banner.archived'])
+
+    // Archiving retires the style from selection; it does not clear what the
+    // round already selected, and the row stays reachable with its tag.
+    expect(fake.reviewCurrentRound.skill_id).toBe(SKILL_ACTIVE_ID)
+    const rows = await sidebarRows()
+    const archivedRow = rows.find((row) => row.textContent?.includes('advisor-2'))
+    expect(archivedRow).toBeDefined()
+    expect(archivedRow).toHaveTextContent(SKILL_TEXT['sidebar.archived'])
+    const chip = await screen.findByRole('button', { name: SKILL_TEXT['composer.styleLabel'] })
+    expect(chip).toHaveTextContent(SKILL_TEXT['composer.styleWith']('advisor-2'))
   })
 
   it('selects the skill for the frame’s round, and the header’s round count moves', async () => {
@@ -498,7 +529,7 @@ describe('state 5 - not signed in', () => {
     expect(await screen.findByText(SKILL_TEXT['sidebar.signedOutTitle'])).toBeInTheDocument()
     expect(screen.getByText(SKILL_TEXT['sidebar.signedOutBody'])).toBeInTheDocument()
     expect(screen.queryByText(SKILL_TEXT['sidebar.emptyTitle'])).toBeNull()
-    expect(fake.requestsTo('/skills')).toHaveLength(0)
+    expect(fake.requestsTo('/skills?include_archived=true')).toHaveLength(0)
   })
 
   it('draws the same hint when the service refuses the read for want of a session', async () => {
@@ -1006,7 +1037,7 @@ describe('the service refused', () => {
     fireEvent.click(await screen.findByRole('button', { name: /advisor-2/ }))
     expect(await screen.findByText(SKILL_TEXT['detail.notFound'])).toBeInTheDocument()
     await waitFor(() => {
-      expect(fake.requestsTo('/skills').length).toBeGreaterThan(1)
+      expect(fake.requestsTo('/skills?include_archived=true').length).toBeGreaterThan(1)
     })
   })
 
@@ -1031,7 +1062,7 @@ describe('the service refused', () => {
       ),
     ).toBeInTheDocument()
     await waitFor(() => {
-      expect(fake.requestsTo('/skills').length).toBeGreaterThan(1)
+      expect(fake.requestsTo('/skills?include_archived=true').length).toBeGreaterThan(1)
     })
     expect(fake.reviewCurrentRound.skill_id).toBeNull()
   })
@@ -1182,6 +1213,96 @@ describe('the organization-shared scope', () => {
 
     const sheet = await openSkill(/advisor-2/)
     expect(within(sheet).queryByText(SKILL_TEXT['scope.sheet'])).toBeNull()
+  })
+})
+
+describe('the style popover stays inside the viewport', () => {
+  function rect(left: number, right: number, width: number): DOMRect {
+    return {
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      right,
+      bottom: 300,
+      width,
+      height: 300,
+      toJSON: () => ({}),
+    }
+  }
+
+  it('flips to the start side when the end side would cross the left edge', async () => {
+    const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 600 })
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement): DOMRect {
+        return this.classList.contains('skills-popover') ? rect(0, 400, 400) : rect(0, 0, 0)
+      })
+    try {
+      render(
+        <Harness>
+          <HomeComposer />
+        </Harness>,
+      )
+      const chip = await screen.findByRole('button', { name: SKILL_TEXT['composer.styleLabel'] })
+      await waitFor(() => {
+        expect(chip).toBeEnabled()
+      })
+      const anchor = chip.closest('.skills-composer__style') as HTMLElement
+      anchor.getBoundingClientRect = () => rect(50, 150, 100)
+      fireEvent.click(chip)
+      const title = await screen.findByText(SKILL_TEXT['picker.title'])
+      const popover = title.closest('.skills-popover') as HTMLElement
+      await waitFor(() => {
+        expect(popover).toHaveAttribute('data-placement', 'start')
+      })
+    } finally {
+      spy.mockRestore()
+      if (originalWidth) Object.defineProperty(window, 'innerWidth', originalWidth)
+      else delete (window as { innerWidth?: number }).innerWidth
+    }
+  })
+
+  it('keeps the end side when it fits, and caps the box to the viewport', async () => {
+    const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 })
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement): DOMRect {
+        return this.classList.contains('skills-popover') ? rect(0, 400, 400) : rect(0, 0, 0)
+      })
+    try {
+      render(
+        <Harness>
+          <HomeComposer />
+        </Harness>,
+      )
+      const chip = await screen.findByRole('button', { name: SKILL_TEXT['composer.styleLabel'] })
+      await waitFor(() => {
+        expect(chip).toBeEnabled()
+      })
+      const anchor = chip.closest('.skills-composer__style') as HTMLElement
+      anchor.getBoundingClientRect = () => rect(1000, 1100, 100)
+      fireEvent.click(chip)
+      const title = await screen.findByText(SKILL_TEXT['picker.title'])
+      const popover = title.closest('.skills-popover') as HTMLElement
+      await waitFor(() => {
+        expect(popover).toHaveAttribute('data-placement', 'end')
+      })
+    } finally {
+      spy.mockRestore()
+      if (originalWidth) Object.defineProperty(window, 'innerWidth', originalWidth)
+      else delete (window as { innerWidth?: number }).innerWidth
+    }
+
+    const css = readFileSync(resolve(packageRoot, 'src', 'styles', 'views', 'skills.css'), 'utf8')
+    const start = css.indexOf('.skills-popover {')
+    const rule = start === -1 ? '' : css.slice(start, css.indexOf('}', start))
+    expect(rule).toContain('width: min(400px')
+    expect(rule).toContain('max-height:')
+    expect(rule).toContain('overflow-y: auto')
+    expect(css).toContain('@media (max-width: 45rem)')
   })
 })
 

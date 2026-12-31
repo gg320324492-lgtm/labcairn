@@ -1469,6 +1469,36 @@ def test_an_archived_skill_stops_being_consulted_and_the_round_still_names_it(
     assert rounds["ver-2"] == detail["skill_id"]
 
 
+def test_the_list_keeps_archived_records_available_on_request(
+    api: Harness, owner: dict[str, Any]
+) -> None:
+    """The default list is selectable rows; include_archived adds retired records.
+
+    The library list used to drop an archived skill with no way back to its
+    record from the page. The opt-in read keeps the newest archived row of
+    each name beside the active rows while drafts stay out of both reads.
+    """
+    active = _distil(api, owner["token"]).json()
+    archived = _distil(api, owner["token"], display_name="reviewer-b").json()
+    draft = _distil(api, owner["token"], publish=False).json()
+    assert (
+        api.post(f"/skills/{archived['skill_id']}/archive", {}, session=owner["token"]).status_code
+        == 200
+    )
+
+    default = api.get("/skills", session=owner["token"])
+    assert default.status_code == 200, default.text
+    assert [row["skill_id"] for row in default.json()] == [active["skill_id"]]
+
+    with_archived = api.get("/skills?include_archived=true", session=owner["token"])
+    assert with_archived.status_code == 200, with_archived.text
+    assert {row["skill_id"]: row["status"] for row in with_archived.json()} == {
+        active["skill_id"]: "active",
+        archived["skill_id"]: "archived",
+    }
+    assert draft["skill_id"] not in {row["skill_id"] for row in with_archived.json()}
+
+
 def test_a_presented_session_that_is_not_good_is_refused_not_downgraded(
     api: Harness, owner: dict[str, Any]
 ) -> None:

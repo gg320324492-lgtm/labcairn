@@ -29,7 +29,7 @@
  * is the one this screen measures.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 
 import type {
@@ -489,6 +489,9 @@ export function DeliveryCenterView({
   const [exportFromService, setExportFromService] = useState<boolean | null>(null)
   const [previewLoading, setPreviewLoading] = useState(true)
   const [applying, setApplying] = useState(false)
+  /** Whether the current apply has settled, and which apply that is. */
+  const applySettled = useRef(false)
+  const applyAttempt = useRef(0)
   const [cancelPending, setCancelPending] = useState(false)
   const [cancelAsked, setCancelAsked] = useState(false)
   const [cancelledRound, setCancelledRound] = useState(false)
@@ -641,6 +644,8 @@ export function DeliveryCenterView({
 
   /** Commit the round, and take the service's binding back as the answer. */
   const onApply = useCallback((): void => {
+    applyAttempt.current += 1
+    applySettled.current = false
     setApplying(true)
     setRefusal(null)
     setCancelledRound(false)
@@ -648,6 +653,7 @@ export function DeliveryCenterView({
     setCancelNotice(null)
     void applyReview(round)
       .then((result) => {
+        applySettled.current = true
         const next: ApplyOutcome = {
           outputVersionId: result.output_version_id,
           dossierArtifactId: result.dossier_artifact_id,
@@ -660,6 +666,7 @@ export function DeliveryCenterView({
         onChanged?.()
       })
       .catch((error: unknown) => {
+        applySettled.current = true
         // **A cancelled round is a state, not a failure.** The service's
         // `apply_cancelled` refusal is the round stopping where the operator
         // asked it to — nothing further was published — and drawing it in
@@ -688,9 +695,16 @@ export function DeliveryCenterView({
 
   /** Ask the running round to stop at its next publication checkpoint. */
   const onCancelApply = useCallback((): void => {
+    const attempt = applyAttempt.current
     setCancelPending(true)
     void cancelApplyReview(round.projectId, 'cancelled from the delivery centre')
       .then((answer) => {
+        // **A late cancellation answer is not an event about a finished
+        // round.** The apply's own answer has already settled the outcome
+        // and cleared the notice; writing "accepted" afterwards would leave
+        // "cancelled" beside "applied". The response belongs to the attempt
+        // that asked for it, and only an in-flight attempt shows it.
+        if (applySettled.current || attempt !== applyAttempt.current) return
         // The service has planted the flag where the round reads it; the
         // round stops at its next checkpoint, which the apply call's own
         // answer reports. Saying so is the difference between "the button
@@ -702,6 +716,7 @@ export function DeliveryCenterView({
         onChanged?.()
       })
       .catch((error: unknown) => {
+        if (applySettled.current || attempt !== applyAttempt.current) return
         // The service refused the cancellation — no apply round is running,
         // or the project is not there. The refusal is the answer, and the
         // round's own state is unchanged; the operator may ask again.

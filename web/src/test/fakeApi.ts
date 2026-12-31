@@ -2058,8 +2058,9 @@ export class FakeApi {
     // would not carry the session cookie is answered the way the service
     // answers a request without a session. A change presents the service
     // token as well, and one that does not is refused once.
+    const skillsPath = path.split('?')[0]
     if (
-      path === '/skills' ||
+      skillsPath === '/skills' ||
       path.startsWith('/skills/') ||
       path.startsWith('/review/round/skill')
     ) {
@@ -2086,14 +2087,20 @@ export class FakeApi {
       }
     }
 
-    if (method === 'GET' && path === '/skills') {
+    if (method === 'GET' && skillsPath === '/skills') {
       if (this.failSkillList) {
         return jsonResponse(503, {
           reason: 'service_unavailable',
           message: 'the service is not answering the skills listing.',
         })
       }
-      return jsonResponse(200, this.state.skills)
+      const includeArchived = queryOf(path).get('include_archived') === 'true'
+      return jsonResponse(
+        200,
+        includeArchived
+          ? this.state.skills
+          : this.state.skills.filter((skill) => skill.status === 'active'),
+      )
     }
 
     if (method === 'POST' && path.startsWith('/skills/') && path.endsWith('/archive')) {

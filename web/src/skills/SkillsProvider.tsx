@@ -195,7 +195,7 @@ export function SkillsProvider({
   useEffect(() => {
     if (!signedIn) return undefined
     let live = true
-    listSkills()
+    listSkills({ includeArchived: true })
       .then((skills) => {
         if (!live) return
         setSessionGone(false)
