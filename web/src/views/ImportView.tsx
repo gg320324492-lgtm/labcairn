@@ -83,6 +83,11 @@ function sha256Hex(buffer: ArrayBuffer): Promise<string | null> {
   )
 }
 
+/** The project name a chosen filename suggests before the context answers. */
+function fileStem(name: string): string {
+  return name.replace(/\.[^.]+$/, '')
+}
+
 /** The Chinese word for one job state. */
 function jobStateWord(state: ImportJob['state']): string {
   return TEXT.import.jobState[state] ?? TEXT.import.jobState.failed
@@ -173,6 +178,8 @@ export function ImportView({
   const [diagnostic, setDiagnostic] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const nameDirtyRef = useRef(false)
+  const selectionRef = useRef(0)
   const titleId = useId()
   const previewId = useId()
   const bridge = shellBridge()
@@ -193,13 +200,14 @@ export function ImportView({
   )
 
   useEffect(() => {
+    const requestId = selectionRef.current
     let live = true
     void Promise.all([
       readContext(),
       api.get<ImportList>(API_PATHS.imports).catch(() => ({ imports: [] as ImportJob[] })),
     ]).then(
       ([answer, listed]) => {
-        if (!live) return
+        if (!live || selectionRef.current !== requestId) return
         setContext(answer)
         setContextError(null)
         const latest = listed.imports[0]
@@ -213,7 +221,7 @@ export function ImportView({
         }
       },
       (failure: unknown) => {
-        if (!live) return
+        if (!live || selectionRef.current !== requestId) return
         setContextError(describeError(failure).message)
       },
     )
@@ -226,7 +234,13 @@ export function ImportView({
     (event: ChangeEvent<HTMLInputElement>): void => {
       const file = event.target.files?.[0]
       if (file === undefined) return
+      const requestId = selectionRef.current + 1
+      selectionRef.current = requestId
+      nameDirtyRef.current = false
       setSelected({ file, name: file.name, size: file.size })
+      setProjectName(fileStem(file.name))
+      setContext(null)
+      setContextError(null)
       setJob(null)
       setError(null)
       setDiagnostic(null)
@@ -239,13 +253,15 @@ export function ImportView({
         .then((hash) => readContext(file.name, hash))
         .then(
           (answer) => {
+            if (selectionRef.current !== requestId) return
             setContext(answer)
             setContextError(null)
-            setProjectName(answer.project_name)
+            if (!nameDirtyRef.current) setProjectName(answer.project_name)
           },
           (failure: unknown) => {
+            if (selectionRef.current !== requestId) return
             setContextError(describeError(failure).message)
-            setProjectName(file.name.replace(/\.[^.]+$/, ''))
+            if (!nameDirtyRef.current) setProjectName(fileStem(file.name))
           },
         )
     },
@@ -384,7 +400,10 @@ export function ImportView({
               className="import__project-input"
               type="text"
               value={projectName}
-              onChange={(event) => setProjectName(event.target.value)}
+              onChange={(event) => {
+                nameDirtyRef.current = true
+                setProjectName(event.target.value)
+              }}
               disabled={busy}
             />
           </label>
