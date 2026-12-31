@@ -120,6 +120,62 @@ function fileStem(name: string): string {
   return name.replace(/\.[^.]+$/, '')
 }
 
+/** The key the import result page remembers its job under. */
+const IMPORT_RESULT_KEY = 'labcairn.import-result'
+
+/** The persisted reference that keeps a result page on its own job across reloads. */
+interface ImportResultReference {
+  readonly importId: string
+  readonly workspaceId: string | null
+  readonly duplicate: boolean
+}
+
+/**
+ * The result page's job reference, when the browser remembers one.
+ *
+ * **A reload is the same result page.** The listing names the newest job,
+ * which is a later failure when a duplicate upload returned an earlier
+ * success; the result reference keeps the page on the job whose result it
+ * was drawing, including the duplicate flag the service answers only on the
+ * duplicate request itself.
+ */
+function rememberedImportResult(): ImportResultReference | null {
+  try {
+    const raw = window.localStorage.getItem(IMPORT_RESULT_KEY)
+    if (raw === null) return null
+    const record = JSON.parse(raw) as Record<string, unknown>
+    if (typeof record.importId !== 'string' || record.importId === '') return null
+    return {
+      importId: record.importId,
+      workspaceId: typeof record.workspaceId === 'string' ? record.workspaceId : null,
+      duplicate: record.duplicate === true,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Remember the result job this page is drawing, for its own reload. */
+function rememberImportResult(job: ImportJob, workspaceId: string | null): void {
+  try {
+    const reference: ImportResultReference = {
+      importId: job.import_id,
+      workspaceId,
+      duplicate: job.duplicate === true,
+    }
+    window.localStorage.setItem(IMPORT_RESULT_KEY, JSON.stringify(reference))
+  } catch {
+    // A browser without storage still draws the result for this mount.
+  }
+}
+
+/** One import job's address, narrowed to the screen's workspace when one is open. */
+function importJobPath(importId: string, workspaceId: string | null): string {
+  const path = API_PATHS.importJob.replace('{import_id}', encodeURIComponent(importId))
+  if (workspaceId === null || workspaceId === '') return path
+  return `${path}?${new URLSearchParams({ workspace_id: workspaceId }).toString()}`
+}
+
 /** The Chinese word for one job state. */
 function jobStateWord(state: ImportJob['state']): string {
   return TEXT.import.jobState[state] ?? TEXT.import.jobState.failed
@@ -242,6 +298,7 @@ export function ImportView({
   const titleId = useId()
   const previewId = useId()
   const bridge = shellBridge()
+  const screenWorkspace = workspaceId === null || workspaceId === '' ? null : workspaceId
 
   useEffect(() => {
     onTaskSelectedRef.current = onTaskSelected
@@ -272,24 +329,38 @@ export function ImportView({
       workspaceId === null || workspaceId === ''
         ? API_PATHS.imports
         : `${API_PATHS.imports}?${new URLSearchParams({ workspace_id: workspaceId }).toString()}`
-    void Promise.all([
-      readContext(),
-      api.get<ImportList>(importsPath).catch(() => ({ imports: [] as ImportJob[] })),
-    ]).then(
-      ([answer, listed]) => {
+    const restoreJob = async (): Promise<ImportJob | null> => {
+      const saved = rememberedImportResult()
+      if (saved === null || saved.workspaceId !== screenWorkspace) return null
+      try {
+        const held = await api.get<ImportJob>(importJobPath(saved.importId, workspaceId))
+        return saved.duplicate ? { ...held, duplicate: true } : held
+      } catch {
+        return null
+      }
+    }
+    const readResult = async (): Promise<ImportJob | null> => {
+      const restored = await restoreJob()
+      if (restored !== null) return restored
+      const listed = await api
+        .get<ImportList>(importsPath)
+        .catch(() => ({ imports: [] as ImportJob[] }))
+      return listed.imports[0] ?? null
+    }
+    void Promise.all([readContext(), readResult()]).then(
+      ([answer, result]) => {
         if (!live || selectionRef.current !== requestId) return
         setContext(answer)
         setContextError(null)
-        const latest = listed.imports[0]
-        if (latest !== undefined) {
-          setJob(latest)
-          setPhase(latest.state === 'succeeded' ? 'done' : 'failed')
-          if (latest.state === 'failed') {
-            setDiagnostic(latest.diagnostic_id ?? null)
-            setError(latest.error_message ?? null)
+        if (result !== null) {
+          setJob(result)
+          setPhase(result.state === 'succeeded' ? 'done' : 'failed')
+          if (result.state === 'failed') {
+            setDiagnostic(result.diagnostic_id ?? null)
+            setError(result.error_message ?? null)
           }
-          if (latest.task_id !== undefined && latest.task_id !== null) {
-            onTaskSelectedRef.current?.(latest.task_id, latest.workspace_id ?? workspaceId)
+          if (result.task_id !== undefined && result.task_id !== null) {
+            onTaskSelectedRef.current?.(result.task_id, result.workspace_id ?? workspaceId)
           }
         }
       },
@@ -301,7 +372,7 @@ export function ImportView({
     return () => {
       live = false
     }
-  }, [readContext, workspaceId])
+  }, [readContext, screenWorkspace, workspaceId])
 
   const chooseFile = useCallback(
     (event: ChangeEvent<HTMLInputElement>): void => {
@@ -362,6 +433,7 @@ export function ImportView({
       })
       .then(
         (answer) => {
+          rememberImportResult(answer, screenWorkspace)
           setJob(answer)
           setPhase(answer.state === 'succeeded' ? 'done' : 'failed')
           if (answer.state === 'failed') {
@@ -380,7 +452,7 @@ export function ImportView({
           setDiagnostic(diagnosticOf(failure))
         },
       )
-  }, [onChanged, projectName, selected, workspaceId])
+  }, [onChanged, projectName, screenWorkspace, selected, workspaceId])
 
   const copyDiagnostic = useCallback((): void => {
     if (diagnostic === null) return
