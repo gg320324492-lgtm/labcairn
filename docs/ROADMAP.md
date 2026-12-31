@@ -320,6 +320,16 @@ with `0` uncaught exceptions and no writes
 Current `main` is `e2dc11e9`; tag `v0.2.0` remains at `1cd3daef`; the hosted
 live release is `03da0c1d`.
 
+Owner note, 2026-12-31: the owner marked human runbook steps 4, 5 and 12
+complete and will conduct the human trial in the owner's own way. The
+repository carries no advisor or participant evidence for those steps and this
+handoff does not claim them; the machine-side records above remain as written.
+
+Owner note, 2026-12-31: G3 offsite backup is no longer a pending item or goal
+by the owner's decision; it was not done (no offsite endpoint or credentials
+were provided and no backup was performed), and this handoff does not claim
+one.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
