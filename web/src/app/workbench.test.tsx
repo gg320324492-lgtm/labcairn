@@ -9,7 +9,13 @@ import { forgetSessionToken } from '../api/session'
 import { REPORT_FIRST_PASS_NOTICE } from '../report/firstPassNotice'
 import { SKILL_TEXT } from '../skills/copy'
 import { englishLayerOn } from '../test/englishLayer'
-import { ARTEFACT_CONTENT_MARKER, FakeApi, FAKE_TOKEN, reportReceipt } from '../test/fakeApi'
+import {
+  ARTEFACT_CONTENT_MARKER,
+  FakeApi,
+  FAKE_TOKEN,
+  SECOND_PROJECT_ID,
+  reportReceipt,
+} from '../test/fakeApi'
 import { navigate } from './router'
 import { TEXT } from './strings'
 
@@ -800,6 +806,61 @@ describe('the selected project', () => {
     // The home's cards are the projects the service lists, and selecting a
     // task does not change which projects they are.
     expect(screen.getAllByRole('article')).toHaveLength(fake.state.projectCards.length)
+  })
+
+  it('moves the review desk to the selected task’s own project round', async () => {
+    fake = withSecondTask()
+    fake.reviewReadsAnswer = true
+    fake.state.projectCards = fake.state.projectCards.map((card) =>
+      card.project_id === SECOND_PROJECT_ID
+        ? {
+            ...card,
+            task_id: OTHER_TASK_ID,
+            latest_round:
+              card.latest_round === null
+                ? null
+                : { ...card.latest_round, version_id: 'ver-second-02' },
+          }
+        : card,
+    )
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+    }
+    fake.reviewManuscript = {
+      ...fake.reviewManuscript,
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+    }
+    fake.reviewAssertions = {
+      ...fake.reviewAssertions,
+      project_id: SECOND_PROJECT_ID,
+      version_id: 'ver-second-02',
+    }
+    vi.stubGlobal('fetch', fake.fetch)
+    window.history.replaceState(null, '', '#/review')
+    window.localStorage.clear()
+    render(<App />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'What the sediment record says about the winter' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'The second task' }))
+
+    await waitFor(() => {
+      expect(fake.state.health.task_id).toBe(OTHER_TASK_ID)
+    })
+    expect(await screen.findByRole('button', { name: 'The second task' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        fake.requests.some(
+          (request) =>
+            request.url.replace(/^\/api/, '') ===
+            `/review/round?project_id=${SECOND_PROJECT_ID}&version_id=ver-second-02`,
+        ),
+      ).toBe(true)
+    })
+    window.localStorage.clear()
   })
 
   it('does not change the bound task when the service refuses the selection', async () => {

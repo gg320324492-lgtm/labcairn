@@ -47,6 +47,7 @@ and fail here.
 
 from __future__ import annotations
 
+import base64
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -55,7 +56,7 @@ import pytest
 from alembic import command as alembic_command
 from hosted_support import HostedHarness
 from hosted_support import hosted as _hosted
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from store_support import db_path as _db_path
 from store_support import env as _shared_env
@@ -228,6 +229,50 @@ def test_an_unnamed_selection_a_workspace_already_names_writes_no_other_row(
     assert rows["second-group"]["current_task_id"] == hosted.first.task_id
     assert rows["default"]["current_task_id"] is None
     assert rows["first-workspace"]["current_task_id"] is None
+
+
+def test_an_unnamed_selection_of_an_imported_projects_task_records_its_workspace(
+    hosted: HostedHarness,
+) -> None:
+    """A project's own task names its workspace even when the row is blank.
+
+    The top bar's unnamed selection sends only the task id. When that task
+    belongs to an imported project, the workspace row the project names is
+    where the selection is recorded, so the home and the service agree.
+    """
+    context = _context_for(hosted, hosted.first)
+    create_workspace(context, workspace_id="audit-second", title="Audit second")
+    content = b"# Audit import\n\nParagraph.\n"
+    response = hosted.post(
+        "/imports",
+        {
+            "filename": "audit.md",
+            "content_base64": base64.b64encode(content).decode("ascii"),
+            "workspace_id": "audit-second",
+        },
+        hosted.first.session,
+    )
+    assert response.status_code == 201, response.text
+    job = response.json()
+    assert job["state"] == "succeeded", job
+    assert job["workspace_id"] == "audit-second"
+
+    store = hosted.stores.store(hosted.first.organization_id)
+    try:
+        row = store.session.scalar(
+            select(WorkspaceRow).where(WorkspaceRow.workspace_id == "audit-second")
+        )
+        assert row is not None
+        row.current_task_id = None
+        store.session.commit()
+    finally:
+        store.session.close()
+
+    unnamed = hosted.post("/task/select", {"task_id": job["task_id"]}, hosted.first.session)
+    assert unnamed.status_code == 200, unnamed.text
+    rows = _listed(hosted, hosted.first.session)
+    assert rows["audit-second"]["current_task_id"] == job["task_id"]
+    assert rows["default"]["current_task_id"] is None
 
 
 def test_a_selection_naming_no_workspace_of_this_store_moves_nothing(

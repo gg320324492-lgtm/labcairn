@@ -607,6 +607,45 @@ describe("a card's way in", () => {
     })
   })
 
+  it('binds the project’s own task even when the workspace names another', async () => {
+    withWorkspaceTask('task-ws-core', 'The workspace task')
+    withWorkspaceTask('task-project-second', 'The second project task')
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'Core studies',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 3,
+        current_task_id: 'task-ws-core',
+      },
+    ]
+    fake.state.projectCards = fake.state.projectCards.map((card) =>
+      card.project_id === SECOND_PROJECT_ID ? { ...card, task_id: 'task-project-second' } : card,
+    )
+    render(<App />)
+
+    const second = await cardNamed('A second paper the mentor marked up')
+    fireEvent.click(within(second).getByRole('button', { name: TEXT.home.enterProject }))
+
+    await waitFor(() => {
+      const post = fake.requests.find(
+        (request) =>
+          request.method === 'POST' && request.url.replace(/^\/api/, '') === API_PATHS.taskSelect,
+      )
+      expect(post).toBeDefined()
+      expect(JSON.parse(post?.body ?? '{}')).toEqual({
+        task_id: 'task-project-second',
+        workspace_id: 'ws-core',
+      })
+    })
+    await waitFor(() => {
+      expect(fake.state.health.task_id).toBe('task-project-second')
+    })
+    expect(
+      await screen.findByRole('button', { name: 'The second project task' }),
+    ).toBeInTheDocument()
+  })
+
   it('names the card’s own workspace rather than the home’s open one', async () => {
     // The home has ws-core open, and the entered card belongs to ws-second.
     // The selection follows the workspace whose row named the task, not the

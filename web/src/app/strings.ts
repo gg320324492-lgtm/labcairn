@@ -174,6 +174,11 @@ export const TEXT = {
     diagnosticLabel: '诊断编号：',
     copyDiagnostic: '复制诊断编号',
     copiedDiagnostic: '已复制诊断编号',
+    copyDiagnosticFailed: '复制失败，请手动选择诊断编号。',
+    duplicatePreview: (project: string): string =>
+      `相同内容已经导入过：项目「${project}」。再次导入会沿用已有项目与版本，不会新建。`,
+    duplicateJob: (project: string): string =>
+      `相同内容已经导入过：项目「${project}」。本次没有新建项目或版本，将沿用已有项目。`,
     contextFailed: '读取导入位置失败：',
     uploadFailed: '导入请求失败：',
     remedyUnknown: '请检查工作区配置。',

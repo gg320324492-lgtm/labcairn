@@ -54,10 +54,11 @@ from labcairn.application.trajectory import list_review_rounds
 from labcairn.application.workspaces import (
     ensure_workspace_for_project,
     record_current_task,
+    require_workspace,
     resolve_selection_workspace,
 )
 from labcairn.core.ids import parse_task_id
-from labcairn.db.models import PaperVersionRow, TaskRow
+from labcairn.db.models import PaperVersionRow, TaskRow, WorkspaceRow
 from labcairn.db.repository import load_paper_project
 from labcairn.papers.feedback import record_feedback
 from labcairn.runtime.lifecycle import TaskGoal
@@ -134,6 +135,11 @@ class ImportJob(BaseModel):
     uncertain_count: int = 0
     round_created_at: str | None = None
     notice: str | None = None
+    #: Whether this response matched an import that had already succeeded.
+    #: The same bytes in the same workspace are one import; a repeated
+    #: request returns the existing job with this flag set rather than
+    #: creating a second project or version.
+    duplicate: bool = False
     error_code: str | None = None
     error_message: str | None = None
     diagnostic_id: str | None = None
@@ -158,6 +164,10 @@ class ImportContext(BaseModel):
     cli_command: str
     remedy: str | None = None
     diagnostic_id: str | None = None
+    #: Whether these bytes already succeeded in this workspace, and the
+    #: project they belong to, so the preview can say so before the upload.
+    duplicate: bool = False
+    duplicate_project_name: str | None = None
 
 
 class ImportList(BaseModel):
@@ -238,8 +248,55 @@ def _save_job(selected_root: Path, job: ImportJob) -> None:
 
 
 def _default_workspace_id(context: ApplicationContext) -> str:
-    row = resolve_selection_workspace(context, None, str(context.task_id))
+    """The workspace an unnamed import belongs to.
+
+    **The legacy row is the service's own workspace.** It is chosen first
+    rather than by whichever row names the current task, because importing
+    updates that row's current task; resolving through the pointer would make
+    a repeated import resolve a different row and derive a different import
+    id. A store with no legacy row falls back to its oldest row.
+    """
+    row = context.store.session.scalars(
+        select(WorkspaceRow).order_by(
+            WorkspaceRow.root_dir != "workspace",
+            WorkspaceRow.created_at,
+            WorkspaceRow.workspace_id,
+        )
+    ).first()
     return "default" if row is None else row.workspace_id
+
+
+def _requested_workspace_id(context: ApplicationContext, workspace_id: str | None) -> str:
+    """The workspace id the request names, resolved against this store.
+
+    An explicit id must name a row of this organization's store; an unnamed
+    request uses the stable default workspace. Resolving here keeps the
+    refusal before any file or job is written.
+    """
+    if workspace_id is None:
+        return _default_workspace_id(context)
+    return require_workspace(context, workspace_id).workspace_id
+
+
+def _bind_workspace_task(
+    context: ApplicationContext,
+    workspace_id: str,
+    task_id: str,
+    *,
+    moment: datetime,
+) -> None:
+    """Point the import's workspace row at the task the import owns.
+
+    **The row follows the import, not the other way round.** A workspace
+    whose row already named an older task used to keep that pointer after a
+    second import, so opening the new project's card selected the old task.
+    The imported project's own task is now the workspace's current task; the
+    project card also carries the task id so an older project still opens
+    its own task rather than the workspace's latest.
+    """
+    ensure_workspace_for_project(context, workspace_id, now=moment)
+    row = resolve_selection_workspace(context, workspace_id, task_id)
+    record_current_task(context, row, task_id)
 
 
 def _source_root_for(context: ApplicationContext) -> Path:
@@ -396,6 +453,7 @@ def import_context(
     *,
     filename: str | None = None,
     content_sha256: str | None = None,
+    workspace_id: str | None = None,
 ) -> ImportContext:
     """What the import screen shows before a file is chosen.
 
@@ -405,14 +463,21 @@ def import_context(
     browser guessed. When the workspace is missing or not initialised the
     answer says so and names the remedy instead of refusing with no detail.
 
+    **The workspace is the one the request names.** An explicit workspace id
+    is resolved against this store before the preview answers, so a stale or
+    foreign id is refused rather than silently answered as the default
+    workspace. The job's workspace_id is that row's id, not an invented one.
+
     **The target name is the one the import will use.** A same-named file is
     never overwritten, so the preview asks the same uniqueness rule the copy
     step applies. When the caller sends the file's digest the preview can
     also tell a re-upload of the same bytes from a different file with the
     same name; without one it still names the next free file when a name is
-    already taken.
+    already taken. When the digest already names a succeeded import in this
+    workspace the preview says so and names the existing project.
     """
     selected_root = context.workspace.selected_root
+    ws_id = _requested_workspace_id(context, workspace_id)
     workspace_exists = selected_root.is_dir()
     roots = context.workspace.source_roots
     source_root = roots[0].path if roots else selected_root / "materials"
@@ -428,15 +493,30 @@ def import_context(
     elif not configured:
         remedy = "workspace_not_initialised"
     clean = _clean_filename(filename) if filename else ""
-    target_name = (
-        _unique_target_name(source_root, clean, content_sha256 or "")
-        if clean and clean not in {".", ".."}
-        else clean
-    )
+    existing: ImportJob | None = None
+    if content_sha256:
+        digest = hashlib.sha256(f"{ws_id}\0{content_sha256}".encode()).hexdigest()[:16]
+        candidate = _load_job(selected_root, f"imp-{digest}")
+        if candidate is not None and candidate.state == "succeeded":
+            existing = candidate
+    if existing is not None:
+        target_name = existing.target_name
+    else:
+        target_name = (
+            _unique_target_name(source_root, clean, content_sha256 or "")
+            if clean and clean not in {".", ".."}
+            else clean
+        )
     target_path = str(source_root / target_name) if target_name else str(source_root)
-    project_name = PurePosixPath(clean).stem if clean else "New project"
+    project_name = (
+        existing.project_name
+        if existing is not None
+        else PurePosixPath(clean).stem
+        if clean
+        else "New project"
+    )
     return ImportContext(
-        workspace_id=_default_workspace_id(context),
+        workspace_id=ws_id,
         workspace_path=str(selected_root),
         source_root=str(source_root),
         workspace_ready=ready,
@@ -448,6 +528,8 @@ def import_context(
         cli_command="labcairn import <file>",
         remedy=remedy,
         diagnostic_id=None if ready else f"diag-{uuid.uuid4().hex[:12]}",
+        duplicate=existing is not None,
+        duplicate_project_name=existing.project_name if existing is not None else None,
     )
 
 
@@ -491,7 +573,7 @@ def run_import(
             "with `labcairn init` or point the service at one that exists.",
         )
     sha256 = hashlib.sha256(data).hexdigest()
-    ws_id = workspace_id if workspace_id is not None else _default_workspace_id(context)
+    ws_id = _requested_workspace_id(context, workspace_id)
     digest = hashlib.sha256(f"{ws_id}\0{sha256}".encode()).hexdigest()[:16]
     import_id = f"imp-{digest}"
     project_id = f"proj-{digest}"
@@ -500,7 +582,11 @@ def run_import(
     with _lock_for(import_id):
         existing = _load_job(selected_root, import_id)
         if existing is not None and existing.state == "succeeded":
-            return existing
+            if existing.task_id is not None:
+                _bind_workspace_task(
+                    context, existing.workspace_id, existing.task_id, moment=moment
+                )
+            return existing.model_copy(update={"duplicate": True})
 
         source_root = _source_root_for(context)
         if existing is not None and Path(existing.source_root).is_dir():
@@ -589,6 +675,8 @@ def run_import(
 
         finished = job.model_copy(update={"state": "succeeded", "updated_at": stamp})
         _save_job(selected_root, finished)
+        if finished.task_id is not None:
+            _bind_workspace_task(context, finished.workspace_id, finished.task_id, moment=moment)
         return finished
 
 
@@ -657,10 +745,7 @@ def _run_step(
             )
         context = _rebind(context, task_id=task_id, source_root=source_root)
         _save_job(selected_root, job.model_copy(update={"task_id": task_id}))
-        ensure_workspace_for_project(context, job.workspace_id, now=moment)
-        row = resolve_selection_workspace(context, job.workspace_id, task_id)
-        if row is not None and row.current_task_id in {None, task_id}:
-            record_current_task(context, row, task_id)
+        _bind_workspace_task(context, job.workspace_id, task_id, moment=moment)
         return (
             _with_step(
                 job,
@@ -819,19 +904,26 @@ def _run_step(
     raise ValueError(f"unknown import step {step_name!r}")
 
 
-def read_import(context: ApplicationContext, import_id: str) -> ImportJob:
-    """One import job, by id.
+def read_import(
+    context: ApplicationContext,
+    import_id: str,
+    *,
+    workspace_id: str | None = None,
+) -> ImportJob:
+    """One import job, by id, optionally narrowed to one workspace.
 
-    :raises ApplicationRefusedError: the id is not an import id, or the
-        workspace holds no job with it.
+    :raises ApplicationRefusedError: the id is not an import id, the named
+        workspace is not this store's, or the workspace holds no job with it.
     """
     if not _IMPORT_ID.match(import_id):
         raise ApplicationRefusedError(
             ApplicationRefusal.IMPORT_NOT_FOUND,
             f"{import_id!r} is not an import id.",
         )
+    if workspace_id is not None:
+        require_workspace(context, workspace_id)
     job = _load_job(context.workspace.selected_root, import_id)
-    if job is None:
+    if job is None or (workspace_id is not None and job.workspace_id != workspace_id):
         raise ApplicationRefusedError(
             ApplicationRefusal.IMPORT_NOT_FOUND,
             f"the workspace holds no import with the id {import_id!r}.",
@@ -839,17 +931,27 @@ def read_import(context: ApplicationContext, import_id: str) -> ImportJob:
     return job
 
 
-def list_imports(context: ApplicationContext) -> ImportList:
-    """Every import job this workspace holds, newest first."""
+def list_imports(context: ApplicationContext, *, workspace_id: str | None = None) -> ImportList:
+    """Every import job this workspace holds, newest first.
+
+    When a workspace id is named the row is resolved against this store and
+    the listing is narrowed to jobs that workspace owns; an id no row carries
+    is refused rather than answered with an empty list.
+    """
+    if workspace_id is not None:
+        require_workspace(context, workspace_id)
     directory = _imports_dir(context.workspace.selected_root)
     if not directory.is_dir():
         return ImportList(imports=())
     jobs: list[ImportJob] = []
     for path in sorted(directory.glob("*.json")):
         try:
-            jobs.append(ImportJob.model_validate_json(path.read_text(encoding="utf-8")))
+            job = ImportJob.model_validate_json(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if workspace_id is not None and job.workspace_id != workspace_id:
+            continue
+        jobs.append(job)
     jobs.sort(key=lambda item: (item.updated_at, item.import_id), reverse=True)
     return ImportList(imports=tuple(jobs))
 

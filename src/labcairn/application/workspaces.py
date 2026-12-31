@@ -190,6 +190,12 @@ def resolve_selection_workspace(
     frame. The selection is already recorded on the row that named it, and
     the row that named it is the answer.
 
+    **A project's own task names its workspace.** When no row names the
+    task yet, the project whose import job or bound material names it is the
+    workspace the selection is about: an unnamed selection from the top bar
+    after a project import still points that project's workspace row at the
+    task it already owns. A task no project claims keeps the default rule.
+
     :raises ApplicationRefusedError: ``workspace_id`` names no row of this
         store.
     """
@@ -201,6 +207,15 @@ def resolve_selection_workspace(
     ).first()
     if named is not None:
         return named
+    from labcairn.application.project_tasks import workspace_id_for_task
+
+    project_workspace = workspace_id_for_task(context, task_id)
+    if project_workspace is not None:
+        row = session.scalar(
+            select(WorkspaceRow).where(WorkspaceRow.workspace_id == project_workspace)
+        )
+        if row is not None:
+            return row
     return session.scalars(
         select(WorkspaceRow).order_by(
             WorkspaceRow.root_dir != _LEGACY_ROOT_DIR,

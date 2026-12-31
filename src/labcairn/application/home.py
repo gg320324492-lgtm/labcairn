@@ -56,6 +56,7 @@ from sqlalchemy import func, select
 
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
+from labcairn.application.project_tasks import project_task_ids
 from labcairn.application.refusal import ApplicationRefusedError, chain_refused
 from labcairn.application.review import (
     _require_project,
@@ -130,6 +131,13 @@ class ProjectCard(Result):
     kind: str
     project_id: str
     workspace_id: str
+    #: The task this project's own round belongs to, when the store records
+    #: one (an import job or a task holding the project's material). The
+    #: card opens the revision frame bound to this task rather than to the
+    #: workspace's current task, so two projects in one workspace cannot
+    #: open each other's task. ``None`` is a legacy project with no
+    #: recorded binding; the frame then falls back to the workspace row.
+    task_id: str | None = None
     subject_pseudonym: str
     consent_ref: str | None
     created_at: datetime
@@ -357,7 +365,9 @@ def list_project_cards(
         newest_round.setdefault(listed.project_id, listed)
 
     cards: list[ProjectCard] = []
-    for project in list_paper_projects(context, workspace_id=workspace_id):
+    projects = list(list_paper_projects(context, workspace_id=workspace_id))
+    task_ids = project_task_ids(context, (project.project_id for project in projects))
+    for project in projects:
         round_ = newest_round.get(project.project_id)
         title: str | None = None
         title_source = TITLE_ABSENT
@@ -389,6 +399,7 @@ def list_project_cards(
                 kind=PROJECT_KIND_PAPER,
                 project_id=project.project_id,
                 workspace_id=project.workspace_id,
+                task_id=task_ids.get(project.project_id),
                 subject_pseudonym=project.subject_pseudonym,
                 consent_ref=project.consent_ref,
                 created_at=project.created_at,

@@ -2766,6 +2766,7 @@ def get_import_context(
     context: Annotated[ApplicationContext, Depends(_context)],
     filename: str | None = Query(default=None),
     content_sha256: str | None = Query(default=None),
+    workspace_id: str | None = Query(default=None),
 ) -> ImportContext:
     """Where an import will land, and whether the workspace is ready for it.
 
@@ -2773,26 +2774,36 @@ def get_import_context(
     workspace path, the source root, the target path and the project name,
     and so a missing or uninitialised workspace is answered with a remedy
     rather than a refusal with no detail. The optional digest lets the
-    preview name the same free file the copy step will choose.
+    preview name the same free file the copy step will choose, and name the
+    existing project when those bytes already succeeded. The optional
+    workspace id names the workspace row the import is for; an id this store
+    does not hold is refused.
     """
-    return import_context(context, filename=filename, content_sha256=content_sha256)
+    return import_context(
+        context,
+        filename=filename,
+        content_sha256=content_sha256,
+        workspace_id=workspace_id,
+    )
 
 
 @router.get("/imports", response_model=ImportList, tags=["import"])
 def get_imports(
     context: Annotated[ApplicationContext, Depends(_context)],
+    workspace_id: str | None = Query(default=None),
 ) -> ImportList:
     """Every import job this workspace holds, newest first."""
-    return list_imports(context)
+    return list_imports(context, workspace_id=workspace_id)
 
 
 @router.get("/imports/{import_id}", response_model=ImportJob, tags=["import"])
 def get_import(
     context: Annotated[ApplicationContext, Depends(_context)],
     import_id: str,
+    workspace_id: str | None = Query(default=None),
 ) -> ImportJob:
     """One import job, with each step's state, error code and diagnostic id."""
-    return read_import(context, import_id)
+    return read_import(context, import_id, workspace_id=workspace_id)
 
 
 @router.post("/imports", response_model=ImportJob, status_code=201, tags=["import"])

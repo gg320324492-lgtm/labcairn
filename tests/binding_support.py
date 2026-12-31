@@ -38,6 +38,7 @@ from labcairn.application.context import ApplicationContext
 from labcairn.application.papers import ProjectRequest, record_project
 from labcairn.application.revision_loop import LoopOpened, open_loop
 from labcairn.application.tasks import create_task
+from labcairn.core.ids import SourceId
 from labcairn.db.materials import put_source
 from labcairn.db.models import PaperVersionRow
 from labcairn.db.repository import TaskStore
@@ -230,6 +231,13 @@ def build_binding_fixture(env_store: TaskStore, workspace_root: Path) -> Binding
     )
     put_source(env_store.session, ingested.source)
     env_store.session.commit()
+    # The source is bound to the task the round belongs to, the way an
+    # import binds what it ingested. The project's task is resolved from
+    # that binding (or an import job); a fixture that skipped it would be a
+    # project with no task, not a single-task workspace.
+    env_store.bind_sources(
+        created.task.task_id, (SourceId(ingested.source.source_id),), occurred_at=MOMENT
+    )
     source_id = str(ingested.source.source_id)
 
     project_id = "proj-binding"

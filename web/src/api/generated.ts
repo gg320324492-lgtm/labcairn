@@ -547,6 +547,8 @@ export type ImportContext = {
   cli_command: string
   remedy?: string | null
   diagnostic_id?: string | null
+  duplicate?: boolean
+  duplicate_project_name?: string | null
 }
 
 export type ImportJob = {
@@ -573,6 +575,7 @@ export type ImportJob = {
   uncertain_count?: number
   round_created_at?: string | null
   notice?: string | null
+  duplicate?: boolean
   error_code?: string | null
   error_message?: string | null
   diagnostic_id?: string | null
@@ -741,6 +744,7 @@ export type ProjectCard = {
   kind: string
   project_id: string
   workspace_id: string
+  task_id?: string | null
   subject_pseudonym: string
   consent_ref: string | null
   created_at: string

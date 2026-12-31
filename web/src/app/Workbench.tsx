@@ -82,6 +82,7 @@ import { useWorkbench } from './useWorkbench'
 import { HomeProjects } from './HomeProjects'
 import { HomeRail } from './HomeRail'
 import { DeskStyleChip } from '../skills/DeskStyleChip'
+import { listProjectCards } from '../skills/api'
 import { HomeComposer } from '../skills/HomeComposer'
 import { SkillSheet } from '../skills/SkillSheet'
 import { SkillsProvider } from '../skills/SkillsProvider'
@@ -294,7 +295,12 @@ export function Workbench(): JSX.Element {
   }, [readAgain])
 
   const onSelectTask = useCallback(
-    (taskId: string, workspaceId: string | null = null) => {
+    (
+      taskId: string,
+      workspaceId: string | null = null,
+      options: { readonly syncRound?: boolean; readonly onFailure?: () => void } = {},
+    ) => {
+      const { syncRound = true, onFailure } = options
       setAction({ ...IDLE, selecting: true })
       void api.post<Health>(API_PATHS.taskSelect, taskSelectBody(taskId, workspaceId)).then(
         () => {
@@ -303,6 +309,40 @@ export function Workbench(): JSX.Element {
           // task's gate would be a different gate: the page forgets it rather
           // than showing it beside the task that was not judged.
           setVerdict({ kind: 'none' })
+          // **The project follows the task.** A switcher selection used to
+          // move the top bar and the record panel while the review desk kept
+          // the previous project's round. The selected task's own project card
+          // names the round the frame should address; no card means no project
+          // round, so the desk leaves a review/apply screen rather than
+          // drawing another project's opinions under this task's title.
+          if (syncRound) {
+            void listProjectCards().then(
+              (cards) => {
+                const card = cards.find((entry) => entry.task_id === taskId)
+                const latest = card?.latest_round ?? null
+                const next =
+                  card !== undefined && latest !== null
+                    ? {
+                        projectId: card.project_id,
+                        versionId: latest.version_id,
+                        createdAt: latest.created_at,
+                      }
+                    : null
+                setEntered(next)
+                rememberRound(next)
+                if (next === null && (screen === 'review' || screen === 'apply')) {
+                  navigate('manuscripts')
+                }
+              },
+              () => {
+                setEntered(null)
+                rememberRound(null)
+                if (screen === 'review' || screen === 'apply') {
+                  navigate('manuscripts')
+                }
+              },
+            )
+          }
           // Read everything again rather than marking the task selected here:
           // the service's answer is the binding, and the page's guess at it is
           // not. The event panel is keyed by the bound task, so this also
@@ -311,10 +351,11 @@ export function Workbench(): JSX.Element {
         },
         (error: unknown) => {
           setAction({ ...IDLE, refusal: describeError(error).message })
+          onFailure?.()
         },
       )
     },
-    [readAgain],
+    [readAgain, screen],
   )
 
   const task = reads.state.data?.task ?? null
@@ -356,12 +397,26 @@ export function Workbench(): JSX.Element {
       }
       setEntered(next)
       rememberRound(next)
-      if (currentTask !== null && currentTask !== boundTaskId) {
-        onSelectTask(currentTask, card.workspace_id)
+      // **The project's own task is the binding.** A card that carries one
+      // selects that task even when the workspace's row names another or no
+      // task at all; a legacy card falls back to the workspace row's task.
+      // When the selection fails the previous round is restored so the desk
+      // cannot keep drawing this card's project under the old task's title.
+      const projectTask = card.task_id ?? currentTask
+      const workspaceRowStale =
+        card.task_id !== undefined && card.task_id !== null && card.task_id !== currentTask
+      if (projectTask !== null && (projectTask !== boundTaskId || workspaceRowStale)) {
+        onSelectTask(projectTask, card.workspace_id, {
+          syncRound: false,
+          onFailure: () => {
+            setEntered(entered)
+            rememberRound(entered)
+          },
+        })
       }
       navigate('review')
     },
-    [boundTaskId, onSelectTask],
+    [boundTaskId, entered, onSelectTask],
   )
   // A failed read holds the fixture's placeholders and must not count them
   // as the project's opinions.
@@ -564,13 +619,18 @@ export function Workbench(): JSX.Element {
                 />
               ) : screen === 'import' ? (
                 <ImportView
+                  workspaceId={openWorkspace}
                   onProjectName={setDraftProjectName}
                   onChanged={readAgain}
-                  onOpenReview={(projectId, versionId, createdAt) => {
+                  onOpenReview={(projectId, versionId, createdAt, taskId, workspaceId) => {
                     const next = { projectId, versionId, createdAt }
                     setEntered(next)
                     rememberRound(next)
-                    navigate('review')
+                    const selectedWorkspace = workspaceId ?? openWorkspace
+                    if (taskId !== undefined && taskId !== null) {
+                      onSelectTask(taskId, selectedWorkspace, { syncRound: false })
+                    }
+                    navigate('review', selectedWorkspace)
                   }}
                 >
                   <UploadStyleCard />
