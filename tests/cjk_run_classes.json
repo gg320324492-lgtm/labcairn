@@ -14327,6 +14327,16 @@
      "88bbf8a7a9f535ab",
      5,
      "product-vocabulary"
+    ],
+    [
+     "88bbf8a7a9f535ab",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "88bbf8a7a9f535ab",
+     5,
+     "product-vocabulary"
     ]
    ]
   },
@@ -14775,16 +14785,6 @@
     ]
    ]
   },
-  "web/src/app/TopBar.tsx": {
-   "reason": "the task switcher's own reading line",
-   "runs": [
-    [
-     "2d1341db7717c694",
-     4,
-     "product-vocabulary"
-    ]
-   ]
-  },
   "web/src/app/homeFrame.test.tsx": {
    "reason": "the home frame's witness, naming the sidebar row a comment is about",
    "runs": [
@@ -15221,6 +15221,31 @@
     [
      "df3d58c7d84b85f2",
      2,
+     "product-vocabulary"
+    ],
+    [
+     "8ee6eb2868704a1d",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "2d1341db7717c694",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "18c542219f89b4de",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "0461f89f75679b93",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "fb64ad471f48b684",
+     6,
      "product-vocabulary"
     ],
     [
@@ -18769,6 +18794,191 @@
      "product-vocabulary"
     ],
     [
+     "339846817fee42d8",
+     20,
+     "product-vocabulary"
+    ],
+    [
+     "a60b4a968e75c31f",
+     11,
+     "product-vocabulary"
+    ],
+    [
+     "25d33e34de775bfa",
+     13,
+     "product-vocabulary"
+    ],
+    [
+     "637aa321f5734aa1",
+     11,
+     "product-vocabulary"
+    ],
+    [
+     "b401a6675a5ac040",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "df3d58c7d84b85f2",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "addfc25ab35b5e8b",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "cf724ade35bf343d",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "27ea2d3f91e83896",
+     10,
+     "product-vocabulary"
+    ],
+    [
+     "38b17dac2d143c85",
+     17,
+     "product-vocabulary"
+    ],
+    [
+     "8bd1fc8a36d69dd8",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "9c2a28e8f98fb5df",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "3b6fefc50febace4",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "49da61ceeea2f271",
+     1,
+     "product-vocabulary"
+    ],
+    [
+     "cf724ade35bf343d",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "0bdce99a702bf98c",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "d73839017022d4e0",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "f608b1af5ee2523f",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "a006ab0c75750cf6",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "1f29b74ad60c3ae1",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "11afd2a534395b18",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "2fe0e3339ac4d1bb",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "fef96e34f77b742b",
+     3,
+     "product-vocabulary"
+    ],
+    [
+     "926a50b98ece2667",
+     2,
+     "product-vocabulary"
+    ],
+    [
+     "dea0bfe22d6e29eb",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "76e9ada9203d70f7",
+     6,
+     "product-vocabulary"
+    ],
+    [
+     "89cdf4b893e7a751",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "1d6a308080825095",
+     9,
+     "product-vocabulary"
+    ],
+    [
+     "9f8706d68a27ee92",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "4dff9f81be2ed36b",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "e20f760704a21460",
+     8,
+     "product-vocabulary"
+    ],
+    [
+     "8e7cdc84070e23dd",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "f30bf347183344a5",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "3cbabfbdf0c7e104",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "52a36381f3b271a1",
+     4,
+     "product-vocabulary"
+    ],
+    [
+     "b9b97bb444f4a8fb",
+     5,
+     "product-vocabulary"
+    ],
+    [
+     "adaaf361ec032c21",
+     6,
+     "product-vocabulary"
+    ],
+    [
      "670d9743542cae3e",
      2,
      "product-vocabulary"
@@ -18801,6 +19011,16 @@
     [
      "df3d58c7d84b85f2",
      2,
+     "product-vocabulary"
+    ],
+    [
+     "3d8e6b16919bcb16",
+     7,
+     "product-vocabulary"
+    ],
+    [
+     "53be264d04be45c5",
+     7,
      "product-vocabulary"
     ],
     [

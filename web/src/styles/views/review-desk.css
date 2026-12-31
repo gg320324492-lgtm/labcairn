@@ -273,6 +273,7 @@
 
 .review-desk__list-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--labcairn-space-3);
@@ -294,10 +295,12 @@
 
 .review-desk__filters {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--labcairn-space-1);
 }
 
 .review-desk__filter {
+  flex: none;
   padding: var(--labcairn-space-1) var(--labcairn-space-3);
   border: 1px solid var(--accounts-line);
   border-radius: var(--labcairn-radius-pill);
@@ -305,6 +308,7 @@
   color: var(--accounts-ink-2);
   font: inherit;
   font-size: var(--labcairn-text-caption);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1383,4 +1387,74 @@
   width: 14px;
   height: 14px;
   color: var(--accounts-ink-3);
+}
+
+/* A narrow window stacks the three columns; the work area scrolls the page,
+ * and each column keeps its own width instead of sharing a cramped grid. */
+@media (max-width: 45rem) {
+  .review-desk {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100%;
+    gap: var(--labcairn-space-4);
+    padding: var(--labcairn-space-4);
+  }
+
+  .review-desk__left,
+  .review-desk__manuscript,
+  .review-desk__decision {
+    min-height: 0;
+  }
+
+  .review-desk__manuscript {
+    border-top: 1px solid var(--accounts-line);
+    border-right: 0;
+    border-bottom: 1px solid var(--accounts-line);
+    border-left: 0;
+  }
+
+  .review-desk__pane,
+  .review-desk__decision-body {
+    overflow-y: visible;
+  }
+
+  .review-desk__opinions {
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .review-desk__list-head {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: var(--labcairn-space-2);
+  }
+
+  .review-desk__filters {
+    flex-wrap: wrap;
+  }
+
+  .review-desk__filter {
+    flex: none;
+  }
+
+  .review-desk__verdict,
+  .review-desk__verdict-link {
+    padding: 0 var(--labcairn-space-2);
+    white-space: nowrap;
+  }
+
+  .review-desk__manuscript-head,
+  .review-desk__decision-head {
+    padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  }
+
+  .review-desk__source-kind,
+  .review-desk__notice {
+    padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  }
+
+  .review-desk__tray {
+    padding: var(--labcairn-space-3) var(--labcairn-space-4);
+  }
 }

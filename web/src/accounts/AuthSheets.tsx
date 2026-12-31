@@ -32,6 +32,7 @@
 import { Fragment, useId, useRef, useState } from 'react'
 import type { FormEvent, JSX, ReactNode } from 'react'
 
+import { TEXT } from '../app/strings'
 import { AccountError, accounts } from './client'
 import {
   AccountField,
@@ -489,6 +490,9 @@ export function SignUpSheet({
   const [index, setIndex] = useState(0)
   const step = steps[index]?.key ?? 'account'
   const [account, setAccount] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [displayNameError, setDisplayNameError] = useState<string | null>(null)
+  const displayNameEdited = useRef(false)
   const [stay, setStay] = useState(false)
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [cooldown, startCooldown] = useCooldown()
@@ -506,6 +510,7 @@ export function SignUpSheet({
   const [busy, setBusy] = useState(false)
   const [resending, setResending] = useState(false)
   const accountRef = useRef<HTMLInputElement | null>(null)
+  const displayNameRef = useRef<HTMLInputElement | null>(null)
   const nameRef = useRef<HTMLInputElement | null>(null)
   const inviteRef = useRef<HTMLInputElement | null>(null)
   const password = useSecretField()
@@ -524,16 +529,20 @@ export function SignUpSheet({
     if (busy) return
     const typed = password.read()
     const missingAccount = account.trim() === ''
+    const missingName = displayName.trim() === ''
     const next = rulesFor(typed, policy)
     setRules(next)
-    if (missingAccount || !rulesMet(next)) {
+    if (missingAccount || missingName || !rulesMet(next)) {
       setAccountError(missingAccount ? t('signup.error.account_required') : null)
+      setDisplayNameError(missingName ? t('account.error.name_required') : null)
       setPasswordInvalid(!rulesMet(next))
       if (missingAccount) accountRef.current?.focus()
+      else if (missingName) displayNameRef.current?.focus()
       else password.focus()
       return
     }
     setAccountError(null)
+    setDisplayNameError(null)
     setPasswordInvalid(false)
     setNotice(null)
     setBusy(true)
@@ -634,7 +643,7 @@ export function SignUpSheet({
       .signUp({
         challenge_id: challenge.challenge_id,
         code: codeValue,
-        display_name: initialDisplayName(account),
+        display_name: displayName.trim() === '' ? initialDisplayName(account) : displayName.trim(),
         password: held.current.password,
         organization_name: name,
         invite_code: inviteValue,
@@ -720,12 +729,40 @@ export function SignUpSheet({
         <AccountField
           id={`${id}-account`}
           value={account}
-          onChange={setAccount}
+          onChange={(value) => {
+            setAccount(value)
+            if (!displayNameEdited.current) setDisplayName(initialDisplayName(value))
+          }}
           inputRef={accountRef}
           autoFocus
           readOnly={busy}
           error={accountError}
         />
+        <Field
+          id={`${id}-display-name`}
+          label={t('account.field.display_name')}
+          error={displayNameError}
+          help={displayNameError === null ? t('account.field.display_name.help') : null}
+        >
+          <input
+            className="input"
+            id={`${id}-display-name`}
+            name="display_name"
+            type="text"
+            autoComplete="nickname"
+            maxLength={40}
+            value={displayName}
+            readOnly={busy}
+            aria-invalid={displayNameError !== null ? true : undefined}
+            aria-describedby={displayNameError !== null ? `${id}-display-name-error` : undefined}
+            ref={displayNameRef}
+            onChange={(event) => {
+              displayNameEdited.current = true
+              setDisplayName(event.currentTarget.value)
+              setDisplayNameError(null)
+            }}
+          />
+        </Field>
         <PasswordField
           id={`${id}-password`}
           name="password"
@@ -923,6 +960,7 @@ export function SignUpSheet({
           />
         </Field>
       )}
+      <p className="field__help auth-sharing">{TEXT.accountMore.sharing}</p>
       <SubmitButton label={organizationLabel} busy={busy} />
     </AuthFrame>
   )

@@ -84,6 +84,11 @@ export const TEXT = {
     allManuscripts: '查看全部文稿',
     record: '记录',
     settings: '设置',
+    current: '当前文稿',
+    loading: '正在读取…',
+    searchPlaceholder: '搜索文稿',
+    noMatches: '没有匹配的文稿。',
+    noOther: '没有其他文稿。',
   },
   rail: {
     label: '任务进度',
@@ -788,6 +793,52 @@ export const TEXT = {
     'join.action.ok': '知道了',
   },
   /**
+   * The account surfaces' added controls: organization invites, the session
+   * tab's expiry and extension, the account menu's extra entries, and the
+   * local-mode sharing note.
+   */
+  accountMore: {
+    sharing:
+      '同一组织内的成员共享该组织的工作区和项目。托管部署按组织隔离数据；本机模式只有一个本机工作区，这台电脑上的账号共用它。',
+    menu: {
+      organization: '组织与邀请',
+      settings: '设置',
+    },
+    organization: {
+      invitesTitle: '邀请成员',
+      invitesLead: '创建邀请码，让新成员加入这个组织。',
+      ownerOnly: '只有组织创建者可以创建和撤销邀请码。',
+      role: '加入后的角色',
+      expires: '有效期',
+      expiresHours: (hours: number): string => `${hours} 小时`,
+      expiresDays: (days: number): string => `${days} 天`,
+      create: '创建邀请码',
+      creating: '正在创建…',
+      created: '新的邀请码',
+      loading: '正在读取邀请码…',
+      empty: '还没有邀请码。',
+      expiresAt: (time: string): string => `到期 ${time}`,
+      active: '有效',
+      expired: '已过期',
+      revoked: '已撤销',
+      revoke: '撤销',
+      revoking: '正在撤销…',
+      revokedStatus: '邀请码已撤销。',
+      failed: '邀请码操作未完成。',
+      loadFailed: '邀请码列表暂不可用。',
+    },
+    session: {
+      staySignedIn: '保持登录',
+      staySignedInNo: '仅本次浏览会话，关闭浏览器后结束',
+      idleExpiresAt: '闲置到期',
+      absoluteExpiresAt: '最晚到期',
+      extend: '延长登录',
+      extending: '正在延长…',
+      extended: '登录已延长。',
+      extendFailed: '登录未能延长。',
+    },
+  },
+  /**
    * The Skills library's words: the sidebar's styles group, the detail sheet,
    * the three pickers, the composer's style chip and the review desk's chip.
    * The library is fed by the operator: no surface here offers to distil.
@@ -810,6 +861,8 @@ export const TEXT = {
     projects: '项目',
     conversations: '对话',
     settings: '设置',
+    openRail: '打开工作区导航',
+    closeRail: '收起工作区导航',
     /** The three questions a reader can start from; a press fills the composer. */
     prompts: {
       summarise: '总结这篇的批注',

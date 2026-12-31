@@ -18,9 +18,11 @@
  * timestamps, drawn in the reader's own time.
  */
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, JSX, KeyboardEvent, ReactNode } from 'react'
 
+import { cx } from '../app/classNames'
+import { TEXT } from '../app/strings'
 import { AccountError, accounts } from './client'
 import {
   Notice,
@@ -35,7 +37,7 @@ import type { NoticeData, RuleStates } from './controls'
 import { t } from './copy'
 import { Avatar } from './Avatar'
 import { Icon, Spinner } from './Icons'
-import type { Account, Policy } from './types'
+import type { Account, Invite, Policy } from './types'
 
 /** The four tabs, in the order the bar draws them. */
 export const ACCOUNT_TABS = ['identity', 'organization', 'password', 'session'] as const
@@ -70,6 +72,19 @@ function moment(iso: string): string {
 function quoted(error: unknown): string | null {
   if (!(error instanceof AccountError)) return null
   return error.detail === '' ? error.reason : `${error.reason} — ${error.detail}`
+}
+
+/** A failed account action: the service's reason when it gave one, otherwise unreachable. */
+function accountFailure(title: string, error: unknown): NoticeData {
+  if (error instanceof AccountError) {
+    return { tone: 'danger', title, text: null, reason: quoted(error) }
+  }
+  return {
+    tone: 'danger',
+    title: t('account.error.unreachable.title'),
+    text: t('account.error.unreachable.body'),
+    reason: null,
+  }
 }
 
 interface Message {
@@ -183,7 +198,7 @@ export function AccountScreen({
           tabIndex={0}
           hidden={tab !== 'organization'}
         >
-          <OrganizationPanel account={account} />
+          <OrganizationPanel account={account} active={tab === 'organization'} />
         </section>
         <section
           className="panel"
@@ -203,17 +218,12 @@ export function AccountScreen({
           tabIndex={0}
           hidden={tab !== 'session'}
         >
-          <div className="session-row">
-            <div>
-              <p className="session-row__title">{t('account.session.current')}</p>
-              <p className="session-row__meta">
-                {t('account.session.signed_in_at', { time: moment(account.session.created_at) })}
-              </p>
-            </div>
-            <button className="button" type="button" onClick={onSignedOut}>
-              {t('account.action.sign_out')}
-            </button>
-          </div>
+          <SessionPanel
+            account={account}
+            policy={policy}
+            onUpdated={onUpdated}
+            onSignedOut={onSignedOut}
+          />
         </section>
       </div>
     </main>
@@ -367,23 +377,313 @@ function IdentityPanel({
 // organization
 // --------------------------------------------------------------------------- #
 
-function OrganizationPanel({ account }: { readonly account: Account }): JSX.Element {
-  const role =
+function inviteState(invite: Invite): 'active' | 'expired' | 'revoked' {
+  if (invite.revoked) return 'revoked'
+  if (new Date(invite.expires_at).getTime() <= Date.now()) return 'expired'
+  return 'active'
+}
+
+function OrganizationPanel({
+  account,
+  active,
+}: {
+  readonly account: Account
+  readonly active: boolean
+}): JSX.Element {
+  const owner = account.organization.role === 'owner'
+  const roleLabel =
     account.organization.role === 'owner'
       ? t('account.organization.role.owner')
       : t('account.organization.role.member')
+  const titleId = useId()
+  const roleId = useId()
+  const expiryId = useId()
+  const [invites, setInvites] = useState<Invite[] | null>(null)
+  const [role, setRole] = useState<'owner' | 'member'>('member')
+  const [hours, setHours] = useState(24 * 7)
+  const [busy, setBusy] = useState(false)
+  const [revoking, setRevoking] = useState<string | null>(null)
+  const [created, setCreated] = useState<Invite | null>(null)
+  const [notice, setNotice] = useState<NoticeData | null>(null)
+
+  useEffect(() => {
+    if (!active || !owner) return
+    let live = true
+    void accounts.listInvites().then(
+      (answer) => {
+        if (!live) return
+        setInvites(answer)
+        setNotice(null)
+      },
+      (error: unknown) => {
+        if (!live) return
+        setNotice(accountFailure(TEXT.accountMore.organization.loadFailed, error))
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [active, owner])
+
+  function submitInvite(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setNotice(null)
+    void accounts.createInvite(role, hours).then(
+      (answer) => {
+        setBusy(false)
+        setCreated(answer)
+        setInvites((current) => [answer, ...(current ?? [])])
+      },
+      (error: unknown) => {
+        setBusy(false)
+        setNotice(accountFailure(TEXT.accountMore.organization.failed, error))
+      },
+    )
+  }
+
+  function revoke(code: string): void {
+    if (revoking !== null) return
+    setRevoking(code)
+    setNotice(null)
+    void accounts.revokeInvite(code).then(
+      () => {
+        setRevoking(null)
+        setInvites(
+          (current) =>
+            current?.map((invite) =>
+              invite.code === code ? { ...invite, revoked: true } : invite,
+            ) ?? current,
+        )
+        setNotice({
+          tone: 'ok',
+          title: TEXT.accountMore.organization.revokedStatus,
+          text: null,
+          reason: null,
+        })
+      },
+      (error: unknown) => {
+        setRevoking(null)
+        setNotice(accountFailure(TEXT.accountMore.organization.failed, error))
+      },
+    )
+  }
+
+  const roleName = (value: string): string =>
+    value === 'owner' ? t('account.organization.role.owner') : t('account.organization.role.member')
+
   return (
     <>
       <dl className="facts facts--plain">
         <dt>{t('account.organization.name')}</dt>
         <dd>{account.organization.display_name}</dd>
         <dt>{t('account.organization.role')}</dt>
-        <dd>{role}</dd>
+        <dd>{roleLabel}</dd>
       </dl>
       <p className="panel__note">
         <Icon name="info" />
         {t('account.organization.rule')}
       </p>
+      <p className="panel__note">
+        <Icon name="info" />
+        {TEXT.accountMore.sharing}
+      </p>
+      {!owner ? (
+        <p className="panel__note">
+          <Icon name="info" />
+          {TEXT.accountMore.organization.ownerOnly}
+        </p>
+      ) : (
+        <section className="invites" aria-labelledby={titleId}>
+          <h2 className="invites__title" id={titleId}>
+            {TEXT.accountMore.organization.invitesTitle}
+          </h2>
+          <p className="invites__lead">{TEXT.accountMore.organization.invitesLead}</p>
+          <form className="invites__form" onSubmit={submitInvite}>
+            <div className="field">
+              <label className="field__label" htmlFor={roleId}>
+                {TEXT.accountMore.organization.role}
+              </label>
+              <select
+                className="input"
+                id={roleId}
+                name="role"
+                value={role}
+                disabled={busy}
+                onChange={(event) => {
+                  setRole(event.currentTarget.value === 'owner' ? 'owner' : 'member')
+                }}
+              >
+                <option value="member">{roleName('member')}</option>
+                <option value="owner">{roleName('owner')}</option>
+              </select>
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor={expiryId}>
+                {TEXT.accountMore.organization.expires}
+              </label>
+              <select
+                className="input"
+                id={expiryId}
+                name="expires_in_hours"
+                value={hours}
+                disabled={busy}
+                onChange={(event) => {
+                  setHours(Number(event.currentTarget.value))
+                }}
+              >
+                <option value={24}>{TEXT.accountMore.organization.expiresHours(24)}</option>
+                <option value={72}>{TEXT.accountMore.organization.expiresHours(72)}</option>
+                <option value={168}>{TEXT.accountMore.organization.expiresDays(7)}</option>
+              </select>
+            </div>
+            <button className="button button--primary" type="submit" disabled={busy}>
+              {busy ? <Spinner /> : null}
+              {busy ? TEXT.accountMore.organization.creating : TEXT.accountMore.organization.create}
+            </button>
+          </form>
+          {created !== null ? (
+            <p className="invites__created" role="status">
+              {TEXT.accountMore.organization.created}{' '}
+              <code className="invites__code">{created.code}</code>
+            </p>
+          ) : null}
+          <Notice notice={notice} />
+          {invites === null ? (
+            notice === null ? (
+              <p className="panel__note">{TEXT.accountMore.organization.loading}</p>
+            ) : null
+          ) : invites.length === 0 ? (
+            <p className="panel__note">{TEXT.accountMore.organization.empty}</p>
+          ) : (
+            <ul className="invites__list">
+              {invites.map((invite) => {
+                const state = inviteState(invite)
+                return (
+                  <li key={invite.code} className="invites__row">
+                    <div className="invites__meta">
+                      <code className="invites__code">{invite.code}</code>
+                      <span className="invites__detail">
+                        {roleName(invite.role)} ·{' '}
+                        {TEXT.accountMore.organization.expiresAt(moment(invite.expires_at))}
+                      </span>
+                    </div>
+                    <span
+                      className={cx(
+                        'invites__state',
+                        state === 'revoked' && 'invites__state--revoked',
+                        state === 'expired' && 'invites__state--expired',
+                      )}
+                    >
+                      {state === 'revoked'
+                        ? TEXT.accountMore.organization.revoked
+                        : state === 'expired'
+                          ? TEXT.accountMore.organization.expired
+                          : TEXT.accountMore.organization.active}
+                    </span>
+                    {state === 'active' ? (
+                      <button
+                        className="button button--sm"
+                        type="button"
+                        disabled={revoking !== null}
+                        onClick={() => {
+                          revoke(invite.code)
+                        }}
+                      >
+                        {revoking === invite.code
+                          ? TEXT.accountMore.organization.revoking
+                          : TEXT.accountMore.organization.revoke}
+                      </button>
+                    ) : null}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+    </>
+  )
+}
+
+// --------------------------------------------------------------------------- #
+// session
+// --------------------------------------------------------------------------- #
+
+function SessionPanel({
+  account,
+  policy,
+  onUpdated,
+  onSignedOut,
+}: {
+  readonly account: Account
+  readonly policy: Policy
+  readonly onUpdated: (account: Account) => void
+  readonly onSignedOut: () => void
+}): JSX.Element {
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<NoticeData | null>(null)
+  const stay = account.session.stay_signed_in
+    ? t('signin.field.stay_signed_in', { days: policy.absolute_lifetime_days })
+    : TEXT.accountMore.session.staySignedInNo
+
+  function extend(): void {
+    if (busy) return
+    setBusy(true)
+    setNotice(null)
+    void accounts.extend().then(
+      (session) => {
+        setBusy(false)
+        onUpdated({ ...account, session })
+        setNotice({
+          tone: 'ok',
+          title: TEXT.accountMore.session.extended,
+          text: null,
+          reason: null,
+        })
+      },
+      (error: unknown) => {
+        setBusy(false)
+        setNotice(accountFailure(TEXT.accountMore.session.extendFailed, error))
+      },
+    )
+  }
+
+  return (
+    <>
+      <div className="session-row">
+        <div>
+          <p className="session-row__title">{t('account.session.current')}</p>
+          <p className="session-row__meta">
+            {t('account.session.signed_in_at', { time: moment(account.session.created_at) })}
+          </p>
+        </div>
+        <div className="session-row__actions">
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            aria-busy={busy ? true : undefined}
+            onClick={extend}
+          >
+            {busy ? <Spinner /> : null}
+            {busy ? TEXT.accountMore.session.extending : TEXT.accountMore.session.extend}
+          </button>
+          <button className="button" type="button" onClick={onSignedOut}>
+            {t('account.action.sign_out')}
+          </button>
+        </div>
+      </div>
+      <Notice notice={notice} />
+      <dl className="facts facts--plain">
+        <dt>{TEXT.accountMore.session.staySignedIn}</dt>
+        <dd>{stay}</dd>
+        <dt>{TEXT.accountMore.session.idleExpiresAt}</dt>
+        <dd>{moment(account.session.idle_expires_at)}</dd>
+        <dt>{TEXT.accountMore.session.absoluteExpiresAt}</dt>
+        <dd>{moment(account.session.absolute_expires_at)}</dd>
+      </dl>
     </>
   )
 }

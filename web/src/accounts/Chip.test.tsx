@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { TEXT } from '../app/strings'
 import { AccountContext } from './AccountsRoot'
 import type { AccountContextValue } from './AccountsRoot'
 import { Chip } from './Chip'
@@ -87,6 +88,34 @@ describe('the account chip', () => {
     )
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(await screen.findByRole('menu', { name: t('menu.aria') })).toBeInTheDocument()
+  })
+
+  it('offers the organization and settings entries, and closes before opening settings', async () => {
+    const onOpenSettings = vi.fn()
+    render(
+      <AccountContext.Provider
+        value={{
+          account: ACCOUNT,
+          policy: POLICY,
+          signOut: () => Promise.resolve(),
+          replaceAccount: () => undefined,
+          expired: false,
+          reopenGate: () => undefined,
+        }}
+      >
+        <Chip onOpen={() => undefined} onOpenSettings={onOpenSettings} />
+      </AccountContext.Provider>,
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: `${ACCOUNT.display_name}，${t('menu.aria')}` }),
+    )
+    expect(await screen.findByText(ACCOUNT.organization.display_name)).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: TEXT.accountMore.menu.organization }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.accountMore.menu.settings }))
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu', { name: t('menu.aria') })).toBeNull()
   })
 
   it('signs out at once when the page holds nothing unsent', async () => {

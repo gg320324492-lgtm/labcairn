@@ -60,12 +60,38 @@ describe('the events panel', () => {
     expect(screen.getByText('Task revised')).toBeInTheDocument()
     // The raw event type and state change stay verifiable in the details.
     expect(screen.getByText('task_revised')).toBeInTheDocument()
-    expect(screen.getByText(/entered.*completed/)).toBeInTheDocument()
+    expect(screen.getAllByText(/entered.*completed/).length).toBeGreaterThan(0)
     expect(
       (await screen.findAllByText(/this page shows the latest 2 events \(#1 to #2\)/)).length,
     ).toBeGreaterThan(0)
     expect(streamUrls()).toHaveLength(1)
     expect(streamUrls()[0] ?? '').toContain('after_seq=0')
+  })
+
+  it('shows the whole raw event, payload included, as escaped read-only JSON', async () => {
+    fake.events = [
+      {
+        ...event(3, 'feedback_recorded'),
+        payload: {
+          paragraph: 4,
+          comment: '<script>alert(1)</script>',
+          nested: { ok: true },
+        },
+      },
+    ]
+    render(<EventsView />)
+
+    expect(await screen.findByText('#3')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Show the raw record'))
+    const raw = document.querySelector('.record__json')
+    expect(raw?.tagName).toBe('PRE')
+    const text = raw?.textContent ?? ''
+    expect(text).toContain('"type": "feedback_recorded"')
+    expect(text).toContain('"payload"')
+    expect(text).toContain('"paragraph": 4')
+    expect(text).toContain('"nested"')
+    expect(text).toContain('<script>alert(1)</script>')
+    expect(document.querySelector('.record__json script')).toBeNull()
   })
 
   it('resumes from the cursor after a disconnect, and draws no event twice', async () => {

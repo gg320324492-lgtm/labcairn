@@ -53,6 +53,15 @@ interface EventsViewProps {
   readonly onReadAgain?: () => void
 }
 
+/** The whole event, as the service sent it, for the raw-record details. */
+function rawRecord(event: Event): string {
+  try {
+    return JSON.stringify(event, null, 2) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 /** What the connection line says, in the panel's words. */
 function statusLine(
   state: EventStreamState,
@@ -132,6 +141,7 @@ export function EventsView({ retryMs, maxAttempts, onReadAgain }: EventsViewProp
                     {words.transition(event.transition.from_state, event.transition.to_state)}
                   </span>
                 ) : null}
+                <pre className="record__json">{rawRecord(event)}</pre>
               </details>
             </li>
           ))}

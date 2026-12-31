@@ -185,6 +185,21 @@
   margin-top: var(--labcairn-space-1);
 }
 
+.record__json {
+  margin: var(--labcairn-space-3) 0 0;
+  padding: var(--labcairn-space-3);
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--labcairn-fill-2);
+  color: var(--labcairn-ink-2);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--labcairn-text-caption);
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .record__notice {
   margin: var(--labcairn-space-2) 0 0;
   font-size: var(--labcairn-text-sm);

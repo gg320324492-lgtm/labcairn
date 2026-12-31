@@ -21,11 +21,13 @@
  * needing a height.
  */
 .home {
+  position: relative;
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
   min-height: 0;
+  overflow: hidden;
 }
 
 .home__side {
@@ -33,6 +35,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .home__main {
@@ -69,6 +72,8 @@
   flex: 1;
   flex-direction: column;
   gap: var(--accounts-space-18);
+  min-height: 0;
+  overflow: hidden;
   padding: var(--labcairn-space-6) var(--labcairn-space-5);
   border-right: 1px solid var(--accounts-line);
   background: var(--accounts-surface);
@@ -76,6 +81,38 @@
   font-family: var(--skills-font-ui);
   font-size: var(--labcairn-text-ui);
   line-height: 1.55;
+}
+
+.home-rail__head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--accounts-space-18);
+}
+
+.home-rail__scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--accounts-space-18);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accounts-ink-3) var(--accounts-fill-2);
+}
+
+.home-rail__scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.home-rail__scroll::-webkit-scrollbar-track {
+  background: var(--accounts-fill-2);
+}
+
+.home-rail__scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--labcairn-radius-pill);
+  background: var(--accounts-ink-3);
 }
 
 .home-rail__brand {
@@ -202,9 +239,10 @@
 
 .home-rail__foot {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: var(--labcairn-space-1);
-  margin-top: auto;
+  margin-top: 0;
   padding-top: var(--labcairn-space-5);
   border-top: 1px solid var(--accounts-line);
 }
@@ -421,4 +459,158 @@
 .home-empty__import:focus-visible {
   outline: none;
   box-shadow: var(--accounts-focus);
+}
+
+/* --- The home's own top strip: the account entry and the narrow rail toggle -- */
+
+.home-top {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--labcairn-space-4);
+  height: var(--labcairn-topbar-height);
+  padding: 0 var(--labcairn-space-6);
+  border-bottom: 1px solid var(--accounts-line);
+  background: var(--accounts-surface);
+  color: var(--accounts-ink);
+}
+
+.home-top__left,
+.home-top__right {
+  display: flex;
+  align-items: center;
+  gap: var(--labcairn-space-4);
+  min-width: 0;
+}
+
+.home-top__mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--skills-radius-mark);
+  background: var(--accounts-accent);
+}
+
+.home-top__brand {
+  font-size: var(--labcairn-text-body);
+  font-weight: 700;
+}
+
+.home-top__menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--labcairn-radius-sm);
+  background: transparent;
+  color: var(--accounts-ink-2);
+  cursor: pointer;
+}
+
+.home-top__menu:hover {
+  background: var(--accounts-fill-2);
+}
+
+.home-top__menu:focus-visible {
+  outline: none;
+  box-shadow: var(--accounts-focus);
+}
+
+.home__scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--accounts-canvas);
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+@media (max-width: 70rem) {
+  .home-projects {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 45rem) {
+  .home-top {
+    padding: 0 var(--labcairn-space-4);
+  }
+
+  .home-top__menu {
+    display: inline-flex;
+  }
+
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .home--drawer .home__side {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    display: none;
+    width: min(19rem, 86vw);
+  }
+
+  .home--drawer.home--rail-open .home__side {
+    display: flex;
+  }
+
+  .home--rail-open .home__scrim {
+    display: block;
+  }
+
+  .home:not(.home--drawer) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .home:not(.home--drawer) .home__side {
+    max-height: 40vh;
+    border-bottom: 1px solid var(--accounts-line);
+  }
+
+  .home:not(.home--drawer) .home-rail {
+    border-right: 0;
+  }
+
+  .home__column {
+    padding: var(--labcairn-space-7) var(--labcairn-space-5) var(--labcairn-space-7);
+  }
+
+  .home-projects {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-projects__head {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--labcairn-space-4);
+  }
+
+  .home-projects__filter {
+    width: 100%;
+  }
+
+  .home-empty {
+    flex-wrap: wrap;
+    padding: var(--labcairn-space-6);
+  }
+
+  .home-empty__import {
+    margin-left: 0;
+  }
 }
