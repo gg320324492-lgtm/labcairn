@@ -669,6 +669,23 @@ export const SECOND_PROJECT_ID = 'proj-second-paper'
 /** A paper project with no round: the dialog lists it and cannot check it. */
 export const THIRD_PROJECT_ID = 'proj-third-paper'
 
+/** The SHA-256 digest of an upload's bytes, when Web Crypto is available. */
+async function importContentSha256(contentBase64: string): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle
+  if (subtle === undefined || contentBase64 === '') return null
+  try {
+    const binary = atob(contentBase64)
+    const bytes = new Uint8Array(binary.length)
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index)
+    }
+    const digest = await subtle.digest('SHA-256', bytes)
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  } catch {
+    return null
+  }
+}
+
 /** Every paper project as the home's cards draw it, oldest first. */
 export function nextImportTargetName(filename: string, taken: readonly string[]): string {
   if (!taken.includes(filename)) return filename
@@ -1232,6 +1249,9 @@ export class FakeApi {
   /** The reply jobs the fake holds, by id. */
   private readonly conversationJobs = new Map<string, ConversationJob>()
 
+  /** The upload bytes each import job was created from, by import id. */
+  private readonly importContents = new Map<string, string>()
+
   /** How many reply jobs the fake has minted. */
   private conversationJobCounter = 0
 
@@ -1714,7 +1734,10 @@ export class FakeApi {
         contentSha256 === null || contentSha256 === ''
           ? undefined
           : this.state.imports.find(
-              (item) => item.state === 'succeeded' && item.source_sha256 === contentSha256,
+              (item) =>
+                item.state === 'succeeded' &&
+                item.workspace_id === baseContext.workspace_id &&
+                item.source_sha256 === contentSha256,
             )
       if (filename === null || filename === '') {
         return jsonResponse(200, baseContext)
@@ -1754,8 +1777,14 @@ export class FakeApi {
     }
 
     if (method === 'GET' && path.startsWith('/imports/')) {
-      const importId = decodeURIComponent(path.slice('/imports/'.length))
-      const held = this.state.imports.find((item) => item.import_id === importId)
+      const route = path.split('?')[0] ?? path
+      const importId = decodeURIComponent(route.slice('/imports/'.length))
+      const workspaceId = new URLSearchParams(path.split('?')[1] ?? '').get('workspace_id')
+      const held = this.state.imports.find(
+        (item) =>
+          item.import_id === importId &&
+          (workspaceId === null || workspaceId === '' || item.workspace_id === workspaceId),
+      )
       if (held === undefined) {
         return jsonResponse(403, {
           reason: 'import_not_found',
@@ -1784,11 +1813,15 @@ export class FakeApi {
         }
       }
       const jobWorkspaceId = body.workspace_id ?? this.state.importContext.workspace_id
+      const contentBase64 = body.content_base64 ?? ''
+      const contentDigest = await importContentSha256(contentBase64)
       const existing = this.state.imports.find(
         (item) =>
-          item.filename === body.filename &&
           item.state === 'succeeded' &&
-          item.workspace_id === jobWorkspaceId,
+          item.workspace_id === jobWorkspaceId &&
+          ((item.filename === body.filename && !this.importContents.has(item.import_id)) ||
+            (contentDigest !== null && item.source_sha256 === contentDigest) ||
+            this.importContents.get(item.import_id) === contentBase64),
       )
       if (existing !== undefined) {
         const existingTask = this.ensureImportedTask(existing, existing.state === 'succeeded')
@@ -1845,7 +1878,7 @@ export class FakeApi {
         source_root: this.state.importContext.source_root,
         target_name: targetName,
         target_path: `${this.state.importContext.source_root}/${targetName}`,
-        source_sha256: '0'.repeat(64),
+        source_sha256: contentDigest ?? '0'.repeat(64),
         state: failure !== null ? 'failed' : 'succeeded',
         steps,
         task_id: taskId,
@@ -1866,6 +1899,7 @@ export class FakeApi {
         updated_at: '2026-12-12T09:00:00+00:00',
       }
       this.state.imports = [job, ...this.state.imports]
+      this.importContents.set(job.import_id, contentBase64)
       if (taskId !== null) {
         this.ensureImportedTask(job, failure === null)
         this.state.workspaces = this.state.workspaces.map((workspace) =>
