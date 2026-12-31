@@ -17,6 +17,17 @@ import { TEXT } from './strings'
 
 let fake: FakeApi
 
+function contextReadsFor(name: string): number {
+  return fake.requests.filter((request) => {
+    const path = request.url.replace(/^\/api/, '')
+    return (
+      request.method === 'GET' &&
+      path.startsWith('/imports/context?') &&
+      new URLSearchParams(path.split('?')[1] ?? '').get('filename') === name
+    )
+  }).length
+}
+
 beforeEach(() => {
   window.history.replaceState(null, '', '#/')
   fake = new FakeApi()
@@ -83,6 +94,12 @@ describe('a successful import', () => {
           new File(['# Synthetic\n\nParagraph one.\n'], 'new-paper.md', { type: 'text/markdown' }),
         ],
       },
+    })
+    await waitFor(() => {
+      expect(contextReadsFor('new-paper.md')).toBe(1)
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: TEXT.import.start })).toBeEnabled()
     })
     const nameInput = await screen.findByLabelText(TEXT.import.projectNameLabel)
     fireEvent.change(nameInput, { target: { value: 'Newly imported synthetic paper' } })
