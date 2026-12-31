@@ -274,6 +274,10 @@ button.skills-chip:focus-visible,
   line-height: 1.55;
 }
 
+.workbench--home .skills-sheet {
+  top: 0;
+}
+
 .skills-sheet__header {
   display: flex;
   align-items: center;
@@ -813,10 +817,14 @@ button.skills-chip:focus-visible,
 .skills-popover {
   position: absolute;
   top: calc(100% + var(--labcairn-space-2));
-  left: -36px;
+  left: 0;
   z-index: 5;
-  width: 400px;
+  width: min(400px, calc(100vw - var(--labcairn-space-6) - var(--labcairn-space-6)));
+  max-height: calc(
+    100vh - var(--labcairn-topbar-height) - var(--labcairn-space-6) - var(--labcairn-space-6)
+  );
   padding: var(--accounts-space-10);
+  overflow-y: auto;
   border: 1px solid var(--accounts-line-2);
   border-radius: var(--accounts-radius-panel);
   background: var(--accounts-surface);
@@ -825,10 +833,32 @@ button.skills-chip:focus-visible,
 }
 
 /* A popover under a chip at the row's end opens towards the row's start,
-   so that it stays inside the frame whatever the chip's width. */
-.skills-popover--end {
+   so that it stays inside the frame whatever the chip's width. The hook
+   flips it to the start side when that edge would cross the viewport. */
+.skills-popover[data-placement='end'] {
   right: 0;
   left: auto;
+}
+
+.skills-popover[data-placement='start'] {
+  right: auto;
+  left: 0;
+}
+
+/* On a narrow window the popover takes the window's width instead of the
+   chip's edge, and scrolls inside its own box. */
+@media (max-width: 45rem) {
+  .skills-popover,
+  .skills-popover[data-placement='end'],
+  .skills-popover[data-placement='start'] {
+    position: fixed;
+    top: calc(var(--labcairn-topbar-height) + var(--labcairn-space-4));
+    right: var(--labcairn-space-4);
+    left: var(--labcairn-space-4);
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - var(--labcairn-topbar-height) - var(--labcairn-space-8));
+  }
 }
 
 .skills-popover__title {

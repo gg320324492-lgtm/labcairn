@@ -215,9 +215,21 @@ export async function readConversation(conversationId: string): Promise<Conversa
   return read<ConversationRead>(await signedInFetch('GET', conversationDetailPath(conversationId)))
 }
 
-/** Every skill the signed-in organization holds, newest version of each. */
-export async function listSkills(): Promise<SkillSummary[]> {
-  return read<SkillSummary[]>(await signedInFetch('GET', API_PATHS.skills))
+/**
+ * Every skill the signed-in organization holds, newest version of each.
+ *
+ * The page asks for archived rows too, so a retired style stays reachable
+ * in the sidebar and its detail sheet. The service omits them unless the
+ * query names them.
+ */
+export async function listSkills(
+  options: { readonly includeArchived?: boolean } = {},
+): Promise<SkillSummary[]> {
+  const path =
+    options.includeArchived === true
+      ? API_PATHS.skills + '?include_archived=true'
+      : API_PATHS.skills
+  return read<SkillSummary[]>(await signedInFetch('GET', path))
 }
 
 /** One skill in full, or a `skill_not_found` refusal for an id this

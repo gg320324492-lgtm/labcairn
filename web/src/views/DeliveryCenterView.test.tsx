@@ -50,6 +50,9 @@ let cancelAnswer: unknown = {
  */
 let holdApply = false
 let releaseApply: (() => void) | null = null
+/** Hold the cancel answer so a late answer can arrive after the apply settles. */
+let holdCancel = false
+let releaseCancel: (() => void) | null = null
 /**
  * The material address the frame is told for the round it drew.
  *
@@ -143,6 +146,8 @@ beforeEach(() => {
   }
   holdApply = false
   releaseApply = null
+  holdCancel = false
+  releaseCancel = null
   asked = []
   postedBodies = []
   currentAnswer = {
@@ -191,6 +196,11 @@ beforeEach(() => {
         return jsonResponse(qualityStatus, qualityAnswer)
       }
       if (url === '/review/apply/cancel') {
+        if (holdCancel) {
+          return new Promise<Response>((resolve) => {
+            releaseCancel = () => resolve(jsonResponse(cancelStatus, cancelAnswer))
+          })
+        }
         return jsonResponse(cancelStatus, cancelAnswer)
       }
       if (url.startsWith('/review/apply')) {
@@ -765,6 +775,32 @@ describe('the delivery centre', () => {
     await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
     expect(screen.queryByRole('button', { name: TEXT.apply.cancel })).toBeNull()
     expect(screen.queryByText(CANCEL_ACCEPTED)).toBeNull()
+  })
+
+  it('ignores a cancel answer that arrives after the apply has finished', async () => {
+    holdApply = true
+    holdCancel = true
+    render(<Centre />)
+    await measured()
+
+    fireEvent.click(applyButton())
+    const cancel = await screen.findByRole('button', { name: TEXT.apply.cancel })
+    fireEvent.click(cancel)
+    await waitFor(() => {
+      expect(releaseCancel).not.toBeNull()
+    })
+
+    // The apply answers first and closes the round.
+    releaseApply?.()
+    await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
+
+    // The late cancellation success must not write "accepted" over the
+    // finished round: the notice was cleared by the apply's own finally.
+    releaseCancel?.()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(screen.queryByText(CANCEL_ACCEPTED)).toBeNull()
+    expect(screen.getByRole('button', { name: TEXT.apply.applied })).toBeDisabled()
   })
 
   it('shows a cancelled round as cancelled, not failed', async () => {

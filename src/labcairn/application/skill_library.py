@@ -287,7 +287,12 @@ class _Sources:
 # --------------------------------------------------------------------------- #
 
 
-def list_skills(context: ApplicationContext, *, organization_id: str) -> tuple[SkillSummary, ...]:
+def list_skills(
+    context: ApplicationContext,
+    *,
+    organization_id: str,
+    include_archived: bool = False,
+) -> tuple[SkillSummary, ...]:
     """The organization's published skills — the newest version of each — by name.
 
     **Newest version of each name.** A name is one skill and a version is a
@@ -300,20 +305,27 @@ def list_skills(context: ApplicationContext, *, organization_id: str) -> tuple[S
     *published* version of a name is the one the list shows, so a draft
     distilled after an active version does not hide the active one.
 
+    **Archived rows are opt-in.** The default list is the selectable set. A
+    caller that asks for include_archived gets the newest archived row of
+    each name beside the newest active one, so a retired record stays
+    reachable without hiding an older active version of the same name.
+
     **An organization with no skills is an empty list, not a refusal.**
     """
     session = context.store.session
+    statuses = (_STATUS_ACTIVE, _STATUS_ARCHIVED) if include_archived else (_STATUS_ACTIVE,)
     published = (
         SkillRow.organization_id == organization_id,
-        SkillRow.status == _STATUS_ACTIVE,
+        SkillRow.status.in_(statuses),
     )
     newest = (
         select(
             SkillRow.display_name.label("display_name"),
+            SkillRow.status.label("status"),
             func.max(SkillRow.version).label("version"),
         )
         .where(*published)
-        .group_by(SkillRow.display_name)
+        .group_by(SkillRow.display_name, SkillRow.status)
         .subquery()
     )
     rows = session.scalars(
@@ -321,10 +333,11 @@ def list_skills(context: ApplicationContext, *, organization_id: str) -> tuple[S
         .join(
             newest,
             (SkillRow.display_name == newest.c.display_name)
+            & (SkillRow.status == newest.c.status)
             & (SkillRow.version == newest.c.version),
         )
         .where(*published)
-        .order_by(SkillRow.display_name)
+        .order_by(SkillRow.display_name, SkillRow.version)
     ).all()
     names = _author_names(context, [row.distilled_by for row in rows])
     return tuple(_the_summary(session, row, names) for row in rows)

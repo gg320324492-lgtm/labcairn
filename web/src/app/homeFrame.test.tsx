@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
 import { forgetSessionToken } from '../api/session'
+import { SKILL_TEXT } from '../skills/copy'
 import { FakeApi, SECOND_PROJECT_ID } from '../test/fakeApi'
 import { packageRoot } from '../test/sourceFiles'
+import { ENGLISH_ATTRIBUTE, ENGLISH_STORAGE_KEY } from './englishState'
 import { TEXT } from './strings'
 
 /**
@@ -39,6 +41,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
   window.localStorage.clear()
+  document.documentElement.removeAttribute(ENGLISH_ATTRIBUTE)
 })
 
 /** The project card whose heading is the given title. */
@@ -83,6 +86,50 @@ describe('the home frame', () => {
     fireEvent.click(screen.getByRole('button', { name: TEXT.settings.close }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: TEXT.settings.title })).toBeNull()
+    })
+  })
+
+  it('opens the skill detail sheet from the home styles sidebar', async () => {
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
+
+    const sidebar = await screen.findByRole('navigation', { name: SKILL_TEXT['sidebar.title'] })
+    fireEvent.click(within(sidebar).getByRole('button', { name: /advisor-2/ }))
+    const sheet = await screen.findByRole('dialog', { name: /advisor-2/ })
+    const header = sheet.querySelector('.skills-sheet__header') as HTMLElement
+    expect(within(header).getByText(SKILL_TEXT['detail.status.active'])).toBeInTheDocument()
+    expect(
+      within(sheet).getByRole('button', { name: SKILL_TEXT['detail.action.use'] }),
+    ).toBeInTheDocument()
+
+    // The archived row is reachable too, and opens its record with the banner.
+    fireEvent.click(within(sidebar).getByRole('button', { name: /advisor-1/ }))
+    const archived = await screen.findByRole('dialog', { name: /advisor-1/ })
+    expect(within(archived).getByText(SKILL_TEXT['detail.banner.archived'])).toBeInTheDocument()
+  })
+
+  it('disables the prompt chips when no model can answer', async () => {
+    fake.state.models = fake.state.models.map((model) => ({ ...model, available: false }))
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
+
+    const prompt = screen.getByRole('button', { name: TEXT.home.prompts.summarise })
+    await waitFor(() => {
+      expect(prompt).toBeDisabled()
+    })
+    fireEvent.click(prompt)
+    const box = screen.getByPlaceholderText(SKILL_TEXT['composer.placeholder'])
+    expect(box).toBeDisabled()
+    expect(box).toHaveValue('')
+  })
+
+  it('restores the remembered English layer on a reload', async () => {
+    window.localStorage.setItem(ENGLISH_STORAGE_KEY, 'on')
+    document.documentElement.removeAttribute(ENGLISH_ATTRIBUTE)
+    render(<App />)
+    await screen.findByRole('heading', { name: TEXT.home.projectsTitle })
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute(ENGLISH_ATTRIBUTE)).toBe('on')
     })
   })
 

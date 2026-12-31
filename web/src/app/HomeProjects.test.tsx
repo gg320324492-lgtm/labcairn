@@ -22,6 +22,8 @@ import { api } from '../api/client'
 import type { ProjectCard, ReviewRoundCurrent, Task } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 import { forgetSessionToken } from '../api/session'
+import { ModelsProvider } from '../models/ModelsProvider'
+import { resetModelSelection } from '../models/selection'
 import { SkillsProvider } from '../skills/SkillsProvider'
 import type { SkillsRound } from '../skills/SkillsProvider'
 import {
@@ -40,6 +42,7 @@ let fake: FakeApi
 beforeEach(() => {
   fake = new FakeApi()
   fake.reviewReadsAnswer = true
+  resetModelSelection()
   vi.stubGlobal('fetch', fake.fetch)
   forgetSessionToken()
 })
@@ -83,7 +86,9 @@ function Harness({ children }: { readonly children: ReactNode }): JSX.Element {
   const round = useTestRound()
   return (
     <AccountsRoot>
-      <SkillsProvider round={round}>{children}</SkillsProvider>
+      <SkillsProvider round={round}>
+        <ModelsProvider>{children}</ModelsProvider>
+      </SkillsProvider>
     </AccountsRoot>
   )
 }
@@ -270,6 +275,32 @@ describe('the project cards', () => {
       fireEvent.click(screen.getByRole('button', { name: sentence }))
     }
     expect(prompts).toEqual(Object.values(TEXT.home.prompts))
+  })
+
+  it('disables the prompts when no model is available to answer them', async () => {
+    fake.state.models = fake.state.models.map((model) => ({ ...model, available: false }))
+    const prompts: string[] = []
+    render(
+      <Harness>
+        <HomeProjects
+          onPrompt={(sentence) => {
+            prompts.push(sentence)
+          }}
+          onEnter={() => {}}
+          onImport={() => {}}
+        />
+      </Harness>,
+    )
+    await cards()
+
+    for (const sentence of Object.values(TEXT.home.prompts)) {
+      const chip = screen.getByRole('button', { name: sentence })
+      await waitFor(() => {
+        expect(chip).toBeDisabled()
+      })
+      fireEvent.click(chip)
+    }
+    expect(prompts).toEqual([])
   })
 
   it('hand the card over when its way in is pressed', async () => {

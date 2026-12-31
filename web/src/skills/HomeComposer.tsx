@@ -69,6 +69,7 @@ import { SKILL_TEXT, shortProjectName } from './copy'
 import { useSkills } from './SkillsContext'
 import type { PapersState } from './SkillsContext'
 import { StylePicker } from './StylePicker'
+import { usePopoverPlacement } from './usePopoverPlacement'
 
 /**
  * How long a reply's consent stays answerable.
@@ -369,6 +370,8 @@ export function HomeComposer({
 
   const open = projectId !== null && openFor === projectId
   const modelOpen = projectId !== null && modelOpenFor === projectId
+  const stylePopover = usePopoverPlacement(open)
+  const modelPopover = usePopoverPlacement(modelOpen)
 
   // A popover has no close button: a press outside it puts it away, and
   // Escape puts it away and returns the focus to the chip it hangs from.
@@ -654,7 +657,7 @@ export function HomeComposer({
                 : SKILL_TEXT['composer.styleWith'](roundSkill.name)}
             </button>
             {open ? (
-              <div className="skills-popover">
+              <div ref={stylePopover} className="skills-popover" data-placement="end">
                 <h3 className="skills-popover__title">{SKILL_TEXT['picker.title']}</h3>
                 <StylePicker onChosen={closePopover} />
                 <p className="skills-popover__foot">{SKILL_TEXT['picker.actsOn'](shortProject)}</p>
@@ -678,7 +681,7 @@ export function HomeComposer({
               {chipText}
             </button>
             {modelOpen ? (
-              <div className="skills-popover skills-popover--end">
+              <div ref={modelPopover} className="skills-popover" data-placement="end">
                 <h3 className="skills-popover__title">{MODEL_TEXT.title}</h3>
                 <ModelPicker onChosen={closeModelPopover} />
               </div>
