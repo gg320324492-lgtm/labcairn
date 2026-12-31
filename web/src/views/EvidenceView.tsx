@@ -33,6 +33,7 @@
 
 import type { JSX } from 'react'
 
+import type { ApiError } from '../api/client'
 import type { ApiRead } from '../app/useWorkbench'
 import { combineReads } from '../app/useWorkbench'
 import type { GateResult, TaskPlan, TaskStep } from '../api/generated'
@@ -58,7 +59,7 @@ export type GateVerdict =
       readonly unjudged: readonly string[]
     }
   /** The last render was refused; the service's own sentence carries the reason. */
-  | { readonly kind: 'refused' }
+  | { readonly kind: 'refused'; readonly refusal: ApiError }
   /** No render has been answered on this page yet. */
   | { readonly kind: 'none' }
 
@@ -190,7 +191,14 @@ export function EvidenceView({ plan, steps, verdict }: EvidenceViewProps): JSX.E
             {verdict.kind === 'judged' ? (
               <GateStatement gate={verdict.gate} unjudged={verdict.unjudged} />
             ) : verdict.kind === 'refused' ? (
-              <p className="panel__status">{words.refused}</p>
+              <div className="panel__error" role="alert">
+                <p>{words.refused}</p>
+                <p>
+                  {verdict.refusal.reason === null
+                    ? verdict.refusal.message
+                    : `${verdict.refusal.reason} — ${verdict.refusal.message}`}
+                </p>
+              </div>
             ) : (
               <p className="panel__status">{words.noRender}</p>
             )}

@@ -256,6 +256,9 @@ function RunRecord({ run }: { readonly run: ReviewSuggestRun }): JSX.Element {
                 className="review-desk__run-request"
                 aria-label={`${TEXT.review.loopRequestsDetail}：${entry.feedback_id}`}
               >
+                <span className="review-desk__run-request-opinion">
+                  {TEXT.review.opinion(entry.feedback_id)}
+                </span>
                 <span className="review-desk__run-request-source">
                   {entry.source}
                   {entry.approval_spent
@@ -924,6 +927,9 @@ function RewriteBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
     )
   }
   const source = suggestionSource(suggestion.author)
+  const runs = rewriteDiff(suggestion.old_text, suggestion.new_text)
+  const hasRemoved = runs.some((run) => run.kind === 'removed')
+  const hasAdded = runs.some((run) => run.kind === 'added')
   return (
     <section className="review-desk__block">
       <h3 className="review-desk__block-title">
@@ -944,7 +950,7 @@ function RewriteBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
         )}
       </h3>
       <p className="review-desk__rewrite">
-        {rewriteDiff(suggestion.old_text, suggestion.new_text).map((run, position) =>
+        {runs.map((run, position) =>
           run.kind === 'removed' ? (
             <del key={position} className="review-desk__removed">
               {run.text}
@@ -958,10 +964,16 @@ function RewriteBlock({ opinion }: { readonly opinion: ReviewOpinion }): JSX.Ele
           ),
         )}
       </p>
-      <p className="review-desk__legend">
-        <span className="review-desk__legend-removed">{TEXT.review.legendRemoved}</span>
-        <span className="review-desk__legend-added">{TEXT.review.legendAdded}</span>
-      </p>
+      {hasRemoved || hasAdded ? (
+        <p className="review-desk__legend">
+          {hasRemoved ? (
+            <span className="review-desk__legend-removed">{TEXT.review.legendRemoved}</span>
+          ) : null}
+          {hasAdded ? (
+            <span className="review-desk__legend-added">{TEXT.review.legendAdded}</span>
+          ) : null}
+        </p>
+      ) : null}
       {suggestion.grounds !== null &&
       suggestion.grounds !== undefined &&
       suggestion.grounds.trim() !== '' ? (

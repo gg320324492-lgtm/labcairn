@@ -413,6 +413,8 @@ export function analysisApprovalBody(inputs: {
   readonly rootId: string
   readonly expiresAt: string
   readonly arguments: AnalysisArguments
+  /** The material hashes the approval is bound to; the run consumes it with the same. */
+  readonly dependsOn?: readonly string[]
 }): {
   capability: 'analysis.run'
   arguments: AnalysisArgumentsBody
@@ -427,7 +429,7 @@ export function analysisApprovalBody(inputs: {
     arguments: analysisArguments(inputs.arguments),
     root_id: inputs.rootId,
     resource_key: inputs.arguments.path,
-    depends_on: [],
+    depends_on: [...(inputs.dependsOn ?? [])],
     expires_at: inputs.expiresAt,
     stage_name: 'analysis',
   }

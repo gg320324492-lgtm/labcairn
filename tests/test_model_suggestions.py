@@ -457,6 +457,105 @@ def test_a_substitute_run_records_suggestions_the_workbench_reads(
         assert "revised to address the comment" not in opinion["suggestion"]["new_text"]
 
 
+def test_a_pending_decision_without_needs_evidence_is_still_undecided(
+    commented: BindingFixture,
+) -> None:
+    """The desk's *pending* choice is not a standing decision, so the loop asks.
+
+    A decision stands unless it is ``pending`` without ``needs_evidence``;
+    that one is still open, matching the desk's :func:`standingVerdict`.
+    """
+    from labcairn.application.review import record_review_decision
+
+    events = [
+        event
+        for event in list_feedback_events(
+            commented.context,
+            project_id=commented.project_id,
+            version_id=commented.version_id,
+        )
+        if event.comment_text.strip()
+        and event.anchor_text is not None
+        and event.anchor_text.strip()
+    ]
+    assert len(events) == 2, "the sample holds two locatable opinions"
+    record_review_decision(
+        commented.context,
+        project_id=commented.project_id,
+        feedback_id=events[0].feedback_id,
+        verdict="pending",
+        operator="Dr. Chen",
+        needs_evidence=False,
+    )
+
+    run = suggest_for_version(
+        commented.context,
+        run_id="run-undecided-pending",
+        project_id=commented.project_id,
+        version_id=commented.version_id,
+        mode=MODEL_SUGGESTION_MODE_SUBSTITUTE,
+    )
+    assert run.suggestions_recorded == 2
+    assert run.requests_made == 2
+    assert run.opinions_skipped == 1, "only the unplaceable opinion is skipped"
+
+
+def test_a_suggestion_run_skips_opinions_that_already_stand_decided(
+    commented: BindingFixture, client: tuple[TestClient, str]
+) -> None:
+    """A decided opinion is not asked about again, and is counted as skipped.
+
+    Regenerating a suggestion for a rejected opinion, or for one marked
+    needs-evidence, would overwrite the reviewer's standing decision. The
+    loop skips those opinions before spending any request, and the run row
+    records them in ``opinions_skipped`` rather than silently dropping them.
+    """
+    from labcairn.application.review import record_review_decision
+
+    wired, token = client
+    events = [
+        event
+        for event in list_feedback_events(
+            commented.context,
+            project_id=commented.project_id,
+            version_id=commented.version_id,
+        )
+        if event.comment_text.strip()
+        and event.anchor_text is not None
+        and event.anchor_text.strip()
+    ]
+    assert len(events) == 2, "the sample holds two locatable opinions"
+    record_review_decision(
+        commented.context,
+        project_id=commented.project_id,
+        feedback_id=events[0].feedback_id,
+        verdict="rejected",
+        operator="Dr. Chen",
+    )
+    record_review_decision(
+        commented.context,
+        project_id=commented.project_id,
+        feedback_id=events[1].feedback_id,
+        verdict="pending",
+        operator="Dr. Chen",
+        needs_evidence=True,
+    )
+
+    run = suggest_for_version(
+        commented.context,
+        run_id="run-decided-skip",
+        project_id=commented.project_id,
+        version_id=commented.version_id,
+        mode=MODEL_SUGGESTION_MODE_SUBSTITUTE,
+    )
+    assert run.suggestions_recorded == 0
+    assert run.requests_made == 0
+    assert run.opinions_skipped == 3, "the two decided opinions and the unplaceable one"
+    assert run.stopped_reason is None
+    opinions = _opinions(wired, token, commented)
+    assert all(opinion["suggestion"] is None for opinion in opinions)
+
+
 def test_a_source_lands_the_edit_on_the_paragraph_the_anchor_names() -> None:
     """An anchor past paragraph 0 is converted, not handed over verbatim.
 

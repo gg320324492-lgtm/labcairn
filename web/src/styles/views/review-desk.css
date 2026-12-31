@@ -1060,6 +1060,12 @@
   margin-top: var(--labcairn-space-2);
 }
 
+.review-desk__run-request-opinion {
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-sm);
+  font-weight: var(--labcairn-weight-bold);
+}
+
 .review-desk__run-request-source {
   color: var(--accounts-ink-3);
   font-size: var(--labcairn-text-xs);

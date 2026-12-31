@@ -857,6 +857,36 @@ describe('the review desk', () => {
     expect(column.getByText(TEXT.review.sourceExternal)).toBeInTheDocument()
   })
 
+  it('draws only the legend marks the rewrite actually uses', async () => {
+    fake.reviewReadsAnswer = true
+    const first = fake.reviewOpinions.opinions[0]
+    if (first === undefined || first.suggestion === null) {
+      throw new Error('the sample round’s first opinion carries a suggestion')
+    }
+    first.suggestion.old_text = 'alpha beta'
+    first.suggestion.new_text = 'alpha beta gamma'
+    await openDesk()
+    let column = within(verdictColumn())
+    expect(column.getByText(TEXT.review.legendAdded)).toBeInTheDocument()
+    expect(column.queryByText(TEXT.review.legendRemoved)).toBeNull()
+    cleanup()
+
+    first.suggestion.old_text = 'alpha beta'
+    first.suggestion.new_text = 'alpha'
+    await openDesk()
+    column = within(verdictColumn())
+    expect(column.getByText(TEXT.review.legendRemoved)).toBeInTheDocument()
+    expect(column.queryByText(TEXT.review.legendAdded)).toBeNull()
+    cleanup()
+
+    first.suggestion.old_text = 'alpha'
+    first.suggestion.new_text = 'alpha'
+    await openDesk()
+    column = within(verdictColumn())
+    expect(column.queryByText(TEXT.review.legendRemoved)).toBeNull()
+    expect(column.queryByText(TEXT.review.legendAdded)).toBeNull()
+  })
+
   it('draws the model’s own reason under the suggestion, and nothing when it gave none', async () => {
     fake.reviewReadsAnswer = true
     const first = fake.reviewOpinions.opinions[0]
@@ -1760,6 +1790,14 @@ describe('the run record’s per-request account', () => {
       'aria-label',
       `${TEXT.review.loopRequestsDetail}：fb-0193f0a1-0000-7000-8000-00000000c102`,
     )
+    // The opinion id is visible text too, not only an aria-label.
+    expect(rows[0]).toHaveTextContent(
+      TEXT.review.opinion('fb-0193f0a1-0000-7000-8000-00000000c101'),
+    )
+    expect(rows[1]).toHaveTextContent(
+      TEXT.review.opinion('fb-0193f0a1-0000-7000-8000-00000000c102'),
+    )
+    expect(rows[0]?.querySelector('.review-desk__run-request-opinion')).not.toBeNull()
     expect(record).toHaveTextContent(TEXT.review.loopRequestApprovalKept)
   })
 

@@ -514,7 +514,9 @@ describe('the delivery centre', () => {
     expect(screen.getByText(/服务拒绝了本轮/)).toBeInTheDocument()
   })
 
-  it('puts the data-source strip before any count, and names the sample', async () => {
+  it('puts the data-source strip before any count, and names the sample when the preview is not the service’s', async () => {
+    previewStatus = 500
+    previewAnswer = { detail: 'the service is not answering on this port.' }
     render(<Centre />)
     await measured()
 
@@ -526,6 +528,20 @@ describe('the delivery centre', () => {
     const strip = screen.getByRole('note')
     expect(strip).toHaveAttribute('data-tone', 'sample')
     expect(strip).toHaveTextContent(/样例数据/)
+    expect(strip).toHaveTextContent(/导出按本轮的页面地址请求/)
+  })
+
+  it('draws the live data line before the apply when the preview is the service’s', async () => {
+    render(<Centre />)
+    await measured()
+
+    // **The preview is live before the deliverables exist.** The strip must
+    // not call the page sample data merely because the post-apply export has
+    // not been read yet; only a failed export read falls back to the sample.
+    const strip = screen.getByRole('note')
+    expect(strip).toHaveAttribute('data-tone', 'live')
+    expect(strip).toHaveTextContent(/实时数据/)
+    expect(strip).not.toHaveTextContent(/样例数据/)
   })
 
   it('draws the service’s own line once the preview and the deliverables are live', async () => {
@@ -546,8 +562,48 @@ describe('the delivery centre', () => {
     await measured()
 
     const panel = screen.getByRole('region', { name: TEXT.apply.deliverables })
+    expect(within(panel).getByText(TEXT.apply.willProduce)).toBeInTheDocument()
     expect(within(panel).getAllByText(TEXT.apply.toGenerate)).toHaveLength(4)
     expect(within(panel).queryByRole('button', { name: TEXT.apply.export })).toBeNull()
+  })
+
+  it('draws needs-evidence decisions separately and keeps the way back to review', async () => {
+    previewAnswer = {
+      project_id: 'proj-lc-p4-cap',
+      input_version_id: 'ver-baseline-04',
+      applied: 0,
+      pending: 0,
+      needs_evidence: 1,
+      rejected: 1,
+      affected_paragraphs: [],
+      edits: [],
+      marked_sha256: 'a'.repeat(64),
+      marked_size_bytes: 1,
+      clean_sha256: 'b'.repeat(64),
+      clean_size_bytes: 1,
+      original_sha256: 'c'.repeat(64),
+      original_size_bytes: 1,
+    }
+    render(<Centre />)
+    await measured()
+
+    const preview = screen.getByRole('region', { name: TEXT.apply.preview })
+    expect(preview).toHaveAttribute('data-pending', '0')
+    expect(preview).toHaveAttribute('data-needs-evidence', '1')
+    expect(preview).toHaveAttribute('data-rejected', '1')
+    expect(screen.getByText(new RegExp(TEXT.apply.left(0, 1, 1)))).toBeInTheDocument()
+    expect(
+      within(preview).getByRole('button', { name: TEXT.apply.backToReview }),
+    ).toBeInTheDocument()
+  })
+
+  it('says the four deliverables were produced after the apply', async () => {
+    render(<Centre />)
+    await applyTheRound()
+
+    const panel = screen.getByRole('region', { name: TEXT.apply.deliverables })
+    expect(panel).toHaveTextContent(TEXT.apply.hasProduced)
+    expect(panel).not.toHaveTextContent(TEXT.apply.willProduce)
   })
 
   it('draws no count of zero and empties the change column instead', async () => {
@@ -893,6 +949,13 @@ describe('the quality report', () => {
       'response_table_consistency',
       'report_binding',
     ])
+    // The visible names are the interface's Chinese labels, while the raw
+    // service key stays on the row for tests and the audit trail.
+    for (const check of checks) {
+      const key = check.getAttribute('data-check') as keyof typeof TEXT.apply.qualityChecks
+      expect(within(check).getByText(TEXT.apply.qualityChecks[key])).toBeInTheDocument()
+      expect(within(check).queryByText(key)).toBeNull()
+    }
     // The failing check is marked as failing, twice over: the structured
     // flag and the text a person reads.
     const failed = within(panel).getAllByText(TEXT.apply.checkFailed)

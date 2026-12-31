@@ -447,9 +447,11 @@ class ReviewPreview(Result):
 
     **The counts and the digests are measured, not asserted.** ``applied``
     counts the stored suggestions the approved verdicts fold into the
-    drafts; ``pending`` and ``rejected`` count the stored reviewer
-    decisions for the input version, whether or not a suggestion was stored
-    beside them; ``affected_paragraphs`` is the set the approved
+    drafts; ``pending`` and ``needs_evidence`` split the stored pending
+    decisions for the input version — ``pending`` counts the undecided ones
+    and ``needs_evidence`` the ones marked as waiting for evidence — and
+    ``rejected`` counts the rejected ones, whether or not a suggestion was
+    stored beside them; ``affected_paragraphs`` is the set the approved
     suggestions name, in ascending order; and the two digests are the
     sha256 of the drafts the seam's own fold produces — the apply step's
     very loop, run onto pure copies. A reader who wants to know whether the
@@ -461,10 +463,13 @@ class ReviewPreview(Result):
     input_version_id: str
     #: How many stored suggestions the reviewer's verdicts would let through.
     applied: int
-    #: Stored pending decisions for the input version — suggestions held
-    #: back, whether or not the model proposed one; the model deciding
+    #: Stored undecided pending decisions for the input version — suggestions
+    #: held back, whether or not the model proposed one; the model deciding
     #: would be the failure the separation exists to prevent.
     pending: int
+    #: Stored pending decisions marked ``needs_evidence``: still waiting on
+    #: evidence, and therefore not counted as plain ``pending``.
+    needs_evidence: int = 0
     #: Stored rejected decisions for the input version, with or without a
     #: stored suggestion beside them.
     rejected: int
@@ -1578,7 +1583,16 @@ def preview_review_apply(
             )
         )
 
-    pending = sum(1 for row in decision_rows if row.verdict == ReviewVerdict.PENDING.value)
+    pending = sum(
+        1
+        for row in decision_rows
+        if row.verdict == ReviewVerdict.PENDING.value and not row.needs_evidence
+    )
+    needs_evidence = sum(
+        1
+        for row in decision_rows
+        if row.verdict == ReviewVerdict.PENDING.value and row.needs_evidence
+    )
     rejected = sum(1 for row in decision_rows if row.verdict == ReviewVerdict.REJECTED.value)
 
     material = SourceMaterial(context.workspace, context.policy)
@@ -1594,6 +1608,7 @@ def preview_review_apply(
         input_version_id=request.input_version_id,
         applied=len(folded.applied),
         pending=pending,
+        needs_evidence=needs_evidence,
         rejected=rejected,
         affected_paragraphs=tuple(sorted({s.edit.paragraph for s in folded.applied})),
         edits=tuple(
