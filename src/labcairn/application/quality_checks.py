@@ -67,6 +67,7 @@ from sqlalchemy import select
 
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
+from labcairn.application.project_tasks import context_for_project_task
 from labcairn.application.refusal import (
     ApplicationRefusal,
     ApplicationRefusedError,
@@ -186,6 +187,7 @@ def run_round_quality_checks(
             "round's quality is measured for a project, and a project nobody "
             "holds has no round to measure.",
         )
+    context = context_for_project_task(context, project_id)
     dossier = read_artifact(context, dossier_artifact_id)
     if dossier.receipt.kind is not ArtifactKind.MANIFEST:
         raise ApplicationRefusedError(

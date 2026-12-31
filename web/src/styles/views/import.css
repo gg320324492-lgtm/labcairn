@@ -399,6 +399,10 @@
   color: var(--accounts-ink);
 }
 
+.import__copy-feedback {
+  color: var(--accounts-danger);
+}
+
 .import__job-steps {
   display: flex;
   flex-direction: column;

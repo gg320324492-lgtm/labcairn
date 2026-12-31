@@ -29,6 +29,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(window, 'labcairnShell')
+  Reflect.deleteProperty(navigator, 'clipboard')
 })
 
 /** The number of filename-specific context reads the fake has recorded. */
@@ -383,6 +384,106 @@ describe('a finished import', () => {
         (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
       ),
     ).toHaveLength(1)
+  })
+})
+
+describe('the workspace the import was opened in', () => {
+  it('carries the workspace to the context, the listing and the upload', async () => {
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-second',
+        title: 'Second studies',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 0,
+      },
+    ]
+    render(<ImportView workspaceId="ws-second" />)
+    await contextReady()
+    await choose('benchmark.md')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
+
+    const contextRequest = fake.requests.find((request) => {
+      const path = request.url.replace(/^\/api/, '')
+      return (
+        request.method === 'GET' &&
+        path.startsWith('/imports/context?') &&
+        new URLSearchParams(path.split('?')[1] ?? '').get('filename') === 'benchmark.md'
+      )
+    })
+    expect(contextRequest).toBeDefined()
+    expect(
+      new URLSearchParams(contextRequest?.url.replace(/^\/api/, '').split('?')[1] ?? '').get(
+        'workspace_id',
+      ),
+    ).toBe('ws-second')
+    expect(
+      fake.requests.some((request) => request.url.includes('/imports?workspace_id=ws-second')),
+    ).toBe(true)
+    const post = fake.requests.find(
+      (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+    )
+    expect(JSON.parse(post?.body ?? '{}')).toMatchObject({ workspace_id: 'ws-second' })
+    expect(fake.state.imports[0]?.workspace_id).toBe('ws-second')
+  })
+})
+
+describe('a failed import', () => {
+  it('keeps the overview steps consistent with the failed job and says the error once', async () => {
+    const message = 'the file is not a Word document this reader can open'
+    fake.state.importFailure = {
+      step: 'ingest',
+      error_code: 'import_ingest_failed',
+      error_message: message,
+    }
+    render(<ImportView />)
+    await contextReady()
+    await choose('not_a_docx_v2.docx')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+
+    expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
+    const overview = screen.getByRole('list', { name: TEXT.import.stepsLabel })
+    const steps = [...overview.querySelectorAll<HTMLElement>(':scope > li')]
+    expect(steps[0]?.textContent).toContain(TEXT.import.state.done)
+    expect(steps[1]?.textContent).toContain(TEXT.import.state.refused)
+    expect(steps[2]?.textContent).toContain(TEXT.import.state.waiting)
+    expect(overview.textContent).not.toContain(TEXT.import.state.service)
+
+    expect(screen.getByText(TEXT.import.jobFailed + message)).toBeInTheDocument()
+    expect(screen.queryByText(message)).toBeNull()
+  })
+
+  it('says so when the diagnostic could not be copied', async () => {
+    fake.state.importFailure = {
+      step: 'ingest',
+      error_code: 'import_ingest_failed',
+      error_message: 'the file is not a Word document this reader can open',
+    }
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn(() => Promise.reject(new Error('denied'))) },
+      configurable: true,
+    })
+    render(<ImportView />)
+    await contextReady()
+    await choose('not_a_docx_v2.docx')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.copyDiagnostic }))
+    expect(await screen.findByText(TEXT.import.copyDiagnosticFailed)).toBeInTheDocument()
+  })
+})
+
+describe('a duplicate import', () => {
+  it('names the existing project when the same bytes are uploaded again', async () => {
+    render(<ImportView />)
+    await contextReady()
+    await choose('benchmark.md')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.duplicateJob('benchmark'))).toBeInTheDocument()
   })
 })
 

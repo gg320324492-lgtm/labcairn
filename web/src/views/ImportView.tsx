@@ -29,6 +29,38 @@ import { API_PATHS } from '../api/paths'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
 
+/** One of the three overview steps' states. */
+type OverviewState = 'waiting' | 'working' | 'done' | 'refused' | 'service' | 'canceled'
+
+/**
+ * The three overview steps, read from the job's own step rows when there is
+ * one. The overview used to say the copy was refused on every failure and
+ * the service would finish the rest, which contradicted the eight recorded
+ * steps beneath it; with a job in hand each overview step mirrors the steps
+ * it stands for, and a failed ingest is a refused parse rather than a
+ * finished copy.
+ */
+function overviewStates(
+  job: ImportJob | null,
+  phase: Phase,
+): readonly [OverviewState, OverviewState, OverviewState] {
+  if (job === null || job.steps.length === 0) {
+    if (phase === 'done') return ['done', 'done', 'done']
+    if (phase === 'uploading') return ['working', 'service', 'service']
+    if (phase === 'failed') return ['refused', 'service', 'service']
+    return ['waiting', 'service', 'service']
+  }
+  const states = new Map(job.steps.map((step) => [step.name, step.state ?? 'pending']))
+  const stateOf = (names: readonly string[]): OverviewState => {
+    const held = names.map((name) => states.get(name) ?? 'pending')
+    if (held.some((state) => state === 'failed')) return 'refused'
+    if (held.every((state) => state === 'succeeded')) return 'done'
+    if (held.some((state) => state === 'running')) return 'working'
+    return 'waiting'
+  }
+  return [stateOf(['copy']), stateOf(['ingest', 'extract']), stateOf(['locate'])]
+}
+
 /** The shell bridge, when the page is running inside the desktop app. */
 interface LabCairnShell {
   readonly importManuscript?: () => Promise<unknown>
@@ -157,9 +189,23 @@ export interface ImportViewProps {
   /** Tell the frame the import created a project, so the reads that draw it can be asked again. */
   readonly onChanged?: () => void
   /** Open the round the import just created, when the frame can navigate. */
-  readonly onOpenReview?: (projectId: string, versionId: string, createdAt: string) => void
+  readonly onOpenReview?: (
+    projectId: string,
+    versionId: string,
+    createdAt: string,
+    taskId?: string | null,
+    workspaceId?: string | null,
+  ) => void
   /** Tell the frame the project name the reader is about to import. */
   readonly onProjectName?: (name: string | null) => void
+  /**
+   * The workspace the import screen was opened in, as the address names it.
+   *
+   * It travels to `GET /imports/context`, `GET /imports` and `POST /imports`
+   * so the import is about that workspace end to end rather than silently
+   * landing in the default one.
+   */
+  readonly workspaceId?: string | null
 }
 
 export function ImportView({
@@ -167,6 +213,7 @@ export function ImportView({
   onChanged,
   onOpenReview,
   onProjectName,
+  workspaceId = null,
 }: ImportViewProps): JSX.Element {
   const [phase, setPhase] = useState<Phase>('idle')
   const [context, setContext] = useState<ImportContext | null>(null)
@@ -177,6 +224,7 @@ export function ImportView({
   const [error, setError] = useState<string | null>(null)
   const [diagnostic, setDiagnostic] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const nameDirtyRef = useRef(false)
   const selectionRef = useRef(0)
@@ -191,20 +239,27 @@ export function ImportView({
       if (contentSha256 !== undefined && contentSha256 !== null) {
         query.set('content_sha256', contentSha256)
       }
+      if (workspaceId !== null && workspaceId !== '') {
+        query.set('workspace_id', workspaceId)
+      }
       const suffix = query.toString()
       return api.get<ImportContext>(
         `${API_PATHS.importContext}${suffix === '' ? '' : `?${suffix}`}`,
       )
     },
-    [],
+    [workspaceId],
   )
 
   useEffect(() => {
     const requestId = selectionRef.current
     let live = true
+    const importsPath =
+      workspaceId === null || workspaceId === ''
+        ? API_PATHS.imports
+        : `${API_PATHS.imports}?${new URLSearchParams({ workspace_id: workspaceId }).toString()}`
     void Promise.all([
       readContext(),
-      api.get<ImportList>(API_PATHS.imports).catch(() => ({ imports: [] as ImportJob[] })),
+      api.get<ImportList>(importsPath).catch(() => ({ imports: [] as ImportJob[] })),
     ]).then(
       ([answer, listed]) => {
         if (!live || selectionRef.current !== requestId) return
@@ -228,7 +283,7 @@ export function ImportView({
     return () => {
       live = false
     }
-  }, [readContext])
+  }, [readContext, workspaceId])
 
   const chooseFile = useCallback(
     (event: ChangeEvent<HTMLInputElement>): void => {
@@ -245,6 +300,7 @@ export function ImportView({
       setError(null)
       setDiagnostic(null)
       setCopied(false)
+      setCopyFailed(false)
       setPhase('preview')
       void file
         .arrayBuffer()
@@ -274,6 +330,7 @@ export function ImportView({
     setError(null)
     setDiagnostic(null)
     setCopied(false)
+    setCopyFailed(false)
     void selected.file
       .arrayBuffer()
       .then((buffer) => {
@@ -281,6 +338,7 @@ export function ImportView({
           filename: selected.name,
           content_base64: toBase64(buffer),
           project_name: projectName.trim() === '' ? null : projectName.trim(),
+          ...(workspaceId !== null && workspaceId !== '' ? { workspace_id: workspaceId } : {}),
         }
         return api.post<ImportJob>(API_PATHS.imports, body)
       })
@@ -301,19 +359,31 @@ export function ImportView({
           setDiagnostic(diagnosticOf(failure))
         },
       )
-  }, [onChanged, projectName, selected])
+  }, [onChanged, projectName, selected, workspaceId])
 
   const copyDiagnostic = useCallback((): void => {
     if (diagnostic === null) return
     const clipboard = navigator.clipboard
-    if (clipboard === undefined) {
+    if (clipboard === undefined || typeof clipboard.writeText !== 'function') {
       setCopied(false)
+      setCopyFailed(true)
       return
     }
-    void clipboard.writeText(diagnostic).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    )
+    try {
+      void clipboard.writeText(diagnostic).then(
+        () => {
+          setCopied(true)
+          setCopyFailed(false)
+        },
+        () => {
+          setCopied(false)
+          setCopyFailed(true)
+        },
+      )
+    } catch {
+      setCopied(false)
+      setCopyFailed(true)
+    }
   }, [diagnostic])
 
   useEffect(() => {
@@ -325,15 +395,7 @@ export function ImportView({
   const ready = context?.workspace_ready === true
   const busy = phase === 'uploading'
   const canStart = selected !== null && ready && !busy
-  const overviewCopy =
-    phase === 'done'
-      ? 'done'
-      : phase === 'uploading'
-        ? 'working'
-        : phase === 'failed'
-          ? 'refused'
-          : 'waiting'
-  const overviewService = phase === 'done' ? 'done' : phase === 'uploading' ? 'working' : 'service'
+  const [overviewCopy, overviewParse, overviewLocate] = overviewStates(job, phase)
 
   return (
     <section className="import" aria-labelledby={titleId}>
@@ -434,6 +496,11 @@ export function ImportView({
               {TEXT.import.renamed(selected.name, context.target_name)}
             </p>
           ) : null}
+          {context?.duplicate === true ? (
+            <p className="import__notice import__notice--ok" role="status">
+              {TEXT.import.duplicatePreview(context.duplicate_project_name ?? context.project_name)}
+            </p>
+          ) : null}
           <div className="import__actions">
             <button
               className="button import__start-button"
@@ -496,6 +563,11 @@ export function ImportView({
               {noticeOf(job)}
             </p>
           ) : null}
+          {job.duplicate === true ? (
+            <p className="import__notice import__notice--ok" role="status">
+              {TEXT.import.duplicateJob(job.project_name)}
+            </p>
+          ) : null}
           {diagnostic !== null ? (
             <p className="import__diagnostic">
               <span>{TEXT.import.diagnosticLabel}</span>
@@ -503,28 +575,45 @@ export function ImportView({
               <button className="button import__copy-button" type="button" onClick={copyDiagnostic}>
                 {copied ? TEXT.import.copiedDiagnostic : TEXT.import.copyDiagnostic}
               </button>
+              {copyFailed ? (
+                <span className="import__copy-feedback" role="status">
+                  {TEXT.import.copyDiagnosticFailed}
+                </span>
+              ) : null}
             </p>
           ) : null}
           <ol className="import__job-steps" aria-label={TEXT.import.jobStepsLabel}>
-            {job.steps.map((step) => (
-              <li
-                className={cx('import__job-step', `import__job-step--${step.state ?? 'pending'}`)}
-                key={step.name}
-              >
-                <span className="import__job-step-name">{stepName(step.name)}</span>
-                <span className="import__job-step-state">{stepStateWord(step.state)}</span>
-                {step.detail !== null && step.detail !== undefined ? (
-                  <span className="import__job-step-detail">{step.detail}</span>
-                ) : null}
-              </li>
-            ))}
+            {job.steps.map((step) => {
+              const duplicateFailure =
+                job.state === 'failed' &&
+                step.state === 'failed' &&
+                step.detail === job.error_message
+              return (
+                <li
+                  className={cx('import__job-step', `import__job-step--${step.state ?? 'pending'}`)}
+                  key={step.name}
+                >
+                  <span className="import__job-step-name">{stepName(step.name)}</span>
+                  <span className="import__job-step-state">{stepStateWord(step.state)}</span>
+                  {step.detail !== null && step.detail !== undefined && !duplicateFailure ? (
+                    <span className="import__job-step-detail">{step.detail}</span>
+                  ) : null}
+                </li>
+              )
+            })}
           </ol>
           {job.state === 'succeeded' && onOpenReview !== undefined ? (
             <button
               className="button import__start-button"
               type="button"
               onClick={() => {
-                onOpenReview(job.project_id, job.version_id, job.round_created_at ?? '')
+                onOpenReview(
+                  job.project_id,
+                  job.version_id,
+                  job.round_created_at ?? '',
+                  job.task_id ?? null,
+                  job.workspace_id ?? workspaceId,
+                )
               }}
             >
               {TEXT.import.openReview}
@@ -556,6 +645,11 @@ export function ImportView({
               <button className="button import__copy-button" type="button" onClick={copyDiagnostic}>
                 {copied ? TEXT.import.copiedDiagnostic : TEXT.import.copyDiagnostic}
               </button>
+              {copyFailed ? (
+                <span className="import__copy-feedback" role="status">
+                  {TEXT.import.copyDiagnosticFailed}
+                </span>
+              ) : null}
             </p>
           ) : null}
         </div>
@@ -579,21 +673,21 @@ export function ImportView({
           name={TEXT.import.steps.copy.name}
           does={TEXT.import.steps.copy.does}
           state={overviewCopy}
-          stateWord={TEXT.import.state[overviewCopy as keyof typeof TEXT.import.state]}
+          stateWord={TEXT.import.state[overviewCopy]}
         />
         <OverviewStep
           index={2}
           name={TEXT.import.steps.parse.name}
           does={TEXT.import.steps.parse.does}
-          state={overviewService}
-          stateWord={TEXT.import.state[overviewService as keyof typeof TEXT.import.state]}
+          state={overviewParse}
+          stateWord={TEXT.import.state[overviewParse]}
         />
         <OverviewStep
           index={3}
           name={TEXT.import.steps.locate.name}
           does={TEXT.import.steps.locate.does}
-          state={overviewService}
-          stateWord={TEXT.import.state[overviewService as keyof typeof TEXT.import.state]}
+          state={overviewLocate}
+          stateWord={TEXT.import.state[overviewLocate]}
         />
       </ol>
 

@@ -63,6 +63,7 @@ from labcairn.application import consent, records
 from labcairn.application.context import ApplicationContext
 from labcairn.application.export_audit import ExportAuditRecord
 from labcairn.application.models import Result
+from labcairn.application.project_tasks import context_for_project_task
 from labcairn.application.quality_checks import RoundQualityReport, run_round_quality_checks
 from labcairn.application.refusal import (
     ApplicationRefusal,
@@ -1378,6 +1379,7 @@ def apply_review(
     from labcairn.papers.binding import ReviewDecision, ReviewVerdict, apply_approved_edits
 
     _require_project(context, request.project_id)
+    context = context_for_project_task(context, request.project_id)
     session = context.store.session
     decision_rows = session.scalars(
         select(ReviewDecisionRow).where(ReviewDecisionRow.project_id == request.project_id)
@@ -1665,6 +1667,7 @@ def export_deliverables(
     from labcairn.reports.response_table import render_response_table_markdown
 
     _require_project(context, request.project_id)
+    context = context_for_project_task(context, request.project_id)
     dossier = read_artifact(
         context, request.dossier_artifact_id, max_bytes=MAX_EXPORT_ARTEFACT_BYTES
     )

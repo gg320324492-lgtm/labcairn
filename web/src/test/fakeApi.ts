@@ -1621,21 +1621,64 @@ export class FakeApi {
     if (method === 'GET' && (path === '/imports/context' || path.startsWith('/imports/context?'))) {
       const query = new URLSearchParams(path.split('?')[1] ?? '')
       const filename = query.get('filename')
+      const workspaceId = query.get('workspace_id')
+      if (workspaceId !== null && workspaceId !== '') {
+        const workspace = this.state.workspaces.find((item) => item.workspace_id === workspaceId)
+        if (workspace === undefined) {
+          return jsonResponse(403, {
+            reason: 'workspace_not_found',
+            message: `this store holds no workspace named '${workspaceId}'`,
+          })
+        }
+      }
+      const baseContext = {
+        ...this.state.importContext,
+        workspace_id:
+          workspaceId !== null && workspaceId !== ''
+            ? workspaceId
+            : this.state.importContext.workspace_id,
+      }
+      const contentSha256 = query.get('content_sha256')
+      const existing =
+        contentSha256 === null || contentSha256 === ''
+          ? undefined
+          : this.state.imports.find(
+              (item) => item.state === 'succeeded' && item.source_sha256 === contentSha256,
+            )
       if (filename === null || filename === '') {
-        return jsonResponse(200, this.state.importContext)
+        return jsonResponse(200, baseContext)
       }
       const stem = filename.replace(/\.[^.]+$/, '')
-      const targetName = nextImportTargetName(filename, this.state.importExistingNames)
+      const targetName =
+        existing?.target_name ?? nextImportTargetName(filename, this.state.importExistingNames)
       return jsonResponse(200, {
-        ...this.state.importContext,
+        ...baseContext,
         target_name: targetName,
-        target_path: `${this.state.importContext.source_root}/${targetName}`,
-        project_name: stem,
+        target_path: `${baseContext.source_root}/${targetName}`,
+        project_name: existing?.project_name ?? stem,
+        duplicate: existing !== undefined,
+        duplicate_project_name: existing?.project_name ?? null,
       })
     }
 
-    if (method === 'GET' && path === '/imports') {
-      const listed: ImportList = { imports: this.state.imports }
+    if (method === 'GET' && (path === '/imports' || path.startsWith('/imports?'))) {
+      const query = new URLSearchParams(path.split('?')[1] ?? '')
+      const workspaceId = query.get('workspace_id')
+      if (workspaceId !== null && workspaceId !== '') {
+        const workspace = this.state.workspaces.find((item) => item.workspace_id === workspaceId)
+        if (workspace === undefined) {
+          return jsonResponse(403, {
+            reason: 'workspace_not_found',
+            message: `this store holds no workspace named '${workspaceId}'`,
+          })
+        }
+      }
+      const listed: ImportList = {
+        imports:
+          workspaceId !== null && workspaceId !== ''
+            ? this.state.imports.filter((item) => item.workspace_id === workspaceId)
+            : this.state.imports,
+      }
       return jsonResponse(200, listed)
     }
 
@@ -1658,11 +1701,26 @@ export class FakeApi {
         })
       }
       const body = JSON.parse(init?.body as string) as ImportBody
+      if (body.workspace_id !== undefined && body.workspace_id !== null) {
+        const workspace = this.state.workspaces.find(
+          (item) => item.workspace_id === body.workspace_id,
+        )
+        if (workspace === undefined) {
+          return jsonResponse(403, {
+            reason: 'workspace_not_found',
+            message: `this store holds no workspace named '${body.workspace_id}'`,
+          })
+        }
+      }
+      const jobWorkspaceId = body.workspace_id ?? this.state.importContext.workspace_id
       const existing = this.state.imports.find(
-        (item) => item.filename === body.filename && item.state === 'succeeded',
+        (item) =>
+          item.filename === body.filename &&
+          item.state === 'succeeded' &&
+          item.workspace_id === jobWorkspaceId,
       )
       if (existing !== undefined) {
-        return jsonResponse(201, existing)
+        return jsonResponse(201, { ...existing, duplicate: true })
       }
       const index = this.state.imports.length + 1
       const suffix = index.toString(16).padStart(16, '0')
@@ -1699,7 +1757,7 @@ export class FakeApi {
         version_id: `ver-${suffix}`,
         filename: body.filename,
         project_name: projectName,
-        workspace_id: this.state.importContext.workspace_id,
+        workspace_id: jobWorkspaceId,
         workspace_path: this.state.importContext.workspace_path,
         source_root: this.state.importContext.source_root,
         target_name: targetName,

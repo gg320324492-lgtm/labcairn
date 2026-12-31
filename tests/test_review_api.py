@@ -36,26 +36,32 @@ from binding_support import (
     SECOND_PARAGRAPH_TEXT,
     SOURCE_KEY,
     BindingFixture,
+    allow_all,
     build_binding_fixture,
     feedback_id_of,
 )
 from docx_fixtures import Fixture, write_fixture
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from store_support import StoreEnv
 from store_support import env as _shared_env
 
 from labcairn.api.app import create_app
 from labcairn.application import review as review_application
 from labcairn.application.context import ApplicationContext
+from labcairn.application.papers import ProjectRequest, record_project
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
+from labcairn.application.tasks import create_task
+from labcairn.core.ids import SourceId
 from labcairn.db.materials import put_source
-from labcairn.db.models import EventRow, ModelSuggestionRunRow, PaperVersionRow
+from labcairn.db.models import ArtifactRow, EventRow, ModelSuggestionRunRow, PaperVersionRow
 from labcairn.material import ooxml
 from labcairn.material.ingest import ingest_bytes
 from labcairn.material.walk import _stable_source_id
 from labcairn.papers import feedback as feedback_module
 from labcairn.papers.binding import ReviewVerdict
 from labcairn.papers.feedback import record_feedback
+from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.policy import Permission, PermissionPolicy, Rule
 from labcairn.workspace.roots import Workspace
 
@@ -962,6 +968,143 @@ def test_apply_runs_the_stored_approved_set_and_binds_the_deliverables(
     unresolved_ids = {task["feedback_id"] for task in result["unresolved"]}
     assert feedback_id not in unresolved_ids
     assert len(unresolved_ids) >= 1
+
+
+def test_apply_and_export_bind_the_projects_own_task_not_the_selected_task(
+    env: StoreEnv,
+    client: tuple[TestClient, str],
+    fixture: BindingFixture,
+) -> None:
+    """Two tasks and two projects: the round's output belongs to its own task.
+
+    The service context is deliberately bound to the second project's task
+    while the first project is applied. The apply must resolve the first
+    project's own task from its material binding, write the dossier and
+    publications under that task's output area, and leave the second task's
+    output area without a dossier. Exporting the dossier through the same
+    mismatched context reads it from the project's task as well.
+    """
+    second_created = create_task(
+        store=env.store(),
+        policy=allow_all(),
+        workspace_root=fixture.workspace_root,
+        title="Second project task",
+        goal=TaskGoal(
+            objective="Hold the second project.",
+            success_criterion="The second project has its own task.",
+        ),
+        source_dirs=(fixture.source_dir,),
+        now=MOMENT,
+    )
+    bookkeeping = replace(fixture.context, workspace=second_created.workspace, policy=allow_all())
+    record_project(
+        bookkeeping,
+        ProjectRequest(
+            project_id="proj-second-binding",
+            workspace_id="ws-binding",
+            subject_pseudonym="subject-2",
+            consent_ref=None,
+        ),
+        now=MOMENT,
+    )
+    second_bytes = b"# Second project manuscript\n\nSecond paragraph.\n"
+    second_source = ingest_bytes(
+        second_bytes,
+        relative_path="materials/second.md",
+        display_name="second.md",
+        ingested_at=MOMENT,
+        source_id=_stable_source_id(ROOT_ID, "second.md"),
+    )
+    put_source(env.session, second_source.source)
+    env.session.commit()
+    env.store().bind_sources(
+        second_created.task.task_id,
+        (SourceId(second_source.source.source_id),),
+        occurred_at=MOMENT,
+    )
+    env.session.add(
+        PaperVersionRow(
+            version_id="ver-second-binding",
+            project_id="proj-second-binding",
+            source_id=str(second_source.source.source_id),
+            source_content_sha256=hashlib.sha256(second_bytes).hexdigest(),
+            version_label_raw="second.md",
+            stage_candidate="advisor_reviewed",
+            status="resolved",
+            created_at=MOMENT,
+        )
+    )
+    env.session.commit()
+
+    _record_comments(fixture)
+    wired, token = client
+    feedback_id = _feedback_id(fixture, "c-1")
+    _store_suggestion(wired, token, fixture, feedback_id, paragraph=1)
+    decision = wired.post(
+        "/review/decision",
+        json={
+            "project_id": fixture.project_id,
+            "feedback_id": feedback_id,
+            "verdict": ReviewVerdict.ACCEPTED.value,
+            "operator": "Dr. Chen",
+        },
+        headers=_headers(token),
+    )
+    assert decision.status_code == 200, decision.text
+    env.session.commit()
+
+    mismatched_workspace = Workspace.bind(
+        fixture.workspace_root,
+        task_id=second_created.task.task_id,
+        source_dirs=(fixture.source_dir,),
+    )
+    mismatched = replace(fixture.context, workspace=mismatched_workspace)
+    app = create_app(mismatched, event_source=_NoEvents())
+    with TestClient(app) as mismatched_client:
+        session = mismatched_client.get("/session")
+        assert session.status_code == 200
+        mismatched_token = str(session.json()["token"])
+        apply_response = mismatched_client.post(
+            "/review/apply",
+            json={
+                "project_id": fixture.project_id,
+                "input_version_id": fixture.version_id,
+                "source_root_id": fixture.source_root_id,
+                "source_key": fixture.source_key,
+                "output_label": "binding-sample-output.docx",
+                "window_end": _window().isoformat(),
+            },
+            headers=_headers(mismatched_token),
+        )
+        assert apply_response.status_code == 200, apply_response.text
+        result = apply_response.json()
+        assert result["project_id"] == fixture.project_id
+
+        export_response = mismatched_client.get(
+            "/review/deliverables",
+            params={
+                "project_id": fixture.project_id,
+                "dossier_artifact_id": result["dossier_artifact_id"],
+            },
+            headers=_headers(mismatched_token),
+        )
+        assert export_response.status_code == 200, export_response.text
+        assert export_response.json()["task_id"] == str(fixture.context.task_id)
+
+    env.session.expire_all()
+    own_output = fixture.workspace_root / "output" / str(fixture.context.task_id)
+    other_output = fixture.workspace_root / "output" / str(second_created.task.task_id)
+    own_dossiers = list(own_output.rglob("binding-dossier.json"))
+    assert len(own_dossiers) == 1
+    manifest = json.loads(own_dossiers[0].read_text(encoding="utf-8"))
+    assert manifest["task_id"] == str(fixture.context.task_id)
+    assert manifest["project_id"] == fixture.project_id
+    assert list(other_output.rglob("binding-dossier.json")) == []
+    artifact = env.session.scalar(
+        select(ArtifactRow).where(ArtifactRow.artifact_id == result["dossier_artifact_id"])
+    )
+    assert artifact is not None
+    assert artifact.task_id == str(fixture.context.task_id)
 
 
 def test_the_apply_output_version_is_readable_through_the_review_read(

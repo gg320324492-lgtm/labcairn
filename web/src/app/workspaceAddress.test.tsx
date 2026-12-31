@@ -142,6 +142,55 @@ describe('the workspace in the address', () => {
     })
   })
 
+  it('imports into the workspace the address names, end to end', async () => {
+    twoWorkspaces()
+    window.history.replaceState(null, '', '#/import?workspace=ws-second')
+    render(<App />)
+    await waitFor(() => {
+      expect(
+        fake.requests.some((request) => {
+          const path = request.url.replace(/^\/api/, '')
+          if (!path.startsWith('/imports/context?')) return false
+          return new URLSearchParams(path.split('?')[1] ?? '').get('workspace_id') === 'ws-second'
+        }),
+      ).toBe(true)
+    })
+
+    const input = screen.getByLabelText(TEXT.import.choose)
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(['# Synthetic\n\nParagraph one.\n'], 'synthetic.md', {
+            type: 'text/markdown',
+          }),
+        ],
+      },
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: TEXT.import.start })).toBeEnabled()
+    })
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobSucceeded('synthetic'))).toBeInTheDocument()
+    const post = fake.requests.find(
+      (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+    )
+    expect(JSON.parse(post?.body ?? '{}')).toMatchObject({ workspace_id: 'ws-second' })
+    expect(fake.state.imports[0]?.workspace_id).toBe('ws-second')
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.openReview }))
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/review?workspace=ws-second')
+    })
+    const selection = fake.requests.find(
+      (request) =>
+        request.method === 'POST' && request.url.replace(/^\/api/, '') === '/task/select',
+    )
+    expect(JSON.parse(selection?.body ?? '{}')).toEqual({
+      task_id: fake.state.imports[0]?.task_id,
+      workspace_id: 'ws-second',
+    })
+  })
+
   it('lands on the organization’s default when the address names no listed workspace', async () => {
     twoWorkspaces()
     window.history.replaceState(null, '', '#/?workspace=ws-ghost')

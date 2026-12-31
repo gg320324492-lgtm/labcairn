@@ -36,7 +36,7 @@ from labcairn.application.context import ApplicationContext
 from labcairn.application.imports import IMPORT_STEPS
 from labcairn.application.tasks import create_task
 from labcairn.application.titles import TITLE_FROM_CONTENT
-from labcairn.db.models import PaperVersionRow, TaskRow
+from labcairn.db.models import PaperVersionRow, TaskRow, WorkspaceRow
 from labcairn.runtime.lifecycle import TaskGoal
 from labcairn.security.approval import ApprovalLedger
 from labcairn.security.capabilities import CapabilityId
@@ -699,6 +699,154 @@ def test_cli_import_refuses_a_wholly_unreadable_docx(
     job = json.loads(jobs[0].read_text(encoding="utf-8"))
     assert job["state"] == "failed"
     assert job["target_name"] == "not_a_docx_v2.docx"
+
+
+def test_import_honors_the_workspace_it_names_and_binds_the_project_task(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """The workspace named by the import is the workspace the import is about.
+
+    The preview, the job, the project card and the workspace row all name the
+    requested workspace; the row's current task follows each imported project,
+    and the card carries the project's own task so opening it cannot select
+    another project's task.
+    """
+    context = _make_context(env, workspace_root)
+    audit = ensure_workspace(env.session, "audit-second", root_dir="workspaces/audit-second")
+    assert audit is not None
+    env.session.commit()
+    first_bytes = b"# First audit paper\n\nFirst paragraph.\n"
+    second_bytes = b"# Second audit paper\n\nSecond paragraph.\n"
+    with TestClient(create_app(context)) as client:
+        headers = _auth(client)
+        preview = client.get(
+            "/imports/context",
+            params={"filename": "first.md", "workspace_id": "audit-second"},
+        )
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["workspace_id"] == "audit-second"
+        assert preview.json()["workspace_ready"] is True
+        assert preview.json()["target_path"].endswith("first.md")
+
+        first = client.post(
+            "/imports",
+            json=_payload("first.md", first_bytes, workspace_id="audit-second"),
+            headers=headers,
+        )
+        assert first.status_code == 201, first.text
+        job = first.json()
+        assert job["state"] == "succeeded", job
+        assert job["workspace_id"] == "audit-second"
+
+        cards = client.get("/projects/cards").json()
+        by_id = {card["project_id"]: card for card in cards}
+        assert by_id[job["project_id"]]["workspace_id"] == "audit-second"
+        assert by_id[job["project_id"]]["task_id"] == job["task_id"]
+
+        listed = client.get("/imports", params={"workspace_id": "audit-second"}).json()
+        assert [item["import_id"] for item in listed["imports"]] == [job["import_id"]]
+        default_listed = client.get("/imports", params={"workspace_id": "default"}).json()
+        assert job["import_id"] not in {item["import_id"] for item in default_listed["imports"]}
+
+        missing_context = client.get(
+            "/imports/context", params={"filename": "x.md", "workspace_id": "no-such"}
+        )
+        assert missing_context.status_code == 403
+        assert missing_context.json()["reason"] == "workspace_not_found"
+        missing_import = client.post(
+            "/imports",
+            json=_payload("x.md", b"# X\n\nY.\n", workspace_id="no-such"),
+            headers=headers,
+        )
+        assert missing_import.status_code == 403
+        assert missing_import.json()["reason"] == "workspace_not_found"
+
+        second = client.post(
+            "/imports",
+            json=_payload("second.md", second_bytes, workspace_id="audit-second"),
+            headers=headers,
+        )
+        assert second.status_code == 201, second.text
+        second_job = second.json()
+        assert second_job["state"] == "succeeded", second_job
+        assert second_job["workspace_id"] == "audit-second"
+        cards = client.get("/projects/cards").json()
+        by_id = {card["project_id"]: card for card in cards}
+        assert by_id[job["project_id"]]["task_id"] == job["task_id"]
+        assert by_id[second_job["project_id"]]["task_id"] == second_job["task_id"]
+        assert by_id[job["project_id"]]["task_id"] != by_id[second_job["project_id"]]["task_id"]
+
+    env.session.expire_all()
+    rows = {row.workspace_id: row for row in env.session.scalars(select(WorkspaceRow)).all()}
+    assert rows["audit-second"].current_task_id == second_job["task_id"]
+    assert rows["default"].current_task_id is None
+    env.session.commit()
+
+
+def test_a_repeated_same_bytes_import_names_the_existing_project(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """Same bytes are one import, and the response says so plainly.
+
+    The repeated request keeps the same import, project, version and task
+    ids and does not create a second project or version. The job says it
+    matched the existing project, and the preview names that project before
+    the upload.
+    """
+    context = _make_context(env, workspace_root)
+    content = b"# Duplicate check\n\nSame bytes.\n"
+    digest = hashlib.sha256(content).hexdigest()
+    with TestClient(create_app(context)) as client:
+        headers = _auth(client)
+        first = client.post(
+            "/imports",
+            json=_payload("original.md", content, project_name="Original project"),
+            headers=headers,
+        )
+        assert first.status_code == 201, first.text
+        original = first.json()
+        assert original["state"] == "succeeded", original
+        assert original["duplicate"] is False
+
+        preview = client.get(
+            "/imports/context",
+            params={
+                "filename": "renamed.md",
+                "content_sha256": digest,
+                "workspace_id": "default",
+            },
+        )
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["duplicate"] is True
+        assert preview.json()["duplicate_project_name"] == "Original project"
+        assert preview.json()["project_name"] == "Original project"
+
+        second = client.post(
+            "/imports",
+            json=_payload("renamed.md", content, project_name="Another name"),
+            headers=headers,
+        )
+        assert second.status_code == 201, second.text
+        repeated = second.json()
+        assert repeated["duplicate"] is True
+        assert repeated["state"] == "succeeded"
+        assert repeated["import_id"] == original["import_id"]
+        assert repeated["project_id"] == original["project_id"]
+        assert repeated["version_id"] == original["version_id"]
+        assert repeated["task_id"] == original["task_id"]
+        assert repeated["project_name"] == "Original project"
+        cards = [
+            card
+            for card in client.get("/projects/cards").json()
+            if card["project_id"] == original["project_id"]
+        ]
+        assert len(cards) == 1
+        assert cards[0]["subject_pseudonym"] == "Original project"
+
+    env.session.expire_all()
+    assert env.session.scalar(select(func.count()).select_from(TaskRow)) == 2
+    assert env.session.scalar(select(func.count()).select_from(PaperVersionRow)) == 1
+    env.session.commit()
 
 
 def test_hosted_import_writes_only_the_organizations_workspace(
