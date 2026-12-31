@@ -87,6 +87,17 @@ describe('the home rail and home narrow layout', () => {
     expect(rule(home, '.home-top__menu')).toMatch(/display:\s*none/)
   })
 
+  it('wraps the composer controls inside the narrow home instead of overflowing', () => {
+    const skills = sheet('views/skills.css')
+    const narrow = mediaBody(skills, /max-width\s*:\s*45rem/)
+    const row = rule(narrow, '.skills-composer__row')
+    expect(row).toMatch(/flex-wrap:\s*wrap/)
+    expect(row).toMatch(/justify-content:\s*flex-end/)
+    expect(rule(narrow, '.skills-composer__style')).toMatch(/min-width:\s*0/)
+    expect(rule(narrow, '.skills-composer__style .skills-chip')).toMatch(/max-width:\s*100%/)
+    expect(rule(skills, '.skills-composer__row')).not.toMatch(/flex-wrap:\s*wrap/)
+  })
+
   it('keeps the home account strip and scrim styled', () => {
     const top = rule(home, '.home-top')
     expect(top).toMatch(/justify-content:\s*space-between/)
@@ -111,6 +122,7 @@ describe('the review desk narrow layout', () => {
     const narrow = mediaBody(desk, /max-width\s*:\s*45rem/)
     const layout = rule(narrow, '.review-desk')
     expect(layout).toMatch(/display:\s*flex/)
+    expect(layout).toMatch(/flex:\s*0 0 auto/)
     expect(layout).toMatch(/flex-direction:\s*column/)
     expect(layout).toMatch(/height:\s*auto/)
     expect(layout).not.toMatch(/grid-template-columns/)
@@ -118,6 +130,25 @@ describe('the review desk narrow layout', () => {
     expect(rule(narrow, '.review-desk__verdict,\n  .review-desk__verdict-link')).toMatch(
       /white-space:\s*nowrap/,
     )
+  })
+
+  it('lets the stacked columns grow with their content instead of covering the next column', () => {
+    const narrow = mediaBody(desk, /max-width\s*:\s*45rem/)
+    const columns = rule(
+      narrow,
+      '.review-desk__left,\n  .review-desk__manuscript,\n  .review-desk__decision',
+    )
+    expect(columns).toMatch(/flex:\s*0 0 auto/)
+    expect(columns).toMatch(/height:\s*auto/)
+    expect(columns).toMatch(/min-height:\s*auto/)
+    expect(columns).toMatch(/min-width:\s*0/)
+    const inner = rule(narrow, '.review-desk__pane,\n  .review-desk__decision-body')
+    expect(inner).toMatch(/flex:\s*0 0 auto/)
+    expect(inner).toMatch(/height:\s*auto/)
+    expect(inner).toMatch(/min-height:\s*auto/)
+    expect(inner).toMatch(/overflow-y:\s*visible/)
+    expect(rule(desk, '.review-desk__pane')).toMatch(/overflow-y:\s*auto/)
+    expect(desk).toMatch(/\.review-desk__decision-body\s*\{[^}]*overflow-y:\s*auto/)
   })
 })
 
