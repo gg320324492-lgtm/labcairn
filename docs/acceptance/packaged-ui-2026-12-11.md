@@ -23,6 +23,7 @@ repo$ node shell/scripts/require-package-inputs.mjs           exit 0
 shell$ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/packaged-ui-20261211 \
        pnpm exec electron-builder --win                       exit 0
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 Measured products:
 
@@ -75,6 +76,7 @@ workspace, not at the live pilot store:
 cp -a E:/labcairn-local/tmp/skills-e2e E:/labcairn-local/tmp/packaged-walk-20261211
 # PRAGMA integrity_check = ok
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 Two conditions were needed before the delivery flow would run, and both are
 properties of the scratch workspace rather than of the package:
@@ -102,6 +104,7 @@ LABCAIRN_SHELL_WORKSPACE=E:/labcairn-local/tmp/packaged-walk-20261211/ws \
   "E:/labcairn-local/install/packaged-ui-20261211/LabCairn.exe" \
   --remote-debugging-port=9444
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 The shell printed `refused argv --remote-debugging-port=9444` — the argv
 classifier refuses the switch and Chromium opens the port anyway, exactly as

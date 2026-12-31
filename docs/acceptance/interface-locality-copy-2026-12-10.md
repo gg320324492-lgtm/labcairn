@@ -99,6 +99,7 @@ the built bundle.
 The mutation run: 5 of 5 killed, each file restored byte for byte
 afterwards. The script is outside the repository at
 `E:/labcairn-local/tmp/copy-cleanup-mutation/mutate.py`.
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 **The existing witnesses.** The whole web suite: 54 files, 618 tests, all
 passing on the development machine (not a runner). `pnpm typecheck`,

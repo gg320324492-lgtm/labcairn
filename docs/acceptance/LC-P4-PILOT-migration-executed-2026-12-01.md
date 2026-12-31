@@ -94,6 +94,7 @@ sha256 4b0a9cd7eee0…
 E:\labcairn-local\tmp\purge-send\LC-P4-PILOT-history-exposure-and-name-watcher-2026-11-27-block2-66523b6962b7.md
 sha256 66523b6962b7…
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 **Send those two files, not a retyped copy** — the check vouched for those
 bytes, and a different file is a different request ✓

@@ -137,6 +137,7 @@ repo$ node shell/scripts/build-backend-freeze.mjs       exit 0 (154.7 s)
 shell$ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/packaged-ui-20261214 \
        pnpm exec electron-builder --win                 exit 0
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 | what | value |
 |---|---|
@@ -270,6 +271,7 @@ says.
 `E:/labcairn-local/tmp/verify-20261214` and
 `E:/labcairn-local/acceptance-shots-20261214` are outside the repository and
 enter the external-path ledger with this record.
+Note: `E:/labcairn-local/dist/packaged-ui-20261214` was removed in the owner-approved 2026-12-31 cleanup.
 
 ## 9. Fix note: the connected strip is hidden now (2026-12-14)
 

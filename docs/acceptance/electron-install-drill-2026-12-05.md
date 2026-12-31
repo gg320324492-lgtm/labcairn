@@ -108,6 +108,7 @@ The caller names it, outside the checkout:
 ```
 LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/native-surface-20261205
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 Created empty before the build. `electron-builder.yml`'s `directories.output`
 reads this variable, so no packaging product lands in the tracked tree.
@@ -118,6 +119,7 @@ reads this variable, so no packaging product lands in the tracked tree.
 shell$ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/native-surface-20261205 \
        pnpm exec electron-builder --win
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 Exit **0**. The `beforeBuild` guard (`scripts/require-package-inputs.mjs`)
 accepted both inputs (steps 1–2 above). Products, printed by the tool and
@@ -125,7 +127,7 @@ measured afterwards:
 
 | what | value |
 |---|---|
-| installer | `E:/labcairn-local/dist/native-surface-20261205/LabCairn Setup 0.1.0.exe` |
+| installer | `E:/labcairn-local/dist/native-surface-20261205/LabCairn Setup 0.1.0.exe` (removed in the owner-approved 2026-12-31 cleanup) |
 | installer bytes | 233,658,482 |
 | installer sha256 | `a021ca3957828af24191ab3f94e14cd05f029feb071a1ff47d8438a550e0a6a6` |
 | `win-unpacked` bytes | 609,867,082 |

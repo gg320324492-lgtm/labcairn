@@ -14,8 +14,9 @@ first paint, and is the menu still only window commands?
 
 ## How it was measured
 
-A harness outside the checkout (`E:\labcairn-local\tmp\theme-measure-2026-12-06`)
-launched Electron with the shell's real `src/preload.cjs` and imported the real
+A harness outside the checkout (`E:\labcairn-local\tmp\theme-measure-2026-12-06`,
+removed in the owner-approved 2026-12-31 cleanup) launched Electron with the
+shell's real `src/preload.cjs` and imported the real
 `themeOf` / `attachThemeSync` / `windowBackgroundFor` from `src/theme.mjs`. It
 mirrored `main.mjs`'s two publications — the immediate one from
 `attachThemeSync` (`shell/src/main.mjs:248` — `  state.detachTheme =

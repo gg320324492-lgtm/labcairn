@@ -114,7 +114,8 @@ sha256 `a3bd36bc5fe9cb13f61fa8003d4c0f517a1bf6b39e11d07c3a94bfb724a3fba3`)
 was installed silently into its own directory (3,082 files), launched on the
 walk workspace copy, the round applied from the interface, and the four
 export controls clicked with the same Blob-capturing probe the 2026-12-09
-re-test used. The four download names:
+re-test used. The installer path was removed in the owner-approved 2026-12-31 cleanup.
+The four download names:
 
 | kind | download name | bytes | sha256 |
 |---|---|---:|---|

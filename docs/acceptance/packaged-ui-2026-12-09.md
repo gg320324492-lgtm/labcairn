@@ -18,6 +18,7 @@ repo$ node shell/scripts/require-package-inputs.mjs          # exits 0
 shell$ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/packaged-ui-20261209 \
        pnpm exec electron-builder --win
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 PyInstaller was installed into the project venv for the freeze
 (`uv pip install --python .venv/Scripts/python.exe pyinstaller`, 6.22.3).
@@ -90,7 +91,7 @@ Re-read twice:
 | read | note |
 |---|---|
 | the tree's bundle served by the service on the walk workspace, `#/apply` | the round (`proj-agent-trial-2026-12-09 / ver-g1fix-walk2-2026-12-09`), the sample round (`proj-lc-p4-cap / ver-baseline-04`), **"exports are requested for this round's address"** |
-| the packaged app, rebuilt and installed from `E:/labcairn-local/dist/packaged-ui-20261209b` (354,706,638 B, sha256 `16f74153d7f2175dc1f04d7fcc03c00c3362eb5c1952d4d0262c457b1f974298`; **3,082 files**) | the same sentence, verbatim; graceful quit leaves 0 processes and the service port closed |
+| the packaged app, rebuilt and installed from `E:/labcairn-local/dist/packaged-ui-20261209b` (354,706,638 B, sha256 `16f74153d7f2175dc1f04d7fcc03c00c3362eb5c1952d4d0262c457b1f974298`; **3,082 files**) | the same sentence, verbatim; graceful quit leaves 0 processes and the service port closed (removed in the owner-approved 2026-12-31 cleanup) |
 
 The rebuilt installation is left installed at
 `E:/labcairn-local/install/packaged-ui-20261209b` — **not on disk** after the

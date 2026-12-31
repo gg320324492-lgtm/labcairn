@@ -46,6 +46,7 @@ material and no real model request:
 labcairn -w E:/labcairn-local/tmp/p4-recheck-2026-12-06/fixture-workspace init
 labcairn -w E:/labcairn-local/tmp/p4-recheck-2026-12-06/fixture-workspace task create \
   --title "Recheck fixture" --objective "..." --criterion "..."
+# Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 # 2. the local service, loopback only, on its own port
 labcairn -w <workspace> serve --host 127.0.0.1 --port 51050

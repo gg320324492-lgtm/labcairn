@@ -1,6 +1,6 @@
 {
   "schema": "labcairn-external-path-ledger/v1",
-  "read_at": "2026-12-16",
+  "read_at": "2026-12-31",
   "root": "E:/labcairn-local",
   "what_this_is": "Every path under E:/labcairn-local that a tracked file names, and what each one is expected to be: present, renamed (with the path that replaced it), or absent. Each entry also says, on its presence axis, whether the disk is a witness for it at all: a by-disk path is judged by the disk, while a path the project's own conventions create is judged by the ledger, so following CLAUDE.md cannot turn the tree red. The rule it encodes: a rename is not a defect, a bare pointer to the old name is. The half that needs the packs runs on a development machine; the half that only needs the tree runs in CI.",
   "apparatus": [
@@ -1535,181 +1535,224 @@
       "announcements": [],
       "sites": [
         "docs/acceptance/edge-items-closeout-2026-12-25.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/ui-rewalk-edge-items-2026-12-24.md",
         "docs/releases/phase-4-baseline-record-2026-12-06.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/native-surface-20261205",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
         "docs/acceptance/electron-install-drill-2026-12-05.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/releases/phase-4-baseline-record-2026-12-06.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/native-surface-20261205/LabCairn Setup 0.1.0.exe",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/electron-install-drill-2026-12-05.md"
+        "docs/acceptance/electron-install-drill-2026-12-05.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261208",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-08.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261208/LabCairn Setup 0.1.0.exe",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-08.md",
         "docs/handoff/CURRENT.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261209",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-09.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261209b",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-09.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261209c",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-export-filenames-2026-12-09.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261211",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-11.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261212",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-12.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/packaged-ui-20261214",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
         "docs/acceptance/installer-signing-2026-12-16.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/real-window-2026-12-14.md",
         "docs/acceptance/ui-rewalk-edge-items-2026-12-24.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/v0.1.0",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
         "docs/acceptance/LC-P3-05-v010-install-drill-2026-11-25.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/releases/phase-4-baseline-record-2026-12-06.md",
         "docs/releases/v0.1.0-artifact.json"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/v0.1.0-aligned",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/releases/phase-4-baseline-record-2026-12-06.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/v0.1.0/win-unpacked/resources/backend/labcairn",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/LC-P3-05-v010-install-drill-2026-11-25.md"
+        "docs/acceptance/LC-P3-05-v010-install-drill-2026-11-25.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/dist/v0.1.0/win-unpacked/resources/backend/labcairn/migrations/versions",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/releases/phase-4-baseline-record-2026-12-06.md"
       ]
     },
@@ -3593,6 +3636,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md",
         "docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md",
         "docs/acceptance/LC-P4-PILOT-trial-kit-annotated-2026-12-30.md"
       ]
@@ -3606,6 +3650,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md",
         "docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md"
       ]
     },
@@ -3618,6 +3663,7 @@
       "note": "named by a record and found on disk when the ledger was built",
       "announcements": [],
       "sites": [
+        "docs/acceptance/LC-P4-PILOT-fifth-opinion-retry-2026-12-30.md",
         "docs/acceptance/LC-P4-PILOT-model-authorisation-renewal-2026-12-30.md"
       ]
     },
@@ -4627,6 +4673,7 @@
         "docs/acceptance/edge-items-closeout-2026-12-25.md",
         "docs/acceptance/history-rewrite-witness-runs-2026-11-30.md",
         "docs/acceptance/home-workbench-backend-2026-12-10.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/p1-revision-trial-protocol-2026-12-18.md",
         "docs/acceptance/p2-rule-reuse-ablation-protocol-2026-12-22.md",
         "docs/acceptance/skill-curation-compare-and-record-checker-2026-12-15.md",
@@ -4743,26 +4790,32 @@
     },
     {
       "path": "E:/labcairn-local/tmp/agent-trial-2026-12-09/cdp.mjs",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/LC-P4-PILOT-g1-agent-trial-2026-12-09.md"
+        "docs/acceptance/LC-P4-PILOT-g1-agent-trial-2026-12-09.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/agent-trial-2026-12-09/edge-profile",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/LC-P4-PILOT-g1-agent-trial-2026-12-09.md"
+        "docs/acceptance/LC-P4-PILOT-g1-agent-trial-2026-12-09.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
@@ -4887,61 +4940,76 @@
     },
     {
       "path": "E:/labcairn-local/tmp/bt-runbook-w10",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md"
+        "docs/acceptance/LC-P4-PILOT-runbook-approval-ids-2026-12-02.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/copy-cleanup-mutation/mutate.py",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/interface-locality-copy-2026-12-10.md"
+        "docs/acceptance/interface-locality-copy-2026-12-10.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/delivery-compare/before-light.jpg",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/delivery-center-rebuild-2026-12-12.md"
+        "docs/acceptance/delivery-center-rebuild-2026-12-12.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/design-measure",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/web-design-system-2026-12-02.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/design-measure/scale_picker.py",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/web-design-system-2026-12-02.md"
       ]
     },
@@ -4971,14 +5039,17 @@
     },
     {
       "path": "E:/labcairn-local/tmp/g5_e2e.py",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md"
+        "docs/acceptance/hosted-deployment-g5-closed-2026-12-17.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
@@ -5115,13 +5186,16 @@
     },
     {
       "path": "E:/labcairn-local/tmp/lc-5-4-audit/audit.py",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/skill-acceptance-5-4-2026-12-14.md"
       ]
     },
@@ -5649,39 +5723,48 @@
     },
     {
       "path": "E:/labcairn-local/tmp/p4-recheck-2026-12-06/fixture-workspace",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
         "docs/acceptance/P4-G1-G4-capability-recheck-2026-12-06.md",
-        "docs/acceptance/P4-G1-G4-system-capability-recheck-2026-12-06.json"
+        "docs/acceptance/P4-G1-G4-system-capability-recheck-2026-12-06.json",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/packaged-walk-20261211",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-11.md",
         "docs/acceptance/packaged-ui-2026-12-12.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/packaged-walk-20261211/ws",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/packaged-ui-2026-12-11.md"
       ]
     },
@@ -5788,26 +5871,32 @@
     },
     {
       "path": "E:/labcairn-local/tmp/purge-send/LC-P4-PILOT-history-exposure-and-name-watcher-2026-11-27-block1-4b0a9cd7eee0.md",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md"
+        "docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
       "path": "E:/labcairn-local/tmp/purge-send/LC-P4-PILOT-history-exposure-and-name-watcher-2026-11-27-block2-66523b6962b7.md",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md"
+        "docs/acceptance/LC-P4-PILOT-migration-executed-2026-12-01.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
@@ -6220,14 +6309,17 @@
     },
     {
       "path": "E:/labcairn-local/tmp/rehearsal-2026-11-29/temp",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
-        "docs/acceptance/LC-P4-PILOT-migration-rehearsal-2026-11-29.md"
+        "docs/acceptance/LC-P4-PILOT-migration-rehearsal-2026-11-29.md",
+        "docs/acceptance/local-cleanup-2026-12-31.md"
       ]
     },
     {
@@ -6317,13 +6409,16 @@
     },
     {
       "path": "E:/labcairn-local/tmp/theme-measure-2026-12-06",
-      "expectation": "present",
+      "expectation": "absent",
       "kind": "material",
       "presence": "by-disk",
       "replacement": null,
-      "note": "named by a record and found on disk when the ledger was built",
-      "announcements": [],
+      "note": "named by a record; removed in the owner-approved 2026-12-31 cleanup",
+      "announcements": [
+        "removed in the owner-approved 2026-12-31 cleanup"
+      ],
       "sites": [
+        "docs/acceptance/local-cleanup-2026-12-31.md",
         "docs/acceptance/shell-theme-publishing-2026-12-06.md"
       ]
     },

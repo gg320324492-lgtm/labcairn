@@ -335,6 +335,7 @@ uv run pytest tests/test_pilot_runbook.py -q \
     --basetemp=E:/labcairn-local/tmp/bt-runbook-w10
 # 45 passed
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 The neighbouring document witnesses, and the harness that files the test
 files:

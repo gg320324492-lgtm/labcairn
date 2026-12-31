@@ -31,6 +31,7 @@ repo$ node shell/scripts/require-package-inputs.mjs            exit 0
 shell$ LABCAIRN_SHELL_DIST_DIR=E:/labcairn-local/dist/packaged-ui-20261212 \
        pnpm exec electron-builder --win                        exit 0
 ```
+Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 The web, shell and freeze build products and the installer:
 
@@ -103,6 +104,7 @@ workspace, never the live store:
 ```
 cp -a E:/labcairn-local/tmp/packaged-walk-20261211 E:/labcairn-local/tmp/packaged-walk-20261212
 # PRAGMA integrity_check = ok
+# Note: this path was removed in the owner-approved 2026-12-31 cleanup.
 
 LABCAIRN_SHELL_WORKSPACE=E:/labcairn-local/tmp/packaged-walk-20261212/ws \
   "E:/labcairn-local/install/packaged-ui-20261211/LabCairn.exe" \

@@ -61,9 +61,9 @@ stat -c '%n %s' "p307-nsis-arms/dist/LabCairn Setup 0.0.1.exe" \
 | 0.0.1 | `LabCairn Setup 0.0.1.exe` | `79b7f0bd21b741243dfd59f86419ccacabd279a0c943b0ac55213c1654764ed3` | 234,466,054 | `E:\labcairn-local\p308-trial-run\installer\` (byte-identical copy in `build-dist\`, same digest re-measured) |
 | 0.0.2 | `LabCairn Setup 0.0.2.exe` | `8d38177b5638e7b85f7b505438ab3321586c4320f21258f0b3da5275785cbda1` | 354,088,311 | `E:\labcairn-local\p307-nsis-arms\dist-0.0.2\` and `E:\labcairn-local\p308-trial-run\installer\` (same digest at both paths) |
 | 0.0.3 (baseline lineage) | `LabCairn Setup 0.0.3.exe` | `681607c7de0a2963016ff461e8999cef4fda369fa27b896475b70f6466874588` | 354,088,228 | `E:\labcairn-local\p308-trial-run\installer-0.0.3\` |
-| 0.0.3 (v0.1.0 tree, name not aligned) | `LabCairn Setup 0.0.3.exe` | `32bca39169e5c21b90c982edd7ad38a7c9be1a68b5961e8383e46ec14ec4a85c` | 354,229,356 | `E:\labcairn-local\dist\v0.1.0\` |
-| 0.1.0 (version-aligned) | `LabCairn Setup 0.1.0.exe` | `dc29e794e40c06cfe3b41acf16696699bcf1c6d69de86941b0b15fd31e284a7c` | 354,236,364 | `E:\labcairn-local\dist\v0.1.0-aligned\` |
-| 0.1.0 (native-surface, 2026-12-05) | `LabCairn Setup 0.1.0.exe` | `a021ca3957828af24191ab3f94e14cd05f029feb071a1ff47d8438a550e0a6a6` | 233,658,482 | `E:\labcairn-local\dist\native-surface-20261205\` |
+| 0.0.3 (v0.1.0 tree, name not aligned) | `LabCairn Setup 0.0.3.exe` | `32bca39169e5c21b90c982edd7ad38a7c9be1a68b5961e8383e46ec14ec4a85c` | 354,229,356 | `E:\labcairn-local\dist\v0.1.0\` (removed in the owner-approved 2026-12-31 cleanup) |
+| 0.1.0 (version-aligned) | `LabCairn Setup 0.1.0.exe` | `dc29e794e40c06cfe3b41acf16696699bcf1c6d69de86941b0b15fd31e284a7c` | 354,236,364 | `E:\labcairn-local\dist\v0.1.0-aligned\` (removed in the owner-approved 2026-12-31 cleanup) |
+| 0.1.0 (native-surface, 2026-12-05) | `LabCairn Setup 0.1.0.exe` | `a021ca3957828af24191ab3f94e14cd05f029feb071a1ff47d8438a550e0a6a6` | 233,658,482 | `E:\labcairn-local\dist\native-surface-20261205\` (removed in the owner-approved 2026-12-31 cleanup) |
 
 All seven are unsigned NSIS per-user installers; none carries a code
 signing certificate. The two 0.0.3 rows and the two 0.1.0 rows are
@@ -193,7 +193,7 @@ This is the lineage `LC-P4-G0-baseline-freeze.md` §3 freezes as
   `docs/handoff/CURRENT.md` describes it as "a real Windows installer
   built and measured from the merged tree … with the frozen backend and
   the copy the installer carries measuring the same tree digest". No
-  commit is named, so the field stays open.
+  commit is named, so the field stays open. This path was removed in the owner-approved 2026-12-31 cleanup.
 - **Installer identity:** sha256 `32bca39169e5c21b90c982edd7ad38a7c9be1a68b5961e8383e46ec14ec4a85c`,
   354,229,356 B (measured 2026-12-06, §1). Unsigned.
 - **Data and API compatibility:** packaged migration chain head
