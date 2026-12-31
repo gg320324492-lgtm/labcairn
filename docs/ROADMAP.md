@@ -330,6 +330,46 @@ by the owner's decision; it was not done (no offsite endpoint or credentials
 were provided and no backup was performed), and this handoff does not claim
 one.
 
+**Update, 2026-12-31 (through PR #409, `570825e5`).** PR #404 (`837b7dc3`)
+brought the handoff and this roadmap through PR #403. PR #405 (`e4f03b8a`)
+recorded the owner notes: human runbook steps 4, 5 and 12 were marked
+complete by the owner with no advisor or participant evidence claimed, and
+G3 offsite backup is no longer a pending item or goal and was not done.
+PR #406 (`0bef3a34`) recorded the 2026-12-31 hosted backup read-only
+re-check
+([`hosted-backup-recheck-2026-12-31.md`](acceptance/hosted-backup-recheck-2026-12-31.md)):
+the backup timer is enabled and active, the latest run succeeded at
+2026-12-31 00:02:42 CST, the 2026-12-29 rsync no-space failure was followed
+by a successful rerun, the backup script hash is now `536f9f90...` with
+`KEEP=3` snapshots rather than 30 days, three daily snapshots dated
+2026-12-29/30/31 are 1.8G each, the restore drill reported `ok` with 0
+foreign-key rows and 89 tables on all three databases, no offsite copy
+exists, and the ECS storage readings are recorded. PR #407 (`53c16be8`)
+fixed the import preview context race (Card Z): the project name is set
+immediately to the file stem, an asynchronous context answer never
+overwrites a user-typed name, and stale responses are ignored;
+`ImportView.test.tsx` and `importHomeRefresh.test.tsx` await the context
+request deterministically, a regression test was added, and repeated runs
+passed 10/10 iterations. PR #408 (`b3461a3f`) recorded the owner-approved
+local cleanup
+([`local-cleanup-2026-12-31.md`](acceptance/local-cleanup-2026-12-31.md))
+and updated the external-path ledger: 30 deleted paths were marked absent
+with the announcement `removed in the owner-approved 2026-12-31 cleanup`
+and notes were added to every naming block; freed 38.2 GB (caches 6.10 GiB,
+old tmp entries 18.95 GB, old dist builds 12.75 GB), keeping the materials
+library, pilot kits, secrets, backups, `free-1`, recent tmp and
+`packaged-ui-20261226`. PR #409 (`570825e5`) recorded the owner-approved
+ECS cleanup
+([`hosted-cleanup-2026-12-31.md`](acceptance/hosted-cleanup-2026-12-31.md)):
+19 old releases, `/tmp/materials.tar.gz`, `/root/.cache` and the journal
+vacuum were removed, 12.44 GiB was freed, `/` moved from 31G/82% to
+18G/48%, backups stayed unchanged at 5.5G/59%, and the service was active
+with `/health` 200 after cleanup. The independent test window FREE-1's 18
+findings are all fixed and retested; no further findings remain besides the
+documented non-blocking 700px-expanded 2px left-list overflow. Current
+`main` is `570825e5`; tag `v0.2.0` remains at `1cd3daef`; the hosted live
+release is `03da0c1d`.
+
 **Evidence boundary.** A browser-page screenshot or a passing vitest suite is evidence that Web components work; it is not evidence that the desktop application is usable. Future UI demonstrations must name the layer they show: Vite page, live service page, or packaged Electron executable. The owner's acceptance criterion is the packaged application with a complete UI operating on real, authorised, desensitised material.
 
 **Language of the interface (owner's ruling, 2026-12-05).** The software's user interface is **Chinese-primary**: everything the user reads in the application — labels, navigation, buttons, status and error messages, panel titles, workspace display text — is Chinese, with English as an optional secondary layer added later. The repository side is unchanged: code, identifiers, docstrings, comments, commit messages, test names, record files and documents remain in English per `CLAUDE.md`. The two rulings govern different surfaces and do not conflict.
