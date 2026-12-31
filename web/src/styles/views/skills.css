@@ -845,9 +845,26 @@ button.skills-chip:focus-visible,
   left: 0;
 }
 
-/* On a narrow window the popover takes the window's width instead of the
-   chip's edge, and scrolls inside its own box. */
+/* On a narrow window the composer row wraps instead of pushing the send
+   button past the viewport, and the popover takes the window's width instead
+   of the chip's edge, scrolling inside its own box. */
 @media (max-width: 45rem) {
+  .skills-composer__row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .skills-composer__style {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .skills-composer__style .skills-chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .skills-popover,
   .skills-popover[data-placement='end'],
   .skills-popover[data-placement='start'] {
