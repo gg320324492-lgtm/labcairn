@@ -1330,12 +1330,14 @@ export class FakeApi {
       version_id: FIXTURE_INPUT_VERSION_ID,
       created_at: '2026-11-23T08:00:00+00:00',
       skill_id: null,
+      task_id: TASK_ID,
     },
     {
       project_id: SECOND_PROJECT_ID,
       version_id: 'ver-second-02',
       created_at: '2026-11-20T08:00:00+00:00',
       skill_id: null,
+      task_id: TASK_ID,
     },
   ]
 
@@ -1354,6 +1356,7 @@ export class FakeApi {
     source_key: 'round-material.docx',
     applied: false,
     skill_id: null,
+    task_id: TASK_ID,
   }
 
   /** The opinions the round answers with, each carrying its standing verdict. */
@@ -2447,13 +2450,23 @@ export class FakeApi {
         const projectId = query.get('project_id')
         const versionId = query.get('version_id')
         if (projectId === null || versionId === null) {
-          return jsonResponse(200, this.reviewCurrentRound)
+          const card = this.state.projectCards.find(
+            (entry) => entry.project_id === this.reviewCurrentRound.project_id,
+          )
+          return jsonResponse(200, {
+            ...this.reviewCurrentRound,
+            task_id: card?.task_id ?? this.reviewCurrentRound.task_id ?? null,
+          })
         }
         if (
           projectId === this.reviewCurrentRound.project_id &&
           versionId === this.reviewCurrentRound.version_id
         ) {
-          return jsonResponse(200, this.reviewCurrentRound)
+          const card = this.state.projectCards.find((entry) => entry.project_id === projectId)
+          return jsonResponse(200, {
+            ...this.reviewCurrentRound,
+            task_id: card?.task_id ?? this.reviewCurrentRound.task_id ?? null,
+          })
         }
         const listed = this.reviewRounds.find(
           (round) => round.project_id === projectId && round.version_id === versionId,
@@ -2464,6 +2477,7 @@ export class FakeApi {
             message: 'the store holds no round for that project and version.',
           })
         }
+        const card = this.state.projectCards.find((entry) => entry.project_id === projectId)
         return jsonResponse(200, {
           project_id: listed.project_id,
           version_id: listed.version_id,
@@ -2471,6 +2485,7 @@ export class FakeApi {
           source_key: 'round-material.docx',
           applied: false,
           skill_id: listed.skill_id,
+          task_id: card?.task_id ?? listed.task_id ?? null,
         })
       }
 

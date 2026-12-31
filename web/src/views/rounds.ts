@@ -68,6 +68,8 @@ export interface RoundCurrentData {
    * about another organization's style.
    */
   readonly skillId: string | null
+  /** The task the round belongs to, when the service records one. */
+  readonly taskId?: string | null
 }
 
 /** One round, as the workbench addresses it. */
@@ -78,6 +80,8 @@ export interface WorkbenchRound {
   readonly versionId: string
   /** When the version was recorded, in the service's own spelling. */
   readonly createdAt: string
+  /** The task the round belongs to, when known. */
+  readonly taskId?: string | null
 }
 
 /** What the service named, and which side named it. */
@@ -129,10 +133,17 @@ export interface RoundData {
  * failed, so `roundsAnswered` carries the difference for a label that has
  * to explain the sample; it does not change what is drawn.
  */
-export async function readWorkbenchRound(): Promise<RoundData> {
+export async function readWorkbenchRound(taskId: string | null = null): Promise<RoundData> {
   try {
     const rounds = await api.get<ReviewRoundListed[]>(REVIEW_ROUNDS_PATH)
-    const newest = rounds[0]
+    const scoped =
+      taskId === null
+        ? rounds
+        : rounds.filter(
+            (round) =>
+              round.task_id !== undefined && round.task_id !== null && round.task_id === taskId,
+          )
+    const newest = scoped[0]
     if (newest === undefined) {
       return {
         round: null,
@@ -147,6 +158,7 @@ export async function readWorkbenchRound(): Promise<RoundData> {
         projectId: newest.project_id,
         versionId: newest.version_id,
         createdAt: newest.created_at,
+        taskId: newest.task_id ?? null,
       },
       fromService: true,
       roundsAnswered: true,
@@ -199,6 +211,7 @@ export async function readCurrentRound(
       appliedDossierArtifactId: current.applied_dossier_artifact_id ?? null,
       appliedCount: current.applied_count ?? null,
       skillId: current.skill_id,
+      taskId: current.task_id ?? null,
     }
   } catch {
     return null

@@ -98,6 +98,16 @@ export interface RoundStanding {
    * falls back to the plan, as it did before the field existed.
    */
   readonly applied?: boolean | null
+  /**
+   * The task this round belongs to, when known.
+   *
+   * **A round is scoped to its task.** An entered round from one task must
+   * not drive another task's rail; `phaseSegments` ignores a round whose
+   * task differs from the task the plan or state names.
+   */
+  readonly taskId?: string | null
+  /** The service's spelling of the same task binding. */
+  readonly task_id?: string | null
 }
 
 /**
@@ -231,6 +241,41 @@ function decidedStatus(round: RoundStanding): PhaseStatus {
   return decided > 0 ? 'active' : 'pending'
 }
 
+/** The task a round names, in either spelling the UI or the service uses. */
+function roundTaskId(round: RoundStanding): string | null {
+  return round.taskId ?? round.task_id ?? null
+}
+
+/**
+ * The round when it belongs to the task the plan or state names, else `null`.
+ *
+ * **A stale entered round is not this task's answer.** The round carries its
+ * task binding; when the plan or runtime state names another task, the round
+ * is ignored rather than allowed to draw its opinions, suggestions, decisions
+ * or applied state over the current task. A round with no recorded binding
+ * (a legacy round) keeps the older behaviour.
+ */
+export function roundStandingFor(
+  plan: TaskPlan | null,
+  state: TaskState | null,
+  round: RoundStanding | null,
+): RoundStanding | null {
+  if (round === null) {
+    return null
+  }
+  const owned = roundTaskId(round)
+  if (owned === null) {
+    return round
+  }
+  const current = [plan?.task_id, state?.task.task_id].filter(
+    (id): id is string => id !== undefined && id !== null && id !== '',
+  )
+  if (current.length > 0 && current.some((id) => id !== owned)) {
+    return null
+  }
+  return round
+}
+
 /**
  * Read the workbench's phases off the service's own answers.
  *
@@ -250,6 +295,7 @@ export function phaseSegments(
   state: TaskState | null,
   round: RoundStanding | null,
 ): PhaseSegment[] {
+  const standing = roundStandingFor(plan, state, round)
   const declared: string[] = []
   for (const step of plan?.steps ?? []) {
     if (!declared.includes(step.stage)) {
@@ -287,10 +333,10 @@ export function phaseSegments(
     // *live* plan status still wins: `entered` and `blocked` are a run or a
     // consent ask happening now, which the opinions cannot show, and only a
     // `completed` step is the cumulative value this fix stops trusting.
-    if (phase === 'suggest' && round !== null) {
+    if (phase === 'suggest' && standing !== null) {
       const stageNames = PHASE_STAGE_NAMES[phase].filter((name) => declared.includes(name))
       const live = ACTIVE_STATUSES.has(statuses.get('suggest') ?? 'pending')
-      const status = live ? ('active' as const) : suggestStatus(round)
+      const status = live ? ('active' as const) : suggestStatus(standing)
       return { phase, source: 'opinions' as const, stageNames, status }
     }
     // **Apply and deliver are the round's own applied fact.** The plan's
@@ -298,12 +344,16 @@ export function phaseSegments(
     // draw this round as finished. `GET /review/round` answers with the
     // edge this round's own apply writes; when it has answered, that answer
     // is the phase's state and the plan is not consulted.
-    if ((phase === 'apply' || phase === 'deliver') && round?.applied != null) {
+    if (
+      (phase === 'apply' || phase === 'deliver') &&
+      standing !== null &&
+      standing.applied != null
+    ) {
       const stageNames = PHASE_STAGE_NAMES[phase].filter((name) => declared.includes(name))
       const running = PHASE_STAGE_NAMES[phase].some((name) =>
         ACTIVE_STATUSES.has(statuses.get(name) ?? 'pending'),
       )
-      const status = round.applied
+      const status = standing.applied
         ? ('completed' as const)
         : running
           ? ('active' as const)
@@ -315,7 +365,7 @@ export function phaseSegments(
         phase,
         source,
         stageNames: [],
-        status: round === null ? ('pending' as const) : locatedStatus(round),
+        status: standing === null ? ('pending' as const) : locatedStatus(standing),
       }
     }
     if (source === 'decisions') {
@@ -323,7 +373,7 @@ export function phaseSegments(
         phase,
         source,
         stageNames: [],
-        status: round === null ? ('pending' as const) : decidedStatus(round),
+        status: standing === null ? ('pending' as const) : decidedStatus(standing),
       }
     }
     // **What the phase is said to stand for is what the service named.** The

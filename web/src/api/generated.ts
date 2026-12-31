@@ -969,6 +969,7 @@ export type ReviewRoundCurrent = {
   applied_output_version_id?: string | null
   applied_dossier_artifact_id?: string | null
   applied_count?: number | null
+  task_id?: string | null
 }
 
 export type ReviewRoundListed = {
@@ -976,6 +977,7 @@ export type ReviewRoundListed = {
   version_id: string
   created_at: string
   skill_id: string | null
+  task_id?: string | null
 }
 
 export type ReviewSuggestBody = {

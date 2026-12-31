@@ -14,7 +14,12 @@ import type {
   ReviewSuggestion,
 } from './reviewContract'
 import type { DeskAction } from './reviewDeskModel'
-import { phaseSegments, REVISION_COPY_STAGE, REVISION_PUBLICATION_STAGE } from './stageFeedback'
+import {
+  phaseSegments,
+  REVISION_COPY_STAGE,
+  REVISION_PUBLICATION_STAGE,
+  roundStandingFor,
+} from './stageFeedback'
 import type { RoundStanding } from './stageFeedback'
 
 /**
@@ -594,5 +599,65 @@ describe('the round the rail describes', () => {
 
     expect(statuses.apply).toBe('completed')
     expect(statuses.deliver).toBe('completed')
+  })
+})
+
+describe('a round scoped to another task', () => {
+  const OTHER_TASK = '0193f0a1-0000-7000-8000-00000000f001'
+  const IMPORT_ONLY: ReadonlyArray<readonly [string, StageStatus]> = [
+    ['import', 'completed'],
+    ['suggest', 'pending'],
+    ['apply', 'pending'],
+    ['export', 'pending'],
+  ]
+
+  it('is ignored for every phase, including its applied state', () => {
+    // Red when an old task's applied round drives this task's rail: every
+    // phase would read the old round's opinions, decisions and apply.
+    const stale: RoundStanding = {
+      ...round([opinion('a', 'located', decided('accepted'))], [], true),
+      taskId: OTHER_TASK,
+    }
+    const segments = phaseSegments(plan(IMPORT_ONLY), state([]), stale)
+    const statuses = Object.fromEntries(segments.map((segment) => [segment.phase, segment.status]))
+
+    expect(statuses.import).toBe('completed')
+    expect(statuses.locate).toBe('pending')
+    expect(statuses.suggest).toBe('pending')
+    expect(statuses.review).toBe('pending')
+    expect(statuses.apply).toBe('pending')
+    expect(statuses.deliver).toBe('pending')
+  })
+
+  it('applies when the round names the plan task, in either task-id spelling', () => {
+    const owned: RoundStanding = {
+      ...round([opinion('a', 'located', decided('accepted'))], [], true),
+      taskId: TASK_ID,
+    }
+    const serviceSpelling: RoundStanding = {
+      opinions: owned.opinions,
+      actions: owned.actions,
+      applied: true,
+      task_id: TASK_ID,
+    }
+    for (const candidate of [owned, serviceSpelling]) {
+      const segments = phaseSegments(plan(IMPORT_ONLY), state([]), candidate)
+      const statuses = Object.fromEntries(
+        segments.map((segment) => [segment.phase, segment.status]),
+      )
+      expect(statuses.locate).toBe('completed')
+      expect(statuses.suggest).toBe('completed')
+      expect(statuses.review).toBe('completed')
+      expect(statuses.apply).toBe('completed')
+      expect(statuses.deliver).toBe('completed')
+    }
+  })
+
+  it('roundStandingFor returns the round only when its task matches', () => {
+    const owned: RoundStanding = { ...round([]), taskId: TASK_ID }
+    const stale: RoundStanding = { ...round([]), taskId: OTHER_TASK }
+    expect(roundStandingFor(plan(IMPORT_ONLY), state([]), owned)).toBe(owned)
+    expect(roundStandingFor(plan(IMPORT_ONLY), state([]), stale)).toBeNull()
+    expect(roundStandingFor(null, null, stale)).toBe(stale)
   })
 })

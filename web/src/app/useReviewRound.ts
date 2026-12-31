@@ -169,13 +169,60 @@ const UNREAD: RoundAnswer = {
  * own — its card came from the service's listing — so it is never the
  * sample.
  */
-export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRound {
+/** How the frame scopes the round it asks for. */
+export interface ReviewRoundOptions {
+  /**
+   * The task the frame is bound to.
+   *
+   * **A round owned by another task is not addressed.** When given, an
+   * entered round whose task differs is ignored, the newest-round fallback
+   * only considers rounds carrying this task id, and the round's own current
+   * answer must not name another task.
+   */
+  readonly taskId?: string | null
+  /**
+   * Whether the newest round may be read when no entered round is addressed.
+   *
+   * The import result page suppresses this: its rail reads the task's plan
+   * until the reader opens a review desk and binds a round to the task.
+   */
+  readonly newest?: boolean
+}
+
+const NO_ROUND_ANSWER: RoundAnswer = {
+  round: null,
+  roundFromService: false,
+  roundsAnswered: true,
+  opinions: NO_OPINIONS,
+  opinionsFromService: false,
+  manuscript: NO_MANUSCRIPT,
+  assertions: EMPTY_ASSERTIONS,
+  assertionsFromService: false,
+  current: null,
+  fromService: false,
+  landed: true,
+  failed: false,
+  error: null,
+}
+
+export function useReviewRound(
+  entered: WorkbenchRound | null = null,
+  options: ReviewRoundOptions = {},
+): ReviewRound {
   const [answer, setAnswer] = useState<RoundAnswer>(UNREAD)
   const [actions, setActions] = useState<readonly DeskAction[]>([])
   const [cycle, setCycle] = useState(0)
-  const enteredProject = entered?.projectId ?? null
-  const enteredVersion = entered?.versionId ?? null
-  const enteredAt = entered?.createdAt ?? ''
+  const taskId = options.taskId ?? null
+  const newest = options.newest !== false
+  const enteredTask = entered?.taskId ?? null
+  const addressed =
+    entered !== null && (taskId === null || enteredTask === null || enteredTask === taskId)
+      ? entered
+      : null
+  const addressedProject = addressed?.projectId ?? null
+  const addressedVersion = addressed?.versionId ?? null
+  const addressedAt = addressed?.createdAt ?? ''
+  const addressedTask = addressed?.taskId ?? null
 
   const readAgain = useCallback((): void => {
     setCycle((current) => current + 1)
@@ -184,21 +231,28 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
   useEffect(() => {
     let live = true
     const load = async (): Promise<void> => {
-      const roundRead =
-        enteredProject === null || enteredVersion === null
-          ? await readWorkbenchRound()
-          : {
-              round: {
-                projectId: enteredProject,
-                versionId: enteredVersion,
-                createdAt: enteredAt,
-              },
-              fromService: true,
-              roundsAnswered: true,
-              failed: false,
-              error: null,
-            }
+      const fromEntered = addressedProject !== null && addressedVersion !== null
+      const roundRead = fromEntered
+        ? {
+            round: {
+              projectId: addressedProject,
+              versionId: addressedVersion,
+              createdAt: addressedAt,
+              taskId: addressedTask,
+            },
+            fromService: true,
+            roundsAnswered: true,
+            failed: false,
+            error: null,
+          }
+        : newest
+          ? await readWorkbenchRound(taskId)
+          : null
       if (!live) {
+        return
+      }
+      if (roundRead === null) {
+        setAnswer(NO_ROUND_ANSWER)
         return
       }
       if (roundRead.failed) {
@@ -220,19 +274,8 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
         // answer leaves the screen to say the workspace holds no round; a
         // sample round here is what swapped a real project for the fixture.
         setAnswer({
-          round: null,
-          roundFromService: false,
+          ...NO_ROUND_ANSWER,
           roundsAnswered: roundRead.roundsAnswered,
-          opinions: NO_OPINIONS,
-          opinionsFromService: false,
-          manuscript: NO_MANUSCRIPT,
-          assertions: EMPTY_ASSERTIONS,
-          assertionsFromService: false,
-          current: null,
-          fromService: false,
-          landed: true,
-          failed: false,
-          error: null,
         })
         return
       }
@@ -245,9 +288,24 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
       if (!live) {
         return
       }
+      const currentTaskId = current?.taskId ?? null
+      if (taskId !== null) {
+        // **The round's task must be the frame's task.** A legacy entered
+        // round carries no task id of its own, so it is trusted only when
+        // the service's current answer binds it to this task; a round whose
+        // current answer names another task is refused.
+        if (currentTaskId !== null && currentTaskId !== taskId) {
+          setAnswer(NO_ROUND_ANSWER)
+          return
+        }
+        if (fromEntered && enteredTask === null && currentTaskId !== taskId) {
+          setAnswer(NO_ROUND_ANSWER)
+          return
+        }
+      }
       const failed = opinionsRead.failed === true || manuscriptRead.failed === true
       setAnswer({
-        round: named,
+        round: { ...named, taskId: named.taskId ?? currentTaskId ?? addressedTask ?? null },
         roundFromService: roundRead.fromService,
         roundsAnswered: roundRead.roundsAnswered,
         opinions: opinionsRead.data,
@@ -266,7 +324,16 @@ export function useReviewRound(entered: WorkbenchRound | null = null): ReviewRou
     return () => {
       live = false
     }
-  }, [cycle, enteredProject, enteredVersion, enteredAt])
+  }, [
+    cycle,
+    addressedProject,
+    addressedVersion,
+    addressedAt,
+    addressedTask,
+    enteredTask,
+    taskId,
+    newest,
+  ])
 
   return { ...answer, actions, setActions, readAgain }
 }

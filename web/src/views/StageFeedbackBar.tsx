@@ -26,7 +26,7 @@ import type { JSX } from 'react'
 import type { TaskPlan, TaskState } from '../api/generated'
 import { cx } from '../app/classNames'
 import { PHASE_NAMES, PHASE_STATES, TEXT } from '../app/strings'
-import { currentPhase, phaseSegments, WORKBENCH_PHASES } from './stageFeedback'
+import { currentPhase, phaseSegments, roundStandingFor, WORKBENCH_PHASES } from './stageFeedback'
 import type { PhaseStatus, RoundStanding, WorkbenchPhase } from './stageFeedback'
 
 /** What the rail is given. */
@@ -73,13 +73,16 @@ export function StageFeedbackBar({
   round,
   onOpenPhase,
 }: StageFeedbackBarProps): JSX.Element {
-  const segments = useMemo(() => phaseSegments(plan, state, round), [plan, state, round])
+  const standing = roundStandingFor(plan, state, round)
+  const segments = useMemo(() => phaseSegments(plan, state, standing), [plan, state, standing])
   const active = currentPhase(segments)
   const hasStages = plan !== null || (state?.stages.length ?? 0) > 0
   const statusOf = (phase: WorkbenchPhase): PhaseStatus | 'unknown' => {
     const segment = segments.find((entry) => entry.phase === phase)
     const answered =
-      segment?.source === 'opinions' || segment?.source === 'decisions' ? round !== null : hasStages
+      segment?.source === 'opinions' || segment?.source === 'decisions'
+        ? standing !== null
+        : hasStages
     return answered ? (segment?.status ?? 'pending') : 'unknown'
   }
 
