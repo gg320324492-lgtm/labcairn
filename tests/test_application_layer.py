@@ -64,6 +64,7 @@ from test_analysis_report_render import (
     _read_pdf,
     _read_pdf_unicode,
     _the_snapshot_a_form_states,
+    needs_cjk_font,
 )
 
 from labcairn.analysis.manifest import (
@@ -2194,6 +2195,7 @@ def test_rendering_a_report_writes_a_revision_and_records_it(
     assert EventType.ARTIFACT_RECORDED in kinds
 
 
+@needs_cjk_font
 def test_rendering_a_chinese_report_writes_a_pdf_with_an_embedded_cjk_font(
     env: StoreEnv, workspace_root: Path
 ) -> None:
@@ -2221,6 +2223,7 @@ def test_rendering_a_chinese_report_writes_a_pdf_with_an_embedded_cjk_font(
     assert "中文图注" in text
 
 
+@needs_cjk_font
 def test_rendering_a_figureless_chinese_report_writes_the_four_forms(
     env: StoreEnv, workspace_root: Path
 ) -> None:

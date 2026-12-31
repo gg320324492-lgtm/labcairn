@@ -89,8 +89,17 @@ from labcairn.reports.render import (
 )
 from labcairn.reports.render import docx as docx_render
 from labcairn.reports.render import markdown as markdown_render
+from labcairn.reports.render import pdf as pdf_render
 from labcairn.reports.render.markdown import MARKDOWN_ESCAPE_TABLE
 from labcairn.sources.locators import ComputationLocator, PdfLocator, describe_locator
+
+#: The positive Chinese rendering tests need a CJK font on the machine.
+#: Ubuntu CI runners carry none; the refusal path is covered by
+#: ``test_the_pdf_refuses_chinese_when_no_cjk_font_is_available``.
+needs_cjk_font = pytest.mark.skipif(
+    not pdf_render.cjk_font_available(),
+    reason="no CJK-capable TrueType font is installed on this machine",
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -3361,6 +3370,7 @@ def _a_figureless_document(*, as_of: datetime, title: str, statement: str) -> Re
 
 
 @pytest.mark.unit
+@needs_cjk_font
 def test_the_pdf_draws_chinese_text_with_an_embedded_cjk_font(frozen_now: datetime) -> None:
     """Chinese text renders with a CJK fallback font embedded for that PDF."""
     document = _document(
@@ -3388,6 +3398,7 @@ def test_the_pdf_draws_chinese_text_with_an_embedded_cjk_font(frozen_now: dateti
 
 
 @pytest.mark.unit
+@needs_cjk_font
 def test_a_figureless_report_with_chinese_text_renders(frozen_now: datetime) -> None:
     """A valid report with no figure still draws its Chinese text as a PDF."""
     document = _a_figureless_document(

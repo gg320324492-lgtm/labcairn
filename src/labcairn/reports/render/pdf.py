@@ -167,7 +167,7 @@ _CJK_RANGES: Final[tuple[tuple[int, int], ...]] = (
     (0x3300, 0x33FF),  # CJK compatibility
     (0x3400, 0x4DBF),  # CJK unified ideographs extension A
     (0x4E00, 0x9FFF),  # CJK unified ideographs
-    (0xA960, 0xA97F),  # Hangul Jamo extended-A
+    (0xA960, 0xA97F),  # Hangul jamo extended-A
     (0xAC00, 0xD7AF),  # Hangul syllables
     (0xF900, 0xFAFF),  # CJK compatibility ideographs
     (0xFE10, 0xFE1F),  # Vertical forms
@@ -369,6 +369,28 @@ def _cjk_font_paths() -> tuple[Path, ...]:
             except OSError:
                 continue
     return tuple(paths)
+
+
+def cjk_font_available() -> bool:
+    """Whether any configured CJK TrueType font can be read on this machine.
+
+    The positive Chinese rendering tests use this to skip on a machine with
+    no CJK font installed; the refusal path is covered by the test that
+    points the override at a missing file.
+    """
+    try:
+        from reportlab.pdfbase.ttfonts import TTFont
+    except ImportError:
+        return False
+    for path in _cjk_font_paths():
+        if not path.is_file():
+            continue
+        try:
+            TTFont(_CJK_FONT_NAME, str(path))
+        except Exception:
+            continue
+        return True
+    return False
 
 
 def _choose_cjk_font(texts: Sequence[str]) -> str | None:
