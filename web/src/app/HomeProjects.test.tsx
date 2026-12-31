@@ -32,6 +32,7 @@ import {
   SECOND_PROJECT_ID,
   TASK_ID,
   THIRD_PROJECT_ID,
+  urlOf,
 } from '../test/fakeApi'
 import type { RoundCurrentData } from '../views/rounds'
 import { HomeProjects } from './HomeProjects'
@@ -517,6 +518,105 @@ describe('the workspace groups (design D6)', () => {
         }),
       ).toBeInTheDocument()
     })
+  })
+
+  it('uses the open workspace’s scoped cards for its empty state, not another workspace’s', async () => {
+    // The audit’s second-workspace case: ws-second holds two projects and
+    // ws-core is the default workspace with none. The scoped read answers
+    // ws-second’s two cards; drawing the default group from that answer used
+    // to show "My workspace / this workspace has no projects" above them.
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'My workspace',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 0,
+      },
+      {
+        workspace_id: 'ws-second',
+        title: 'Second studies',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 2,
+      },
+    ]
+    fake.state.workspaceScopesServed = true
+    fake.state.projectCards = projectCardsFixture()
+      .slice(0, 2)
+      .map((card) => ({ ...card, workspace_id: 'ws-second' }))
+    window.history.replaceState(null, '', '#/?workspace=ws-second')
+    render(<App />)
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+    })
+    expect(screen.queryByText(TEXT.home.emptyTitle)).toBeNull()
+    expect(screen.queryByText(TEXT.home.workspaceEmpty)).toBeNull()
+    expect(
+      screen.queryByRole('heading', { name: TEXT.home.workspaceTitle('My workspace') }),
+    ).toBeNull()
+    expect(
+      screen.getByRole('heading', { name: TEXT.home.workspaceTitle('Second studies') }),
+    ).toBeInTheDocument()
+  })
+
+  it('updates the cards and empty state together when the reader switches workspace', async () => {
+    fake.state.workspaces = [
+      {
+        workspace_id: 'ws-core',
+        title: 'My workspace',
+        created_at: '2026-10-01T08:00:00+00:00',
+        project_count: 0,
+      },
+      {
+        workspace_id: 'ws-second',
+        title: 'Second studies',
+        created_at: '2026-10-02T08:00:00+00:00',
+        project_count: 2,
+      },
+    ]
+    fake.state.workspaceScopesServed = true
+    fake.state.projectCards = projectCardsFixture()
+      .slice(0, 2)
+      .map((card) => ({ ...card, workspace_id: 'ws-second' }))
+    let release = (): void => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const realFetch = fake.fetch
+    vi.stubGlobal(
+      'fetch',
+      async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        if (urlOf(input).endsWith('/workspaces/ws-second/projects/cards')) {
+          await gate
+        }
+        return realFetch(input, init)
+      },
+    )
+    window.history.replaceState(null, '', '#/?workspace=ws-core')
+    render(<App />)
+
+    expect(await screen.findByText(TEXT.home.emptyTitle)).toBeInTheDocument()
+    const rail = (await screen.findByRole('heading', { name: TEXT.home.workspace })).closest(
+      'section',
+    )
+    if (rail === null) throw new Error('the workspace group is in no section')
+    fireEvent.click(within(rail).getByRole('button', { name: /Second studies/ }))
+
+    await waitFor(() => {
+      expect(screen.getByText(TEXT.home.projectsLoading)).toBeInTheDocument()
+    })
+    expect(screen.queryByText(TEXT.home.emptyTitle)).toBeNull()
+    expect(screen.queryByText(TEXT.home.workspaceEmpty)).toBeNull()
+
+    release()
+    await waitFor(() => {
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+    })
+    expect(screen.queryByText(TEXT.home.emptyTitle)).toBeNull()
+    expect(screen.queryByText(TEXT.home.workspaceEmpty)).toBeNull()
+    expect(
+      screen.getByRole('heading', { name: TEXT.home.workspaceTitle('Second studies') }),
+    ).toBeInTheDocument()
   })
 
   it('falls back to one group named by the cards’ workspace_id when the list is absent', async () => {

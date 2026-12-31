@@ -233,7 +233,7 @@ export function HomeProjects({
   onImport,
   openWorkspaceId = null,
 }: HomeProjectsProps): JSX.Element {
-  const { papers, workspaces, signedIn } = useSkills()
+  const { papers, workspaces, signedIn, papersScoped } = useSkills()
   const { selected: selectedModel } = useModels()
   // A prompt fills the composer, so it is offered only when the composer can
   // actually send: signed in and holding an available model. Without one the
@@ -243,8 +243,16 @@ export function HomeProjects({
   const projects = papers.kind === 'ready' ? papers.papers : []
   const listed = workspaces.kind === 'ready' ? workspaces.workspaces : []
   const visible = projects.filter((card) => filter === 'all' || stateOf(card) === filter)
-  const groups = groupByWorkspace(visible, listed)
   const open = resolveWorkspaceId(listed, openWorkspaceId)
+  // A scoped read answered only the open workspace's cards. Drawing every
+  // listed workspace's group from that answer left the other groups with an
+  // empty line even when their own project count was not zero; the open
+  // workspace's group is the one this answer can speak for.
+  const groupList =
+    papersScoped && open !== null
+      ? listed.filter((workspace) => workspace.workspace_id === open)
+      : listed
+  const groups = groupByWorkspace(visible, groupList)
 
   return (
     <>

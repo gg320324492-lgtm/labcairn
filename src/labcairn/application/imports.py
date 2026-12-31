@@ -38,8 +38,9 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
+from labcairn.application import records
 from labcairn.application.approvals import register_access_grant
-from labcairn.application.context import ApplicationContext
+from labcairn.application.context import ApplicationContext, store_refusals
 from labcairn.application.material_ingestion import ingest_material
 from labcairn.application.papers import (
     ProjectRequest,
@@ -49,6 +50,7 @@ from labcairn.application.papers import (
 )
 from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedError
 from labcairn.application.review import read_review_opinions
+from labcairn.application.round_plan import IMPORT_ROW
 from labcairn.application.tasks import create_task
 from labcairn.application.trajectory import list_review_rounds
 from labcairn.application.workspaces import (
@@ -59,9 +61,9 @@ from labcairn.application.workspaces import (
 )
 from labcairn.core.ids import parse_task_id
 from labcairn.db.models import PaperVersionRow, TaskRow, WorkspaceRow
-from labcairn.db.repository import load_paper_project
+from labcairn.db.repository import list_stages, load_paper_project
 from labcairn.papers.feedback import record_feedback
-from labcairn.runtime.lifecycle import TaskGoal
+from labcairn.runtime.lifecycle import StageStatus, TaskGoal
 from labcairn.security.capabilities import MAX_SOURCE_READ_BYTES
 from labcairn.security.permissions import Grant
 from labcairn.sources.source import SourceReadability
@@ -317,6 +319,37 @@ def _rebind(context: ApplicationContext, *, task_id: str, source_root: Path) -> 
         source_dirs=source_dirs,
     )
     return replace(context, workspace=workspace)
+
+
+def _ensure_import_stage(
+    context: ApplicationContext,
+    *,
+    task_id: str,
+    source_root: Path,
+    source_sha256: str,
+    moment: datetime,
+) -> None:
+    """Record the completed import stage the plan's import step reads.
+
+    **The web import and the revision loop write the same row.** The round
+    plan declares `import` and reads its progress from a stage row of that
+    name; an import that finished every step but wrote no row left the plan
+    and the phase rail drawing a completed import as waiting. A duplicate
+    request returns the job that already succeeded, so this checks for the
+    completed row before writing one and never adds a second attempt for the
+    same imported task.
+    """
+    bound = _rebind(context, task_id=task_id, source_root=source_root)
+    with store_refusals():
+        stages = list_stages(bound.store.session, bound.task_id)
+    if any(stage.name == IMPORT_ROW and stage.status is StageStatus.COMPLETED for stage in stages):
+        return
+    records.record_completed_stage(
+        bound,
+        stage_name=IMPORT_ROW,
+        output_hashes=(source_sha256,),
+        now=moment,
+    )
 
 
 def _sha256_file(path: Path) -> str | None:
@@ -586,6 +619,13 @@ def run_import(
                 _bind_workspace_task(
                     context, existing.workspace_id, existing.task_id, moment=moment
                 )
+                _ensure_import_stage(
+                    context,
+                    task_id=existing.task_id,
+                    source_root=Path(existing.source_root),
+                    source_sha256=existing.source_sha256,
+                    moment=moment,
+                )
             return existing.model_copy(update={"duplicate": True})
 
         source_root = _source_root_for(context)
@@ -677,6 +717,13 @@ def run_import(
         _save_job(selected_root, finished)
         if finished.task_id is not None:
             _bind_workspace_task(context, finished.workspace_id, finished.task_id, moment=moment)
+            _ensure_import_stage(
+                context,
+                task_id=finished.task_id,
+                source_root=Path(finished.source_root),
+                source_sha256=finished.source_sha256,
+                moment=moment,
+            )
         return finished
 
 

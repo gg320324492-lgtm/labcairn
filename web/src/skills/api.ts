@@ -344,9 +344,34 @@ async function workspaceRead<T>(
   }
 }
 
+/** The cards a scoped read answered, and whether they are that workspace's alone. */
+export interface ProjectCardsRead {
+  readonly papers: readonly ProjectCard[]
+  readonly scoped: boolean
+}
+
+/**
+ * One workspace's project cards, and whether the scoped route answered.
+ *
+ * **The flag is what tells the home its card list is one workspace's.** A
+ * scoped answer holds only that workspace's cards, while the fallback is the
+ * store-wide listing; grouping either one against every listed workspace
+ * would draw the other workspaces' groups empty.
+ */
+export async function readWorkspaceProjectCards(workspaceId: string): Promise<ProjectCardsRead> {
+  try {
+    const papers = await read<ProjectCard[]>(
+      await signedInFetch('GET', `/workspaces/${encodeURIComponent(workspaceId)}/projects/cards`),
+    )
+    return { papers, scoped: true }
+  } catch {
+    return { papers: await listProjectCards(), scoped: false }
+  }
+}
+
 /** One workspace's project cards, oldest first, the home's own shape. */
 export async function listWorkspaceProjectCards(workspaceId: string): Promise<ProjectCard[]> {
-  return workspaceRead(workspaceId, 'projects/cards', listProjectCards)
+  return [...(await readWorkspaceProjectCards(workspaceId)).papers]
 }
 
 /** One workspace's project addresses, oldest first. The home draws cards,

@@ -101,6 +101,11 @@ export interface SkillsContextValue {
   /** The paper projects the frame may act on, newest first. */
   readonly papers: PapersState
   /**
+   * Whether `papers` is the open workspace's scoped answer rather than the
+   * store-wide listing. The home groups only the open workspace when true.
+   */
+  readonly papersScoped: boolean
+  /**
    * The organization's workspaces, as the home's groups read them. `idle`
    * until the (design-declared) read answers, or forever when it never does
    * — the home groups by the cards' own `workspace_id` either way.
