@@ -19,6 +19,7 @@ from sqlalchemy import select
 from labcairn.application import consent
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
+from labcairn.application.project_tasks import project_task_id, project_task_ids
 from labcairn.application.refusal import (
     ApplicationRefusal,
     ApplicationRefusedError,
@@ -93,12 +94,18 @@ class ReviewRoundListed(Result):
     reached through the library's own read, which asks the organization
     asking, so a round's listing names a selection without carrying another
     organization's style.
+
+    ``task_id`` is the task the project's round belongs to, when the store
+    records one. **It scopes a round to the task whose work it is**: the
+    workbench reads it so an entered round from one task can never drive
+    another task's rail, and an unbound legacy project answers ``None``.
     """
 
     project_id: str
     version_id: str
     created_at: str
     skill_id: str | None
+    task_id: str | None = None
 
 
 class ReviewRoundCurrent(Result):
@@ -143,6 +150,8 @@ class ReviewRoundCurrent(Result):
     applied_dossier_artifact_id: str | None = None
     #: How many suggestions the apply wrote, when the dossier can be read.
     applied_count: int | None = None
+    #: The task this round belongs to, when the store records one.
+    task_id: str | None = None
 
 
 def list_paper_projects(
@@ -211,8 +220,10 @@ def list_review_rounds(context: ApplicationContext) -> tuple[ReviewRoundListed, 
     :raises ApplicationRefusedError: the task's own store session is not
         usable.
     """
+    projects = list_paper_projects(context)
+    task_ids = project_task_ids(context, (project.project_id for project in projects))
     dated: list[tuple[datetime, str, str]] = []
-    for project in list_paper_projects(context):
+    for project in projects:
         for version in _permitted_versions(context, project.project_id):
             dated.append((version.created_at, project.project_id, version.version_id))
     dated.sort(reverse=True)
@@ -223,6 +234,7 @@ def list_review_rounds(context: ApplicationContext) -> tuple[ReviewRoundListed, 
             version_id=version_id,
             created_at=created_at.isoformat(),
             skill_id=selections.get((project_id, version_id)),
+            task_id=task_ids.get(project_id),
         )
         for created_at, project_id, version_id in dated
     )
@@ -314,6 +326,7 @@ def review_round_address(
         applied_output_version_id=output_version_id,
         applied_dossier_artifact_id=dossier_artifact_id,
         applied_count=applied_count,
+        task_id=project_task_id(context, project_id),
     )
 
 

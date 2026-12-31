@@ -135,6 +135,7 @@ function rememberedRound(): WorkbenchRound | null {
       projectId: record.projectId,
       versionId: record.versionId,
       createdAt: typeof record.createdAt === 'string' ? record.createdAt : '',
+      taskId: typeof record.taskId === 'string' ? record.taskId : null,
     }
   } catch {
     return null
@@ -156,15 +157,19 @@ function rememberRound(round: WorkbenchRound | null): void {
 
 export function Workbench(): JSX.Element {
   const { reads, readAgain, readCycle } = useWorkbench(api)
+  const screen = useScreen()
+  const home = screen === 'home'
+  const boundTaskId = reads.health.data?.task_id ?? null
   /** The project the reader entered from its card; null is the newest round. */
   const [entered, setEntered] = useState<WorkbenchRound | null>(rememberedRound)
-  const round = useReviewRound(entered)
+  const round = useReviewRound(screen === 'import' ? null : entered, {
+    taskId: boundTaskId,
+    newest: screen !== 'import',
+  })
   /** The question in the composer, held here so the prompt chips can fill it. */
   const [question, setQuestion] = useState('')
   /** The project name the import screen is about to create, for the top bar. */
   const [draftProjectName, setDraftProjectName] = useState<string | null>(null)
-  const screen = useScreen()
-  const home = screen === 'home'
   const session = useAccountOptional()
   const [action, setAction] = useState<ActionState>(IDLE)
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
@@ -332,6 +337,7 @@ export function Workbench(): JSX.Element {
                         projectId: card.project_id,
                         versionId: latest.version_id,
                         createdAt: latest.created_at,
+                        taskId,
                       }
                     : null
                 setEntered(next)
@@ -365,7 +371,6 @@ export function Workbench(): JSX.Element {
   )
 
   const task = reads.state.data?.task ?? null
-  const boundTaskId = reads.health.data?.task_id ?? null
 
   /**
    * Enter a project in the revision frame, bound to its workspace.
@@ -397,19 +402,20 @@ export function Workbench(): JSX.Element {
       // overlays and the conversation that belonged to the last one go.
       closeSkills.current?.()
       setOpenedConversation(null)
-      const next = {
-        projectId: card.project_id,
-        versionId: latest.version_id,
-        createdAt: latest.created_at,
-      }
-      setEntered(next)
-      rememberRound(next)
       // **The project's own task is the binding.** A card that carries one
       // selects that task even when the workspace's row names another or no
       // task at all; a legacy card falls back to the workspace row's task.
       // When the selection fails the previous round is restored so the desk
       // cannot keep drawing this card's project under the old task's title.
-      const projectTask = card.task_id ?? currentTask
+      const projectTask = card.task_id ?? currentTask ?? boundTaskId
+      const next = {
+        projectId: card.project_id,
+        versionId: latest.version_id,
+        createdAt: latest.created_at,
+        taskId: projectTask,
+      }
+      setEntered(next)
+      rememberRound(next)
       const workspaceRowStale =
         card.task_id !== undefined && card.task_id !== null && card.task_id !== currentTask
       if (projectTask !== null && (projectTask !== boundTaskId || workspaceRowStale)) {
@@ -425,25 +431,30 @@ export function Workbench(): JSX.Element {
     },
     [boundTaskId, entered, onSelectTask],
   )
+  // **A round from another task never drives this task's fact or rail.**
+  // The hook already scopes its read; this guard keeps a transient old answer
+  // from reaching the top bar while a task switch is settling.
+  const roundTaskId = round.round?.taskId ?? null
+  const roundMatchesTask =
+    roundTaskId === null || boundTaskId === null || roundTaskId === boundTaskId
   // A failed read holds the fixture's placeholders and must not count them
   // as the project's opinions.
-  const openFact = round.failed ? null : standingFact(round.opinions.opinions, round.actions)
-  // The rail's own reading of the round: the same opinions and the same
-  // verdicts the switcher's fact is counted from, held as one object so the
-  // rail's two opinion phases and the fact cannot drift apart.
+  const openFact =
+    round.failed || !roundMatchesTask ? null : standingFact(round.opinions.opinions, round.actions)
   // The rail's own reading of the round: the same opinions and the same
   // verdicts the switcher's fact is counted from, held as one object so the
   // rail's two opinion phases and the fact cannot drift apart. `applied` is
   // the current round's own state, so the rail cannot draw an earlier
   // round's apply as this round's.
-  const applied = round.current?.applied ?? null
+  const applied = roundMatchesTask ? (round.current?.applied ?? null) : null
   const standing = useMemo(
     () => ({
-      opinions: round.failed ? [] : round.opinions.opinions,
-      actions: round.actions,
+      opinions: round.failed || !roundMatchesTask ? [] : round.opinions.opinions,
+      actions: roundMatchesTask ? round.actions : [],
       applied,
+      taskId: roundTaskId,
     }),
-    [round.failed, round.opinions.opinions, round.actions, applied],
+    [round.failed, roundMatchesTask, roundTaskId, round.opinions.opinions, round.actions, applied],
   )
 
   // The home's body, drawn in its own frame: the sidebar and the work
@@ -679,10 +690,22 @@ export function Workbench(): JSX.Element {
                   onProjectName={setDraftProjectName}
                   onChanged={readAgain}
                   onTaskSelected={(taskId, workspaceId) => {
+                    if (
+                      entered !== null &&
+                      (entered.taskId === null || entered.taskId !== taskId)
+                    ) {
+                      setEntered(null)
+                      rememberRound(null)
+                    }
                     onSelectTask(taskId, workspaceId ?? openWorkspace, { syncRound: false })
                   }}
                   onOpenReview={(projectId, versionId, createdAt, taskId, workspaceId) => {
-                    const next = { projectId, versionId, createdAt }
+                    const next = {
+                      projectId,
+                      versionId,
+                      createdAt,
+                      taskId: taskId ?? boundTaskId,
+                    }
                     setEntered(next)
                     rememberRound(next)
                     const selectedWorkspace = workspaceId ?? openWorkspace

@@ -3,7 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { forgetSessionToken } from '../api/session'
-import { FakeApi } from '../test/fakeApi'
+import { FakeApi, TASK_ID } from '../test/fakeApi'
+import type { WorkbenchRound } from '../views/rounds'
 import { useReviewRound } from './useReviewRound'
 
 /**
@@ -29,8 +30,16 @@ afterEach(() => {
 })
 
 /** The hook's answer, drawn as text. */
-function RoundProbe(): JSX.Element {
-  const round = useReviewRound()
+function RoundProbe({
+  entered = null,
+  taskId = null,
+  newest = true,
+}: {
+  readonly entered?: WorkbenchRound | null
+  readonly taskId?: string | null
+  readonly newest?: boolean
+} = {}): JSX.Element {
+  const round = useReviewRound(entered, { taskId, newest })
   return (
     <div>
       <output data-testid="round">
@@ -114,6 +123,90 @@ describe('the round the frame reads', () => {
     fake.reviewReadsFail = false
     fake.reviewReadsAnswer = true
     screen.getByRole('button', { name: 'read again' }).click()
+
+    expect(await screen.findByText('proj-lc-p4-cap / ver-baseline-04')).toBeInTheDocument()
+    expect(screen.getByTestId('source')).toHaveTextContent('service')
+  })
+
+  it('ignores an entered round that belongs to another task', async () => {
+    fake.reviewReadsAnswer = true
+    const other = '0193f0a1-0000-7000-8000-00000000f001'
+    render(
+      <RoundProbe
+        entered={{
+          projectId: 'proj-lc-p4-cap',
+          versionId: 'ver-baseline-04',
+          createdAt: '2026-11-23T08:00:00+00:00',
+          taskId: other,
+        }}
+        taskId={TASK_ID}
+        newest={false}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('source')).toHaveTextContent('empty')
+    })
+    expect(screen.getByTestId('round')).toHaveTextContent('none')
+  })
+
+  it('reads the newest round only when it belongs to the task', async () => {
+    fake.reviewReadsAnswer = true
+    const other = '0193f0a1-0000-7000-8000-00000000f001'
+    fake.reviewRounds = [
+      {
+        project_id: 'proj-second-paper',
+        version_id: 'ver-second-02',
+        created_at: '2026-12-02T08:00:00+00:00',
+        skill_id: null,
+        task_id: other,
+      },
+      {
+        project_id: 'proj-lc-p4-cap',
+        version_id: 'ver-baseline-04',
+        created_at: '2026-12-01T08:00:00+00:00',
+        skill_id: null,
+        task_id: TASK_ID,
+      },
+    ]
+    render(<RoundProbe taskId={TASK_ID} />)
+
+    expect(await screen.findByText('proj-lc-p4-cap / ver-baseline-04')).toBeInTheDocument()
+  })
+
+  it('refuses a legacy entered round the service binds to another task', async () => {
+    fake.reviewReadsAnswer = true
+    const other = '0193f0a1-0000-7000-8000-00000000f001'
+    fake.reviewCurrentRound = { ...fake.reviewCurrentRound, task_id: other }
+    render(
+      <RoundProbe
+        entered={{
+          projectId: 'proj-lc-p4-cap',
+          versionId: 'ver-baseline-04',
+          createdAt: '2026-11-23T08:00:00+00:00',
+        }}
+        taskId={TASK_ID}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('source')).toHaveTextContent('empty')
+    })
+    expect(screen.getByTestId('round')).toHaveTextContent('none')
+  })
+
+  it('accepts a legacy entered round the service binds to this task', async () => {
+    fake.reviewReadsAnswer = true
+    render(
+      <RoundProbe
+        entered={{
+          projectId: 'proj-lc-p4-cap',
+          versionId: 'ver-baseline-04',
+          createdAt: '2026-11-23T08:00:00+00:00',
+        }}
+        taskId={TASK_ID}
+      />,
+    )
 
     expect(await screen.findByText('proj-lc-p4-cap / ver-baseline-04')).toBeInTheDocument()
     expect(screen.getByTestId('source')).toHaveTextContent('service')

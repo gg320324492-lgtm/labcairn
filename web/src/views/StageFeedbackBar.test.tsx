@@ -307,6 +307,24 @@ describe('the phase rail', () => {
     expect(rail.querySelector('[data-phase="locate"]')?.getAttribute('data-status')).toBe('unknown')
   })
 
+  it('ignores a round whose task differs from the task the plan names', () => {
+    const stale: RoundStanding = {
+      ...ROUND,
+      taskId: '0193f0a1-0000-7000-8000-00000000f001',
+    }
+    render(<StageFeedbackBar plan={PLAN} state={STATE} round={stale} onOpenPhase={onOpenPhase} />)
+
+    const rail = theRail()
+    const status = (phase: string): string | null =>
+      rail.querySelector(`[data-phase="${phase}"]`)?.getAttribute('data-status') ?? null
+    // The stale round's located opinion must not mark locate active; the
+    // plan's import step remains the only completed phase.
+    expect(status('import')).toBe('completed')
+    expect(status('locate')).toBe('unknown')
+    expect(status('suggest')).toBe('pending')
+    expect(status('review')).toBe('unknown')
+  })
+
   it('opens the phase a reader presses', () => {
     render(<StageFeedbackBar plan={PLAN} state={STATE} round={ROUND} onOpenPhase={onOpenPhase} />)
 

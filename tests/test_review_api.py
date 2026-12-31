@@ -1683,7 +1683,8 @@ def test_the_service_names_the_round_the_workspace_holds(
     no paragraph, no comment and no file name — asserted here, because a
     listing that leaked the material would leak it *by being useful*. The
     fourth field is the Skills library's selection for the round: an id, and
-    ``None`` for a round that selected nothing.
+    ``None`` for a round that selected nothing. The fifth is the task the
+    project's round belongs to, so a surface can scope a round to its task.
     """
     wired, token = client
     response = wired.get("/review/rounds", headers=_headers(token))
@@ -1694,8 +1695,15 @@ def test_the_service_names_the_round_the_workspace_holds(
     assert (fixture.project_id, fixture.version_id) in named
 
     for round_ in rounds:
-        assert set(round_) == {"project_id", "version_id", "created_at", "skill_id"}
+        assert set(round_) == {
+            "project_id",
+            "version_id",
+            "created_at",
+            "skill_id",
+            "task_id",
+        }
         assert round_["skill_id"] is None
+        assert round_["task_id"] == str(fixture.context.task_id)
     assert PARAGRAPH_TEXT not in response.text
     assert EDITABLE_TEXT not in response.text
 
