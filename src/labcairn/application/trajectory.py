@@ -108,6 +108,20 @@ class ReviewRoundListed(Result):
     task_id: str | None = None
 
 
+class ReviewRoundHandover(Result):
+    """One seam refusal handed to a person, as a closed round carries it.
+
+    The dossier manifest is the record; this is the read a fresh mount uses
+    so a round whose approved edits were all handed over still says why no
+    edit was written.
+    """
+
+    feedback_id: str
+    reason: str
+    detail: str
+    handover: str
+
+
 class ReviewRoundCurrent(Result):
     """The newest round the workspace holds, with its material address.
 
@@ -150,6 +164,10 @@ class ReviewRoundCurrent(Result):
     applied_dossier_artifact_id: str | None = None
     #: How many suggestions the apply wrote, when the dossier can be read.
     applied_count: int | None = None
+    #: The seam refusals the apply recorded, when the dossier can be read.
+    #: A round whose approved edits were all handed to a person carries them
+    #: here, so a fresh mount can say why nothing was written.
+    applied_handovers: tuple[ReviewRoundHandover, ...] = ()
     #: The task this round belongs to, when the store records one.
     task_id: str | None = None
 
@@ -313,8 +331,8 @@ def review_round_address(
     # The human source and the operator's acceptance are what separate it
     # from a proposal edge; a proposal an operator has not accepted is not an
     # apply.
-    output_version_id, dossier_artifact_id, applied_count = _applied_round_details(
-        context, project_id=project_id, version_id=version_id
+    output_version_id, dossier_artifact_id, applied_count, applied_handovers = (
+        _applied_round_details(context, project_id=project_id, version_id=version_id)
     )
     return ReviewRoundCurrent(
         project_id=project_id,
@@ -326,14 +344,15 @@ def review_round_address(
         applied_output_version_id=output_version_id,
         applied_dossier_artifact_id=dossier_artifact_id,
         applied_count=applied_count,
+        applied_handovers=applied_handovers,
         task_id=project_task_id(context, project_id),
     )
 
 
 def _applied_round_details(
     context: ApplicationContext, *, project_id: str, version_id: str
-) -> tuple[str | None, str | None, int | None]:
-    """The output version, dossier and applied count of a closed round.
+) -> tuple[str | None, str | None, int | None, tuple[ReviewRoundHandover, ...]]:
+    """The output version, dossier, applied count and handovers of a closed round.
 
     **The edge is the round's own applied fact; the dossier is the manifest
     that binds its deliverables.** The manifest is read through the same
@@ -353,14 +372,14 @@ def _applied_round_details(
         .limit(1)
     ).first()
     if edge is None:
-        return None, None, None
+        return None, None, None, ()
     try:
         from labcairn.application.artifacts import list_artifacts, read_artifact
         from labcairn.reports.receipt import ArtifactKind
 
         artifacts = list_artifacts(context)
     except ApplicationRefusedError:
-        return edge.child_version_id, None, None
+        return edge.child_version_id, None, None, ()
     for view in reversed(artifacts):
         receipt = view.receipt
         if receipt.kind != ArtifactKind.MANIFEST:
@@ -383,8 +402,45 @@ def _applied_round_details(
             continue
         responses = payload.get("responses")
         count = len(responses) if isinstance(responses, list) else None
-        return edge.child_version_id, receipt.receipt_id, count
-    return edge.child_version_id, None, None
+        handovers = _handovers_from_manifest(payload.get("handovers"))
+        return edge.child_version_id, receipt.receipt_id, count, handovers
+    return edge.child_version_id, None, None, ()
+
+
+def _handovers_from_manifest(raw: object) -> tuple[ReviewRoundHandover, ...]:
+    """The handover entries a dossier manifest carries, read defensively.
+
+    **The manifest is the authority, and a malformed entry is skipped rather
+    than invented.** The binding writes every entry with the four fields the
+    round read carries; a manifest that cannot be read leaves the list empty,
+    the same way it leaves the dossier id unset.
+    """
+    if not isinstance(raw, list):
+        return ()
+    entries: list[ReviewRoundHandover] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        feedback_id = entry.get("feedback_id")
+        reason = entry.get("reason")
+        detail = entry.get("detail")
+        handover = entry.get("handover")
+        if (
+            not isinstance(feedback_id, str)
+            or not isinstance(reason, str)
+            or not isinstance(detail, str)
+            or not isinstance(handover, str)
+        ):
+            continue
+        entries.append(
+            ReviewRoundHandover(
+                feedback_id=feedback_id,
+                reason=reason,
+                detail=detail,
+                handover=handover,
+            )
+        )
+    return tuple(entries)
 
 
 def round_applied(context: ApplicationContext, *, project_id: str, version_id: str) -> bool:

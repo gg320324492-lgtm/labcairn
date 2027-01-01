@@ -107,7 +107,36 @@ class BindingFixture:
     source_key: str = SOURCE_KEY
 
 
-def build_manuscript(directory: Path) -> Path:
+def _add_custom_xml_part(path: Path) -> None:
+    """Add a bound customXml part to a written fixture, byte-reproducibly.
+
+    **The survey refuses the package for the part's class, not for its
+    contents.** Two minimal parts under ``customXml/`` are enough to make the
+    seam hand every approved edit over instead of writing it.
+    """
+    with zipfile.ZipFile(path, "r") as archive:
+        entries = [(info, archive.read(info.filename)) for info in archive.infolist()]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for info, payload in entries:
+            archive.writestr(info, payload)
+        for name, payload in (
+            (
+                "customXml/item1.xml",
+                b'<?xml version="1.0" encoding="UTF-8"?><root/>',
+            ),
+            (
+                "customXml/itemProps1.xml",
+                b'<?xml version="1.0" encoding="UTF-8"?><dataObject/>',
+            ),
+        ):
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = 0o600 << 16
+            archive.writestr(info, payload)
+
+
+def build_manuscript(directory: Path, *, custom_xml: bool = False) -> Path:
     """Write the three-case manuscript, and return its path.
 
     **One comment per paragraph, three paragraphs, no tracked changes.** The
@@ -153,6 +182,8 @@ def build_manuscript(directory: Path) -> Path:
     built = write_fixture(fixture, directory)
     path = directory / SOURCE_KEY
     path.write_bytes(built.read_bytes())
+    if custom_xml:
+        _add_custom_xml_part(path)
     return path
 
 
@@ -186,7 +217,9 @@ def _grant(context: ApplicationContext, project_id: str) -> None:
     context.store.session.commit()
 
 
-def build_binding_fixture(env_store: TaskStore, workspace_root: Path) -> BindingFixture:
+def build_binding_fixture(
+    env_store: TaskStore, workspace_root: Path, *, custom_xml: bool = False
+) -> BindingFixture:
     """Bind a workspace whose source directory holds the three-case manuscript.
 
     The project and the version are written through the application layer's
@@ -194,7 +227,7 @@ def build_binding_fixture(env_store: TaskStore, workspace_root: Path) -> Binding
     graph stores — so the witness exercises the same path a real round does,
     and the grant row resolves the project's ``consent_ref``.
     """
-    manuscript = build_manuscript(workspace_root / "materials")
+    manuscript = build_manuscript(workspace_root / "materials", custom_xml=custom_xml)
 
     created = create_task(
         store=env_store,

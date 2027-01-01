@@ -951,6 +951,7 @@ export type ReviewPreview = {
   rejected: number
   affected_paragraphs: number[]
   edits: PreviewEditSummary[]
+  handovers?: ReviewHandover[]
   marked_sha256: string
   marked_size_bytes: number
   clean_sha256: string
@@ -969,7 +970,15 @@ export type ReviewRoundCurrent = {
   applied_output_version_id?: string | null
   applied_dossier_artifact_id?: string | null
   applied_count?: number | null
+  applied_handovers?: ReviewRoundHandover[]
   task_id?: string | null
+}
+
+export type ReviewRoundHandover = {
+  feedback_id: string
+  reason: string
+  detail: string
+  handover: string
 }
 
 export type ReviewRoundListed = {

@@ -1,7 +1,7 @@
 """Round-level quality and evidence checks — execution plan §7.4, watched.
 
-The binding closes a round with a dossier manifest; the six §7.4 checks read
-that manifest and say whether the round holds together. What these witnesses
+The binding closes a round with a dossier manifest; the §7.4 checks and
+edit_delivery read that manifest and say whether the round holds together. What these witnesses
 establish:
 
 * **A healthy round passes all six** — the full apply path through the
@@ -47,6 +47,7 @@ from labcairn.application.quality_checks import (
 )
 from labcairn.papers.binding import (
     DossierManifest,
+    HandoverEntry,
     ReviewDecision,
     ReviewVerdict,
     apply_approved_edits,
@@ -167,7 +168,7 @@ def test_a_healthy_round_passes_all_six_checks(fixture: BindingFixture) -> None:
     report = _run(fixture, manifest)
 
     assert [outcome.check for outcome in report.checks] == list(CHECK_NAMES), (
-        "the report carries the six checks in §7.4's own order"
+        "the report carries the §7.4 checks in order, then edit_delivery"
     )
     for outcome in report.checks:
         assert outcome.passed, f"{outcome.check} failed: {outcome.facts}"
@@ -599,3 +600,53 @@ def test_report_binding_fails_when_the_rendered_report_loses_an_id(
         render_quality_report_markdown(
             manifest.model_copy(update={"edge_id": "not an id!"}).model_dump_json()
         )
+
+
+def test_a_round_with_no_applied_edit_fails_edit_delivery(
+    fixture: BindingFixture,
+) -> None:
+    """A zero-edit round is not a quality pass, even when the record is consistent."""
+    manifest = _close_round(fixture)
+    tampered = manifest.model_copy(update={"suggestions": (), "responses": ()})
+    report = _run(fixture, tampered)
+
+    assert not report.passed
+    assert [outcome.check for outcome in report.checks if not outcome.passed] == ["edit_delivery"]
+    outcome = _outcome(report, "edit_delivery")
+    assert any("the round applied no edit" in fact.detail for fact in outcome.facts), (
+        "the zero-edit fact says the round applied nothing"
+    )
+
+
+def test_a_handed_over_edit_fails_edit_delivery_with_the_seams_reason(
+    fixture: BindingFixture,
+) -> None:
+    """A seam refusal is named with its reason, and the round is not green."""
+    manifest = _close_round(fixture)
+    feedback_id = feedback_id_of(fixture, "c-1")
+    handover = HandoverEntry(
+        feedback_id=feedback_id,
+        reason="package_outside_support_matrix",
+        detail="the package carries custom-xml in customXml/item1.xml",
+        handover="hand the file to a person and record the change as a remark",
+    )
+    tampered = manifest.model_copy(
+        update={"suggestions": (), "responses": (), "handovers": (handover,)}
+    )
+    report = _run(fixture, tampered)
+
+    assert not report.passed
+    outcome = _outcome(report, "edit_delivery")
+    assert not outcome.passed
+    fact = next(fact for fact in outcome.facts if fact.feedback_id == feedback_id)
+    assert fact.actual == "package_outside_support_matrix"
+    assert "package_outside_support_matrix" in fact.detail
+    assert "custom-xml" in fact.detail
+    assert "hand the file to a person" in fact.detail
+
+    from labcairn.reports.quality_report import render_quality_report_markdown
+
+    rendered = render_quality_report_markdown(tampered.model_dump_json()).decode("utf-8")
+    assert "0 of 1 approved edits were written through the seam" in rendered, (
+        "the quality report counts a handover as an approved edit, not a negative denominator"
+    )

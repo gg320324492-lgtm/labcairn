@@ -533,7 +533,15 @@ export const TEXT = {
     measuring: '正在测量这一轮将写入的修改…',
     willWrite: (changes: number, paragraphs: number): string =>
       `将写入 ${changes} 处修改，涉及 ${paragraphs} 个段落。`,
-    left: (pending: number, rejected: number, needsEvidence = 0): string => {
+    wrote: (changes: number, version: string): string =>
+      `已写入 ${changes} 处修改，输出版本 ${version}。`,
+    left: (
+      pending: number,
+      rejected: number,
+      needsEvidence = 0,
+      handovers = 0,
+      handedOver = true,
+    ): string => {
       const parts: string[] = []
       if (pending > 0) {
         parts.push(`${pending} 条意见未处理`)
@@ -544,12 +552,17 @@ export const TEXT = {
       if (rejected > 0) {
         parts.push(`${rejected} 条意见被拒绝`)
       }
+      if (handovers > 0) {
+        parts.push(`${handovers} 条${handedOver ? '已转交人工处理' : '将转交人工处理'}`)
+      }
       return parts.length === 0 ? '' : `另有 ${parts.join('、')}。`
     },
     apply: '应用修改并生成交付物',
     applying: '正在写入…',
     cancel: '取消',
     applied: '已应用',
+    notWritten: '未写入修改',
+    noWrites: '未写入修改（0 处）。',
     cancelled:
       '本轮已取消：在发布检查点停止，未再发布任何内容。尚未使用的批准仍然有效，可以从头重新应用。',
     cancelAccepted: (accepted: boolean): string =>
@@ -562,6 +575,25 @@ export const TEXT = {
     showChanges: '查看修改',
     hideChanges: '收起修改',
     noChanges: '这一轮没有可写入的修改。',
+    byteIdentical: '带批注稿与清洁稿均与原稿逐字节相同，本轮未写入任何修改。',
+    handovers: '人工处理',
+    handoversPending: (count: number): string => `${count} 条修改将转交人工处理`,
+    handoversClosed: (count: number): string => `${count} 条修改已转交人工处理`,
+    handoverTechnical: '技术详情',
+    handoverReasonUnknown: '服务未说明原因，这条修改未写入，已转交人工处理。',
+    handoverReasons: {
+      date_not_iso_8601: '修改时间格式不符合文档要求，未写入。',
+      part_outside_support_matrix: '修改指向暂不支持自动改写的文档部件，未写入。',
+      package_outside_support_matrix:
+        '文档包含宏、嵌入对象、绑定 customXml 等暂不支持自动改写的结构；为避免损坏文档，本轮未写入。',
+      edit_changes_nothing: '修改前后的文字相同，没有需要写入的内容。',
+      package_unreadable: '无法读取文档包，未写入。',
+      paragraph_absent: '修改指向的段落不存在，未写入。',
+      paragraph_holds_no_plain_run: '段落中没有可安全替换的普通文本，未写入。',
+      text_not_located: '段落中找不到要替换的完整原文，未写入。',
+      text_ambiguous: '要替换的原文出现多次，无法确定位置，未写入。',
+      target_inside_unsupported_structure: '修改落在暂不支持改写的内容控件等结构内，未写入。',
+    },
     paragraph: (index: number): string => `第 ${index} 段`,
     whole: '整条接受',
     part: '部分接受',
@@ -569,6 +601,7 @@ export const TEXT = {
     deliverables: '交付物',
     willProduce: '应用后将生成四份交付物：',
     hasProduced: '本轮已生成四份交付物：',
+    hasProducedNoWrites: '本轮已生成四份交付物（未写入修改）：',
     // One change's body folds to eight lines past this many characters.
     expand: '展开整段',
     collapse: '收起整段',
@@ -586,9 +619,9 @@ export const TEXT = {
     missing: (name: string): string => `服务没有返回${name}。`,
     bytes: (size: number): string => `${size} 字节`,
     quality: '质量核对',
-    qualityPending: '正在运行六项核对…',
+    qualityPending: '正在运行七项核对…',
     qualityFailed: '服务未应答质量核对：',
-    qualityNote: '对本轮清单运行的六项核对；未通过的一项会列出使它未通过的事实。',
+    qualityNote: '对本轮清单运行的七项核对；未通过的一项会列出使它未通过的事实。',
     checkPassed: '通过',
     checkFailed: '未通过',
     qualityChecks: {
@@ -598,6 +631,7 @@ export const TEXT = {
       evidence_complete: '证据补齐检查',
       response_table_consistency: '回复表一致性检查',
       report_binding: '报告绑定检查',
+      edit_delivery: '修改写入检查',
     },
     opinion: (id: string): string => `意见 ${id}`,
     expected: (value: string): string => `应为 ${value}`,

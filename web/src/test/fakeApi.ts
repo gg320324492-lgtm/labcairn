@@ -365,7 +365,7 @@ export function reportReceipt(): ArtifactReceipt {
 export const PROJECT_ID = 'project-core'
 
 /**
- * The six quality checks' verdicts, as the route serves them.
+ * The quality checks' verdicts, as the route serves them.
  *
  * **Five stand, one fails, and the failure names its facts.** A report
  * where every check passed would teach nothing about how a failing check
@@ -400,6 +400,7 @@ export const QUALITY_REPORT_FIXTURE: RoundQualityReport = {
     { check: 'evidence_complete', passed: true, facts: [] },
     { check: 'response_table_consistency', passed: true, facts: [] },
     { check: 'report_binding', passed: true, facts: [] },
+    { check: 'edit_delivery', passed: true, facts: [] },
   ],
 }
 
@@ -2864,7 +2865,7 @@ export class FakeApi {
   }
 
   /**
-   * The six quality checks over one closed round's manifest.
+   * The quality checks over one closed round's manifest.
    *
    * **The refusals are the route's own, in its own vocabulary.** A project
    * nobody holds is `chain_project_not_found`; a dossier that is not there

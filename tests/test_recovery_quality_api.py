@@ -580,7 +580,7 @@ def test_a_replay_with_an_approval_that_is_not_a_uuid_is_refused(
 def test_a_closed_round_s_quality_report_is_served(
     client: tuple[TestClient, str], fixture: BindingFixture
 ) -> None:
-    """The six checks, in §7.4's own order, for one closed round.
+    """The checks, in §7.4's own order plus edit_delivery, for one closed round.
 
     The round is the binding's whole three-opinion sample, decided the way
     the binding's own witnesses decide it, and the report is the layer's own
@@ -597,7 +597,7 @@ def test_a_closed_round_s_quality_report_is_served(
     )
     assert response.status_code == 200, response.text
     report = response.json()
-    assert len(report["checks"]) == 6, "the report carries the six §7.4 checks"
+    assert len(report["checks"]) == 7, "the report carries the six §7.4 checks and edit_delivery"
     for outcome in report["checks"]:
         assert outcome["passed"], f"{outcome['check']} failed: {outcome['facts']}"
     assert report["input_version_id"] == fixture.version_id

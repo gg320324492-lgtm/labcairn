@@ -86,7 +86,7 @@ from labcairn.security.capabilities import CapabilityId
 
 if TYPE_CHECKING:
     from labcairn.material.units import ExtractionProblem
-    from labcairn.papers.binding import BindingOpened, CancelCheck
+    from labcairn.papers.binding import BindingOpened, CancelCheck, Handover
 
 #: How many parsed documents and rendered manuscripts one process keeps.
 #:
@@ -477,6 +477,11 @@ class ReviewPreview(Result):
     affected_paragraphs: tuple[int, ...]
     #: One summary per approved suggestion, in approval order.
     edits: tuple[PreviewEditSummary, ...]
+    #: Approved edits the seam refused, with the refusal's own words. A
+    #: preview whose ``applied`` count is zero because every approved edit
+    #: was refused names them here rather than looking like a round with
+    #: nothing approved.
+    handovers: tuple[ReviewHandover, ...] = ()
     marked_sha256: str
     marked_size_bytes: int
     clean_sha256: str
@@ -1354,6 +1359,16 @@ def record_review_decision(
     )
 
 
+def _handover_data(handover: Handover) -> ReviewHandover:
+    """One seam refusal, as the apply and preview results carry it."""
+    return ReviewHandover(
+        feedback_id=handover.feedback_id,
+        reason=handover.reason,
+        detail=handover.detail,
+        handover=handover.handover,
+    )
+
+
 def apply_review(
     context: ApplicationContext,
     request: ApplyReviewRequest,
@@ -1446,15 +1461,7 @@ def apply_review(
         clean_sha256=closed.clean_publication.publication_sha256,
         dossier_artifact_id=closed.dossier_artifact_id,
         applied=tuple(edit.feedback_id for edit in closed.edits),
-        handovers=tuple(
-            ReviewHandover(
-                feedback_id=handover.feedback_id,
-                reason=handover.reason,
-                detail=handover.detail,
-                handover=handover.handover,
-            )
-            for handover in closed.handovers
-        ),
+        handovers=tuple(_handover_data(handover) for handover in closed.handovers),
         unresolved=tuple(
             ReviewUnresolved(
                 feedback_id=task.feedback_id,
@@ -1622,6 +1629,7 @@ def preview_review_apply(
             )
             for suggestion in folded.applied
         ),
+        handovers=tuple(_handover_data(handover) for handover in folded.handovers),
         marked_sha256=hashlib.sha256(folded.marked_bytes).hexdigest(),
         marked_size_bytes=len(folded.marked_bytes),
         clean_sha256=hashlib.sha256(folded.clean_bytes).hexdigest(),
