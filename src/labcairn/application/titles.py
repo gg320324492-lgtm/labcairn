@@ -172,7 +172,7 @@ def _pdf_title_continues(previous: str, following: str) -> bool:
 
     A wrapped line leaves a connector at the end of the previous line (``via``,
     ``of``, ``for`` ...), or opens the next line with a lowercase word or a
-    connector (``via Higher-Order ...``). A byline such as ``Shengbao Wang``
+    connector (``via Higher-Order ...``). A byline such as ``Example Author``
     follows a completed title line and neither condition holds, so it stops
     the title rather than being appended to it.
     """

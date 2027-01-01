@@ -384,7 +384,7 @@ def test_a_pdf_title_joins_wrapped_lines_and_stops_before_the_byline(
     pdf = canvas.Canvas(buffer)
     pdf.drawString(72, 720, "ARCS: Towards Precise Text-to-SQL via")
     pdf.drawString(72, 700, "Structured Disambiguation")
-    pdf.drawString(72, 680, "Yihao Hu, Yanlin Feng")
+    pdf.drawString(72, 680, "Example Author, Another Author")
     pdf.drawString(72, 660, "Abstract")
     pdf.drawString(72, 640, "A measurement paragraph.")
     pdf.showPage()
