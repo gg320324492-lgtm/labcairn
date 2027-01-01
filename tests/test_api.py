@@ -2418,6 +2418,47 @@ def test_an_analysis_run_reaches_the_layer_and_returns_its_reason(
     assert response.json()["reason"] == ApplicationRefusal.RECIPE_UNREADABLE.value
 
 
+def test_the_recipe_precheck_route_reports_missing_invalid_and_ready(
+    client: TestClient, context: ApplicationContext
+) -> None:
+    """The precheck route answers structured state and a valid template."""
+    from labcairn.analysis.chart.recipe import ChartRecipe
+
+    missing = client.get("/analysis/recipe", params={"path": "recipe.json"})
+    assert missing.status_code == 200, missing.text
+    body = missing.json()
+    assert body["path"] == "recipe.json"
+    assert body["state"] == "missing"
+    assert body["detail"]
+    template = body["template"]
+    assert ChartRecipe.model_validate_json(template)
+
+    root = context.workspace.selected_root
+    (root / "recipe.json").write_text('{"not": "a chart recipe"}', encoding="utf-8")
+    invalid = client.get("/analysis/recipe", params={"path": "recipe.json"})
+    assert invalid.status_code == 200, invalid.text
+    invalid_body = invalid.json()
+    assert invalid_body["state"] == "invalid"
+    assert invalid_body["detail"]
+    assert invalid_body["template"] == template
+
+    (root / "recipe.json").write_text(template, encoding="utf-8")
+    ready = client.get("/analysis/recipe", params={"path": "recipe.json"})
+    assert ready.status_code == 200, ready.text
+    ready_body = ready.json()
+    assert ready_body["state"] == "ready"
+    assert ready_body["detail"] is None
+    assert ready_body["template"] == template
+
+    escaped = client.get("/analysis/recipe", params={"path": "../outside.json"})
+    assert escaped.status_code == 200, escaped.text
+    assert escaped.json()["state"] == "invalid"
+
+    empty = client.get("/analysis/recipe", params={"path": ""})
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["state"] == "invalid"
+
+
 @pytest.fixture
 def ledger_context(env: StoreEnv, workspace_root: Path) -> ApplicationContext:
     """A task whose material has been ingested, so the ledger can hold records."""

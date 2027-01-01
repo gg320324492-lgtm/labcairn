@@ -782,6 +782,84 @@ def test_cli_import_selects_the_task_it_created(tmp_path: Path) -> None:
     assert json.loads(status.stdout)["task"]["task_id"] == job["task_id"]
 
 
+def test_cli_import_creates_its_task_in_a_fresh_workspace(tmp_path: Path) -> None:
+    """A fresh workspace has no current task, and import still makes its own.
+
+    The import command used to ask the selector for a task before the import
+    created one, so a workspace that had just been initialised refused with
+    ``task_not_selected``. The pending binding lets the import run without a
+    placeholder task id, and the task it creates becomes the current task.
+    """
+    from typer.testing import CliRunner
+
+    from labcairn.cli import app
+    from labcairn.cli.workspace import locate, read_config
+
+    runner = CliRunner()
+    root = tmp_path / "workspace"
+    initialised = runner.invoke(app, ["--workspace", str(root), "init"])
+    assert initialised.exit_code == 0, initialised.output
+    assert read_config(locate(root)).current_task is None
+
+    source = tmp_path / "fresh.md"
+    source.write_text("# Fresh\n\nParagraph.\n", encoding="utf-8")
+    imported = runner.invoke(app, ["--workspace", str(root), "import", str(source), "--json"])
+    assert imported.exit_code == 0, imported.output
+    job = json.loads(imported.stdout)
+    assert job["state"] == "succeeded"
+    assert job["task_id"] is not None
+    assert read_config(locate(root)).current_task == job["task_id"]
+    assert (root / "materials" / "fresh.md").is_file()
+
+    status = runner.invoke(app, ["--workspace", str(root), "task", "status", "--json"])
+    assert status.exit_code == 0, status.output
+    assert json.loads(status.stdout)["task"]["task_id"] == job["task_id"]
+
+    output_tasks = sorted(path.name for path in (root / "output").iterdir() if path.is_dir())
+    assert output_tasks == [job["task_id"]], (
+        "the pending binding must not leave a placeholder output directory behind"
+    )
+
+
+def test_cli_import_with_task_targets_that_task(tmp_path: Path) -> None:
+    """An explicit ``--task`` still imports into the task the caller named."""
+    from typer.testing import CliRunner
+
+    from labcairn.cli import app
+
+    runner = CliRunner()
+    root = tmp_path / "workspace"
+    assert runner.invoke(app, ["--workspace", str(root), "init"]).exit_code == 0
+    created = runner.invoke(
+        app,
+        [
+            "--workspace",
+            str(root),
+            "task",
+            "create",
+            "--title",
+            "Named task",
+            "--objective",
+            "Import into a named task.",
+            "--criterion",
+            "The round is listed.",
+            "--json",
+        ],
+    )
+    assert created.exit_code == 0, created.output
+    task_id = json.loads(created.stdout)["task_id"]
+    source = tmp_path / "named.md"
+    source.write_text("# Named\n\nParagraph.\n", encoding="utf-8")
+    imported = runner.invoke(
+        app,
+        ["--workspace", str(root), "import", str(source), "--task", task_id, "--json"],
+    )
+    assert imported.exit_code == 0, imported.output
+    job = json.loads(imported.stdout)
+    assert job["state"] == "succeeded"
+    assert job["task_id"] == task_id
+
+
 @pytest.mark.parametrize(("content", "problem"), _BAD_DOCX_CASES)
 def test_cli_import_refuses_a_wholly_unreadable_docx(
     tmp_path: Path, content: bytes, problem: str

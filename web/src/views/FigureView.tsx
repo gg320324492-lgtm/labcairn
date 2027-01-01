@@ -29,12 +29,19 @@ import { useId, useState } from 'react'
 import type { JSX } from 'react'
 
 import { api, describeError } from '../api/client'
-import type { ApprovalRequested, FigureRun, MissingPolicy, SourceView } from '../api/generated'
+import type {
+  ApprovalRequested,
+  ChartRecipeCheck,
+  FigureRun,
+  MissingPolicy,
+  SourceView,
+} from '../api/generated'
 import {
   ANALYSIS_RUN_PATH,
   APPROVAL_REQUEST_PATH,
   analysisApprovalBody,
   analysisBody,
+  analysisRecipePath,
 } from '../api/paths'
 import type { ApiRead } from '../app/useWorkbench'
 import { usePanelWords } from '../app/englishState'
@@ -83,15 +90,70 @@ interface ActionState {
   readonly refusal: string | null
   /** The question the last ask wrote down, so the run can name it. */
   readonly asked: string | null
+  /** The request the asked approval covers, so a changed form is not drawn under it. */
+  readonly askedSignature: string | null
   /** The service's answer to the last run. */
   readonly drawn: FigureRun | null
+  /** A recipe precheck that found the recipe missing, unreadable or invalid. */
+  readonly recipeProblem: ChartRecipeCheck | null
+  /** The recipe path a precheck found ready. */
+  readonly recipeReadyPath: string | null
 }
 
-const IDLE: ActionState = { busy: null, refusal: null, asked: null, drawn: null }
+const IDLE: ActionState = {
+  busy: null,
+  refusal: null,
+  asked: null,
+  askedSignature: null,
+  drawn: null,
+  recipeProblem: null,
+  recipeReadyPath: null,
+}
+
+/**
+ * The refusals that arrive after the run path consumed the approval.
+ *
+ * A refusal before consumption leaves the granted approval usable for a retry
+ * after the recipe is fixed; a refusal after it means that approval is spent,
+ * so the page asks for a fresh question instead of keeping a dead id.
+ */
+const SPENT_APPROVAL_REFUSALS: ReadonlySet<string> = new Set([
+  'approval_missing',
+  'operator_refused',
+  'manifest_refused',
+  'figure_refused',
+])
 
 /** When the question this page asks stops being answerable. */
 function approvalExpiry(): string {
   return new Date(Date.now() + APPROVAL_WINDOW_MINUTES * 60_000).toISOString()
+}
+
+/** The request an approval is bound to, as the form states it now. */
+function requestSignature(
+  form: FigureForm,
+  source: SourceView,
+  parameters: Record<string, unknown>,
+): string {
+  return JSON.stringify({
+    rootId: form.rootId,
+    sourceId: source.source.source_id,
+    contentSha256: source.source.content_sha256,
+    operatorId: form.operatorId,
+    recipe: form.recipe,
+    parameters,
+  })
+}
+
+/** The Chinese sentence naming a recipe precheck's repair. */
+function recipeProblemText(check: ChartRecipeCheck, words: PanelWords['figure']): string {
+  if (check.state === 'missing') {
+    return words.recipeMissing(check.path)
+  }
+  if (check.state === 'unreadable') {
+    return words.recipeUnreadable(check.path)
+  }
+  return words.recipeInvalid(check.path, check.detail ?? '')
 }
 
 /** The operator's own parameters, or the reason this form cannot state them. */
@@ -147,7 +209,10 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
   const words = usePanelWords().figure
 
   const change = (patch: Partial<FigureForm>): void => {
-    setForm({ ...form, ...patch })
+    setForm((current) => ({ ...current, ...patch }))
+    if ('recipe' in patch) {
+      setAction((current) => ({ ...current, recipeProblem: null, recipeReadyPath: null }))
+    }
   }
 
   const failure = (error: unknown): void => {
@@ -161,26 +226,59 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
       return
     }
     setAction({ ...IDLE, busy: 'ask' })
-    const expiresAt = approvalExpiry()
     void api
-      .post<ApprovalRequested>(
-        APPROVAL_REQUEST_PATH,
-        analysisApprovalBody({
-          rootId: form.rootId,
-          expiresAt,
-          dependsOn: [source.source.content_sha256],
-          arguments: {
-            path: source.resource_key,
-            operatorId: form.operatorId,
-            recipe: form.recipe,
-            parameters,
-          },
-        }),
-      )
-      .then((asked) => {
-        setAction({ ...IDLE, asked: asked.approval.approval_id ?? '' })
-        onChanged()
-      }, failure)
+      .get<ChartRecipeCheck>(analysisRecipePath(form.recipe))
+      .then((check) => {
+        if (check.state !== 'ready') {
+          setAction({ ...IDLE, recipeProblem: check })
+          return
+        }
+        setAction({ ...IDLE, busy: 'ask', recipeReadyPath: check.path })
+        const expiresAt = approvalExpiry()
+        return api
+          .post<ApprovalRequested>(
+            APPROVAL_REQUEST_PATH,
+            analysisApprovalBody({
+              rootId: form.rootId,
+              expiresAt,
+              dependsOn: [source.source.content_sha256],
+              arguments: {
+                path: source.resource_key,
+                operatorId: form.operatorId,
+                recipe: form.recipe,
+                parameters,
+              },
+            }),
+          )
+          .then((asked) => {
+            setAction({
+              ...IDLE,
+              asked: asked.approval.approval_id ?? '',
+              askedSignature: requestSignature(form, source, parameters),
+              recipeReadyPath: check.path,
+            })
+            onChanged()
+          })
+      })
+      .catch(failure)
+  }
+
+  const drawFailure = (error: unknown): void => {
+    const described = describeError(error)
+    const spent = described.reason !== null && SPENT_APPROVAL_REFUSALS.has(described.reason)
+    setAction((current) => ({
+      ...current,
+      busy: null,
+      refusal: spent
+        ? `${described.message} ${words.approvalSpent}`
+        : `${described.message}${
+            described.reason === 'approval_refused' ? '' : ` ${words.approvalStillValid}`
+          }`,
+      asked: spent ? null : current.asked,
+      askedSignature: spent ? null : current.askedSignature,
+      drawn: null,
+    }))
+    onChanged()
   }
 
   const onDraw = (source: SourceView): void => {
@@ -190,7 +288,14 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
     }
     const parameters = parametersOf(form, source, words)
     if (typeof parameters === 'string') {
-      setAction({ ...IDLE, refusal: parameters })
+      setAction({ ...action, busy: null, refusal: parameters })
+      return
+    }
+    if (
+      action.askedSignature !== null &&
+      action.askedSignature !== requestSignature(form, source, parameters)
+    ) {
+      setAction({ ...action, busy: null, refusal: words.approvalChanged })
       return
     }
     setAction({ ...action, busy: 'draw', refusal: null })
@@ -209,7 +314,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
       .then((drawn) => {
         setAction({ ...IDLE, drawn })
         onChanged()
-      }, failure)
+      }, drawFailure)
   }
 
   return (
@@ -219,6 +324,20 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
         return (
           <>
             <p className="panel__note">{words.note}</p>
+            {action.recipeProblem !== null ? (
+              <div className="figure-recipe" role="alert">
+                <p className="figure-recipe__note">
+                  {recipeProblemText(action.recipeProblem, words)}
+                </p>
+                <p className="figure-recipe__note">{words.recipeTemplate}</p>
+                <pre className="figure-recipe__template">{action.recipeProblem.template ?? ''}</pre>
+              </div>
+            ) : null}
+            {action.recipeReadyPath !== null ? (
+              <p className="panel__note" role="status">
+                {words.recipeReady(action.recipeReadyPath)}
+              </p>
+            ) : null}
             {items.length === 0 ? (
               <p className="panel__note">{words.noMaterial}</p>
             ) : (
@@ -327,7 +446,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     />
                   </label>
                 </div>
-                <p className="panel__actions">
+                <p className="panel__actions figure-actions">
                   <button
                     className="button"
                     type="button"
@@ -353,7 +472,7 @@ export function FigureView({ sources, onChanged }: FigureViewProps): JSX.Element
                     {action.busy === 'draw' ? words.drawing : words.drawTheFigure}
                   </button>
                 </p>
-                {action.asked !== null ? (
+                {action.asked !== null && action.refusal === null ? (
                   <p className="panel__status" role="status">
                     {words.pendingBefore} <code>{action.asked}</code> {words.pendingAfter}
                   </p>

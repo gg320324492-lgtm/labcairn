@@ -58,7 +58,7 @@ already said both halves were done, so the section contradicted itself.
 **Correction:** the heading gains `— **closed 2026-12-06**`; the "what would
 close it" paragraph becomes a dated closure naming D-5 and both lines. The one
 sentence in it that is still true — an approval stands for ten minutes
-(`web/src/api/paths.ts:526`), so the run must start inside that window — is
+(`web/src/api/paths.ts:533`), so the run must start inside that window — is
 kept, restated as a constraint rather than pending work. The stale instruction
 that the implementing session should not offer the option in the settings panel is removed
 because the option now completes.
@@ -85,14 +85,14 @@ where the ui-spec numbers eleven.
 
 | Gap | Verdict | What was measured |
 |---|---|---|
-| 7.1 | closed | `heading_level` on `ReviewParagraph` (`web/src/api/generated.ts:804`), read in `ooxml.py`, drawn as an outline; closed by `466b826f` |
+| 7.1 | closed | `heading_level` on `ReviewParagraph` (`web/src/api/generated.ts:811`), read in `ooxml.py`, drawn as an outline; closed by `466b826f` |
 | 7.2 | closed | already carried; `062468a8` |
 | 7.3 | closed | `opinionParagraphInView` at `web/src/views/reviewContract.ts:238` |
 | 7.4 | closed | already carried; `shell/src/manuscript-import.mjs`, `76a8f8f8` |
 | 7.5 | closed (added) | §1 above; `e5a4e3ec` |
 | 7.6 | closed (added) | `web/src/app/MultiSourceWorkspace.tsx` and `web/src/app/router.ts:55` (`LEARNING_VIEWS`); `2027653a` |
 | 7.7 | measured (added) | `docs/acceptance/review-routes-live-answers-2026-12-06.md` records every status and what each screen drew |
-| 7.8 | ~~open (measured)~~ **closed 2026-12-07** | Overtaken by `48180618`, merged after this record was written: the loop asks for a `GROUNDS:` line, stores the parsed reason and draws it; `ReviewOpinion`'s suggestion carries `grounds` (`web/src/api/generated.ts:883`) |
+| 7.8 | ~~open (measured)~~ **closed 2026-12-07** | Overtaken by `48180618`, merged after this record was written: the loop asks for a `GROUNDS:` line, stores the parsed reason and draws it; `ReviewOpinion`'s suggestion carries `grounds` (`web/src/api/generated.ts:890`) |
 | 7.9 | decided (added) | the owner ruled the plan's §3.1 sentence a requirement; the inline verdict control is in `ReviewDeskView.tsx` (`11190055`) |
 | 7.10 | **decided 2026-12-07** | **Corrected 2026-12-07:** the template is no longer English — `b955a9f6` writes it in the interface's language (`src/labcairn/application/model_suggestions.py:601`). **The owner decided on 2026-12-07 that the stand-in stays as it is**, labelled, and is revisited after the first trial (execution plan D-4). The row is closed with no change to the code |
 | 7.11 | closed | §2 above; D-5 |

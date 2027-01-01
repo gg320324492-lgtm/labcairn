@@ -623,6 +623,26 @@ def test_the_layer_itself_reads_and_writes_through_the_store(repo_root: Path) ->
     assert "labcairn.application.roles" in touching
 
 
+def test_the_recipe_precheck_is_listed_as_a_pre_consent_operation(repo_root: Path) -> None:
+    """The recipe precheck names no capability because it asks none.
+
+    ``check_chart_recipe`` reads a recipe through path admission before the
+    form asks a human for consent; it spends no approval and asks no policy
+    capability. The table row says so, and the source confirms it.
+    """
+    import labcairn.application as application
+
+    assert "check_chart_recipe" in application.__all__
+    row = _table_row_for("check_chart_recipe")
+    assert "pre-consent" in row
+    assert not re.findall(r"`([a-z]+\.[a-z]+)`", row)
+    asked = _consent_capabilities_of(
+        repo_root / "src" / "labcairn" / "application" / "analysis.py",
+        "check_chart_recipe",
+    )
+    assert asked == frozenset()
+
+
 def test_the_capability_table_covers_every_operation_the_layer_exports() -> None:
     """The table is the layer's account of itself, and it does not lag.
 

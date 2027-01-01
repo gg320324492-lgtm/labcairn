@@ -568,11 +568,22 @@ class MatplotlibFigureRenderer:
         self._recipe = recipe
         self._recipe_ref = recipe_ref
         self._workspace_root = workspace_root
+        self._configured_result: BaseModel | None = None
 
     @property
     def recipe(self) -> ChartRecipe:
         """The recipe this renderer draws from."""
         return self._recipe
+
+    def configure_result(self, result: BaseModel) -> None:
+        """Tell the renderer which result it will draw, before preparing.
+
+        The run path calls this before ``prepare()`` so the CJK font decision
+        covers the group keys the result carries as well as the recipe's text;
+        the manifest's font fingerprint is taken after ``prepare()`` and must
+        name the font the figure actually uses.
+        """
+        self._configured_result = result
 
     def prepare(self) -> None:
         """Put the render environment into its declared state.
@@ -605,6 +616,41 @@ class MatplotlibFigureRenderer:
         _apply_the_settings(matplotlib, declared)
         matplotlib.use("Agg")
         _build_the_font_cache(matplotlib)
+        self._apply_font_policy(self._texts(self._configured_result))
+
+    def _texts(self, result: BaseModel | None) -> tuple[str, ...]:
+        """Every string the figure draws, including its group keys."""
+        if result is not None and not isinstance(result, GroupedResult):
+            return ()
+        encoding = self._recipe.encoding
+        texts: list[str] = [
+            encoding.title,
+            encoding.x_label,
+            encoding.y_label,
+            encoding.caption,
+        ]
+        if encoding.interpretation is not None:
+            texts.extend((encoding.interpretation, INTERPRETATION_MARKER))
+        if isinstance(result, GroupedResult):
+            for group in result.groups:
+                texts.append(group.key)
+                if group.undefined_reason is not None:
+                    texts.append(group.undefined_reason)
+        return tuple(texts)
+
+    def _apply_font_policy(self, texts: tuple[str, ...]) -> None:
+        """Use DejaVu Sans for Latin text and a covering CJK font for CJK text."""
+        from labcairn.analysis.chart.fonts import CjkFontRefusedError, select_cjk_font
+
+        try:
+            selected = select_cjk_font(texts)
+        except CjkFontRefusedError as error:
+            raise FigureRefusedError(str(error)) from error
+        import matplotlib
+
+        matplotlib.rcParams["font.family"] = (
+            ["DejaVu Sans"] if selected is None else [selected.family]
+        )
 
     def render(self, operator_id: str, result: BaseModel) -> bytes | None:
         """The figure's bytes, or ``None`` when this result is not a figure.
@@ -626,6 +672,7 @@ class MatplotlibFigureRenderer:
         if not isinstance(result, GroupedResult):
             return None
 
+        self._apply_font_policy(self._texts(result))
         self._check_the_recipe_has_not_changed()
         figure = self._describe(result)
         return self._draw(figure)
@@ -674,20 +721,36 @@ class MatplotlibFigureRenderer:
 
     def _draw(self, figure: FigureResult) -> bytes:
         """The figure's bytes."""
+        import warnings
+
         import matplotlib.pyplot as plt
 
         canvas = plt.figure(figsize=FIGURE_SIZE, dpi=figure.dpi)
         try:
-            _draw_the_figure(canvas, figure)
-            buffer = io.BytesIO()
-            if figure.format is FigureFormat.SVG:
-                # The date is the within-process control, and it is an SVG
-                # control: matplotlib's PNG metadata carries no date at all,
-                # so a PNG needs neither this nor the salt.
-                canvas.savefig(buffer, format="svg", dpi=figure.dpi, metadata={"Date": None})
-            else:
-                canvas.savefig(buffer, format="png", dpi=figure.dpi)
-            return buffer.getvalue()
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                _draw_the_figure(canvas, figure)
+                buffer = io.BytesIO()
+                if figure.format is FigureFormat.SVG:
+                    # The date is the within-process control, and it is an SVG
+                    # control: matplotlib's PNG metadata carries no date at all,
+                    # so a PNG needs neither this nor the salt.
+                    canvas.savefig(buffer, format="svg", dpi=figure.dpi, metadata={"Date": None})
+                else:
+                    canvas.savefig(buffer, format="png", dpi=figure.dpi)
+                payload = buffer.getvalue()
+            missing = [
+                str(record.message)
+                for record in caught
+                if "missing from font" in str(record.message).lower()
+            ]
+            if missing:
+                raise FigureRefusedError(
+                    "the figure could not be drawn without missing glyphs: "
+                    + "; ".join(missing)
+                    + ". A figure with silent boxes is refused rather than printed."
+                )
+            return payload
         finally:
             plt.close(canvas)
 

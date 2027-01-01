@@ -30,10 +30,11 @@ surface unmapped.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from pydantic import ValidationError
 
@@ -54,6 +55,7 @@ from labcairn.application.refusal import ApplicationRefusal, ApplicationRefusedE
 from labcairn.core.ids import ApprovalId
 from labcairn.reports.receipt import ArtifactReceipt
 from labcairn.security.capabilities import CapabilityId
+from labcairn.sources.primitives import require_workspace_relative
 from labcairn.sources.source import Source
 
 if TYPE_CHECKING:
@@ -70,6 +72,45 @@ if TYPE_CHECKING:
 #: copy of the name is bound to this one by
 #: ``web/src/views/stageFeedback.test.ts``.
 ANALYSIS_STAGE_NAME: Final[str] = "analysis"
+
+#: A valid chart recipe a person can copy into a missing or broken recipe file.
+#:
+#: The template uses the grouped aggregate and the columns the workbench's form
+#: starts with, so it parses and validates as a :class:`ChartRecipe` on its own.
+CHART_RECIPE_TEMPLATE: Final[str] = (
+    json.dumps(
+        {
+            "schema_version": 1,
+            "data": {
+                "operator": "labcairn.analysis.grouped_aggregate@1.0.0",
+                "parameters": {
+                    "aggregate": "labcairn.analysis.mean@1.0.0",
+                    "by": "group",
+                    "of": "value",
+                },
+                "selection": {
+                    "source": "materials/example.csv",
+                    "columns": ["group", "value"],
+                    "rows": {"start": 2, "end": 17},
+                    "missing": "exclude",
+                },
+            },
+            "encoding": {
+                "mark": "bar",
+                "x": "group",
+                "y": "value",
+                "title": "Mean by group",
+                "x_label": "group",
+                "y_label": "mean",
+                "caption": "The mean of each group.",
+            },
+            "output": {"format": "svg", "dpi": 200},
+        },
+        indent=2,
+        ensure_ascii=False,
+    )
+    + "\n"
+)
 
 #: Every refusal the run path can make, and the layer's name for it.
 #:
@@ -115,6 +156,23 @@ class FigureRequest:
     approval_id: ApprovalId
 
 
+class ChartRecipeCheck(Result):
+    """Whether a chart recipe can be read before consent is asked for it.
+
+    ``state`` is ``ready`` when the file exists, is readable, and parses as a
+    :class:`ChartRecipe`; otherwise it names the repair (``missing``,
+    ``unreadable`` or ``invalid``) and ``detail`` says what was wrong.
+    ``template`` is always a valid recipe example the caller can copy into the
+    file, so a missing recipe has an actionable next step rather than only a
+    refusal.
+    """
+
+    path: str
+    state: Literal["ready", "missing", "unreadable", "invalid"]
+    detail: str | None = None
+    template: str = CHART_RECIPE_TEMPLATE
+
+
 class FigureRun(Result):
     """What one analysis run produced, as a surface can serialise it.
 
@@ -145,6 +203,63 @@ def _capability_arguments(request: FigureRequest) -> dict[str, Any]:
         "recipe": request.recipe,
         "parameters": dict(request.parameters),
     }
+
+
+def _recipe_error(error: ValidationError) -> str:
+    """What a recipe document failed validation on, in one line."""
+    return "; ".join(
+        f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}" for item in error.errors()
+    )
+
+
+def check_chart_recipe(context: ApplicationContext, path: str) -> ChartRecipeCheck:
+    """Check whether *path* names a readable, valid chart recipe.
+
+    This is the pre-consent check the figure form runs before asking for
+    approval. It reads the recipe through the workspace's path admission, but
+    it does not spend an approval or write anything; a missing, unreadable or
+    invalid recipe is reported as data together with a valid template, so the
+    reader can repair the file before asking a human to consent to the run.
+    """
+    raw = path
+    try:
+        checked = require_workspace_relative(raw)
+    except ValueError as error:
+        return ChartRecipeCheck(
+            path=raw,
+            state="invalid",
+            detail=f"the recipe path {raw!r} is not workspace-relative: {error}",
+        )
+    try:
+        resource = context.resource_for(checked)
+    except ApplicationRefusedError as error:
+        return ChartRecipeCheck(path=raw, state="invalid", detail=str(error))
+    target = resource.real_path
+    if not target.exists():
+        return ChartRecipeCheck(
+            path=raw,
+            state="missing",
+            detail=f"the recipe {raw!r} does not exist in the workspace.",
+        )
+    if not target.is_file():
+        return ChartRecipeCheck(
+            path=raw,
+            state="unreadable",
+            detail=f"the recipe {raw!r} is not a file.",
+        )
+    try:
+        data = target.read_bytes()
+    except OSError as error:
+        return ChartRecipeCheck(
+            path=raw,
+            state="unreadable",
+            detail=f"the recipe {raw!r} could not be read: {error}",
+        )
+    try:
+        ChartRecipe.model_validate_json(data)
+    except ValidationError as error:
+        return ChartRecipeCheck(path=raw, state="invalid", detail=_recipe_error(error))
+    return ChartRecipeCheck(path=raw, state="ready")
 
 
 def _the_recipe(context: ApplicationContext, request: FigureRequest) -> tuple[ChartRecipe, Any]:
@@ -229,6 +344,8 @@ def run_figure(
             workspace_root=context.workspace.selected_root,
         )
 
+    from labcairn.analysis.chart.render import FigureRefusedError
+
     try:
         run = run_analysis(
             request=AnalysisRequest(
@@ -252,6 +369,11 @@ def run_figure(
             ANALYSIS_REFUSALS[error.reason],
             str(error),
         ) from error
+    except FigureRefusedError as error:
+        raise ApplicationRefusedError(
+            ApplicationRefusal.FIGURE_REFUSED,
+            str(error),
+        ) from error
 
     return FigureRun(
         source=run.source,
@@ -264,4 +386,12 @@ def run_figure(
     )
 
 
-__all__ = ["ANALYSIS_REFUSALS", "FigureRequest", "FigureRun", "run_figure"]
+__all__ = [
+    "ANALYSIS_REFUSALS",
+    "CHART_RECIPE_TEMPLATE",
+    "ChartRecipeCheck",
+    "FigureRequest",
+    "FigureRun",
+    "check_chart_recipe",
+    "run_figure",
+]

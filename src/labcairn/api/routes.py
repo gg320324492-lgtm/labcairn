@@ -91,6 +91,7 @@ from labcairn.application import (
     ApprovalGranted,
     ApprovalRequested,
     ArtifactView,
+    ChartRecipeCheck,
     ClaimExtractionBackend,
     ClaimRecorded,
     ClaimRelocated,
@@ -111,6 +112,7 @@ from labcairn.application import (
     TaskPlan,
     TaskState,
     TaskStep,
+    check_chart_recipe,
     confirm_proposal,
     consume_approval,
     extract_claim,
@@ -1030,6 +1032,25 @@ def post_report(
 # --------------------------------------------------------------------------- #
 # the analysis
 # --------------------------------------------------------------------------- #
+
+
+@router.get(
+    "/analysis/recipe",
+    response_model=ChartRecipeCheck,
+    response_model_by_alias=False,
+    tags=["analysis"],
+)
+def get_analysis_recipe(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    path: str = Query(...),
+) -> ChartRecipeCheck:
+    """Whether a chart recipe can be read before consent is asked for it.
+
+    The figure form calls this before ``POST /approvals`` so a missing or
+    invalid recipe is shown with a valid template and a next step instead of
+    becoming an approval that is granted and then cannot be spent.
+    """
+    return check_chart_recipe(context, path)
 
 
 @router.post(
