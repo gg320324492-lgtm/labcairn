@@ -43,16 +43,19 @@ import { currentTaskOf, resolveWorkspaceId } from '../skills/api'
 import type { WorkspaceListed } from '../skills/api'
 import { useSkills } from '../skills/SkillsContext'
 import { cx } from './classNames'
+import { projectCardSubtitle, projectCardTitle } from './projectCardTitle'
 import { TEXT } from './strings'
 
 /** The state a card shows, as the filter names it. */
-type ProjectState = 'review' | 'applied' | 'pending' | 'not_applied' | 'no_opinions' | 'unreadable'
+type ProjectState =
+  'review' | 'applied' | 'not_written' | 'pending' | 'not_applied' | 'no_opinions' | 'unreadable'
 
 /** The states the filter offers, the first being every card. */
 const FILTERS = [
   'all',
   'review',
   'applied',
+  'not_written',
   'pending',
   'not_applied',
   'no_opinions',
@@ -66,7 +69,13 @@ const PROMPTS = ['summarise', 'undecided', 'draft'] as const
 function stateOf(card: ProjectCard): ProjectState {
   if (card.latest_round === null) return 'pending'
   if (card.source_unreadable) return 'unreadable'
-  if (card.latest_round_applied) return 'applied'
+  if (card.latest_round_applied) {
+    // A closed round that wrote no edit is not an applied change: it was
+    // either handed to a person or had nothing to write. The count is absent
+    // for a legacy manifest we cannot read, so only a known zero changes the
+    // chip and the applied state keeps its meaning for real writes.
+    return card.latest_round_applied_count === 0 ? 'not_written' : 'applied'
+  }
   if (card.undecided_count > 0) return 'review'
   if (card.opinion_count === 0) return 'no_opinions'
   return 'not_applied'
@@ -90,6 +99,9 @@ function ProjectView({
 }): JSX.Element {
   const state = stateOf(card)
   const latest = card.latest_round
+  const title = projectCardTitle(card)
+  const contentTitle = projectCardSubtitle(card)
+  const handoverCount = card.latest_round_handover_count ?? 0
   return (
     <article className="home-project">
       <div className="home-project__top">
@@ -100,23 +112,26 @@ function ProjectView({
             'home-project__state',
             state === 'review' && 'skills-chip--accent',
             state === 'applied' && 'skills-chip--ok',
-            state === 'unreadable' && 'skills-chip--warn',
+            (state === 'unreadable' || state === 'not_written') && 'skills-chip--warn',
           )}
         >
           {TEXT.home.filter[state]}
         </span>
       </div>
-      <h4 className="home-project__title">{card.title ?? card.subject_pseudonym}</h4>
+      <h4 className="home-project__title">{title}</h4>
+      {contentTitle !== null ? <p className="home-project__subtitle">{contentTitle}</p> : null}
       <p className="home-project__facts">
         {latest === null
           ? TEXT.home.facts.none
           : card.source_unreadable
             ? TEXT.home.facts.unreadable
-            : card.opinion_count === 0
-              ? TEXT.home.facts.noOpinions
-              : card.undecided_count === 0
-                ? TEXT.home.facts.all(card.opinion_count)
-                : TEXT.home.facts.waiting(card.opinion_count, card.undecided_count)}
+            : state === 'not_written' && handoverCount > 0
+              ? TEXT.home.facts.handover(card.opinion_count, handoverCount)
+              : card.opinion_count === 0
+                ? TEXT.home.facts.noOpinions
+                : card.undecided_count === 0
+                  ? TEXT.home.facts.all(card.opinion_count)
+                  : TEXT.home.facts.waiting(card.opinion_count, card.undecided_count)}
       </p>
       <p className="home-project__meta">
         {latest === null

@@ -343,6 +343,8 @@ export type DeliverableFileWire = {
   content_base64: string
   sha256: string
   size_bytes: number
+  filename: string
+  content_type: string
 }
 
 export type DeliverablesExportWire = {
@@ -543,6 +545,7 @@ export type ImportContext = {
   target_path: string
   project_name: string
   supported_extensions: string[]
+  max_source_bytes: number
   input_methods: string[]
   cli_command: string
   remedy?: string | null
@@ -755,6 +758,9 @@ export type ProjectCard = {
   source_unreadable: boolean
   opinion_count: number
   undecided_count: number
+  display_name?: string | null
+  latest_round_applied_count?: number | null
+  latest_round_handover_count?: number
 }
 
 export type ProposalAcceptanceBody = {

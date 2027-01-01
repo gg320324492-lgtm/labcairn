@@ -121,6 +121,8 @@ function deliverable(
   contentBase64: string,
   sha256: string,
   sizeBytes: number,
+  filename: string,
+  contentType: string,
 ): DeliverableFileWire {
   return {
     kind,
@@ -128,6 +130,8 @@ function deliverable(
     content_base64: contentBase64,
     sha256,
     size_bytes: sizeBytes,
+    filename,
+    content_type: contentType,
   }
 }
 
@@ -161,6 +165,8 @@ export const fixtureDeliverablesExport: DeliverablesExportWire = {
       'TGFiQ2Fpcm4gZml4dHVyZSBtYXJrZWQgZHJhZnQgKG5vdCBhIHJlYWwgRE9DWCk=',
       '6391f487e9faf5f7d1ca58fe53a4dd5a5a2f94540285d8fbb524374887f63d22',
       47,
+      'marked-ver-applied-05.docx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ),
     deliverable(
       'clean',
@@ -168,6 +174,8 @@ export const fixtureDeliverablesExport: DeliverablesExportWire = {
       'TGFiQ2Fpcm4gZml4dHVyZSBjbGVhbiBkcmFmdCAobm90IGEgcmVhbCBET0NYKQ==',
       '411f74570be29293c187f41927d0b0f32cc3ff695003f9c5013767cac9098a80',
       46,
+      'clean-ver-applied-05.docx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ),
     deliverable(
       'response_table',
@@ -175,6 +183,8 @@ export const fixtureDeliverablesExport: DeliverablesExportWire = {
       'IyBSZXNwb25zZSB0YWJsZSAoZml4dHVyZSkKCkV2ZXJ5IG9waW5pb24gb2YgdGhpcyByb3VuZCwgYW5zd2VyZWQuCg==',
       '3c4aa748e935b36631b0475751ca614179af5baacda4699cf90d0e6bbe003e78',
       67,
+      'response_table-ver-applied-05.md',
+      'text/markdown; charset=utf-8',
     ),
     deliverable(
       'quality_report',
@@ -182,6 +192,8 @@ export const fixtureDeliverablesExport: DeliverablesExportWire = {
       'IyBRdWFsaXR5IHJlcG9ydCAoZml4dHVyZSkKCkJpbmRpbmc6IHByb2otbGMtcDQtY2FwIC8gdmVyLWJhc2VsaW5lLTA0Lgo=',
       '496dcb485518df1aea0161f043bcc6fef17d1ff413896d6d12ef30c3aaf23d2b',
       71,
+      'quality_report-ver-applied-05.md',
+      'text/markdown; charset=utf-8',
     ),
   ],
 }

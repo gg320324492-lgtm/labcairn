@@ -179,6 +179,7 @@ def test_import_markdown_runs_every_step_and_lists_the_round(
         assert body["workspace_ready"] is True
         assert body["project_name"] == "benchmark"
         assert ".md" in body["supported_extensions"]
+        assert body["max_source_bytes"] > 0
         assert "browser" in body["input_methods"]
 
         response = client.post("/imports", json=_payload("benchmark.md", content), headers=headers)
@@ -645,9 +646,17 @@ def test_import_refuses_unsupported_empty_and_malformed_uploads(
         )
         assert bad_extension.status_code == 403
         assert bad_extension.json()["reason"] == "import_unsupported_file"
+        csv = client.post(
+            "/imports", json=_payload("data.csv", b"sample_id,value\n1,2\n"), headers=headers
+        )
+        assert csv.status_code == 403
+        assert csv.json()["reason"] == "import_unsupported_file"
         empty = client.post("/imports", json=_payload("notes.md", b""), headers=headers)
         assert empty.status_code == 403
         assert empty.json()["reason"] == "import_empty"
+        empty_docx = client.post("/imports", json=_payload("empty.docx", b""), headers=headers)
+        assert empty_docx.status_code == 403
+        assert empty_docx.json()["reason"] == "import_empty"
         malformed = client.post(
             "/imports",
             json={"filename": "notes.md", "content_base64": "not base64!"},
@@ -960,11 +969,66 @@ def test_a_repeated_same_bytes_import_names_the_existing_project(
         ]
         assert len(cards) == 1
         assert cards[0]["subject_pseudonym"] == "Original project"
+        assert cards[0]["display_name"] == "Original project"
+        assert cards[0]["title"] == "Duplicate check"
+        assert cards[0]["title_source"] == TITLE_FROM_CONTENT
 
     env.session.expire_all()
     assert env.session.scalar(select(func.count()).select_from(TaskRow)) == 2
     assert env.session.scalar(select(func.count()).select_from(PaperVersionRow)) == 1
     env.session.commit()
+
+
+def test_imported_project_name_is_the_card_display_name_for_spreadsheet_and_pdf(
+    env: StoreEnv, workspace_root: Path
+) -> None:
+    """The reader's project name is the card's main title for every file type.
+
+    A spreadsheet's content title is its first cell (``sample_id``) and a
+    PDF's content title is its opening title block; both stay secondary to
+    the project name the reader entered, which the card carries as
+    ``display_name``. The real PDF fixture also proves a wrapped PDF title is
+    complete rather than its first line alone.
+    """
+    import openpyxl
+
+    context = _make_context(env, workspace_root)
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(["sample_id", "value"])
+    sheet.append(["s-1", 4.2])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    pdf = Path(__file__).resolve().parent / "fixtures" / "papers" / "arx-2610.09396.pdf"
+
+    with TestClient(create_app(context)) as client:
+        headers = _auth(client)
+        for filename, content, project_name, content_title in (
+            ("measurements.xlsx", buffer.getvalue(), "Benchmark measurements", "sample_id"),
+            (
+                "arx-2610.09396.pdf",
+                pdf.read_bytes(),
+                "ARCS review",
+                "ARCS: Towards Precise Text-to-SQL via Structured Disambiguation",
+            ),
+        ):
+            response = client.post(
+                "/imports",
+                json=_payload(filename, content, project_name=project_name),
+                headers=headers,
+            )
+            assert response.status_code == 201, response.text
+            job = response.json()
+            assert job["state"] == "succeeded", job
+            card = next(
+                entry
+                for entry in client.get("/projects/cards").json()
+                if entry["project_id"] == job["project_id"]
+            )
+            assert card["display_name"] == project_name
+            assert card["title"] == content_title
+            assert card["title_source"] == TITLE_FROM_CONTENT
 
 
 def test_hosted_import_writes_only_the_organizations_workspace(

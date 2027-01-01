@@ -157,6 +157,8 @@ __all__ = [
     "ReviewUnresolved",
     "apply_review",
     "clear_manuscript_caches",
+    "deliverable_content_type",
+    "deliverable_filename",
     "export_deliverables",
     "preview_review_apply",
     "read_manuscript_paragraphs",
@@ -514,6 +516,12 @@ class DeliverableFile(Result):
     would write them to disk. The sha256 is over those bytes, so a reader
     who hashes what they received compares it against a hash of the same
     thing.
+
+    ``filename`` and ``content_type`` are the download presentation of the
+    bytes: the drafts are DOCX packages even though their receipts name the
+    publication files ``published.bin``, and the rendered documents are
+    Markdown. The filename carries the output version so two rounds' exports
+    do not collide in one download folder.
     """
 
     kind: str
@@ -521,6 +529,42 @@ class DeliverableFile(Result):
     content: bytes
     sha256: str
     size_bytes: int
+    filename: str
+    content_type: str
+
+
+#: The media type and extension each deliverable kind is served with.
+DELIVERABLE_MEDIA_TYPES: Final[dict[str, str]] = {
+    "marked": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "clean": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "response_table": "text/markdown; charset=utf-8",
+    "quality_report": "text/markdown; charset=utf-8",
+}
+DELIVERABLE_EXTENSIONS: Final[dict[str, str]] = {
+    "marked": ".docx",
+    "clean": ".docx",
+    "response_table": ".md",
+    "quality_report": ".md",
+}
+
+
+def deliverable_filename(kind: str, output_version_id: str) -> str:
+    """The unique download name for one deliverable of one closed round.
+
+    The drafts are DOCX and the rendered documents are Markdown; the tail of
+    the receipt path cannot say that because both drafts are published under
+    ``published.bin``. The kind says what the file is and the output version
+    says which round it belongs to, so a second export does not collide with
+    the first in the reader's download folder.
+    """
+    extension = DELIVERABLE_EXTENSIONS.get(kind, "")
+    token = re.sub(r"[^A-Za-z0-9._-]+", "-", output_version_id).strip("-._") or "round"
+    return f"{kind}-{token}{extension}"
+
+
+def deliverable_content_type(kind: str) -> str:
+    """The media type of one deliverable kind."""
+    return DELIVERABLE_MEDIA_TYPES.get(kind, "application/octet-stream")
 
 
 class DeliverablesExport(Result):
@@ -1747,6 +1791,8 @@ def export_deliverables(
             content=marked.content,
             sha256=marked_sha256,
             size_bytes=len(marked.content),
+            filename=deliverable_filename("marked", manifest.output_version_id),
+            content_type=deliverable_content_type("marked"),
         ),
         DeliverableFile(
             kind="clean",
@@ -1754,6 +1800,8 @@ def export_deliverables(
             content=clean.content,
             sha256=clean_sha256,
             size_bytes=len(clean.content),
+            filename=deliverable_filename("clean", manifest.output_version_id),
+            content_type=deliverable_content_type("clean"),
         ),
         DeliverableFile(
             kind="response_table",
@@ -1761,6 +1809,8 @@ def export_deliverables(
             content=response_table,
             sha256=hashlib.sha256(response_table).hexdigest(),
             size_bytes=len(response_table),
+            filename=deliverable_filename("response_table", manifest.output_version_id),
+            content_type=deliverable_content_type("response_table"),
         ),
         DeliverableFile(
             kind="quality_report",
@@ -1768,6 +1818,8 @@ def export_deliverables(
             content=quality_report,
             sha256=hashlib.sha256(quality_report).hexdigest(),
             size_bytes=len(quality_report),
+            filename=deliverable_filename("quality_report", manifest.output_version_id),
+            content_type=deliverable_content_type("quality_report"),
         ),
     )
     if resume:

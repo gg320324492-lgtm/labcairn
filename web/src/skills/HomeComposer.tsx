@@ -52,6 +52,7 @@ import type { JSX } from 'react'
 import { Icon } from '../accounts/Icons'
 import { ApiRefusal, describeError } from '../api/client'
 import type { ConversationJob, ConversationMessage } from '../api/generated'
+import { projectCardTitle } from '../app/projectCardTitle'
 import { MODEL_TEXT } from '../models/copy'
 import { ModelPicker } from '../models/ModelPicker'
 import { useModels } from '../models/ModelsContext'
@@ -160,7 +161,7 @@ function turnsOf(messages: readonly ConversationMessage[]): Turn[] {
 function projectName(papers: PapersState, projectId: string): string | null {
   if (papers.kind === 'ready') {
     const card = papers.papers.find((paper) => paper.project_id === projectId)
-    if (card !== undefined) return card.title ?? card.subject_pseudonym
+    if (card !== undefined) return projectCardTitle(card)
   }
   return null
 }

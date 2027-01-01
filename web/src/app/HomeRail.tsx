@@ -49,6 +49,7 @@ import {
 import { SkillsSidebar } from '../skills/SkillsSidebar'
 import { useSkills } from '../skills/SkillsContext'
 import { cx } from './classNames'
+import { projectCardTitle } from './projectCardTitle'
 import { screenHash } from './router'
 import { TEXT } from './strings'
 
@@ -181,7 +182,7 @@ export function HomeRail({
                     }}
                   >
                     <Icon name="file" />
-                    <span className="home-rail__name">{card.title ?? card.subject_pseudonym}</span>
+                    <span className="home-rail__name">{projectCardTitle(card)}</span>
                   </a>
                 </li>
               )

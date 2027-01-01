@@ -91,10 +91,10 @@ def account_context(request: Request) -> Iterator[ApplicationContext]:
 
 
 #: GET routes that record a stage as part of their action. They are mutations
-#: wearing GET's method — ``GET /review/deliverables`` records the export stage
-#: row the plan reads — so they keep the write engine; every other GET/HEAD is
-#: read-only.
-_WRITING_GET_PATHS = frozenset({"/review/deliverables"})
+#: wearing GET's method — ``GET /review/deliverables`` and its download route
+#: record the export stage row the plan reads — so they keep the write engine;
+#: every other GET/HEAD is read-only.
+_WRITING_GET_PATHS = frozenset({"/review/deliverables", "/review/deliverables/download"})
 
 
 def context(request: Request) -> Iterator[ApplicationContext]:

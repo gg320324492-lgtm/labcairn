@@ -464,6 +464,28 @@ def round_applied(context: ApplicationContext, *, project_id: str, version_id: s
     )
 
 
+def round_applied_summary(
+    context: ApplicationContext, *, project_id: str, version_id: str
+) -> tuple[bool, int | None, int]:
+    """Whether a round is closed, how many edits landed, and how many were handed over.
+
+    **A closed round is not the same as a round that wrote something.** A
+    human apply edge can close a round whose approved edits were all handed
+    over because the document's package is outside the seam's support matrix;
+    the dossier manifest then records zero responses and the handover list.
+    The card reads both facts so it does not label a zero-write round as an
+    applied change.
+
+    The count is ``None`` when the manifest cannot be read, because an
+    unknown count is not zero; the handover count is the manifest's own list
+    length.
+    """
+    output_version_id, _dossier_artifact_id, applied_count, handovers = _applied_round_details(
+        context, project_id=project_id, version_id=version_id
+    )
+    return output_version_id is not None, applied_count, len(handovers)
+
+
 def _permitted_versions(
     context: ApplicationContext, project_id: str
 ) -> tuple[PaperVersionRow, ...]:

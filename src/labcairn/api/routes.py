@@ -2258,10 +2258,51 @@ def get_review_deliverables(
                 content_base64=base64.b64encode(file.content).decode("ascii"),
                 sha256=file.sha256,
                 size_bytes=file.size_bytes,
+                filename=file.filename,
+                content_type=file.content_type,
             )
             for file in export.deliverables
         ),
         audit_record=export.audit_record,
+    )
+
+
+@router.get("/review/deliverables/download", response_class=Response, tags=["review"])
+def get_review_deliverable_download(
+    context: Annotated[ApplicationContext, Depends(_context)],
+    project_id: Annotated[str, Query(min_length=1)],
+    dossier_artifact_id: Annotated[str, Query(min_length=1)],
+    kind: Annotated[str, Query(min_length=1)],
+) -> Response:
+    """One deliverable of a closed binding as a file download.
+
+    **The headers are the download's own.** The marked and clean drafts are
+    DOCX packages published under receipt paths ending ``published.bin``, and
+    the two rendered documents are Markdown; this route answers the bytes
+    with the media type and ``Content-Disposition`` filename that say so, so a
+    direct caller gets the same name and type the workbench saves from the
+    export JSON. The filename carries the output version, so two rounds'
+    exports do not collide in one download folder.
+    """
+    export = export_deliverables(
+        context,
+        ExportDeliverablesRequest(project_id=project_id, dossier_artifact_id=dossier_artifact_id),
+    )
+    for file in export.deliverables:
+        if file.kind != kind:
+            continue
+        return Response(
+            content=file.content,
+            media_type=file.content_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{file.filename}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    raise ApplicationRefusedError(
+        ApplicationRefusal.ARGUMENTS_INVALID,
+        f"the export holds no deliverable of kind {kind!r}; the four kinds are "
+        f"{', '.join(file.kind for file in export.deliverables)}.",
     )
 
 

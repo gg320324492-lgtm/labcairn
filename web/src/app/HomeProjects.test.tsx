@@ -178,6 +178,7 @@ describe('the project cards', () => {
       TEXT.home.filter.all,
       TEXT.home.filter.review,
       TEXT.home.filter.applied,
+      TEXT.home.filter.not_written,
       TEXT.home.filter.pending,
       TEXT.home.filter.not_applied,
       TEXT.home.filter.no_opinions,
@@ -255,6 +256,101 @@ describe('the project cards', () => {
     expect(
       within(shown[0] as HTMLElement).getByText(TEXT.home.filter.unreadable),
     ).toBeInTheDocument()
+  })
+
+  it('shows a closed zero-write round as not written, and keeps applied for real writes', async () => {
+    const fixtures = projectCardsFixture()
+    const base = fixtures[1]
+    if (base === undefined) throw new Error('the fixture has no second card')
+    fake.state.projectCards = [
+      {
+        ...base,
+        project_id: 'proj-zero-write',
+        display_name: 'Custom XML manuscript',
+        title: 'A manuscript that needed handover',
+        latest_round_applied: true,
+        latest_round_applied_count: 0,
+        latest_round_handover_count: 3,
+        opinion_count: 8,
+        undecided_count: 4,
+      },
+      {
+        ...base,
+        project_id: 'proj-real-write',
+        display_name: 'Clean manuscript',
+        title: 'A manuscript with real edits',
+        latest_round_applied: true,
+        latest_round_applied_count: 2,
+        latest_round_handover_count: 0,
+        opinion_count: 2,
+        undecided_count: 0,
+      },
+    ]
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    const zero = await cardNamed('Custom XML manuscript')
+    expect(within(zero).getByText(TEXT.home.filter.not_written)).toHaveClass('skills-chip--warn')
+    expect(within(zero).getByText(TEXT.home.facts.handover(8, 3))).toBeInTheDocument()
+    expect(within(zero).queryByText(TEXT.home.filter.applied)).toBeNull()
+
+    const real = await cardNamed('Clean manuscript')
+    expect(within(real).getByText(TEXT.home.filter.applied)).toHaveClass('skills-chip--ok')
+    expect(within(real).getByText(TEXT.home.facts.all(2))).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('combobox', { name: TEXT.home.filter.label }), {
+      target: { value: 'not_written' },
+    })
+    const shown = screen.getAllByRole('article')
+    expect(shown).toHaveLength(1)
+    expect(
+      within(shown[0] as HTMLElement).getByText(TEXT.home.filter.not_written),
+    ).toBeInTheDocument()
+  })
+
+  it('uses the project name as the main title and the content title beneath it', async () => {
+    const fixtures = projectCardsFixture()
+    const base = fixtures[0]
+    if (base === undefined) throw new Error('the fixture has no first card')
+    fake.state.projectCards = [
+      {
+        ...base,
+        display_name: 'My benchmark project',
+        title: 'sample_id',
+        subject_pseudonym: 'My benchmark project',
+      },
+      {
+        ...base,
+        project_id: 'proj-content-fallback',
+        display_name: null,
+        title: 'ARCS: Towards Precise Text-to-SQL via Structured Disambiguation',
+        subject_pseudonym: 'subject-fallback',
+      },
+    ]
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    const named = await cardNamed('My benchmark project')
+    expect(within(named).getByText('sample_id')).toBeInTheDocument()
+    expect(within(named).getByText('sample_id')).toHaveClass('home-project__subtitle')
+
+    const fallback = await cardNamed(
+      'ARCS: Towards Precise Text-to-SQL via Structured Disambiguation',
+    )
+    expect(
+      within(fallback).getByRole('heading', {
+        name: 'ARCS: Towards Precise Text-to-SQL via Structured Disambiguation',
+      }),
+    ).toBeInTheDocument()
+    expect(fallback.querySelector('.home-project__subtitle')).toBeNull()
   })
 
   it('offer the three prompts, and a press hands its sentence over', async () => {

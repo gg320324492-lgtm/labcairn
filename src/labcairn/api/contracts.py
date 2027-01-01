@@ -574,7 +574,7 @@ class InterruptedResolutionWire(Result):
 
 
 class DeliverableFileWire(Result):
-    """One deliverable on the wire: its bytes, base64-encoded.
+    """One deliverable on the wire: its bytes, base64-encoded, and its download name.
 
     The layer's :class:`~labcairn.application.review.DeliverableFile`
     carries raw bytes, because a caller that saves a deliverable writes
@@ -582,7 +582,9 @@ class DeliverableFileWire(Result):
     and a zip is not text — so the API's encoding of one is the bytes'
     base64. A client decodes it and hashes the decoded bytes; the sha256
     field is over the decoded bytes, the same digest the receipt and the
-    manifest bind.
+    manifest bind. ``filename`` and ``content_type`` are the same values the
+    download route sets on its headers, so a client saving from this JSON
+    names and types the file the way the service does.
     """
 
     kind: str
@@ -590,6 +592,8 @@ class DeliverableFileWire(Result):
     content_base64: str
     sha256: str
     size_bytes: int
+    filename: str
+    content_type: str
 
 
 class DeliverablesExportWire(Result):

@@ -178,6 +178,16 @@ export const TEXT = {
       workspace_missing: '工作区目录不存在，请先运行 labcairn init 初始化。',
       workspace_not_initialised: '工作区还没有初始化，请先运行 labcairn init。',
     },
+    /** Why a chosen file cannot be imported, keyed by the service's refusal code. */
+    problems: {
+      import_unsupported_file:
+        '不支持的文件类型：只接受 Word、PowerPoint、Excel、Markdown 和 PDF。',
+      import_empty: '文件是空的，没有可导入的内容。请选择非空文件。',
+      import_too_large: '文件超过大小上限，无法导入。',
+      import_content_invalid: '上传的文件内容无法读取，请重新选择文件。',
+      import_workspace_missing: '工作区不存在，无法导入。',
+      import_file_missing: '找不到要导入的文件。',
+    },
     diagnosticLabel: '诊断编号：',
     copyDiagnostic: '复制诊断编号',
     copiedDiagnostic: '已复制诊断编号',
@@ -911,6 +921,7 @@ export const TEXT = {
       all: '全部',
       review: '审阅中',
       applied: '已应用',
+      not_written: '未写入修改',
       pending: '待导入',
       not_applied: '待应用',
       no_opinions: '无批注',
@@ -922,6 +933,8 @@ export const TEXT = {
       all: (count: number): string => `${count} 条意见 · 已全部处理`,
       waiting: (count: number, undecided: number): string =>
         `${count} 条意见 · ${undecided} 条待处理`,
+      handover: (count: number, handovers: number): string =>
+        `${count} 条意见 · ${handovers} 条待人工处理`,
       noOpinions: '0 条意见 · 没有批注',
       unreadable: '文件无法读取 · 没有可显示的正文',
     },

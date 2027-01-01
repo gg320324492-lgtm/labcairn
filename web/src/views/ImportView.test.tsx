@@ -61,6 +61,13 @@ async function choose(
   })
 }
 
+/** Choose one file whose preview is expected to refuse before upload. */
+function selectFile(name: string, content = '# Synthetic benchmark\n\nParagraph one.\n'): void {
+  const input = screen.getByLabelText(TEXT.import.choose)
+  const file = new File([content], name, { type: 'text/plain' })
+  fireEvent.change(input, { target: { files: [file] } })
+}
+
 /** Wait for the context read to settle. */
 async function contextReady(): Promise<void> {
   await waitFor(() => {
@@ -116,19 +123,69 @@ describe('the import screen before a file is chosen', () => {
 
 describe('the preview before the upload', () => {
   it('names the file and says why %s was not copied', async () => {
-    fake.state.importRefusal = {
-      reason: 'import_unsupported_file',
-      message: 'the file notes.txt has extension .txt',
-    }
     render(<ImportView />)
     await contextReady()
-    await choose('notes.txt')
+    selectFile('notes.txt')
     await waitFor(() => {
       expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
     })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      TEXT.import.problems.import_unsupported_file,
+    )
+    expect(screen.getByRole('button', { name: TEXT.import.start })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.import.uploadFailed)
-    expect(screen.getByRole('alert')).toHaveTextContent('extension .txt')
+    expect(
+      fake.requests.some(
+        (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+      ),
+    ).toBe(false)
+  })
+
+  it('refuses an unsupported CSV in the preview before uploading', async () => {
+    render(<ImportView />)
+    await contextReady()
+    selectFile('data.csv', 'sample_id,value\n1,2\n')
+    expect(await screen.findByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      TEXT.import.problems.import_unsupported_file,
+    )
+    expect(screen.getByRole('button', { name: TEXT.import.start })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(
+      fake.requests.some(
+        (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+      ),
+    ).toBe(false)
+  })
+
+  it('refuses an empty DOCX in the preview before uploading', async () => {
+    render(<ImportView />)
+    await contextReady()
+    selectFile('empty.docx', '')
+    expect(await screen.findByText(TEXT.import.previewLabel)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.import.problems.import_empty)
+    expect(screen.getByRole('button', { name: TEXT.import.start })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(
+      fake.requests.some(
+        (request) => request.method === 'POST' && request.url.replace(/^\/api/, '') === '/imports',
+      ),
+    ).toBe(false)
+  })
+
+  it('maps a server import refusal to the interface sentence as a fallback', async () => {
+    fake.state.importRefusal = {
+      reason: 'import_unsupported_file',
+      message: 'the file benchmark.md has extension .md',
+    }
+    render(<ImportView />)
+    await contextReady()
+    await choose('benchmark.md')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `${TEXT.import.uploadFailed}${TEXT.import.problems.import_unsupported_file}`,
+    )
+    expect(screen.getByRole('alert')).not.toHaveTextContent('has extension')
   })
 
   it('keeps a project name typed before the context answer arrives', async () => {
