@@ -36,7 +36,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from labcairn.core.ids import TaskId
+from labcairn.core.ids import TaskId, new_id
 from labcairn.security.paths import (
     AllowedRoot,
     CanonicalPath,
@@ -202,6 +202,36 @@ class Workspace:
             except WorkspaceError:
                 continue
         raise WorkspaceError(f"resource key {key!r} resolves under no bound root")
+
+    @classmethod
+    def pending(
+        cls,
+        selected_root: Path,
+        *,
+        source_dirs: tuple[Path, ...] = (),
+    ) -> Workspace:
+        """Bind the workspace and source roots for an operation that creates its task.
+
+        Some operations create the task they run under as part of their own
+        work (an import without a named task). They need a bound workspace
+        before that task exists. The placeholder task id is never written to
+        the store and no output directory is created for it; the operation
+        rebinds to the real task id as soon as the task is created or resumed.
+        """
+        workspace_root = bind_root("workspace", selected_root, RootKind.OUTPUT)
+
+        roots: list[AllowedRoot] = [workspace_root]
+        for index, source_dir in enumerate(source_dirs):
+            real_source = bind_root(f"source:{index}", source_dir, RootKind.SOURCE)
+            if not _contains(workspace_root.path, real_source.path):
+                raise WorkspaceError(
+                    f"source directory {real_source.path} is outside the selected "
+                    f"workspace {workspace_root.path}. A source root the workspace "
+                    f"does not contain is a root the user's selection does not govern."
+                )
+            roots.append(real_source)
+
+        return cls(selected_root=workspace_root.path, task_id=TaskId(new_id()), roots=tuple(roots))
 
 
 def _contains(parent: Path, child: Path) -> bool:

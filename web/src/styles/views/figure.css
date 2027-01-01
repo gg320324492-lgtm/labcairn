@@ -1,0 +1,49 @@
+/* The figure panel: the recipe precheck's repair block and its action bar.
+ *
+ * The action bar is sticky at the bottom of the record sheet's scrolling
+ * body. At a 908px-tall viewport the figure form is taller than the sheet
+ * body, and the buttons must stay reachable while the reader repairs the
+ * recipe or fills the form; the sheet body remains the scrolling ancestor.
+ */
+
+.figure-recipe {
+  margin: 0 0 var(--labcairn-space-4);
+  padding: var(--labcairn-space-4);
+  border: 1px solid var(--labcairn-danger-line);
+  border-radius: var(--labcairn-radius-md);
+  background: var(--labcairn-danger-wash);
+  color: var(--labcairn-danger);
+  font-size: var(--labcairn-text-sm);
+  line-height: var(--labcairn-line);
+}
+
+.figure-recipe__note {
+  margin: 0 0 var(--labcairn-space-2);
+  font-size: var(--labcairn-text-sm);
+  line-height: var(--labcairn-line);
+}
+
+.figure-recipe__template {
+  margin: var(--labcairn-space-3) 0 0;
+  padding: var(--labcairn-space-3);
+  max-height: 14rem;
+  overflow: auto;
+  border: var(--labcairn-border);
+  border-radius: var(--labcairn-radius-sm);
+  background: var(--labcairn-surface);
+  color: var(--labcairn-fg);
+  font-family: var(--labcairn-font-mono);
+  font-size: var(--labcairn-text-xs);
+  line-height: var(--labcairn-line-tight);
+  white-space: pre;
+}
+
+.figure-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-bottom: 0;
+  padding: var(--labcairn-space-3) 0;
+  border-top: var(--labcairn-border);
+  background: var(--labcairn-panel);
+}

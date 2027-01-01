@@ -273,6 +273,9 @@ class ApplicationRefusal(StrEnum):
     MANIFEST_REFUSED = "manifest_refused"
     #: The chart recipe the figure is to be drawn from is not there to be read.
     RECIPE_UNREADABLE = "recipe_unreadable"
+    #: The chart renderer refused the figure, for example because its text
+    #: needs a CJK font no available font covers.
+    FIGURE_REFUSED = "figure_refused"
     #: A crash left an operation in flight, its outcome is unknown, and the stage
     #: is blocked until a probe answers it. **The remedy is a reconciliation, not
     #: a retry**: replaying would plan a second operation for work that may already

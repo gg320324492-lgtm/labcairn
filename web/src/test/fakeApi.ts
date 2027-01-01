@@ -27,6 +27,7 @@ import type {
   ApprovalUseBody,
   ArtifactReceipt,
   ArtifactView,
+  ChartRecipeCheck,
   ConversationApprovalUseBody,
   ConversationJob,
   ConversationJobList,
@@ -324,6 +325,45 @@ export const TASK_ID = '0193f0a1-0000-7000-8000-000000000001'
 
 /** The pending approval the fake service holds. */
 export const APPROVAL_ID = '0193f0a1-0000-7000-8000-0000000000c1'
+
+/** A valid chart recipe, as the service's precheck template states it. */
+export const RECIPE_TEMPLATE_FIXTURE = `{
+  "schema_version": 1,
+  "data": {
+    "operator": "labcairn.analysis.grouped_aggregate@1.0.0",
+    "parameters": {
+      "aggregate": "labcairn.analysis.mean@1.0.0",
+      "by": "group",
+      "of": "value"
+    },
+    "selection": {
+      "source": "materials/example.csv",
+      "columns": [
+        "group",
+        "value"
+      ],
+      "rows": {
+        "start": 2,
+        "end": 17
+      },
+      "missing": "exclude"
+    }
+  },
+  "encoding": {
+    "mark": "bar",
+    "x": "group",
+    "y": "value",
+    "title": "Mean by group",
+    "x_label": "group",
+    "y_label": "mean",
+    "caption": "The mean of each group."
+  },
+  "output": {
+    "format": "svg",
+    "dpi": 200
+  }
+}
+`
 
 /** The receipt of a figure: an SVG, which can carry script. */
 export function figureReceipt(): ArtifactReceipt {
@@ -1506,6 +1546,28 @@ export class FakeApi {
    */
   refuseAnalysis = false
 
+  /**
+   * What the recipe precheck answers with.
+   *
+   * The default is a readable recipe, so a test that is about consent or the
+   * run itself does not have to arm this; a test about the repair path sets
+   * the state the service would report.
+   */
+  recipeCheck: {
+    state: ChartRecipeCheck['state']
+    detail?: string | null
+    template?: string
+  } = { state: 'ready' }
+
+  /**
+   * A service refusal the next figure run answers with, when set.
+   *
+   * ``consumed`` says whether the refusal arrived after the run path spent the
+   * approval; the page treats a spent approval differently from one that is
+   * still usable for a retry.
+   */
+  analysisRefusal: { reason: string; message: string; consumed?: boolean } | null = null
+
   /** Whether the operator's result produces no figure, as a scalar's does. */
   figureless = false
 
@@ -1636,6 +1698,16 @@ export class FakeApi {
       ],
       replyRefusal: null,
     })
+  }
+
+  /** Mark one approval consumed, as the service's run path does. */
+  private markApprovalConsumed(approvalId: string | undefined): void {
+    if (approvalId === undefined) return
+    const approval = this.state.task.approvals.find((item) => item.approval_id === approvalId)
+    if (approval !== undefined) {
+      approval.state = 'consumed'
+      approval.consumed_at = '2026-10-20T09:35:00+00:00'
+    }
   }
 
   /**
@@ -2089,6 +2161,18 @@ export class FakeApi {
       return jsonResponse(201, requested)
     }
 
+    if (method === 'GET' && (path === '/analysis/recipe' || path.startsWith('/analysis/recipe?'))) {
+      const query = new URLSearchParams(path.split('?')[1] ?? '')
+      const recipePath = query.get('path') ?? ''
+      const check = this.recipeCheck
+      return jsonResponse(200, {
+        path: recipePath,
+        state: check.state,
+        detail: check.detail ?? null,
+        template: check.template ?? RECIPE_TEMPLATE_FIXTURE,
+      })
+    }
+
     if (method === 'POST' && path === '/analysis') {
       this.analysisRuns += 1
       const body = JSON.parse(init?.body as string) as AnalysisBody
@@ -2099,7 +2183,15 @@ export class FakeApi {
           message: 'this task is bound to no source.',
         })
       }
+      if (this.analysisRefusal !== null) {
+        const refusal = this.analysisRefusal
+        if (refusal.consumed === true) {
+          this.markApprovalConsumed(body.approval_id)
+        }
+        return jsonResponse(403, { reason: refusal.reason, message: refusal.message })
+      }
       if (this.refuseAnalysis) {
+        this.markApprovalConsumed(body.approval_id)
         return jsonResponse(403, {
           reason: 'approval_missing',
           message:
@@ -2166,6 +2258,7 @@ export class FakeApi {
         },
         figure_receipt: figure,
       }
+      this.markApprovalConsumed(body.approval_id)
       return jsonResponse(201, drawn)
     }
 

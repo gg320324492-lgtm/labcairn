@@ -48,6 +48,7 @@ import logging
 import os
 import subprocess
 import sys
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any, Protocol, runtime_checkable
@@ -58,6 +59,7 @@ from deadline_support import bounded_run, read_line_within, read_stream_within
 from matplotlib.transforms import Bbox
 
 from labcairn.analysis.chart import render as render_module
+from labcairn.analysis.chart.fonts import cjk_font_available, select_cjk_font
 from labcairn.analysis.chart.recipe import (
     ChartRecipe,
     DataRecipe,
@@ -234,6 +236,12 @@ while time.perf_counter() < deadline:
 #: give the property twenty chances to break.
 _PREPARING_COUNT: int = 4
 _PREPARING_ROUNDS: int = 20
+
+#: Skipped only when the machine has no CJK-capable font at all.
+needs_cjk_font = pytest.mark.skipif(
+    not cjk_font_available(),
+    reason="no CJK-capable font is installed on this machine",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1686,6 +1694,107 @@ def test_the_declared_colour_cycle_is_the_one_in_force() -> None:
         "#9467bd",
         "#2ca02c",
     ]
+
+
+# ---------------------------------------------------------------------------
+# CJK text
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_ascii_text_needs_no_cjk_font() -> None:
+    """Only text that carries a CJK character selects a fallback font."""
+    assert select_cjk_font(("Mean by group", "group", "value", "The mean of each group.")) is None
+
+
+@needs_cjk_font
+@pytest.mark.unit
+@pytest.mark.parametrize("figure_format", [FigureFormat.SVG, FigureFormat.PNG])
+def test_a_chinese_figure_uses_a_covering_font_without_missing_glyph_warnings(
+    tmp_path: Path, figure_format: FigureFormat
+) -> None:
+    """Chinese title, labels, caption and group keys draw with a real CJK font."""
+    recipe = _recipe(
+        figure_format=figure_format,
+        title="\u4e2d\u6587\u6807\u9898",
+        x_label="\u7ec4\u522b",
+        y_label="\u5747\u503c",
+        caption="\u6bcf\u7ec4\u7684\u5747\u503c\u3002",
+        interpretation="\u8fd9\u662f\u89e3\u91ca\u3002",
+    )
+    result = _result((_group("\u4e59", 2.0), _group("\u7532", 1.0)))
+    drawn = _drawn(tmp_path, recipe, result)
+    drawn.renderer.configure_result(result)
+    drawn.renderer.prepare()
+
+    selected = select_cjk_font(
+        (
+            recipe.encoding.title,
+            recipe.encoding.x_label,
+            recipe.encoding.y_label,
+            recipe.encoding.caption,
+            recipe.encoding.interpretation or "",
+            result.groups[0].key,
+            result.groups[1].key,
+        )
+    )
+    assert selected is not None
+    assert current_environment().font_families == (selected.family,)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        data = drawn.renderer.render("labcairn.analysis.grouped_aggregate", result)
+    assert data is not None
+    if figure_format is FigureFormat.SVG:
+        assert b"<svg" in data
+    else:
+        assert data.startswith(b"\x89PNG\r\n\x1a\n")
+    missing = [
+        str(record.message)
+        for record in caught
+        if "missing from font" in str(record.message).lower()
+    ]
+    assert not missing, f"the CJK figure emitted missing-glyph warnings: {missing}"
+
+
+@pytest.mark.unit
+def test_a_chinese_figure_is_refused_when_no_cjk_font_is_configured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A configured but missing font refuses rather than drawing empty boxes."""
+    recipe = _recipe(
+        title="\u4e2d\u6587\u6807\u9898",
+        caption="\u6bcf\u7ec4\u7684\u5747\u503c\u3002",
+    )
+    result = _grouped()
+    drawn = _drawn(tmp_path, recipe, result)
+    monkeypatch.setenv("LABCAIRN_CHART_CJK_FONT", str(tmp_path / "no-such-font.ttf"))
+    drawn.renderer.configure_result(result)
+
+    with pytest.raises(FigureRefusedError, match="LABCAIRN_CHART_CJK_FONT"):
+        drawn.renderer.prepare()
+
+
+@pytest.mark.unit
+def test_a_chinese_figure_is_refused_when_the_configured_font_lacks_the_glyph(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A font that exists but cannot draw the character is a refusal too."""
+    import matplotlib
+
+    latin_font = Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf"
+    assert latin_font.is_file()
+    monkeypatch.setenv("LABCAIRN_CHART_CJK_FONT", str(latin_font))
+    recipe = _recipe(title="\u4e2d", x_label="x", y_label="y", caption="\u4e2d")
+    result = _grouped()
+    drawn = _drawn(tmp_path, recipe, result)
+    drawn.renderer.configure_result(result)
+
+    with pytest.raises(FigureRefusedError) as caught:
+        drawn.renderer.prepare()
+    message = str(caught.value)
+    assert "does not cover it" in message
+    assert "U+4E2D" in message
 
 
 # ---------------------------------------------------------------------------

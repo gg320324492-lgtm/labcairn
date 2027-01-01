@@ -1249,6 +1249,14 @@ export interface PanelWords {
     nameColumn: string
     rowsWhole: string
     askFirst: string
+    recipeReady: (path: string) => string
+    recipeMissing: (path: string) => string
+    recipeUnreadable: (path: string) => string
+    recipeInvalid: (path: string, detail: string) => string
+    recipeTemplate: string
+    approvalStillValid: string
+    approvalSpent: string
+    approvalChanged: string
   }
   plan: {
     title: string
@@ -1635,6 +1643,17 @@ export const PANELS: PanelWords = {
     nameColumn: '至少填写一列',
     rowsWhole: '行号必须是整数，起始行至少为 1，结束行不小于起始行',
     askFirst: '请先请求同意：图表在批准之下才能运行',
+    recipeReady: (path) => `配方 ${path} 可读。`,
+    recipeMissing: (path) =>
+      `配方 ${path} 不存在。请在工作区根目录创建这个文件，或把“配方”改为已有路径；下面是合法示例。`,
+    recipeUnreadable: (path) =>
+      `配方 ${path} 无法读取。请确认它是工作区内的可读文件；下面是合法示例。`,
+    recipeInvalid: (path, detail) =>
+      `配方 ${path} 不是本构建可读取的图表配方：${detail}。请按下面示例修正。`,
+    recipeTemplate: '合法配方示例',
+    approvalStillValid: '批准仍然有效：修正配方或环境后可再次点击“绘制图表”，无需重新请求同意。',
+    approvalSpent: '这次批准已被使用或失效，请重新请求同意后再绘制。',
+    approvalChanged: '配方路径或请求参数已变更，请重新请求同意后再绘制。',
   },
   plan: {
     title: '计划',
@@ -1844,6 +1863,20 @@ export const PANELS_EN: PanelWords = {
     nameColumn: 'name at least one column',
     rowsWhole: 'the rows must be whole numbers with start at least 1 and end at least start',
     askFirst: 'ask for consent first: a figure runs under an approval',
+    recipeReady: (path) => `Recipe ${path} is readable.`,
+    recipeMissing: (path) =>
+      `Recipe ${path} does not exist. Create the file at the workspace root, or change Recipe to an existing path; a valid example follows.`,
+    recipeUnreadable: (path) =>
+      `Recipe ${path} cannot be read. Check that it is a readable file in the workspace; a valid example follows.`,
+    recipeInvalid: (path, detail) =>
+      `Recipe ${path} is not a chart recipe this build can read: ${detail}. Fix it using the example below.`,
+    recipeTemplate: 'Valid recipe example',
+    approvalStillValid:
+      'The approval is still valid: after fixing the recipe or environment, draw again without asking for consent a second time.',
+    approvalSpent:
+      'That approval was used or is no longer valid; ask for consent again before drawing.',
+    approvalChanged:
+      'The recipe path or request arguments changed; ask for consent again before drawing.',
   },
   plan: {
     title: 'Plan',
