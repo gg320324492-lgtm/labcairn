@@ -182,6 +182,28 @@ export const DELIVERABLE_LABELS: Readonly<Record<string, string>> = {
 }
 
 /**
+ * The extension and media type each deliverable kind lands on with.
+ *
+ * The drafts are DOCX packages even when their receipt paths end
+ * ``published.bin``; the rendered response table and quality report are
+ * Markdown. The fallbacks keep the download usable if an older service
+ * answers without the filename and content type fields.
+ */
+const DELIVERABLE_EXTENSIONS: Readonly<Record<string, string>> = {
+  marked: '.docx',
+  clean: '.docx',
+  response_table: '.md',
+  quality_report: '.md',
+}
+
+const DELIVERABLE_CONTENT_TYPES: Readonly<Record<string, string>> = {
+  marked: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  clean: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  response_table: 'text/markdown; charset=utf-8',
+  quality_report: 'text/markdown; charset=utf-8',
+}
+
+/**
  * The name one deliverable lands on with when the browser saves it, and the
  * bytes it lands on with.
  *
@@ -189,23 +211,24 @@ export const DELIVERABLE_LABELS: Readonly<Record<string, string>> = {
  * caller's to show, because a saved file whose bytes are not the binding's
  * bytes is a lie with a filename on it.
  *
- * **The name is the kind, and only the tail's extension.** Two drafts of
- * one binding carry the same tail — the measured 2026-12-09 export's two
- * `published.bin` names were the defect — so a name that is only the tail is
- * a name the browser keeps apart by renaming the second. The kind the wire
- * already carries is exactly what the tail does not say, and it is one of
- * the four the contract binds, so two of the four can never land on one
- * name. The extension comes from the tail alone, because it is the only
- * thing the service knows about the bytes' own shape: a tail with no
- * extension keeps the kind and gives up the dot, and a tail that starts
- * with a dot is a mark, not an extension.
+ * **The service names the file and the type.** The wire's `filename` carries
+ * the kind, the correct extension and the round's output version, so the
+ * four deliverables are distinct and two rounds do not collide; its
+ * `content_type` is the bytes' media type. The fallbacks derive the same
+ * extension from the kind when an older answer omits the fields, rather than
+ * trusting a receipt tail such as `published.bin`.
  */
 export function deliverableFileName(deliverable: DeliverableFileWire): string {
-  const tail = deliverable.relative_path.split(/[\\/]/).pop()
-  if (tail === undefined || tail === '') return deliverable.kind
-  const dot = tail.lastIndexOf('.')
-  const extension = dot > 0 ? tail.slice(dot) : ''
+  const named = deliverable.filename?.trim()
+  if (named !== undefined && named !== '') return named
+  const extension = DELIVERABLE_EXTENSIONS[deliverable.kind] ?? ''
   return `${deliverable.kind}${extension}`
+}
+
+export function deliverableContentType(deliverable: DeliverableFileWire): string {
+  const typed = deliverable.content_type?.trim()
+  if (typed !== undefined && typed !== '') return typed
+  return DELIVERABLE_CONTENT_TYPES[deliverable.kind] ?? 'application/octet-stream'
 }
 
 export function deliverableBlob(deliverable: DeliverableFileWire): Blob {
@@ -214,7 +237,7 @@ export function deliverableBlob(deliverable: DeliverableFileWire): Blob {
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i)
   }
-  return new Blob([bytes], { type: 'application/octet-stream' })
+  return new Blob([bytes], { type: deliverableContentType(deliverable) })
 }
 
 export function downloadDeliverable(deliverable: DeliverableFileWire): void {

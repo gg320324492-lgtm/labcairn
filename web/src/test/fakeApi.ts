@@ -718,6 +718,8 @@ export function projectCardsFixture(): ProjectCard[] {
         skill_id: null,
       },
       latest_round_applied: false,
+      latest_round_applied_count: null,
+      latest_round_handover_count: 0,
       source_unreadable: false,
       opinion_count: 14,
       undecided_count: 3,
@@ -738,6 +740,8 @@ export function projectCardsFixture(): ProjectCard[] {
         skill_id: null,
       },
       latest_round_applied: true,
+      latest_round_applied_count: 9,
+      latest_round_handover_count: 0,
       source_unreadable: false,
       opinion_count: 9,
       undecided_count: 0,
@@ -753,6 +757,8 @@ export function projectCardsFixture(): ProjectCard[] {
       title_source: 'none',
       latest_round: null,
       latest_round_applied: false,
+      latest_round_applied_count: null,
+      latest_round_handover_count: 0,
       source_unreadable: false,
       opinion_count: 0,
       undecided_count: 0,
@@ -1031,6 +1037,7 @@ export function initialState(): FakeApiState {
       target_path: 'C:/workspace/materials',
       project_name: 'New project',
       supported_extensions: ['.docx', '.pptx', '.xlsx', '.md', '.pdf'],
+      max_source_bytes: 96_000_000,
       input_methods: ['browser', 'cli', 'desktop'],
       cli_command: 'labcairn import <file>',
       remedy: null,
@@ -3528,7 +3535,7 @@ export class FakeApi {
   /** A project's title, as its card gives it. */
   private projectTitle(projectId: string): string | null {
     const card = this.state.projectCards.find((item) => item.project_id === projectId)
-    return card?.title ?? card?.subject_pseudonym ?? null
+    return card?.display_name ?? card?.title ?? card?.subject_pseudonym ?? null
   }
 
   /**

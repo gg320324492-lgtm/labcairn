@@ -35,11 +35,6 @@ TITLE_FROM_VERSION_LABEL: Final[str] = "version_label"
 TITLE_FROM_SOURCE_NAME: Final[str] = "source_display_name"
 TITLE_ABSENT: Final[str] = "none"
 
-#: The cap on a paragraph-derived title, in characters. A paragraph is not a
-#: title; the card shows the opening of one, with an ellipsis when it was cut,
-#: so a long opening does not become a wall of text on the card.
-_TITLE_MAX_CHARS: Final[int] = 120
-
 #: Markdown syntax at the opening of a paragraph: an ATX heading marker
 #: (one to six `#` followed by whitespace or the end of the line), a list
 #: marker (bullet or ordered, followed by whitespace), and the optional
@@ -47,6 +42,54 @@ _TITLE_MAX_CHARS: Final[int] = 120
 _ATX_HEADING: Final[re.Pattern[str]] = re.compile(r"^#{1,6}(?=[ \t]|$)")
 _LIST_MARKER: Final[re.Pattern[str]] = re.compile(r"^(?:[-+*]|[0-9]{1,9}[.)])[ \t]+")
 _ATX_CLOSING: Final[re.Pattern[str]] = re.compile(r"[ \t]+#+[ \t]*$")
+
+#: Words that commonly end a wrapped title line and open the next one. A PDF
+#: page keeps its visual line breaks, so a title that wraps over two lines
+#: would otherwise be read as only its first line. The title block ends at a
+#: line that does not continue one of these, or at the abstract/author block.
+_PDF_TITLE_OPENERS: Final[frozenset[str]] = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "as",
+        "at",
+        "between",
+        "by",
+        "for",
+        "from",
+        "in",
+        "into",
+        "nor",
+        "of",
+        "on",
+        "onto",
+        "or",
+        "over",
+        "per",
+        "the",
+        "through",
+        "to",
+        "toward",
+        "towards",
+        "under",
+        "using",
+        "versus",
+        "via",
+        "vs",
+        "with",
+    }
+)
+_PDF_TITLE_TRAILING: Final[re.Pattern[str]] = re.compile(
+    r"(?:[:,\-\u2013\u2014/]|\b(?:" + "|".join(sorted(_PDF_TITLE_OPENERS)) + r"))$",
+    re.IGNORECASE,
+)
+_PDF_FRONT_MATTER: Final[re.Pattern[str]] = re.compile(
+    r"^(?:abstract|introduction|keywords|index terms)\b",
+    re.IGNORECASE,
+)
+_PDF_CONTACT_MARKERS: Final[tuple[str, ...]] = ("@", "http://", "https://", "www.", "doi:")
+_PDF_AUTHOR_MARKS: Final[frozenset[str]] = frozenset("\u2217\u2020\u2021\u00a7\u00b6*")
 
 
 def _locator_number(value: int | None) -> int:
@@ -107,13 +150,70 @@ def _title_candidate(row: SourceTextRow) -> bool:
     return True
 
 
+def _looks_like_pdf_front_matter(line: str) -> bool:
+    """Whether a PDF line opens the author, contact or abstract block.
+
+    The title block ends before the byline and the abstract. The markers here
+    are the ones a page's extracted text can state without layout: an
+    abstract/section heading, an email or URL, and the superscript marks that
+    carry author affiliations.
+    """
+    stripped = line.strip()
+    if _PDF_FRONT_MATTER.match(stripped):
+        return True
+    lowered = stripped.lower()
+    if any(marker in lowered for marker in _PDF_CONTACT_MARKERS):
+        return True
+    return any(mark in stripped for mark in _PDF_AUTHOR_MARKS)
+
+
+def _pdf_title_continues(previous: str, following: str) -> bool:
+    """Whether *following* continues a title line that wrapped after *previous*.
+
+    A wrapped line leaves a connector at the end of the previous line (``via``,
+    ``of``, ``for`` ...), or opens the next line with a lowercase word or a
+    connector (``via Higher-Order ...``). A byline such as ``Shengbao Wang``
+    follows a completed title line and neither condition holds, so it stops
+    the title rather than being appended to it.
+    """
+    if _PDF_TITLE_TRAILING.search(previous.rstrip()):
+        return True
+    first = following.strip().split(maxsplit=1)[0] if following.strip() else ""
+    word = first.strip(".,:;()[]{}").lower()
+    if word in _PDF_TITLE_OPENERS:
+        return True
+    return bool(following[:1].islower())
+
+
+def _pdf_title(text: str) -> str | None:
+    """The title block at the top of a PDF page, joining wrapped lines.
+
+    The page's extracted text keeps its visual line breaks, so a title that
+    wraps over two lines is two lines in the row. Joining the wrapped lines
+    keeps the whole title on the card; the block stops at the first line that
+    is front matter or does not continue the title.
+    """
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    title = [lines[0]]
+    for line in lines[1:4]:
+        if _looks_like_pdf_front_matter(line):
+            break
+        if not _pdf_title_continues(title[-1], line):
+            break
+        title.append(line)
+    return " ".join(title)
+
+
 def _first_paragraph(rows: Sequence[SourceTextRow]) -> str | None:
     """The first non-empty extracted paragraph, in reading order.
 
     A PDF row is one page whose text keeps the page's line breaks; its title
-    is the first non-empty line of the first page, not every line on the page
-    joined together. Markdown, XLSX and the other locator kinds keep their
-    whole-row paragraph behavior.
+    is the wrapped title block at the top of the first page, joined so a
+    title broken across two lines is not read as its first line alone. The
+    block stops before the byline, contact lines and abstract. Markdown, XLSX
+    and the other locator kinds keep their whole-row paragraph behavior.
     """
     candidates = [
         (index, row)
@@ -124,10 +224,7 @@ def _first_paragraph(rows: Sequence[SourceTextRow]) -> str | None:
         return None
     _, first = min(candidates, key=lambda item: _reading_order(item[1], item[0]))
     if first.locator_kind == "pdf":
-        for line in (first.text or "").splitlines():
-            if line.strip():
-                return line.strip()
-        return None
+        return _pdf_title(first.text or "")
     return first.text
 
 
@@ -155,14 +252,14 @@ def _without_markdown_title_markers(text: str) -> str:
 
 
 def _title_excerpt(text: str) -> str:
-    """One line of the opening text, capped so it reads as a title."""
+    """One line of the opening text, complete rather than clipped.
+
+    A card wraps a long title over as many lines as it needs, so the title is
+    not shortened with an ellipsis here. Only the surrounding whitespace and
+    Markdown heading markers are removed.
+    """
     cleaned = _without_markdown_title_markers(text)
-    collapsed = re.sub(r"\s+", " ", cleaned).strip()
-    if not collapsed:
-        return ""
-    if len(collapsed) <= _TITLE_MAX_CHARS:
-        return collapsed
-    return collapsed[: _TITLE_MAX_CHARS - 1].rstrip() + "…"
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def _content_title(context: ApplicationContext, version_id: str) -> str | None:

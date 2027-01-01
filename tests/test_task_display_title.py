@@ -368,6 +368,70 @@ def test_a_pdf_title_is_the_first_line_of_the_first_page(env: StoreEnv, tmp_path
     assert state.task.display_title_source == TITLE_FROM_CONTENT
 
 
+def test_a_pdf_title_joins_wrapped_lines_and_stops_before_the_byline(
+    env: StoreEnv, tmp_path: Path
+) -> None:
+    """A title wrapped over two PDF lines is complete on the card.
+
+    The page's extracted text keeps the title's visual line break, so taking
+    only the first non-empty line dropped the second half of the title. The
+    wrapped block joins until the byline, and the abstract after it is not
+    part of the title.
+    """
+    from reportlab.pdfgen import canvas
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    pdf.drawString(72, 720, "ARCS: Towards Precise Text-to-SQL via")
+    pdf.drawString(72, 700, "Structured Disambiguation")
+    pdf.drawString(72, 680, "Yihao Hu, Yanlin Feng")
+    pdf.drawString(72, 660, "Abstract")
+    pdf.drawString(72, 640, "A measurement paragraph.")
+    pdf.showPage()
+    pdf.save()
+    ingested = ingest_into_store(
+        env.session,
+        buffer.getvalue(),
+        relative_path="materials/arcs.pdf",
+        display_name="arcs.pdf",
+        ingested_at=MOMENT,
+    )
+    source_id = str(ingested.material.source.source_id)
+    sha = str(ingested.material.source.content_sha256)
+    _version(
+        env,
+        version_id="ver-arcs",
+        source_id=source_id,
+        sha=sha,
+        label="arcs.pdf",
+        created_at=MOMENT,
+    )
+    env.session.commit()
+    context = _task_context(
+        env,
+        tmp_path,
+        name="arcs-task",
+        title="ARCS task",
+        bound_source_ids=(SourceId(source_id),),
+    )
+
+    state = read_task_state(context)
+    assert (
+        state.task.display_title
+        == "ARCS: Towards Precise Text-to-SQL via Structured Disambiguation"
+    )
+    assert state.task.display_title_source == TITLE_FROM_CONTENT
+
+
+def test_a_long_opening_title_is_kept_complete(env: StoreEnv, tmp_path: Path) -> None:
+    """The card wraps a long title instead of shortening it with an ellipsis."""
+    long_title = "A measurement study of " + "very long opening words " * 8
+    chain = build_chain(env.store(), tmp_path / "long-title", paragraphs=(long_title.strip(),))
+    state = read_task_state(chain.context)
+    assert state.task.display_title == long_title.strip()
+    assert "…" not in state.task.display_title
+
+
 def test_a_task_bound_to_no_manuscript_keeps_its_stored_title(
     env: StoreEnv, tmp_path: Path
 ) -> None:

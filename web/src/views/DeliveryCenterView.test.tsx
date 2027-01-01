@@ -1106,8 +1106,12 @@ describe('the four deliverables', () => {
     const realRemove = document.body.removeChild.bind(document.body)
 
     URL.createObjectURL = (blob: Blob): string => {
-      // The blob is the wire's base64, decoded: the marked draft's 47 bytes.
+      // The blob is the wire's base64, decoded: the marked draft's 47 bytes,
+      // typed as the DOCX package the service names.
       expect(blob.size).toBe(47)
+      expect(blob.type).toBe(
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      )
       return 'blob:fixture'
     }
     URL.revokeObjectURL = (url: string): void => {
@@ -1125,10 +1129,10 @@ describe('the four deliverables', () => {
     try {
       fireEvent.click(within(exportPanel).getAllByRole('button', { name: TEXT.apply.export })[0]!)
 
-      // The download is the wire's base64, decoded, named by the kind and
-      // the tail's extension.
+      // The download is the wire's base64, decoded, named by the service's
+      // own filename with the round's output version and the DOCX extension.
       expect(anchors).toHaveLength(1)
-      expect(anchors[0]?.download).toBe('marked.docx')
+      expect(anchors[0]?.download).toBe('marked-ver-applied-05.docx')
       expect(anchors[0]?.href).toContain('blob:fixture')
       expect(revoked).toEqual(['blob:fixture'])
       expect(

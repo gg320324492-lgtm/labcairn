@@ -343,16 +343,22 @@
 }
 
 .home-project__title {
-  display: -webkit-box;
+  display: block;
   min-height: 42px;
   margin: 0;
-  overflow: hidden;
   color: var(--accounts-ink);
   font-size: var(--labcairn-text-body);
   font-weight: 600;
   line-height: 1.4;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.home-project__subtitle {
+  margin: 0;
+  color: var(--accounts-ink-3);
+  font-size: var(--labcairn-text-caption);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .home-project__facts {

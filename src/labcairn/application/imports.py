@@ -162,6 +162,9 @@ class ImportContext(BaseModel):
     target_path: str
     project_name: str
     supported_extensions: tuple[str, ...]
+    #: The largest file the import reads, so the preview can refuse an
+    #: oversized file before uploading its bytes.
+    max_source_bytes: int
     input_methods: tuple[str, ...]
     cli_command: str
     remedy: str | None = None
@@ -557,6 +560,7 @@ def import_context(
         target_path=target_path,
         project_name=project_name,
         supported_extensions=SUPPORTED_EXTENSIONS,
+        max_source_bytes=MAX_SOURCE_READ_BYTES,
         input_methods=IMPORT_INPUT_METHODS,
         cli_command="labcairn import <file>",
         remedy=remedy,

@@ -9,20 +9,21 @@ this module serves the facts *about* the projects -- what to call each one,
 which round is its newest, how many opinions that round holds and how many are
 still undecided -- and the conversation's own record.
 
-**The project title is derived, not stored.** The store holds no project
-title, and this round did not add one: a title written down at ingest would be
-a second place to keep a manuscript's name in step with the file it came from.
-The card prefers the manuscript's own first paragraph -- the design's wording,
-*"the title is the manuscript's own first paragraph"* -- read from the current
-extraction of the newest permitted round's material (``source_texts``). A
-round reaches this listing only after the policy permits its material
-(``list_review_rounds`` asks per version), so this is an indexed store read,
-not a file read, and it crosses no permission the round did not already
-carry. When the material has no extracted text yet, the title falls back to
-the version's own label (``version_label_raw``, the name the author's file
-carried), then to the ingested file's ``display_name``. `title_source` says
-which of the four answers produced the title, and ``None`` says the project
-has no version yet.
+**The project name is the card's main title, and the manuscript's opening is
+its secondary title.** ``display_name`` is the project's own name -- for an
+imported project the name the reader entered, stored as the project's
+``subject_pseudonym`` -- and the card draws it first. The content-derived
+``title`` is kept beside it: the manuscript's own first paragraph, read from
+the current extraction of the newest permitted round's material
+(``source_texts``). A round reaches this listing only after the policy permits
+its material (``list_review_rounds`` asks per version), so this is an indexed
+store read, not a file read, and it crosses no permission the round did not
+already carry. When the material has no extracted text yet, the content title
+falls back to the version's own label (``version_label_raw``, the name the
+author's file carried), then to the ingested file's ``display_name``.
+`title_source` says which of the four answers produced the content title, and
+``None`` says the project has no version yet. A card with no display name
+falls back to the content title, so every project still has one main title.
 
 **The conversation stores speech and serves addresses.** A conversation row
 names its project and its times; its turns live one row each. The *list* read
@@ -69,7 +70,7 @@ from labcairn.application.trajectory import (
     ReviewRoundListed,
     list_paper_projects,
     list_review_rounds,
-    round_applied,
+    round_applied_summary,
 )
 from labcairn.core.ids import new_id
 from labcairn.db.models import (
@@ -120,12 +121,13 @@ class ProjectCard(Result):
     """One paper project, as the home's project list draws it.
 
     **Addresses and counts, not material.** ``project_id`` says which project;
-    ``title`` is a label derived from the project's newest permitted version;
-    ``latest_round`` names that version and when it was recorded; the two
-    counts say how many opinions the round holds and how many are still
-    undecided. **No paragraph, comment or file name is carried here** -- the
-    material is reached through the review reads, which apply the policy on
-    the version's own bytes.
+    ``display_name`` is the project's own name and the card's main title;
+    ``title`` is the content-derived secondary title from the project's newest
+    permitted version; ``latest_round`` names that version and when it was
+    recorded; the two counts say how many opinions the round holds and how
+    many are still undecided. **No paragraph, comment or file name is carried
+    here** -- the material is reached through the review reads, which apply the
+    policy on the version's own bytes.
     """
 
     kind: str
@@ -142,8 +144,8 @@ class ProjectCard(Result):
     consent_ref: str | None
     created_at: datetime
     title: str | None
-    #: One of :data:`TITLE_FROM_VERSION_LABEL`, :data:`TITLE_FROM_SOURCE_NAME`
-    #: or :data:`TITLE_ABSENT`.
+    #: One of :data:`TITLE_FROM_CONTENT`, :data:`TITLE_FROM_VERSION_LABEL`,
+    #: :data:`TITLE_FROM_SOURCE_NAME` or :data:`TITLE_ABSENT`.
     title_source: str
     latest_round: ReviewRoundListed | None
     #: Whether the newest round was closed by a human apply edge. False for a
@@ -155,6 +157,16 @@ class ProjectCard(Result):
     source_unreadable: bool
     opinion_count: int
     undecided_count: int
+    #: The project's own display name: the import's project name, stored as
+    #: the project's ``subject_pseudonym``. The card draws this as its main
+    #: title when non-empty.
+    display_name: str | None = None
+    #: How many edits the closed round's dossier manifest says were written.
+    #: ``None`` when the round is not closed or its manifest cannot be read;
+    #: zero is a real zero-write round and is not the same as unknown.
+    latest_round_applied_count: int | None = None
+    #: How many approved edits the closed round's manifest handed to a person.
+    latest_round_handover_count: int = 0
 
 
 class AgentConfiguration(Result):
@@ -374,6 +386,8 @@ def list_project_cards(
         opinion_count = 0
         undecided_count = 0
         latest_round_applied = False
+        latest_round_applied_count: int | None = None
+        latest_round_handover_count = 0
         source_unreadable = False
         if round_ is not None:
             title, title_source = title_for_version(context, round_.version_id)
@@ -388,12 +402,17 @@ def list_project_cards(
                 for opinion in opinions
                 if opinion.decision is None or opinion.decision.verdict == _PENDING
             )
-            latest_round_applied = round_applied(
+            (
+                latest_round_applied,
+                latest_round_applied_count,
+                latest_round_handover_count,
+            ) = round_applied_summary(
                 context,
                 project_id=round_.project_id,
                 version_id=round_.version_id,
             )
             source_unreadable = _source_unreadable(context, round_.version_id)
+        display_name = project.subject_pseudonym.strip() or None
         cards.append(
             ProjectCard(
                 kind=PROJECT_KIND_PAPER,
@@ -410,6 +429,9 @@ def list_project_cards(
                 source_unreadable=source_unreadable,
                 opinion_count=opinion_count,
                 undecided_count=undecided_count,
+                display_name=display_name,
+                latest_round_applied_count=latest_round_applied_count,
+                latest_round_handover_count=latest_round_handover_count,
             )
         )
     return tuple(cards)

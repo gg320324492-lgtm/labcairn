@@ -1086,6 +1086,15 @@ def test_a_custom_xml_package_applies_zero_edits_and_reports_handovers(
         ]
         assert closed["applied_handovers"][0]["feedback_id"] == feedback_id
 
+        cards = wired.get("/projects/cards", headers=_headers(token))
+        assert cards.status_code == 200, cards.text
+        card = next(entry for entry in cards.json() if entry["project_id"] == custom.project_id)
+        assert card["latest_round_applied"] is True
+        assert card["latest_round_applied_count"] == 0
+        assert card["latest_round_handover_count"] == 1
+        assert card["display_name"] == card["subject_pseudonym"]
+        assert card["display_name"]
+
         status, export = _export(wired, token, custom, applied["dossier_artifact_id"])
         assert status == 200, export
         files = {file["kind"]: file for file in export["deliverables"]}
@@ -1658,10 +1667,36 @@ def test_the_export_serves_the_four_bound_deliverables(
 
     files = {item["kind"]: item for item in export["deliverables"]}
     assert set(files) == {"marked", "clean", "response_table", "quality_report"}
+    expected_extensions = {
+        "marked": ".docx",
+        "clean": ".docx",
+        "response_table": ".md",
+        "quality_report": ".md",
+    }
+    expected_types = {
+        "marked": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "clean": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "response_table": "text/markdown; charset=utf-8",
+        "quality_report": "text/markdown; charset=utf-8",
+    }
+    filenames: list[str] = []
     for kind, item in files.items():
         assert item["size_bytes"] > 0, f"the {kind} deliverable is empty"
         assert item["content_base64"], f"the {kind} deliverable carries no bytes"
         assert item["sha256"], f"the {kind} deliverable carries no digest"
+        assert item["filename"].endswith(expected_extensions[kind]), item["filename"]
+        assert applied["output_version_id"] in item["filename"], item["filename"]
+        assert item["content_type"] == expected_types[kind]
+        filenames.append(item["filename"])
+    assert len(set(filenames)) == 4
+
+    cards = wired.get("/projects/cards", headers=_headers(token))
+    assert cards.status_code == 200, cards.text
+    card = next(entry for entry in cards.json() if entry["project_id"] == fixture.project_id)
+    assert card["latest_round_applied"] is True
+    assert card["latest_round_applied_count"] == len(applied["applied"])
+    assert card["latest_round_applied_count"] > 0
+    assert card["latest_round_handover_count"] == 0
 
     marked = base64.b64decode(files["marked"]["content_base64"])
     clean = base64.b64decode(files["clean"]["content_base64"])
@@ -1689,6 +1724,58 @@ def test_the_export_serves_the_four_bound_deliverables(
     assert plan.status_code == 200, plan.text
     export_step = next(step for step in plan.json()["steps"] if step["stage"] == "export")
     assert export_step["status"] == "completed"
+
+
+def test_the_deliverables_download_route_sets_the_filename_and_content_type(
+    client: tuple[TestClient, str], fixture: BindingFixture
+) -> None:
+    """Each deliverable downloads with its own name, extension and media type.
+
+    The drafts are published under ``published.bin`` receipt paths, so the
+    download route must not let that tail decide the name or type. The marked
+    and clean drafts are DOCX packages; the response table and quality report
+    are Markdown; the disposition carries the same unique name the export wire
+    serves.
+    """
+    _record_comments(fixture)
+    wired, token = client
+    applied = _apply_round(wired, token, fixture)
+    status, export = _export(wired, token, fixture, applied["dossier_artifact_id"])
+    assert status == 200, export
+    files = {item["kind"]: item for item in export["deliverables"]}
+
+    for kind, item in files.items():
+        response = wired.get(
+            "/review/deliverables/download",
+            params={
+                "project_id": fixture.project_id,
+                "dossier_artifact_id": applied["dossier_artifact_id"],
+                "kind": kind,
+            },
+            headers=_headers(token),
+        )
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == item["content_type"]
+        assert (
+            response.headers["content-disposition"] == f'attachment; filename="{item["filename"]}"'
+        )
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.content == base64.b64decode(item["content_base64"])
+        if kind in {"marked", "clean"}:
+            assert response.content[:2] == b"PK"
+            assert response.headers["content-type"].endswith("wordprocessingml.document")
+
+    unknown = wired.get(
+        "/review/deliverables/download",
+        params={
+            "project_id": fixture.project_id,
+            "dossier_artifact_id": applied["dossier_artifact_id"],
+            "kind": "unknown",
+        },
+        headers=_headers(token),
+    )
+    assert unknown.status_code == 403
+    assert unknown.json()["reason"] == "arguments_invalid"
 
 
 def test_the_export_audit_record_names_the_manifest_model_and_approval(

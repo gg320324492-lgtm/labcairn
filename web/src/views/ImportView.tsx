@@ -75,11 +75,68 @@ declare global {
 /** What the screen knows about the import so far. */
 type Phase = 'idle' | 'preview' | 'uploading' | 'done' | 'failed'
 
+/** Why a file chosen in the preview cannot be submitted. */
+type ImportProblem = 'import_unsupported_file' | 'import_empty' | 'import_too_large'
+
+/** The extensions and size ceiling the import accepts when no context answered yet. */
+const DEFAULT_SUPPORTED_EXTENSIONS = ['.docx', '.pptx', '.xlsx', '.md', '.pdf'] as const
+const DEFAULT_MAX_SOURCE_BYTES = 96_000_000
+
 /** The file the reader chose, kept in memory for the retry. */
 interface SelectedFile {
   readonly file: File
   readonly name: string
   readonly size: number
+  readonly problem: ImportProblem | null
+}
+
+/** The extension of a chosen file name, lower-cased, or the empty string. */
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot).toLowerCase() : ''
+}
+
+/**
+ * Whether the preview can accept this file before its bytes are uploaded.
+ *
+ * The service refuses an unsupported extension, an empty file and an
+ * oversized file at the upload door; checking the same rules in the preview
+ * lets the reader see a friendly reason and keeps the upload button disabled
+ * instead of waiting for the request to be refused.
+ */
+function precheckFile(file: File, context: ImportContext | null): ImportProblem | null {
+  const supported = (context?.supported_extensions ?? DEFAULT_SUPPORTED_EXTENSIONS).map(
+    (extension) => extension.toLowerCase(),
+  )
+  const extension = extensionOf(file.name)
+  if (extension === '' || !supported.includes(extension)) return 'import_unsupported_file'
+  if (file.size === 0) return 'import_empty'
+  const ceiling = context?.max_source_bytes ?? DEFAULT_MAX_SOURCE_BYTES
+  if (file.size > ceiling) return 'import_too_large'
+  return null
+}
+
+/** The interface's sentence for a service import refusal code, when one is known. */
+function importProblemText(code: string | null | undefined): string | null {
+  if (code === null || code === undefined) return null
+  const known = TEXT.import.problems[code as keyof typeof TEXT.import.problems]
+  return known ?? null
+}
+
+/** The sentence an upload failure shows: mapped for known import refusals, raw otherwise. */
+function uploadFailureText(failure: unknown): string {
+  if (failure instanceof ApiRefusal) {
+    const mapped = importProblemText(failure.reason)
+    if (mapped !== null) return mapped
+  }
+  return describeError(failure).message
+}
+
+/** The sentence a failed job shows: a known import code is mapped before the raw detail. */
+function jobFailureText(job: ImportJob): string | null {
+  const mapped = importProblemText(job.error_code)
+  if (mapped !== null) return mapped
+  return job.error_message ?? null
 }
 
 /** The bridge, when this page is running inside the application. */
@@ -357,7 +414,7 @@ export function ImportView({
           setPhase(result.state === 'succeeded' ? 'done' : 'failed')
           if (result.state === 'failed') {
             setDiagnostic(result.diagnostic_id ?? null)
-            setError(result.error_message ?? null)
+            setError(jobFailureText(result))
           }
           if (result.task_id !== undefined && result.task_id !== null) {
             onTaskSelectedRef.current?.(result.task_id, result.workspace_id ?? workspaceId)
@@ -381,7 +438,12 @@ export function ImportView({
       const requestId = selectionRef.current + 1
       selectionRef.current = requestId
       nameDirtyRef.current = false
-      setSelected({ file, name: file.name, size: file.size })
+      setSelected({
+        file,
+        name: file.name,
+        size: file.size,
+        problem: precheckFile(file, context),
+      })
       setProjectName(fileStem(file.name))
       setContext(null)
       setContextError(null)
@@ -410,11 +472,11 @@ export function ImportView({
           },
         )
     },
-    [readContext],
+    [context, readContext],
   )
 
   const upload = useCallback((): void => {
-    if (selected === null) return
+    if (selected === null || selected.problem !== null) return
     setPhase('uploading')
     setError(null)
     setDiagnostic(null)
@@ -437,7 +499,7 @@ export function ImportView({
           setJob(answer)
           setPhase(answer.state === 'succeeded' ? 'done' : 'failed')
           if (answer.state === 'failed') {
-            setError(answer.error_message ?? null)
+            setError(jobFailureText(answer))
             setDiagnostic(answer.diagnostic_id ?? null)
           }
           if (answer.task_id !== undefined && answer.task_id !== null) {
@@ -448,7 +510,7 @@ export function ImportView({
         },
         (failure: unknown) => {
           setPhase('failed')
-          setError(describeError(failure).message)
+          setError(uploadFailureText(failure))
           setDiagnostic(diagnosticOf(failure))
         },
       )
@@ -487,7 +549,7 @@ export function ImportView({
 
   const ready = context?.workspace_ready === true
   const busy = phase === 'uploading'
-  const canStart = selected !== null && ready && !busy
+  const canStart = selected !== null && selected.problem === null && ready && !busy
   const [overviewCopy, overviewParse, overviewLocate] = overviewStates(job, phase)
 
   return (
@@ -549,6 +611,11 @@ export function ImportView({
           <h2 className="import__preview-title" id={previewId}>
             {TEXT.import.previewLabel}
           </h2>
+          {selected.problem !== null ? (
+            <p className="import__notice import__notice--refusal" role="alert">
+              {TEXT.import.problems[selected.problem]}
+            </p>
+          ) : null}
           <label className="import__field">
             <span className="import__field-label">{TEXT.import.projectNameLabel}</span>
             <input
@@ -633,7 +700,7 @@ export function ImportView({
             {job.state === 'succeeded'
               ? TEXT.import.jobSucceeded(job.project_name)
               : job.state === 'failed'
-                ? `${TEXT.import.jobFailed}${job.error_message ?? ''}`
+                ? `${TEXT.import.jobFailed}${jobFailureText(job) ?? ''}`
                 : TEXT.import.jobRunning}
           </p>
           {job.state === 'succeeded' ? (
