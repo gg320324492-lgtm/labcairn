@@ -78,6 +78,7 @@ import { SettingsPopover } from './SettingsPopover'
 import { standingFact } from './opinionStanding'
 import { TEXT } from './strings'
 import { TopBar } from './TopBar'
+import { WorkbenchCrumbs, WorkbenchRail } from './WorkbenchRail'
 import type { WorkbenchRound } from '../views/rounds'
 import { useReviewRound } from './useReviewRound'
 import { useOverlayPresence } from './useExit'
@@ -170,6 +171,8 @@ export function Workbench(): JSX.Element {
   const [question, setQuestion] = useState('')
   /** The project name the import screen is about to create, for the top bar. */
   const [draftProjectName, setDraftProjectName] = useState<string | null>(null)
+  /** The import screen's current stage, for the frame's breadcrumb. */
+  const [importStage, setImportStage] = useState<string | null>(null)
   const session = useAccountOptional()
   const [action, setAction] = useState<ActionState>(IDLE)
   const [verdict, setVerdict] = useState<GateVerdict>({ kind: 'none' })
@@ -207,6 +210,17 @@ export function Workbench(): JSX.Element {
     // focus back to the button that opened it, so a keyboard reader is not
     // dropped at the top of the page.
     recordButton.current?.focus()
+  }, [])
+
+  const onToggleSheet = useCallback((): void => {
+    // **One overlay at a time.** The sheet and the popover both hang
+    // from the top bar's right edge, and opening one over the other
+    // drew the popover on top of the sheet — two panels stacked, with
+    // the sheet's tabs underneath unreachable. A reader who asks for
+    // one is asking for the other to go.
+    setSettingsOpen(false)
+    closeSkills.current?.()
+    setSheetOpen((current) => !current)
   }, [])
 
   const onOpenPhase = useCallback(
@@ -619,16 +633,7 @@ export function Workbench(): JSX.Element {
             onOpenScreen={onOpenScreen}
             showRail={screen !== 'manuscripts'}
             sheetOpen={sheetOpen}
-            onToggleSheet={() => {
-              // **One overlay at a time.** The sheet and the popover both hang
-              // from the top bar's right edge, and opening one over the other
-              // drew the popover on top of the sheet — two panels stacked, with
-              // the sheet's tabs underneath unreachable. A reader who asks for
-              // one is asking for the other to go.
-              setSettingsOpen(false)
-              closeSkills.current?.()
-              setSheetOpen((current) => !current)
-            }}
+            onToggleSheet={onToggleSheet}
             onOpenAccountMenu={() => {
               // The account menu is the third overlay the top bar opens, and the
               // frame opens one at a time.
@@ -665,61 +670,78 @@ export function Workbench(): JSX.Element {
             </p>
           ) : null}
 
-          {/* The key is the screen's name: when the hash moves, React draws a
-              new element and the browser replays the motion layer's entry
-              (`styles/motion.css`). The motion is decoration — the screen
-              this element draws is decided by `screen` either way. */}
-          <div className="workbench__area" inert={session?.expired === true}>
-            <div className="workbench__screen" key={screen}>
-              {screen === 'review' ? (
-                <ReviewDeskView
-                  round={round}
-                  authorisation={suggestionAuthorisation(reads.authorisation.data)}
-                  onOpenApply={onOpenApply}
-                  onChanged={readAgain}
-                />
-              ) : screen === 'apply' ? (
-                <DeliveryCenterView
-                  round={round}
-                  onOpenReview={onOpenReview}
-                  onChanged={readAgain}
-                />
-              ) : screen === 'import' ? (
-                <ImportView
-                  workspaceId={openWorkspace}
-                  onProjectName={setDraftProjectName}
-                  onChanged={readAgain}
-                  onTaskSelected={(taskId, workspaceId) => {
-                    if (
-                      entered !== null &&
-                      (entered.taskId === null || entered.taskId !== taskId)
-                    ) {
-                      setEntered(null)
-                      rememberRound(null)
-                    }
-                    onSelectTask(taskId, workspaceId ?? openWorkspace, { syncRound: false })
-                  }}
-                  onOpenReview={(projectId, versionId, createdAt, taskId, workspaceId) => {
-                    const next = {
-                      projectId,
-                      versionId,
-                      createdAt,
-                      taskId: taskId ?? boundTaskId,
-                    }
-                    setEntered(next)
-                    rememberRound(next)
-                    const selectedWorkspace = workspaceId ?? openWorkspace
-                    if (taskId !== undefined && taskId !== null && taskId !== boundTaskId) {
-                      onSelectTask(taskId, selectedWorkspace, { syncRound: false })
-                    }
-                    navigate('review', selectedWorkspace)
-                  }}
-                >
-                  <UploadStyleCard />
-                </ImportView>
-              ) : (
-                renderHomeBody(false)
-              )}
+          <div className="workbench__body">
+            <WorkbenchRail
+              screen={screen}
+              workspaceId={openWorkspace}
+              sheetOpen={sheetOpen}
+              onToggleSheet={onToggleSheet}
+              onOpenSettings={onOpenSettings}
+            />
+            <div className="workbench__main">
+              <WorkbenchCrumbs
+                screen={screen}
+                workspaceId={openWorkspace}
+                importStage={importStage}
+              />
+              {/* The key is the screen's name: when the hash moves, React draws a
+                  new element and the browser replays the motion layer's entry
+                  (`styles/motion.css`). The motion is decoration — the screen
+                  this element draws is decided by `screen` either way. */}
+              <div className="workbench__area" inert={session?.expired === true}>
+                <div className="workbench__screen" key={screen}>
+                  {screen === 'review' ? (
+                    <ReviewDeskView
+                      round={round}
+                      authorisation={suggestionAuthorisation(reads.authorisation.data)}
+                      onOpenApply={onOpenApply}
+                      onChanged={readAgain}
+                    />
+                  ) : screen === 'apply' ? (
+                    <DeliveryCenterView
+                      round={round}
+                      onOpenReview={onOpenReview}
+                      onChanged={readAgain}
+                    />
+                  ) : screen === 'import' ? (
+                    <ImportView
+                      workspaceId={openWorkspace}
+                      onProjectName={setDraftProjectName}
+                      onStageChange={setImportStage}
+                      onChanged={readAgain}
+                      onTaskSelected={(taskId, workspaceId) => {
+                        if (
+                          entered !== null &&
+                          (entered.taskId === null || entered.taskId !== taskId)
+                        ) {
+                          setEntered(null)
+                          rememberRound(null)
+                        }
+                        onSelectTask(taskId, workspaceId ?? openWorkspace, { syncRound: false })
+                      }}
+                      onOpenReview={(projectId, versionId, createdAt, taskId, workspaceId) => {
+                        const next = {
+                          projectId,
+                          versionId,
+                          createdAt,
+                          taskId: taskId ?? boundTaskId,
+                        }
+                        setEntered(next)
+                        rememberRound(next)
+                        const selectedWorkspace = workspaceId ?? openWorkspace
+                        if (taskId !== undefined && taskId !== null && taskId !== boundTaskId) {
+                          onSelectTask(taskId, selectedWorkspace, { syncRound: false })
+                        }
+                        navigate('review', selectedWorkspace)
+                      }}
+                    >
+                      <UploadStyleCard />
+                    </ImportView>
+                  ) : (
+                    renderHomeBody(false)
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 

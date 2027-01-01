@@ -148,6 +148,8 @@ describe('an import result binds its task at once', () => {
       expect(fake.state.health.task_id).toBe(TASK_ID)
     })
 
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.importAnother }))
+    await choose('benchmark.md', '# Benchmark\n\nParagraph.\n')
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
     expect(await screen.findByText(TEXT.import.duplicateJob('benchmark'))).toBeInTheDocument()
     await waitFor(() => {
