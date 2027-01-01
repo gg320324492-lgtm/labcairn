@@ -308,10 +308,20 @@ describe('a finished import', () => {
 
     expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
     expect(
-      screen.getByText(
+      screen.getByText(`${TEXT.import.jobFailed}${TEXT.import.problems.import_ingest_failed}`),
+    ).toBeInTheDocument()
+    const raw = screen.getByText('the file is not a Word document this reader can open')
+    const details = raw.closest('details')
+    expect(details).not.toBeNull()
+    expect(details).not.toHaveAttribute('open')
+    expect(
+      within(details as HTMLElement).getByText(TEXT.import.technicalDetails),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
         `${TEXT.import.jobFailed}the file is not a Word document this reader can open`,
       ),
-    ).toBeInTheDocument()
+    ).toBeNull()
     expect(screen.queryByText(TEXT.import.jobSucceeded('not_a_docx_v2'))).toBeNull()
     expect(screen.queryByText(TEXT.import.notices.no_comments)).toBeNull()
   })
@@ -506,8 +516,44 @@ describe('a failed import', () => {
     expect(steps[2]?.textContent).toContain(TEXT.import.state.waiting)
     expect(overview.textContent).not.toContain(TEXT.import.state.service)
 
-    expect(screen.getByText(TEXT.import.jobFailed + message)).toBeInTheDocument()
-    expect(screen.queryByText(message)).toBeNull()
+    expect(
+      screen.getByText(`${TEXT.import.jobFailed}${TEXT.import.problems.import_ingest_failed}`),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(TEXT.import.jobFailed + message)).toBeNull()
+    const raw = screen.getByText(message)
+    const details = raw.closest('details')
+    expect(details).not.toBeNull()
+    expect(details).not.toHaveAttribute('open')
+    expect(screen.getAllByText(message)).toHaveLength(1)
+    expect(
+      within(details as HTMLElement).getByText(TEXT.import.technicalDetails),
+    ).toBeInTheDocument()
+  })
+
+  it('shows a corrupt docx with a Chinese sentence and keeps BadZipFile in technical details', async () => {
+    const raw = 'BadZipFile: File is not a zip file'
+    fake.state.importFailure = {
+      step: 'ingest',
+      error_code: 'import_ingest_failed',
+      error_message: raw,
+    }
+    render(<ImportView />)
+    await contextReady()
+    await choose('broken.docx', 'not a zip archive')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+
+    expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
+    expect(
+      screen.getByText(`${TEXT.import.jobFailed}${TEXT.import.problems.import_ingest_failed}`),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(TEXT.import.jobFailed + raw)).toBeNull()
+    const details = screen.getByText(raw).closest('details')
+    expect(details).not.toBeNull()
+    expect(details).not.toHaveAttribute('open')
+    expect(
+      within(details as HTMLElement).getByText(TEXT.import.technicalErrorLabel),
+    ).toBeInTheDocument()
+    expect(screen.getByText('diag-fake-import')).toBeInTheDocument()
   })
 
   it('says so when the diagnostic could not be copied', async () => {

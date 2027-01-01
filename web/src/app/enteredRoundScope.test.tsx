@@ -124,9 +124,7 @@ describe('the entered round is scoped to its task', () => {
     await choose('broken.docx', 'not a docx')
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
     expect(
-      await screen.findByText(
-        TEXT.import.jobFailed + 'the file is not a Word document this reader can open',
-      ),
+      await screen.findByText(TEXT.import.jobFailed + TEXT.import.problems.import_ingest_failed),
     ).toBeInTheDocument()
 
     const job = fake.state.imports[0]
@@ -144,9 +142,7 @@ describe('the entered round is scoped to its task', () => {
     first.unmount()
     window.history.replaceState(null, '', '#/import')
     render(<App />)
-    await screen.findByText(
-      TEXT.import.jobFailed + 'the file is not a Word document this reader can open',
-    )
+    await screen.findByText(TEXT.import.jobFailed + TEXT.import.problems.import_ingest_failed)
     await waitFor(() => {
       expectAllPending()
     })

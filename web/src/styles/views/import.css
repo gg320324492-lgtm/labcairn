@@ -451,6 +451,33 @@
   overflow-wrap: anywhere;
 }
 
+.import__technical {
+  margin: var(--labcairn-space-3) 0;
+  color: var(--accounts-ink-2);
+  font-size: var(--labcairn-text-fine);
+}
+
+.import__technical > summary {
+  cursor: pointer;
+  color: var(--accounts-ink-2);
+}
+
+.import__technical-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--labcairn-space-2);
+  margin: var(--labcairn-space-2) 0 0;
+}
+
+.import__technical-label {
+  color: var(--accounts-ink-3);
+}
+
+.import__technical-code {
+  color: var(--accounts-ink-3);
+  overflow-wrap: anywhere;
+}
+
 .import__continue-text {
   margin: 0 0 var(--labcairn-space-3);
   color: var(--accounts-ink-2);

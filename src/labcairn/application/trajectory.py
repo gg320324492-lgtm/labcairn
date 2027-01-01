@@ -19,7 +19,7 @@ from sqlalchemy import select
 from labcairn.application import consent
 from labcairn.application.context import ApplicationContext
 from labcairn.application.models import Result
-from labcairn.application.project_tasks import project_task_id, project_task_ids
+from labcairn.application.project_tasks import context_for_task, project_task_id, project_task_ids
 from labcairn.application.refusal import (
     ApplicationRefusal,
     ApplicationRefusedError,
@@ -373,11 +373,24 @@ def _applied_round_details(
     ).first()
     if edge is None:
         return None, None, None, ()
+    # **The dossier belongs to the project's task, not the selected one.**
+    # A card listing reads every project while the workspace is bound to one
+    # task, so listing the current task's artefacts would miss the manifest
+    # of a round whose apply wrote under its own project's task. Resolve the
+    # project's task and read its artefacts; a project with no recorded task
+    # keeps the current context, which is the legacy single-task case.
+    artifact_context = context
+    project_task = project_task_id(context, project_id)
+    if project_task is not None and project_task != str(context.task_id):
+        try:
+            artifact_context = context_for_task(context, project_task)
+        except ApplicationRefusedError:
+            return edge.child_version_id, None, None, ()
     try:
         from labcairn.application.artifacts import list_artifacts, read_artifact
         from labcairn.reports.receipt import ArtifactKind
 
-        artifacts = list_artifacts(context)
+        artifacts = list_artifacts(artifact_context)
     except ApplicationRefusedError:
         return edge.child_version_id, None, None, ()
     for view in reversed(artifacts):
@@ -385,7 +398,7 @@ def _applied_round_details(
         if receipt.kind != ArtifactKind.MANIFEST:
             continue
         try:
-            content = read_artifact(context, receipt.receipt_id)
+            content = read_artifact(artifact_context, receipt.receipt_id)
         except ApplicationRefusedError:
             continue
         try:

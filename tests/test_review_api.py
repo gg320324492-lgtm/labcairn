@@ -1246,6 +1246,122 @@ def test_apply_and_export_bind_the_projects_own_task_not_the_selected_task(
     assert artifact.task_id == str(fixture.context.task_id)
 
 
+def test_project_cards_read_each_projects_own_dossier_across_tasks(
+    env: StoreEnv, tmp_path: Path
+) -> None:
+    """Two projects, two tasks, and each card reads its own round's dossier.
+
+    A zero-write customXml round closes with a dossier whose manifest records
+    zero applied edits and one handover; a clean round closes with applied
+    edits. The home card listing is read while the workspace is bound to one
+    task and lists both projects, so each project's dossier must be read from
+    the task the project belongs to, not from whichever task is selected.
+    """
+    workspace_root = tmp_path / "workspace"
+    custom = build_binding_fixture(
+        env.store(),
+        workspace_root,
+        custom_xml=True,
+        project_id="proj-custom-card",
+        version_id="ver-custom-card",
+        source_key="custom.docx",
+        task_title="Custom XML project task",
+        subject_pseudonym="subject-custom",
+    )
+    clean = build_binding_fixture(
+        env.store(),
+        workspace_root,
+        project_id="proj-clean-card",
+        version_id="ver-clean-card",
+        source_key="clean.docx",
+        task_title="Clean project task",
+        subject_pseudonym="subject-clean",
+    )
+    _record_comments(custom)
+    _record_comments(clean)
+
+    clean_app = create_app(clean.context, event_source=_NoEvents())
+    with TestClient(clean_app) as clean_client:
+        session = clean_client.get("/session")
+        assert session.status_code == 200
+        token = str(session.json()["token"])
+        custom_applied = _apply_round(clean_client, token, custom)
+        clean_applied = _apply_round(clean_client, token, clean)
+
+        assert custom_applied["applied"] == []
+        assert [entry["reason"] for entry in custom_applied["handovers"]] == [
+            "package_outside_support_matrix"
+        ]
+        assert len(clean_applied["applied"]) > 0
+        assert clean_applied["handovers"] == []
+
+        cards = clean_client.get("/projects/cards", headers=_headers(token))
+        assert cards.status_code == 200, cards.text
+        by_project = {card["project_id"]: card for card in cards.json()}
+        custom_card = by_project[custom.project_id]
+        clean_card = by_project[clean.project_id]
+        assert custom_card["latest_round_applied"] is True
+        assert custom_card["latest_round_applied_count"] == 0
+        assert custom_card["latest_round_handover_count"] == 1
+        assert clean_card["latest_round_applied"] is True
+        assert clean_card["latest_round_applied_count"] == len(clean_applied["applied"])
+        assert clean_card["latest_round_handover_count"] == 0
+
+        custom_round = clean_client.get(
+            "/review/round",
+            params={"project_id": custom.project_id, "version_id": custom.version_id},
+            headers=_headers(token),
+        )
+        assert custom_round.status_code == 200, custom_round.text
+        closed_custom = custom_round.json()
+        assert closed_custom["applied"] is True
+        assert closed_custom["applied_count"] == 0
+        assert closed_custom["applied_dossier_artifact_id"] == custom_applied["dossier_artifact_id"]
+        assert [entry["reason"] for entry in closed_custom["applied_handovers"]] == [
+            "package_outside_support_matrix"
+        ]
+
+        clean_round = clean_client.get(
+            "/review/round",
+            params={"project_id": clean.project_id, "version_id": clean.version_id},
+            headers=_headers(token),
+        )
+        assert clean_round.status_code == 200, clean_round.text
+        closed_clean = clean_round.json()
+        assert closed_clean["applied"] is True
+        assert closed_clean["applied_count"] == len(clean_applied["applied"])
+        assert closed_clean["applied_dossier_artifact_id"] == clean_applied["dossier_artifact_id"]
+        assert closed_clean["applied_handovers"] == []
+
+    custom_app = create_app(custom.context, event_source=_NoEvents())
+    with TestClient(custom_app) as custom_client:
+        session = custom_client.get("/session")
+        assert session.status_code == 200
+        token = str(session.json()["token"])
+        cards = custom_client.get("/projects/cards", headers=_headers(token))
+        assert cards.status_code == 200, cards.text
+        by_project = {card["project_id"]: card for card in cards.json()}
+        assert by_project[custom.project_id]["latest_round_applied"] is True
+        assert by_project[custom.project_id]["latest_round_applied_count"] == 0
+        assert by_project[custom.project_id]["latest_round_handover_count"] == 1
+        assert by_project[clean.project_id]["latest_round_applied"] is True
+        assert by_project[clean.project_id]["latest_round_applied_count"] == len(
+            clean_applied["applied"]
+        )
+        assert by_project[clean.project_id]["latest_round_handover_count"] == 0
+
+        clean_round = custom_client.get(
+            "/review/round",
+            params={"project_id": clean.project_id, "version_id": clean.version_id},
+            headers=_headers(token),
+        )
+        assert clean_round.status_code == 200, clean_round.text
+        closed_clean = clean_round.json()
+        assert closed_clean["applied"] is True
+        assert closed_clean["applied_count"] == len(clean_applied["applied"])
+        assert closed_clean["applied_dossier_artifact_id"] == clean_applied["dossier_artifact_id"]
+
+
 def test_the_apply_output_version_is_readable_through_the_review_read(
     client: tuple[TestClient, str], fixture: BindingFixture
 ) -> None:

@@ -312,6 +312,56 @@ describe('the project cards', () => {
     ).toBeInTheDocument()
   })
 
+  it('does not call a closed round applied when its applied count is unknown', async () => {
+    const fixtures = projectCardsFixture()
+    const base = fixtures[1]
+    if (base === undefined) throw new Error('the fixture has no second card')
+    fake.state.projectCards = [
+      {
+        ...base,
+        project_id: 'proj-unknown-handover',
+        display_name: 'Unreadable dossier with handover',
+        title: 'A closed round whose dossier could not be read',
+        latest_round_applied: true,
+        latest_round_applied_count: null,
+        latest_round_handover_count: 2,
+        opinion_count: 4,
+        undecided_count: 0,
+      },
+      {
+        ...base,
+        project_id: 'proj-unknown-count',
+        display_name: 'Unreadable dossier without handover',
+        title: 'A closed round with no handover recorded',
+        latest_round_applied: true,
+        latest_round_applied_count: null,
+        latest_round_handover_count: 0,
+        opinion_count: 3,
+        undecided_count: 1,
+      },
+    ]
+    render(
+      <Harness>
+        <HomeProjects onPrompt={() => {}} onEnter={() => {}} onImport={() => {}} />
+      </Harness>,
+    )
+    await cards()
+
+    const withHandover = await cardNamed('Unreadable dossier with handover')
+    expect(within(withHandover).getByText(TEXT.home.filter.not_written)).toHaveClass(
+      'skills-chip--warn',
+    )
+    expect(within(withHandover).queryByText(TEXT.home.filter.applied)).toBeNull()
+    expect(within(withHandover).getByText(TEXT.home.facts.handover(4, 2))).toBeInTheDocument()
+
+    const withoutHandover = await cardNamed('Unreadable dossier without handover')
+    expect(within(withoutHandover).getByText(TEXT.home.filter.not_written)).toHaveClass(
+      'skills-chip--warn',
+    )
+    expect(within(withoutHandover).queryByText(TEXT.home.filter.applied)).toBeNull()
+    expect(within(withoutHandover).getByText(TEXT.home.facts.waiting(3, 1))).toBeInTheDocument()
+  })
+
   it('uses the project name as the main title and the content title beneath it', async () => {
     const fixtures = projectCardsFixture()
     const base = fixtures[0]

@@ -71,10 +71,12 @@ function stateOf(card: ProjectCard): ProjectState {
   if (card.source_unreadable) return 'unreadable'
   if (card.latest_round_applied) {
     // A closed round that wrote no edit is not an applied change: it was
-    // either handed to a person or had nothing to write. The count is absent
-    // for a legacy manifest we cannot read, so only a known zero changes the
-    // chip and the applied state keeps its meaning for real writes.
-    return card.latest_round_applied_count === 0 ? 'not_written' : 'applied'
+    // either handed to a person or had nothing to write. A count we cannot
+    // read is not evidence of a write either, so an unknown count is shown
+    // as not written rather than claiming edits the record does not support.
+    return card.latest_round_applied_count === 0 || card.latest_round_applied_count == null
+      ? 'not_written'
+      : 'applied'
   }
   if (card.undecided_count > 0) return 'review'
   if (card.opinion_count === 0) return 'no_opinions'

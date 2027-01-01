@@ -101,9 +101,7 @@ describe('an import result page across a reload', () => {
     await choose('al-bad-probe.docx', 'not a docx')
     startImport()
     expect(
-      await screen.findByText(
-        TEXT.import.jobFailed + 'the file is not a Word document this reader can open',
-      ),
+      await screen.findByText(TEXT.import.jobFailed + TEXT.import.problems.import_ingest_failed),
     ).toBeInTheDocument()
     const failedJob = fake.state.imports[0]
     expect(failedJob?.state).toBe('failed')
@@ -210,9 +208,7 @@ describe('an import result page across a reload', () => {
     await choose('al-bad-probe.docx', 'not a docx')
     startImport()
     expect(
-      await screen.findByText(
-        TEXT.import.jobFailed + 'the file is not a Word document this reader can open',
-      ),
+      await screen.findByText(TEXT.import.jobFailed + TEXT.import.problems.import_ingest_failed),
     ).toBeInTheDocument()
     const failedJob = fake.state.imports[0]
     const failedTask = failedJob?.task_id
@@ -241,9 +237,7 @@ describe('an import result page across a reload', () => {
     window.history.replaceState(null, '', '#/import')
     render(<App />)
     expect(
-      await screen.findByText(
-        TEXT.import.jobFailed + 'the file is not a Word document this reader can open',
-      ),
+      await screen.findByText(TEXT.import.jobFailed + TEXT.import.problems.import_ingest_failed),
     ).toBeInTheDocument()
     expect(screen.queryByText(TEXT.import.jobSucceeded('later-success'))).toBeNull()
     await waitFor(() => {

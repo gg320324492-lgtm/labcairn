@@ -136,7 +136,9 @@ def _add_custom_xml_part(path: Path) -> None:
             archive.writestr(info, payload)
 
 
-def build_manuscript(directory: Path, *, custom_xml: bool = False) -> Path:
+def build_manuscript(
+    directory: Path, *, custom_xml: bool = False, source_key: str = SOURCE_KEY
+) -> Path:
     """Write the three-case manuscript, and return its path.
 
     **One comment per paragraph, three paragraphs, no tracked changes.** The
@@ -180,7 +182,7 @@ def build_manuscript(directory: Path, *, custom_xml: bool = False) -> Path:
     )
     directory.mkdir(parents=True, exist_ok=True)
     built = write_fixture(fixture, directory)
-    path = directory / SOURCE_KEY
+    path = directory / source_key
     path.write_bytes(built.read_bytes())
     if custom_xml:
         _add_custom_xml_part(path)
@@ -218,7 +220,15 @@ def _grant(context: ApplicationContext, project_id: str) -> None:
 
 
 def build_binding_fixture(
-    env_store: TaskStore, workspace_root: Path, *, custom_xml: bool = False
+    env_store: TaskStore,
+    workspace_root: Path,
+    *,
+    custom_xml: bool = False,
+    project_id: str = "proj-binding",
+    version_id: str = "ver-input",
+    source_key: str = SOURCE_KEY,
+    task_title: str = "Binding witness task",
+    subject_pseudonym: str = "subject-1",
 ) -> BindingFixture:
     """Bind a workspace whose source directory holds the three-case manuscript.
 
@@ -227,13 +237,15 @@ def build_binding_fixture(
     graph stores — so the witness exercises the same path a real round does,
     and the grant row resolves the project's ``consent_ref``.
     """
-    manuscript = build_manuscript(workspace_root / "materials", custom_xml=custom_xml)
+    manuscript = build_manuscript(
+        workspace_root / "materials", custom_xml=custom_xml, source_key=source_key
+    )
 
     created = create_task(
         store=env_store,
         policy=allow_all(),
         workspace_root=workspace_root,
-        title="Binding witness task",
+        title=task_title,
         goal=TaskGoal(
             objective="Answer every comment, and say which ones cannot be answered.",
             success_criterion="Four deliverables bound to one task and one output version.",
@@ -254,13 +266,13 @@ def build_binding_fixture(
     # (root id + root-relative key) — the derivation ``open_loop`` itself now
     # passes, so a fixture row and a loop row are one identity.
     # What the witnesses exercise is the binding, not the ingestion gate.
-    relative_path = f"materials/{SOURCE_KEY}"
+    relative_path = f"materials/{source_key}"
     ingested = ingest_bytes(
         manuscript.read_bytes(),
         relative_path=relative_path,
-        display_name=SOURCE_KEY,
+        display_name=source_key,
         ingested_at=MOMENT,
-        source_id=_stable_source_id(ROOT_ID, SOURCE_KEY),
+        source_id=_stable_source_id(ROOT_ID, source_key),
     )
     put_source(env_store.session, ingested.source)
     env_store.session.commit()
@@ -273,8 +285,6 @@ def build_binding_fixture(
     )
     source_id = str(ingested.source.source_id)
 
-    project_id = "proj-binding"
-    version_id = "ver-input"
     # **The rows a fixture needs are written under the policy that allows
     # them.** The binding's own context asks about everything — that is the
     # property its effects are witnessed against — but a record about the
@@ -299,7 +309,7 @@ def build_binding_fixture(
         ProjectRequest(
             project_id=project_id,
             workspace_id="ws-binding",
-            subject_pseudonym="subject-1",
+            subject_pseudonym=subject_pseudonym,
             consent_ref=f"grant-{project_id}",
         ),
         now=MOMENT,
@@ -315,7 +325,7 @@ def build_binding_fixture(
                 text("SELECT content_sha256 FROM sources WHERE source_id = :id"),
                 {"id": source_id},
             ).scalar_one(),
-            version_label_raw=SOURCE_KEY,
+            version_label_raw=source_key,
             stage_candidate="advisor_reviewed",
             status="resolved",
             created_at=MOMENT,
@@ -330,6 +340,7 @@ def build_binding_fixture(
         project_id=project_id,
         version_id=version_id,
         source_id=source_id,
+        source_key=source_key,
     )
 
 
