@@ -50,10 +50,11 @@ async function choose(
   content = '# Synthetic benchmark\n\nParagraph one.\n',
 ): Promise<void> {
   const input = screen.getByLabelText(TEXT.import.choose)
+  const before = contextReadsFor(name)
   const file = new File([content], name, { type: 'text/markdown' })
   fireEvent.change(input, { target: { files: [file] } })
   await waitFor(() => {
-    expect(contextReadsFor(name)).toBe(1)
+    expect(contextReadsFor(name)).toBe(before + 1)
   })
   await waitFor(() => {
     expect(screen.getByText(TEXT.import.previewLabel)).toBeInTheDocument()
@@ -286,9 +287,8 @@ describe('a finished import', () => {
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
 
     expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
-    expect(
-      screen.getByText(TEXT.import.jobFailed + 'the policy denied fs.write'),
-    ).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.jobFailedUnknown)).toBeInTheDocument()
+    expect(screen.queryByText('the policy denied fs.write')).toBeNull()
     expect(screen.getByText('diag-fake-import')).toBeInTheDocument()
   })
 
@@ -310,18 +310,16 @@ describe('a finished import', () => {
     expect(
       screen.getByText(`${TEXT.import.jobFailed}${TEXT.import.problems.import_ingest_failed}`),
     ).toBeInTheDocument()
-    const raw = screen.getByText('the file is not a Word document this reader can open')
-    const details = raw.closest('details')
-    expect(details).not.toBeNull()
-    expect(details).not.toHaveAttribute('open')
-    expect(
-      within(details as HTMLElement).getByText(TEXT.import.technicalDetails),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByText(
-        `${TEXT.import.jobFailed}the file is not a Word document this reader can open`,
-      ),
-    ).toBeNull()
+    const raw = 'the file is not a Word document this reader can open'
+    expect(screen.queryByText(raw)).toBeNull()
+    const technical = screen.getByRole('button', {
+      name: (name) => name.includes(TEXT.import.technicalDetails),
+    })
+    expect(technical).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(technical)
+    expect(technical).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(raw)).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.technicalErrorLabel)).toBeInTheDocument()
     expect(screen.queryByText(TEXT.import.jobSucceeded('not_a_docx_v2'))).toBeNull()
     expect(screen.queryByText(TEXT.import.notices.no_comments)).toBeNull()
   })
@@ -356,6 +354,12 @@ describe('a finished import', () => {
 
     expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
     expect(screen.getByText(TEXT.import.notices.non_docx_no_comments)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: TEXT.import.jobStepsLabel })).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: (name) => name.includes(TEXT.import.stepsRecord),
+      }),
+    )
     const jobSteps = screen.getByRole('list', { name: TEXT.import.jobStepsLabel })
     expect(jobSteps).toHaveTextContent(TEXT.import.jobSteps.copy)
     expect(jobSteps).toHaveTextContent(TEXT.import.jobSteps.round)
@@ -520,14 +524,14 @@ describe('a failed import', () => {
       screen.getByText(`${TEXT.import.jobFailed}${TEXT.import.problems.import_ingest_failed}`),
     ).toBeInTheDocument()
     expect(screen.queryByText(TEXT.import.jobFailed + message)).toBeNull()
-    const raw = screen.getByText(message)
-    const details = raw.closest('details')
-    expect(details).not.toBeNull()
-    expect(details).not.toHaveAttribute('open')
+    expect(screen.queryByText(message)).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: (name) => name.includes(TEXT.import.technicalDetails),
+      }),
+    )
     expect(screen.getAllByText(message)).toHaveLength(1)
-    expect(
-      within(details as HTMLElement).getByText(TEXT.import.technicalDetails),
-    ).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.technicalErrorLabel)).toBeInTheDocument()
   })
 
   it('shows a corrupt docx with a Chinese sentence and keeps BadZipFile in technical details', async () => {
@@ -547,12 +551,14 @@ describe('a failed import', () => {
       screen.getByText(`${TEXT.import.jobFailed}${TEXT.import.problems.import_ingest_failed}`),
     ).toBeInTheDocument()
     expect(screen.queryByText(TEXT.import.jobFailed + raw)).toBeNull()
-    const details = screen.getByText(raw).closest('details')
-    expect(details).not.toBeNull()
-    expect(details).not.toHaveAttribute('open')
-    expect(
-      within(details as HTMLElement).getByText(TEXT.import.technicalErrorLabel),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(raw)).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: (name) => name.includes(TEXT.import.technicalDetails),
+      }),
+    )
+    expect(screen.getByText(raw)).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.technicalErrorLabel)).toBeInTheDocument()
     expect(screen.getByText('diag-fake-import')).toBeInTheDocument()
   })
 
@@ -585,8 +591,120 @@ describe('a duplicate import', () => {
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
     expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.importAnother }))
+    await choose('benchmark.md')
+    expect(await screen.findByText(TEXT.import.duplicatePreview('benchmark'))).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.duplicateTags.noNew)).toBeInTheDocument()
+    expect(screen.getByText(TEXT.import.summary.duplicateExisting)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
     expect(await screen.findByText(TEXT.import.duplicateJob('benchmark'))).toBeInTheDocument()
+  })
+})
+
+describe('the workbench import frame', () => {
+  it('draws the four-step flow rail and marks the current step', async () => {
+    render(<ImportView />)
+    await contextReady()
+    const flow = screen.getByRole('list', { name: TEXT.import.flowLabel })
+    const steps = [...flow.querySelectorAll<HTMLElement>(':scope > li')]
+    expect(steps).toHaveLength(4)
+    expect(steps.map((step) => step.querySelector('strong')?.textContent)).toEqual([
+      TEXT.import.flow.choose,
+      TEXT.import.flow.confirm,
+      TEXT.import.flow.process,
+      TEXT.import.flow.done,
+    ])
+    expect(steps.map((step) => step.querySelector('.import__flow-node')?.textContent)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+    ])
+    expect(steps[0]).toHaveAttribute('aria-current', 'step')
+    expect(steps[0]).toHaveTextContent(TEXT.import.flowStates.current)
+
+    await choose('benchmark.md')
+    await waitFor(() => {
+      expect(flow.querySelectorAll<HTMLElement>(':scope > li')[1]).toHaveAttribute(
+        'aria-current',
+        'step',
+      )
+    })
+    expect(steps[0]).toHaveTextContent(TEXT.import.flowStates.done)
+  })
+
+  it('points the disabled start button at the reason and hides the target path and size', async () => {
+    render(<ImportView />)
+    await contextReady()
+    selectFile('notes.txt')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(TEXT.import.problems.import_unsupported_file)
+    const start = screen.getByRole('button', { name: TEXT.import.start })
+    expect(start).toBeDisabled()
+    expect(start).toHaveAttribute('aria-describedby', alert.id)
+    expect(screen.queryByText('C:/workspace/materials/notes.txt')).toBeNull()
+    expect(screen.queryByText('C:/workspace/materials/benchmark.md')).toBeNull()
+    expect(screen.queryByText(TEXT.import.sizeBytes(38))).toBeNull()
+    expect(screen.getByText(TEXT.import.summary.supportUnsupported)).toBeInTheDocument()
+    expect(screen.getAllByText(TEXT.import.summary.notWritten).length).toBeGreaterThan(0)
+  })
+
+  it('draws the done summary grid and the primary and secondary actions', async () => {
+    render(<ImportView onOpenReview={() => {}} />)
+    await contextReady()
+    await choose('benchmark.md')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
+
+    const grid = screen.getByText(TEXT.import.summary.projectId).closest('.import__meta-grid')
+    expect(grid).not.toBeNull()
+    const tiles = [...(grid as HTMLElement).querySelectorAll('.import__meta-tile')]
+    expect(tiles).toHaveLength(4)
+    expect(within(grid as HTMLElement).getByText('proj-0000000000000001')).toBeInTheDocument()
+    expect(within(grid as HTMLElement).getByText('ver-0000000000000001')).toBeInTheDocument()
+    expect(
+      within(grid as HTMLElement).getByText(TEXT.import.summary.commentsUnit),
+    ).toBeInTheDocument()
+    expect(
+      within(grid as HTMLElement).getByText(TEXT.import.summary.opinionsUnit),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.import.openReview })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXT.import.importAnother })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TEXT.import.start })).toBeNull()
+  })
+
+  it('keeps the raw error folded until technical details are opened, and copies it', async () => {
+    const raw = 'BadZipFile: File is not a zip file'
+    fake.state.importFailure = {
+      step: 'ingest',
+      error_code: 'import_ingest_failed',
+      error_message: raw,
+    }
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    render(<ImportView />)
+    await contextReady()
+    await choose('broken.docx', 'not a zip archive')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
+    expect(await screen.findByText(TEXT.import.jobTitle)).toBeInTheDocument()
+    expect(screen.queryByText(raw)).toBeNull()
+    const technical = screen.getByRole('button', {
+      name: (name) => name.includes(TEXT.import.technicalDetails),
+    })
+    fireEvent.click(technical)
+    expect(screen.getByText(raw)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.import.copyRawError }))
+    const feedback = await screen.findByText(TEXT.import.copiedRawError, {
+      selector: '.import__copy-feedback',
+    })
+    expect(feedback).toHaveAttribute('role', 'status')
+    expect(writeText).toHaveBeenCalledWith(raw)
+    fireEvent.keyDown(technical, { key: 'Escape' })
+    expect(screen.queryByText(raw)).toBeNull()
+    expect(technical).toHaveAttribute('aria-expanded', 'false')
   })
 })
 
@@ -632,5 +750,12 @@ describe('a refreshed page', () => {
     ]
     render(<ImportView />)
     expect(await screen.findByText(TEXT.import.jobSucceeded('benchmark'))).toBeInTheDocument()
+    const flow = screen.getByRole('list', { name: TEXT.import.flowLabel })
+    const steps = [...flow.querySelectorAll<HTMLElement>(':scope > li')]
+    expect(steps).toHaveLength(4)
+    for (const step of steps) {
+      expect(step).toHaveTextContent(TEXT.import.flowStates.done)
+      expect(step).not.toHaveAttribute('aria-current')
+    }
   })
 })

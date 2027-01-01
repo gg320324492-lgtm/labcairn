@@ -111,6 +111,13 @@ const SHAPES = {
       <path d="M10 2.8v1.9M10 15.3v1.9M2.8 10h1.9M15.3 10h1.9M4.9 4.9l1.3 1.3M13.8 13.8l1.3 1.3M4.9 15.1l1.3-1.3M13.8 6.2l1.3-1.3" />
     </>
   ),
+  alert: (
+    <>
+      <path d="M10 3.2 17.2 16H2.8z" />
+      <path d="M10 7.6v3.8" />
+      <circle cx="10" cy="13.8" r=".5" fill="currentColor" stroke="none" />
+    </>
+  ),
   ring: <circle cx="10" cy="10" r="6.5" />,
   dot: <circle cx="10" cy="10" r="5" fill="currentColor" stroke="none" />,
 } as const
