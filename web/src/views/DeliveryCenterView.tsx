@@ -57,7 +57,7 @@ import {
 } from './deliveryCenterClient'
 import type { ApplyRound } from './deliveryCenterClient'
 import { fixturePreview } from './deliveryFixture'
-import { FIXTURE_APPLY_ROUND } from './deliveryRound'
+import { applyWindowEnd, FIXTURE_APPLY_ROUND } from './deliveryRound'
 import { RoundReadEmpty, RoundReadFailure, RoundReadPending } from './RoundReadFailure'
 import type { ReviewOpinion } from './reviewContract'
 import { rewriteDiff, standingVerdict, suggestionSource } from './reviewDeskModel'
@@ -529,11 +529,11 @@ export function DeliveryCenterView({
   const applied = shownOutcome !== null || current?.applied === true
 
   // **The material address is the round's own, to the byte.** The service
-  // names it at `GET /review/round`; a round names which paper and which
-  // revision of it, not what the output file shall be called nor how long
-  // the consent window shall run, so those two stay the sample binding's
-  // arguments — and they travel beside a live address rather than under a
-  // sample one.
+  // names it at `GET /review/round`; the output label stays the sample
+  // binding's argument, while the consent window is computed from the clock
+  // when the round is built so preview and apply share one future window.
+  // A fixed sample window expired with the calendar and made every real
+  // apply fail with `approval_refused`.
   //
   // When the service does not name the address, the sample binding's own
   // stands in and the note says so. A screen that carried the sample's
@@ -548,6 +548,7 @@ export function DeliveryCenterView({
       ...FIXTURE_APPLY_ROUND,
       projectId,
       inputVersionId,
+      windowEnd: applyWindowEnd(),
       ...(current === null
         ? {}
         : { sourceRootId: current.sourceRootId, sourceKey: current.sourceKey }),
