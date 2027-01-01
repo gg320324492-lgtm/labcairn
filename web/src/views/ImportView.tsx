@@ -551,6 +551,9 @@ export function ImportView({
   const busy = phase === 'uploading'
   const canStart = selected !== null && selected.problem === null && ready && !busy
   const [overviewCopy, overviewParse, overviewLocate] = overviewStates(job, phase)
+  const failureMapped =
+    job !== null && job.state === 'failed' && importProblemText(job.error_code) !== null
+  const rawFailure = job !== null && job.state === 'failed' ? (job.error_message ?? null) : null
 
   return (
     <section className="import" aria-labelledby={titleId}>
@@ -728,6 +731,15 @@ export function ImportView({
               {TEXT.import.duplicateJob(job.project_name)}
             </p>
           ) : null}
+          {failureMapped && rawFailure !== null ? (
+            <details className="import__technical">
+              <summary>{TEXT.import.technicalDetails}</summary>
+              <p className="import__technical-line">
+                <span className="import__technical-label">{TEXT.import.technicalErrorLabel}</span>
+                <code className="import__technical-code">{rawFailure}</code>
+              </p>
+            </details>
+          ) : null}
           {diagnostic !== null ? (
             <p className="import__diagnostic">
               <span>{TEXT.import.diagnosticLabel}</span>
@@ -747,7 +759,7 @@ export function ImportView({
               const duplicateFailure =
                 job.state === 'failed' &&
                 step.state === 'failed' &&
-                step.detail === job.error_message
+                (step.detail === job.error_message || failureMapped)
               return (
                 <li
                   className={cx('import__job-step', `import__job-step--${step.state ?? 'pending'}`)}

@@ -102,9 +102,7 @@ describe('an import result binds its task at once', () => {
     await choose('broken.docx', 'not a docx')
     fireEvent.click(screen.getByRole('button', { name: TEXT.import.start }))
     expect(
-      await screen.findByText(
-        TEXT.import.jobFailed + 'the file is not a Word document this reader can open',
-      ),
+      await screen.findByText(TEXT.import.jobFailed + TEXT.import.problems.import_ingest_failed),
     ).toBeInTheDocument()
 
     const job = fake.state.imports[0]
