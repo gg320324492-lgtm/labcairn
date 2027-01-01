@@ -41,6 +41,8 @@ export const API_PATHS = {
   steps: '/steps',
   /** The material this task is bound to. */
   sources: '/sources',
+  /** Whether a chart recipe can be read before consent is asked for it. */
+  analysisRecipe: '/analysis/recipe',
   /** The artefacts this task has produced. */
   artifacts: '/artifacts',
   /** The task's events, delivered as a server-sent event stream. */
@@ -375,6 +377,11 @@ export function reportRenderBody(path = 'report', templateId = 'default'): Recor
  */
 export const APPROVAL_REQUEST_PATH = '/approvals'
 export const ANALYSIS_RUN_PATH = '/analysis'
+
+/** The recipe precheck, before the consent question is put. */
+export function analysisRecipePath(recipe: string): string {
+  return `${API_PATHS.analysisRecipe}?${new URLSearchParams({ path: recipe })}`
+}
 
 /** The four fields the approval and the run must agree on, spelled once. */
 export interface AnalysisArguments {

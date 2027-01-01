@@ -662,7 +662,7 @@ def source_paths(location: WorkspaceLocation, config: WorkspaceConfig) -> tuple[
 def bind_workspace(
     location: WorkspaceLocation,
     config: WorkspaceConfig,
-    task_id: TaskId | str,
+    task_id: TaskId | str | None,
 ) -> Workspace:
     """Bind the workspace for *task_id*.
 
@@ -672,6 +672,10 @@ def bind_workspace(
     task id back as a UUID — and every stored approval was then refused with
     ``task_scope_mismatch`` before a request could be made. A caller may hand
     over either form, and the workspace is bound in the record's own: a UUID.
+
+    ``None`` asks for a pending binding for a command that creates its own
+    task (an import with no current task). The placeholder id is never
+    written, and no output directory is created for it.
 
     :raises WorkspaceSetupError: the task id is not a UUIDv7, or a root could
         not be bound — the workspace is not there, or a configured source
@@ -686,6 +690,16 @@ def bind_workspace(
     escape the CLI's handler as a traceback, which is a crash where the
     program had promised a refusal.
     """
+    if task_id is None:
+        try:
+            return Workspace.pending(
+                location.root,
+                source_dirs=source_paths(location, config),
+            )
+        except (WorkspaceError, PathRefusedError, OSError) as error:
+            raise WorkspaceSetupError(
+                f"the workspace at {location.root} could not be bound: {error}"
+            ) from error
     try:
         bound_task_id = parse_task_id(task_id)
     except (TypeError, ValueError) as error:
@@ -752,7 +766,7 @@ def task_selector(location: WorkspaceLocation, config: WorkspaceConfig) -> TaskS
 def application_context(
     location: WorkspaceLocation,
     config: WorkspaceConfig,
-    task_id: TaskId | str,
+    task_id: TaskId | str | None,
     *,
     readonly: bool = False,
 ) -> Iterator[ApplicationContext]:
@@ -761,7 +775,8 @@ def application_context(
     *task_id* may be the record's UUID or the configuration's string; the
     workspace is bound through :func:`bind_workspace`, which parses it once,
     so :attr:`ApplicationContext.task_id` is always the form the approval
-    ledger compares against.
+    ledger compares against. ``None`` binds a pending workspace for a command
+    that creates its own task.
 
     The store handle is built here and nowhere else: the surface's job is to
     hand the layer something it can read and write through, and every read and

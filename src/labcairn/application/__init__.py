@@ -218,8 +218,10 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from labcairn.application.analysis import (
+        ChartRecipeCheck,
         FigureRequest,
         FigureRun,
+        check_chart_recipe,
         run_figure,
     )
     from labcairn.application.approvals import (
@@ -476,6 +478,7 @@ _EXPORTS: dict[str, str] = {
     "EventPage": "labcairn.application.events",
     "ExtractClaimRequest": "labcairn.application.extraction",
     "ExtractedClaimModel": "labcairn.application.extraction",
+    "ChartRecipeCheck": "labcairn.application.analysis",
     "FigureRequest": "labcairn.application.analysis",
     "FigureRun": "labcairn.application.analysis",
     "GuidanceJudgement": "labcairn.application.roles_run",
@@ -528,6 +531,7 @@ _EXPORTS: dict[str, str] = {
     "VersionStored": "labcairn.application.papers",
     "archive_skill": "labcairn.application.skill_library",
     "attest_claim": "labcairn.application.evidence",
+    "check_chart_recipe": "labcairn.application.analysis",
     "claim_extraction_use": "labcairn.application.extraction",
     "clear_round_skill": "labcairn.application.skill_library",
     "confirm_identifier_resolution": "labcairn.application.identifiers",
@@ -640,6 +644,7 @@ __all__ = [
     "ChainEdge",
     "ChainEdit",
     "ChainReply",
+    "ChartRecipeCheck",
     "CheckDraft",
     "CheckOutcome",
     "ClaimExtractionBackend",
@@ -706,6 +711,7 @@ __all__ = [
     "VersionStored",
     "archive_skill",
     "attest_claim",
+    "check_chart_recipe",
     "claim_extraction_use",
     "clear_round_skill",
     "confirm_identifier_resolution",

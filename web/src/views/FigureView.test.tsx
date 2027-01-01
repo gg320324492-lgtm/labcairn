@@ -6,8 +6,9 @@ import { API_PATHS } from '../api/paths'
 import type { SourceView } from '../api/generated'
 import type { ApiRead } from '../app/useWorkbench'
 import { forgetSessionToken } from '../api/session'
+import { PANELS_EN } from '../app/strings'
 import { englishLayerOn } from '../test/englishLayer'
-import { FakeApi } from '../test/fakeApi'
+import { FakeApi, RECIPE_TEMPLATE_FIXTURE } from '../test/fakeApi'
 import { FigureView } from './FigureView'
 
 /**
@@ -150,5 +151,140 @@ describe('the service’s refusal', () => {
     expect(screen.getByText(/Nothing was written\./)).toBeInTheDocument()
     expect(screen.queryByText(/GroupedResult/)).toBeNull()
     expect(fake.analysisRuns).toBe(1)
+  })
+})
+
+/** Ask for consent and wait until the form can draw. */
+async function askForConsent(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'Ask for consent' }))
+  await waitFor(() => {
+    expect(fake.approvalRequests).toBe(1)
+    expect(screen.getByRole('button', { name: 'Draw the figure' })).toBeEnabled()
+  })
+}
+
+describe('the recipe precheck', () => {
+  it('blocks the ask when the recipe is missing and shows a valid template', async () => {
+    fake.recipeCheck = { state: 'missing', detail: "the recipe 'recipe.json' does not exist." }
+    render(<FigureView sources={await sourcesRead()} onChanged={() => {}} />)
+    await chooseMaterial()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for consent' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(PANELS_EN.figure.recipeMissing('recipe.json'))
+    expect(alert).toHaveTextContent(PANELS_EN.figure.recipeTemplate)
+    expect(alert.querySelector('pre')).toHaveTextContent('"schema_version": 1')
+    expect(alert.querySelector('pre')?.textContent).toBe(RECIPE_TEMPLATE_FIXTURE)
+    expect(fake.approvalRequests).toBe(0)
+    expect(fake.requests.some((request) => request.method === 'POST')).toBe(false)
+    const precheck = fake.requests.find(
+      (request) => request.method === 'GET' && request.url.includes('/analysis/recipe'),
+    )
+    expect(precheck?.url).toContain('/analysis/recipe?path=recipe.json')
+
+    fireEvent.change(screen.getByLabelText('Recipe'), { target: { value: 'other.json' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('reports an invalid recipe with the validation detail and the template', async () => {
+    const detail = 'data.operator: Input should be a valid string'
+    fake.recipeCheck = { state: 'invalid', detail }
+    render(<FigureView sources={await sourcesRead()} onChanged={() => {}} />)
+    await chooseMaterial()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for consent' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(PANELS_EN.figure.recipeInvalid('recipe.json', detail))
+    expect(alert).toHaveTextContent(PANELS_EN.figure.recipeTemplate)
+    expect(fake.approvalRequests).toBe(0)
+  })
+
+  it('asks for consent when the precheck says the recipe is ready', async () => {
+    render(<FigureView sources={await sourcesRead()} onChanged={() => {}} />)
+    await chooseMaterial()
+
+    await askForConsent()
+
+    expect(await screen.findByText(PANELS_EN.figure.recipeReady('recipe.json'))).toBeInTheDocument()
+    expect(
+      await screen.findByText(/is pending\. Grant it in the Approval panel/),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('the approval a failed draw leaves behind', () => {
+  it('keeps the same approval for a retry when the refusal came before it was spent', async () => {
+    fake.analysisRefusal = {
+      reason: 'recipe_unreadable',
+      message:
+        "analysis refused (recipe_unreadable): the chart recipe 'recipe.json' could not be read.",
+    }
+    render(<FigureView sources={await sourcesRead()} onChanged={() => {}} />)
+    await chooseMaterial()
+    await askForConsent()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Draw the figure' }))
+
+    const refusal = await screen.findByText(/analysis refused \(recipe_unreadable\)/)
+    expect(refusal).toHaveTextContent(PANELS_EN.figure.approvalStillValid)
+    expect(screen.getByRole('button', { name: 'Draw the figure' })).toBeEnabled()
+    expect(fake.analysisRuns).toBe(1)
+
+    fake.analysisRefusal = null
+    fireEvent.click(screen.getByRole('button', { name: 'Draw the figure' }))
+    await waitFor(() => {
+      expect(fake.analysisRuns).toBe(2)
+    })
+    expect(await screen.findByText(/analysis\/figure\.svg/)).toBeInTheDocument()
+
+    const posts = fake.requests.filter(
+      (request) => request.method === 'POST' && request.url.endsWith('/analysis'),
+    )
+    expect(posts).toHaveLength(2)
+    const approvalIds = posts.map(
+      (request) => (JSON.parse(request.body ?? '{}') as { approval_id?: string }).approval_id,
+    )
+    expect(approvalIds[0]).toBe('0193f0a1-0000-7000-8000-0000000000c3')
+    expect(approvalIds[1]).toBe(approvalIds[0])
+  })
+
+  it('asks for a fresh consent when the refusal spent the approval', async () => {
+    fake.analysisRefusal = {
+      reason: 'figure_refused',
+      message:
+        'analysis refused (figure_refused): the figure could not be drawn without missing glyphs.',
+      consumed: true,
+    }
+    render(<FigureView sources={await sourcesRead()} onChanged={() => {}} />)
+    await chooseMaterial()
+    await askForConsent()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Draw the figure' }))
+
+    const refusal = await screen.findByText(/analysis refused \(figure_refused\)/)
+    expect(refusal).toHaveTextContent(PANELS_EN.figure.approvalSpent)
+    expect(screen.getByRole('button', { name: 'Draw the figure' })).toBeDisabled()
+    expect(screen.queryByText(/is pending\. Grant it in the Approval panel/)).toBeNull()
+    const approval = fake.state.task.approvals.find(
+      (item) => item.approval_id === '0193f0a1-0000-7000-8000-0000000000c3',
+    )
+    expect(approval?.state).toBe('consumed')
+  })
+
+  it('refuses to draw under an approval whose recipe path changed', async () => {
+    render(<FigureView sources={await sourcesRead()} onChanged={() => {}} />)
+    await chooseMaterial()
+    await askForConsent()
+
+    fireEvent.change(screen.getByLabelText('Recipe'), { target: { value: 'other.json' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Draw the figure' }))
+
+    expect(
+      await screen.findByText(/The recipe path or request arguments changed/),
+    ).toBeInTheDocument()
+    expect(fake.analysisRuns).toBe(0)
+    expect(screen.getByRole('button', { name: 'Draw the figure' })).toBeEnabled()
   })
 })

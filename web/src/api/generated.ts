@@ -165,6 +165,13 @@ export type ChallengeResponse = {
   code_length: number
 }
 
+export type ChartRecipeCheck = {
+  path: string
+  state: 'ready' | 'missing' | 'unreadable' | 'invalid'
+  detail?: string | null
+  template?: string
+}
+
 export type CheckKind = 'c1' | 'c2' | 'c3' | 'c4'
 
 export type ClaimBody = {

@@ -534,6 +534,9 @@ def run_analysis(
     result = _evaluate(registered, validated, cells)
 
     # -- 5. the environment and the manifest ------------------------------- #
+    configure = getattr(renderer, "configure_result", None)
+    if callable(configure):
+        configure(result)
     renderer.prepare()
     manifest = _build_manifest(
         source=source,

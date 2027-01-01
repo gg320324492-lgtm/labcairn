@@ -2892,7 +2892,16 @@ def import_manuscript(
             help="The project name to record. Defaults to the file's stem.",
         ),
     ] = None,
-    task: TaskOption = None,
+    task: Annotated[
+        str | None,
+        typer.Option(
+            "--task",
+            help=(
+                "The task to import into. Without it the import creates a task of "
+                "its own and makes it the workspace's current task."
+            ),
+        ),
+    ] = None,
     as_json: JsonOption = False,
 ) -> None:
     """Import one manuscript file into the workspace's review round.
@@ -2905,10 +2914,11 @@ def import_manuscript(
     screen names this command beside the browser upload.
 
     **The new task becomes the workspace's current task.** Without ``--task``
-    the import creates a task of its own; the selection moves to it so the
-    next ``labcairn task status`` reads the imported manuscript rather than
-    the task that was current before. A failed job is refused with the job's
-    own reason and message instead of being printed as a success.
+    the import creates a task of its own, including in a fresh workspace with
+    no current task; the selection moves to it so the next ``labcairn task
+    status`` reads the imported manuscript rather than the task that was
+    current before. A failed job is refused with the job's own reason and
+    message instead of being printed as a success.
     """
     from labcairn.application import load_import_file, run_import
     from labcairn.cli.emit import emit_model
@@ -2918,15 +2928,23 @@ def import_manuscript(
     location = locate(options.workspace)
     with _refusals(as_json):
         config = _require_workspace(location, as_json=as_json)
-        task_id = _select_task(config, task, as_json=as_json)
+        context_task: TaskId | None
+        if task is not None:
+            context_task = _select_task(config, task, as_json=as_json)
+        elif config.current_task is not None:
+            context_task = _select_task(config, None, as_json=as_json)
+        else:
+            context_task = None
         filename, data = load_import_file(file.expanduser())
-        with application_context(location, config, task_id) as context:
+        with application_context(location, config, context_task) as context:
             job = run_import(
                 context,
                 filename=filename,
                 data=data,
                 project_name=project_name,
-                task_id=str(task_id) if task is not None else None,
+                task_id=str(context_task)
+                if task is not None and context_task is not None
+                else None,
             )
         if task is None and job.task_id is not None:
             write_config(location, config.model_copy(update={"current_task": job.task_id}))

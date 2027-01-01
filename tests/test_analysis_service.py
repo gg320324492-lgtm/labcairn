@@ -50,6 +50,8 @@ from sqlalchemy import Engine, select
 
 from conftest import databases_copied_from_template, migrated_database_from
 from labcairn.analysis.catalog import operator_for
+from labcairn.analysis.chart.fonts import cjk_font_available, select_cjk_font
+from labcairn.analysis.chart.recipe import ChartRecipe
 from labcairn.analysis.manifest import canonical_digest, selection_payload
 from labcairn.analysis.operators import operator_reference
 from labcairn.analysis.selection import (
@@ -73,6 +75,7 @@ from labcairn.analysis.units import UnitDisagreementError
 from labcairn.application.analysis import (
     ANALYSIS_REFUSALS,
     FigureRequest,
+    check_chart_recipe,
     run_figure,
 )
 from labcairn.application.context import ApplicationContext
@@ -131,6 +134,12 @@ RECIPE: str = "recipe.json"
 
 #: The bytes a fake renderer returns for a figure.
 FIGURE: bytes = b"<svg xmlns='http://www.w3.org/2000/svg'><rect/></svg>"
+
+#: Skipped only when the machine has no CJK-capable font at all.
+needs_cjk_font = pytest.mark.skipif(
+    not cjk_font_available(),
+    reason="no CJK-capable font is installed on this machine",
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -1558,6 +1567,156 @@ def _figure_request(scenario: Scenario, approval_id: ApprovalId, **changes: Any)
         parameters=changes.get("parameters", scenario.parameters()),
         approval_id=approval_id,
     )
+
+
+def _chinese_grouped_recipe(scenario: Scenario) -> bytes:
+    """A grouped recipe whose title, labels and caption are Chinese."""
+    document = json.loads(_grouped_recipe(scenario))
+    document["encoding"].update(
+        {
+            "title": "\u4e2d\u6587\u56fe",
+            "x_label": "\u7ec4\u522b",
+            "y_label": "\u5747\u503c",
+            "caption": "\u6bcf\u7ec4\u7684\u5747\u503c\u3002",
+        }
+    )
+    return json.dumps(document, sort_keys=True).encode("utf-8")
+
+
+@pytest.mark.unit
+def test_the_recipe_precheck_reports_each_state_with_a_valid_template(
+    scenarios: Any,
+) -> None:
+    """The precheck names the repair and always hands back a usable recipe.
+
+    A missing, unreadable or invalid recipe is data the form can show before it
+    asks for consent, and the template is a recipe this build accepts so the
+    repair has a starting point rather than a blank file.
+    """
+    scenario = scenarios(
+        "grouped",
+        fixture="groups.csv",
+        columns=("group", "value"),
+        rows=RowRange(2, 17),
+    )
+    context = _context(scenario)
+    root = scenario.workspace.selected_root
+    (root / RECIPE).write_bytes(_grouped_recipe(scenario))
+
+    ready = check_chart_recipe(context, RECIPE)
+    assert ready.state == "ready"
+    assert ready.path == RECIPE
+    assert ChartRecipe.model_validate_json(ready.template)
+
+    missing = check_chart_recipe(context, "missing-recipe.json")
+    assert missing.state == "missing"
+    assert missing.path == "missing-recipe.json"
+    assert "does not exist" in (missing.detail or "")
+    assert ChartRecipe.model_validate_json(missing.template)
+
+    broken = root / "broken-recipe.json"
+    broken.write_bytes(b'{"not": "a chart recipe"}')
+    invalid = check_chart_recipe(context, "broken-recipe.json")
+    assert invalid.state == "invalid"
+    assert invalid.detail
+    assert ChartRecipe.model_validate_json(invalid.template)
+
+    (root / "recipe-dir").mkdir()
+    unreadable = check_chart_recipe(context, "recipe-dir")
+    assert unreadable.state == "unreadable"
+    assert "not a file" in (unreadable.detail or "")
+    assert ChartRecipe.model_validate_json(unreadable.template)
+
+    escaped = check_chart_recipe(context, "../outside.json")
+    assert escaped.state == "invalid"
+    assert "workspace-relative" in (escaped.detail or "")
+    assert ChartRecipe.model_validate_json(escaped.template)
+
+
+@pytest.mark.unit
+def test_a_renderer_refusal_reaches_the_surface_as_figure_refused_and_spends_the_approval(
+    scenarios: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refused draw is its own reason, after the approval was spent.
+
+    The renderer's refusal arrives after the run path consumed the consent, so
+    the page must treat the approval as spent and ask again rather than retry
+    with an id the ledger has already closed.
+    """
+    scenario = scenarios(
+        "grouped",
+        fixture="groups.csv",
+        columns=("group", "value"),
+        rows=RowRange(2, 17),
+    )
+    root = scenario.workspace.selected_root
+    (root / RECIPE).write_bytes(_chinese_grouped_recipe(scenario))
+    extra = {"aggregate": AGGREGATE, "by": "group", "of": "value"}
+    granted = scenario.grant(operator_id=GROUPED, extra=extra)
+    monkeypatch.setenv("LABCAIRN_CHART_CJK_FONT", str(root / "no-such-cjk-font.ttf"))
+
+    with pytest.raises(ApplicationRefusedError) as caught:
+        run_figure(
+            _context(scenario),
+            _figure_request(
+                scenario,
+                granted,
+                operator_id=GROUPED,
+                parameters=scenario.parameters(extra=extra),
+            ),
+            now=scenario.now,
+        )
+    assert caught.value.reason is ApplicationRefusal.FIGURE_REFUSED
+    assert "LABCAIRN_CHART_CJK_FONT" in str(caught.value)
+    peeked = scenario.ledger.peek(granted)
+    assert peeked is not None and peeked.approval.state is ApprovalState.CONSUMED
+
+
+@needs_cjk_font
+@pytest.mark.integration
+def test_a_chinese_figure_records_the_cjk_font_it_was_drawn_with(
+    scenarios: Any,
+) -> None:
+    """The manifest names the CJK font the figure actually used."""
+    scenario = scenarios(
+        "grouped",
+        fixture="groups.csv",
+        columns=("group", "value"),
+        rows=RowRange(2, 17),
+    )
+    root = scenario.workspace.selected_root
+    recipe_bytes = _chinese_grouped_recipe(scenario)
+    (root / RECIPE).write_bytes(recipe_bytes)
+    extra = {"aggregate": AGGREGATE, "by": "group", "of": "value"}
+    granted = scenario.grant(operator_id=GROUPED, extra=extra)
+
+    run = run_figure(
+        _context(scenario),
+        _figure_request(
+            scenario,
+            granted,
+            operator_id=GROUPED,
+            parameters=scenario.parameters(extra=extra),
+        ),
+        now=scenario.now,
+    )
+
+    assert run.figure_receipt is not None
+    document = json.loads(recipe_bytes)
+    encoding = document["encoding"]
+    selected = select_cjk_font(
+        (
+            encoding["title"],
+            encoding["x_label"],
+            encoding["y_label"],
+            encoding["caption"],
+        )
+    )
+    assert selected is not None
+    assert run.manifest.environment.font_families == (selected.family,)
+    assert run.manifest.environment.font_families != ("DejaVu Sans",)
+    written = root / run.figure_receipt.relative_path
+    assert b"<svg" in written.read_bytes()
 
 
 @pytest.mark.unit
