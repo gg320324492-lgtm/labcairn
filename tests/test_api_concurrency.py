@@ -55,7 +55,7 @@ import urllib.request
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -100,7 +100,7 @@ env = _shared_env
 OWN_ORIGIN = "http://127.0.0.1:8000"
 
 #: A moment far enough ahead that an approval asked for now has not lapsed.
-_FUTURE = datetime(2027, 1, 1, tzinfo=UTC)
+_FUTURE = datetime.now(UTC) + timedelta(days=30)
 
 #: The eight paths the workbench reads at once.
 #:
