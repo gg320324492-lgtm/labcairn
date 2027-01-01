@@ -40,7 +40,7 @@ import os
 import secrets
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -147,7 +147,7 @@ OWN_ORIGIN = "http://127.0.0.1:8000"
 FOREIGN_ORIGIN = "https://evil.example"
 
 #: A moment far enough ahead that an approval asked for now has not lapsed.
-_FUTURE = datetime(2027, 1, 1, tzinfo=UTC)
+_FUTURE = datetime.now(UTC) + timedelta(days=30)
 
 #: The one moment the mentor line's tests write. **No wall clock**, for the
 #: project's reason.

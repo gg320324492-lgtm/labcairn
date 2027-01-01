@@ -194,9 +194,14 @@ was sent.
 
 ## 7. Repository checks
 
-The deployment record is the only file added by this branch.
-`docs/ci/external-paths.json` was not changed because no new external path
-was named. The branch was verified with `scripts/check_external_paths.py`
-(`every check passed`), targeted documentation tests, `scripts/preflight.py`
-(10 steps OK), the witness ledger from `41d7c104` to the branch commit
-(`LOST -- none`), and `git diff --check`.
+The branch adds this deployment record and a test-only fixture fix in
+`tests/test_api.py` and `tests/test_api_concurrency.py`: their `_FUTURE`
+approval expiry was a fixed 2027-01-01 date that lapsed at
+2027-01-01 00:00 UTC, and is now the wall clock plus thirty days (the same
+pattern `tests/test_hosted_extraction.py` already used). No product code
+changed after `41d7c104`. `docs/ci/external-paths.json` was not changed
+because no new external path was named. The branch was verified with
+`scripts/check_external_paths.py` (`every check passed`), targeted
+documentation tests, `scripts/preflight.py` (10 steps OK), the witness
+ledger from `41d7c104` to the branch commit (`LOST -- none`), and
+`git diff --check`.
