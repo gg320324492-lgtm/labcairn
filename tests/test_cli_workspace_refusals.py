@@ -1024,6 +1024,26 @@ def test_a_workspace_whose_output_area_cannot_be_created_is_refused(
     assert "source directory" not in payload["message"]
 
 
+def test_a_pending_binding_that_cannot_be_bound_is_refused(
+    task_workspace: Path,
+) -> None:
+    """A pending binding that cannot bind its workspace is refused.
+
+    **The import without a task binds before the task exists.** When the
+    workspace root itself cannot be bound, the pending path refuses with its
+    own sentence instead of letting the layer's path refusal escape as a
+    traceback.
+    """
+    location = locate(task_workspace)
+    config = read_config(location).model_copy(update={"source_dirs": ()})
+    shutil.rmtree(location.root)
+    with pytest.raises(WorkspaceSetupError) as caught:
+        bind_workspace(location, config, None)
+    assert (f"the workspace at {location.root} could not be bound for the new task: ") in str(
+        caught.value
+    )
+
+
 def test_a_task_id_that_is_not_a_uuid7_is_refused_by_the_binding(
     task_workspace: Path,
 ) -> None:
@@ -1104,14 +1124,16 @@ REFUSAL_MODULES: tuple[str, ...] = (
 #: table of refusals counted by hand was wrong once — it said ten, and there
 #: were thirteen — and a count is what the gate turns on.
 #:
-#: **Twenty, and one of them is new.** The workspace binding now parses the
-#: task id it is handed, because ``TaskId`` is a ``NewType`` that converts
-#: nothing at run time: a configured string stayed a string, and the
-#: approval ledger's UUID then refused every stored approval with
-#: ``task_scope_mismatch``. An id that will not parse is a refusal at the
+#: **Twenty-one, and the newest is the pending binding.** The workspace
+#: binding parses the task id it is handed, because ``TaskId`` is a
+#: ``NewType`` that converts nothing at run time: a configured string stayed
+#: a string, and the approval ledger's UUID then refused every stored
+#: approval with ``task_scope_mismatch``. An import without a task binds a
+#: pending workspace before its task exists, and that binding refuses a
+#: workspace it cannot bind at a site of its own. Both are refusals at the
 #: binding, and — the count's own rule — a new site is a new refusal that
-#: needs a witness: it is in the ledger below.
-REFUSAL_SITE_COUNT = 20
+#: needs a witness: they are in the ledger below.
+REFUSAL_SITE_COUNT = 21
 
 #: Every refusal site, and the witnesses that watch it.
 #:
@@ -1247,6 +1269,12 @@ WATCHED_REFUSALS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         "bind_workspace",
         "could not be bound:",
         ("test_a_workspace_whose_output_area_cannot_be_created_is_refused",),
+    ),
+    (
+        "src/labcairn/cli/workspace.py",
+        "bind_workspace",
+        "could not be bound for the new task",
+        ("test_a_pending_binding_that_cannot_be_bound_is_refused",),
     ),
     (
         "src/labcairn/cli/workspace.py",

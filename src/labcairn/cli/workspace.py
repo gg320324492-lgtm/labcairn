@@ -698,7 +698,7 @@ def bind_workspace(
             )
         except (WorkspaceError, PathRefusedError, OSError) as error:
             raise WorkspaceSetupError(
-                f"the workspace at {location.root} could not be bound: {error}"
+                f"the workspace at {location.root} could not be bound for the new task: {error}"
             ) from error
     try:
         bound_task_id = parse_task_id(task_id)

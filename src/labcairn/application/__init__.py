@@ -79,6 +79,7 @@ Operation                  Capability
 ``consume_approval``       the approved one
 ``render_report``          ``report.render``
 ``run_figure``             ``analysis.run``
+``check_chart_recipe``     — (pre-consent recipe check)
 ``record_project``         ``fs.write``
 ``record_version``         ``source.inventory``
 ``record_edge``            ``source.inventory``

@@ -1634,6 +1634,37 @@ def test_the_recipe_precheck_reports_each_state_with_a_valid_template(
 
 
 @pytest.mark.unit
+def test_the_recipe_precheck_asks_no_capability_and_spends_no_approval(
+    scenarios: Any,
+) -> None:
+    """The pre-consent check reads the recipe even under a deny-all policy.
+
+    The check names no capability and spends no approval: it is the form's
+    pre-consent question, so a denying policy still lets it report whether
+    the recipe can be read, while the run path remains the place consent is
+    asked.
+    """
+    scenario = scenarios(
+        "grouped",
+        fixture="groups.csv",
+        columns=("group", "value"),
+        rows=RowRange(2, 17),
+    )
+    root = scenario.workspace.selected_root
+    (root / RECIPE).write_bytes(_grouped_recipe(scenario))
+    denial = PermissionPolicy.from_rules([])
+    context = ApplicationContext(
+        workspace=scenario.workspace,
+        store=scenario.store,
+        policy=denial,
+        ledger=scenario.ledger,
+    )
+    result = check_chart_recipe(context, RECIPE)
+    assert result.state == "ready"
+    assert result.path == RECIPE
+
+
+@pytest.mark.unit
 def test_a_renderer_refusal_reaches_the_surface_as_figure_refused_and_spends_the_approval(
     scenarios: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
