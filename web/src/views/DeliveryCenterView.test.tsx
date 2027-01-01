@@ -77,8 +77,68 @@ let postedBodies: Array<Record<string, unknown>> = []
 let asked: string[] = []
 /** What the screen says when a cancellation has been accepted. */
 const CANCEL_ACCEPTED = new RegExp(TEXT.apply.cancelAccepted(true))
+/** One customXml handover, as the service reports it. */
+const ZERO_EDIT_HANDOVER = {
+  feedback_id: 'fb-custom-xml',
+  reason: 'package_outside_support_matrix',
+  detail:
+    'the package carries custom-xml in customXml/item1.xml: carried through the substitute rewrite, never opened by it',
+  handover:
+    'hand the file to a person and record the change as a remark, so a macro or a bound part is not silently rewritten',
+}
+/** A preview of the customXml round: nothing to write, one handover, identical drafts. */
+const ZERO_EDIT_PREVIEW = {
+  ...fixturePreview,
+  applied: 0,
+  pending: 1,
+  needs_evidence: 0,
+  rejected: 0,
+  affected_paragraphs: [],
+  edits: [],
+  handovers: [ZERO_EDIT_HANDOVER],
+  marked_sha256: 'c'.repeat(64),
+  marked_size_bytes: 39232,
+  clean_sha256: 'c'.repeat(64),
+  clean_size_bytes: 39232,
+  original_sha256: 'c'.repeat(64),
+  original_size_bytes: 39232,
+}
+/** The quality report of that round: six checks hold, edit_delivery fails. */
+const ZERO_EDIT_QUALITY = {
+  project_id: 'proj-lc-p4-cap',
+  input_version_id: 'ver-baseline-04',
+  output_version_id: 'ver-applied-05',
+  dossier_artifact_id: 'dossier-1',
+  checks: [
+    { check: 'opinion_coverage', passed: true, facts: [] },
+    { check: 'suggestion_correspondence', passed: true, facts: [] },
+    { check: 'edit_scope', passed: true, facts: [] },
+    { check: 'evidence_complete', passed: true, facts: [] },
+    { check: 'response_table_consistency', passed: true, facts: [] },
+    { check: 'report_binding', passed: true, facts: [] },
+    {
+      check: 'edit_delivery',
+      passed: false,
+      facts: [
+        {
+          check: 'edit_delivery',
+          detail:
+            'the seam refused the approved edit as package_outside_support_matrix: ' +
+            'the package carries custom-xml in customXml/item1.xml',
+          feedback_id: 'fb-custom-xml',
+          expected: 'an applied edit',
+          actual: 'package_outside_support_matrix',
+        },
+      ],
+    },
+  ],
+}
 /** The refusal body a non-200 apply answers with; unset means the plain one. */
 let applyRefusalBody: { reason: string; message: string } | null = null
+/** The applied ids the apply answer carries. */
+let applyAppliedIds: string[] = ['fb-1']
+/** The handovers the apply answer carries. */
+let applyHandovers: Array<Record<string, string>> = []
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -111,8 +171,8 @@ function applyResultBody(): unknown {
     clean_receipt_id: 'receipt-clean',
     clean_sha256: 'b'.repeat(64),
     dossier_artifact_id: 'dossier-1',
-    applied: ['fb-1'],
-    handovers: [],
+    applied: applyAppliedIds,
+    handovers: applyHandovers,
     unresolved: [],
   }
 }
@@ -159,6 +219,8 @@ beforeEach(() => {
     applied: false,
   }
   applyRefusalBody = null
+  applyAppliedIds = ['fb-1']
+  applyHandovers = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -380,6 +442,104 @@ describe('the delivery centre', () => {
     expect(
       asked.some((url) => url.startsWith('/review/quality') && url.includes('dossier-1')),
     ).toBe(true)
+  })
+
+  it('shows a zero-edit handover round as not written and names the reason', async () => {
+    previewAnswer = ZERO_EDIT_PREVIEW
+    applyAppliedIds = []
+    applyHandovers = [ZERO_EDIT_HANDOVER]
+    qualityAnswer = ZERO_EDIT_QUALITY
+    render(<Centre />)
+    await measured()
+
+    // **The preview already tells the truth**: nothing will be written, the
+    // handover is named with its raw reason and the interface's explanation,
+    // and the drafts are stated to be byte-identical to the original.
+    const previewPanel = screen.getByRole('region', { name: TEXT.apply.preview })
+    expect(document.querySelector('.apply-screen__sentence')).toHaveTextContent(TEXT.apply.noWrites)
+    expect(within(previewPanel).getByText(TEXT.apply.byteIdentical)).toBeInTheDocument()
+    const pendingHandovers = within(previewPanel).getByRole('region', {
+      name: TEXT.apply.handovers,
+    })
+    expect(pendingHandovers).toHaveTextContent(TEXT.apply.handoversPending(1))
+    expect(pendingHandovers).toHaveTextContent('package_outside_support_matrix')
+    expect(pendingHandovers).toHaveTextContent(
+      TEXT.apply.handoverReasons.package_outside_support_matrix,
+    )
+    expect(previewPanel.querySelector('.apply-screen__empty')).toHaveAttribute(
+      'data-tone',
+      'handover',
+    )
+
+    fireEvent.click(applyButton())
+    await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
+
+    // **The closed round is not called applied.** Its state is neutral, it
+    // says zero edits were written, keeps the handover visible, and offers
+    // the way back to the review desk.
+    expect(screen.queryByRole('button', { name: TEXT.apply.applied })).toBeNull()
+    expect(screen.getByRole('button', { name: TEXT.apply.notWritten })).toBeDisabled()
+    expect(screen.getByRole('button', { name: TEXT.apply.backToReview })).toBeInTheDocument()
+    expect(document.querySelector('.apply-screen__sentence')).toHaveTextContent(TEXT.apply.noWrites)
+    expect(document.querySelector('.apply-screen__sentence')).toHaveTextContent(
+      TEXT.apply.left(1, 0, 0, 1, true),
+    )
+    const closedPanel = screen.getByRole('region', { name: TEXT.apply.notWritten })
+    expect(closedPanel).toHaveAttribute('data-written', 'false')
+    expect(within(closedPanel).getByText(TEXT.apply.byteIdentical)).toBeInTheDocument()
+    const closedHandovers = within(closedPanel).getByRole('region', {
+      name: TEXT.apply.handovers,
+    })
+    expect(closedHandovers).toHaveTextContent(TEXT.apply.handoversClosed(1))
+    expect(closedHandovers).toHaveTextContent('package_outside_support_matrix')
+    expect(closedHandovers).toHaveTextContent(
+      TEXT.apply.handoverReasons.package_outside_support_matrix,
+    )
+    expect(within(closedHandovers).getByText(TEXT.apply.handoverTechnical)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: TEXT.apply.deliverables })).toHaveTextContent(
+      TEXT.apply.hasProducedNoWrites,
+    )
+
+    // **The quality panel is not all green**: edit_delivery fails and names
+    // the seam's own reason for the handed-over edit.
+    const quality = await screen.findByRole('region', { name: TEXT.apply.quality })
+    await within(quality).findByText(TEXT.apply.qualityChecks.edit_delivery)
+    const deliveryCheck = quality.querySelector('[data-check="edit_delivery"]')
+    expect(deliveryCheck).toHaveAttribute('data-passed', 'false')
+    expect(deliveryCheck).toHaveTextContent('package_outside_support_matrix')
+    expect(within(quality).getAllByText(TEXT.apply.checkFailed)).toHaveLength(1)
+    expect(within(quality).getAllByText(TEXT.apply.checkPassed)).toHaveLength(6)
+  })
+
+  it('restores a zero-edit handover round after a reload without claiming it was applied', async () => {
+    currentAnswer = {
+      project_id: 'proj-lc-p4-cap',
+      version_id: 'ver-baseline-04',
+      source_root_id: 'source:0',
+      source_key: 'round-material.docx',
+      applied: true,
+      applied_output_version_id: 'ver-applied-05',
+      applied_dossier_artifact_id: 'dossier-1',
+      applied_count: 0,
+      applied_handovers: [ZERO_EDIT_HANDOVER],
+      skill_id: null,
+    }
+    previewAnswer = ZERO_EDIT_PREVIEW
+    qualityAnswer = ZERO_EDIT_QUALITY
+    render(<Centre />)
+
+    await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
+    await screen.findByText(TEXT.apply.byteIdentical)
+    expect(screen.queryByRole('button', { name: TEXT.apply.applied })).toBeNull()
+    expect(screen.getByRole('button', { name: TEXT.apply.notWritten })).toBeDisabled()
+    expect(document.querySelector('.apply-screen__sentence')).toHaveTextContent(TEXT.apply.noWrites)
+    expect(asked.some((url) => url.startsWith('/review/apply'))).toBe(false)
+
+    const closedPanel = screen.getByRole('region', { name: TEXT.apply.notWritten })
+    expect(closedPanel).toHaveAttribute('data-written', 'false')
+    const handovers = within(closedPanel).getByRole('region', { name: TEXT.apply.handovers })
+    expect(handovers).toHaveTextContent('package_outside_support_matrix')
+    expect(handovers).toHaveTextContent(TEXT.apply.handoverReasons.package_outside_support_matrix)
   })
 
   it('shows the service refusal when the apply is declined', async () => {
@@ -1006,7 +1166,7 @@ describe('the quality report', () => {
     expect(screen.queryByRole('region', { name: TEXT.apply.quality })).toBeNull()
   })
 
-  it('asks the six checks by the dossier the apply named and draws each verdict', async () => {
+  it('asks the checks by the dossier the apply named and draws each verdict', async () => {
     render(<Centre />)
 
     await applyTheRound()
@@ -1017,8 +1177,8 @@ describe('the quality report', () => {
     const checks = within(panel)
       .getAllByRole('listitem')
       .filter((row) => row.getAttribute('data-check') !== null)
-    expect(checks).toHaveLength(6)
-    // The checks are the service's six, drawn with their own names.
+    expect(checks).toHaveLength(7)
+    // The checks are the service's seven, drawn with their own names.
     const names = checks.map((check) => check.getAttribute('data-check'))
     expect(names).toEqual([
       'opinion_coverage',
@@ -1027,6 +1187,7 @@ describe('the quality report', () => {
       'evidence_complete',
       'response_table_consistency',
       'report_binding',
+      'edit_delivery',
     ])
     // The visible names are the interface's Chinese labels, while the raw
     // service key stays on the row for tests and the audit trail.

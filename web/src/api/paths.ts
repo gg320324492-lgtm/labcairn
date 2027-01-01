@@ -73,7 +73,7 @@ export const API_PATHS = {
   reviewPreview: '/review/preview',
   /** The four deliverables of one closed binding, in one export. */
   reviewDeliverables: '/review/deliverables',
-  /** The six quality checks over one closed round's dossier manifest. */
+  /** The quality checks over one closed round's dossier manifest. */
   reviewQuality: '/review/quality',
   /** Ask the running apply round to stop at its next publication checkpoint. */
   reviewApplyCancel: '/review/apply/cancel',
@@ -328,10 +328,10 @@ export function taskSelectBody(taskId: string, workspaceId?: string | null): Tas
 }
 
 /**
- * One closed round's six quality checks, addressed by its dossier.
+ * One closed round's quality checks, addressed by its dossier.
  *
  * **The round is named by the dossier the apply answered with**, the same
- * name the deliverables are asked by — so the six checks measure the
+ * name the deliverables are asked by — so the checks measure the
  * manifest *that round* bound, and not whichever dossier is latest.
  */
 export function reviewQualityPath(projectId: string, dossierArtifactId: string): string {

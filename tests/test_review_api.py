@@ -970,6 +970,136 @@ def test_apply_runs_the_stored_approved_set_and_binds_the_deliverables(
     assert len(unresolved_ids) >= 1
 
 
+def test_a_custom_xml_package_applies_zero_edits_and_reports_handovers(
+    env: StoreEnv, tmp_path: Path
+) -> None:
+    """A customXml DOCX is handed over, not called applied or quality-green.
+
+    The package carries a bound customXml part, so the seam refuses every
+    approved edit with ``package_outside_support_matrix``. The preview and
+    apply both say zero edits landed and name the handover; the drafts are
+    byte-identical to the original; the quality report fails ``edit_delivery``
+    instead of showing every check green; and ``GET /review/round`` carries the
+    handovers so a fresh mount can draw the same truthful state.
+    """
+    custom = build_binding_fixture(env.store(), tmp_path / "custom-xml-workspace", custom_xml=True)
+    _record_comments(custom)
+    app = create_app(custom.context, event_source=_NoEvents())
+    with TestClient(app) as wired:
+        session = wired.get("/session")
+        assert session.status_code == 200
+        token = str(session.json()["token"])
+        feedback_id = _feedback_id(custom, "c-1")
+        _store_suggestion(wired, token, custom, feedback_id, paragraph=1)
+        verdict = wired.post(
+            "/review/decision",
+            json={
+                "project_id": custom.project_id,
+                "feedback_id": feedback_id,
+                "verdict": ReviewVerdict.ACCEPTED.value,
+                "operator": "Dr. Chen",
+            },
+            headers=_headers(token),
+        )
+        assert verdict.status_code == 200, verdict.text
+
+        status, preview = _preview(wired, token, custom)
+        assert status == 200, preview
+        assert preview["applied"] == 0
+        assert preview["affected_paragraphs"] == []
+        assert preview["edits"] == []
+        assert [entry["reason"] for entry in preview["handovers"]] == [
+            "package_outside_support_matrix"
+        ]
+        assert preview["handovers"][0]["feedback_id"] == feedback_id
+        assert preview["marked_sha256"] == preview["clean_sha256"] == preview["original_sha256"]
+        assert (
+            preview["marked_size_bytes"]
+            == preview["clean_size_bytes"]
+            == preview["original_size_bytes"]
+        )
+
+        apply_response = wired.post(
+            "/review/apply",
+            json={
+                "project_id": custom.project_id,
+                "input_version_id": custom.version_id,
+                "source_root_id": custom.source_root_id,
+                "source_key": custom.source_key,
+                "output_label": "custom-xml-output.docx",
+                "window_end": _window().isoformat(),
+            },
+            headers=_headers(token),
+        )
+        assert apply_response.status_code == 200, apply_response.text
+        applied = apply_response.json()
+        assert applied["applied"] == []
+        assert [entry["reason"] for entry in applied["handovers"]] == [
+            "package_outside_support_matrix"
+        ]
+        handover = applied["handovers"][0]
+        assert handover["feedback_id"] == feedback_id
+        assert "customXml" in handover["detail"]
+        assert handover["handover"]
+
+        original_bytes = custom.manuscript.read_bytes()
+        original_sha = hashlib.sha256(original_bytes).hexdigest()
+        assert applied["marked_sha256"] == original_sha
+        assert applied["clean_sha256"] == original_sha
+
+        quality = applied["quality"]
+        assert quality is not None
+        by_check = {outcome["check"]: outcome for outcome in quality["checks"]}
+        assert by_check["edit_delivery"]["passed"] is False
+        fact = by_check["edit_delivery"]["facts"][0]
+        assert fact["feedback_id"] == feedback_id
+        assert fact["actual"] == "package_outside_support_matrix"
+        assert "package_outside_support_matrix" in fact["detail"]
+        assert "customXml" in fact["detail"]
+        assert not all(outcome["passed"] for outcome in quality["checks"])
+
+        quality_response = wired.get(
+            "/review/quality",
+            params={
+                "project_id": custom.project_id,
+                "dossier_artifact_id": applied["dossier_artifact_id"],
+            },
+            headers=_headers(token),
+        )
+        assert quality_response.status_code == 200, quality_response.text
+        served = {
+            outcome["check"]: outcome["passed"] for outcome in quality_response.json()["checks"]
+        }
+        assert served["edit_delivery"] is False
+
+        round_response = wired.get(
+            "/review/round",
+            params={"project_id": custom.project_id, "version_id": custom.version_id},
+            headers=_headers(token),
+        )
+        assert round_response.status_code == 200, round_response.text
+        closed = round_response.json()
+        assert closed["applied"] is True
+        assert closed["applied_count"] == 0
+        assert [entry["reason"] for entry in closed["applied_handovers"]] == [
+            "package_outside_support_matrix"
+        ]
+        assert closed["applied_handovers"][0]["feedback_id"] == feedback_id
+
+        status, export = _export(wired, token, custom, applied["dossier_artifact_id"])
+        assert status == 200, export
+        files = {file["kind"]: file for file in export["deliverables"]}
+        assert set(files) == {"marked", "clean", "response_table", "quality_report"}
+        for kind in ("marked", "clean"):
+            content = base64.b64decode(files[kind]["content_base64"])
+            assert content == original_bytes
+            assert hashlib.sha256(content).hexdigest() == original_sha
+            assert files[kind]["sha256"] == original_sha
+        quality_report = base64.b64decode(files["quality_report"]["content_base64"]).decode("utf-8")
+        assert "0 of 1 approved edits were written through the seam" in quality_report
+        assert "package_outside_support_matrix" in quality_report
+
+
 def test_apply_and_export_bind_the_projects_own_task_not_the_selected_task(
     env: StoreEnv,
     client: tuple[TestClient, str],
@@ -1275,6 +1405,7 @@ def test_the_preview_matches_the_apply_byte_for_byte(
     assert [edit["feedback_id"] for edit in preview["edits"]] == [feedback_id]
     assert preview["edits"][0]["old_text"] == PARAGRAPH_TEXT
     assert preview["edits"][0]["new_text"] == PARAGRAPH_TEXT.replace("estimates", "re-estimates")
+    assert preview["handovers"] == []
     assert preview["original_sha256"] and preview["original_size_bytes"] > 0
 
     apply_response = wired.post(
@@ -1766,6 +1897,7 @@ def test_the_round_read_names_the_apply_address_and_the_rounds_own_apply(
     assert named["applied_output_version_id"] is None
     assert named["applied_dossier_artifact_id"] is None
     assert named["applied_count"] is None
+    assert named["applied_handovers"] == []
 
     applied = _apply_round(wired, token, fixture)
 
@@ -1776,6 +1908,7 @@ def test_the_round_read_names_the_apply_address_and_the_rounds_own_apply(
     assert closed["applied_output_version_id"] == applied["output_version_id"]
     assert closed["applied_dossier_artifact_id"] == applied["dossier_artifact_id"]
     assert closed["applied_count"] == len(applied["applied"])
+    assert closed["applied_handovers"] == []
 
 
 # --------------------------------------------------------------------------- #

@@ -99,6 +99,7 @@ export const fixturePreview: ReviewPreview = {
   rejected: 1,
   affected_paragraphs: [2, 4, 7],
   edits: [...fixturePreviewEdits],
+  handovers: [],
   marked_sha256: '6391f487e9faf5f7d1ca58fe53a4dd5a5a2f94540285d8fbb524374887f63d22',
   marked_size_bytes: 47,
   clean_sha256: '411f74570be29293c187f41927d0b0f32cc3ff695003f9c5013767cac9098a80',

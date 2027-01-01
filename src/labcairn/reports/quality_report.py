@@ -104,9 +104,10 @@ def render_quality_report_markdown(manifest_json: str) -> bytes:
         f"sha256 `{_id(manifest.clean_sha256)}`."
     )
     lines.append("")
-    delivered = len(manifest.suggestions) - len(manifest.handovers)
+    delivered = len(manifest.suggestions)
+    approved = delivered + len(manifest.handovers)
     lines.append(
-        f"{delivered} of {len(manifest.suggestions)} approved edits were written "
+        f"{delivered} of {approved} approved edits were written "
         "through the seam; every refused edit is named below."
     )
     lines.append("")

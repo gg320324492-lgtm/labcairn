@@ -1760,6 +1760,7 @@ def _the_answers(
                     "evidence_complete",
                     "response_table_consistency",
                     "report_binding",
+                    "edit_delivery",
                 )
             ],
         },

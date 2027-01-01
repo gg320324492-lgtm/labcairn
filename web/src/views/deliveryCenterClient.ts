@@ -148,7 +148,7 @@ export async function readDeliverables(
 }
 
 /**
- * Run the six quality checks over one closed round's manifest.
+ * Run the quality checks over one closed round's manifest.
  *
  * **The report is the service's own measure, and it is not faked.** A
  * refusal — a project nobody holds, an artefact that is not a manifest —

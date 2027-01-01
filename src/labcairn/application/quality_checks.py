@@ -1,8 +1,10 @@
 """Round-level quality and evidence checks — execution plan §7.4.
 
 **What this module is.** The six checks the execution plan's §7.4 names for a
-closed review round. The binding (LC-P3-04) already refuses to drop an
-opinion silently, and the export hash-checks the drafts it serves; what did
+closed review round, plus the edit-delivery check that keeps a zero-edit or
+handed-over round from being reported as a quality pass. The binding
+(LC-P3-04) already refuses to drop an opinion silently, and the export
+hash-checks the drafts it serves; what did
 not exist is **one measurement that says whether the round as a whole holds
 together** — that every opinion is accounted for, that every suggestion
 answers a real opinion, that the edits stayed inside the anchored
@@ -27,8 +29,8 @@ knows.
 :func:`~labcairn.application.artifacts.read_artifact` for the manifest and
 its bytes, and they write nothing.
 
-The six checks
---------------
+The seven checks
+----------------
 
 1. **opinion coverage** — every opinion the chain holds for the round's
    input version is accounted for: it carries a suggestion, or a reviewer's
@@ -57,6 +59,10 @@ The six checks
    receipts it names exist in the store with the digests the manifest binds,
    the output version's own hash is the marked draft's hash, and the
    rendered report carries every id the manifest binds.
+7. **edit delivery** — the approved edits were actually written: a round
+   with no applied edit, or with an edit the seam handed to a person, is not
+   a quality pass. Each handover is named with its reason and next step, and
+   a zero-edit round is named even when the seam refused nothing.
 """
 
 from __future__ import annotations
@@ -85,6 +91,7 @@ __all__ = [
     "CheckOutcome",
     "QualityCheckFact",
     "RoundQualityReport",
+    "check_edit_delivery",
     "check_edit_scope",
     "check_evidence_complete",
     "check_opinion_coverage",
@@ -95,8 +102,9 @@ __all__ = [
 ]
 
 
-#: The six checks, in the order execution plan §7.4 names them. The order is
-#: part of the report: the same round reads the same way every time.
+#: The checks, in the order execution plan §7.4 names the six and this
+#: module appends the edit-delivery check. The order is part of the report:
+#: the same round reads the same way every time.
 CHECK_NAMES: Final[tuple[str, ...]] = (
     "opinion_coverage",
     "suggestion_correspondence",
@@ -104,6 +112,7 @@ CHECK_NAMES: Final[tuple[str, ...]] = (
     "evidence_complete",
     "response_table_consistency",
     "report_binding",
+    "edit_delivery",
 )
 
 _CHECK_COVERAGE: Final[str] = "opinion_coverage"
@@ -112,6 +121,7 @@ _CHECK_SCOPE: Final[str] = "edit_scope"
 _CHECK_EVIDENCE: Final[str] = "evidence_complete"
 _CHECK_RESPONSE_TABLE: Final[str] = "response_table_consistency"
 _CHECK_REPORT_BINDING: Final[str] = "report_binding"
+_CHECK_DELIVERY: Final[str] = "edit_delivery"
 
 
 class QualityCheckFact(Result):
@@ -141,7 +151,7 @@ class CheckOutcome(Result):
 
 
 class RoundQualityReport(Result):
-    """The six checks' verdicts for one closed round.
+    """The checks' verdicts for one closed round.
 
     ``checks`` carries one outcome per check, in :data:`CHECK_NAMES`'s order.
     :attr:`passed` is true when every check passed — the property the apply
@@ -166,7 +176,7 @@ def run_round_quality_checks(
     project_id: str,
     dossier_artifact_id: str,
 ) -> RoundQualityReport:
-    """Run the six §7.4 checks over one closed round's dossier manifest.
+    """Run the §7.4 checks and the edit-delivery check over one closed round.
 
     **The manifest is read through the layer's own door.** The dossier is an
     artefact row, read back under the policy's verdict; a manifest that is
@@ -214,6 +224,7 @@ def run_round_quality_checks(
         check_evidence_complete(manifest),
         check_response_table_consistency(context, manifest, manifest_json),
         check_report_binding(context, manifest, manifest_json),
+        check_edit_delivery(manifest),
     )
     return RoundQualityReport(
         project_id=project_id,
@@ -575,3 +586,37 @@ def check_report_binding(
                 )
             )
     return CheckOutcome(check=_CHECK_REPORT_BINDING, passed=not facts, facts=tuple(facts))
+
+
+def check_edit_delivery(manifest: DossierManifest) -> CheckOutcome:
+    """The approved edits were written; a handover is not a quality pass.
+
+    **A round that wrote nothing is not green.** The seam's refusals are
+    recorded as handovers so a person can act on them; a report that showed
+    every check passing over such a round would be grading the record's
+    consistency as if it were the delivery's success. This check names each
+    handover with the seam's reason and next step, and names a zero-edit
+    round even when the seam refused nothing.
+    """
+    facts: list[QualityCheckFact] = []
+    for handover in manifest.handovers:
+        facts.append(
+            _fact(
+                _CHECK_DELIVERY,
+                f"the seam refused the approved edit as {handover.reason}: "
+                f"{handover.detail} {handover.handover}",
+                feedback_id=handover.feedback_id,
+                expected="an applied edit",
+                actual=handover.reason,
+            )
+        )
+    if not manifest.suggestions and not manifest.handovers:
+        facts.append(
+            _fact(
+                _CHECK_DELIVERY,
+                "the round applied no edit: no approved suggestion was written to the drafts",
+                expected="at least one applied edit",
+                actual="zero applied edits",
+            )
+        )
+    return CheckOutcome(check=_CHECK_DELIVERY, passed=not facts, facts=tuple(facts))

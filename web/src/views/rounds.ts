@@ -24,7 +24,7 @@
  */
 
 import { api, describeError } from '../api/client'
-import type { ReviewRoundCurrent, ReviewRoundListed } from '../api/generated'
+import type { ReviewHandover, ReviewRoundCurrent, ReviewRoundListed } from '../api/generated'
 import { API_PATHS } from '../api/paths'
 
 /** `GET /review/rounds` — the rounds this workspace holds. */
@@ -59,6 +59,8 @@ export interface RoundCurrentData {
   readonly appliedDossierArtifactId?: string | null
   /** How many suggestions the apply wrote, when the dossier can be read. */
   readonly appliedCount?: number | null
+  /** The seam refusals the apply recorded, when the dossier can be read. */
+  readonly appliedHandovers?: readonly ReviewHandover[] | null
   /**
    * The style this round selected, or `null` when it selected none.
    *
@@ -210,6 +212,7 @@ export async function readCurrentRound(
       appliedOutputVersionId: current.applied_output_version_id ?? null,
       appliedDossierArtifactId: current.applied_dossier_artifact_id ?? null,
       appliedCount: current.applied_count ?? null,
+      appliedHandovers: current.applied_handovers ?? [],
       skillId: current.skill_id,
       taskId: current.task_id ?? null,
     }

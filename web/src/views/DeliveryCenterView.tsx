@@ -36,6 +36,7 @@ import type {
   DeliverableFileWire,
   DeliverablesExportWire,
   PreviewEditSummary,
+  ReviewHandover,
   ReviewPreview,
   RoundQualityReport,
 } from '../api/generated'
@@ -80,6 +81,8 @@ interface ApplyOutcome {
   readonly dossierArtifactId: string
   /** How many suggestions the apply carried. */
   readonly appliedCount: number
+  /** The approved edits the seam refused and handed to a person. */
+  readonly handovers: readonly ReviewHandover[]
 }
 
 /**
@@ -148,7 +151,7 @@ function QualityCheckRow({
 }
 
 /**
- * The round's six quality checks, drawn as the manifest names them.
+ * The round's quality checks, drawn as the manifest names them.
  *
  * **The report is the service's own measure, and it is not faked.** A
  * refusal or a failure is drawn as a failed read: the deliverables a binding
@@ -157,6 +160,66 @@ function QualityCheckRow({
  * service never ran, and a green report that nobody ran is a lie with a
  * signature.
  */
+/** What one handover reason means in the reader's words. */
+function handoverReasonText(reason: string): string {
+  const known = TEXT.apply.handoverReasons[reason as keyof typeof TEXT.apply.handoverReasons]
+  return known ?? TEXT.apply.handoverReasonUnknown
+}
+
+/**
+ * The approved edits the seam refused, drawn with the refusal's reason.
+ *
+ * **A handover is a task for a person, not a success.** Each entry names the
+ * opinion, keeps the seam's raw reason code for checking, says what the code
+ * means in the interface's language, and folds the service's own detail and
+ * next step behind 技术详情.
+ */
+function HandoverPanel({
+  handovers,
+  closed,
+}: {
+  readonly handovers: readonly ReviewHandover[]
+  readonly closed: boolean
+}): JSX.Element | null {
+  if (handovers.length === 0) return null
+  return (
+    <section
+      className="apply-screen__handovers"
+      role="region"
+      aria-label={TEXT.apply.handovers}
+      data-handover-count={handovers.length}
+    >
+      <h3 className="apply-screen__handovers-title">
+        {closed
+          ? TEXT.apply.handoversClosed(handovers.length)
+          : TEXT.apply.handoversPending(handovers.length)}
+      </h3>
+      <ul className="apply-screen__handover-list">
+        {handovers.map((handover, index) => (
+          <li
+            className="apply-screen__handover"
+            key={`${handover.feedback_id}-${index}`}
+            data-reason={handover.reason}
+          >
+            <p className="apply-screen__handover-line">
+              <span className="apply-screen__handover-opinion">
+                {TEXT.apply.opinion(handover.feedback_id)}
+              </span>
+              <code className="apply-screen__handover-code">{handover.reason}</code>
+            </p>
+            <p className="apply-screen__handover-reason">{handoverReasonText(handover.reason)}</p>
+            <details className="apply-screen__handover-detail">
+              <summary>{TEXT.apply.handoverTechnical}</summary>
+              <p>{handover.detail}</p>
+              <p>{handover.handover}</p>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function QualityPanel({
   state,
 }: {
@@ -523,6 +586,7 @@ export function DeliveryCenterView({
       outputVersionId,
       dossierArtifactId,
       appliedCount: current.appliedCount ?? 0,
+      handovers: current.appliedHandovers ?? [],
     }
   }, [current])
   const shownOutcome = outcome ?? persistedOutcome
@@ -595,7 +659,7 @@ export function DeliveryCenterView({
           .catch((error: unknown) => {
             setRefusal(describeError(error))
           })
-        // The round's manifest is the authority the six checks read. The
+        // The round's manifest is the authority the checks read. The
         // quality report is asked by the same dossier the deliverables are —
         // the apply's own answer names it — so the checks measure the round
         // that was committed, and not whichever dossier is latest. Its states
@@ -659,6 +723,7 @@ export function DeliveryCenterView({
           outputVersionId: result.output_version_id,
           dossierArtifactId: result.dossier_artifact_id,
           appliedCount: result.applied.length,
+          handovers: result.handovers ?? [],
         }
         setOutcome(next)
         setExportFromService(null)
@@ -752,14 +817,33 @@ export function DeliveryCenterView({
 
   const measured = preview.kind === 'measured' ? preview.preview : null
   const needsEvidence = measured?.needs_evidence ?? 0
+  const previewHandovers = measured?.handovers ?? []
+  const handovers = shownOutcome !== null ? shownOutcome.handovers : previewHandovers
+  const handoverCount = handovers.length
   const left =
-    measured === null ? '' : TEXT.apply.left(measured.pending, measured.rejected, needsEvidence)
+    measured === null
+      ? handoverCount > 0
+        ? TEXT.apply.left(0, 0, 0, handoverCount, applied)
+        : ''
+      : TEXT.apply.left(measured.pending, measured.rejected, needsEvidence, handoverCount, applied)
+  const zeroEdits = applied
+    ? shownOutcome !== null && shownOutcome.appliedCount === 0
+    : measured !== null && measured.applied === 0
+  // **A zero-edit round is stated as a zero-edit round.** The drafts are the
+  // original bytes when the seam wrote nothing, and saying so is the truthful
+  // counterpart to the neutral state above.
+  const byteIdentical =
+    measured !== null &&
+    measured.marked_sha256 === measured.original_sha256 &&
+    measured.clean_sha256 === measured.original_sha256 &&
+    measured.marked_size_bytes === measured.original_size_bytes &&
+    measured.clean_size_bytes === measured.original_size_bytes
   const sentence = applying
     ? TEXT.apply.applying
     : shownOutcome !== null
       ? shownOutcome.appliedCount === 0
-        ? `${TEXT.apply.noChanges}${left}`
-        : `已写入 ${shownOutcome.appliedCount} 处修改，输出版本 ${shownOutcome.outputVersionId}。${left}`
+        ? `${TEXT.apply.noWrites}${left}`
+        : `${TEXT.apply.wrote(shownOutcome.appliedCount, shownOutcome.outputVersionId)}${left}`
       : applied
         ? TEXT.apply.applied
         : preview.kind === 'refused'
@@ -767,12 +851,10 @@ export function DeliveryCenterView({
           : previewLoading || measured === null
             ? TEXT.apply.measuring
             : measured.applied === 0
-              ? // **A count of zero is not drawn** (`docs/design/ui-spec-2026-12-05.md`
-                // §4.4): the sentence says there is nothing to write, and names
-                // the opinions that remain instead of a count of no changes.
-                left || TEXT.apply.noChanges
+              ? `${TEXT.apply.noWrites}${left}`
               : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
-  const folded = applied && !changesOpen
+  const hasEdits = preview.kind === 'measured' && preview.preview.edits.length > 0
+  const folded = applied && !changesOpen && hasEdits
 
   if (reviewRound.failed) {
     return (
@@ -827,9 +909,22 @@ export function DeliveryCenterView({
             </>
           ) : applied ? (
             <>
-              <button type="button" className="apply-screen__primary" disabled>
-                {TEXT.apply.applied}
+              <button
+                type="button"
+                className={cx(
+                  'apply-screen__primary',
+                  zeroEdits && 'apply-screen__primary--neutral',
+                )}
+                disabled
+                data-written={!zeroEdits}
+              >
+                {zeroEdits ? TEXT.apply.notWritten : TEXT.apply.applied}
               </button>
+              {zeroEdits ? (
+                <button type="button" className="apply-screen__link" onClick={onOpenReview}>
+                  {TEXT.apply.backToReview}
+                </button>
+              ) : null}
               {shownOutcome === null ? null : (
                 <code
                   className="apply-screen__version"
@@ -893,17 +988,28 @@ export function DeliveryCenterView({
           <section
             className="apply-screen__panel"
             role="region"
-            aria-label={applied ? TEXT.apply.written : TEXT.apply.preview}
+            aria-label={
+              applied
+                ? zeroEdits
+                  ? TEXT.apply.notWritten
+                  : TEXT.apply.written
+                : TEXT.apply.preview
+            }
             data-applied={preview.preview.applied}
             data-pending={preview.preview.pending}
             data-needs-evidence={preview.preview.needs_evidence ?? 0}
             data-rejected={preview.preview.rejected}
+            data-written={applied ? !zeroEdits : undefined}
           >
             <header className="apply-screen__panel-head">
               <h2 className="apply-screen__panel-title">
-                {applied ? TEXT.apply.written : TEXT.apply.preview}
+                {applied
+                  ? zeroEdits
+                    ? TEXT.apply.notWritten
+                    : TEXT.apply.written
+                  : TEXT.apply.preview}
               </h2>
-              {applied ? (
+              {applied && hasEdits ? (
                 <button
                   type="button"
                   className="apply-screen__link"
@@ -919,9 +1025,13 @@ export function DeliveryCenterView({
             {/* After the apply the reader's next act is exporting, so the list
                 folds into its own head and stays one click away. */}
             {folded ? null : preview.preview.edits.length === 0 ? (
-              <div className="apply-screen__empty" data-empty="true">
+              <div
+                className="apply-screen__empty"
+                data-empty="true"
+                data-tone={handoverCount > 0 ? 'handover' : 'neutral'}
+              >
                 <span className="apply-screen__empty-mark" aria-hidden="true">
-                  <Icon name="check" />
+                  <Icon name={handoverCount > 0 ? 'clock' : 'ring'} />
                 </span>
                 <p className="apply-screen__empty-text">{TEXT.apply.noChanges}</p>
               </div>
@@ -939,12 +1049,19 @@ export function DeliveryCenterView({
                 ))}
               </ul>
             )}
+            {folded ? null : <HandoverPanel handovers={handovers} closed={applied} />}
+            {folded ? null : byteIdentical ? (
+              <p className="apply-screen__identical" data-identical="true">
+                {TEXT.apply.byteIdentical}
+              </p>
+            ) : null}
             {folded ? null : (
               <>
                 {!applied &&
                 (preview.preview.pending > 0 ||
                   (preview.preview.needs_evidence ?? 0) > 0 ||
-                  preview.preview.rejected > 0) ? (
+                  preview.preview.rejected > 0 ||
+                  handoverCount > 0) ? (
                   <button type="button" className="apply-screen__link" onClick={onOpenReview}>
                     {TEXT.apply.backToReview}
                   </button>
@@ -968,7 +1085,11 @@ export function DeliveryCenterView({
               <h2 className="apply-screen__panel-title">{TEXT.apply.deliverables}</h2>
             </header>
             <p className="apply-screen__panel-lead">
-              {applied ? TEXT.apply.hasProduced : TEXT.apply.willProduce}
+              {applied
+                ? zeroEdits
+                  ? TEXT.apply.hasProducedNoWrites
+                  : TEXT.apply.hasProduced
+                : TEXT.apply.willProduce}
             </p>
             <ul className="apply-screen__deliverables">
               {DELIVERABLE_KINDS.map((kind) => (
