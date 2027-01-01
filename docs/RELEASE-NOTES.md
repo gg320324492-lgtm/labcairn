@@ -890,10 +890,10 @@ than left for the next reader to find.**
    centre ask it rather than naming a round themselves. **What has not
    happened is a pilot paper going through them.** The centre's apply still
    carries the sample binding's own material and consent-window arguments
-   (`web/src/views/deliveryRound.ts:30` — `The sample round, with the arguments the sample binding was built with.`);
+   (`web/src/views/deliveryRound.ts:45` — `The sample round, with the arguments the sample binding was built with.`);
    the fixture remains as a declared fallback for when the service does not
    answer
-   (`web/src/views/deliveryRound.ts:22` — `**The fixture stays, and it is the whole fallback.** When the service`);
+   (`web/src/views/deliveryRound.ts:29` — `**The fixture stays, and it is the whole fallback.** When the service`);
    and the only workspace any of this was exercised against is the synthetic
    one that holds *"no paper, no closed binding, no rule"*.
    *Evidence:* the workbench's own round reader, and the capability record.

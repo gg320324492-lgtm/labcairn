@@ -7,6 +7,7 @@ import { useReviewRound } from '../app/useReviewRound'
 import { QUALITY_REPORT_FIXTURE } from '../test/fakeApi'
 import { DeliveryCenterView } from './DeliveryCenterView'
 import { fixtureDeliverablesExport, fixturePreview } from './deliveryFixture'
+import { FIXTURE_APPLY_ROUND } from './deliveryRound'
 import { fixtureManuscript, fixtureOpinions } from './reviewFixture'
 
 /**
@@ -905,6 +906,48 @@ describe('the delivery centre', () => {
     for (const body of postedBodies) {
       expect(body['source_root_id']).not.toBe('sources')
       expect(body['source_key']).not.toBe('binding-sample.docx')
+    }
+  })
+
+  it('computes the fixture window from the clock, never a fixed date', () => {
+    const frozen = Date.parse('2027-01-05T12:00:00Z')
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(frozen)
+    try {
+      expect(Date.parse(FIXTURE_APPLY_ROUND.windowEnd)).toBeGreaterThan(frozen)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('keeps preview and apply on one future window after the 2026-12-31 expiry', async () => {
+    let now = Date.parse('2027-01-01T00:00:05Z')
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    try {
+      render(<Centre />)
+      await measured()
+      const previewBody = postedBodies.find((body) => 'window_end' in body)
+      expect(previewBody).toBeDefined()
+      const windowEnd = previewBody?.['window_end']
+      expect(typeof windowEnd).toBe('string')
+      if (typeof windowEnd !== 'string') throw new Error('the preview carried no window end')
+      expect(Date.parse(windowEnd)).toBeGreaterThan(now)
+
+      // The clock moves past the old fixed expiry between preview and apply;
+      // the round's one window is still in the future and both bodies carry
+      // the same value.
+      now = Date.parse('2027-01-01T00:01:05Z')
+      const beforeApply = postedBodies.length
+      fireEvent.click(applyButton())
+      await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
+      expect(asked).toContain('/review/apply')
+      const applyBodies = postedBodies.slice(beforeApply).filter((body) => 'window_end' in body)
+      expect(applyBodies.length).toBeGreaterThan(0)
+      for (const body of applyBodies) {
+        expect(body['window_end']).toBe(windowEnd)
+        expect(Date.parse(String(body['window_end']))).toBeGreaterThan(now)
+      }
+    } finally {
+      clock.mockRestore()
     }
   })
 
