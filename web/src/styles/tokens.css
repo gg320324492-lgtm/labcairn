@@ -341,6 +341,99 @@
     'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
     'Hiragino Sans GB', 'Noto Sans CJK SC', system-ui, sans-serif;
   --skills-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* --- The export delivery page --------------------------------------
+   *
+   * The visual design's palette for the delivery export screen, read off
+   * the approved handoff (A + C fusion). These roles are scoped to that
+   * screen by `delivery-export.css`; the rest of the product keeps the
+   * frame tokens above. The dark values are stated twice below, as the
+   * theme test requires.
+   */
+  --delivery-export-bg: #f4f6fc;
+  --delivery-export-header: #ffffff;
+  --delivery-export-sidebar: #fafbff;
+  --delivery-export-surface: #ffffff;
+  --delivery-export-raised: #f3f5fc;
+  --delivery-export-line: #d5dcef;
+  --delivery-export-line-soft: #e3e8f4;
+  --delivery-export-text: #182640;
+  --delivery-export-muted: #495976;
+  --delivery-export-faint: #526381;
+  --delivery-export-accent: #494cb2;
+  --delivery-export-primary: #4d49be;
+  --delivery-export-on-primary: #ffffff;
+  --delivery-export-focus: #5048c8;
+  --delivery-export-selected: #e8eaff;
+  --delivery-export-ok: #116246;
+  --delivery-export-ok-bg: #e8f8ef;
+  --delivery-export-ok-line: #a1d7bf;
+  --delivery-export-amber: #81430b;
+  --delivery-export-amber-bg: #fff3df;
+  --delivery-export-amber-line: #e9c390;
+  --delivery-export-danger: #982c45;
+  --delivery-export-danger-bg: #fff0f3;
+  --delivery-export-danger-line: #edbcc8;
+  --delivery-export-chip: #edf1fc;
+  --delivery-export-notice: #ffffff;
+  --delivery-export-shadow: 0 12px 28px #23376a16;
+  --delivery-export-file-marked-color: #284da0;
+  --delivery-export-file-marked-bg: #e6eeff;
+  --delivery-export-file-marked-line: #c3d3f3;
+  --delivery-export-file-clean-color: #13644f;
+  --delivery-export-file-clean-bg: #e1f5ec;
+  --delivery-export-file-clean-line: #b8dacd;
+  --delivery-export-file-response-color: #6d439d;
+  --delivery-export-file-response-bg: #f1e8ff;
+  --delivery-export-file-response-line: #d9c7ef;
+  --delivery-export-file-report-color: #814c10;
+  --delivery-export-file-report-bg: #fff0d6;
+  --delivery-export-file-report-line: #edd5aa;
+
+  /* The export screen's own type, spacing and font roles. */
+  --delivery-export-font:
+    'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  --delivery-export-mono: Consolas, 'Courier New', monospace;
+  --delivery-export-text-13: 13px;
+  --delivery-export-text-14: 14px;
+  --delivery-export-text-15: 15px;
+  --delivery-export-text-17: 17px;
+  --delivery-export-text-18: 18px;
+  --delivery-export-text-21: 21px;
+  --delivery-export-text-23: 23px;
+  --delivery-export-text-25: 25px;
+  --delivery-export-text-28: 28px;
+  --delivery-export-text-32: 32px;
+  --delivery-export-text-result: clamp(23px, 2vw, 28px);
+  --delivery-export-space-1: 1px;
+  --delivery-export-space-2: 2px;
+  --delivery-export-space-3: 3px;
+  --delivery-export-space-4: 4px;
+  --delivery-export-space-5: 5px;
+  --delivery-export-space-6: 6px;
+  --delivery-export-space-7: 7px;
+  --delivery-export-space-8: 8px;
+  --delivery-export-space-9: 9px;
+  --delivery-export-space-10: 10px;
+  --delivery-export-space-11: 11px;
+  --delivery-export-space-12: 12px;
+  --delivery-export-space-13: 13px;
+  --delivery-export-space-14: 14px;
+  --delivery-export-space-15: 15px;
+  --delivery-export-space-16: 16px;
+  --delivery-export-space-17: 17px;
+  --delivery-export-space-18: 18px;
+  --delivery-export-space-19: 19px;
+  --delivery-export-space-20: 20px;
+  --delivery-export-space-22: 22px;
+  --delivery-export-space-25: 25px;
+  --delivery-export-space-23: 23px;
+  --delivery-export-space-24: 24px;
+  --delivery-export-space-32: 32px;
+  --delivery-export-space-44: 44px;
+  --delivery-export-space-68: 68px;
+  --delivery-export-space-102: 102px;
+  --delivery-export-space-126: 126px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -424,6 +517,46 @@
     --accounts-shadow-card: 0 1px 2px rgb(0 0 0 / 45%), 0 1px 1px rgb(0 0 0 / 30%);
     --accounts-shadow-popover: 0 12px 32px -10px rgb(0 0 0 / 60%), 0 2px 6px -1px rgb(0 0 0 / 45%);
     --accounts-shadow-sheet: 0 28px 60px -16px rgb(0 0 0 / 75%), 0 6px 16px -4px rgb(0 0 0 / 55%);
+
+    --delivery-export-bg: #0b1020;
+    --delivery-export-header: #0c1120;
+    --delivery-export-sidebar: #0d1324;
+    --delivery-export-surface: #111a2e;
+    --delivery-export-raised: #17223a;
+    --delivery-export-line: #293653;
+    --delivery-export-line-soft: #202c46;
+    --delivery-export-text: #f1f4fc;
+    --delivery-export-muted: #a9b6cf;
+    --delivery-export-faint: #94a4c2;
+    --delivery-export-accent: #a9afff;
+    --delivery-export-primary: #a9a8ff;
+    --delivery-export-on-primary: #171547;
+    --delivery-export-focus: #b7b3ff;
+    --delivery-export-selected: #202955;
+    --delivery-export-ok: #81edc2;
+    --delivery-export-ok-bg: #132a2b;
+    --delivery-export-ok-line: #2b544c;
+    --delivery-export-amber: #ffcc82;
+    --delivery-export-amber-bg: #302519;
+    --delivery-export-amber-line: #60482d;
+    --delivery-export-danger: #ffacb6;
+    --delivery-export-danger-bg: #2c1f30;
+    --delivery-export-danger-line: #63404f;
+    --delivery-export-chip: #1b2742;
+    --delivery-export-notice: #1b2440;
+    --delivery-export-shadow: 0 14px 32px #0408144d;
+    --delivery-export-file-marked-color: #aecaff;
+    --delivery-export-file-marked-bg: #1a2a53;
+    --delivery-export-file-marked-line: #364771;
+    --delivery-export-file-clean-color: #83e6c1;
+    --delivery-export-file-clean-bg: #14362f;
+    --delivery-export-file-clean-line: #2a5147;
+    --delivery-export-file-response-color: #d9bdff;
+    --delivery-export-file-response-bg: #30244e;
+    --delivery-export-file-response-line: #4b3b68;
+    --delivery-export-file-report-color: #fbd18e;
+    --delivery-export-file-report-bg: #3b2e22;
+    --delivery-export-file-report-line: #574535;
   }
 }
 
@@ -518,6 +651,46 @@
   --accounts-shadow-card: 0 1px 2px rgb(0 0 0 / 45%), 0 1px 1px rgb(0 0 0 / 30%);
   --accounts-shadow-popover: 0 12px 32px -10px rgb(0 0 0 / 60%), 0 2px 6px -1px rgb(0 0 0 / 45%);
   --accounts-shadow-sheet: 0 28px 60px -16px rgb(0 0 0 / 75%), 0 6px 16px -4px rgb(0 0 0 / 55%);
+
+  --delivery-export-bg: #0b1020;
+  --delivery-export-header: #0c1120;
+  --delivery-export-sidebar: #0d1324;
+  --delivery-export-surface: #111a2e;
+  --delivery-export-raised: #17223a;
+  --delivery-export-line: #293653;
+  --delivery-export-line-soft: #202c46;
+  --delivery-export-text: #f1f4fc;
+  --delivery-export-muted: #a9b6cf;
+  --delivery-export-faint: #94a4c2;
+  --delivery-export-accent: #a9afff;
+  --delivery-export-primary: #a9a8ff;
+  --delivery-export-on-primary: #171547;
+  --delivery-export-focus: #b7b3ff;
+  --delivery-export-selected: #202955;
+  --delivery-export-ok: #81edc2;
+  --delivery-export-ok-bg: #132a2b;
+  --delivery-export-ok-line: #2b544c;
+  --delivery-export-amber: #ffcc82;
+  --delivery-export-amber-bg: #302519;
+  --delivery-export-amber-line: #60482d;
+  --delivery-export-danger: #ffacb6;
+  --delivery-export-danger-bg: #2c1f30;
+  --delivery-export-danger-line: #63404f;
+  --delivery-export-chip: #1b2742;
+  --delivery-export-notice: #1b2440;
+  --delivery-export-shadow: 0 14px 32px #0408144d;
+  --delivery-export-file-marked-color: #aecaff;
+  --delivery-export-file-marked-bg: #1a2a53;
+  --delivery-export-file-marked-line: #364771;
+  --delivery-export-file-clean-color: #83e6c1;
+  --delivery-export-file-clean-bg: #14362f;
+  --delivery-export-file-clean-line: #2a5147;
+  --delivery-export-file-response-color: #d9bdff;
+  --delivery-export-file-response-bg: #30244e;
+  --delivery-export-file-response-line: #4b3b68;
+  --delivery-export-file-report-color: #fbd18e;
+  --delivery-export-file-report-bg: #3b2e22;
+  --delivery-export-file-report-line: #574535;
 }
 
 /* The browser's own widgets — a select's list, a scrollbar — follow the

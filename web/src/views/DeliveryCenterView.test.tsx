@@ -33,6 +33,7 @@ let roundsAnswer: unknown = null
 /** Whether the round list read fails outright (503). */
 let roundsFail = false
 let applyStatus = 200
+let deliverablesStatus = 200
 let qualityStatus = 200
 let cancelStatus = 200
 let cancelAnswer: unknown = {
@@ -198,6 +199,7 @@ beforeEach(() => {
   ]
   roundsFail = false
   applyStatus = 200
+  deliverablesStatus = 200
   qualityStatus = 200
   cancelStatus = 200
   cancelAnswer = {
@@ -253,7 +255,12 @@ beforeEach(() => {
         return jsonResponse(previewStatus, previewAnswer)
       }
       if (url.startsWith('/review/deliverables')) {
-        return jsonResponse(200, deliverablesAnswer)
+        return jsonResponse(
+          deliverablesStatus,
+          deliverablesStatus === 200
+            ? deliverablesAnswer
+            : { reason: 'service_unavailable', message: 'the deliverables route did not answer' },
+        )
       }
       if (url.startsWith('/review/quality')) {
         return jsonResponse(qualityStatus, qualityAnswer)
@@ -394,14 +401,15 @@ describe('the delivery centre', () => {
     expect(
       screen.getByText('ver-applied-05', { selector: '[data-output-version]' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: TEXT.apply.heroAppliedTitle })).toBeInTheDocument()
 
     // The four deliverables appear once the round is bound, addressed by the
     // dossier the apply named.
+    const exportPanel = screen.getByRole('region', { name: TEXT.apply.deliverables })
     await waitFor(() => {
-      expect(screen.getByRole('region', { name: TEXT.apply.deliverables })).toHaveTextContent(
-        'deliverables/binding-sample-marked.docx',
-      )
+      expect(exportPanel.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
     })
+    expect(within(exportPanel).getByText(TEXT.apply.bytes(47))).toBeInTheDocument()
     expect(
       asked.some((url) => url.startsWith('/review/deliverables') && url.includes('dossier-1')),
     ).toBe(true)
@@ -425,15 +433,18 @@ describe('the delivery centre', () => {
     // the applied screen instead of the apply button again.
     await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
     expect(screen.queryByRole('button', { name: TEXT.apply.apply })).toBeNull()
-    expect(screen.getByRole('button', { name: TEXT.apply.applied })).toBeDisabled()
-    expect(screen.getByRole('status')).toHaveTextContent('ver-applied-05')
+    expect(screen.queryByRole('button', { name: TEXT.apply.applied })).toBeNull()
+    expect(screen.getByRole('heading', { name: TEXT.apply.heroAppliedTitle })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: TEXT.apply.exportTitle })).toHaveTextContent(
+      'ver-applied-05',
+    )
     expect(asked.some((url) => url.startsWith('/review/apply'))).toBe(false)
 
     // The deliverables and checks are read from the dossier the round read
     // named, so the applied screen shows the files that round bound.
     const deliverables = await screen.findByRole('region', { name: TEXT.apply.deliverables })
     await waitFor(() => {
-      expect(deliverables).toHaveTextContent('deliverables/binding-sample-marked.docx')
+      expect(deliverables.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
     })
     expect(
       asked.some((url) => url.startsWith('/review/deliverables') && url.includes('dossier-1')),
@@ -474,41 +485,62 @@ describe('the delivery centre', () => {
     fireEvent.click(applyButton())
     await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
 
-    // **The closed round is not called applied.** Its state is neutral, it
-    // says zero edits were written, keeps the handover visible, and offers
-    // the way back to the review desk.
+    // **The closed round is not called applied.** Its result names the
+    // handover, keeps the original draft, and offers the way back to review.
     expect(screen.queryByRole('button', { name: TEXT.apply.applied })).toBeNull()
-    expect(screen.getByRole('button', { name: TEXT.apply.notWritten })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: TEXT.apply.notWritten })).toBeNull()
+    const page = screen.getByRole('region', { name: TEXT.apply.exportTitle })
+    expect(screen.getByRole('heading', { name: TEXT.apply.heroZeroTitle })).toBeInTheDocument()
+    expect(page).toHaveTextContent(TEXT.apply.heroZeroBody(1))
+    expect(page).toHaveTextContent(TEXT.apply.resultZeroMeta(1))
+    expect(page).toHaveTextContent(TEXT.apply.exportLeadOriginal)
+    expect(page).toHaveTextContent(TEXT.apply.zeroChip)
     expect(screen.getByRole('button', { name: TEXT.apply.backToReview })).toBeInTheDocument()
-    expect(document.querySelector('.apply-screen__sentence')).toHaveTextContent(TEXT.apply.noWrites)
-    expect(document.querySelector('.apply-screen__sentence')).toHaveTextContent(
-      TEXT.apply.left(1, 0, 0, 1, true),
-    )
-    const closedPanel = screen.getByRole('region', { name: TEXT.apply.notWritten })
-    expect(closedPanel).toHaveAttribute('data-written', 'false')
-    expect(within(closedPanel).getByText(TEXT.apply.byteIdentical)).toBeInTheDocument()
-    const closedHandovers = within(closedPanel).getByRole('region', {
-      name: TEXT.apply.handovers,
-    })
-    expect(closedHandovers).toHaveTextContent(TEXT.apply.handoversClosed(1))
-    expect(closedHandovers).toHaveTextContent('package_outside_support_matrix')
-    expect(closedHandovers).toHaveTextContent(
-      TEXT.apply.handoverReasons.package_outside_support_matrix,
-    )
-    expect(within(closedHandovers).getByText(TEXT.apply.handoverTechnical)).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: TEXT.apply.deliverables })).toHaveTextContent(
-      TEXT.apply.hasProducedNoWrites,
-    )
+    expect(screen.getByText(TEXT.apply.byteIdentical)).toBeInTheDocument()
 
-    // **The quality panel is not all green**: edit_delivery fails and names
-    // the seam's own reason for the handed-over edit.
+    const deliverables = screen.getByRole('region', { name: TEXT.apply.deliverables })
+    expect(deliverables).toHaveTextContent(TEXT.apply.deliverablesSubOriginal)
+    expect(deliverables).toHaveTextContent(TEXT.apply.zeroUses.marked)
+    expect(deliverables).toHaveTextContent(TEXT.apply.zeroUses.clean)
+    expect(deliverables.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
+    for (const card of deliverables.querySelectorAll('[data-deliverable-kind]')) {
+      expect(within(card as HTMLElement).getByText(TEXT.apply.zeroChip)).toBeInTheDocument()
+    }
+
+    // The handover keeps its reason in plain words; the service's raw code
+    // and sentence wait behind the folded technical detail.
+    const manual = screen.getByRole('region', { name: TEXT.apply.manualTitle(1) })
+    expect(within(manual).getByText(TEXT.apply.opinion('fb-custom-xml'))).toBeInTheDocument()
+    expect(manual).toHaveTextContent(TEXT.apply.manualChip)
+    expect(manual).toHaveTextContent(TEXT.apply.handoverReasons.package_outside_support_matrix)
+    const manualDetails = manual.querySelector('details')
+    expect(manualDetails).not.toHaveAttribute('open')
+    expect(manualDetails).toHaveTextContent('package_outside_support_matrix')
+    expect(manualDetails).toHaveTextContent(ZERO_EDIT_HANDOVER.handover)
+
+    // **The quality bar is not all green**: edit_delivery fails, and its
+    // folded card names the seam's own reason for the handed-over edit.
     const quality = await screen.findByRole('region', { name: TEXT.apply.quality })
-    await within(quality).findByText(TEXT.apply.qualityChecks.edit_delivery)
+    await waitFor(() => {
+      expect(quality).toHaveTextContent(TEXT.apply.qualityFailedTitle(6, 7, 1))
+    })
+    expect(quality).toHaveTextContent(TEXT.apply.qualityFailedChip(6, 7, 1))
+    const toggle = quality.querySelector('.delivery-export__quality-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle as Element)
     const deliveryCheck = quality.querySelector('[data-check="edit_delivery"]')
+    expect(deliveryCheck).not.toBeNull()
     expect(deliveryCheck).toHaveAttribute('data-passed', 'false')
-    expect(deliveryCheck).toHaveTextContent('package_outside_support_matrix')
-    expect(within(quality).getAllByText(TEXT.apply.checkFailed)).toHaveLength(1)
-    expect(within(quality).getAllByText(TEXT.apply.checkPassed)).toHaveLength(6)
+    expect(deliveryCheck).toHaveTextContent(TEXT.apply.qualityChecks.edit_delivery)
+    expect(deliveryCheck).toHaveTextContent(TEXT.apply.checkFailed)
+    expect(deliveryCheck).toHaveTextContent('fb-custom-xml')
+    expect(deliveryCheck).toHaveTextContent(
+      TEXT.apply.failureSummary(1, TEXT.apply.failureReasons.package_outside_support_matrix),
+    )
+    const qualityDetails = deliveryCheck?.querySelector('details')
+    expect(qualityDetails).not.toHaveAttribute('open')
+    expect(qualityDetails).toHaveTextContent(ZERO_EDIT_HANDOVER.detail)
+    expect(qualityDetails).toHaveTextContent(ZERO_EDIT_HANDOVER.handover)
   })
 
   it('restores a zero-edit handover round after a reload without claiming it was applied', async () => {
@@ -531,15 +563,20 @@ describe('the delivery centre', () => {
     await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
     await screen.findByText(TEXT.apply.byteIdentical)
     expect(screen.queryByRole('button', { name: TEXT.apply.applied })).toBeNull()
-    expect(screen.getByRole('button', { name: TEXT.apply.notWritten })).toBeDisabled()
-    expect(document.querySelector('.apply-screen__sentence')).toHaveTextContent(TEXT.apply.noWrites)
+    expect(screen.queryByRole('button', { name: TEXT.apply.notWritten })).toBeNull()
+    const page = screen.getByRole('region', { name: TEXT.apply.exportTitle })
+    expect(screen.getByRole('heading', { name: TEXT.apply.heroZeroTitle })).toBeInTheDocument()
+    expect(page).toHaveTextContent(TEXT.apply.resultZeroMeta(1))
+    expect(page).toHaveTextContent(TEXT.apply.heroZeroBody(1))
     expect(asked.some((url) => url.startsWith('/review/apply'))).toBe(false)
 
-    const closedPanel = screen.getByRole('region', { name: TEXT.apply.notWritten })
-    expect(closedPanel).toHaveAttribute('data-written', 'false')
-    const handovers = within(closedPanel).getByRole('region', { name: TEXT.apply.handovers })
-    expect(handovers).toHaveTextContent('package_outside_support_matrix')
-    expect(handovers).toHaveTextContent(TEXT.apply.handoverReasons.package_outside_support_matrix)
+    const manual = screen.getByRole('region', { name: TEXT.apply.manualTitle(1) })
+    expect(manual).toHaveTextContent('package_outside_support_matrix')
+    expect(manual).toHaveTextContent(TEXT.apply.handoverReasons.package_outside_support_matrix)
+    const deliverables = await screen.findByRole('region', { name: TEXT.apply.deliverables })
+    await waitFor(() => {
+      expect(deliverables.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
+    })
   })
 
   it('shows the service refusal when the apply is declined', async () => {
@@ -772,9 +809,19 @@ describe('the delivery centre', () => {
     render(<Centre />)
     await applyTheRound()
 
-    const panel = screen.getByRole('region', { name: TEXT.apply.deliverables })
-    expect(panel).toHaveTextContent(TEXT.apply.hasProduced)
+    const panel = await screen.findByRole('region', { name: TEXT.apply.deliverables })
+    await waitFor(() => {
+      expect(panel.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
+    })
+    expect(panel).toHaveTextContent(TEXT.apply.deliverablesSubApplied)
+    expect(panel).not.toHaveTextContent(TEXT.apply.toGenerate)
     expect(panel).not.toHaveTextContent(TEXT.apply.willProduce)
+    for (const kind of ['marked', 'clean', 'response_table', 'quality_report'] as const) {
+      const name = TEXT.apply.kinds[kind].name
+      expect(
+        within(panel).getByRole('button', { name: `${TEXT.apply.export}${name}` }),
+      ).toBeInTheDocument()
+    }
   })
 
   it('draws no count of zero and empties the change column instead', async () => {
@@ -1003,7 +1050,8 @@ describe('the delivery centre', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(screen.queryByText(CANCEL_ACCEPTED)).toBeNull()
-    expect(screen.getByRole('button', { name: TEXT.apply.applied })).toBeDisabled()
+    expect(screen.getByRole('heading', { name: TEXT.apply.heroAppliedTitle })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TEXT.apply.cancel })).toBeNull()
   })
 
   it('shows a cancelled round as cancelled, not failed', async () => {
@@ -1076,22 +1124,44 @@ describe('the delivery centre', () => {
 })
 
 describe('the four deliverables', () => {
-  it('draw all four kinds with their paths, sizes and digests', async () => {
+  it('draw all four kinds with their names, sizes and filenames', async () => {
     render(<Centre />)
 
     await applyTheRound()
     const exportPanel = await screen.findByRole('region', { name: TEXT.apply.deliverables })
+    await waitFor(() => {
+      expect(exportPanel.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
+    })
 
-    for (const kind of ['marked', 'clean', 'response_table', 'quality_report']) {
-      const row = exportPanel.querySelector(`[data-deliverable-kind="${kind}"]`)
-      expect(row).not.toBeNull()
-      expect(row?.className).not.toContain('apply-screen__deliverable--missing')
+    const expected = [
+      { kind: 'marked', size: 47, format: 'DOCX', file: 'marked-ver-applied-05.docx' },
+      { kind: 'clean', size: 46, format: 'DOCX', file: 'clean-ver-applied-05.docx' },
+      {
+        kind: 'response_table',
+        size: 67,
+        format: 'MD',
+        file: 'response_table-ver-applied-05.md',
+      },
+      {
+        kind: 'quality_report',
+        size: 71,
+        format: 'MD',
+        file: 'quality_report-ver-applied-05.md',
+      },
+    ] as const
+    for (const item of expected) {
+      const card = exportPanel.querySelector<HTMLElement>(`[data-deliverable-kind="${item.kind}"]`)
+      expect(card).not.toBeNull()
+      if (card === null) throw new Error(`missing ${item.kind} card`)
+      const name = TEXT.apply.kinds[item.kind].name
+      expect(card).toHaveAccessibleName(name)
+      expect(card).toHaveTextContent(name)
+      expect(card).toHaveTextContent(TEXT.apply.bytes(item.size))
+      expect(within(card).getByText(item.format)).toHaveAttribute('title', item.file)
+      expect(
+        within(card).getByRole('button', { name: `${TEXT.apply.export}${name}` }),
+      ).toBeInTheDocument()
     }
-    expect(
-      within(exportPanel).getByText('deliverables/binding-sample-marked.docx'),
-    ).toBeInTheDocument()
-    expect(within(exportPanel).getByText('deliverables/response-table.md')).toBeInTheDocument()
-    expect(within(exportPanel).getAllByText(/字节 · sha256/)).toHaveLength(4)
   })
 
   it('export by decoding the wire bytes and handing them to the browser', async () => {
@@ -1127,7 +1197,12 @@ describe('the four deliverables', () => {
     document.body.removeChild = <T extends Node>(node: T): T => realRemove(node)
 
     try {
-      fireEvent.click(within(exportPanel).getAllByRole('button', { name: TEXT.apply.export })[0]!)
+      const marked = exportPanel.querySelector('[data-deliverable-kind="marked"]') as HTMLElement
+      fireEvent.click(
+        within(marked).getByRole('button', {
+          name: `${TEXT.apply.export}${TEXT.apply.kinds.marked.name}`,
+        }),
+      )
 
       // The download is the wire's base64, decoded, named by the service's
       // own filename with the round's output version and the DOCX extension.
@@ -1136,8 +1211,14 @@ describe('the four deliverables', () => {
       expect(anchors[0]?.href).toContain('blob:fixture')
       expect(revoked).toEqual(['blob:fixture'])
       expect(
-        within(exportPanel).getAllByRole('button', { name: TEXT.apply.exportAgain })[0],
+        within(marked).getByRole('button', {
+          name: `${TEXT.apply.exportAgain}${TEXT.apply.kinds.marked.name}`,
+        }),
       ).toBeInTheDocument()
+      expect(within(marked).getByText(TEXT.apply.exported)).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        TEXT.apply.exportedToast(TEXT.apply.kinds.marked.name),
+      )
     } finally {
       URL.createObjectURL = (blob: Blob): string => URL.createObjectURL(blob)
       URL.revokeObjectURL = (url: string): void => URL.revokeObjectURL(url)
@@ -1176,49 +1257,89 @@ describe('the quality report', () => {
     await applyTheRound()
 
     const panel = await screen.findByRole('region', { name: TEXT.apply.quality })
-    // One <li> per check, plus the failing check's fact rows. The check
-    // rows carry their names; the fact rows are nested inside them.
-    const checks = within(panel)
-      .getAllByRole('listitem')
-      .filter((row) => row.getAttribute('data-check') !== null)
-    expect(checks).toHaveLength(7)
-    // The checks are the service's seven, drawn with their own names.
-    const names = checks.map((check) => check.getAttribute('data-check'))
-    expect(names).toEqual([
-      'opinion_coverage',
-      'suggestion_correspondence',
-      'edit_scope',
-      'evidence_complete',
-      'response_table_consistency',
-      'report_binding',
-      'edit_delivery',
-    ])
-    // The visible names are the interface's Chinese labels, while the raw
-    // service key stays on the row for tests and the audit trail.
-    for (const check of checks) {
-      const key = check.getAttribute('data-check') as keyof typeof TEXT.apply.qualityChecks
-      expect(within(check).getByText(TEXT.apply.qualityChecks[key])).toBeInTheDocument()
-      expect(within(check).queryByText(key)).toBeNull()
-    }
-    // The failing check is marked as failing, twice over: the structured
-    // flag and the text a person reads.
-    const failed = within(panel).getAllByText(TEXT.apply.checkFailed)
-    expect(failed).toHaveLength(1)
-    const failingRow = checks[2] as HTMLElement
-    expect(failingRow.getAttribute('data-passed')).toBe('false')
+    await waitFor(() => {
+      expect(panel).toHaveTextContent(TEXT.apply.qualityFailedTitle(6, 7, 1))
+    })
+    expect(panel).toHaveTextContent(TEXT.apply.qualityFailedChip(6, 7, 1))
+    // The failed round opens its failure card by default, while the service's
+    // long technical wording stays folded.
+    const toggle = panel.querySelector('.delivery-export__quality-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      asked.some((url) => url.startsWith('/review/quality') && url.includes('dossier-1')),
+    ).toBe(true)
+    // Only the failed check is drawn as a failure card; the passing checks
+    // are counted in the bar, not listed one by one.
+    expect(panel.querySelectorAll('[data-check]')).toHaveLength(1)
+    const failingRow = panel.querySelector('[data-check="edit_scope"]')
+    expect(failingRow).not.toBeNull()
+    expect(failingRow).toHaveAttribute('data-passed', 'false')
+    expect(failingRow).toHaveTextContent(TEXT.apply.qualityChecks.edit_scope)
+    expect(failingRow).toHaveTextContent(TEXT.apply.checkFailed)
     // The failing check names its facts — the opinion, the paragraph, and
     // the two sides of the mismatch — so the operator can act on it.
+    expect(failingRow).toHaveTextContent(/An edit landed outside the paragraphs/)
+    expect(failingRow).toHaveTextContent(TEXT.apply.opinion('fb-method'))
+    expect(failingRow).toHaveTextContent(TEXT.apply.paragraph(9))
+    expect(failingRow).toHaveTextContent(TEXT.apply.expected('4'))
+    expect(failingRow).toHaveTextContent(TEXT.apply.actual('9'))
+    const failingDetails = failingRow?.querySelector('details')
+    expect(failingDetails).not.toHaveAttribute('open')
+    expect(failingDetails).toHaveTextContent(
+      'An edit landed outside the paragraphs the round anchored: the anchor names ¶4, the edit sits at ¶9.',
+    )
+  })
+
+  it('draws the read failure when both post-apply reads fail, and retries', async () => {
+    deliverablesStatus = 503
+    qualityStatus = 503
+    qualityAnswer = {
+      reason: 'service_unavailable',
+      message: 'the quality route did not answer',
+    }
+    render(<Centre />)
+    await measured()
+    fireEvent.click(applyButton())
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(TEXT.apply.exportReadFailedTitle)
+    expect(alert).toHaveTextContent(TEXT.apply.exportReadFailedBody)
+    expect(screen.queryByRole('region', { name: TEXT.apply.deliverables })).toBeNull()
+
+    deliverablesStatus = 200
+    qualityStatus = 200
+    qualityAnswer = QUALITY_REPORT_FIXTURE
+    fireEvent.click(within(alert).getByRole('button', { name: TEXT.apply.retry }))
+
+    const deliverables = await screen.findByRole('region', { name: TEXT.apply.deliverables })
+    await waitFor(() => {
+      expect(deliverables.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(await screen.findByRole('status')).toHaveTextContent(TEXT.apply.retryDone)
+    expect(screen.getByRole('note')).toHaveAttribute('data-tone', 'live')
+    expect(asked.filter((url) => url.startsWith('/review/quality')).length).toBeGreaterThanOrEqual(
+      2,
+    )
     expect(
-      within(failingRow).getByText(/An edit landed outside the paragraphs/),
-    ).toBeInTheDocument()
-    expect(within(failingRow).getByText(/意见 fb-method/)).toBeInTheDocument()
-    expect(within(failingRow).getByText(/第 9 段/)).toBeInTheDocument()
-    expect(within(failingRow).getByText(/应为 4/)).toBeInTheDocument()
-    expect(within(failingRow).getByText(/实际为 9/)).toBeInTheDocument()
-    // The passing checks carry no facts, and the panel draws none.
-    const passingRow = checks[0] as HTMLElement
-    expect(passingRow.getAttribute('data-passed')).toBe('true')
-    expect(within(passingRow).queryAllByRole('listitem')).toHaveLength(0)
+      asked.filter((url) => url.startsWith('/review/deliverables')).length,
+    ).toBeGreaterThanOrEqual(2)
+  })
+
+  it('keeps the labelled sample deliverables when only the deliverables read fails', async () => {
+    deliverablesStatus = 503
+    render(<Centre />)
+    await measured()
+    fireEvent.click(applyButton())
+    await screen.findByText('ver-applied-05', { selector: '[data-output-version]' })
+
+    const deliverables = await screen.findByRole('region', { name: TEXT.apply.deliverables })
+    await waitFor(() => {
+      expect(deliverables.querySelectorAll('[data-deliverable-kind]')).toHaveLength(4)
+    })
+    expect(screen.queryByText(TEXT.apply.exportReadFailedTitle)).toBeNull()
+    expect(screen.getByRole('note')).toHaveAttribute('data-tone', 'sample')
+    expect(screen.getByRole('note')).toHaveTextContent(/样例数据/)
   })
 
   it('shows the service refusal when the report does not land', async () => {

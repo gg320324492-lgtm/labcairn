@@ -57,6 +57,8 @@ import {
   readQuality,
 } from './deliveryCenterClient'
 import type { ApplyRound } from './deliveryCenterClient'
+import { DeliveryExportView } from './DeliveryExportView'
+import type { DeliveryExportQualityState, DeliveryExportSourceNote } from './DeliveryExportView'
 import { fixturePreview } from './deliveryFixture'
 import { applyWindowEnd, FIXTURE_APPLY_ROUND } from './deliveryRound'
 import { RoundReadEmpty, RoundReadFailure, RoundReadPending } from './RoundReadFailure'
@@ -392,6 +394,53 @@ function DeliverableRow({
  * and hides the one that was. The rule for which line stands is the client's
  * own, unchanged; the strip only draws it.
  */
+function sourceNoteFor({
+  previewFromService,
+  deliverablesFromService,
+  previewRefused,
+  round,
+  roundFromService,
+}: {
+  readonly previewFromService: boolean
+  readonly deliverablesFromService: boolean | null
+  readonly previewRefused: boolean
+  readonly round: ApplyRound
+  readonly roundFromService: boolean
+}): DeliveryExportSourceNote {
+  if (previewRefused) {
+    return {
+      tone: 'refused',
+      text: TEXT.apply.dataSource.refused(
+        round.projectId,
+        round.inputVersionId,
+        FIXTURE_APPLY_ROUND.projectId,
+        FIXTURE_APPLY_ROUND.inputVersionId,
+      ),
+    }
+  }
+  if (previewFromService && deliverablesFromService !== false) {
+    return {
+      tone: 'live',
+      text: TEXT.apply.dataSource.live(round.projectId, round.inputVersionId),
+    }
+  }
+  if (roundFromService) {
+    return {
+      tone: 'sample',
+      text: TEXT.apply.dataSource.namedButSample(
+        round.projectId,
+        round.inputVersionId,
+        FIXTURE_APPLY_ROUND.projectId,
+        FIXTURE_APPLY_ROUND.inputVersionId,
+      ),
+    }
+  }
+  return {
+    tone: 'sample',
+    text: TEXT.apply.dataSource.sample(round.projectId, round.inputVersionId),
+  }
+}
+
 function SourceStrip({
   previewFromService,
   deliverablesFromService,
@@ -405,49 +454,33 @@ function SourceStrip({
   readonly round: ApplyRound
   readonly roundFromService: boolean
 }): JSX.Element {
-  let tone: 'refused' | 'live' | 'sample' = 'sample'
-  let text: string
-  if (previewRefused) {
-    tone = 'refused'
-    text = TEXT.apply.dataSource.refused(
-      round.projectId,
-      round.inputVersionId,
-      FIXTURE_APPLY_ROUND.projectId,
-      FIXTURE_APPLY_ROUND.inputVersionId,
-    )
-  } else if (previewFromService && deliverablesFromService !== false) {
-    tone = 'live'
-    text = TEXT.apply.dataSource.live(round.projectId, round.inputVersionId)
-  } else if (roundFromService) {
-    text = TEXT.apply.dataSource.namedButSample(
-      round.projectId,
-      round.inputVersionId,
-      FIXTURE_APPLY_ROUND.projectId,
-      FIXTURE_APPLY_ROUND.inputVersionId,
-    )
-  } else {
-    text = TEXT.apply.dataSource.sample(round.projectId, round.inputVersionId)
-  }
+  const note = sourceNoteFor({
+    previewFromService,
+    deliverablesFromService,
+    previewRefused,
+    round,
+    roundFromService,
+  })
   // The design's lead is the word before the colon, set in the strong ink;
   // the sentence after it keeps the body ink. A refusal names itself in the
   // sentence, so it keeps one voice.
-  const colon = text.indexOf('：')
-  const lead = colon === -1 ? null : text.slice(0, colon)
+  const colon = note.text.indexOf('：')
+  const lead = colon === -1 ? null : note.text.slice(0, colon)
   return (
     <section
       className="apply-screen__source"
-      data-tone={tone}
+      data-tone={note.tone}
       role="note"
       aria-label={TEXT.apply.label}
     >
       <Icon name="database" />
       <p className="apply-screen__source-text">
         {lead === null ? (
-          text
+          note.text
         ) : (
           <>
             <strong className="apply-screen__source-lead">{lead}</strong>
-            {text.slice(colon + 1)}
+            {note.text.slice(colon + 1)}
           </>
         )}
       </p>
@@ -568,7 +601,6 @@ export function DeliveryCenterView({
     | { readonly kind: 'done'; readonly report: RoundQualityReport }
     | { readonly kind: 'failed'; readonly message: string }
   >({ kind: 'idle' })
-  const [changesOpen, setChangesOpen] = useState(false)
   const current = reviewRound.current
 
   // **An applied round is the service's fact on a fresh mount too.** The
@@ -815,6 +847,17 @@ export function DeliveryCenterView({
     }
   }, [])
 
+  /** Read the closed round's post-apply data again after a failed read. */
+  const retryPostApplyRead = useCallback((): void => {
+    const dossierArtifactId =
+      shownOutcome?.dossierArtifactId ?? current?.appliedDossierArtifactId ?? null
+    if (dossierArtifactId === null) return
+    setExport(null)
+    setExportFromService(null)
+    setQuality({ kind: 'pending' })
+    readRound(dossierArtifactId)
+  }, [current?.appliedDossierArtifactId, readRound, shownOutcome])
+
   const measured = preview.kind === 'measured' ? preview.preview : null
   const needsEvidence = measured?.needs_evidence ?? 0
   const previewHandovers = measured?.handovers ?? []
@@ -826,9 +869,6 @@ export function DeliveryCenterView({
         ? TEXT.apply.left(0, 0, 0, handoverCount, applied)
         : ''
       : TEXT.apply.left(measured.pending, measured.rejected, needsEvidence, handoverCount, applied)
-  const zeroEdits = applied
-    ? shownOutcome !== null && shownOutcome.appliedCount === 0
-    : measured !== null && measured.applied === 0
   // **A zero-edit round is stated as a zero-edit round.** The drafts are the
   // original bytes when the seam wrote nothing, and saying so is the truthful
   // counterpart to the neutral state above.
@@ -853,8 +893,6 @@ export function DeliveryCenterView({
             : measured.applied === 0
               ? `${TEXT.apply.noWrites}${left}`
               : `${TEXT.apply.willWrite(measured.applied, measured.affected_paragraphs.length)}${left}`
-  const hasEdits = preview.kind === 'measured' && preview.preview.edits.length > 0
-  const folded = applied && !changesOpen && hasEdits
 
   if (reviewRound.failed) {
     return (
@@ -870,6 +908,49 @@ export function DeliveryCenterView({
   }
   if (reviewRound.round === null) {
     return <RoundReadEmpty label={TEXT.apply.label} />
+  }
+
+  if (applied) {
+    const appliedCount = shownOutcome?.appliedCount ?? current?.appliedCount ?? 0
+    const written = appliedCount > 0
+    const handoversForExport = shownOutcome?.handovers ?? current?.appliedHandovers ?? []
+    const outputVersionId = shownOutcome?.outputVersionId ?? current?.appliedOutputVersionId ?? null
+    const exportQuality: DeliveryExportQualityState = quality
+    const sourceNote = sourceNoteFor({
+      previewFromService: preview.kind === 'measured' && preview.fromService,
+      deliverablesFromService: exportFromService,
+      previewRefused: preview.kind === 'refused',
+      round,
+      roundFromService: reviewRound.roundFromService === true,
+    })
+    return (
+      <DeliveryExportView
+        key={outputVersionId ?? 'delivery-export'}
+        written={written}
+        outputVersionId={outputVersionId}
+        appliedCount={appliedCount}
+        paragraphs={measured?.affected_paragraphs ?? []}
+        handovers={handoversForExport}
+        deliverables={export_?.deliverables ?? []}
+        deliverablesLoaded={export_ !== null}
+        changes={measured?.edits ?? []}
+        opinions={reviewRound.opinions.opinions}
+        actions={reviewRound.actions}
+        quality={exportQuality}
+        byteIdentical={byteIdentical}
+        markedSha={measured?.marked_sha256 ?? null}
+        cleanSha={measured?.clean_sha256 ?? null}
+        sourceNote={sourceNote}
+        downloadingKind={downloadingKind}
+        downloadError={refusal === null ? null : refusalText(refusal)}
+        onOpenReview={onOpenReview}
+        onDownload={onDownload}
+        readError={
+          exportFromService === false && quality.kind === 'failed' ? quality.message : null
+        }
+        onRetryRead={retryPostApplyRead}
+      />
+    )
   }
 
   return (
@@ -906,33 +987,6 @@ export function DeliveryCenterView({
               >
                 {TEXT.apply.cancel}
               </button>
-            </>
-          ) : applied ? (
-            <>
-              <button
-                type="button"
-                className={cx(
-                  'apply-screen__primary',
-                  zeroEdits && 'apply-screen__primary--neutral',
-                )}
-                disabled
-                data-written={!zeroEdits}
-              >
-                {zeroEdits ? TEXT.apply.notWritten : TEXT.apply.applied}
-              </button>
-              {zeroEdits ? (
-                <button type="button" className="apply-screen__link" onClick={onOpenReview}>
-                  {TEXT.apply.backToReview}
-                </button>
-              ) : null}
-              {shownOutcome === null ? null : (
-                <code
-                  className="apply-screen__version"
-                  data-output-version={shownOutcome.outputVersionId}
-                >
-                  {shownOutcome.outputVersionId}
-                </code>
-              )}
             </>
           ) : (
             <button
@@ -988,43 +1042,16 @@ export function DeliveryCenterView({
           <section
             className="apply-screen__panel"
             role="region"
-            aria-label={
-              applied
-                ? zeroEdits
-                  ? TEXT.apply.notWritten
-                  : TEXT.apply.written
-                : TEXT.apply.preview
-            }
+            aria-label={TEXT.apply.preview}
             data-applied={preview.preview.applied}
             data-pending={preview.preview.pending}
             data-needs-evidence={preview.preview.needs_evidence ?? 0}
             data-rejected={preview.preview.rejected}
-            data-written={applied ? !zeroEdits : undefined}
           >
             <header className="apply-screen__panel-head">
-              <h2 className="apply-screen__panel-title">
-                {applied
-                  ? zeroEdits
-                    ? TEXT.apply.notWritten
-                    : TEXT.apply.written
-                  : TEXT.apply.preview}
-              </h2>
-              {applied && hasEdits ? (
-                <button
-                  type="button"
-                  className="apply-screen__link"
-                  aria-expanded={changesOpen}
-                  onClick={() => {
-                    setChangesOpen((open) => !open)
-                  }}
-                >
-                  {changesOpen ? TEXT.apply.hideChanges : TEXT.apply.showChanges}
-                </button>
-              ) : null}
+              <h2 className="apply-screen__panel-title">{TEXT.apply.preview}</h2>
             </header>
-            {/* After the apply the reader's next act is exporting, so the list
-                folds into its own head and stays one click away. */}
-            {folded ? null : preview.preview.edits.length === 0 ? (
+            {preview.preview.edits.length === 0 ? (
               <div
                 className="apply-screen__empty"
                 data-empty="true"
@@ -1049,29 +1076,24 @@ export function DeliveryCenterView({
                 ))}
               </ul>
             )}
-            {folded ? null : <HandoverPanel handovers={handovers} closed={applied} />}
-            {folded ? null : byteIdentical ? (
+            <HandoverPanel handovers={handovers} closed={false} />
+            {byteIdentical ? (
               <p className="apply-screen__identical" data-identical="true">
                 {TEXT.apply.byteIdentical}
               </p>
             ) : null}
-            {folded ? null : (
-              <>
-                {!applied &&
-                (preview.preview.pending > 0 ||
-                  (preview.preview.needs_evidence ?? 0) > 0 ||
-                  preview.preview.rejected > 0 ||
-                  handoverCount > 0) ? (
-                  <button type="button" className="apply-screen__link" onClick={onOpenReview}>
-                    {TEXT.apply.backToReview}
-                  </button>
-                ) : null}
-                <p className="apply-screen__digests">
-                  <code>{preview.preview.marked_sha256.slice(0, 12)}…</code> ·{' '}
-                  <code>{preview.preview.clean_sha256.slice(0, 12)}…</code>
-                </p>
-              </>
-            )}
+            {preview.preview.pending > 0 ||
+            (preview.preview.needs_evidence ?? 0) > 0 ||
+            preview.preview.rejected > 0 ||
+            handoverCount > 0 ? (
+              <button type="button" className="apply-screen__link" onClick={onOpenReview}>
+                {TEXT.apply.backToReview}
+              </button>
+            ) : null}
+            <p className="apply-screen__digests">
+              <code>{preview.preview.marked_sha256.slice(0, 12)}…</code> ·{' '}
+              <code>{preview.preview.clean_sha256.slice(0, 12)}…</code>
+            </p>
           </section>
         )}
 
@@ -1084,13 +1106,7 @@ export function DeliveryCenterView({
             <header className="apply-screen__panel-head">
               <h2 className="apply-screen__panel-title">{TEXT.apply.deliverables}</h2>
             </header>
-            <p className="apply-screen__panel-lead">
-              {applied
-                ? zeroEdits
-                  ? TEXT.apply.hasProducedNoWrites
-                  : TEXT.apply.hasProduced
-                : TEXT.apply.willProduce}
-            </p>
+            <p className="apply-screen__panel-lead">{TEXT.apply.willProduce}</p>
             <ul className="apply-screen__deliverables">
               {DELIVERABLE_KINDS.map((kind) => (
                 <DeliverableRow

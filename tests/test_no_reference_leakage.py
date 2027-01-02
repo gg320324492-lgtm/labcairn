@@ -1610,10 +1610,14 @@ CJK_RUN_CEILINGS: Final[dict[str, int]] = {
     "web/src/app/router.test.tsx": 2,
     "web/src/app/router.ts": 2,
     "web/src/app/workbench.test.tsx": 2,
+    "web/src/styles/views/delivery-export.css": 5,
     "web/src/styles/views/home.css": 2,
     "web/src/styles/views/stage-bar.css": 2,
+    "web/src/views/DeliveryExportView.test.tsx": 8,
+    "web/src/views/DeliveryExportView.tsx": 5,
     "web/src/views/ReviewDeskView.tsx": 2,
     "web/src/views/VersionSelect.test.tsx": 2,
+    "web/src/views/deliveryExportModel.test.ts": 8,
 }
 
 #: Records where the corpus's words were found on 2026-11-03 and removed. These
