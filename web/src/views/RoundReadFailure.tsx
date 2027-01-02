@@ -40,10 +40,15 @@ export function RoundReadFailure({ label, message, onRetry }: RoundReadFailurePr
 /** The round is being read: no sample content is drawn while waiting. */
 export function RoundReadPending({ label }: { readonly label: string }): JSX.Element {
   return (
-    <section className="round-failure round-failure--pending" aria-label={label}>
+    <section className="round-failure round-failure--pending" aria-label={label} aria-busy="true">
       <p className="round-failure__body" role="status">
         {TEXT.review.readPending.body}
       </p>
+      <div className="round-failure__skeleton" aria-hidden="true">
+        <span className="round-failure__skeleton-bar round-failure__skeleton-bar--wide" />
+        <span className="round-failure__skeleton-bar" />
+        <span className="round-failure__skeleton-bar round-failure__skeleton-bar--short" />
+      </div>
     </section>
   )
 }

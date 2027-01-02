@@ -213,12 +213,12 @@ describe('the outline entries', () => {
 })
 
 describe('the review desk’s outline', () => {
-  it('draws the headings above the opinion list, and keeps the opinion list', async () => {
+  it('draws the headings in the manuscript header, and keeps the opinion timeline', async () => {
     /**
      * **What makes it red:** the outline not being drawn from the manuscript
      * the service answered with, an entry drawn for a paragraph with no level,
-     * an entry drawn at the wrong level, or the opinion list being replaced
-     * rather than kept.
+     * an entry drawn at the wrong level, or the opinion timeline being
+     * replaced rather than kept.
      */
     fake.reviewReadsAnswer = true
     fake.reviewManuscript = headedManuscript()
@@ -227,6 +227,7 @@ describe('the review desk’s outline', () => {
 
     const drawn = outline()
     expect(drawn).not.toBeNull()
+    expect(manuscriptColumn()).toContainElement(drawn)
     openOutline(drawn as HTMLElement)
     const entries = within(drawn as HTMLElement).getAllByRole('listitem')
     expect(entries.map((entry) => entry.textContent)).toEqual([
@@ -241,9 +242,7 @@ describe('the review desk’s outline', () => {
       'review-desk__outline-item review-desk__outline-item--level-2',
       'review-desk__outline-item review-desk__outline-item--level-1',
     ])
-    // The opinion list is under the outline, and holds every opinion.
     const list = opinionList()
-    expect(drawn?.nextElementSibling).toBe(list)
     fixtureOpinions.opinions.forEach((opinion) => {
       expect(within(list).getByText(opinionSummary(opinion))).toBeInTheDocument()
     })
@@ -253,8 +252,8 @@ describe('the review desk’s outline', () => {
     /**
      * **What makes it red:** an outline frame drawn for a manuscript with no
      * headings — an empty list, or a placeholder saying there are none. The
-     * left column must then hold the opinion list and nothing else, which is
-     * what it held before the wire carried a level.
+     * manuscript header then carries no outline, and the opinion timeline is
+     * still the desk's list.
      */
     fake.reviewReadsAnswer = true
     fake.reviewManuscript = {
@@ -274,9 +273,7 @@ describe('the review desk’s outline', () => {
     await roundLanded()
 
     expect(outline()).toBeNull()
-    const left = document.querySelector('.review-desk__left')
-    expect(left?.children).toHaveLength(1)
-    expect(left?.firstElementChild).toBe(opinionList())
+    expect(document.querySelector('.review-desk__left')).toBeNull()
     expect(within(opinionList()).getAllByRole('button').length).toBeGreaterThan(0)
   })
 
