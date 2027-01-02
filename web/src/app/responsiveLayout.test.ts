@@ -118,37 +118,32 @@ describe('the review desk narrow layout', () => {
     expect(filter).toMatch(/flex:\s*none/)
   })
 
-  it('stacks the three columns into one below 45rem with no fixed minimum tracks', () => {
-    const narrow = mediaBody(desk, /max-width\s*:\s*45rem/)
-    const layout = rule(narrow, '.review-desk')
-    expect(layout).toMatch(/display:\s*flex/)
-    expect(layout).toMatch(/flex:\s*0 0 auto/)
-    expect(layout).toMatch(/flex-direction:\s*column/)
-    expect(layout).toMatch(/height:\s*auto/)
-    expect(layout).not.toMatch(/grid-template-columns/)
-    expect(rule(narrow, '.review-desk__opinions')).toMatch(/max-height:/)
-    expect(rule(narrow, '.review-desk__verdict,\n  .review-desk__verdict-link')).toMatch(
-      /white-space:\s*nowrap/,
+  it('folds the decision card into a right-hand drawer below 73.75rem', () => {
+    const narrow = mediaBody(desk, /max-width\s*:\s*73\.75rem/)
+    expect(rule(narrow, '.review-desk__split')).toMatch(
+      /grid-template-columns:\s*minmax\(0,\s*1fr\)/,
     )
+    expect(rule(narrow, '.review-desk__split > .review-desk__decision')).toMatch(/display:\s*none/)
+    expect(rule(narrow, '.review-desk__focus-toggle,\n  .review-desk__reading-bar')).toMatch(
+      /display:\s*none/,
+    )
+    expect(rule(desk, '.review-desk__drawer-layer')).toMatch(/position:\s*absolute/)
+    expect(rule(desk, '.review-desk__drawer-layer')).toMatch(/inset:\s*0/)
+    expect(rule(desk, '.review-desk__drawer-panel')).toMatch(/width:\s*min\(94%,\s*32\.5rem\)/)
+    expect(rule(desk, '.review-desk__drawer-backdrop')).toMatch(/position:\s*absolute/)
   })
 
-  it('lets the stacked columns grow with their content instead of covering the next column', () => {
-    const narrow = mediaBody(desk, /max-width\s*:\s*45rem/)
-    const columns = rule(
-      narrow,
-      '.review-desk__left,\n  .review-desk__manuscript,\n  .review-desk__decision',
+  it('keeps the timeline and assertion tray inside 53.75rem without fixed column tracks', () => {
+    const narrow = mediaBody(desk, /max-width\s*:\s*53\.75rem/)
+    expect(rule(narrow, '.review-desk')).toMatch(/padding:\s*var\(--labcairn-space-3\)/)
+    expect(rule(narrow, '.review-desk__topline-summary')).toMatch(/display:\s*none/)
+    expect(rule(narrow, '.review-desk__opinion')).toMatch(/min-width:\s*4\.25rem/)
+    expect(rule(narrow, '.review-desk__assertion-link')).toMatch(/flex-wrap:\s*wrap/)
+    expect(rule(narrow, '.review-desk__assertion-claim')).toMatch(/flex:\s*1 1 100%/)
+    expect(rule(desk, '.review-desk__opinions')).toMatch(/overflow-x:\s*auto/)
+    expect(rule(desk, '.review-desk__split')).toMatch(
+      /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+22\.25rem/,
     )
-    expect(columns).toMatch(/flex:\s*0 0 auto/)
-    expect(columns).toMatch(/height:\s*auto/)
-    expect(columns).toMatch(/min-height:\s*auto/)
-    expect(columns).toMatch(/min-width:\s*0/)
-    const inner = rule(narrow, '.review-desk__pane,\n  .review-desk__decision-body')
-    expect(inner).toMatch(/flex:\s*0 0 auto/)
-    expect(inner).toMatch(/height:\s*auto/)
-    expect(inner).toMatch(/min-height:\s*auto/)
-    expect(inner).toMatch(/overflow-y:\s*visible/)
-    expect(rule(desk, '.review-desk__pane')).toMatch(/overflow-y:\s*auto/)
-    expect(desk).toMatch(/\.review-desk__decision-body\s*\{[^}]*overflow-y:\s*auto/)
   })
 })
 

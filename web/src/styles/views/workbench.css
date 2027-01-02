@@ -160,3 +160,28 @@
   /* The shared button's own padding and border; nothing extra. */
   cursor: pointer;
 }
+
+.round-failure__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--labcairn-space-2);
+  width: min(26rem, 100%);
+  margin-top: var(--labcairn-space-4);
+}
+
+.round-failure__skeleton-bar {
+  display: block;
+  width: 84%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--accounts-line);
+  opacity: 0.55;
+}
+
+.round-failure__skeleton-bar--wide {
+  width: 100%;
+}
+
+.round-failure__skeleton-bar--short {
+  width: 58%;
+}

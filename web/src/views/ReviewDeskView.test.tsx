@@ -310,29 +310,36 @@ describe('the review desk', () => {
   it('shows scientific assertion findings and jumps to their paragraph', async () => {
     await openDesk()
     const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
+    const ruleLabel = TEXT.review.assertions.rules.statistical_threshold
+    expect(within(panel).queryByText(ruleLabel)).toBeNull()
+    expect(within(panel).getByText(TEXT.review.assertions.summary(1, 1, 0))).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.show }))
     expect(
-      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
-    ).toBeInTheDocument()
-    expect(within(panel).getByText(TEXT.review.assertions.verdicts.flagged)).toBeInTheDocument()
-    expect(within(panel).getByText(TEXT.review.assertions.verdicts.unknown)).toBeInTheDocument()
-    expect(within(panel).getByText(TEXT.review.assertions.paragraph(2))).toBeInTheDocument()
+      within(panel).getAllByText(TEXT.review.assertions.verdicts.flagged).length,
+    ).toBeGreaterThan(0)
+    expect(
+      within(panel).getAllByText(TEXT.review.assertions.verdicts.unknown).length,
+    ).toBeGreaterThan(0)
+    expect(within(panel).getByText(TEXT.review.assertions.paragraph(1))).toBeInTheDocument()
+
+    const rule = within(panel).getByText(ruleLabel)
+    const row = rule.closest('li') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: new RegExp(ruleLabel) }))
     expect(within(panel).getByText(TEXT.review.assertions.confidence(0.92))).toBeInTheDocument()
 
-    const link = within(panel)
-      .getByText(TEXT.review.assertions.rules.statistical_threshold)
-      .closest('button')
-    expect(link).not.toBeNull()
-    fireEvent.click(link as HTMLButtonElement)
+    const locate = within(row).getByRole('button', {
+      name: TEXT.review.assertions.locate(TEXT.review.assertions.paragraph(1)),
+    })
+    fireEvent.click(locate)
     expect(manuscriptColumn().querySelector('[data-paragraph-index="1"]')).toHaveClass(
       'review-desk__paragraph--located',
     )
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.hide }))
-    expect(within(panel).queryByText(TEXT.review.assertions.rules.statistical_threshold)).toBeNull()
+    expect(within(panel).queryByText(ruleLabel)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.show }))
-    expect(
-      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
-    ).toBeInTheDocument()
+    expect(within(panel).getByText(ruleLabel)).toBeInTheDocument()
   })
 
   it('shows an unanchored assertion as unplaced without a confidence claim', async () => {
@@ -359,17 +366,27 @@ describe('the review desk', () => {
       unknown_count: 2,
     }
     await openDesk()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.show }))
     const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
     const rule = within(panel).getByText(TEXT.review.assertions.rules.sample_size)
     const row = rule.closest('li')
     expect(row).not.toBeNull()
     const unplacedRow = row as HTMLElement
-    expect(within(unplacedRow).getByText(TEXT.review.unplaced)).toBeInTheDocument()
+    fireEvent.click(
+      within(unplacedRow).getByRole('button', {
+        name: new RegExp(TEXT.review.assertions.rules.sample_size),
+      }),
+    )
+    expect(within(unplacedRow).getAllByText(TEXT.review.unplaced).length).toBeGreaterThan(0)
     expect(unplacedRow).not.toHaveTextContent(TEXT.review.assertions.paragraph(1))
+    expect(within(unplacedRow).getByText(TEXT.review.assertions.unplacedNote)).toBeInTheDocument()
     expect(within(unplacedRow).queryByText(TEXT.review.assertions.confidence(0))).toBeNull()
     expect(within(unplacedRow).queryByText(TEXT.review.assertions.confidence(0.92))).toBeNull()
-    const link = rule.closest('button')
-    expect(link).toBeDisabled()
+    expect(
+      within(unplacedRow).queryByRole('button', {
+        name: new RegExp(TEXT.review.assertions.locate('')),
+      }),
+    ).toBeNull()
   })
 
   it('says scientific assertions are unavailable when their route does not answer', async () => {
@@ -378,6 +395,97 @@ describe('the review desk', () => {
     const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
     expect(within(panel).getByText(TEXT.review.assertions.unavailable)).toBeInTheDocument()
     expect(within(panel).queryByText(TEXT.review.assertions.rules.statistical_threshold)).toBeNull()
+  })
+
+  it('filters and groups assertion findings inside the tray', async () => {
+    fake.reviewAssertions = {
+      ...fake.reviewAssertions,
+      findings: [
+        ...fake.reviewAssertions.findings,
+        {
+          finding_id: 'sci-fixture-clear',
+          rule_id: 'randomisation',
+          question: 'Is randomisation described?',
+          pass_criterion: 'Randomisation is described.',
+          category: 'design',
+          verdict: 'clear',
+          severity: 'low',
+          paragraph_index: 2,
+          paragraph_number: 2,
+          anchor_excerpt: 'The blocks were assigned at random.',
+          extraction_confidence: 0.8,
+          detail: 'Randomisation is described.',
+          evidence: [],
+        },
+      ],
+      clear_count: 1,
+    }
+    await openDesk()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.show }))
+    const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
+    const filters = within(panel).getByRole('group', { name: TEXT.review.assertions.filterLabel })
+    const filterButton = (name: string): HTMLElement =>
+      within(filters).getByRole('button', { name })
+
+    expect(filterButton(TEXT.review.assertions.filterNonpass(2))).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(panel).queryByText(TEXT.review.assertions.rules.randomisation)).toBeNull()
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.confidence_interval),
+    ).toBeInTheDocument()
+
+    fireEvent.click(filterButton(TEXT.review.assertions.filterFlagged(1)))
+    expect(filterButton(TEXT.review.assertions.filterFlagged(1))).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
+    ).toBeInTheDocument()
+    expect(within(panel).queryByText(TEXT.review.assertions.rules.confidence_interval)).toBeNull()
+
+    fireEvent.click(filterButton(TEXT.review.assertions.filterClear(1)))
+    expect(within(panel).getByText(TEXT.review.assertions.rules.randomisation)).toBeInTheDocument()
+    expect(
+      within(panel).getAllByText(TEXT.review.assertions.verdicts.clear).length,
+    ).toBeGreaterThan(0)
+
+    fireEvent.click(filterButton(TEXT.review.assertions.filterAll(3)))
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.confidence_interval),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText(TEXT.review.assertions.rules.randomisation)).toBeInTheDocument()
+
+    const flaggedGroup = within(panel)
+      .getByText(TEXT.review.assertions.rules.statistical_threshold)
+      .closest('details') as HTMLElement
+    const flaggedSummary = flaggedGroup.querySelector('summary') as HTMLElement
+    expect(flaggedGroup).toHaveAttribute('open')
+    fireEvent.click(flaggedSummary)
+    expect(flaggedGroup).not.toHaveAttribute('open')
+    fireEvent.click(flaggedSummary)
+    expect(flaggedGroup).toHaveAttribute('open')
+    expect(
+      within(panel).getByText(TEXT.review.assertions.rules.statistical_threshold),
+    ).toBeInTheDocument()
+  })
+
+  it('says when the chosen assertion filter has no findings', async () => {
+    await openDesk()
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.assertions.show }))
+    const panel = screen.getByRole('region', { name: TEXT.review.assertions.title })
+    fireEvent.click(
+      within(panel).getByRole('button', { name: TEXT.review.assertions.filterClear(0) }),
+    )
+    expect(within(panel).getByText(TEXT.review.assertions.emptyFilter)).toBeInTheDocument()
   })
 
   it('scrolls the default selection into view after mount', async () => {
@@ -403,51 +511,96 @@ describe('the review desk', () => {
     }
   })
 
-  it('lets a narrow screen collapse and reopen the side columns', async () => {
+  it('folds the decision card into focus mode and restores it with focus', async () => {
     await openDesk()
     const desk = manuscriptColumn().closest('.review-desk')
     expect(desk).not.toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.review.hideOpinions }))
-    expect(desk).toHaveClass('review-desk--left-hidden')
-    fireEvent.click(screen.getByRole('button', { name: TEXT.review.showOpinions }))
-    expect(desk).not.toHaveClass('review-desk--left-hidden')
-
-    fireEvent.click(screen.getByRole('button', { name: TEXT.review.hideDecision }))
+    fireEvent.click(screen.getByRole('button', { name: TEXT.review.focusManuscript }))
     expect(desk).toHaveClass('review-desk--right-hidden')
-    fireEvent.click(screen.getByRole('button', { name: TEXT.review.showDecision }))
+    expect(screen.queryByRole('complementary', { name: TEXT.review.decision })).toBeNull()
+    const readingBar = manuscriptColumn().querySelector('.review-desk__reading-bar') as HTMLElement
+    expect(readingBar).not.toBeNull()
+    expect(readingBar).toHaveTextContent(opinionSummary(opinionAt(0)).slice(0, 8))
+    const expandButtons = screen.getAllByRole('button', { name: TEXT.review.expandDecision })
+    expect(expandButtons).toHaveLength(2)
+    expect(document.activeElement).toBe(expandButtons[0])
+
+    const expandInBar = within(readingBar).getByRole('button', {
+      name: TEXT.review.expandDecision,
+    })
+    expandInBar.focus()
+    fireEvent.click(expandInBar)
     expect(desk).not.toHaveClass('review-desk--right-hidden')
+    expect(verdictColumn()).toBeInTheDocument()
+    expect(screen.queryByText(TEXT.review.expandDecision)).toBeNull()
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: TEXT.review.focusManuscript }),
+    )
+
+    const collapse = within(verdictColumn()).getByRole('button', {
+      name: TEXT.review.collapseDecision,
+    })
+    collapse.focus()
+    fireEvent.click(collapse)
+    expect(desk).toHaveClass('review-desk--right-hidden')
+    expect(document.activeElement).toBe(
+      screen.getAllByRole('button', { name: TEXT.review.expandDecision })[0],
+    )
   })
 
-  it('collapses the opinion list by default on a short narrow window', async () => {
-    const width = Object.getOwnPropertyDescriptor(window, 'innerWidth')
-    const height = Object.getOwnPropertyDescriptor(window, 'innerHeight')
-    const media = Object.getOwnPropertyDescriptor(window, 'matchMedia')
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 960 })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 640 })
-    Object.defineProperty(window, 'matchMedia', { configurable: true, value: undefined })
+  it('opens the decision card in a right drawer on a narrow window and restores focus', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query.includes('73.75rem'),
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    })
     try {
       await openDesk()
-      const desk = manuscriptColumn().closest('.review-desk')
-      expect(desk).toHaveClass('review-desk--left-hidden')
-      expect(desk).not.toHaveClass('review-desk--right-hidden')
-      fireEvent.click(screen.getByRole('button', { name: TEXT.review.showOpinions }))
-      expect(desk).not.toHaveClass('review-desk--left-hidden')
+      expect(screen.queryByRole('complementary', { name: TEXT.review.decision })).toBeNull()
+      expect(screen.queryByRole('button', { name: TEXT.review.focusManuscript })).toBeNull()
+      const trigger = screen.getByRole('button', { name: TEXT.review.processOpinion(1, 5) })
+      expect(screen.queryByRole('dialog')).toBeNull()
+
+      fireEvent.click(trigger)
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveAttribute('aria-modal', 'true')
+      const close = within(dialog).getByRole('button', { name: TEXT.review.closeDrawer })
+      expect(document.activeElement).toBe(close)
+      expect(within(dialog).getByRole('button', { name: TEXT.review.accept })).toBeEnabled()
+
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+
+      fireEvent.click(trigger)
+      const backdrop = screen
+        .getByRole('dialog')
+        .querySelector('.review-desk__drawer-backdrop') as HTMLElement
+      fireEvent.click(backdrop)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+
+      fireEvent.click(trigger)
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: TEXT.review.closeDrawer }),
+      )
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
     } finally {
-      if (width === undefined) {
-        delete (window as { innerWidth?: number }).innerWidth
-      } else {
-        Object.defineProperty(window, 'innerWidth', width)
-      }
-      if (height === undefined) {
-        delete (window as { innerHeight?: number }).innerHeight
-      } else {
-        Object.defineProperty(window, 'innerHeight', height)
-      }
-      if (media === undefined) {
+      if (original === undefined) {
         delete (window as { matchMedia?: typeof window.matchMedia }).matchMedia
       } else {
-        Object.defineProperty(window, 'matchMedia', media)
+        Object.defineProperty(window, 'matchMedia', original)
       }
     }
   })
@@ -466,12 +619,85 @@ describe('the review desk', () => {
     ).toBeInTheDocument()
   })
 
-  it('says to pick an opinion, not “意见”, when the decision column is empty', async () => {
+  it('names an empty round and hides the timeline and decision card', async () => {
     fake.reviewOpinions = { ...fake.reviewOpinions, opinions: [] }
     await openDesk()
+    expect(screen.queryByRole('navigation', { name: TEXT.review.opinionList })).toBeNull()
+    expect(screen.queryByRole('complementary', { name: TEXT.review.decision })).toBeNull()
     expect(
-      within(verdictColumn()).getByRole('heading', { name: TEXT.review.opinionDetailEmpty }),
+      within(manuscriptColumn()).getByRole('heading', { name: TEXT.review.noOpinions }),
     ).toBeInTheDocument()
+  })
+
+  it('explains a round with no opinions instead of drawing a dead verdict tray', async () => {
+    fake.reviewOpinions = { ...fake.reviewOpinions, opinions: [] }
+    await openDesk()
+    const column = within(manuscriptColumn())
+    expect(
+      column.getByRole('heading', { name: TEXT.review.noOpinionsDetail.title }),
+    ).toBeInTheDocument()
+    expect(column.getByText(TEXT.review.noOpinionsDetail.body)).toBeInTheDocument()
+    expect(column.getByRole('button', { name: TEXT.review.viewApplyResult })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TEXT.review.accept })).toBeNull()
+    expect(screen.queryByText(TEXT.review.meanNoSuggestion)).toBeNull()
+  })
+
+  it('shows the PDF empty state in the manuscript and keeps assertions available', async () => {
+    fake.reviewOpinions = { ...fake.reviewOpinions, opinions: [] }
+    fake.reviewManuscript = {
+      ...fake.reviewManuscript,
+      source_kind: 'pdf',
+      notice: 'non_docx_no_comments',
+    }
+    await openDesk()
+    expect(screen.getByText(TEXT.review.topline.pdfEmpty)).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: TEXT.review.opinionList })).toBeNull()
+    expect(screen.queryByRole('complementary', { name: TEXT.review.decision })).toBeNull()
+    expect(
+      screen.getAllByRole('button', { name: TEXT.review.viewApplyResult }).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByRole('region', { name: TEXT.review.assertions.title })).toBeInTheDocument()
+  })
+
+  it('marks a zero-write mixed round without a placeholder confirmation note', async () => {
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      opinions: fake.reviewOpinions.opinions.map((opinion, index): WireOpinion => ({
+        ...opinion,
+        decision:
+          index < 3
+            ? {
+                verdict: 'accepted',
+                operator: 'agreed',
+                decided_at: '2026-12-11T10:00:00+00:00',
+                needs_evidence: false,
+              }
+            : index === 3
+              ? {
+                  verdict: 'rejected',
+                  operator: 'agreed',
+                  decided_at: '2026-12-11T10:00:00+00:00',
+                  needs_evidence: false,
+                }
+              : {
+                  verdict: 'pending',
+                  operator: 'agreed',
+                  decided_at: '2026-12-11T10:00:00+00:00',
+                  needs_evidence: true,
+                },
+      })),
+    }
+    fake.reviewCurrentRound = { ...fake.reviewCurrentRound, applied: true, applied_count: 0 }
+    await openDesk()
+
+    expect(screen.getByText(TEXT.review.topline.zeroWriteMixed)).toBeInTheDocument()
+    const column = within(verdictColumn())
+    expect(column.getByText(TEXT.review.allDecided(5))).toBeInTheDocument()
+    expect(column.getByText(TEXT.review.appliedZero.title)).toBeInTheDocument()
+    expect(column.getByText(TEXT.review.appliedZero.body(3, 1, 1))).toBeInTheDocument()
+    const placeholder = String.fromCodePoint(0x8bed, 0x4e49, 0x5f85, 0x4ea7, 0x54c1, 0x786e, 0x8ba4)
+    expect(screen.queryByText(placeholder)).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(TEXT.review.loopRun) })).toBeNull()
   })
 
   it('draws every opinion with its number, its summary, its verdict and its place', async () => {
@@ -1451,10 +1677,14 @@ describe('the four verdicts', () => {
     fireEvent.click(rowAt(3))
 
     const column = within(verdictColumn())
-    expect(column.getByRole('button', { name: TEXT.review.accept })).toBeDisabled()
-    expect(column.getByRole('button', { name: TEXT.review.partly })).toBeDisabled()
+    const accept = column.getByRole('button', { name: TEXT.review.accept })
+    const partly = column.getByRole('button', { name: TEXT.review.partly })
+    const note = column.getByText(TEXT.review.meanNoSuggestion)
+    expect(accept).toBeDisabled()
+    expect(partly).toBeDisabled()
+    expect(accept).toHaveAttribute('aria-describedby', note.id)
+    expect(partly).toHaveAttribute('aria-describedby', note.id)
     expect(column.getByRole('button', { name: TEXT.review.reject })).toBeEnabled()
-    expect(column.getByText(TEXT.review.meanNoSuggestion)).toBeInTheDocument()
   })
 
   it('hand the position to the next opinion still waiting', async () => {

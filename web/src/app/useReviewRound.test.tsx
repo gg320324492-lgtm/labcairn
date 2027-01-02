@@ -212,6 +212,67 @@ describe('the round the frame reads', () => {
     expect(screen.getByTestId('source')).toHaveTextContent('service')
   })
 
+  it('clears the previous round while a newly entered round is being read', async () => {
+    fake.reviewReadsAnswer = true
+    const original = fake.fetch
+    let release: (() => void) | null = null
+    let holdOpinions = false
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (holdOpinions && url.includes('/review/opinions')) {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+      }
+      return original(input, init)
+    })
+    const first = {
+      projectId: 'proj-lc-p4-cap',
+      versionId: 'ver-baseline-04',
+      createdAt: '2026-12-01T08:00:00+00:00',
+      taskId: TASK_ID,
+    }
+    const second = {
+      projectId: 'proj-second',
+      versionId: 'ver-09',
+      createdAt: '2026-12-02T08:00:00+00:00',
+      taskId: TASK_ID,
+    }
+    const { rerender } = render(<RoundProbe entered={first} taskId={TASK_ID} newest={false} />)
+    expect(await screen.findByText('proj-lc-p4-cap / ver-baseline-04')).toBeInTheDocument()
+
+    fake.reviewOpinions = {
+      ...fake.reviewOpinions,
+      project_id: 'proj-second',
+      version_id: 'ver-09',
+      opinions: fake.reviewOpinions.opinions.slice(0, 2),
+    }
+    fake.reviewManuscript = {
+      ...fake.reviewManuscript,
+      project_id: 'proj-second',
+      version_id: 'ver-09',
+    }
+    fake.reviewCurrentRound = {
+      ...fake.reviewCurrentRound,
+      project_id: 'proj-second',
+      version_id: 'ver-09',
+    }
+    holdOpinions = true
+    rerender(<RoundProbe entered={second} taskId={TASK_ID} newest={false} />)
+    await waitFor(() => {
+      expect(release).not.toBeNull()
+    })
+    expect(screen.getByTestId('source')).toHaveTextContent('unread')
+    expect(screen.getByTestId('round')).toHaveTextContent('none')
+    expect(screen.getByTestId('opinions')).toHaveTextContent('0')
+    expect(screen.getByTestId('paragraphs')).toHaveTextContent('0')
+
+    const resume = release as (() => void) | null
+    resume?.()
+    expect(await screen.findByText('proj-second / ver-09')).toBeInTheDocument()
+    expect(screen.getByTestId('source')).toHaveTextContent('service')
+  })
+
   it('shows what the service says when the service changes its mind', async () => {
     fake.reviewReadsAnswer = true
     render(<RoundProbe />)

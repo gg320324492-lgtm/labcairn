@@ -39,6 +39,7 @@ import type {
 
 /** The empty answers held before a read lands: no round has been named yet. */
 const NO_OPINIONS: ReviewOpinions = { project_id: '', version_id: '', opinions: [] }
+const NO_ACTIONS: readonly DeskAction[] = []
 const NO_MANUSCRIPT: ReviewManuscript = {
   project_id: '',
   version_id: '',
@@ -209,8 +210,14 @@ export function useReviewRound(
   entered: WorkbenchRound | null = null,
   options: ReviewRoundOptions = {},
 ): ReviewRound {
-  const [answer, setAnswer] = useState<RoundAnswer>(UNREAD)
-  const [actions, setActions] = useState<readonly DeskAction[]>([])
+  const [answerState, setAnswerState] = useState<{
+    readonly key: string
+    readonly answer: RoundAnswer
+  } | null>(null)
+  const [actionsState, setActionsState] = useState<{
+    readonly key: string
+    readonly actions: readonly DeskAction[]
+  } | null>(null)
   const [cycle, setCycle] = useState(0)
   const taskId = options.taskId ?? null
   const newest = options.newest !== false
@@ -223,6 +230,32 @@ export function useReviewRound(
   const addressedVersion = addressed?.versionId ?? null
   const addressedAt = addressed?.createdAt ?? ''
   const addressedTask = addressed?.taskId ?? null
+  const targetKey = [
+    addressedProject ?? '',
+    addressedVersion ?? '',
+    addressedAt,
+    addressedTask ?? '',
+    taskId ?? '',
+    newest ? 'newest' : 'no-newest',
+  ].join('\u0000')
+  const setAnswer = useCallback(
+    (next: RoundAnswer): void => {
+      setAnswerState({ key: targetKey, answer: next })
+    },
+    [targetKey],
+  )
+  const actions =
+    actionsState !== null && actionsState.key === targetKey ? actionsState.actions : NO_ACTIONS
+  const setActions = useCallback<Dispatch<SetStateAction<readonly DeskAction[]>>>(
+    (update) => {
+      setActionsState((held) => {
+        const current = held !== null && held.key === targetKey ? held.actions : NO_ACTIONS
+        const next = typeof update === 'function' ? update(current) : update
+        return { key: targetKey, actions: next }
+      })
+    },
+    [targetKey],
+  )
 
   const readAgain = useCallback((): void => {
     setCycle((current) => current + 1)
@@ -326,6 +359,7 @@ export function useReviewRound(
     }
   }, [
     cycle,
+    targetKey,
     addressedProject,
     addressedVersion,
     addressedAt,
@@ -333,7 +367,9 @@ export function useReviewRound(
     enteredTask,
     taskId,
     newest,
+    setAnswer,
   ])
 
+  const answer = answerState !== null && answerState.key === targetKey ? answerState.answer : UNREAD
   return { ...answer, actions, setActions, readAgain }
 }

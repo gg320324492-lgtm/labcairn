@@ -52,6 +52,7 @@ import {
 } from '../api/paths'
 import type { ApprovalGranted, ApprovalRequested, ReviewSuggestRun } from '../api/generated'
 import { Icon } from '../accounts/Icons'
+import type { IconName } from '../accounts/Icons'
 import { cx } from '../app/classNames'
 import { TEXT } from '../app/strings'
 import { runnableSuggestionSource, useSuggestionSource } from '../app/suggestionSource'
@@ -65,6 +66,8 @@ import type {
   ReviewTable,
   ReviewVerdict,
   ScientificAssertionReport,
+  ScientificFinding,
+  ScientificVerdict,
 } from './reviewContract'
 import {
   REVIEW_VERDICTS,
@@ -397,28 +400,52 @@ export function SuggestionLoopPanel({
   )
 }
 
+/** The status vocabulary shared by the timeline, the card and the tray. */
+type VerdictKey = 'open' | 'accepted' | 'partly_accepted' | 'rejected' | 'needs_evidence'
+
+function verdictKey(standing: StandingVerdict | null): VerdictKey {
+  if (standing === null) return 'open'
+  if (standing.verdict === 'pending') return standing.needsEvidence ? 'needs_evidence' : 'open'
+  return standing.verdict
+}
+
+function verdictLabel(key: VerdictKey): string {
+  return key === 'open' ? TEXT.review.chips.open : TEXT.review.chips[key]
+}
+
+/** The drawing beside each verdict's word. */
+const VERDICT_ICONS = {
+  open: 'clock',
+  accepted: 'check',
+  rejected: 'x',
+  partly_accepted: 'half',
+  pending: 'clock',
+  needs_evidence: 'alert',
+} as const
+
 /** The chip that says which verdict stands for an opinion, or that none does. */
-function VerdictChip({ standing }: { readonly standing: StandingVerdict | null }): JSX.Element {
-  const key =
-    standing === null
-      ? 'open'
-      : standing.verdict === 'pending'
-        ? standing.needsEvidence
-          ? 'needs_evidence'
-          : 'open'
-        : standing.verdict
-  const label = key === 'open' ? TEXT.review.chips.open : TEXT.review.chips[key]
+function VerdictChip({
+  standing,
+  large = false,
+}: {
+  readonly standing: StandingVerdict | null
+  readonly large?: boolean
+}): JSX.Element {
+  const key = verdictKey(standing)
+  const label = verdictLabel(key)
   return (
     <span
       className={cx(
         'review-desk__chip',
+        key === 'open' && 'review-desk__chip--open',
         key === 'accepted' && 'review-desk__chip--accepted',
         key === 'partly_accepted' && 'review-desk__chip--partly_accepted',
         key === 'rejected' && 'review-desk__chip--rejected',
         key === 'needs_evidence' && 'review-desk__chip--needs_evidence',
+        large && 'review-desk__chip--large',
       )}
     >
-      {key === 'open' ? null : <Icon name={VERDICT_ICONS[key]} />}
+      <Icon name={VERDICT_ICONS[key]} />
       {label}
     </span>
   )
@@ -426,15 +453,6 @@ function VerdictChip({ standing }: { readonly standing: StandingVerdict | null }
 
 /** The two verdicts that accept a rewrite, and so need one to exist. */
 const ACCEPTING_VERDICTS: ReadonlySet<ReviewVerdict> = new Set(['accepted', 'partly_accepted'])
-
-/** The drawing beside each verdict's word. */
-const VERDICT_ICONS = {
-  accepted: 'check',
-  rejected: 'x',
-  partly_accepted: 'half',
-  pending: 'question',
-  needs_evidence: 'question',
-} as const
 
 /**
  * The quiet inline control on an opinion row: one small trigger, and the
@@ -672,6 +690,7 @@ function OpinionRow({
   readonly onDecide: (made: StandingVerdict) => void
 }): JSX.Element {
   const rowRef = useRef<HTMLLIElement | null>(null)
+  const status = verdictKey(standing)
   return (
     <li className="review-desk__opinion" ref={rowRef}>
       <div className="review-desk__opinion-row">
@@ -683,16 +702,41 @@ function OpinionRow({
             standing !== null && 'review-desk__opinion-button--decided',
           )}
           aria-current={active ? 'true' : undefined}
+          title={`${String(ordinal)}. ${opinionSummary(opinion)}（${verdictLabel(status)}）`}
           onClick={onSelect}
         >
-          <span className="review-desk__opinion-number">{ordinal}</span>
-          <span className="review-desk__opinion-body">
-            <span className="review-desk__opinion-summary">{opinionSummary(opinion)}</span>
-            <span className="review-desk__opinion-meta">
-              <VerdictChip standing={standing} />
-              <span className="review-desk__opinion-place">{place}</span>
+          <span className="review-desk__opinion-node">
+            {ordinal}
+            <span
+              className={cx(
+                'review-desk__opinion-badge',
+                status === 'open' && 'review-desk__opinion-badge--open',
+                status === 'accepted' && 'review-desk__opinion-badge--accepted',
+                status === 'partly_accepted' && 'review-desk__opinion-badge--partly_accepted',
+                status === 'rejected' && 'review-desk__opinion-badge--rejected',
+                status === 'needs_evidence' && 'review-desk__opinion-badge--needs_evidence',
+              )}
+              aria-hidden="true"
+            >
+              <Icon name={VERDICT_ICONS[status]} />
             </span>
           </span>
+          <span
+            className={cx(
+              'review-desk__opinion-status',
+              status === 'open' && 'review-desk__opinion-status--open',
+              status === 'accepted' && 'review-desk__opinion-status--accepted',
+              status === 'partly_accepted' && 'review-desk__opinion-status--partly_accepted',
+              status === 'rejected' && 'review-desk__opinion-status--rejected',
+              status === 'needs_evidence' && 'review-desk__opinion-status--needs_evidence',
+            )}
+          >
+            {verdictLabel(status)}
+          </span>
+          <span className="review-desk__sr-only review-desk__opinion-summary">
+            {opinionSummary(opinion)}
+          </span>
+          <span className="review-desk__sr-only review-desk__opinion-place">{place}</span>
         </button>
         <InlineVerdict
           opinion={opinion}
@@ -799,6 +843,7 @@ function ParagraphRow({
   active,
   located,
   range,
+  badge,
   measured,
 }: {
   readonly index: number
@@ -808,6 +853,7 @@ function ParagraphRow({
   readonly active: boolean
   readonly located: boolean
   readonly range: { readonly start: number; readonly end: number } | null
+  readonly badge: string | null
   readonly measured: (element: HTMLParagraphElement | null) => void
 }): JSX.Element {
   return (
@@ -832,6 +878,9 @@ function ParagraphRow({
       ) : (
         text
       )}
+      {active && badge !== null ? (
+        <span className="review-desk__paragraph-badge">{badge}</span>
+      ) : null}
     </p>
   )
 }
@@ -1051,7 +1100,7 @@ function DataSourceNote({ round }: { readonly round: WorkbenchRound }): JSX.Elem
   // the note names the service's round and the route it was read from.
   const sentence = TEXT.review.dataSource.live(round.projectId, round.versionId)
   return (
-    <p className="review-desk__source" role="note">
+    <p className="review-desk__data-source" role="note">
       <Icon name="database" />
       {sentence}
     </p>
@@ -1146,6 +1195,117 @@ function traySentence(
   }
 }
 
+type AssertionFilter = 'all' | 'nonpass' | 'flagged' | 'unknown' | 'clear'
+
+const ASSERTION_FILTERS: readonly AssertionFilter[] = [
+  'nonpass',
+  'flagged',
+  'unknown',
+  'clear',
+  'all',
+]
+
+const ASSERTION_ICONS: Readonly<Record<ScientificVerdict, 'info' | 'alert' | 'check'>> = {
+  flagged: 'info',
+  unknown: 'alert',
+  clear: 'check',
+}
+
+function AssertionStatusChip({ verdict }: { readonly verdict: ScientificVerdict }): JSX.Element {
+  return (
+    <span
+      className={cx(
+        'review-desk__chip',
+        verdict === 'flagged' && 'review-desk__chip--flagged',
+        verdict === 'unknown' && 'review-desk__chip--unknown',
+        verdict === 'clear' && 'review-desk__chip--clear',
+      )}
+    >
+      <Icon name={ASSERTION_ICONS[verdict]} />
+      {TEXT.review.assertions.verdicts[verdict]}
+    </span>
+  )
+}
+
+function AssertionRow({
+  finding,
+  expanded,
+  onToggle,
+  onGo,
+}: {
+  readonly finding: ScientificFinding
+  readonly expanded: boolean
+  readonly onToggle: () => void
+  readonly onGo: (index: number) => void
+}): JSX.Element {
+  const ruleLabel =
+    TEXT.review.assertions.rules[finding.rule_id as keyof typeof TEXT.review.assertions.rules] ??
+    finding.rule_id
+  const paragraph =
+    finding.paragraph_number === null
+      ? TEXT.review.unplaced
+      : TEXT.review.assertions.paragraph(finding.paragraph_number)
+  const detailId = `review-desk-assertion-${finding.finding_id}`
+  return (
+    <li
+      className={cx(
+        'review-desk__assertion',
+        finding.verdict === 'flagged' && 'review-desk__assertion--flagged',
+        finding.verdict === 'unknown' && 'review-desk__assertion--unknown',
+        finding.verdict === 'clear' && 'review-desk__assertion--clear',
+      )}
+    >
+      <button
+        type="button"
+        className="review-desk__assertion-link"
+        aria-expanded={expanded}
+        aria-controls={detailId}
+        onClick={onToggle}
+      >
+        <span className="review-desk__assertion-bar" aria-hidden="true" />
+        <span className="review-desk__assertion-rule">{ruleLabel}</span>
+        <AssertionStatusChip verdict={finding.verdict} />
+        <span className="review-desk__assertion-paragraph">{paragraph}</span>
+        <span className="review-desk__assertion-claim">{finding.detail}</span>
+        <Icon name="chevron" />
+      </button>
+      {expanded ? (
+        <div className="review-desk__assertion-detail" id={detailId}>
+          <p className="review-desk__assertion-detail-text">{finding.detail}</p>
+          {finding.anchor_excerpt === '' ? null : (
+            <p className="review-desk__assertion-excerpt">{finding.anchor_excerpt}</p>
+          )}
+          <div className="review-desk__assertion-foot">
+            {finding.paragraph_index === null ? (
+              <span className="review-desk__assertion-meta">
+                {TEXT.review.assertions.unplacedNote}
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="review-desk__assertion-locate"
+                  onClick={() => {
+                    if (finding.paragraph_index !== null) {
+                      onGo(finding.paragraph_index)
+                    }
+                  }}
+                >
+                  <Icon name="eye" />
+                  {TEXT.review.assertions.locate(paragraph)}
+                </button>
+                <span className="review-desk__assertion-meta">
+                  {TEXT.review.assertions.confidence(finding.extraction_confidence)}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
 function AssertionsPanel({
   report,
   available,
@@ -1155,103 +1315,206 @@ function AssertionsPanel({
   readonly available: boolean
   readonly onGo: (index: number) => void
 }): JSX.Element {
-  const [open, setOpen] = useState(true)
-  const actionable = report.findings.filter((finding) => finding.verdict !== 'clear')
+  const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState<AssertionFilter>('nonpass')
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const [closedGroups, setClosedGroups] = useState<ReadonlySet<ScientificVerdict>>(new Set())
+  const bodyId = 'review-desk-assertions-body'
+  const flagged = report.flagged_count
+  const unknown = report.unknown_count
+  const clear = report.clear_count
+  const total = flagged + unknown + clear
+  const countFor = (name: AssertionFilter): number => {
+    switch (name) {
+      case 'all':
+        return total
+      case 'nonpass':
+        return flagged + unknown
+      case 'flagged':
+        return flagged
+      case 'unknown':
+        return unknown
+      case 'clear':
+        return clear
+    }
+  }
+  const filterLabel = (name: AssertionFilter): string => {
+    switch (name) {
+      case 'all':
+        return TEXT.review.assertions.filterAll(countFor(name))
+      case 'nonpass':
+        return TEXT.review.assertions.filterNonpass(countFor(name))
+      case 'flagged':
+        return TEXT.review.assertions.filterFlagged(countFor(name))
+      case 'unknown':
+        return TEXT.review.assertions.filterUnknown(countFor(name))
+      case 'clear':
+        return TEXT.review.assertions.filterClear(countFor(name))
+    }
+  }
+  const shown = report.findings.filter((finding) => {
+    switch (filter) {
+      case 'all':
+        return true
+      case 'nonpass':
+        return finding.verdict !== 'clear'
+      case 'flagged':
+        return finding.verdict === 'flagged'
+      case 'unknown':
+        return finding.verdict === 'unknown'
+      case 'clear':
+        return finding.verdict === 'clear'
+    }
+  })
+  const groups: Array<{
+    readonly key: ScientificVerdict
+    readonly items: readonly ScientificFinding[]
+  }> = (['flagged', 'unknown', 'clear'] as const)
+    .map((key) => ({
+      key,
+      items: shown.filter((finding) => finding.verdict === key),
+    }))
+    .filter((group) => group.items.length > 0)
+  const toggleExpanded = (id: string): void => {
+    setExpanded((held) => {
+      const next = new Set(held)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
   return (
     <section className="review-desk__assertions" aria-label={TEXT.review.assertions.title}>
-      <header className="review-desk__assertions-head">
-        <h3 className="review-desk__assertions-title">{TEXT.review.assertions.title}</h3>
-        <span className="review-desk__assertions-summary">
-          {TEXT.review.assertions.summary(
-            report.flagged_count,
-            report.unknown_count,
-            report.clear_count,
-          )}
-        </span>
+      <div className="review-desk__assertions-bar">
         <button
           type="button"
           className="review-desk__assertions-toggle"
           aria-expanded={open}
+          aria-controls={bodyId}
+          aria-label={open ? TEXT.review.assertions.hide : TEXT.review.assertions.show}
           onClick={() => {
             setOpen(!open)
           }}
         >
-          {open ? TEXT.review.assertions.hide : TEXT.review.assertions.show}
+          <Icon name="shield" />
+          <span className="review-desk__assertions-title">{TEXT.review.assertions.title}</span>
+          <span className="review-desk__assertions-summary">
+            {TEXT.review.assertions.summary(flagged, unknown, clear)}
+          </span>
+          <span className="review-desk__assertions-count">{filterLabel(filter)}</span>
+          <Icon name="chevron" />
         </button>
-      </header>
-      {!open ? null : !available ? (
+        <span className="review-desk__assertions-hint">
+          {open ? TEXT.review.assertions.expandedHint : TEXT.review.assertions.collapsedHint}
+        </span>
+      </div>
+      {!available ? (
         <p className="review-desk__assertions-empty" role="note">
           {TEXT.review.assertions.unavailable}
         </p>
-      ) : actionable.length === 0 ? (
-        <p className="review-desk__assertions-empty">{TEXT.review.assertions.empty}</p>
-      ) : (
-        <ul className="review-desk__assertions-list" aria-label={TEXT.review.assertions.listLabel}>
-          {actionable.map((finding) => {
-            const ruleLabel =
-              TEXT.review.assertions.rules[
-                finding.rule_id as keyof typeof TEXT.review.assertions.rules
-              ] ?? finding.rule_id
-            const verdict = TEXT.review.assertions.verdicts[finding.verdict]
-            const paragraph =
-              finding.paragraph_number === null
-                ? TEXT.review.unplaced
-                : TEXT.review.assertions.paragraph(finding.paragraph_number)
-            return (
-              <li
-                key={finding.finding_id}
+      ) : null}
+      {open && available ? (
+        <div className="review-desk__assertions-body" id={bodyId}>
+          <div
+            className="review-desk__assertions-filters"
+            role="group"
+            aria-label={TEXT.review.assertions.filterLabel}
+          >
+            {ASSERTION_FILTERS.map((name) => (
+              <button
+                key={name}
+                type="button"
                 className={cx(
-                  'review-desk__assertion',
-                  finding.verdict === 'flagged' && 'review-desk__assertion--flagged',
-                  finding.verdict === 'unknown' && 'review-desk__assertion--unknown',
+                  'review-desk__assertions-filter',
+                  filter === name && 'review-desk__assertions-filter--on',
                 )}
+                aria-pressed={filter === name}
+                onClick={() => {
+                  setFilter(name)
+                }}
               >
-                <button
-                  type="button"
-                  className="review-desk__assertion-link"
-                  disabled={finding.paragraph_index === null}
-                  onClick={() => {
-                    if (finding.paragraph_index !== null) {
-                      onGo(finding.paragraph_index)
+                {filterLabel(name)}
+              </button>
+            ))}
+          </div>
+          {groups.length === 0 ? (
+            <p className="review-desk__assertions-empty">
+              {report.findings.length === 0
+                ? TEXT.review.assertions.empty
+                : TEXT.review.assertions.emptyFilter}
+            </p>
+          ) : (
+            groups.map((group) => (
+              <details
+                key={group.key}
+                className="review-desk__assertion-group"
+                open={!closedGroups.has(group.key)}
+                onToggle={(event) => {
+                  const isOpen = event.currentTarget.open
+                  setClosedGroups((held) => {
+                    const next = new Set(held)
+                    if (isOpen) {
+                      next.delete(group.key)
+                    } else {
+                      next.add(group.key)
                     }
-                  }}
-                >
-                  <span className="review-desk__assertion-rule">{ruleLabel}</span>
-                  <span className="review-desk__assertion-verdict">{verdict}</span>
-                  <span className="review-desk__assertion-paragraph">{paragraph}</span>
-                </button>
-                <p className="review-desk__assertion-detail">{finding.detail}</p>
-                {finding.anchor_excerpt === '' ? null : (
-                  <p className="review-desk__assertion-excerpt">{finding.anchor_excerpt}</p>
-                )}
-                {finding.paragraph_index === null ? null : (
-                  <p className="review-desk__assertion-meta">
-                    {TEXT.review.assertions.confidence(finding.extraction_confidence)}
-                  </p>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                    return next
+                  })
+                }}
+              >
+                <summary className="review-desk__assertion-group-head">
+                  <span className="review-desk__assertion-group-title">
+                    <AssertionStatusChip verdict={group.key} />
+                    <span className="review-desk__assertion-group-count">
+                      {TEXT.review.assertions.groupCount(group.items.length)}
+                    </span>
+                  </span>
+                  <Icon name="chevron" />
+                </summary>
+                <div className="review-desk__assertion-group-body">
+                  <ul
+                    className="review-desk__assertions-list"
+                    aria-label={TEXT.review.assertions.listLabel}
+                  >
+                    {group.items.map((finding) => (
+                      <AssertionRow
+                        key={finding.finding_id}
+                        finding={finding}
+                        expanded={expanded.has(finding.finding_id)}
+                        onToggle={() => {
+                          toggleExpanded(finding.finding_id)
+                        }}
+                        onGo={onGo}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              </details>
+            ))
+          )}
+        </div>
+      ) : null}
     </section>
   )
 }
 
-/** The query for a short, narrow window where three columns crowd the desk. */
-const COMPACT_DESK_QUERY = '(max-width: 60rem) and (max-height: 44rem)'
+/** The breakpoint where the decision card folds into a right-hand drawer. */
+const NARROW_DESK_QUERY = '(max-width: 73.75rem)'
 
-/** Whether the window is too short and narrow to show all three columns at once. */
-function compactDesk(): boolean {
+/** Whether the window is narrow enough for the drawer layout. */
+function narrowDesk(): boolean {
   if (typeof window === 'undefined') return false
   if (typeof window.matchMedia === 'function') {
     try {
-      return window.matchMedia(COMPACT_DESK_QUERY).matches
+      return window.matchMedia(NARROW_DESK_QUERY).matches
     } catch {
-      // A browser that refuses the query falls through to the size check.
+      // A browser that refuses the query stays on the split layout.
     }
   }
-  return window.innerWidth <= 960 && window.innerHeight <= 704
+  return false
 }
 
 export function ReviewDeskView({
@@ -1278,19 +1541,28 @@ export function ReviewDeskView({
   } | null>(null)
   const located = jump !== null && jump.sha256 === manuscript.sha256 ? jump.index : null
   const [filter, setFilter] = useState<OpinionFilter>('all')
-  const [leftOpen, setLeftOpen] = useState(() => !compactDesk())
-  const [rightOpen, setRightOpen] = useState(true)
-  const leftTouched = useRef(false)
+  const [narrow, setNarrow] = useState(() => narrowDesk())
+  const [focusMode, setFocusMode] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [posting, setPosting] = useState(false)
-  const [refusal, setRefusal] = useState<{
+  const [rejection, setRejection] = useState<{
     readonly reason: string
     readonly message: string
+    readonly opinion: ReviewOpinion
+    readonly made: StandingVerdict
   } | null>(null)
   const [undoStack, setUndoStack] = useState<readonly UndoEntry[]>([])
   const undoRef = useRef<readonly UndoEntry[]>([])
   // The row whose inline menu is open: one at a time, and none at rest.
   const [inlineId, setInlineId] = useState<string | null>(null)
   const focusCurrentRow = useRef(false)
+  const focusToggleRef = useRef<HTMLButtonElement | null>(null)
+  const readingExpandRef = useRef<HTMLButtonElement | null>(null)
+  const drawerTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const drawerCloseRef = useRef<HTMLButtonElement | null>(null)
+  const drawerPanelRef = useRef<HTMLDivElement | null>(null)
+  const refocusToggle = useRef(false)
+  const refocusDrawerTrigger = useRef(false)
   // The source is the frame's, so the settings popover and the two buttons below are one choice.
   const [suggestSource, setSuggestSource] = useSuggestionSource()
   // The model the reader chose in the picker; the run names it, and the
@@ -1313,14 +1585,21 @@ export function ReviewDeskView({
   const programmaticScroll = useRef<number | null>(null)
   const initialScrollFor = useRef<string | null>(null)
   const undoTimer = useRef<number | null>(null)
+  const roundIdentity =
+    round.round === null ? null : `${round.round.projectId}/${round.round.versionId}`
+  const lastRoundIdentity = useRef<string | null>(roundIdentity)
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const query = window.matchMedia(COMPACT_DESK_QUERY)
+    const query = window.matchMedia(NARROW_DESK_QUERY)
     const sync = (): void => {
-      if (!leftTouched.current) setLeftOpen(!query.matches)
+      setNarrow(query.matches)
+      if (query.matches) {
+        setFocusMode(false)
+      } else {
+        setDrawerOpen(false)
+      }
     }
-    sync()
     if (typeof query.addEventListener === 'function') {
       query.addEventListener('change', sync)
       return () => {
@@ -1332,6 +1611,26 @@ export function ReviewDeskView({
       query.removeListener(sync)
     }
   }, [])
+
+  useEffect(() => {
+    if (drawerOpen) {
+      drawerCloseRef.current?.focus()
+    }
+  }, [drawerOpen])
+
+  useEffect(() => {
+    if (refocusToggle.current) {
+      refocusToggle.current = false
+      focusToggleRef.current?.focus()
+    }
+  }, [focusMode])
+
+  useEffect(() => {
+    if (!drawerOpen && refocusDrawerTrigger.current) {
+      refocusDrawerTrigger.current = false
+      drawerTriggerRef.current?.focus()
+    }
+  }, [drawerOpen])
 
   const visible = useMemo(
     () => visibleOpinions(opinions.opinions, actions, filter),
@@ -1346,6 +1645,26 @@ export function ReviewDeskView({
     [opinions, actions],
   )
   const allDecided = opinions.opinions.length > 0 && openCount === 0
+  const hasOpinions = opinions.opinions.length > 0
+  const counts = useMemo(() => {
+    let accepted = 0
+    let partly = 0
+    let rejected = 0
+    let needsEvidence = 0
+    for (const opinion of opinions.opinions) {
+      const key = verdictKey(standingVerdict(opinion, actions))
+      if (key === 'accepted') accepted += 1
+      else if (key === 'partly_accepted') partly += 1
+      else if (key === 'rejected') rejected += 1
+      else if (key === 'needs_evidence') needsEvidence += 1
+    }
+    return { accepted, partly, rejected, needsEvidence }
+  }, [opinions, actions])
+  const appliedZero =
+    round.current?.applied === true &&
+    round.current.appliedCount !== null &&
+    round.current.appliedCount !== undefined &&
+    round.current.appliedCount === 0
   const outline = useMemo(() => outlineEntries(manuscript.blocks), [manuscript.blocks])
   // The opinion each visible block carries, keyed by the block's canonical
   // key. A table block is keyed once even when several of its cell
@@ -1545,6 +1864,32 @@ export function ReviewDeskView({
     [],
   )
 
+  useEffect(() => {
+    if (lastRoundIdentity.current === roundIdentity) {
+      return
+    }
+    lastRoundIdentity.current = roundIdentity
+    setActiveId(null)
+    setClearedFor(null)
+    setJump(null)
+    setFilter('all')
+    setFocusMode(false)
+    setDrawerOpen(false)
+    setRejection(null)
+    setInlineId(null)
+    setSuggestRun(null)
+    setSuggestFailure(null)
+    setSuggestRefusal(null)
+    setSuggesting(false)
+    setUndo([])
+    if (undoTimer.current !== null) {
+      window.clearTimeout(undoTimer.current)
+      undoTimer.current = null
+    }
+    programmaticScroll.current = null
+    initialScrollFor.current = null
+  }, [roundIdentity, setUndo])
+
   /** Record one verdict, and hand the position to the next opinion waiting. */
   const decide = useCallback(
     (opinion: ReviewOpinion, made: StandingVerdict): void => {
@@ -1565,7 +1910,7 @@ export function ReviewDeskView({
       setUndo([...undoRef.current, { feedbackId: entry.feedbackId, ordinal, previous, made }])
       armUndo()
       setPosting(true)
-      setRefusal(null)
+      setRejection(null)
       const following = nextOpenOpinion(opinions.opinions, nextActions, entry.feedbackId)
       if (following !== null) {
         select(following)
@@ -1591,7 +1936,7 @@ export function ReviewDeskView({
                 (undo) => undo.feedbackId !== entry.feedbackId || undo.made !== made,
               ),
             )
-            setRefusal({ reason: error.reason, message: error.message })
+            setRejection({ reason: error.reason, message: error.message, opinion, made })
           }
         })
         .finally(() => {
@@ -1643,7 +1988,7 @@ export function ReviewDeskView({
     setUndo(stack.slice(0, -1))
     armUndo()
     setActions((held) => withRestored(held, entry.feedbackId, entry.previous))
-    setRefusal(null)
+    setRejection(null)
     const opinion = opinions.opinions.find((held) => held.feedback_id === entry.feedbackId)
     if (opinion !== undefined) {
       select(opinion)
@@ -1761,35 +2106,57 @@ export function ReviewDeskView({
     [round, askApprovals, chosenModelId, onChanged],
   )
 
-  /** J and K walk the rows the list shows, and only those. */
-  const onListKeyDown = (event: KeyboardEvent<HTMLOListElement>): void => {
-    if (event.key !== 'j' && event.key !== 'k') {
-      return
-    }
-    const index = visible.findIndex((opinion) => opinion.feedback_id === active?.feedback_id)
-    const next =
-      event.key === 'j' ? Math.min(index + 1, visible.length - 1) : Math.max(index - 1, 0)
-    const target = visible[next]
-    if (target === undefined) {
-      return
-    }
-    event.preventDefault()
-    select(target)
-    // The rows' own selection buttons, and not every button in the list:
-    // each row now carries its inline trigger beside its selection button.
-    listRef.current
-      ?.querySelectorAll<HTMLButtonElement>('.review-desk__opinion-button')
-      [next]?.focus()
+  const focusManuscript = (): void => {
+    refocusToggle.current = true
+    setFocusMode(true)
   }
 
-  /** U takes the last decision back, wherever the reader's focus is. */
+  const expandDecision = (): void => {
+    refocusToggle.current = true
+    setFocusMode(false)
+  }
+
+  const closeDrawer = useCallback((): void => {
+    refocusDrawerTrigger.current = true
+    setDrawerOpen(false)
+  }, [])
+
+  const onDrawerKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      closeDrawer()
+      return
+    }
+    if (event.key !== 'Tab') {
+      return
+    }
+    const panel = drawerPanelRef.current
+    if (panel === null) {
+      return
+    }
+    const focusable = [
+      ...panel.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ]
+    if (focusable.length === 0) {
+      return
+    }
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last?.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first?.focus()
+    }
+  }
+
+  /** J and K walk the rows the timeline shows, and only those. */
   const onDeskKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
-    if (
-      (event.key !== 'u' && event.key !== 'U') ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey
-    ) {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
       return
     }
     const target = event.target
@@ -1800,8 +2167,32 @@ export function ReviewDeskView({
     ) {
       return
     }
+    if (event.key === 'u' || event.key === 'U') {
+      event.preventDefault()
+      undo()
+      return
+    }
+    if (event.key !== 'j' && event.key !== 'k' && event.key !== 'J' && event.key !== 'K') {
+      return
+    }
+    if (visible.length === 0) {
+      return
+    }
+    const key = event.key.toLowerCase()
+    const index = visible.findIndex((opinion) => opinion.feedback_id === active?.feedback_id)
+    const next =
+      key === 'j' ? Math.min(index + 1, visible.length - 1) : Math.max(index < 0 ? 0 : index - 1, 0)
+    const opinion = visible[next]
+    if (opinion === undefined) {
+      return
+    }
     event.preventDefault()
-    undo()
+    select(opinion)
+    if (target instanceof Element && listRef.current?.contains(target) === true) {
+      listRef.current
+        ?.querySelectorAll<HTMLButtonElement>('.review-desk__opinion-button')
+        [next]?.focus()
+    }
   }
 
   /** Show the rows a filter names, keeping the current item when it remains. */
@@ -1820,12 +2211,66 @@ export function ReviewDeskView({
 
   const latestUndo = undoStack[undoStack.length - 1]
   const canAccept = active !== null && active.suggestion !== null
-  const sentence = traySentence(activeStanding, canAccept)
+  const sentence =
+    active === null
+      ? { text: TEXT.review.meanPickOpinion, warn: false }
+      : traySentence(activeStanding, canAccept)
   const heldHere = active !== null && activeStanding !== null && active.decision === null
   const activeOrdinal = active === null ? 0 : opinions.opinions.indexOf(active) + 1
   const activeBlock =
     active === null ? null : blockForAnchor(manuscript.blocks, active.anchor_paragraph)
   const activeBlockKey = activeBlock === null ? null : blockKey(activeBlock)
+  const activeParagraphNumber =
+    active === null || active.anchor_paragraph === null
+      ? null
+      : (visibleNumberForAnchor(manuscript.blocks, active.anchor_paragraph) ??
+        active.anchor_paragraph)
+  const activePlace =
+    activeParagraphNumber === null
+      ? TEXT.review.unplaced
+      : TEXT.review.paragraph(activeParagraphNumber)
+  const activeStatus = verdictKey(activeStanding)
+  const activeStatusLabel = verdictLabel(activeStatus)
+  const decidedCount = opinions.opinions.length - openCount
+  const assertionsSummary = TEXT.review.assertions.summary(
+    assertions.flagged_count,
+    assertions.unknown_count,
+    assertions.clear_count,
+  )
+  const toplineSummary = hasOpinions
+    ? TEXT.review.topline.summary(opinions.opinions.length, decidedCount, assertionsSummary)
+    : TEXT.review.topline.summaryNoOpinions(assertionsSummary)
+  const isPdf = manuscript.source_kind === 'pdf'
+  const acceptedLike = counts.accepted + counts.partly
+  const stateChip: {
+    readonly tone: 'ok' | 'warn' | 'info' | 'neutral'
+    readonly icon: IconName
+    readonly label: string
+  } = !hasOpinions
+    ? {
+        tone: 'neutral',
+        icon: isPdf ? 'file' : 'book',
+        label: isPdf ? TEXT.review.topline.pdfEmpty : TEXT.review.topline.noOpinions,
+      }
+    : appliedZero && allDecided
+      ? {
+          tone: 'warn',
+          icon: 'alert',
+          label:
+            counts.needsEvidence > 0
+              ? TEXT.review.topline.zeroWriteMixed
+              : TEXT.review.topline.appliedZero,
+        }
+      : allDecided
+        ? counts.needsEvidence > 0
+          ? { tone: 'warn', icon: 'clock', label: TEXT.review.topline.mixed }
+          : { tone: 'ok', icon: 'check', label: TEXT.review.topline.done }
+        : { tone: 'info', icon: 'clock', label: TEXT.review.topline.inProgress }
+  const doneDetail =
+    counts.needsEvidence > 0
+      ? TEXT.review.doneDetailMixed(acceptedLike, counts.rejected, counts.needsEvidence)
+      : TEXT.review.doneDetail
+  const reasonId = `review-desk-reason-${active?.feedback_id ?? 'none'}`
 
   if (round.failed) {
     return (
@@ -1844,23 +2289,429 @@ export function ReviewDeskView({
     return <RoundReadEmpty label={TEXT.review.label} />
   }
 
+  const stepOpinion = (delta: number): void => {
+    if (opinions.opinions.length === 0) {
+      return
+    }
+    const index =
+      active === null
+        ? 0
+        : opinions.opinions.findIndex((opinion) => opinion.feedback_id === active.feedback_id)
+    const next =
+      opinions.opinions[(index + delta + opinions.opinions.length) % opinions.opinions.length]
+    if (next !== undefined) {
+      select(next)
+    }
+  }
+
+  const retryRejection = (): void => {
+    if (rejection === null) {
+      return
+    }
+    const retried = rejection
+    setRejection(null)
+    decide(retried.opinion, retried.made)
+  }
+
+  const readingBar =
+    focusMode && hasOpinions ? (
+      <div className="review-desk__reading-bar">
+        <div className="review-desk__reading-bar-main">
+          {active === null ? null : <VerdictChip standing={activeStanding} large />}
+          <span className="review-desk__reading-bar-text">
+            {active === null
+              ? TEXT.review.opinionDetailEmpty
+              : TEXT.review.readingBar(activeOrdinal, opinionSummary(active))}
+          </span>
+        </div>
+        <button
+          ref={readingExpandRef}
+          type="button"
+          className="review-desk__ghost-button review-desk__ghost-button--small"
+          onClick={expandDecision}
+        >
+          <Icon name="eye" />
+          {TEXT.review.expandDecision}
+        </button>
+      </div>
+    ) : null
+
+  const decisionCard = (variant: 'inline' | 'drawer'): JSX.Element => {
+    const isDrawer = variant === 'drawer'
+    return (
+      <aside
+        className={cx('review-desk__decision', isDrawer && 'review-desk__decision--drawer')}
+        aria-label={TEXT.review.decision}
+      >
+        <header className="review-desk__decision-head">
+          <h2 className="review-desk__title">
+            {active === null
+              ? TEXT.review.opinionDetailEmpty
+              : TEXT.review.decisionTitle(activeOrdinal, opinions.opinions.length)}
+          </h2>
+          <div className="review-desk__decision-actions">
+            {isDrawer ? (
+              <button
+                ref={drawerCloseRef}
+                type="button"
+                className="review-desk__icon-button"
+                aria-label={TEXT.review.closeDrawer}
+                title={TEXT.review.closeDrawer}
+                onClick={closeDrawer}
+              >
+                <Icon name="x" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="review-desk__icon-button"
+                  aria-label={TEXT.review.previousOpinion}
+                  title={TEXT.review.previousOpinion}
+                  disabled={opinions.opinions.length < 2}
+                  onClick={() => {
+                    stepOpinion(-1)
+                  }}
+                >
+                  <Icon name="back" />
+                </button>
+                <button
+                  type="button"
+                  className="review-desk__icon-button"
+                  aria-label={TEXT.review.nextOpinion}
+                  title={TEXT.review.nextOpinion}
+                  disabled={opinions.opinions.length < 2}
+                  onClick={() => {
+                    stepOpinion(1)
+                  }}
+                >
+                  <Icon name="send" />
+                </button>
+                <button
+                  type="button"
+                  className="review-desk__icon-button"
+                  aria-label={TEXT.review.collapseDecision}
+                  title={TEXT.review.focusManuscript}
+                  onClick={focusManuscript}
+                >
+                  <Icon name="book" />
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+
+        <div className="review-desk__decision-body" ref={isDrawer ? undefined : bodyRef}>
+          <div className="review-desk__status-line">
+            <VerdictChip standing={activeStanding} large />
+            {active === null ? null : (
+              <span className="review-desk__status-meta">
+                {TEXT.review.statusMeta(activeOrdinal, activePlace)}
+              </span>
+            )}
+          </div>
+
+          {allDecided ? (
+            <div className="review-desk__done">
+              <div className="review-desk__done-text">
+                <strong>{TEXT.review.allDecided(opinions.opinions.length)}</strong>
+                <p>{doneDetail}</p>
+              </div>
+              <button
+                type="button"
+                className="review-desk__primary-button review-desk__primary-button--small"
+                onClick={onOpenApply}
+              >
+                <Icon name="send" />
+                {TEXT.review.applyAndExport}
+              </button>
+            </div>
+          ) : (
+            <p className="review-desk__inline-notice review-desk__inline-notice--warn">
+              <Icon name="clock" />
+              <span>
+                {TEXT.review.pendingNotice(openCount, decidedCount, opinions.opinions.length)}
+              </span>
+            </p>
+          )}
+
+          {appliedZero ? (
+            <div
+              className="review-desk__inline-notice review-desk__inline-notice--warn"
+              role="note"
+            >
+              <Icon name="alert" />
+              <div>
+                <strong>{TEXT.review.appliedZero.title}</strong>
+                <p>
+                  {TEXT.review.appliedZero.body(
+                    acceptedLike,
+                    counts.rejected,
+                    counts.needsEvidence,
+                  )}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {openCount > 0 ? (
+            <SuggestionLoopPanel
+              run={suggestRun}
+              failure={suggestFailure}
+              refusedReason={suggestRefusal}
+              busy={suggesting}
+              mode={suggestMode}
+              realAsked={authorisation !== null}
+              onModeChange={setSuggestSource}
+              onRun={() => {
+                onRunSuggestions(suggestMode)
+              }}
+              onRetry={() => {
+                onRunSuggestions(suggestMode)
+              }}
+              onSwitchToSubstitute={() => {
+                setSuggestSource('substitute')
+                onRunSuggestions('substitute')
+              }}
+            />
+          ) : null}
+
+          {rejection !== null ? (
+            <div className="review-desk__refusal-banner" role="alert">
+              <Icon name="alert" />
+              <div className="review-desk__refusal-content">
+                <strong>{TEXT.review.refusedTitle}</strong>
+                <p>
+                  {TEXT.review.refused}
+                  {rejection.reason}: {rejection.message}
+                </p>
+                <div className="review-desk__refusal-actions">
+                  <button
+                    type="button"
+                    className="review-desk__ghost-button review-desk__ghost-button--small"
+                    onClick={retryRejection}
+                  >
+                    {TEXT.review.retry}
+                  </button>
+                  <button
+                    type="button"
+                    className="review-desk__ghost-button review-desk__ghost-button--small"
+                    onClick={() => {
+                      setRejection(null)
+                    }}
+                  >
+                    {TEXT.review.dismiss}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {active === null ? (
+            !allDecided ? (
+              <div className="review-desk__decision-empty review-desk__decision-empty--quiet">
+                <p className="review-desk__decision-empty-title">{TEXT.review.pickOpinion.title}</p>
+                <p className="review-desk__decision-empty-body">{TEXT.review.pickOpinion.body}</p>
+              </div>
+            ) : null
+          ) : (
+            <>
+              <section className="review-desk__block">
+                <h3 className="review-desk__block-title">{TEXT.review.comment}</h3>
+                <blockquote className="review-desk__comment">{active.comment_text}</blockquote>
+              </section>
+              <RewriteBlock opinion={active} />
+              <GroundsBlock
+                opinion={active}
+                anchorNumber={visibleNumberForAnchor(manuscript.blocks, active.anchor_paragraph)}
+              />
+            </>
+          )}
+        </div>
+
+        <footer className="review-desk__tray">
+          <div className="review-desk__status-meaning">
+            {active === null ? null : <VerdictChip standing={activeStanding} />}
+            <p
+              id={reasonId}
+              className={cx(
+                'review-desk__tray-note',
+                sentence.warn && 'review-desk__tray-note--warn',
+              )}
+            >
+              {sentence.text}
+            </p>
+          </div>
+          {heldHere ? <p className="review-desk__held">{TEXT.review.heldHere}</p> : null}
+          <div className="review-desk__verdict-grid">
+            <div className="review-desk__verdicts">
+              <button
+                type="button"
+                className="review-desk__verdict review-desk__verdict--accepted"
+                disabled={active === null || posting || !canAccept}
+                aria-pressed={activeStanding?.verdict === 'accepted'}
+                aria-describedby={!canAccept ? reasonId : undefined}
+                onClick={() => {
+                  if (active !== null) {
+                    decide(active, { verdict: 'accepted', needsEvidence: false })
+                  }
+                }}
+              >
+                <Icon name={VERDICT_ICONS.accepted} />
+                {TEXT.review.accept}
+              </button>
+              <button
+                type="button"
+                className="review-desk__verdict review-desk__verdict--rejected"
+                disabled={active === null || posting}
+                aria-pressed={activeStanding?.verdict === 'rejected'}
+                onClick={() => {
+                  if (active !== null) {
+                    decide(active, { verdict: 'rejected', needsEvidence: false })
+                  }
+                }}
+              >
+                <Icon name={VERDICT_ICONS.rejected} />
+                {TEXT.review.reject}
+              </button>
+            </div>
+            <div className="review-desk__verdict-links">
+              <button
+                type="button"
+                className="review-desk__verdict-link review-desk__verdict-link--partly_accepted"
+                disabled={active === null || posting || !canAccept}
+                aria-pressed={activeStanding?.verdict === 'partly_accepted'}
+                aria-describedby={!canAccept ? reasonId : undefined}
+                onClick={() => {
+                  if (active !== null) {
+                    decide(active, { verdict: 'partly_accepted', needsEvidence: false })
+                  }
+                }}
+              >
+                <Icon name={VERDICT_ICONS.partly_accepted} />
+                {TEXT.review.partly}
+              </button>
+              <button
+                type="button"
+                className="review-desk__verdict-link review-desk__verdict-link--pending"
+                disabled={active === null || posting}
+                aria-pressed={activeStanding?.verdict === 'pending' && activeStanding.needsEvidence}
+                onClick={() => {
+                  if (active !== null) {
+                    decide(active, { verdict: 'pending', needsEvidence: true })
+                  }
+                }}
+              >
+                <Icon name={VERDICT_ICONS.pending} />
+                {TEXT.review.needsEvidence}
+              </button>
+            </div>
+          </div>
+          <p className="review-desk__undo" role="status">
+            {latestUndo === undefined ? null : (
+              <>
+                {TEXT.review.undoStrip(
+                  latestUndo.made.verdict === 'pending'
+                    ? TEXT.review.chips.needs_evidence
+                    : TEXT.review.chips[latestUndo.made.verdict],
+                  latestUndo.ordinal,
+                )}
+                <button
+                  type="button"
+                  className="review-desk__undo-button"
+                  disabled={posting}
+                  onClick={undo}
+                >
+                  {TEXT.review.undo}
+                </button>
+              </>
+            )}
+          </p>
+          <p className="review-desk__kbd-hint" aria-hidden="true">
+            <kbd className="review-desk__kbd">J</kbd>
+            <kbd className="review-desk__kbd">K</kbd>
+            <span>{TEXT.review.kbd.switchOpinion}</span>
+            <kbd className="review-desk__kbd">U</kbd>
+            <span>{TEXT.review.kbd.undo}</span>
+            <kbd className="review-desk__kbd">Esc</kbd>
+            <span>{TEXT.review.kbd.closeDrawer}</span>
+          </p>
+        </footer>
+      </aside>
+    )
+  }
+
   return (
     <section
       className={cx(
         'review-desk',
-        !leftOpen && 'review-desk--left-hidden',
-        !rightOpen && 'review-desk--right-hidden',
+        focusMode && 'review-desk--right-hidden',
+        narrow && 'review-desk--narrow',
+        !hasOpinions && 'review-desk--empty',
       )}
       aria-label={TEXT.review.label}
       onKeyDown={onDeskKeyDown}
     >
-      <div className="review-desk__left">
-        {outline.length > 0 ? (
-          <OutlineBlock entries={outline} current={located} onGo={goTo} />
-        ) : null}
+      <header className="review-desk__topline">
+        <div className="review-desk__topline-main">
+          <h1 className="review-desk__screen-title">{TEXT.review.label}</h1>
+          <span
+            className={cx(
+              'review-desk__state-chip',
+              stateChip.tone === 'ok' && 'review-desk__state-chip--ok',
+              stateChip.tone === 'warn' && 'review-desk__state-chip--warn',
+              stateChip.tone === 'info' && 'review-desk__state-chip--info',
+              stateChip.tone === 'neutral' && 'review-desk__state-chip--neutral',
+            )}
+          >
+            <Icon name={stateChip.icon} />
+            {stateChip.label}
+          </span>
+          <span className="review-desk__topline-summary">{toplineSummary}</span>
+        </div>
+        <div className="review-desk__topline-actions">
+          {hasOpinions && !narrow ? (
+            <button
+              ref={focusToggleRef}
+              type="button"
+              className="review-desk__ghost-button review-desk__focus-toggle"
+              aria-pressed={focusMode}
+              onClick={focusMode ? expandDecision : focusManuscript}
+            >
+              <Icon name="book" />
+              {focusMode ? TEXT.review.expandDecision : TEXT.review.focusManuscript}
+            </button>
+          ) : null}
+          {hasOpinions && narrow ? (
+            <button
+              ref={drawerTriggerRef}
+              type="button"
+              className="review-desk__primary-button review-desk__drawer-trigger"
+              onClick={() => {
+                setDrawerOpen(true)
+              }}
+            >
+              <Icon name="eye" />
+              {active === null
+                ? TEXT.review.openDecision
+                : TEXT.review.processOpinion(activeOrdinal, opinions.opinions.length)}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="review-desk__primary-button review-desk__primary-button--small"
+            onClick={onOpenApply}
+          >
+            <Icon name="send" />
+            {hasOpinions ? TEXT.review.applyAndExport : TEXT.review.viewApplyResult}
+          </button>
+        </div>
+      </header>
+
+      {hasOpinions ? (
         <nav className="review-desk__list" aria-label={TEXT.review.opinionList}>
           <header className="review-desk__list-head">
-            <h2 className="review-desk__title">
+            <h2 className="review-desk__title review-desk__sr-only">
               {TEXT.review.opinionList}
               <span className="review-desk__count">
                 {TEXT.review.count(opinions.opinions.length)}
@@ -1892,7 +2743,6 @@ export function ReviewDeskView({
               </button>
             </div>
           </header>
-
           {visible.length === 0 ? (
             <div className="review-desk__none">
               <p className="review-desk__none-title">
@@ -1905,14 +2755,18 @@ export function ReviewDeskView({
               ) : null}
               <div className="review-desk__none-actions">
                 {allDecided ? (
-                  <button type="button" className="button" onClick={onOpenApply}>
+                  <button
+                    type="button"
+                    className="review-desk__ghost-button review-desk__ghost-button--small"
+                    onClick={onOpenApply}
+                  >
                     {TEXT.review.applyAndExport}
                   </button>
                 ) : null}
                 {filter === 'open' ? (
                   <button
                     type="button"
-                    className="button"
+                    className="review-desk__ghost-button review-desk__ghost-button--small"
                     onClick={() => {
                       showFilter('all')
                     }}
@@ -1923,7 +2777,7 @@ export function ReviewDeskView({
               </div>
             </div>
           ) : (
-            <ol className="review-desk__opinions" ref={listRef} onKeyDown={onListKeyDown}>
+            <ol className="review-desk__opinions" ref={listRef}>
               {visible.map((opinion) => (
                 <OpinionRow
                   key={opinion.feedback_id}
@@ -1955,234 +2809,135 @@ export function ReviewDeskView({
             </ol>
           )}
         </nav>
-      </div>
+      ) : null}
 
-      <article className="review-desk__manuscript" aria-label={TEXT.review.manuscript}>
-        <DataSourceNote round={round.round} />
-        <header className="review-desk__manuscript-head">
-          <h2 className="review-desk__title">{TEXT.review.manuscript}</h2>
-          <span className="review-desk__readonly">{TEXT.review.readOnly}</span>
-          <button
-            type="button"
-            className="review-desk__column-toggle"
-            aria-pressed={!leftOpen}
-            onClick={() => {
-              leftTouched.current = true
-              setLeftOpen((open) => !open)
-            }}
-          >
-            {leftOpen ? TEXT.review.hideOpinions : TEXT.review.showOpinions}
-          </button>
-          <button
-            type="button"
-            className="review-desk__column-toggle"
-            aria-pressed={!rightOpen}
-            onClick={() => {
-              setRightOpen((open) => !open)
-            }}
-          >
-            {rightOpen ? TEXT.review.hideDecision : TEXT.review.showDecision}
-          </button>
-          <code className="review-desk__version">{round.round?.versionId ?? ''}</code>
-        </header>
-        {manuscript.source_kind === undefined || manuscript.source_kind === null ? null : (
-          <p className="review-desk__source-kind">
-            {TEXT.review.sourceKind(
-              TEXT.review.sourceKinds[
-                manuscript.source_kind as keyof typeof TEXT.review.sourceKinds
-              ] ?? manuscript.source_kind,
+      <div className="review-desk__split">
+        <article className="review-desk__manuscript" aria-label={TEXT.review.manuscript}>
+          <header className="review-desk__manuscript-head">
+            <div className="review-desk__doc-head">
+              <h2 className="review-desk__title review-desk__doc-title">
+                {TEXT.review.manuscript}
+              </h2>
+              <span className="review-desk__readonly">{TEXT.review.readOnly}</span>
+              {outline.length > 0 ? (
+                <OutlineBlock entries={outline} current={located} onGo={goTo} />
+              ) : null}
+              <code className="review-desk__version">{round.round?.versionId ?? ''}</code>
+            </div>
+            <p className="review-desk__doc-meta">
+              {manuscript.source_kind === undefined || manuscript.source_kind === null ? null : (
+                <span>
+                  {TEXT.review.sourceKind(
+                    TEXT.review.sourceKinds[
+                      manuscript.source_kind as keyof typeof TEXT.review.sourceKinds
+                    ] ?? manuscript.source_kind,
+                  )}
+                </span>
+              )}
+              <span>{TEXT.review.projectMeta(round.round.projectId)}</span>
+              {hasOpinions && active !== null ? (
+                <>
+                  <span>{TEXT.review.currentOpinion(activeOrdinal, opinions.opinions.length)}</span>
+                  <span>{activePlace}</span>
+                </>
+              ) : null}
+              {!hasOpinions ? <span>{TEXT.review.noOpinions}</span> : null}
+            </p>
+            {manuscript.notice === undefined || manuscript.notice === null ? null : (
+              <p className="review-desk__notice" role="note">
+                {TEXT.import.notices[manuscript.notice as keyof typeof TEXT.import.notices] ??
+                  TEXT.review.noticeUnknown}
+              </p>
             )}
-          </p>
-        )}
-        {manuscript.notice === undefined || manuscript.notice === null ? null : (
-          <p className="review-desk__notice" role="note">
-            {TEXT.import.notices[manuscript.notice as keyof typeof TEXT.import.notices] ??
-              TEXT.review.noticeUnknown}
-          </p>
-        )}
-        <AssertionsPanel
-          report={assertions}
-          available={assertionsFromService === true}
-          onGo={goToParagraph}
-        />
-        <div className="review-desk__pane" ref={paneRef} onScroll={onScroll}>
-          {manuscript.blocks.map((block) => {
-            if (block.block_kind === 'table') {
-              const isActive = activeBlockKey === block.table.index
+            <DataSourceNote round={round.round} />
+          </header>
+          {readingBar}
+          <div className="review-desk__pane" ref={paneRef} onScroll={onScroll}>
+            {!hasOpinions ? (
+              <div className="review-desk__empty">
+                <span className="review-desk__empty-icon" aria-hidden="true">
+                  <Icon name="chat" />
+                </span>
+                <div className="review-desk__empty-text">
+                  <h3 className="review-desk__empty-title">{TEXT.review.noOpinionsDetail.title}</h3>
+                  <p className="review-desk__empty-body">{TEXT.review.noOpinionsDetail.body}</p>
+                  <button
+                    type="button"
+                    className="review-desk__ghost-button review-desk__ghost-button--small"
+                    onClick={onOpenApply}
+                  >
+                    <Icon name="send" />
+                    {TEXT.review.viewApplyResult}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {manuscript.blocks.map((block) => {
+              if (block.block_kind === 'table') {
+                const isActive = activeBlockKey === block.table.index
+                return (
+                  <TableBlock
+                    key={`table-${block.table.index}`}
+                    table={block.table}
+                    active={isActive}
+                    located={located === block.table.index}
+                    opinion={isActive ? active : null}
+                    measured={(element) => {
+                      measure(block.table.index, element)
+                    }}
+                  />
+                )
+              }
+              const paragraph = block.paragraph
+              const isActive = activeBlockKey === paragraph.index
               return (
-                <TableBlock
-                  key={`table-${block.table.index}`}
-                  table={block.table}
+                <ParagraphRow
+                  key={`paragraph-${paragraph.index}`}
+                  index={paragraph.index}
+                  number={paragraph.number}
+                  text={paragraph.text}
+                  caption={paragraph.caption}
                   active={isActive}
-                  located={located === block.table.index}
-                  opinion={isActive ? active : null}
+                  located={located === paragraph.index}
+                  range={isActive && active !== null ? anchorRange(active, paragraph.text) : null}
+                  badge={
+                    isActive && active !== null
+                      ? TEXT.review.paragraphBadge(activeOrdinal, activeStatusLabel)
+                      : null
+                  }
                   measured={(element) => {
-                    measure(block.table.index, element)
+                    measure(paragraph.index, element)
                   }}
                 />
               )
-            }
-            const paragraph = block.paragraph
-            const isActive = activeBlockKey === paragraph.index
-            return (
-              <ParagraphRow
-                key={`paragraph-${paragraph.index}`}
-                index={paragraph.index}
-                number={paragraph.number}
-                text={paragraph.text}
-                caption={paragraph.caption}
-                active={isActive}
-                located={located === paragraph.index}
-                range={isActive && active !== null ? anchorRange(active, paragraph.text) : null}
-                measured={(element) => {
-                  measure(paragraph.index, element)
-                }}
-              />
-            )
-          })}
-        </div>
-      </article>
-
-      <aside className="review-desk__decision" aria-label={TEXT.review.decision}>
-        <header className="review-desk__decision-head">
-          <h2 className="review-desk__title">
-            {active === null
-              ? TEXT.review.opinionDetailEmpty
-              : TEXT.review.opinionAt(activeOrdinal, opinions.opinions.length)}
-          </h2>
-        </header>
-
-        <div className="review-desk__decision-body" ref={bodyRef}>
-          {openCount > 0 ? (
-            <SuggestionLoopPanel
-              run={suggestRun}
-              failure={suggestFailure}
-              refusedReason={suggestRefusal}
-              busy={suggesting}
-              mode={suggestMode}
-              realAsked={authorisation !== null}
-              onModeChange={setSuggestSource}
-              onRun={() => {
-                onRunSuggestions(suggestMode)
-              }}
-              onRetry={() => {
-                onRunSuggestions(suggestMode)
-              }}
-              onSwitchToSubstitute={() => {
-                // Falling back to the placeholder is the way out of a failed
-                // run, so it runs the placeholder there and then rather than
-                // leaving the reader to press the button a second time.
-                setSuggestSource('substitute')
-                onRunSuggestions('substitute')
-              }}
-            />
-          ) : null}
-
-          {allDecided ? (
-            <div className="review-desk__done">
-              <span>{TEXT.review.allDecided(opinions.opinions.length)}</span>
-              <button type="button" className="button" onClick={onOpenApply}>
-                {TEXT.review.applyAndExport}
-              </button>
-            </div>
-          ) : null}
-
-          {active === null ? null : (
-            <>
-              <section className="review-desk__block">
-                <h3 className="review-desk__block-title">{TEXT.review.comment}</h3>
-                <blockquote className="review-desk__comment">{active.comment_text}</blockquote>
-              </section>
-              <RewriteBlock opinion={active} />
-              <GroundsBlock
-                opinion={active}
-                anchorNumber={visibleNumberForAnchor(manuscript.blocks, active.anchor_paragraph)}
-              />
-            </>
-          )}
-        </div>
-
-        <footer className="review-desk__tray">
-          {refusal !== null ? (
-            <p className="review-desk__refusal" role="alert">
-              {TEXT.review.refused}
-              {refusal.reason}: {refusal.message}
-            </p>
-          ) : null}
-          <p
-            className={cx(
-              'review-desk__tray-note',
-              sentence.warn && 'review-desk__tray-note--warn',
-            )}
-          >
-            {sentence.text}
-          </p>
-          {heldHere ? <p className="review-desk__held">{TEXT.review.heldHere}</p> : null}
-          <div className="review-desk__verdict-grid">
-            <div className="review-desk__verdicts">
-              {(['accepted', 'rejected'] as const).map((verdict) => (
-                <button
-                  key={verdict}
-                  type="button"
-                  className={cx('review-desk__verdict', `review-desk__verdict--${verdict}`)}
-                  disabled={active === null || posting || (verdict === 'accepted' && !canAccept)}
-                  onClick={() => {
-                    if (active !== null) {
-                      decide(active, { verdict, needsEvidence: false })
-                    }
-                  }}
-                >
-                  <Icon name={VERDICT_ICONS[verdict]} />
-                  {VERDICT_LABELS[verdict]}
-                </button>
-              ))}
-            </div>
-            <div className="review-desk__verdict-links">
-              {(['partly_accepted', 'pending'] as const).map((verdict) => (
-                <button
-                  key={verdict}
-                  type="button"
-                  className={cx(
-                    'review-desk__verdict-link',
-                    `review-desk__verdict-link--${verdict}`,
-                  )}
-                  disabled={
-                    active === null || posting || (verdict === 'partly_accepted' && !canAccept)
-                  }
-                  onClick={() => {
-                    if (active !== null) {
-                      decide(active, { verdict, needsEvidence: verdict === 'pending' })
-                    }
-                  }}
-                >
-                  <Icon name={VERDICT_ICONS[verdict]} />
-                  {VERDICT_LABELS[verdict]}
-                </button>
-              ))}
-            </div>
+            })}
           </div>
-          <p className="review-desk__undo" role="status">
-            {latestUndo === undefined ? null : (
-              <>
-                {TEXT.review.undoStrip(
-                  latestUndo.made.verdict === 'pending'
-                    ? TEXT.review.chips.needs_evidence
-                    : TEXT.review.chips[latestUndo.made.verdict],
-                  latestUndo.ordinal,
-                )}
-                <button
-                  type="button"
-                  className="review-desk__undo-button"
-                  disabled={posting}
-                  onClick={undo}
-                >
-                  {TEXT.review.undo}
-                </button>
-              </>
-            )}
-          </p>
-        </footer>
-      </aside>
+        </article>
+
+        {hasOpinions && !narrow && !focusMode ? decisionCard('inline') : null}
+      </div>
+
+      <AssertionsPanel
+        key={roundIdentity ?? 'assertions'}
+        report={assertions}
+        available={assertionsFromService === true}
+        onGo={goToParagraph}
+      />
+
+      {hasOpinions && narrow && drawerOpen ? (
+        <div
+          className="review-desk__drawer-layer"
+          role="dialog"
+          aria-modal="true"
+          aria-label={TEXT.review.decisionTitle(activeOrdinal || 1, opinions.opinions.length)}
+          onKeyDown={onDrawerKeyDown}
+        >
+          <div className="review-desk__drawer-backdrop" aria-hidden="true" onClick={closeDrawer} />
+          <div className="review-desk__drawer-panel" ref={drawerPanelRef}>
+            {decisionCard('drawer')}
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }
