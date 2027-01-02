@@ -45,6 +45,7 @@
 @import './styles/views/manuscripts.css';
 @import './styles/views/artefacts.css';
 @import './styles/views/delivery.css';
+@import './styles/views/delivery-export.css';
 @import './styles/views/review-desk.css';
 @import './styles/views/revisions.css';
 @import './styles/views/stage-bar.css';

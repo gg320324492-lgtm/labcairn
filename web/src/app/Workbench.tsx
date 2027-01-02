@@ -616,7 +616,7 @@ export function Workbench(): JSX.Element {
       closeRef={closeSkills}
     >
       <ModelsProvider>
-        <main className="workbench">
+        <main className="workbench" data-screen={screen}>
           <TopBar
             tasks={reads.tasks}
             boundTaskId={boundTaskId}
@@ -688,7 +688,11 @@ export function Workbench(): JSX.Element {
                   new element and the browser replays the motion layer's entry
                   (`styles/motion.css`). The motion is decoration — the screen
                   this element draws is decided by `screen` either way. */}
-              <div className="workbench__area" inert={session?.expired === true}>
+              <div
+                className="workbench__area"
+                data-screen={screen}
+                inert={session?.expired === true}
+              >
                 <div className="workbench__screen" key={screen}>
                   {screen === 'review' ? (
                     <ReviewDeskView

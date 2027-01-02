@@ -900,9 +900,9 @@ export const TEXT = {
     preview: '将写入',
     written: '已写入',
     showChanges: '查看修改',
-    hideChanges: '收起修改',
+    hideChanges: '收起改动',
     noChanges: '这一轮没有可写入的修改。',
-    byteIdentical: '带批注稿与清洁稿均与原稿逐字节相同，本轮未写入任何修改。',
+    byteIdentical: '带批注稿与清洁稿均与原稿逐字节相同，本轮没有改动任何文稿内容。',
     handovers: '人工处理',
     handoversPending: (count: number): string => `${count} 条修改将转交人工处理`,
     handoversClosed: (count: number): string => `${count} 条修改已转交人工处理`,
@@ -912,7 +912,7 @@ export const TEXT = {
       date_not_iso_8601: '修改时间格式不符合文档要求，未写入。',
       part_outside_support_matrix: '修改指向暂不支持自动改写的文档部件，未写入。',
       package_outside_support_matrix:
-        '文档包含宏、嵌入对象、绑定 customXml 等暂不支持自动改写的结构；为避免损坏文档，本轮未写入。',
+        '文档包含宏、嵌入对象、绑定 customXml 等暂不支持自动改写的结构；为避免损坏文档，本轮没有改动文稿。',
       edit_changes_nothing: '修改前后的文字相同，没有需要写入的内容。',
       package_unreadable: '无法读取文档包，未写入。',
       paragraph_absent: '修改指向的段落不存在，未写入。',
@@ -944,7 +944,7 @@ export const TEXT = {
     export: '导出',
     exportAgain: '再次导出',
     missing: (name: string): string => `服务没有返回${name}。`,
-    bytes: (size: number): string => `${size} 字节`,
+    bytes: (size: number): string => `${String(size).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} 字节`,
     quality: '质量核对',
     qualityPending: '正在运行七项核对…',
     qualityFailed: '服务未应答质量核对：',
@@ -965,6 +965,71 @@ export const TEXT = {
     actual: (value: string): string => `实际为 ${value}`,
     // The delivery centre's note, in the interface's language. See
     // `review.dataSource` for why it lives in the table.
+    exportTitle: '导出交付物',
+    exportLeadApplied: '四份文件已准备好，按需导出。',
+    exportLeadOriginal: '四份原文版本，按需导出。',
+    resultWrittenMeta: '本轮结果 · 已写入修改',
+    resultZeroMeta: (count: number): string =>
+      count > 0 ? `应用阶段 · 需你手动改 ${count} 条` : '应用阶段 · 没改文稿',
+    heroAppliedTitle: '文稿已改好，可以导出了',
+    heroAppliedBody: '四份文件已生成，选一份导出或一次全部导出。',
+    heroZeroTitle: '应用阶段：这次没改文稿（0 处）',
+    heroZeroBody: (count: number): string =>
+      `有 ${count} 条修改建议需要你手动改。系统没法安全地自动改动这份文稿，原文已保留。`,
+    changedParagraphs: (count: number, paragraphs: readonly number[]): string =>
+      paragraphs.length > 0
+        ? `已改动 ${count} 处（第 ${paragraphs.join('、')} 段）`
+        : `已改动 ${count} 处`,
+    outputLabel: '输出',
+    writtenCount: (count: number): string => `写入 ${count} 处`,
+    manualCount: (count: number): string => `需你手动改 ${count} 条`,
+    originalKept: '原文已保留',
+    viewManual: (count: number): string => `查看需手动改的 ${count} 条`,
+    viewChanges: (count: number): string => `查看改了什么（${count} 处）`,
+    changesLabel: '本轮改动',
+    expandFullChange: '展开完整改文',
+    exportAll: '导出全部 4 份',
+    deliverablesTitle: '四份交付物',
+    deliverablesSubApplied: '选一份导出，或一次全部导出。',
+    deliverablesSubOriginal: '本轮没改文稿，四份文件为原文版本。',
+    zeroChip: '没改文稿',
+    zeroCountChip: '没改文稿（0 处）',
+    fileCountChip: '4 份',
+    zeroUses: {
+      marked: '原文版本，未改动文稿，供逐条核对。',
+      clean: '原文版本，本轮没有改动任何内容。',
+    },
+    manualTitle: (count: number): string => `${count} 条修改需你手动改`,
+    manualSub: '逐条查看原因；技术详情可按需展开。',
+    manualChip: '需你手动改',
+    reasonCode: '原因代码：',
+    qualityAllPassedTitle: (total: number): string => `${total} 项质量检查全部通过`,
+    qualityPassedSub: (total: number): string => `可以放心导出；点此查看 ${total} 项检查`,
+    qualityPassedChip: (passed: number, total: number): string => `${passed}/${total} 通过`,
+    qualityFailedTitle: (passed: number, total: number, failed: number): string =>
+      `质量检查 ${passed}/${total} · ${failed} 项未通过`,
+    qualityFailedSub: (failedNames: string, handovers: number): string =>
+      handovers > 0
+        ? `${failedNames}未通过，${handovers} 条修改需要你手动改`
+        : `${failedNames}未通过，请查看失败详情`,
+    qualityFailedChip: (passed: number, total: number, failed: number): string =>
+      `${passed}/${total} · ${failed} 项未通过`,
+    failureSummary: (count: number, reason: string): string =>
+      `${count} 条修改未写入文稿：${reason}`,
+    failureReasons: {
+      package_outside_support_matrix:
+        '文档包含宏、嵌入对象、绑定 customXml 等暂不支持自动改写的结构。',
+    },
+    failureUnknown: '服务未说明原因，这些修改没有写入文稿。',
+    qualityTechnical: '技术详情（服务原话）',
+    exportedToast: (name: string): string => `已导出：${name}`,
+    exportAllToast: '已开始导出 4 份交付物',
+    closeToast: '关闭提示',
+    exportReadFailedTitle: '读取交付数据失败',
+    exportReadFailedBody: '服务暂时不可用（HTTP 503），没有返回本轮交付物与质量核对。请稍后重试。',
+    retry: '重试',
+    retryDone: '已重新读取交付数据',
+    exportDecodeFailed: '无法读取导出的文件：',
     dataSource: {
       refused: (
         project: string,
